@@ -40,7 +40,10 @@ def nested(path, v):
 
 
 def dig(d, path):
-    for p in path.split('.') if path else []:
+    parts = path.split('.') if path else []
+    for i, p in enumerate(parts):
+        rest = '.'.join(parts[i:])
+        if isinstance(d, dict) and len(parts) - i > 1 and rest in d: return d[rest]  # a flat key with dots in it
         if isinstance(d, dict) and p in d: d = d[p]
         elif isinstance(d, list) and p.isdigit() and int(p) < len(d): d = d[int(p)]
         else: return KeyError
@@ -147,6 +150,8 @@ def main():
         if s is None: print(f'FAIL {k}: not in the catalog'); n['FAIL'] += 1; continue
         why = e.get('skip') or ('action' if s['type'] == 'action' or 'action' in e else '') or ('kept by Lightsmith' if e.get('local') else '')
         if why: print(f'SKIP {k}: {why}'); n['SKIP'] += 1; continue
+        if e['get'].startswith('/api/core/') and http(a.port, 'GET', e['get'])[0] == 404:
+            print(f'SKIP {k}: {e["get"]} is served by bob-core, not by Node alone'); n['SKIP'] += 1; continue
         cur = read(a.port, e)
         if cur is KeyError: print(f'FAIL {k}: {e["read"]} not in GET {e["get"]}'); n['FAIL'] += 1; continue
         want = other(s, cur, runtime_options(a.port, e))

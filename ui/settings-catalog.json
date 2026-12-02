@@ -1834,7 +1834,7 @@
       "section": "performance",
       "advanced": true,
       "label": "VRAM override",
-      "description": "Sets the VRAM size in GB when detection is wrong.",
+      "description": "Sets the VRAM size in GB when detection is wrong. Applies after a restart.",
       "type": "number",
       "default": null,
       "was": "gpuVramGB (config)"
@@ -2744,7 +2744,7 @@
       "section": "tools",
       "advanced": true,
       "label": "Readable folders",
-      "description": "Extra folders the assistant may read.",
+      "description": "Extra folders the assistant may read. Applies after a restart.",
       "type": "path",
       "default": [],
       "was": "readRoots (config)",
@@ -2755,7 +2755,7 @@
       "section": "tools",
       "advanced": true,
       "label": "Read-only folders",
-      "description": "Folders the assistant may read but never change.",
+      "description": "Folders the assistant may read but never change. Applies after a restart.",
       "type": "path",
       "default": [],
       "was": "readOnlyRoots (config)",
@@ -3852,22 +3852,24 @@
       "section": "connectors",
       "advanced": true,
       "label": "ComfyUI address",
-      "description": "The ComfyUI address, workflow file and timeout.",
-      "type": "text",
+      "description": "The ComfyUI address, workflow file and timeout. Applies after a restart.",
+      "type": "action",
       "default": {
         "url": "http://127.0.0.1:8188"
       },
-      "was": "comfy (config)"
+      "was": "comfy (config)",
+      "action": "Edit"
     },
     {
       "key": "maestro",
       "section": "connectors",
       "advanced": true,
       "label": "Wan2GP connection",
-      "description": "Uses video and image models from Wan2GP while it runs.",
-      "type": "text",
+      "description": "Uses video and image models from Wan2GP while it runs. Applies after a restart.",
+      "type": "action",
       "default": {},
-      "was": "Maestro"
+      "was": "Maestro",
+      "action": "Edit"
     },
     {
       "key": "discord.enabled",
@@ -4349,7 +4351,7 @@
       "section": "devices",
       "advanced": true,
       "label": "Bind address",
-      "description": "The network address the device server binds to.",
+      "description": "The network address the device server binds to. Applies after a restart.",
       "type": "text",
       "default": "0.0.0.0",
       "store": "config.json",
@@ -4732,10 +4734,11 @@
       "section": "data",
       "advanced": true,
       "label": "Project paths",
-      "description": "Project names and folder paths as stored in the config file.",
-      "type": "path",
+      "description": "Project names and folder paths as stored in the config file. Applies after a restart.",
+      "type": "action",
       "default": {},
-      "was": "projects (config)"
+      "was": "projects (config)",
+      "action": "Edit"
     },
     {
       "key": "backup.auto",
@@ -5049,7 +5052,7 @@
       "section": "advanced",
       "advanced": true,
       "label": "Server address",
-      "description": "The address the local web server listens on.",
+      "description": "The address the local web server listens on. Applies after a restart.",
       "type": "text",
       "default": "127.0.0.1",
       "was": "host (config)"
@@ -5059,7 +5062,7 @@
       "section": "advanced",
       "advanced": true,
       "label": "Server port",
-      "description": "The port the local web server listens on.",
+      "description": "The port the local web server listens on. Applies after a restart.",
       "type": "number",
       "default": 7777,
       "was": "port (config)"
@@ -5069,7 +5072,7 @@
       "section": "advanced",
       "advanced": true,
       "label": "Engine port",
-      "description": "The port the Lamplight engine listens on.",
+      "description": "The port the Lamplight engine listens on. Applies after a restart.",
       "type": "number",
       "default": 8091,
       "was": "llamacpp.port (config)"

@@ -110,7 +110,7 @@ impl Wiring {
                 if let Some(v) = r.read_from(&answer) {
                     if let Some(want) = self.wanted.remove(&k) {
                         let kept = v == want;
-                        self.screen.notes.insert(k.clone(), if kept { (Status::Ok, "Saved.".into()) } else { (Status::Warn, self.screen.notes.get(&k).filter(|n| n.0 == Status::Bad).map(|n| n.1.clone()).unwrap_or_else(|| "Not saved: the brain kept the previous value.".into())) });
+                        self.screen.notes.insert(k.clone(), if kept { (Status::Ok, if r.restart { "Saved. Applies after a restart.".into() } else { "Saved.".into() }) } else { (Status::Warn, self.screen.notes.get(&k).filter(|n| n.0 == Status::Bad).map(|n| n.1.clone()).unwrap_or_else(|| "Not saved: the brain kept the previous value.".into())) });
                     }
                     self.screen.load(&k, v);
                 }

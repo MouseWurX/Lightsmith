@@ -266,12 +266,30 @@
    "note": "The brain makes the key itself (src/apps-door.js saveAppsDoor); it cannot be set to a value. GET /api/apps-door key shows it (this computer only). Turning enabled on also makes one if none. Fix recorded: type action."
   },
   "comfy": {
-   "skip": "no route: comfy is read from config.json only",
-   "note": "cfg.comfy { url, workflowFile, timeout... } is set by hand in config.json (src/config.js, src/brain-making.js); no GET or POST route reads or writes it, and POST /api/settings ignores it."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start.",
+   "action": {
+    "edit": true
+   }
   },
   "maestro": {
-   "skip": "no route: maestro is read from config.json only",
-   "note": "cfg.maestro { enabled, url, image, video, fps, timeoutSeconds, outputsDir } is in SETTING_KEYS but POST /api/settings has no handler for it, and GET /api/settings does not send it. Only the painter picker reflects maestro:<model> choices."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start.",
+   "action": {
+    "edit": true
+   }
   },
   "discord.jobs": {
    "get": "/api/discord",
@@ -408,8 +426,14 @@
    "note": "GET /api/phone-access hosts (array 'host:port'); POST { hosts: [..] } keeps at most 8 valid ones. GET found lists this computer's own Tailscale addresses."
   },
   "remote.bindAddress": {
-   "skip": "no route: remote.bindAddress is read from config.json only",
-   "note": "Only an explicit remote.bindAddress in config.json binds wide, at start (server.js startedWide). cleanPhonePatch carries it along but no route reads or sets it; GET /api/phone-access does not send it."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
   "share.borrow.on": {
    "get": "/api/share-brains",
@@ -646,14 +670,24 @@
    "note": "public/hands.js data-hschedtask calls this. Saved as config scheduleTask only after the task was set."
   },
   "readRoots": {
-   "skip": "no route: config.json readRoots only (src/config.js fills it from Documents/Desktop/Downloads when empty)",
-   "note": "No GET or POST exposes it. Notes folders (POST /api/settings notesFolders) add to it at run time; Hands folders are hands.folders."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
   "readOnlyRoots": {
-   "get": "/api/hands",
-   "read": "readOnly",
-   "skip": "no route: config.json readOnlyRoots only; nothing writes it (GET /api/hands readOnly shows it)",
-   "note": "GET /api/hands 'readOnly' lists them (without Bob's own). The Settings UI adds read-only folders as hands.readOnlyFolders via POST /api/hands/settings {readOnlyFolders:[...]} (public/hands.js), which the brain merges into readOnlyRoots()."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
   "quarantine.on": {
    "get": "/api/quarantine",
@@ -1121,8 +1155,14 @@
    "note": "A map {modelId: memory type} for each brain, saved whole with POST /api/settings {brainMemType:{...}}; needs a brain to pick for, none here. Each brain's current type also shows at GET /api/brain-place brains.<model>.memType."
   },
   "gpuVramGB": {
-   "skip": "no route: config.json only (read at start; no GET shows it, no POST saves it)",
-   "note": "Bob reads cfg.gpuVramGB in apu-fit.js, engine-extras.js, hot-experts.js, lab-*. GET /api/hardware shows the detected card instead."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
   "engine": {
    "skip": "the brain accepts only 'llamacpp' (POST /api/settings {engine:'llamacpp'} sets restart:true), so there's no other value to try",
@@ -1222,8 +1262,17 @@
    "note": "POST /api/settings {defaultProject} alone is ignored: it must come with the whole projectList."
   },
   "projects": {
-   "skip": "no route: config.json's projects map; once projectList is saved in Settings it replaces it",
-   "note": "Read and saved through projectList (GET/POST /api/settings)."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start.",
+   "action": {
+    "edit": true
+   }
   },
   "notesFolders": {
    "skip": "a list of {path, kind} objects, and the checker only writes one path",
@@ -1308,16 +1357,34 @@
    "note": "One of the sizes at GET /api/trace-log sizes (MB); anything else is refused (400)."
   },
   "host": {
-   "skip": "no route: config.json only, read at start",
-   "note": "The address Bob listens on."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
   "port": {
-   "skip": "no route: config.json only, read at start",
-   "note": "BOB_PORT overrides it."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
   "llamacpp.port": {
-   "skip": "no route: config.json only (POST /api/settings speed takes no port)",
-   "note": "The engine's own port."
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "restart": true,
+   "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
   "checkins.checks": {
    "get": "/api/checkins",
