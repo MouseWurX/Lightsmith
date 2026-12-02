@@ -52,7 +52,10 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 2 | engine | Lamplight start/stop, health, model load | cut-over: command line and Lamplight keys match Node on 16 starts and 6 engine picks (tests/engine_args.rs), start/health/stop/crash restart against a fake server (tests/engine_life.rs); beside role, shared graphics, step fit, hot experts and Bob-Net spread not yet ported |
 | 3 | agent | POST /api/chat: the agent loop, tools, Effort workflows | prompt assembly in progress (cut-over) |
 | 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 24 requests in 11 recorded turns byte-identical (tests/prompts.rs); unported settings refused by name; tools, approvals, queue and events not started |
-| 4 | the rest | Lab, setup, catalog, hands, voice, pictures, Bob-Net, ... | not started |
+| 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
+| 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are Node's last check in memory (Rust gives the never-checked answer), the rest reads files |
+| 4 | setup | GET /api/engines/check, /api/capabilities | ported, parity-tested; can switch on now (they read files and run `<engine> --help`). Bob has no GET /api/setup routes |
+| 4 | the rest | Lab, GET /api/brain-place, /api/brain-ctx, /api/engines/latest, hands, voice, pictures, Bob-Net, ... | not started |
 
 ## Settings (config.rs, settings.rs)
 
@@ -98,6 +101,39 @@ running; they move to Rust's own state at cut-over.
 | computerLabRoom, openscadHere, platform, os, features, autostart | from `Machine` | the computer itself |
 
 Not ported in the view: looks made on the character screen ("c:" ids) read as the default look's words.
+
+## Brains, catalogue and setup (models.rs, catalog.rs, setup.rs, brains.rs, host.rs)
+
+- GET /api/models: Node walks the model folders at every start and every 10 minutes and keeps the result in
+  inn/bob/model-scan.json; Rust reads that file (or walks in memory when there is none), so `scannedAt` is ignored in
+  parity. Node's GET also writes settings.json (sweepAdded drops catalogAdded ids that are done or removed); Rust works
+  the same result out in memory and writes nothing. Removed catalogue entries stay listed while a role uses them.
+- The shop's catalogue (shipped list, Lab-made brains from lab/made.json, catalog-latest.json, catalogAdded) is built
+  once at Node's start; Rust builds it on every read, so it differs only after a file changes under a running Node.
+- The engine table is generated from Bob's engines.js for each computer: `node brain/tools/engine-tables.mjs <bob>/app`
+  writes `data/engines.json`. Run it again when Bob's engines change.
+- /api/hardware takes processor, graphics card, memory and free disk from the `Machine`; tests pass made-up values.
+- Not ported yet: Maestro's own model list (read as empty), Bob-Net rooms in roles (empty), keys kept in the Windows
+  registry, Windows integrated-graphics reserved memory, free disk on Windows (null). Unproven in our lab, as we have
+  yet to test, on Windows and Mac.
+- Found while porting: status.rs `cloud` does not count keys saved in keys.json, so GET /api/status says cloud false
+  where Node says true (the brains home leaves /api/status out until that is fixed).
+
+Writes that stay Node's, and what each would take:
+
+| Route | What it would take |
+|---|---|
+| POST /api/models/download, /cancel, /pause, /resume, /clear | the download manager: queue and retries, resume from pieces, Hugging Face sign-in and gated checks, sha256 checks, downloads.json, the engine installs it starts |
+| POST /api/models/scan | the folder walk (ported, in memory) plus writing model-scan.json and telling the running engine |
+| POST /api/models/role, /use | settings.json writes through the settings cleaners, and loading or swapping the brain in the running engine |
+| POST /api/models/move, /remove | moving and deleting model files, rewriting picks and catalogAdded, freeing a loaded brain first |
+| POST /api/catalog/latest | the signed fetch of the newest list, its checks (ported) and writing catalog-latest.json |
+| POST /api/setup/answer | the first-run plan: equip choices, settings writes and the downloads they start |
+| POST /api/presets, /api/presets/pick | settings.json presetList writes (clean_preset is ported) and chat-presets.json |
+| POST /api/engines/back, /remove | swapping engine folders with their .previous copy and stopping the running engine |
+| POST /api/brain-place/calibrate, /stop, /use | calibration runs in the Lab and settings writes |
+
+Reads not ported yet: GET /api/brain-place and /api/brain-ctx (GGUF layer placement, chat memory sizing with kvCaps from `--help`, calibration results, the context picker in model-ctx.js), and GET /api/engines/latest (asks the engine's release page live).
 
 ## Running it (off by default)
 

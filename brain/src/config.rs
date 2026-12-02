@@ -68,6 +68,12 @@ pub struct Machine {
     pub time_zone: String,
     /// The folder of Bob's own program files (Node's appDir), which stays read-only to him.
     pub app_dir: PathBuf,
+    /// os.cpus()[0].model: the processor's name as the system gives it ('' when unknown).
+    pub cpu_model: String,
+    /// platform.js gpuInfo: the graphics card or built-in graphics, read once at start (host.rs), or None.
+    pub gpu: Option<Value>,
+    /// fs.statfsSync: the bytes free on the disk that holds a folder, or None.
+    pub disk_free: fn(&Path) -> Option<u64>,
 }
 
 impl Machine {
@@ -89,8 +95,14 @@ impl Machine {
         .to_string();
         let home_dir = env.get(if platform == "win32" { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
         let user_name = env.get("USER").or_else(|| env.get("USERNAME")).cloned().filter(|s| !s.is_empty()).unwrap_or_else(passwd_name);
+        let total_mem = mem_total();
+        let cpu_model = crate::host::cpu_model(&platform);
+        let gpu = crate::host::gpu_info(&platform, &arch, total_mem.unwrap_or(0) as f64, &cpu_model, env.get("BOB_PLATFORM").map(String::as_str));
         Machine {
-            total_mem: mem_total(),
+            total_mem,
+            cpu_model,
+            gpu,
+            disk_free: crate::host::disk_free,
             time_zone: local_zone(&env),
             app_dir: std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default(),
             platform,
@@ -112,6 +124,9 @@ impl Machine {
             total_mem: Some(32 << 30),
             time_zone: "UTC".into(),
             app_dir: PathBuf::from("/nonexistent-app"),
+            cpu_model: "Test CPU".into(),
+            gpu: None,
+            disk_free: |_| None,
         }
     }
 

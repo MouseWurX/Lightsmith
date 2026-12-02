@@ -3,6 +3,12 @@
   "ignore": {
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"
+    },
+    "/api/models": {
+      "/scannedAt": "when Node last walked the model folders (it walks them at every start); Rust reads the scan Node wrote"
+    },
+    "/api/idle": {
+      "/quietForSeconds": "seconds since the last chat in Node, since the first ask in Rust: a clock, not a setting"
     }
   },
   "homes": {
@@ -15,7 +21,20 @@
       "GET /api/topics",
       "GET /api/search?q=cat",
       "GET /api/pins?session=main",
-      "GET /api/brain"
+      "GET /api/brain",
+      "GET /api/models",
+      "GET /api/roles",
+      "GET /api/hardware",
+      "GET /api/models/caps?name=qwen3:8b",
+      "GET /api/models/caps?name=bad%20name",
+      "GET /api/models/caps",
+      "GET /api/idle",
+      "GET /api/presets",
+      "GET /api/presets?session=main",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/engines/check",
+      "GET /api/capabilities"
     ],
     "chatty": [
       "GET /api/history",
@@ -62,21 +81,117 @@
       "GET /api/pins?session=work-1",
       "GET /api/search?q=%F0%9F%90%88",
       "GET /api/history?session=longtitle&all=1",
-      "GET /api/search?q=word+abc"
+      "GET /api/search?q=word+abc",
+      "GET /api/models",
+      "GET /api/roles",
+      "GET /api/hardware",
+      "GET /api/models/caps?name=qwen3:8b",
+      "GET /api/models/caps?name=bad%20name",
+      "GET /api/models/caps",
+      "GET /api/idle",
+      "GET /api/presets",
+      "GET /api/presets?session=main",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/engines/check",
+      "GET /api/capabilities"
     ],
     "many": [
-      "GET /api/settings"
+      "GET /api/settings",
+      "GET /api/models",
+      "GET /api/roles",
+      "GET /api/hardware",
+      "GET /api/models/caps?name=qwen3:8b",
+      "GET /api/models/caps?name=bad%20name",
+      "GET /api/models/caps",
+      "GET /api/idle",
+      "GET /api/presets",
+      "GET /api/presets?session=main",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/engines/check",
+      "GET /api/capabilities"
     ],
     "broken": [
-      "GET /api/settings"
+      "GET /api/settings",
+      "GET /api/models",
+      "GET /api/roles",
+      "GET /api/hardware",
+      "GET /api/models/caps?name=qwen3:8b",
+      "GET /api/models/caps?name=bad%20name",
+      "GET /api/models/caps",
+      "GET /api/idle",
+      "GET /api/presets",
+      "GET /api/presets?session=main",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/engines/check",
+      "GET /api/capabilities"
     ],
     "status-coding": [
       "GET /api/status",
-      "GET /api/brain"
+      "GET /api/brain",
+      "GET /api/models",
+      "GET /api/roles",
+      "GET /api/hardware",
+      "GET /api/models/caps?name=qwen3:8b",
+      "GET /api/models/caps?name=bad%20name",
+      "GET /api/models/caps",
+      "GET /api/idle",
+      "GET /api/presets",
+      "GET /api/presets?session=main",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/engines/check",
+      "GET /api/capabilities"
     ],
     "status-gaming": [
       "GET /api/status",
-      "GET /api/brain"
+      "GET /api/brain",
+      "GET /api/models",
+      "GET /api/roles",
+      "GET /api/hardware",
+      "GET /api/models/caps?name=qwen3:8b",
+      "GET /api/models/caps?name=bad%20name",
+      "GET /api/models/caps",
+      "GET /api/idle",
+      "GET /api/presets",
+      "GET /api/presets?session=main",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/engines/check",
+      "GET /api/capabilities"
+    ],
+    "brains": [
+      "GET /api/presets",
+      "GET /api/presets?session=main",
+      "GET /api/presets?session=work-1",
+      "GET /api/presets?session=old-chat",
+      "GET /api/presets?session=ma.in",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/capabilities",
+      "GET /api/engines/check",
+      "GET /api/hardware",
+      "GET /api/idle",
+      "GET /api/models/caps?name=gemma4:e4b",
+      "GET /api/settings",
+      "GET /api/models",
+      "GET /api/roles"
+    ],
+    "brains-ollama": [
+      "GET /api/presets?session=main",
+      "GET /api/cloud",
+      "GET /api/catalog/latest",
+      "GET /api/capabilities",
+      "GET /api/engines/check",
+      "GET /api/hardware",
+      "GET /api/idle",
+      "GET /api/models/caps?name=qwen3:8b",
+      "GET /api/models/caps?name=x%3By",
+      "GET /api/settings",
+      "GET /api/models",
+      "GET /api/roles"
     ]
   }
 }
