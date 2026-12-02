@@ -8,6 +8,7 @@
 // door stays the only place that speaks HTTP.
 
 pub mod chats;
+pub mod core_config;
 pub mod history;
 pub mod config;
 pub mod home;
@@ -113,6 +114,8 @@ pub struct Route {
 
 /// Every route ported so far. Groups are added by the slices (see PORT.md).
 pub const ROUTES: &[Route] = &[
+    Route { group: "config", method: "GET", path: "/api/core/config", handle: core_config::get },
+    Route { group: "config", method: "POST", path: "/api/core/config", handle: core_config::post },
     Route { group: "history", method: "GET", path: "/api/history", handle: history::get_history },
     Route { group: "chats", method: "GET", path: "/api/chats", handle: chats::get_chats },
     Route { group: "chats", method: "GET", path: "/api/topics", handle: chats::get_topics },
@@ -121,6 +124,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chats", method: "GET", path: "/api/pins", handle: chats::get_pins },
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
 ];
+
+/// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.
+pub const ALWAYS: &[&str] = &["config"];
 
 /// The groups that exist, for checking --rust.
 pub fn groups() -> Vec<&'static str> {
@@ -133,7 +139,7 @@ pub fn groups() -> Vec<&'static str> {
 
 /// The row for this request if its group is switched on.
 pub fn find(on: &[String], method: &str, path: &str) -> Option<&'static Route> {
-    ROUTES.iter().find(|r| r.path == path && r.method == method && on.iter().any(|g| g == r.group))
+    ROUTES.iter().find(|r| r.path == path && r.method == method && (ALWAYS.contains(&r.group) || on.iter().any(|g| g == r.group)))
 }
 
 /// Decodes a query string the way URLSearchParams does (+ is a space, %XX bytes, bad escapes kept as they are).
@@ -187,7 +193,7 @@ mod tests {
 
     #[test]
     fn nothing_is_found_unless_its_group_is_on() {
-        for r in ROUTES {
+        for r in ROUTES.iter().filter(|r| !ALWAYS.contains(&r.group)) {
             assert!(find(&[], r.method, r.path).is_none());
             assert!(find(&[r.group.to_string()], r.method, r.path).is_some());
         }

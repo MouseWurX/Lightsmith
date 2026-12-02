@@ -126,15 +126,17 @@ async fn serve(opts: Options) -> std::io::Result<()> {
     );
     let _ = std::io::stdout().flush();
     // The Rust brain reads the same home as Node (BOB_CONFIG, BOB_AGENT_DIR, as start-core.mjs passes them on).
-    let rust_brain = if opts.rust.is_empty() {
-        None
-    } else {
+    // Built whenever the home is known: the always-on groups (lightsmith_brain::ALWAYS) need it even with --rust empty.
+    let rust_brain = {
         let env = |k: &str| match k {
             "BOB_AGENT_DIR" => opts.home.as_ref().map(|h| h.to_string_lossy().into_owned()).or_else(|| std::env::var(k).ok()),
             _ => std::env::var(k).ok(),
         };
-        let home = lightsmith_brain::Home::from_env(&env).map_err(|e| std::io::Error::other(format!("--rust needs Bob's home: {e}")))?;
-        Some(lightsmith_brain::Brain::new(home))
+        match lightsmith_brain::Home::from_env(&env) {
+            Ok(home) => Some(lightsmith_brain::Brain::new(home)),
+            Err(e) if !opts.rust.is_empty() => return Err(std::io::Error::other(format!("--rust needs Bob's home: {e}"))),
+            Err(_) => None,
+        }
     };
     let ctx = Arc::new(routes::Ctx { port, home: opts.home, plugins: opts.plugins, rust: opts.rust, brain: rust_brain });
     loop {

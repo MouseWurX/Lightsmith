@@ -327,3 +327,35 @@ fn overhead() {
         assert!(t50.saturating_sub(d50) < Duration::from_millis(1), "bob-core adds a millisecond or more");
     });
 }
+
+#[test]
+fn config_only_settings_are_answered_in_rust_with_nodes_gates() {
+    let root = std::env::temp_dir().join(format!("core-config-twin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("home/inn/bob")).unwrap();
+    std::fs::write(root.join("config.json"), r#"{"port":7777,"llamacpp":{"port":8091}}"#).unwrap();
+    let (cfg, home) = (root.join("config.json").to_string_lossy().into_owned(), root.join("home").to_string_lossy().into_owned());
+    let (_brain, front, _b, _c) = start(&[("BOB_CONFIG", &cfg), ("BOB_AGENT_DIR", &home)]);
+    rt().block_on(async {
+        let a = fetch(front, front, "GET", "/api/core/config", &[], vec![]).await;
+        assert_eq!(a.status, StatusCode::OK);
+        assert_eq!(json(&a)["config"]["llamacpp.port"], 8091);
+        let body = br#"{"llamacpp.port":8092}"#.to_vec();
+        let own = format!("http://127.0.0.1:{front}");
+        let refused = [
+            (vec![("content-type", "application/json")], StatusCode::FORBIDDEN), // no x-bob
+            (vec![("x-bob", "1"), ("content-type", "text/plain")], StatusCode::UNSUPPORTED_MEDIA_TYPE),
+            (vec![("x-bob", "1"), ("content-type", "application/json"), ("origin", "http://evil.example")], StatusCode::FORBIDDEN),
+            (vec![("x-bob", "1"), ("content-type", "application/json"), ("sec-fetch-site", "cross-site")], StatusCode::FORBIDDEN),
+        ];
+        for (h, want) in refused {
+            assert_eq!(fetch(front, front, "POST", "/api/core/config", &h, body.clone()).await.status, want, "{h:?}");
+        }
+        let a = fetch(front, front, "POST", "/api/core/config", &[("x-bob", "1"), ("content-type", "application/json"), ("origin", &own)], body).await;
+        assert_eq!(a.status, StatusCode::OK, "{}", String::from_utf8_lossy(&a.body));
+        assert_eq!(json(&a)["restart"], true);
+    });
+    let saved: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("config.json")).unwrap()).unwrap();
+    assert_eq!(saved["llamacpp"]["port"], 8092);
+    let _ = std::fs::remove_dir_all(&root);
+}

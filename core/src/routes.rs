@@ -66,6 +66,21 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     if method == "POST" && req.headers().get("x-bob").map(|v| v.as_bytes()) != Some(b"1") {
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" }));
     }
+    // Node's refuseForeign (src/guard.js): Origin is this address, not marked as another site, and a body a plain web
+    // form can't send. The Rust routes take JSON only, so only JSON passes here.
+    if method != "GET" && method != "HEAD" {
+        let h = |n: &str| req.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
+        let (origin, site, host) = (h("origin"), h("sec-fetch-site"), h("host"));
+        let foreign = (!origin.is_empty() && origin != format!("http://{host}") && origin != format!("https://{host}"))
+            || (!site.is_empty() && site != "same-origin" && site != "none");
+        if foreign {
+            return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "refused (other website)" }));
+        }
+        let ct = h("content-type");
+        if !(ct == "application/json" || ct.starts_with("application/json;") || ct.starts_with("application/json ")) {
+            return json(StatusCode::UNSUPPORTED_MEDIA_TYPE, &serde_json::json!({ "error": "refused (content type)" }));
+        }
+    }
     let mut call = lightsmith_brain::Call::get(&req.uri().to_string());
     call.path = req.uri().path().to_string();
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
