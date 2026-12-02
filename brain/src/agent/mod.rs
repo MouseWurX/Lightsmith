@@ -13,8 +13,11 @@
 
 pub mod flow;
 pub mod hats;
+pub mod live;
 pub mod prompt;
 pub mod request;
+pub mod run_tools;
+pub mod stream;
 pub mod tools;
 pub mod words;
 

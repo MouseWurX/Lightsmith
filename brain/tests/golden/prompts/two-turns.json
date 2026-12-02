@@ -13,12 +13,309 @@
     {
       "text": "What is on my notice board?",
       "effort": "low",
-      "final": "One quest: fix the bike."
+      "final": "One quest: fix the bike.",
+      "events": [
+        {
+          "type": "start",
+          "text": "What is on my notice board?",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "1c95f132",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "notice_board",
+          "summary": "notice board: read",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "1c95f132",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "One ",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "quest: ",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "fix ",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "bike.",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "4425e635",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "One quest: fix the bike.",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "steps",
+          "list": [
+            {
+              "tool": "notice_board",
+              "what": "notice board: read",
+              "ok": true,
+              "ms": 5,
+              "chars": 67,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "4425e635",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "cb3e620e-28b4-4988-b55e-1e606d42c737",
+          "sessionId": "main"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "What is on my notice board?",
+          "at": 1773480360564,
+          "id": "1c95f132"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "function": {
+                "name": "notice_board",
+                "arguments": {
+                  "action": "read"
+                }
+              }
+            }
+          ],
+          "id": "ef6da356",
+          "at": 1773480361278
+        },
+        {
+          "role": "tool",
+          "tool_name": "notice_board",
+          "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+          "tool_call_id": "call_board",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "One quest: fix the bike.",
+          "id": "4425e635",
+          "at": 1773480361233,
+          "steps": [
+            {
+              "tool": "notice_board",
+              "what": "notice board: read",
+              "ok": true,
+              "ms": 5,
+              "chars": 67,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ]
     },
     {
       "text": "Thanks. How long will it take?",
       "effort": "low",
-      "final": "About an hour."
+      "final": "About an hour.",
+      "events": [
+        {
+          "type": "start",
+          "text": "Thanks. How long will it take?",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "952cb054",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "About ",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "an ",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "hour.",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "8742dc93",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "About an hour.",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "8742dc93",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "e87440fe-ee5e-4f54-9b5c-c7106cf6d981",
+          "sessionId": "main"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "What is on my notice board?",
+          "at": 1773480360564,
+          "id": "1c95f132"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "function": {
+                "name": "notice_board",
+                "arguments": {
+                  "action": "read"
+                }
+              }
+            }
+          ],
+          "id": "ef6da356",
+          "at": 1773480361278
+        },
+        {
+          "role": "tool",
+          "tool_name": "notice_board",
+          "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+          "tool_call_id": "call_board",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "One quest: fix the bike.",
+          "id": "4425e635",
+          "at": 1773480361233,
+          "steps": [
+            {
+              "tool": "notice_board",
+              "what": "notice board: read",
+              "ok": true,
+              "ms": 5,
+              "chars": 67,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        },
+        {
+          "role": "user",
+          "content": "Thanks. How long will it take?",
+          "at": 1773480361621,
+          "id": "952cb054"
+        },
+        {
+          "role": "assistant",
+          "content": "About an hour.",
+          "id": "8742dc93",
+          "at": 1773480361697,
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ]
     }
   ],
   "replies": [

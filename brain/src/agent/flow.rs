@@ -1,7 +1,8 @@
 // The steps of one turn, in Node's order, and the request each step sends (brain-turns.js run, brain-run-on.js runOn,
 // moot.js runMoot, solo-effort.js soloRun, brain-hats.js wearHat). What the model answers and what each tool gives
-// back come in from outside (a `Script`): this runs no tool and talks to no server. The real loop will feed it live
-// answers instead (MAP.md, "What is left").
+// back come in from a `Driver`: a recorded `Script` in the prompt test, or the live loop (live.rs), which streams the
+// model's answers, runs the tools and says each step on the events stream. This file itself runs no tool and talks to
+// no server.
 //
 // Prefix stability: the system prompt and the tool list are worked out once per run of the loop and stay the same at
 // every step; the time, the "Right now" line and the Effort line go in the turn note before the user's message, and
@@ -99,6 +100,32 @@ impl Script<'_> {
     }
 }
 
+/// Where the answers and tool results of a turn come from.
+pub trait Driver {
+    /// The model's answer to one request (`body`, exactly as sent), as Bob keeps it in the chat: content, and calls
+    /// with their arguments as objects. `review` is the reviewer copy's request (brain-hats.js wearHat).
+    fn reply(&mut self, body: &Value, review: bool) -> Built<Value>;
+    /// One tool call's result, as the tool message Bob keeps (brain-run-on.js toolMessage). `msgs` is the job's chat.
+    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Value>;
+    /// The user's message is going into the chat (Node gives it a time and an id and says "asked").
+    fn asked(&mut self, _user: &mut Value) {}
+    /// A round of tool calls is over and the loop goes on to its next step.
+    fn round_done(&mut self) {}
+    /// Stop was pressed: the loop ends before its next step (brain-run-on.js, item 244).
+    fn stopped(&self) -> bool {
+        false
+    }
+}
+
+impl Driver for Script<'_> {
+    fn reply(&mut self, _body: &Value, _review: bool) -> Built<Value> {
+        Ok(Script::reply(self))
+    }
+    fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Value> {
+        self.result(call["id"].as_str().unwrap_or(""))
+    }
+}
+
 /// Which part of a Max job a run of the loop is (solo-effort.js phase).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -109,14 +136,14 @@ enum Phase {
 }
 
 /// One turn being worked out: the job's conversation and the requests sent so far.
-pub struct Turn<'a, 's> {
+pub struct Turn<'a> {
     env: &'a Env,
     text: String,
     effort: Effort,
     solo: bool,
     pub msgs: Vec<Value>,
     pub sent: Vec<Value>,
-    script: &'a mut Script<'s>,
+    driver: &'a mut dyn Driver,
     clock: &'a mut Clock,
     /// A run of the loop has happened in this job (Node's `ran`: later runs are "again").
     ran: bool,
@@ -124,23 +151,29 @@ pub struct Turn<'a, 's> {
 
 /// One turn of a chat: the history before it, the user's words and the Effort. Returns the requests, in order, and
 /// the conversation after the turn.
-pub fn replay(env: &Env, history: Vec<Value>, text: &str, effort: &str, script: &mut Script, clock: &mut Clock) -> Built<(Vec<Value>, Vec<Value>)> {
+pub fn replay(env: &Env, history: Vec<Value>, text: &str, effort: &str, driver: &mut dyn Driver, clock: &mut Clock) -> Built<(Vec<Value>, Vec<Value>)> {
+    let (mut msgs, mut sent) = (history, Vec::new());
+    turn(env, &mut msgs, &mut sent, text, effort, driver, clock)?;
+    Ok((sent, msgs))
+}
+
+/// One turn on `msgs` (the chat before it; the turn's messages are added to it as they come, so a turn that stops or
+/// fails part way still leaves what it did, as Node's job copy does). The requests sent go in `sent`, also when the
+/// turn stops or fails part way.
+pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str, effort: &str, driver: &mut dyn Driver, clock: &mut Clock) -> Built<()> {
     check_settings(&env.cfg)?;
     check_env(env)?;
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: history, sent: Vec::new(), script, clock, ran: false };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false };
     let base = t.msgs.len();
-    match (solo, t.effort) {
-        (true, Effort::High) => t.solo_high()?,
-        (true, Effort::Extreme) => t.solo_max()?,
-        _ => {
-            t.run_on("", Phase::None, false, None)?;
-            if !solo && t.effort.careful() {
-                t.moot(base)?;
-            }
-        }
-    }
-    Ok((t.sent, t.msgs))
+    let done = match (solo, t.effort) {
+        (true, Effort::High) => t.solo_high(),
+        (true, Effort::Extreme) => t.solo_max(),
+        _ => t.run_on("", Phase::None, false, None).and_then(|_| if !solo && t.effort.careful() { t.moot(base) } else { Ok(()) }),
+    };
+    *msgs = std::mem::take(&mut t.msgs);
+    *sent = std::mem::take(&mut t.sent);
+    done
 }
 
 /// What about the computer and the brain this slice can't build for yet.
@@ -173,7 +206,7 @@ fn calls_of(m: &Value) -> Option<&Vec<Value>> {
     m.get("tool_calls").and_then(Value::as_array).filter(|a| !a.is_empty())
 }
 
-impl Turn<'_, '_> {
+impl Turn<'_> {
     fn model(&self) -> Built<String> {
         match self.env.cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty()) {
             Some(m) => Ok(m.to_string()),
@@ -181,11 +214,12 @@ impl Turn<'_, '_> {
         }
     }
 
-    fn send(&mut self, ask: &Ask) -> Built<()> {
+    /// Sends one request and returns the answer.
+    fn send(&mut self, ask: &Ask, review: bool) -> Built<Value> {
         let b = request::body(ask)?;
-        self.sent.push(b);
+        self.sent.push(b.clone());
         self.clock.sent += 1;
-        Ok(())
+        self.driver.reply(&b, review)
     }
 
     /// brain-run-on.js runOn: one run of the job loop. `note` is Bob's hidden note for this part of a High or Max job
@@ -203,7 +237,9 @@ impl Turn<'_, '_> {
             self.msgs.push(hidden(note));
         } else {
             prompt::settle_old(&mut self.msgs);
-            self.msgs.push(json!({ "role": "user", "content": self.text }));
+            let mut user = json!({ "role": "user", "content": self.text });
+            self.driver.asked(&mut user);
+            self.msgs.push(user);
         }
         let turn_start = if again { self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0) } else { self.msgs.len() - 1 };
         let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
@@ -235,7 +271,6 @@ impl Turn<'_, '_> {
         if !env.recalled.is_empty() {
             note_text = format!("{note_text}\n\n{}", env.recalled);
         }
-        let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
         let mut tools = if no_tools { Vec::new() } else { groups.front_desk_tools(env)? };
         if self.solo && phase == Phase::Plan {
             tools.retain(|t| tools::look_only(t["function"]["name"].as_str().unwrap_or("")));
@@ -243,6 +278,9 @@ impl Turn<'_, '_> {
         let max_steps = left.map(|l| l.max(2));
         let last_round = false;
         for step in 0.. {
+            if self.driver.stopped() {
+                return unsupported("Stopped.");
+            }
             let tool_ran = self.msgs[turn_start..].iter().any(|m| m["role"] == "tool");
             if max_steps == Some(step + 1) && tool_ran && !no_tools {
                 return unsupported("the last step of a capped run (a few extra steps once a turn, then no tools)");
@@ -262,10 +300,12 @@ impl Turn<'_, '_> {
             if !track.is_empty() {
                 view.push(json!({ "role": "system", "content": track }));
             }
+            // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
+            // is in the next step's system prompt (the prefix changes there, in Node too).
+            let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
             let mut messages = vec![json!({ "role": "system", "content": steady })];
             messages.extend(meanwhile_near(view, &note_text));
-            self.send(&Ask { model: &model, messages: &messages, tools: step_tools, loaded_ctx, think: think_now, coding: false })?;
-            let reply = self.script.reply();
+            let reply = self.send(&Ask { model: &model, messages: &messages, tools: step_tools, loaded_ctx, think: think_now, coding: false }, false)?;
             let calls = calls_of(&reply).cloned();
             self.msgs.push(reply);
             let Some(calls) = calls else { break };
@@ -273,10 +313,10 @@ impl Turn<'_, '_> {
                 return unsupported("tool calls written in a step that offers no tools");
             }
             for c in &calls {
-                let id = c["id"].as_str().unwrap_or("").to_string();
-                let r = self.script.result(&id)?;
+                let r = self.driver.tool(c, &self.msgs)?;
                 self.msgs.push(r);
             }
+            self.driver.round_done();
         }
         Ok(())
     }
@@ -286,7 +326,17 @@ impl Turn<'_, '_> {
         if self.solo {
             return match self.effort {
                 Effort::Low => Think::Off,
-                Effort::Extreme => Think::High,
+                // Node's soloThink returns 'high' for every Max request (each step, the answer). The owner's rule
+                // (Dec 1) is thinking on plan and review steps only, at every Effort: Max thinks on its plan (the
+                // reviews pass their own setting to `reviewer`), and its steps and answer don't. A deliberate
+                // difference from Node (MAP.md, tests/prompts.rs DELIBERATE).
+                Effort::Extreme => {
+                    if phase == Phase::Plan {
+                        Think::High
+                    } else {
+                        Think::Off
+                    }
+                }
                 _ => {
                     let p = match phase {
                         Phase::None if last_round => Phase::Answer,
@@ -329,8 +379,7 @@ impl Turn<'_, '_> {
         if max_steps == Some(1) {
             messages.push(json!({ "role": "system", "content": words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) }));
         }
-        self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false })?;
-        let reply = self.script.reply();
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false }, true)?;
         if calls_of(&reply).is_some() {
             return unsupported("a review that calls tools (their results aren't in the saved chat to replay)");
         }
