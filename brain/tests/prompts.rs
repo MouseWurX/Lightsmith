@@ -29,6 +29,11 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
+    ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
+    ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),
+    ("stop-word", "a stop word sent while the job runs stops it"),
+    ("delay-word", "a timed wait word pauses the job, which picks itself up when the time is up"),
+    ("wrap-word", "a wrap word sent while the job runs: the next step wraps up"),
 ];
 
 fn read(p: &Path) -> Value {

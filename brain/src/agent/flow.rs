@@ -172,6 +172,18 @@ pub trait Driver {
     fn stopped(&self) -> bool {
         false
     }
+    /// "Stop after this step" (a wrap word, or the Tasks button): no more tools, he wraps up (job.stopAfter).
+    fn stop_after(&self) -> bool {
+        false
+    }
+    /// The job carries on after a pause or a restart (handoff.js): the note the brain is told (job.carryOn).
+    fn carry_on(&self) -> Option<String> {
+        None
+    }
+    /// The steps that finished before the job carried on (job.before).
+    fn before(&self) -> Vec<Value> {
+        Vec::new()
+    }
 }
 
 impl Driver for Script<'_> {
@@ -221,6 +233,8 @@ struct Ctx {
     groups: Option<Groups>,
     no_tools: bool,
     last_round: bool,
+    /// "Stop after this step" took effect (ctx.softStopped).
+    soft_stopped: bool,
     retrying: bool,
     wrapped: bool,
     claim_checked: bool,
@@ -259,6 +273,7 @@ impl Ctx {
             groups: None,
             no_tools,
             last_round: false,
+            soft_stopped: false,
             retrying: false,
             wrapped: false,
             claim_checked: false,
@@ -332,6 +347,25 @@ fn tool_message(call: &Value, text: &str, ok: Option<bool>) -> Value {
         m["ok"] = json!(o);
     }
     m
+}
+
+/// job-helps.js SOFT_STOP_LINE.
+const SOFT_STOP_LINE: &str = "⏸ Stopping after this step, as asked. Wrapping up with what I have.";
+
+/// job-helps.js stepsRan: the tools that really ran since the ask, each with how often.
+fn steps_ran(msgs: &[Value]) -> Vec<String> {
+    let mut n: Vec<(String, usize)> = Vec::new();
+    for m in msgs {
+        if m["role"] != "tool" || jsre::test(r"^\(Not (?:run|done)", "", m.get("content").and_then(Value::as_str).unwrap_or("")) {
+            continue;
+        }
+        let k = [m.get("tool_name"), m.get("name")].into_iter().flatten().find(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "a tool".into());
+        match n.iter_mut().find(|e| e.0 == k) {
+            Some(e) => e.1 += 1,
+            None => n.push((k, 1)),
+        }
+    }
+    n.into_iter().take(12).map(|(k, c)| if c > 1 { format!("{k} ×{c}") } else { k }).collect()
 }
 
 /// brain-run-on.js LONG_CODER: /qwen3\.6[-_ ]?35b/i, whose retries think it through.
@@ -435,6 +469,12 @@ impl Turn<'_> {
         } else {
             prompt::settle_old(&mut self.msgs);
             let mut user = json!({ "role": "user", "content": self.text });
+            // 1.5.38: carrying on after a pause or a restart, the brain is told which steps already finished (the chat
+            // shows only the user's own words).
+            if let Some(note) = self.driver.carry_on() {
+                user["content"] = json!(format!("{}\n\n{note}", self.text));
+                user["text"] = json!(self.text);
+            }
             self.driver.asked(&mut user);
             self.msgs.push(user);
         }
@@ -447,6 +487,11 @@ impl Turn<'_> {
             return unsupported("a long pasted text (loop-help.js PASTED_NOTE)");
         }
         let mut ctx = Ctx::new(&self.text, no_tools);
+        // Item 171: the last action that finished before Bob was closed (or the job paused), asked for again first
+        // thing, hands back its result instead of running twice.
+        if let Some((name, args, text)) = super::handoff::last_finished(&self.driver.before()) {
+            ctx.last_doing = Some((guards::call_key(&name, &args), format!("{text} (this finished before Bob was closed)")));
+        }
         if self.solo {
             // job.soloSeen: the repeat guard and the record go on through every part of a High or Max job.
             ctx.calls_seen = std::mem::take(&mut self.solo_seen);
@@ -495,6 +540,16 @@ impl Turn<'_> {
         loop {
             if self.driver.stopped() {
                 return unsupported("Stopped.");
+            }
+            // Jobs (job-helps.js): "Stop after this step" pressed (or a wrap word): no more tools, he wraps up.
+            if !ctx.last_round && step > 0 && !ctx.soft_stopped && self.driver.stop_after() {
+                ctx.soft_stopped = true;
+                ctx.no_tools = true;
+                ctx.last_round = true;
+                let ran = steps_ran(&self.msgs[turn_start..]);
+                let found = if ran.is_empty() { "No step ran yet, so there is nothing found to report.".to_string() } else { format!("The steps that really ran: {}. Report only what their results say; count nothing they didn't show.", ran.join(", ")) };
+                self.msgs.push(hidden(&format!("{who} pressed \"Stop after this step\". Don't start anything new: no more tool calls. Say plainly what you did and found, what is left undone, and how to carry on. {found}")));
+                self.driver.event(json!({ "type": "announce", "text": SOFT_STOP_LINE }));
             }
             let tool_ran = self.msgs[turn_start..].iter().any(|m| m["role"] == "tool");
             if max_steps.is_some_and(|m| step + 1 >= m as isize) && tool_ran && !ctx.no_tools {
@@ -908,8 +963,12 @@ impl Turn<'_> {
             let mut ran_it = false;
             let mut ok: Option<bool> = None;
             let text: String;
+            let before = self.driver.before();
             if let Some(b) = call.get("bounce").and_then(Value::as_str) {
                 text = b.to_string();
+            } else if let Some(note) = super::handoff::done_before(&before, &name, &args) {
+                // Item 245: this exact action finished before Bob restarted (or the job paused). It isn't done twice.
+                text = note;
             } else if again == "stop" {
                 ctx.repeat_stop = true;
                 text = "(Not run: this exact call came three times this turn, so the turn has stopped.)".into();

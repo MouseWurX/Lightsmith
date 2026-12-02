@@ -20,6 +20,10 @@
 // among the status lines, depends on timing. The queue events (Tasks: the job waiting, working, handed to a copy, done
 // or stopped; times as 0) and the status line up to the job's "idle" must match; what comes after that idle is the
 // engine keeping Bob light (waking the chat brain again), and the "brain" events, are the engine's and aren't compared.
+// The one-line notes (busy-note: what a stop or wait word did) are compared as their own list.
+// A turn may send a message or press a Tasks button while it runs (`during`, once an event of the turn comes, or once
+// the status line says Bob is thinking on a loaded brain), be a message the app acts on itself (no job: its answer is
+// compared), or `follow` the last job when it runs again (after "go on", Resume, or a delay that ran out).
 //
 // Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
 
@@ -302,18 +306,24 @@ fn rands_v(v: &Value, seen: &mut Vec<String>) -> Value {
     serde_json::from_str(&rands(&serde_json::to_string(v).unwrap(), seen)).unwrap()
 }
 
-/// The events without a turn id, as compared: queue events (times as 0, ids numbered) and the status line up to the
-/// job's idle, each with repeats in a row taken as one.
-fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>) {
+/// The events without a turn id, as compared: queue events (times as 0, ids numbered), the status line up to the
+/// job's idle, and the one-line notes (busy-note: what a stop or wait word did), each with repeats in a row taken as
+/// one.
+fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
     let mut queue: Vec<Value> = Vec::new();
     let mut status: Vec<Value> = Vec::new();
+    let mut notes: Vec<Value> = Vec::new();
     let mut idle = false;
     for e in evs {
+        if e["type"] == "busy-note" {
+            notes.push(e.clone());
+            continue;
+        }
         if e["type"] == "queue" {
             let mut e = e.clone();
             for j in e["jobs"].as_array_mut().into_iter().flatten() {
                 j["id"] = ids.of(&j["id"]);
-                for k in ["at", "startedAt", "doneAt"] {
+                for k in ["at", "startedAt", "doneAt", "pausedAt"] {
                     if j.get(k).is_some() {
                         j[k] = json!(0);
                     }
@@ -336,7 +346,7 @@ fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>) {
             idle = e["state"] == "idle";
         }
     }
-    (queue, status)
+    (queue, status, notes)
 }
 
 /// Where two lists of values first differ.
@@ -428,14 +438,72 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let (mut n_req, mut n_ev, mut n_saved, mut n_others) = (0, 0, 0, 0);
     let refused = REFUSED.iter().find(|(c, _)| *c == name).map(|(_, why)| *why);
     let (mut want_rands, mut got_rands) = (Vec::new(), Vec::new());
+    let mut last_id = String::new();
+    // What a POST answered, as the recorder keeps it: the chat route's JSON, or { status, body } for a Tasks button.
+    let act = |a: &Value, job: &str| -> Value {
+        if let Some(t) = a.get("chat").and_then(Value::as_str) {
+            return desk.chat(&json!({ "sessionId": session, "text": t, "effort": "low" })).body;
+        }
+        let r = desk.queue_button(a["queue"].as_str().unwrap_or(""), &json!({ "id": job }));
+        json!({ "status": r.status, "body": r.body })
+    };
     for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
         let before = m.log.lock().unwrap().len();
-        let r = desk.chat(&json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] }));
-        let id = r.body["turnId"].as_str().ok_or(format!("{name} turn {i}: {:?}", r))?.to_string();
+        // follow: the last job running again (resumed by words, a Tasks button or its own timer), under its own id.
+        let mut reply: Option<Value> = None;
+        let id = if turn["follow"] == true {
+            if turn.get("text").is_some_and(Value::is_string) {
+                reply = Some(act(&json!({ "chat": turn["text"] }), ""));
+            } else if turn.get("queue").is_some() {
+                reply = Some(act(&json!({ "queue": turn["queue"] }), &last_id));
+            }
+            last_id.clone()
+        } else {
+            let r = desk.chat(&json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] }));
+            match r.body["turnId"].as_str() {
+                Some(t) => t.to_string(),
+                None if r.status == 200 => {
+                    reply = Some(r.body.clone());
+                    String::new()
+                }
+                None => return Err(format!("{name} turn {i}: {:?}", r)),
+            }
+        };
+        if let Some(r) = &reply {
+            if Some(r) != turn.get("reply") {
+                return Err(format!("{name} turn {i}: answered\n  want {}\n  got  {r}", turn.get("reply").cloned().unwrap_or(Value::Null)));
+            }
+        }
+        let mut during: Vec<(Value, bool)> = turn.get("during").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().map(|d| (d, false)).collect();
+        let mut during_replies: Vec<Value> = Vec::new();
         let mut got = Vec::new();
         let mut others = Vec::new();
         let (mut stopped, deadline) = (false, Instant::now() + Duration::from_secs(60));
-        loop {
+        if id.is_empty() {
+            // A message the app acted on itself: no job ran. What it said comes in a moment.
+            let until = Instant::now() + Duration::from_millis(turn.get("settleMs").and_then(Value::as_u64).unwrap_or(600));
+            while Instant::now() < until {
+                if let Ok(ev) = rx.recv_timeout(Duration::from_millis(20)) {
+                    if ev.get("turnId").is_none() {
+                        others.push(ev);
+                    }
+                }
+            }
+        }
+        while !id.is_empty() {
+            // during: a message or a Tasks button once an event of the turn comes ("brain-ready": the status line says
+            // Bob is thinking on a loaded brain, so the request is about to go out).
+            for (d, sent) in during.iter_mut() {
+                let on = d["on"].as_str().unwrap_or("");
+                let seen = if on == "brain-ready" { others.iter().any(|e| e["type"] == "status" && e["state"] == "thinking" && !e["model"].is_null()) } else { got.iter().any(|e: &Value| e["type"] == on) };
+                if !*sent && seen {
+                    *sent = true;
+                    if let Some(ms) = d.get("delayMs").and_then(Value::as_u64) {
+                        std::thread::sleep(Duration::from_millis(ms));
+                    }
+                    during_replies.push(act(d, &id));
+                }
+            }
             let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else {
                 if Instant::now() > deadline {
                     return Err(format!("{name} turn {i}: no done"));
@@ -471,9 +539,16 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                 break;
             }
         }
+        if !id.is_empty() {
+            last_id = id.clone();
+        }
+        let want_during = turn.get("duringReplies").and_then(Value::as_array).cloned().unwrap_or_default();
+        if during_replies != want_during {
+            return Err(format!("{name} turn {i}: what the messages sent during the turn answered\n  want {want_during:?}\n  got  {during_replies:?}"));
+        }
         // The job's end on the Tasks list comes just after "done".
         let finished = |e: &Value| e["type"] == "queue" && e["jobs"].as_array().is_some_and(|l| l.iter().any(|j| j["id"] == id.as_str() && !["waiting", "working"].contains(&j["state"].as_str().unwrap_or(""))));
-        let until = Instant::now() + Duration::from_secs(5);
+        let until = Instant::now() + Duration::from_secs(if id.is_empty() { 0 } else { 5 });
         while !others.iter().any(finished) && Instant::now() < until {
             if let Ok(ev) = rx.recv_timeout(Duration::from_millis(20)) {
                 if ev.get("turnId").is_none() {
@@ -511,15 +586,18 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             return Err(format!("{name} turn {i}: events differ at {}", first_diff("event", &want_ev, &got_ev)));
         }
         n_ev += got_ev.len();
-        let (want_q, want_st) = norm_others(&rands_v(&turn["others"], &mut want_rands).as_array().cloned().unwrap_or_default(), &mut wi);
-        let (got_q, got_st) = norm_others(&rands_v(&scrub(&Value::Array(others), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
+        let (want_q, want_st, want_n) = norm_others(&rands_v(&turn["others"], &mut want_rands).as_array().cloned().unwrap_or_default(), &mut wi);
+        let (got_q, got_st, got_n) = norm_others(&rands_v(&scrub(&Value::Array(others), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
+        if want_n != got_n {
+            return Err(format!("{name} turn {i}: notes differ at {}", first_diff("note", &want_n, &got_n)));
+        }
         if want_q != got_q {
             return Err(format!("{name} turn {i}: queue events differ at {}", first_diff("queue event", &want_q, &got_q)));
         }
         if want_st != got_st {
             return Err(format!("{name} turn {i}: status lines differ at {}", first_diff("status", &want_st, &got_st)));
         }
-        n_others += got_q.len() + got_st.len();
+        n_others += got_q.len() + got_st.len() + got_n.len();
         let file = home.data_dir.join("sessions").join(format!("{}.json", session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>()));
         let saved: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
         let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&saved, &root_s), &mut got_rands), &mut gi));
@@ -544,6 +622,10 @@ fn live_turns_match_node() {
     let clock = cases["clock"].as_str().unwrap().to_string();
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
     files.sort();
+    // LIVE_CASES=a,b replays only those recordings (while working on one); the full run is the default.
+    if let Ok(only) = std::env::var("LIVE_CASES") {
+        files.retain(|f| only.split(',').any(|o| f.file_stem().is_some_and(|s| s == o)));
+    }
     let mut failed = Vec::new();
     let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0);
     for f in &files {

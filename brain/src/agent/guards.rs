@@ -894,7 +894,7 @@ fn base_name(p: &str) -> String {
 }
 
 /// verify.js describe.
-fn describe(name: &str, args: &Value) -> String {
+pub(crate) fn describe(name: &str, args: &Value) -> String {
     let s = |k: &str| args.get(k).filter(|v| jsx::truthy(Some(v))).map(|v| jsx::string(Some(v)));
     let base = |p: Option<String>| p.map(|p| base_name(&p)).unwrap_or("a file".into());
     match name {

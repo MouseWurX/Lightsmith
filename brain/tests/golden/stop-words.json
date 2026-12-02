@@ -1,0 +1,1232 @@
+[
+ {
+  "text": "stop",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "stop",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "Stop!",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "Stop!",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "STOP.",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "STOP.",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "no",
+  "asking": false,
+  "word": {
+   "kind": "stop",
+   "bare": true
+  }
+ },
+ {
+  "text": "no",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "No.",
+  "asking": false,
+  "word": {
+   "kind": "stop",
+   "bare": true
+  }
+ },
+ {
+  "text": "No.",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "nope",
+  "asking": false,
+  "word": {
+   "kind": "stop",
+   "bare": true
+  }
+ },
+ {
+  "text": "nope",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "no no",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "no no",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "nooo",
+  "asking": false,
+  "word": {
+   "kind": "stop",
+   "bare": true
+  }
+ },
+ {
+  "text": "nooo",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "no, stop",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "no, stop",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "no no no stop",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "no no no stop",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "wait",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait wait",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait wait",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold on",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold on",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold on a sec",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold on a sec",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hang on",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hang on",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "one sec",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "one sec",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "just a moment",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "just a moment",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "give me a minute",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "give me a minute",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait a minute",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait a minute",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait 10 minutes",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 600000
+  }
+ },
+ {
+  "text": "wait 10 minutes",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 600000
+  }
+ },
+ {
+  "text": "wait 2 seconds",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 2000
+  }
+ },
+ {
+  "text": "wait 2 seconds",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 2000
+  }
+ },
+ {
+  "text": "pause for an hour",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 3600000
+  }
+ },
+ {
+  "text": "pause for an hour",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 3600000
+  }
+ },
+ {
+  "text": "pause for half an hour",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 1800000
+  }
+ },
+ {
+  "text": "pause for half an hour",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 1800000
+  }
+ },
+ {
+  "text": "give me a couple of minutes",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 120000
+  }
+ },
+ {
+  "text": "give me a couple of minutes",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 120000
+  }
+ },
+ {
+  "text": "give me a few mins",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 180000
+  }
+ },
+ {
+  "text": "give me a few mins",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 180000
+  }
+ },
+ {
+  "text": "delay it 5 min",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 300000
+  }
+ },
+ {
+  "text": "delay it 5 min",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 300000
+  }
+ },
+ {
+  "text": "do it in 20 minutes",
+  "asking": false,
+  "word": {
+   "kind": "delay",
+   "ms": 1200000
+  }
+ },
+ {
+  "text": "do it in 20 minutes",
+  "asking": true,
+  "word": {
+   "kind": "delay",
+   "ms": 1200000
+  }
+ },
+ {
+  "text": "wait 1.5 hours",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "wait 1.5 hours",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "wait 30 hours",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait 30 hours",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "wait 2 days",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "wait 2 days",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "later",
+  "asking": false,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "later",
+  "asking": true,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "not now",
+  "asking": false,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "not now",
+  "asking": true,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "park it",
+  "asking": false,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "park it",
+  "asking": true,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "put it on hold",
+  "asking": false,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "put it on hold",
+  "asking": true,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "maybe later",
+  "asking": false,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "maybe later",
+  "asking": true,
+  "word": {
+   "kind": "delay"
+  }
+ },
+ {
+  "text": "that'll do",
+  "asking": false,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "that'll do",
+  "asking": true,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "enough",
+  "asking": false,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "enough",
+  "asking": true,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "that's enough now",
+  "asking": false,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "that's enough now",
+  "asking": true,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "wrap it up",
+  "asking": false,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "wrap it up",
+  "asking": true,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "stop after this step",
+  "asking": false,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "stop after this step",
+  "asking": true,
+  "word": {
+   "kind": "wrap"
+  }
+ },
+ {
+  "text": "go on",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "go on",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "carry on",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "carry on",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "ok go ahead",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "ok go ahead",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "false alarm, carry on",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "false alarm, carry on",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "resume",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "resume",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "keep going please",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "keep going please",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "what are you doing",
+  "asking": false,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "what are you doing",
+  "asking": true,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "wtf",
+  "asking": false,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "wtf",
+  "asking": true,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "what the fuck",
+  "asking": false,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "what the fuck",
+  "asking": true,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "oh no",
+  "asking": false,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "oh no",
+  "asking": true,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "shit",
+  "asking": false,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "shit",
+  "asking": true,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "omg",
+  "asking": false,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "omg",
+  "asking": true,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "cancel",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "cancel",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "cancel it please",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "cancel it please",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "abort the job",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "abort the job",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "never mind",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "never mind",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "nvm",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "nvm",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "forget it",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "forget it",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "belay that order",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "belay that order",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "don't",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "don't",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "don't do that",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "don't do that",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "scrap that",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "scrap that",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "hey bob stop it",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "hey bob stop it",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "ok stop now",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "ok stop now",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "halt",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "halt",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "quit",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "quit",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "kill it",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "kill it",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "stand by",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "stand by",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "freeze",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "freeze",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold it",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold it",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold up",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "hold up",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "pause",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "pause",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "pause it",
+  "asking": false,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "pause it",
+  "asking": true,
+  "word": {
+   "kind": "pause"
+  }
+ },
+ {
+  "text": "🛑 stop",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "🛑 stop",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "stop 🙏",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "stop 🙏",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "“stop”",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "“stop”",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "Don’t",
+  "asking": false,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "Don’t",
+  "asking": true,
+  "word": {
+   "kind": "stop"
+  }
+ },
+ {
+  "text": "don't stop the server",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "don't stop the server",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "how do I pause a video?",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "how do I pause a video?",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "wait for the download, then install it",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "wait for the download, then install it",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "stop\nnow",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "stop\nnow",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "please stop what you are doing right now thanks a lot bob ok",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "please stop what you are doing right now thanks a lot bob ok",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "   ",
+  "asking": false,
+  "word": null
+ },
+ {
+  "text": "   ",
+  "asking": true,
+  "word": null
+ },
+ {
+  "text": "go",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "go",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "do it",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "do it",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "all yours",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "all yours",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "it's ok, go on",
+  "asking": false,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "it's ok, go on",
+  "asking": true,
+  "word": {
+   "kind": "resume"
+  }
+ },
+ {
+  "text": "whoa whoa what are you doing",
+  "asking": false,
+  "word": {
+   "kind": "alarm"
+  }
+ },
+ {
+  "text": "whoa whoa what are you doing",
+  "asking": true,
+  "word": {
+   "kind": "alarm"
+  }
+ }
+]

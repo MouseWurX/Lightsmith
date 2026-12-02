@@ -14,12 +14,14 @@
 pub mod file_tools;
 pub mod flow;
 pub mod guards;
+pub mod handoff;
 pub mod hats;
 pub mod jsre;
 pub mod live;
 pub mod prompt;
 pub mod request;
 pub mod run_tools;
+pub mod stop_words;
 pub mod stream;
 pub mod together;
 pub mod tools;

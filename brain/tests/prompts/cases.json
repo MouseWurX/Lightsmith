@@ -2549,6 +2549,194 @@
           "content": "Got it: black tea now, and you have a dog."
         }
       ]
+    },
+    "pause-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Tell me a short story about a lighthouse.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "hold on",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "text": "go on",
+          "follow": true
+        }
+      ],
+      "replies": [
+        {
+          "content": "Once there was a lighthouse.",
+          "delayMs": 2000
+        },
+        {
+          "content": "Once there was a lighthouse that kept a light for the boats."
+        }
+      ]
+    },
+    "pause-tool": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Put buying seeds on my board, then tell me what else to plant.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "turn-changed",
+              "queue": "pause",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "queue": "resume",
+          "follow": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "Buy seeds"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Buying seeds is on your board.",
+          "delayMs": 2500
+        },
+        {
+          "content": "Buying seeds is on your board. Beans and peas grow well next to tomatoes."
+        }
+      ]
+    },
+    "stop-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Tell me a short story about a lighthouse.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "no no",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "text": "stop",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Once there was a lighthouse.",
+          "delayMs": 2000
+        },
+        {
+          "content": "Stopped. Nothing is running now."
+        }
+      ]
+    },
+    "delay-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Tell me a short story about a lighthouse.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "wait 2 seconds",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "follow": true
+        }
+      ],
+      "replies": [
+        {
+          "content": "Once there was a lighthouse.",
+          "delayMs": 2000
+        },
+        {
+          "content": "Once there was a lighthouse that kept a light for the boats."
+        }
+      ]
+    },
+    "wrap-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/garden/seeds.txt": "tomato\nbean\n"
+      },
+      "turns": [
+        {
+          "text": "Look through my garden folder and tell me what to plant.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "that'll do",
+              "delayMs": 300
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/garden"
+              }
+            }
+          ],
+          "delayMs": 1500
+        },
+        {
+          "content": "Your garden folder has seeds.txt; I stopped there, as asked."
+        }
+      ]
     }
   }
 }
