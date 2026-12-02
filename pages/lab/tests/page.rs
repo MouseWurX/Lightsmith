@@ -72,3 +72,15 @@ fn run_again_hands_a_recipe_to_the_builder() {
     assert!(!plan.is_empty(), "the builder replans the copied recipe");
     assert_eq!(plan.last().unwrap().body["recipe"]["name"], "Old 2");
 }
+
+#[test]
+fn no_models_offers_settings_models() {
+    let mut h = Harness::new();
+    let mut empty = lab_view();
+    empty["brains"] = json!([]);
+    h.brain.on("GET", "/api/lab", empty);
+    lightsmith_shell::Page::start(&mut h.page, &mut h.cx); h.settle();
+    h.open("build");
+    assert!(h.page.lab()["brains"].as_array().unwrap().is_empty());
+    h.frame();
+}
