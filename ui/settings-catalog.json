@@ -1,0 +1,4675 @@
+{
+  "version": 1,
+  "visibleTarget": 55,
+  "source": "Bob settings page (app/public) and config keys (app/config.example.json, app/src/config.js SETTING_KEYS).",
+  "sections": [
+    "general",
+    "appearance",
+    "personalization",
+    "chat",
+    "models",
+    "performance",
+    "agent",
+    "tools",
+    "voice",
+    "connectors",
+    "devices",
+    "data",
+    "advanced"
+  ],
+  "merges": {
+    "fast-mode": {
+      "label": "Fast mode",
+      "type": "switch"
+    },
+    "model-routing": {
+      "label": "Model routing",
+      "type": "select",
+      "options": [
+        "Single model",
+        "Automatic by task"
+      ]
+    },
+    "memory": {
+      "label": "Memory",
+      "type": "group",
+      "controls": [
+        "on",
+        "scope",
+        "retention"
+      ]
+    },
+    "documents": {
+      "label": "Documents",
+      "type": "group",
+      "controls": [
+        "on",
+        "search-mode",
+        "citations"
+      ]
+    },
+    "updates": {
+      "label": "Updates",
+      "type": "select",
+      "options": [
+        "Automatic",
+        "Notify only",
+        "Off"
+      ]
+    },
+    "conversation-mode": {
+      "label": "Conversation mode",
+      "type": "group",
+      "controls": [
+        "on",
+        "interruptions"
+      ]
+    },
+    "everyday-tools": {
+      "label": "Everyday tools",
+      "type": "group"
+    }
+  },
+  "settings": [
+    {
+      "key": "callMe",
+      "section": "general",
+      "advanced": false,
+      "label": "Your name",
+      "description": "The name the assistant uses for you. Empty uses your account name.",
+      "type": "text",
+      "default": "",
+      "was": "Call me"
+    },
+    {
+      "key": "language",
+      "section": "general",
+      "advanced": false,
+      "label": "Language",
+      "description": "The language of menus and buttons. Replies follow the language you write in.",
+      "type": "select",
+      "options": [
+        "en",
+        "fr",
+        "es"
+      ],
+      "optionLabels": [
+        "English",
+        "Français",
+        "Español"
+      ],
+      "default": "en",
+      "was": "Language"
+    },
+    {
+      "key": "autostart",
+      "section": "general",
+      "advanced": false,
+      "label": "Launch at startup",
+      "description": "Opens the app when you sign in to your computer.",
+      "type": "switch",
+      "default": false,
+      "platforms": [
+        "windows",
+        "mac",
+        "linux"
+      ],
+      "was": "Launch at start-up"
+    },
+    {
+      "key": "tray",
+      "section": "general",
+      "advanced": false,
+      "label": "Keep running in the tray",
+      "description": "Closing the window keeps the app running in the tray or menu bar.",
+      "type": "switch",
+      "default": true,
+      "platforms": [
+        "windows",
+        "mac",
+        "linux"
+      ],
+      "was": "Minimise to tray"
+    },
+    {
+      "key": "trayDot",
+      "section": "general",
+      "advanced": true,
+      "label": "Tray badge",
+      "description": "Shows a dot on the tray icon when something needs your attention.",
+      "type": "switch",
+      "default": false,
+      "was": "Tray icon dot"
+    },
+    {
+      "key": "updates.autoCheck",
+      "section": "general",
+      "advanced": false,
+      "label": "Updates",
+      "description": "Checks for new app versions at startup. Installing always needs your click.",
+      "type": "select",
+      "options": [
+        "Automatic",
+        "Notify only",
+        "Off"
+      ],
+      "default": false,
+      "merge": "updates",
+      "facet": "app",
+      "was": "Check for updates at start"
+    },
+    {
+      "key": "catalogUpdates",
+      "section": "general",
+      "advanced": false,
+      "label": "Updates",
+      "description": "Refreshes the model list once a day. Sends nothing about you.",
+      "type": "select",
+      "options": [
+        "Automatic",
+        "Notify only",
+        "Off"
+      ],
+      "default": true,
+      "merge": "updates",
+      "facet": "model-list",
+      "was": "Auto-update the brain list"
+    },
+    {
+      "key": "engineUpdates.auto",
+      "section": "general",
+      "advanced": false,
+      "label": "Updates",
+      "description": "Installs tested Lamplight engine builds when they are released.",
+      "type": "select",
+      "options": [
+        "Automatic",
+        "Notify only",
+        "Off"
+      ],
+      "default": true,
+      "merge": "updates",
+      "facet": "engine",
+      "was": "Auto-update engines"
+    },
+    {
+      "key": "updateTour",
+      "section": "general",
+      "advanced": false,
+      "label": "Updates",
+      "description": "Shows a short summary of new features after an update.",
+      "type": "select",
+      "options": [
+        "Automatic",
+        "Notify only",
+        "Off"
+      ],
+      "default": false,
+      "merge": "updates",
+      "facet": "whats-new",
+      "was": "What's new after updates"
+    },
+    {
+      "key": "globalAsk.on",
+      "section": "general",
+      "advanced": false,
+      "label": "Global shortcut",
+      "description": "A key combination opens a quick prompt box over any app.",
+      "type": "switch",
+      "default": false,
+      "platforms": [
+        "windows",
+        "mac",
+        "linux"
+      ],
+      "was": "Global shortcut"
+    },
+    {
+      "key": "globalAsk.key",
+      "section": "general",
+      "advanced": false,
+      "label": "Shortcut key",
+      "description": "The key combination for the quick prompt box. On a Mac, Ctrl is Cmd.",
+      "type": "select",
+      "options": [
+        "CommandOrControl+Shift+Space",
+        "CommandOrControl+Space",
+        "CommandOrControl+Alt+B",
+        "Alt+Shift+B"
+      ],
+      "optionLabels": [
+        "Ctrl+Shift+Space",
+        "Ctrl+Space",
+        "Ctrl+Alt+B",
+        "Alt+Shift+B"
+      ],
+      "default": "CommandOrControl+Shift+Space",
+      "was": "The key"
+    },
+    {
+      "key": "quietHours.on",
+      "section": "general",
+      "advanced": false,
+      "label": "Quiet hours",
+      "description": "Mutes pop-ups and sounds between the times you set. Urgent reminders still show.",
+      "type": "switch",
+      "default": false,
+      "was": "Quiet hours"
+    },
+    {
+      "key": "quietHours.from",
+      "section": "general",
+      "advanced": false,
+      "label": "Quiet hours start",
+      "description": "The time quiet hours begin, in 24-hour format.",
+      "type": "text",
+      "default": "22:00",
+      "was": "From"
+    },
+    {
+      "key": "quietHours.to",
+      "section": "general",
+      "advanced": false,
+      "label": "Quiet hours end",
+      "description": "The time quiet hours end, in 24-hour format.",
+      "type": "text",
+      "default": "07:00",
+      "was": "To"
+    },
+    {
+      "key": "bob-alerts",
+      "section": "general",
+      "advanced": false,
+      "label": "Notifications",
+      "description": "Shows system notifications when a reply or task finishes in the background.",
+      "type": "switch",
+      "default": true,
+      "store": "browser",
+      "was": "Notifications (left menu)"
+    },
+    {
+      "key": "checkins.enabled",
+      "section": "agent",
+      "advanced": false,
+      "label": "Check-ins",
+      "description": "Scheduled check-ins report stuck downloads, failed tasks and low disk space.",
+      "type": "switch",
+      "default": false,
+      "was": "Scheduled check-ins"
+    },
+    {
+      "key": "checkins.how",
+      "section": "agent",
+      "advanced": true,
+      "label": "Check-in schedule",
+      "description": "How often check-ins run.",
+      "type": "select",
+      "options": [
+        "daily",
+        "weekdays",
+        "hours"
+      ],
+      "optionLabels": [
+        "Daily",
+        "Weekdays",
+        "Every few hours"
+      ],
+      "default": "daily",
+      "was": "Check-ins: how often"
+    },
+    {
+      "key": "checkins.at",
+      "section": "agent",
+      "advanced": true,
+      "label": "Check-in time",
+      "description": "The time of day a daily check-in runs.",
+      "type": "text",
+      "default": "09:00",
+      "was": "Check-ins: at"
+    },
+    {
+      "key": "checkins.hours",
+      "section": "agent",
+      "advanced": true,
+      "label": "Check-in interval",
+      "description": "Hours between check-ins when the schedule is set to every few hours.",
+      "type": "number",
+      "default": 4,
+      "was": "Check-ins: every N hours"
+    },
+    {
+      "key": "checkins.checks",
+      "section": "agent",
+      "advanced": true,
+      "label": "Check-in topics",
+      "description": "Which checks a check-in runs. All are selected by default.",
+      "type": "action",
+      "default": {},
+      "was": "Check-ins: what to check"
+    },
+    {
+      "key": "checkins.own",
+      "section": "agent",
+      "advanced": true,
+      "label": "Custom checks",
+      "description": "Your own lines for a check-in to look at, one per line.",
+      "type": "text",
+      "default": [],
+      "was": "Check-ins: your own checks"
+    },
+    {
+      "key": "lookIcon",
+      "section": "general",
+      "advanced": true,
+      "label": "Avatar as app icon",
+      "description": "Uses your chosen avatar as the taskbar and tray icon.",
+      "type": "switch",
+      "default": false,
+      "was": "Use Bob's look as his icon"
+    },
+    {
+      "key": "ownBar",
+      "section": "general",
+      "advanced": true,
+      "label": "Custom title bar",
+      "description": "Places the window buttons on the app bar and hides the system title bar.",
+      "type": "switch",
+      "default": true,
+      "platforms": [
+        "windows",
+        "mac",
+        "linux"
+      ],
+      "was": "Window buttons on Bob's bar"
+    },
+    {
+      "key": "shortcuts",
+      "section": "general",
+      "advanced": false,
+      "label": "Keyboard shortcuts",
+      "description": "Enables shortcuts such as Ctrl+K for search and Esc to stop a reply.",
+      "type": "switch",
+      "default": false,
+      "was": "Keyboard shortcuts"
+    },
+    {
+      "key": "style.theme",
+      "section": "appearance",
+      "advanced": false,
+      "label": "Theme",
+      "description": "The color theme for the whole app.",
+      "type": "select",
+      "optionsFrom": "public/themes.js",
+      "default": "moondust",
+      "was": "Theme"
+    },
+    {
+      "key": "style.lamp",
+      "section": "appearance",
+      "advanced": true,
+      "label": "Accent color",
+      "description": "The accent color for the Lamplight and Terminal themes, and the app icon.",
+      "type": "select",
+      "options": [
+        "mercury",
+        "sodium",
+        "neon",
+        "gas"
+      ],
+      "optionLabels": [
+        "Mercury",
+        "Sodium",
+        "Neon",
+        "Gas"
+      ],
+      "default": "mercury",
+      "was": "Lamp"
+    },
+    {
+      "key": "style.custom",
+      "section": "appearance",
+      "advanced": true,
+      "label": "Custom themes",
+      "description": "Create or edit your own theme on the Style page.",
+      "type": "action",
+      "default": [],
+      "was": "Your own theme"
+    },
+    {
+      "key": "textSize",
+      "section": "appearance",
+      "advanced": false,
+      "label": "Text size",
+      "description": "Text size in percent, from 80 to 160.",
+      "type": "number",
+      "default": 100,
+      "was": "Text size"
+    },
+    {
+      "key": "readableFont",
+      "section": "appearance",
+      "advanced": false,
+      "label": "Readable font",
+      "description": "Adds space between letters, words and lines for easier reading.",
+      "type": "switch",
+      "default": false,
+      "was": "Readable font"
+    },
+    {
+      "key": "style.motion",
+      "section": "appearance",
+      "advanced": false,
+      "label": "Animations",
+      "description": "Turns animations on or off, or follows the system setting.",
+      "type": "select",
+      "options": [
+        "on",
+        "system",
+        "off"
+      ],
+      "optionLabels": [
+        "On",
+        "Follow system",
+        "Off"
+      ],
+      "default": "on",
+      "was": "Animations"
+    },
+    {
+      "key": "style.look",
+      "section": "appearance",
+      "advanced": true,
+      "label": "Layout",
+      "description": "The overall layout style of the main window.",
+      "type": "select",
+      "optionsFrom": "public/looks.css",
+      "default": "lamplight",
+      "was": "Look (style)"
+    },
+    {
+      "key": "style.avatar",
+      "section": "appearance",
+      "advanced": false,
+      "label": "Avatar",
+      "description": "The picture shown for the assistant in the chat.",
+      "type": "select",
+      "optionsFrom": "public/avatars.js",
+      "default": "cube",
+      "was": "Avatar"
+    },
+    {
+      "key": "look",
+      "section": "appearance",
+      "advanced": true,
+      "label": "Avatar style",
+      "description": "The art style of the assistant avatar.",
+      "type": "select",
+      "optionsFrom": "src/look.js",
+      "default": "sysop",
+      "was": "Bob's look"
+    },
+    {
+      "key": "mathView",
+      "section": "appearance",
+      "advanced": false,
+      "label": "Render math",
+      "description": "Displays LaTeX in replies as formatted equations. Rendering happens locally.",
+      "type": "switch",
+      "default": false,
+      "was": "Render maths"
+    },
+    {
+      "key": "personality",
+      "section": "personalization",
+      "advanced": false,
+      "label": "Personality",
+      "description": "Sliders for tone, such as warm, formal or concise, plus a greeting.",
+      "type": "action",
+      "default": {},
+      "was": "Personality"
+    },
+    {
+      "key": "lookComments",
+      "section": "personalization",
+      "advanced": true,
+      "label": "Comments on the avatar",
+      "description": "Lets the assistant mention its avatar in conversation.",
+      "type": "switch",
+      "default": false,
+      "was": "What he makes of his look"
+    },
+    {
+      "key": "catName",
+      "section": "personalization",
+      "advanced": true,
+      "label": "Narrator name",
+      "description": "The name of the narrator character used in stories and narrated steps.",
+      "type": "text",
+      "default": "Patches",
+      "was": "Bob's cat"
+    },
+    {
+      "key": "patchesSteps",
+      "section": "personalization",
+      "advanced": true,
+      "label": "Narrated progress steps",
+      "description": "Progress steps use the narrator character. Off shows plain step lines.",
+      "type": "switch",
+      "default": true,
+      "was": "Patches tells the steps"
+    },
+    {
+      "key": "statusJokes",
+      "section": "personalization",
+      "advanced": false,
+      "label": "Plain status messages",
+      "description": "The status line uses plain words instead of a playful voice.",
+      "type": "switch",
+      "default": false,
+      "invert": true,
+      "was": "Funny status line"
+    },
+    {
+      "key": "houseStyle",
+      "section": "personalization",
+      "advanced": false,
+      "label": "House style",
+      "description": "Your defaults for music, image, video and sound requests, by time of day.",
+      "type": "action",
+      "default": {},
+      "was": "House style"
+    },
+    {
+      "key": "chatPresets",
+      "section": "personalization",
+      "advanced": false,
+      "label": "Presets",
+      "description": "Named sets of custom instructions, model, effort and temperature for a chat.",
+      "type": "switch",
+      "default": false,
+      "was": "Assistant presets"
+    },
+    {
+      "key": "presetList",
+      "section": "personalization",
+      "advanced": false,
+      "label": "Manage presets",
+      "description": "Create, edit or delete your saved presets.",
+      "type": "action",
+      "default": [],
+      "was": "Assistant presets list"
+    },
+    {
+      "key": "chatRedo",
+      "section": "chat",
+      "advanced": false,
+      "label": "Message actions",
+      "description": "Adds Retry, Edit and Delete to each message menu.",
+      "type": "switch",
+      "default": true,
+      "was": "Try again, Edit and Delete"
+    },
+    {
+      "key": "editOwn",
+      "section": "chat",
+      "advanced": true,
+      "label": "Edit previous replies",
+      "description": "The assistant corrects an earlier reply in place and marks it as edited.",
+      "type": "switch",
+      "default": false,
+      "was": "Edit his own messages"
+    },
+    {
+      "key": "tryFromHere",
+      "section": "chat",
+      "advanced": false,
+      "label": "Branch from message",
+      "description": "Copies the chat up to a message into a new chat.",
+      "type": "switch",
+      "default": false,
+      "was": "Try from here"
+    },
+    {
+      "key": "pinMessages",
+      "section": "chat",
+      "advanced": false,
+      "label": "Pin messages",
+      "description": "Keeps up to 12 pinned messages in context for that chat.",
+      "type": "switch",
+      "default": false,
+      "was": "Pin messages"
+    },
+    {
+      "key": "promptMenu",
+      "section": "chat",
+      "advanced": false,
+      "label": "Saved prompts",
+      "description": "Type / at the start of a message to insert a saved prompt.",
+      "type": "switch",
+      "default": false,
+      "was": "Saved prompts with /"
+    },
+    {
+      "key": "thinkBubble",
+      "section": "chat",
+      "advanced": false,
+      "label": "Show reasoning",
+      "description": "Groups reasoning, drafts and fixes in one collapsible panel above the answer.",
+      "type": "switch",
+      "default": true,
+      "was": "Thinking bubble"
+    },
+    {
+      "key": "guestChat",
+      "section": "chat",
+      "advanced": false,
+      "label": "Incognito chats",
+      "description": "Adds a chat type that saves nothing and does not use memory.",
+      "type": "switch",
+      "default": false,
+      "was": "Guest chats"
+    },
+    {
+      "key": "amnesiaOffer",
+      "section": "chat",
+      "advanced": true,
+      "label": "Forget session",
+      "description": "Adds a mode that deletes everything from that session when you turn it off.",
+      "type": "switch",
+      "default": false,
+      "was": "Amnesia mode"
+    },
+    {
+      "key": "amnesiaMade",
+      "section": "chat",
+      "advanced": true,
+      "label": "Files from forgotten sessions",
+      "description": "Keeps or deletes files created while the forget session mode was on.",
+      "type": "select",
+      "options": [
+        "keep",
+        "delete"
+      ],
+      "optionLabels": [
+        "Keep",
+        "Delete"
+      ],
+      "default": "keep",
+      "was": "Things he made while it was on"
+    },
+    {
+      "key": "amnesiaAutoOff",
+      "section": "chat",
+      "advanced": true,
+      "label": "Forget session timeout",
+      "description": "Minutes until forget session mode turns itself off. 0 means never.",
+      "type": "number",
+      "default": 0,
+      "was": "Auto-off after"
+    },
+    {
+      "key": "fadeChat.on",
+      "section": "chat",
+      "advanced": true,
+      "label": "Auto-hide old messages",
+      "description": "Removes messages from the chat after the time you set.",
+      "type": "switch",
+      "default": false,
+      "was": "Fade old messages"
+    },
+    {
+      "key": "fadeChat.minutes",
+      "section": "chat",
+      "advanced": true,
+      "label": "Hide messages after",
+      "description": "Minutes before a message is hidden or deleted.",
+      "type": "number",
+      "default": 60,
+      "was": "Fade after"
+    },
+    {
+      "key": "fadeChat.mode",
+      "section": "chat",
+      "advanced": true,
+      "label": "Hidden message handling",
+      "description": "Hide keeps messages searchable. Delete removes them from disk.",
+      "type": "select",
+      "options": [
+        "hide",
+        "delete"
+      ],
+      "optionLabels": [
+        "Hide",
+        "Delete"
+      ],
+      "default": "hide",
+      "was": "When they fade"
+    },
+    {
+      "key": "chatFiles",
+      "section": "chat",
+      "advanced": false,
+      "label": "Import and export",
+      "description": "Export chats as Markdown, JSON or PDF, and import ChatGPT or Claude exports.",
+      "type": "switch",
+      "default": false,
+      "was": "Export and import chats"
+    },
+    {
+      "key": "jobHelps.fileLinks",
+      "section": "chat",
+      "advanced": true,
+      "label": "Clickable file links",
+      "description": "File and line references in replies open in your editor.",
+      "type": "switch",
+      "default": false,
+      "platforms": [
+        "windows",
+        "mac",
+        "linux"
+      ],
+      "was": "Clickable file:line links"
+    },
+    {
+      "key": "jobHelps.editor",
+      "section": "chat",
+      "advanced": true,
+      "label": "Editor for file links",
+      "description": "The editor that opens file and line links.",
+      "type": "select",
+      "options": [
+        "vscode",
+        "cursor",
+        "vscodium",
+        "system"
+      ],
+      "optionLabels": [
+        "VS Code",
+        "Cursor",
+        "VSCodium",
+        "Show in folder"
+      ],
+      "default": "vscode",
+      "was": "Open file:line links in"
+    },
+    {
+      "key": "chatPlaces",
+      "section": "chat",
+      "advanced": true,
+      "label": "Per-chat cache",
+      "description": "Saves each chat's processed context to disk so switching chats is fast. Up to 16 GB.",
+      "type": "switch",
+      "default": true,
+      "was": "Per-chat engine cache"
+    },
+    {
+      "key": "quickFollowUps",
+      "section": "chat",
+      "advanced": true,
+      "label": "Fast follow-ups",
+      "description": "Keeps tool order stable in long chats so only new text is processed.",
+      "type": "switch",
+      "default": false,
+      "was": "Quick follow-ups in long chats"
+    },
+    {
+      "key": "weeklyDigest",
+      "section": "tools",
+      "advanced": false,
+      "label": "Sunday digest",
+      "description": "Posts a weekly summary of chats and reminders every Sunday at 9 AM.",
+      "type": "switch",
+      "default": false,
+      "merge": "everyday-tools",
+      "was": "Sunday digest"
+    },
+    {
+      "key": "models.bob",
+      "section": "models",
+      "advanced": false,
+      "label": "Default model",
+      "description": "The model used for chat and most tasks.",
+      "type": "select",
+      "optionsFrom": "model catalog",
+      "default": "",
+      "was": "Main brain (Bob slot)"
+    },
+    {
+      "key": "models.tinker",
+      "section": "models",
+      "advanced": false,
+      "label": "Coding model",
+      "description": "The model used for coding tasks.",
+      "type": "select",
+      "optionsFrom": "model catalog",
+      "default": "",
+      "was": "Tinker slot"
+    },
+    {
+      "key": "models.ledger",
+      "section": "models",
+      "advanced": false,
+      "label": "Office model",
+      "description": "The model used for documents and spreadsheets.",
+      "type": "select",
+      "optionsFrom": "model catalog",
+      "default": "",
+      "was": "Ledger slot"
+    },
+    {
+      "key": "models.scout",
+      "section": "models",
+      "advanced": false,
+      "label": "Vision model",
+      "description": "The model used to read images and screenshots.",
+      "type": "select",
+      "optionsFrom": "model catalog",
+      "default": "",
+      "was": "Scout slot"
+    },
+    {
+      "key": "models.painter",
+      "section": "models",
+      "advanced": false,
+      "label": "Image model",
+      "description": "The model used to generate images and video.",
+      "type": "select",
+      "optionsFrom": "model catalog",
+      "default": "",
+      "was": "Painter slot"
+    },
+    {
+      "key": "models.reviewer",
+      "section": "models",
+      "advanced": false,
+      "label": "Review model",
+      "description": "The model that checks answers at high effort levels.",
+      "type": "select",
+      "optionsFrom": "model catalog",
+      "default": "",
+      "was": "Reviewer slot"
+    },
+    {
+      "key": "sessionBrains",
+      "section": "models",
+      "advanced": false,
+      "label": "Model roles",
+      "description": "Assigns models to the quick, gaming, coding, office and deep reasoning roles.",
+      "type": "action",
+      "default": {},
+      "was": "Session brains"
+    },
+    {
+      "key": "session",
+      "section": "models",
+      "advanced": true,
+      "label": "Current role set",
+      "description": "The role set in use: Normal, Art, Coding, Office or Gaming.",
+      "type": "select",
+      "options": [
+        "normal",
+        "art",
+        "coding",
+        "office",
+        "light"
+      ],
+      "optionLabels": [
+        "Normal",
+        "Art",
+        "Coding",
+        "Office",
+        "Gaming"
+      ],
+      "default": "normal",
+      "was": "Session"
+    },
+    {
+      "key": "oneBrain",
+      "section": "models",
+      "advanced": false,
+      "label": "Model routing",
+      "description": "Single model uses the default model for every task and skips model swaps.",
+      "type": "select",
+      "options": [
+        "Single model",
+        "Automatic by task"
+      ],
+      "default": false,
+      "merge": "model-routing",
+      "facet": "single",
+      "was": "One brain"
+    },
+    {
+      "key": "autoSession",
+      "section": "models",
+      "advanced": false,
+      "label": "Model routing",
+      "description": "Automatic by task switches role sets to suit the task, then returns after 2 minutes.",
+      "type": "select",
+      "options": [
+        "Single model",
+        "Automatic by task"
+      ],
+      "default": true,
+      "merge": "model-routing",
+      "facet": "automatic",
+      "was": "Auto session"
+    },
+    {
+      "key": "activeModels",
+      "section": "models",
+      "advanced": false,
+      "label": "Model catalog",
+      "description": "Browse, download and equip models from the catalog.",
+      "type": "action",
+      "default": {},
+      "was": "Brain catalogue"
+    },
+    {
+      "key": "naughtyList",
+      "section": "models",
+      "advanced": true,
+      "label": "Show uncensored models",
+      "description": "Lists community models with refusals removed. They are never recommended.",
+      "type": "switch",
+      "default": false,
+      "was": "Show the naughty list"
+    },
+    {
+      "key": "quantPicker",
+      "section": "models",
+      "advanced": true,
+      "label": "Quantization picker",
+      "description": "Shows a quantization menu for models with smaller files, such as Q3 or Q2.",
+      "type": "switch",
+      "default": false,
+      "was": "Pick a quant level"
+    },
+    {
+      "key": "ownModels",
+      "section": "models",
+      "advanced": true,
+      "label": "Local model files",
+      "description": "GGUF files on this computer that you add to the catalog.",
+      "type": "path",
+      "default": [],
+      "was": "Your own brains"
+    },
+    {
+      "key": "downloads.concurrent",
+      "section": "models",
+      "advanced": false,
+      "label": "Simultaneous downloads",
+      "description": "How many model downloads run at once.",
+      "type": "select",
+      "options": [
+        1,
+        2
+      ],
+      "optionLabels": [
+        "1",
+        "2"
+      ],
+      "default": 1,
+      "was": "Downloads at once"
+    },
+    {
+      "key": "downloads.resumeOnStart",
+      "section": "models",
+      "advanced": false,
+      "label": "Resume downloads at startup",
+      "description": "Unfinished model downloads continue when the app starts.",
+      "type": "switch",
+      "default": false,
+      "was": "Resume downloads on start"
+    },
+    {
+      "key": "downloads.pieces",
+      "section": "models",
+      "advanced": true,
+      "label": "Download connections",
+      "description": "Parallel connections per download. 0 uses a single connection.",
+      "type": "select",
+      "options": [
+        0,
+        4,
+        8
+      ],
+      "optionLabels": [
+        "Single connection",
+        "4 connections",
+        "8 connections"
+      ],
+      "default": 4,
+      "was": "Download pieces"
+    },
+    {
+      "key": "hfGated",
+      "section": "models",
+      "advanced": false,
+      "label": "Gated Hugging Face models",
+      "description": "Downloads models that require a Hugging Face account, using your saved token.",
+      "type": "switch",
+      "default": false,
+      "was": "Download brains that need a Hugging Face account"
+    },
+    {
+      "key": "HF_TOKEN",
+      "section": "models",
+      "advanced": false,
+      "label": "Hugging Face token",
+      "description": "A read-only access token, sent only to huggingface.co for gated models.",
+      "type": "secret",
+      "default": "",
+      "store": "keys.json",
+      "was": "HF_TOKEN in Locked secrets"
+    },
+    {
+      "key": "cloudHelpers",
+      "section": "models",
+      "advanced": false,
+      "label": "Cloud model API keys",
+      "description": "API keys for cloud models, read from environment variables you set.",
+      "type": "secret",
+      "default": {},
+      "was": "Cloud helpers"
+    },
+    {
+      "key": "rentals",
+      "section": "models",
+      "advanced": true,
+      "label": "Rented GPUs",
+      "description": "Hire a cloud GPU for one large job, with spending limits.",
+      "type": "action",
+      "default": {},
+      "was": "Rented brains"
+    },
+    {
+      "key": "painter",
+      "section": "models",
+      "advanced": true,
+      "label": "Image generation engine",
+      "description": "The engine used for image and video generation.",
+      "type": "select",
+      "options": [
+        "sdcpp",
+        "comfy"
+      ],
+      "optionLabels": [
+        "Built-in (stable-diffusion.cpp)",
+        "ComfyUI"
+      ],
+      "default": {
+        "engine": "sdcpp"
+      },
+      "was": "Painter engine"
+    },
+    {
+      "key": "computerLab",
+      "section": "models",
+      "advanced": true,
+      "label": "Model workshop",
+      "description": "Shows the Lab, where you trim, merge and test your own model variants.",
+      "type": "switch",
+      "default": true,
+      "was": "Show the Lab"
+    },
+    {
+      "key": "labPro",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop: all controls",
+      "description": "Shows every control, test log and method name in the Lab.",
+      "type": "switch",
+      "default": false,
+      "was": "Lab: Professional mode"
+    },
+    {
+      "key": "labLessons",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop: lessons",
+      "description": "Adds a short course on tokens, pruning and fine-tuning to the Lab.",
+      "type": "switch",
+      "default": false,
+      "was": "Lab: Lessons"
+    },
+    {
+      "key": "labConsole",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop: run commands",
+      "description": "Lets the Lab run build commands on this computer.",
+      "type": "switch",
+      "default": false,
+      "was": "Let the Lab run commands here"
+    },
+    {
+      "key": "labForgeStart",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop: start paid runs",
+      "description": "Lets the Lab start paid cloud training runs. Each run still needs your approval.",
+      "type": "switch",
+      "default": false,
+      "was": "Let the Lab start Forge runs"
+    },
+    {
+      "key": "labRecheck",
+      "section": "models",
+      "advanced": true,
+      "label": "Recheck after engine updates",
+      "description": "Tests the default model again after each Lamplight engine update.",
+      "type": "switch",
+      "default": false,
+      "was": "Check my main brain after engine updates"
+    },
+    {
+      "key": "labExtras",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop extras",
+      "description": "Hover definitions, phone alerts and saved questions in the Lab.",
+      "type": "switch",
+      "default": false,
+      "was": "Lab extras"
+    },
+    {
+      "key": "labEngine",
+      "section": "models",
+      "advanced": true,
+      "label": "Workshop engine",
+      "description": "The engine the Lab uses. Empty uses the same engine as chat.",
+      "type": "select",
+      "options": [
+        "",
+        "brainengine",
+        "llamacpp"
+      ],
+      "optionLabels": [
+        "Same as chat",
+        "Lamplight",
+        "Upstream llama.cpp"
+      ],
+      "default": "",
+      "was": "Engine for the Lab"
+    },
+    {
+      "key": "llamacpp.ctx",
+      "section": "performance",
+      "advanced": false,
+      "label": "Context size",
+      "description": "Maximum context length in tokens for chat.",
+      "type": "select",
+      "options": [
+        8192,
+        16384,
+        32768,
+        65536,
+        131072,
+        262144
+      ],
+      "optionLabels": [
+        "8K tokens",
+        "16K tokens",
+        "32K tokens",
+        "64K tokens",
+        "128K tokens",
+        "256K tokens"
+      ],
+      "default": 32768,
+      "was": "Chat memory (ctx)"
+    },
+    {
+      "key": "sessionCtx",
+      "section": "performance",
+      "advanced": true,
+      "label": "Context size per role",
+      "description": "Sets a context size for each role set.",
+      "type": "action",
+      "default": {},
+      "was": "Session context"
+    },
+    {
+      "key": "brainCtxOn",
+      "section": "performance",
+      "advanced": true,
+      "label": "Context size per model",
+      "description": "Sets the context size for each model separately.",
+      "type": "switch",
+      "default": false,
+      "was": "Context size per brain"
+    },
+    {
+      "key": "brainCtx",
+      "section": "performance",
+      "advanced": true,
+      "label": "Per-model context sizes",
+      "description": "The context size chosen for each model.",
+      "type": "action",
+      "default": {},
+      "was": "Context size per brain (values)"
+    },
+    {
+      "key": "brainCtxStretch",
+      "section": "performance",
+      "advanced": true,
+      "label": "Extended context",
+      "description": "Offers context sizes beyond the trained length using YaRN scaling.",
+      "type": "switch",
+      "default": false,
+      "was": "Long memory: stretch Qwen context"
+    },
+    {
+      "key": "llamacpp.args",
+      "section": "performance",
+      "advanced": true,
+      "label": "KV cache type",
+      "description": "Engine flags, including flash attention and the KV cache quantization.",
+      "type": "text",
+      "default": [
+        "-fa",
+        "on",
+        "-ctk",
+        "q8_0",
+        "-ctv",
+        "q8_0"
+      ],
+      "was": "Engine flags"
+    },
+    {
+      "key": "brainMemType",
+      "section": "performance",
+      "advanced": true,
+      "label": "KV cache per model",
+      "description": "The KV cache precision for each model. Standard unless changed.",
+      "type": "select",
+      "optionsFrom": "src/engine-extras.js",
+      "default": {},
+      "was": "Memory type per brain"
+    },
+    {
+      "key": "brainMode",
+      "section": "performance",
+      "advanced": false,
+      "label": "Unload idle models",
+      "description": "Frees GPU memory when idle, or keeps the model loaded.",
+      "type": "select",
+      "options": [
+        "wake",
+        "always"
+      ],
+      "optionLabels": [
+        "Unload when idle",
+        "Keep loaded"
+      ],
+      "default": "wake",
+      "was": "Free memory when Bob is idle"
+    },
+    {
+      "key": "ollamaKeepAlive",
+      "section": "performance",
+      "advanced": false,
+      "label": "Unload after",
+      "description": "Idle time before a model is unloaded, such as 5m or 1h.",
+      "type": "text",
+      "default": "5m",
+      "was": "Unload brains after"
+    },
+    {
+      "key": "quickOnCpu",
+      "section": "performance",
+      "advanced": true,
+      "label": "Quick replies on CPU",
+      "description": "Low-effort replies run on the CPU so the GPU stays free.",
+      "type": "switch",
+      "default": false,
+      "was": "Quick answers on CPU"
+    },
+    {
+      "key": "pictureNoWait",
+      "section": "performance",
+      "advanced": false,
+      "label": "Show images immediately",
+      "description": "Shows a finished image without reloading the model to comment on it.",
+      "type": "switch",
+      "default": true,
+      "was": "Show pictures right away"
+    },
+    {
+      "key": "gamingCard",
+      "section": "performance",
+      "advanced": false,
+      "label": "GPU use while gaming",
+      "description": "How much VRAM the assistant uses while a game runs.",
+      "type": "select",
+      "options": [
+        "auto",
+        "never",
+        "always"
+      ],
+      "optionLabels": [
+        "Automatic",
+        "Never use the GPU",
+        "Always use 0.6 GB"
+      ],
+      "default": "auto",
+      "was": "Gaming session: graphics card"
+    },
+    {
+      "key": "gamesFirst",
+      "section": "performance",
+      "advanced": false,
+      "label": "Prioritize games",
+      "description": "Uses fewer CPU cores at lower priority while you play.",
+      "type": "switch",
+      "default": false,
+      "was": "Games first"
+    },
+    {
+      "key": "apuHoldbackGB",
+      "section": "performance",
+      "advanced": true,
+      "label": "Memory reserved for the system",
+      "description": "GB of shared memory kept free on integrated graphics, from 0 to 8.",
+      "type": "number",
+      "default": 0,
+      "was": "Memory kept for Windows"
+    },
+    {
+      "key": "gpuVramGB",
+      "section": "performance",
+      "advanced": true,
+      "label": "VRAM override",
+      "description": "Sets the VRAM size in GB when detection is wrong.",
+      "type": "number",
+      "default": null,
+      "was": "gpuVramGB (config)"
+    },
+    {
+      "key": "pictureFit",
+      "section": "performance",
+      "advanced": false,
+      "label": "Fit images to VRAM",
+      "description": "With 8 GB VRAM or less, images are generated at 768 px.",
+      "type": "switch",
+      "default": false,
+      "was": "Fit pictures to my GPU"
+    },
+    {
+      "key": "laptopMode",
+      "section": "performance",
+      "advanced": false,
+      "label": "Battery saver",
+      "description": "On battery, uses the quick model and half the CPU cores.",
+      "type": "switch",
+      "default": false,
+      "platforms": [
+        "windows",
+        "mac",
+        "linux"
+      ],
+      "was": "Laptop mode"
+    },
+    {
+      "key": "turbo",
+      "section": "performance",
+      "advanced": false,
+      "label": "Fast mode",
+      "description": "Enables every speed technique that slightly lowers answer quality.",
+      "type": "switch",
+      "default": false,
+      "merge": "fast-mode",
+      "was": "Turbo"
+    },
+    {
+      "key": "turboMem",
+      "section": "performance",
+      "advanced": true,
+      "label": "Fast mode: KV cache size",
+      "description": "The KV cache precision used in Fast mode.",
+      "type": "select",
+      "options": [
+        "smallest",
+        "small",
+        "progressive",
+        "progressive2",
+        "progressive83",
+        "progressive84",
+        "progressive82"
+      ],
+      "optionLabels": [
+        "3-bit",
+        "4-bit",
+        "Progressive, 3 steps",
+        "Progressive, 2 steps",
+        "Progressive 8+3",
+        "Progressive 8+4",
+        "Progressive 8+2 (experimental)"
+      ],
+      "default": "small",
+      "merge": "fast-mode",
+      "was": "Turbo chat memory"
+    },
+    {
+      "key": "turboExperts",
+      "section": "performance",
+      "advanced": true,
+      "label": "Fast mode: 4 experts per token",
+      "description": "Mixture-of-experts models use only 4 experts per token.",
+      "type": "switch",
+      "default": true,
+      "merge": "fast-mode",
+      "was": "Turbo: 4 experts per word"
+    },
+    {
+      "key": "turboStandins",
+      "section": "performance",
+      "advanced": true,
+      "label": "Fast mode: expert substitution",
+      "description": "Uses an expert already in VRAM when the requested one is not. Experimental.",
+      "type": "switch",
+      "default": false,
+      "merge": "fast-mode",
+      "was": "Turbo: stand-ins"
+    },
+    {
+      "key": "turboDriveStandins",
+      "section": "performance",
+      "advanced": true,
+      "label": "Fast mode: never wait on disk",
+      "description": "Substitutes an expert in memory instead of reading one from disk.",
+      "type": "switch",
+      "default": false,
+      "merge": "fast-mode",
+      "was": "Turbo: never wait on the drive"
+    },
+    {
+      "key": "turboKeepGuesses",
+      "section": "performance",
+      "advanced": true,
+      "label": "Fast mode: relaxed draft acceptance",
+      "description": "Accepts more speculative tokens when the model rates them likely.",
+      "type": "switch",
+      "default": false,
+      "merge": "fast-mode",
+      "was": "Turbo: keep more guesses"
+    },
+    {
+      "key": "turboSink",
+      "section": "performance",
+      "advanced": true,
+      "label": "Fast mode: full-precision prefix",
+      "description": "Keeps the first 128 tokens at 16-bit beside a compressed KV cache.",
+      "type": "switch",
+      "default": false,
+      "merge": "fast-mode",
+      "was": "Turbo: sharp start"
+    },
+    {
+      "key": "copyGuess",
+      "section": "performance",
+      "advanced": true,
+      "label": "Prompt-lookup decoding",
+      "description": "Speeds up rewrites by reusing text already in the chat. Output is identical.",
+      "type": "switch",
+      "default": false,
+      "was": "Prompt-lookup decoding"
+    },
+    {
+      "key": "turboEveryday",
+      "section": "performance",
+      "advanced": true,
+      "label": "MTP for everyday models",
+      "description": "Models with built-in multi-token prediction use it for every reply.",
+      "type": "switch",
+      "default": true,
+      "was": "MTP for everyday brains"
+    },
+    {
+      "key": "preloadNext",
+      "section": "performance",
+      "advanced": true,
+      "label": "Preload the next model",
+      "description": "Reads the next model into RAM during a hand-off for faster swaps.",
+      "type": "switch",
+      "default": false,
+      "was": "Preload the next brain"
+    },
+    {
+      "key": "readyWhileTyping",
+      "section": "performance",
+      "advanced": true,
+      "label": "Warm up while typing",
+      "description": "Processes the system prompt while you type, so replies start sooner.",
+      "type": "switch",
+      "default": false,
+      "was": "Warm up while typing"
+    },
+    {
+      "key": "lockBrainMemory",
+      "section": "performance",
+      "advanced": true,
+      "label": "Lock model memory",
+      "description": "Keeps model weights in RAM so replies after a pause do not wait on disk.",
+      "type": "switch",
+      "default": false,
+      "was": "Lock brain memory"
+    },
+    {
+      "key": "hotExperts",
+      "section": "performance",
+      "advanced": true,
+      "label": "Hot experts on the GPU",
+      "description": "Keeps the most used experts of a large model in VRAM.",
+      "type": "switch",
+      "default": false,
+      "was": "Hot experts on the card"
+    },
+    {
+      "key": "hotExpertsGB",
+      "section": "performance",
+      "advanced": true,
+      "label": "VRAM for hot experts",
+      "description": "GB of VRAM for hot experts. Empty uses a quarter of VRAM, up to 4 GB.",
+      "type": "number",
+      "default": null,
+      "was": "Room for hot experts"
+    },
+    {
+      "key": "readingSpeed",
+      "section": "performance",
+      "advanced": true,
+      "label": "Prompt processing speed",
+      "description": "Batch size for reading prompts. Faster uses more VRAM.",
+      "type": "select",
+      "options": [
+        "normal",
+        "faster",
+        "fastest",
+        "auto"
+      ],
+      "optionLabels": [
+        "Normal",
+        "Faster",
+        "Fastest",
+        "Automatic"
+      ],
+      "default": "normal",
+      "was": "Reading speed"
+    },
+    {
+      "key": "smallStepFit",
+      "section": "performance",
+      "advanced": true,
+      "label": "Fit agent context to VRAM",
+      "description": "Shrinks the agent model context so it stays in VRAM on small GPUs.",
+      "type": "switch",
+      "default": false,
+      "was": "GUPPI fits his working memory to the card"
+    },
+    {
+      "key": "guppiNotes",
+      "section": "performance",
+      "advanced": true,
+      "label": "Tuning change notes",
+      "description": "Shows each automatic tuning change as a collapsed note in the chat.",
+      "type": "switch",
+      "default": true,
+      "was": "GUPPI's notes in the chat"
+    },
+    {
+      "key": "engineTuning",
+      "section": "performance",
+      "advanced": true,
+      "label": "Engine tuning",
+      "description": "Threads, batch size and other engine values set by hand.",
+      "type": "action",
+      "default": {},
+      "was": "Engine tuning"
+    },
+    {
+      "key": "brainPlace",
+      "section": "performance",
+      "advanced": true,
+      "label": "Model placement",
+      "description": "Chooses by hand how much of each model sits on the GPU.",
+      "type": "action",
+      "default": {},
+      "was": "Where a brain sits"
+    },
+    {
+      "key": "qwenPresets.on",
+      "section": "performance",
+      "advanced": true,
+      "label": "Sampling parameters",
+      "description": "Uses your own temperature, top-p and top-k values for Qwen models.",
+      "type": "switch",
+      "default": false,
+      "was": "Custom sampling"
+    },
+    {
+      "key": "newCardTest",
+      "section": "performance",
+      "advanced": true,
+      "label": "Benchmark a new GPU",
+      "description": "Runs a 1-minute speed test when a different GPU is detected.",
+      "type": "switch",
+      "default": false,
+      "was": "Auto-test a new GPU"
+    },
+    {
+      "key": "speedLog",
+      "section": "performance",
+      "advanced": true,
+      "label": "Speed history",
+      "description": "Records reply speed per day, model and engine version for 90 days.",
+      "type": "switch",
+      "default": false,
+      "was": "Speed history"
+    },
+    {
+      "key": "engine",
+      "section": "performance",
+      "advanced": false,
+      "label": "Lamplight engine",
+      "description": "The inference engine for local models.",
+      "type": "select",
+      "options": [
+        "llamacpp"
+      ],
+      "optionLabels": [
+        "Lamplight"
+      ],
+      "default": "llamacpp",
+      "was": "Engines"
+    },
+    {
+      "key": "llamacpp",
+      "section": "performance",
+      "advanced": true,
+      "label": "Engine options",
+      "description": "Speculative decoding, fit to free VRAM, threads and batch size.",
+      "type": "action",
+      "default": {},
+      "was": "Speed (Bob's own engine)"
+    },
+    {
+      "key": "engineNotes",
+      "section": "performance",
+      "advanced": true,
+      "label": "Engine release notes",
+      "description": "Posts a short note in the chat after a Lamplight engine update.",
+      "type": "switch",
+      "default": false,
+      "was": "Engine update notes"
+    },
+    {
+      "key": "useOllama",
+      "section": "performance",
+      "advanced": true,
+      "label": "Use Ollama",
+      "description": "Lists and runs models from a separately installed Ollama.",
+      "type": "switch",
+      "default": false,
+      "was": "Use Ollama too"
+    },
+    {
+      "key": "bob-effort",
+      "section": "agent",
+      "advanced": false,
+      "label": "Effort",
+      "description": "How much reasoning and review a reply gets. Resets to Low at startup.",
+      "type": "select",
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "extreme"
+      ],
+      "optionLabels": [
+        "Low",
+        "Medium",
+        "High",
+        "Maximum"
+      ],
+      "default": "low",
+      "store": "browser",
+      "was": "Effort"
+    },
+    {
+      "key": "soloEffort",
+      "section": "agent",
+      "advanced": true,
+      "label": "Effort on one model",
+      "description": "Effort changes how the default model reasons instead of which model runs.",
+      "type": "switch",
+      "default": false,
+      "was": "Effort on one brain"
+    },
+    {
+      "key": "planFirst",
+      "section": "agent",
+      "advanced": false,
+      "label": "Plan approval",
+      "description": "Shows the steps of a multi-step task and waits for your approval.",
+      "type": "switch",
+      "default": false,
+      "was": "Plan before big jobs"
+    },
+    {
+      "key": "factsFirst",
+      "section": "agent",
+      "advanced": false,
+      "label": "Verification",
+      "description": "Checks facts against sources before answering, at the effort levels you pick.",
+      "type": "select",
+      "options": [
+        "high",
+        "all",
+        "off"
+      ],
+      "optionLabels": [
+        "High and maximum effort",
+        "Every effort level",
+        "Off"
+      ],
+      "default": "off",
+      "was": "Facts first"
+    },
+    {
+      "key": "readFirst",
+      "section": "agent",
+      "advanced": false,
+      "label": "Read attachments first",
+      "description": "Reads a named file or folder before answering about it.",
+      "type": "switch",
+      "default": false,
+      "was": "Read what you were given"
+    },
+    {
+      "key": "mootBeside",
+      "section": "agent",
+      "advanced": true,
+      "label": "Load reviewer alongside",
+      "description": "Loads the review model next to the default model when there is room.",
+      "type": "switch",
+      "default": false,
+      "was": "Reviewer beside main brain"
+    },
+    {
+      "key": "stepThinking",
+      "section": "agent",
+      "advanced": true,
+      "label": "Reason only to plan and review",
+      "description": "Skips reasoning on each tool step, which tests showed was slower.",
+      "type": "switch",
+      "default": true,
+      "was": "Think to plan and review, not on each step"
+    },
+    {
+      "key": "resumeJobs",
+      "section": "agent",
+      "advanced": false,
+      "label": "Resume tasks after restart",
+      "description": "Unfinished background tasks continue when the app starts again.",
+      "type": "switch",
+      "default": false,
+      "was": "Resume jobs after restart"
+    },
+    {
+      "key": "chatWhileBusy",
+      "section": "agent",
+      "advanced": false,
+      "label": "Chat during background tasks",
+      "description": "A small model answers chat while a long task runs.",
+      "type": "switch",
+      "default": true,
+      "was": "Chat while busy"
+    },
+    {
+      "key": "answerMidJob",
+      "section": "agent",
+      "advanced": false,
+      "label": "Reply between steps",
+      "description": "Messages sent during a task are answered between two steps.",
+      "type": "switch",
+      "default": true,
+      "was": "Reply between steps"
+    },
+    {
+      "key": "quickSeesJob",
+      "section": "agent",
+      "advanced": true,
+      "label": "Share task status with chat",
+      "description": "The chat model can see the running task and its last step.",
+      "type": "switch",
+      "default": false,
+      "was": "Quick brain sees the job"
+    },
+    {
+      "key": "jobHelps.steer",
+      "section": "agent",
+      "advanced": false,
+      "label": "Steer tasks",
+      "description": "A message in a task chat is read before the next step.",
+      "type": "switch",
+      "default": false,
+      "was": "Steer mid-job"
+    },
+    {
+      "key": "jobHelps.softStop",
+      "section": "agent",
+      "advanced": false,
+      "label": "Stop after current step",
+      "description": "Stop finishes the current step, keeps its result and reports progress.",
+      "type": "switch",
+      "default": false,
+      "was": "Stop after this step"
+    },
+    {
+      "key": "jobHelps.timeLimit",
+      "section": "agent",
+      "advanced": false,
+      "label": "Task time limit",
+      "description": "Shows remaining time and asks for more when it runs out.",
+      "type": "switch",
+      "default": false,
+      "was": "Job time limit"
+    },
+    {
+      "key": "jobHelps.minutes",
+      "section": "agent",
+      "advanced": false,
+      "label": "Time limit",
+      "description": "Minutes a task may run before it stops or asks.",
+      "type": "select",
+      "options": [
+        5,
+        10,
+        15,
+        20,
+        30,
+        45,
+        60
+      ],
+      "optionLabels": [
+        "5 min",
+        "10 min",
+        "15 min",
+        "20 min",
+        "30 min",
+        "45 min",
+        "60 min"
+      ],
+      "default": 10,
+      "was": "Time limit"
+    },
+    {
+      "key": "jobHelps.receipt",
+      "section": "agent",
+      "advanced": false,
+      "label": "Task summary",
+      "description": "Lists changed files, commands and pages, each with Open or Undo for 7 days.",
+      "type": "switch",
+      "default": false,
+      "was": "Job receipt"
+    },
+    {
+      "key": "jobHelps.runTests",
+      "section": "agent",
+      "advanced": false,
+      "label": "Run tests after code edits",
+      "description": "Runs the project tests after an edit and fixes failures before finishing.",
+      "type": "switch",
+      "default": false,
+      "was": "Run tests after code edits"
+    },
+    {
+      "key": "jobHelps.askFirst",
+      "section": "agent",
+      "advanced": false,
+      "label": "Clarify ambiguous tasks",
+      "description": "Asks you to choose when a large request has more than one meaning.",
+      "type": "switch",
+      "default": false,
+      "was": "Ask before a vague job"
+    },
+    {
+      "key": "jobHelps.rememberNo",
+      "section": "agent",
+      "advanced": false,
+      "label": "Remember denials",
+      "description": "A denied step stays denied for the rest of the chat.",
+      "type": "switch",
+      "default": false,
+      "was": "Remember a no"
+    },
+    {
+      "key": "jobHelps.lookupCache",
+      "section": "agent",
+      "advanced": true,
+      "label": "Cache lookups for 1 hour",
+      "description": "Reuses identical searches and pages fetched within the last hour.",
+      "type": "switch",
+      "default": false,
+      "was": "Cache look-ups for an hour"
+    },
+    {
+      "key": "jobHelps.howSure",
+      "section": "agent",
+      "advanced": true,
+      "label": "Confidence note",
+      "description": "Adds one line on confidence when sources disagree or are thin.",
+      "type": "switch",
+      "default": false,
+      "was": "Confidence line"
+    },
+    {
+      "key": "howtos",
+      "section": "agent",
+      "advanced": false,
+      "label": "Learn procedures",
+      "description": "Offers to save the steps of a successful task as a reusable procedure.",
+      "type": "switch",
+      "default": false,
+      "was": "Learn how-tos"
+    },
+    {
+      "key": "quickNotes",
+      "section": "agent",
+      "advanced": false,
+      "label": "Memory",
+      "description": "Saves notes when you ask, for example \"note: buy milk\".",
+      "type": "switch",
+      "default": false,
+      "merge": "memory",
+      "facet": "on",
+      "was": "Quick notes"
+    },
+    {
+      "key": "smartNotes",
+      "section": "agent",
+      "advanced": false,
+      "label": "Memory",
+      "description": "Also saves decisions, numbers, plans and links automatically.",
+      "type": "switch",
+      "default": false,
+      "merge": "memory",
+      "facet": "automatic",
+      "was": "Auto notes"
+    },
+    {
+      "key": "memoryRecall",
+      "section": "agent",
+      "advanced": false,
+      "label": "Memory scope",
+      "description": "Relevant only sends up to 8 matching memories with each message.",
+      "type": "select",
+      "options": [
+        "All",
+        "Relevant only",
+        "Per project"
+      ],
+      "default": false,
+      "merge": "memory",
+      "facet": "scope",
+      "was": "Relevant memories only"
+    },
+    {
+      "key": "memoryWhere",
+      "section": "agent",
+      "advanced": false,
+      "label": "Memory scope",
+      "description": "Per project keeps memories tied to the project they came from.",
+      "type": "select",
+      "options": [
+        "All",
+        "Relevant only",
+        "Per project"
+      ],
+      "default": false,
+      "merge": "memory",
+      "facet": "scope",
+      "was": "Per-project memories"
+    },
+    {
+      "key": "memoryExpiry",
+      "section": "agent",
+      "advanced": false,
+      "label": "Memory retention",
+      "description": "Lets memories expire after a day, week, month or date you name.",
+      "type": "select",
+      "options": [
+        "Keep",
+        "Allow expiry"
+      ],
+      "default": false,
+      "merge": "memory",
+      "facet": "retention",
+      "was": "Expiring memories"
+    },
+    {
+      "key": "memorySources",
+      "section": "agent",
+      "advanced": true,
+      "label": "Memory sources",
+      "description": "Links each new memory to the chat it came from.",
+      "type": "switch",
+      "default": false,
+      "merge": "memory",
+      "facet": "sources",
+      "was": "Memory sources"
+    },
+    {
+      "key": "notesFolders",
+      "section": "agent",
+      "advanced": true,
+      "label": "Notes folders",
+      "description": "Folders of notes, such as an Obsidian vault, that memory can read.",
+      "type": "path",
+      "default": [],
+      "was": "Notes folders"
+    },
+    {
+      "key": "selfWork.enabled",
+      "section": "agent",
+      "advanced": true,
+      "label": "Work on repositories",
+      "description": "Edits code in a listed repository on a copy, with a git branch and patch.",
+      "type": "switch",
+      "default": false,
+      "was": "Work on repositories"
+    },
+    {
+      "key": "selfWork",
+      "section": "agent",
+      "advanced": true,
+      "label": "Repository settings",
+      "description": "The repositories, model and context size for repository work.",
+      "type": "action",
+      "default": {},
+      "was": "Work on repositories (details)"
+    },
+    {
+      "key": "hands.enabled",
+      "section": "tools",
+      "advanced": false,
+      "label": "Tools and permissions",
+      "description": "Master switch for file, command and app access. Off disables every tool below.",
+      "type": "switch",
+      "default": false,
+      "was": "Hands"
+    },
+    {
+      "key": "hands.files.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "File access",
+      "description": "Reads, copies, moves and deletes files in the folders you allow.",
+      "type": "switch",
+      "default": false,
+      "was": "Files"
+    },
+    {
+      "key": "hands.sort.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Sort and rename files",
+      "description": "Sorts and renames files by rules you set.",
+      "type": "switch",
+      "default": false,
+      "was": "Sort and rename"
+    },
+    {
+      "key": "hands.run.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Command access",
+      "description": "Runs programs and scripts. Each command asks first.",
+      "type": "switch",
+      "default": false,
+      "was": "Run programs and scripts"
+    },
+    {
+      "key": "hands.schedules.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Schedules",
+      "description": "Runs tasks at set times.",
+      "type": "switch",
+      "default": false,
+      "was": "Schedules"
+    },
+    {
+      "key": "scheduleTask",
+      "section": "tools",
+      "advanced": true,
+      "label": "Run schedules when closed",
+      "description": "Adds a Windows Task Scheduler entry so schedules run while the app is closed.",
+      "type": "switch",
+      "default": false,
+      "platforms": [
+        "windows"
+      ],
+      "was": "Wake Bob for schedules when he's closed"
+    },
+    {
+      "key": "hands.apps.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "App control",
+      "description": "Opens apps and types or clicks in them for you.",
+      "type": "switch",
+      "default": false,
+      "was": "Open and use apps"
+    },
+    {
+      "key": "hands.office.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Office documents",
+      "description": "Edits and converts Word, Excel and PowerPoint files.",
+      "type": "switch",
+      "default": false,
+      "was": "Office documents and converting"
+    },
+    {
+      "key": "hands.security.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Security and privacy tools",
+      "description": "Checks for exposed secrets and changes privacy settings.",
+      "type": "switch",
+      "default": false,
+      "was": "Security and privacy"
+    },
+    {
+      "key": "hands.maker.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Create tools",
+      "description": "Lets the assistant write its own small tools for repeated tasks.",
+      "type": "switch",
+      "default": false,
+      "was": "Make his own tools"
+    },
+    {
+      "key": "hands.browser.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Browser control",
+      "description": "Uses a separate browser to open pages and fill in forms.",
+      "type": "switch",
+      "default": false,
+      "was": "Use a browser"
+    },
+    {
+      "key": "hands.mcp.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "MCP apps",
+      "description": "Connects to apps through the Model Context Protocol.",
+      "type": "switch",
+      "default": false,
+      "was": "Connected apps (MCP)"
+    },
+    {
+      "key": "hands.routines.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Routines",
+      "description": "Runs saved multi-step routines that you approved.",
+      "type": "switch",
+      "default": false,
+      "was": "Routines"
+    },
+    {
+      "key": "hands.packs.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Skills",
+      "description": "Installs tool packs shared by other people.",
+      "type": "switch",
+      "default": false,
+      "was": "Tool packs from other people"
+    },
+    {
+      "key": "hands.today",
+      "section": "tools",
+      "advanced": true,
+      "label": "Allow for today",
+      "description": "Adds a button to approve a command in one folder for the rest of the day.",
+      "type": "switch",
+      "default": false,
+      "was": "Offer \"Allow this here for today\""
+    },
+    {
+      "key": "hands.free",
+      "section": "tools",
+      "advanced": true,
+      "label": "Skip approvals",
+      "description": "Runs tasks without approval prompts. Hard limits still apply.",
+      "type": "switch",
+      "default": false,
+      "was": "Work without asking"
+    },
+    {
+      "key": "hands.eyesCheck",
+      "section": "tools",
+      "advanced": true,
+      "label": "Visual verification",
+      "description": "Takes a screenshot after an app step to check it worked.",
+      "type": "switch",
+      "default": true,
+      "was": "Visual check"
+    },
+    {
+      "key": "hands.strictOffline",
+      "section": "tools",
+      "advanced": true,
+      "label": "Offline sandbox for commands",
+      "description": "While web access is off, commands run with no network access.",
+      "type": "switch",
+      "default": false,
+      "was": "Strict offline commands"
+    },
+    {
+      "key": "hands.folders",
+      "section": "tools",
+      "advanced": false,
+      "label": "Allowed folders",
+      "description": "Folders that file tools may read and change.",
+      "type": "path",
+      "default": [],
+      "was": "Folders"
+    },
+    {
+      "key": "readRoots",
+      "section": "tools",
+      "advanced": true,
+      "label": "Readable folders",
+      "description": "Extra folders the assistant may read.",
+      "type": "path",
+      "default": [],
+      "was": "readRoots (config)"
+    },
+    {
+      "key": "readOnlyRoots",
+      "section": "tools",
+      "advanced": true,
+      "label": "Read-only folders",
+      "description": "Folders the assistant may read but never change.",
+      "type": "path",
+      "default": [],
+      "was": "readOnlyRoots (config)"
+    },
+    {
+      "key": "hands.limits.recycleOnly",
+      "section": "tools",
+      "advanced": true,
+      "label": "Delete to trash only",
+      "description": "Deleted files go to the trash so you can restore them.",
+      "type": "switch",
+      "default": true,
+      "was": "Recycle Bin only"
+    },
+    {
+      "key": "hands.limits.secrets",
+      "section": "tools",
+      "advanced": true,
+      "label": "Protect secret files",
+      "description": "Never reads or moves files with keys or passwords, such as .env files.",
+      "type": "switch",
+      "default": true,
+      "was": "Keep secret files private"
+    },
+    {
+      "key": "hands.limits.readOnly",
+      "section": "tools",
+      "advanced": true,
+      "label": "Enforce read-only projects",
+      "description": "Read-only projects can be read but never changed.",
+      "type": "switch",
+      "default": true,
+      "was": "Read-only projects stay read-only"
+    },
+    {
+      "key": "hands.limits.commands",
+      "section": "tools",
+      "advanced": true,
+      "label": "Block dangerous commands",
+      "description": "Blocks commands that format disks or change system settings.",
+      "type": "switch",
+      "default": true,
+      "was": "Block dangerous commands"
+    },
+    {
+      "key": "hands.limits.sendOut",
+      "section": "tools",
+      "advanced": true,
+      "label": "Block uploads",
+      "description": "Tools never upload, post or push your files off this computer.",
+      "type": "switch",
+      "default": true,
+      "was": "Don't send anything out"
+    },
+    {
+      "key": "hands.limits.passwords",
+      "section": "tools",
+      "advanced": true,
+      "label": "Never type passwords",
+      "description": "Tools never type into password fields.",
+      "type": "switch",
+      "default": true,
+      "was": "Never type into password fields"
+    },
+    {
+      "key": "quarantine.on",
+      "section": "tools",
+      "advanced": true,
+      "label": "Reviewer quarantine",
+      "description": "The review model can pause tools when a step looks unsafe.",
+      "type": "switch",
+      "default": false,
+      "was": "Let the reviewer quarantine Bob"
+    },
+    {
+      "key": "webSearch",
+      "section": "tools",
+      "advanced": false,
+      "label": "Web search",
+      "description": "Searches the web and reads pages. Only queries and addresses leave this computer.",
+      "type": "switch",
+      "default": false,
+      "was": "Web search"
+    },
+    {
+      "key": "searchBackup.use.marginalia",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search provider: Marginalia",
+      "description": "Uses Marginalia when the default search is blocked.",
+      "type": "switch",
+      "default": false,
+      "was": "Search API keys: Marginalia"
+    },
+    {
+      "key": "searchBackup.use.brave",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search provider: Brave",
+      "description": "Uses Brave Search with your API key when the default search is blocked.",
+      "type": "switch",
+      "default": false,
+      "was": "Search API keys: Brave"
+    },
+    {
+      "key": "searchBackup.use.mojeek",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search provider: Mojeek",
+      "description": "Uses Mojeek with your API key when the default search is blocked.",
+      "type": "switch",
+      "default": false,
+      "was": "Search API keys: Mojeek"
+    },
+    {
+      "key": "searchBackup.use.tavily",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search provider: Tavily",
+      "description": "Uses Tavily with your API key when the default search is blocked.",
+      "type": "switch",
+      "default": false,
+      "was": "Search API keys: Tavily"
+    },
+    {
+      "key": "searchBackup.use.firecrawl",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search provider: Firecrawl",
+      "description": "Uses Firecrawl with your API key when the default search is blocked.",
+      "type": "switch",
+      "default": false,
+      "was": "Search API keys: Firecrawl"
+    },
+    {
+      "key": "searchBackup.order",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search provider order",
+      "description": "The order in which backup search providers are tried.",
+      "type": "select",
+      "optionsFrom": "src/web-search.js ORDER",
+      "default": [
+        "marginalia",
+        "brave",
+        "mojeek",
+        "tavily",
+        "firecrawl"
+      ],
+      "was": "Search API keys: order"
+    },
+    {
+      "key": "jobHelps.sources",
+      "section": "tools",
+      "advanced": false,
+      "label": "Show sources",
+      "description": "Adds numbered links to the pages used for a web answer.",
+      "type": "switch",
+      "default": false,
+      "was": "Sources under web answers"
+    },
+    {
+      "key": "privateWeb.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Private browsing",
+      "description": "Blocks trackers and cookies and sends Do Not Sell signals on web requests.",
+      "type": "switch",
+      "default": false,
+      "was": "Private web"
+    },
+    {
+      "key": "privateWeb.route",
+      "section": "tools",
+      "advanced": true,
+      "label": "Proxy",
+      "description": "An HTTP or SOCKS proxy for web requests, such as Tor or a VPN.",
+      "type": "text",
+      "default": "",
+      "was": "Route through"
+    },
+    {
+      "key": "privateWeb.otherSources",
+      "section": "tools",
+      "advanced": true,
+      "label": "Fallback sources",
+      "description": "Tries another source, such as the Internet Archive, when a site blocks access.",
+      "type": "switch",
+      "default": true,
+      "was": "Try other sources when one blocks me"
+    },
+    {
+      "key": "privateWeb.humanCheck",
+      "section": "tools",
+      "advanced": true,
+      "label": "Manual CAPTCHA completion",
+      "description": "Shows a CAPTCHA to you so you can complete it.",
+      "type": "switch",
+      "default": false,
+      "was": "Let me finish robot checks"
+    },
+    {
+      "key": "noInternet.on",
+      "section": "tools",
+      "advanced": false,
+      "label": "Offline mode",
+      "description": "Blocks all internet access except the sites you allow.",
+      "type": "switch",
+      "default": false,
+      "was": "No internet"
+    },
+    {
+      "key": "noInternet.home",
+      "section": "tools",
+      "advanced": true,
+      "label": "Offline mode: allow local network",
+      "description": "Keeps devices on your home network reachable in offline mode.",
+      "type": "switch",
+      "default": true,
+      "was": "No internet: home network"
+    },
+    {
+      "key": "noInternet.bobNet",
+      "section": "tools",
+      "advanced": true,
+      "label": "Offline mode: allow linked devices",
+      "description": "Keeps linked devices reachable in offline mode.",
+      "type": "switch",
+      "default": true,
+      "was": "No internet: Bob-Net"
+    },
+    {
+      "key": "noInternet.allow",
+      "section": "tools",
+      "advanced": true,
+      "label": "Offline mode: allowed sites",
+      "description": "Sites that stay reachable in offline mode.",
+      "type": "text",
+      "default": [],
+      "was": "No internet: allowed sites"
+    },
+    {
+      "key": "sandboxCode",
+      "section": "tools",
+      "advanced": false,
+      "label": "Code sandbox",
+      "description": "Runs code for math, dates and counting in a sandbox with no file or network access.",
+      "type": "switch",
+      "default": false,
+      "was": "Code sandbox"
+    },
+    {
+      "key": "toolHelp",
+      "section": "tools",
+      "advanced": true,
+      "label": "Better tool calling",
+      "description": "Repairs malformed tool calls and runs lookups in parallel. Helps small models most.",
+      "type": "switch",
+      "default": true,
+      "was": "Better tool calling"
+    },
+    {
+      "key": "toolSets",
+      "section": "tools",
+      "advanced": true,
+      "label": "Tool wording per model family",
+      "description": "Uses tool descriptions tuned for each model family once tests show a gain.",
+      "type": "switch",
+      "default": true,
+      "was": "Tool wording for each brain family"
+    },
+    {
+      "key": "toolLearning",
+      "section": "tools",
+      "advanced": true,
+      "label": "Learn from tool errors",
+      "description": "Records how a failed tool call was fixed and reuses the fix.",
+      "type": "switch",
+      "default": false,
+      "was": "Learn from tool errors"
+    },
+    {
+      "key": "allTools",
+      "section": "tools",
+      "advanced": true,
+      "label": "Send all tools",
+      "description": "Sends every tool definition with each message. Uses more context.",
+      "type": "switch",
+      "default": false,
+      "was": "Send all tools"
+    },
+    {
+      "key": "toolRecord",
+      "section": "tools",
+      "advanced": true,
+      "label": "Tool call log",
+      "description": "Keeps the last 500 tool calls for troubleshooting. Off deletes the log.",
+      "type": "switch",
+      "default": true,
+      "was": "Keep a record of my tool calls"
+    },
+    {
+      "key": "parts3d",
+      "section": "tools",
+      "advanced": false,
+      "label": "3D parts",
+      "description": "Designs simple parts in OpenSCAD and exports STL files. Requires OpenSCAD.",
+      "type": "switch",
+      "default": false,
+      "was": "3D parts"
+    },
+    {
+      "key": "model3d",
+      "section": "tools",
+      "advanced": false,
+      "label": "Image to 3D model",
+      "description": "Turns an image into a textured 3D model. Requires an NVIDIA GPU.",
+      "type": "switch",
+      "default": false,
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "was": "Pictures to 3D models"
+    },
+    {
+      "key": "workshop.enabled",
+      "section": "tools",
+      "advanced": false,
+      "label": "ComfyUI workflows",
+      "description": "Runs exported ComfyUI workflows for image tasks the built-in engine cannot do.",
+      "type": "switch",
+      "default": false,
+      "platforms": [
+        "windows",
+        "mac",
+        "linux"
+      ],
+      "was": "Use ComfyUI"
+    },
+    {
+      "key": "todayCard",
+      "section": "tools",
+      "advanced": false,
+      "label": "Today card",
+      "description": "Once a day: weather, reminders, scheduled tasks and the last check-in.",
+      "type": "switch",
+      "default": false,
+      "merge": "everyday-tools",
+      "was": "Today card"
+    },
+    {
+      "key": "todayPlace",
+      "section": "tools",
+      "advanced": false,
+      "label": "Weather location",
+      "description": "The town used for the weather on the Today card.",
+      "type": "text",
+      "default": "",
+      "merge": "everyday-tools",
+      "was": "Place for the weather"
+    },
+    {
+      "key": "focusTimer",
+      "section": "tools",
+      "advanced": false,
+      "label": "Focus timer",
+      "description": "A Pomodoro timer that mutes notifications while it runs.",
+      "type": "switch",
+      "default": false,
+      "merge": "everyday-tools",
+      "was": "Focus timer"
+    },
+    {
+      "key": "receipts",
+      "section": "tools",
+      "advanced": false,
+      "label": "Receipt tracker",
+      "description": "Reads receipts into a spending sheet you can export as CSV.",
+      "type": "switch",
+      "default": false,
+      "merge": "everyday-tools",
+      "was": "Receipt tracker"
+    },
+    {
+      "key": "moreTools.calculator",
+      "section": "tools",
+      "advanced": true,
+      "label": "Calculator",
+      "description": "Calculates sums and unit conversions exactly.",
+      "type": "switch",
+      "default": true,
+      "was": "Let Bob use a calculator"
+    },
+    {
+      "key": "moreTools.python",
+      "section": "tools",
+      "advanced": true,
+      "label": "Python in the sandbox",
+      "description": "Runs Python code in the sandbox.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob use Python in the sandbox"
+    },
+    {
+      "key": "moreTools.passwords",
+      "section": "tools",
+      "advanced": true,
+      "label": "Password generator",
+      "description": "Creates passwords, passphrases and PINs.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob make passwords"
+    },
+    {
+      "key": "moreTools.repeatReminders",
+      "section": "tools",
+      "advanced": true,
+      "label": "Repeating reminders",
+      "description": "Reminders can repeat daily, weekly or on a schedule.",
+      "type": "switch",
+      "default": false,
+      "was": "Let reminders repeat"
+    },
+    {
+      "key": "moreTools.phoneReminders",
+      "section": "tools",
+      "advanced": true,
+      "label": "Reminders on your phone",
+      "description": "Shows reminders on your paired phone.",
+      "type": "switch",
+      "default": false,
+      "was": "Show reminders on my phone"
+    },
+    {
+      "key": "moreTools.email",
+      "section": "tools",
+      "advanced": true,
+      "label": "Read email",
+      "description": "Reads email from the account you connect.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob read my email"
+    },
+    {
+      "key": "moreTools.emailTidy",
+      "section": "tools",
+      "advanced": true,
+      "label": "Organize email",
+      "description": "Moves, labels and archives email. Requires Read email.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob tidy my email"
+    },
+    {
+      "key": "moreTools.calendar",
+      "section": "tools",
+      "advanced": true,
+      "label": "Read calendar",
+      "description": "Reads calendar files and webcal links.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob read my calendar"
+    },
+    {
+      "key": "moreTools.pageWatch",
+      "section": "tools",
+      "advanced": true,
+      "label": "Watch web pages",
+      "description": "Checks pages for changes and tells you.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob watch web pages"
+    },
+    {
+      "key": "moreTools.webApi",
+      "section": "tools",
+      "advanced": true,
+      "label": "Call web APIs",
+      "description": "Calls web services with keys you provide.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob call web services"
+    },
+    {
+      "key": "moreTools.dataQuery",
+      "section": "tools",
+      "advanced": true,
+      "label": "Query data files",
+      "description": "Answers questions about CSV and database files with SQL.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob ask questions of data files"
+    },
+    {
+      "key": "moreTools.charts",
+      "section": "tools",
+      "advanced": true,
+      "label": "Charts",
+      "description": "Draws charts from data.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob draw charts from data"
+    },
+    {
+      "key": "moreTools.spellCheck",
+      "section": "tools",
+      "advanced": true,
+      "label": "Spelling and grammar",
+      "description": "Checks spelling and grammar.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob check spelling"
+    },
+    {
+      "key": "moreTools.meetingNotes",
+      "section": "tools",
+      "advanced": true,
+      "label": "Meeting notes",
+      "description": "Turns recordings into transcripts and notes with speakers.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob turn recordings into notes"
+    },
+    {
+      "key": "moreTools.compareFiles",
+      "section": "tools",
+      "advanced": true,
+      "label": "Compare files",
+      "description": "Shows what changed between two files.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob compare files"
+    },
+    {
+      "key": "moreTools.pictureText",
+      "section": "tools",
+      "advanced": true,
+      "label": "Text in images",
+      "description": "Reads text and tables in images.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob read text and tables in pictures"
+    },
+    {
+      "key": "moreTools.forgetMemory",
+      "section": "tools",
+      "advanced": true,
+      "label": "Forget a memory",
+      "description": "Deletes a single memory when you ask.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob forget one memory"
+    },
+    {
+      "key": "moreTools.makeFolders",
+      "section": "tools",
+      "advanced": true,
+      "label": "Create folders",
+      "description": "Creates folders in allowed locations.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob make folders"
+    },
+    {
+      "key": "moreTools.readOnlyFiles",
+      "section": "tools",
+      "advanced": true,
+      "label": "Make files read-only",
+      "description": "Marks files as read-only.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob make files read-only"
+    },
+    {
+      "key": "moreTools.printFiles",
+      "section": "tools",
+      "advanced": true,
+      "label": "Print files",
+      "description": "Sends files to your printer.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob print files"
+    },
+    {
+      "key": "moreTools.realXlsx",
+      "section": "tools",
+      "advanced": true,
+      "label": "Native Excel files",
+      "description": "Saves spreadsheets as .xlsx files.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob save real Excel files"
+    },
+    {
+      "key": "moreTools.pictureFromFile",
+      "section": "tools",
+      "advanced": true,
+      "label": "Image from file",
+      "description": "Uses an image file as the starting point for generation.",
+      "type": "switch",
+      "default": false,
+      "was": "Let Bob paint from a picture file"
+    },
+    {
+      "key": "moreTools.honestNothing",
+      "section": "tools",
+      "advanced": true,
+      "label": "Verify empty results",
+      "description": "Double-checks before reporting that nothing was found.",
+      "type": "switch",
+      "default": false,
+      "was": "Check \"done\" when nothing was found"
+    },
+    {
+      "key": "moreTools.ownHelpFiles",
+      "section": "tools",
+      "advanced": true,
+      "label": "Read local help first",
+      "description": "Checks your own help files before answering.",
+      "type": "switch",
+      "default": false,
+      "was": "Read my own help files first"
+    },
+    {
+      "key": "docTools",
+      "section": "tools",
+      "advanced": false,
+      "label": "Documents",
+      "description": "Reads and searches Office, PDF and e-book files in Documents, Desktop and Downloads.",
+      "type": "switch",
+      "default": false,
+      "merge": "documents",
+      "facet": "on",
+      "was": "Read and search documents"
+    },
+    {
+      "key": "docMeaning",
+      "section": "tools",
+      "advanced": false,
+      "label": "Document search mode",
+      "description": "Semantic also finds documents by meaning, using a local index.",
+      "type": "select",
+      "options": [
+        "keyword",
+        "semantic"
+      ],
+      "optionLabels": [
+        "Keyword",
+        "Semantic"
+      ],
+      "default": false,
+      "merge": "documents",
+      "facet": "search-mode",
+      "was": "Semantic document search"
+    },
+    {
+      "key": "docPlaces",
+      "section": "tools",
+      "advanced": false,
+      "label": "Document citations",
+      "description": "Answers cite the page, slide, sheet or line, and open the file there.",
+      "type": "switch",
+      "default": false,
+      "merge": "documents",
+      "facet": "citations",
+      "was": "Cite page and line"
+    },
+    {
+      "key": "docFresh",
+      "section": "tools",
+      "advanced": true,
+      "label": "Live document index",
+      "description": "Re-indexes a changed document within 1 minute instead of waiting for idle.",
+      "type": "switch",
+      "default": false,
+      "merge": "documents",
+      "facet": "live-index",
+      "was": "Live document index"
+    },
+    {
+      "key": "docView",
+      "section": "tools",
+      "advanced": true,
+      "label": "Document preview panel",
+      "description": "Opens documents in a side panel beside the chat.",
+      "type": "switch",
+      "default": false,
+      "merge": "documents",
+      "facet": "preview",
+      "was": "Documents in the side panel"
+    },
+    {
+      "key": "stt.provider",
+      "section": "voice",
+      "advanced": false,
+      "label": "Speech to text",
+      "description": "The engine that transcribes your speech.",
+      "type": "select",
+      "options": [
+        "whispercpp",
+        "ollama"
+      ],
+      "optionLabels": [
+        "Whisper (whisper.cpp)",
+        "Ollama"
+      ],
+      "default": "whispercpp",
+      "was": "Hearing you"
+    },
+    {
+      "key": "tts.provider",
+      "section": "voice",
+      "advanced": false,
+      "label": "Text to speech",
+      "description": "The engine that reads replies aloud.",
+      "type": "select",
+      "options": [
+        "kokoro",
+        "piper",
+        "chatterbox",
+        "windows"
+      ],
+      "optionLabels": [
+        "Kokoro",
+        "Piper",
+        "Chatterbox",
+        "System voice"
+      ],
+      "default": "",
+      "was": "Voice engine"
+    },
+    {
+      "key": "tts.voice",
+      "section": "voice",
+      "advanced": false,
+      "label": "Voice",
+      "description": "The voice used for text to speech.",
+      "type": "select",
+      "optionsFrom": "tts voices",
+      "default": "am_michael",
+      "was": "Bob's voice"
+    },
+    {
+      "key": "tts.speed",
+      "section": "voice",
+      "advanced": false,
+      "label": "Speech rate",
+      "description": "Playback speed of the voice, where 1 is normal.",
+      "type": "number",
+      "default": 1,
+      "was": "Speed"
+    },
+    {
+      "key": "tts.windowsVoice",
+      "section": "voice",
+      "advanced": true,
+      "label": "System voice",
+      "description": "The installed system voice. Empty picks an English voice.",
+      "type": "select",
+      "optionsFrom": "system voices",
+      "default": "",
+      "platforms": [
+        "windows"
+      ],
+      "was": "Windows voice"
+    },
+    {
+      "key": "bob-wake",
+      "section": "voice",
+      "advanced": false,
+      "label": "Wake word",
+      "description": "Listens for the wake word while the window is open.",
+      "type": "switch",
+      "default": false,
+      "store": "browser",
+      "was": "Listen for \"Hey Bob\""
+    },
+    {
+      "key": "bob-speak",
+      "section": "voice",
+      "advanced": false,
+      "label": "Read aloud",
+      "description": "Reads every reply aloud.",
+      "type": "switch",
+      "default": false,
+      "store": "browser",
+      "was": "Read replies aloud"
+    },
+    {
+      "key": "readDocs",
+      "section": "voice",
+      "advanced": false,
+      "label": "Read documents aloud",
+      "description": "Adds play, pause and speed controls to documents in the side panel.",
+      "type": "switch",
+      "default": false,
+      "was": "Read documents aloud"
+    },
+    {
+      "key": "talkWithBob",
+      "section": "voice",
+      "advanced": false,
+      "label": "Conversation mode",
+      "description": "Hands-free voice chat: each pause sends your speech and a short reply is spoken.",
+      "type": "switch",
+      "default": false,
+      "merge": "conversation-mode",
+      "was": "Talk with Bob"
+    },
+    {
+      "key": "talkOver",
+      "section": "voice",
+      "advanced": false,
+      "label": "Interruptions",
+      "description": "Keeps the microphone open while speaking, so you can interrupt by talking.",
+      "type": "select",
+      "options": [
+        "Off",
+        "By voice",
+        "By voice and command words"
+      ],
+      "default": false,
+      "merge": "conversation-mode",
+      "facet": "interruptions",
+      "was": "Talk over Bob"
+    },
+    {
+      "key": "stopWords",
+      "section": "voice",
+      "advanced": false,
+      "label": "Interruptions",
+      "description": "Short messages such as stop, wait or go on control a running task.",
+      "type": "select",
+      "options": [
+        "Off",
+        "By voice",
+        "By voice and command words"
+      ],
+      "default": true,
+      "merge": "conversation-mode",
+      "facet": "interruptions",
+      "was": "Stop and wait words"
+    },
+    {
+      "key": "talkCloud",
+      "section": "voice",
+      "advanced": true,
+      "label": "Cloud voice",
+      "description": "Uses xAI for speech recognition and voice. Off keeps audio on this computer.",
+      "type": "select",
+      "options": [
+        "off",
+        "xai"
+      ],
+      "optionLabels": [
+        "Off",
+        "Cloud (xAI)"
+      ],
+      "default": "off",
+      "was": "Online hearing and voice"
+    },
+    {
+      "key": "talkCloudVoice",
+      "section": "voice",
+      "advanced": true,
+      "label": "Cloud voice name",
+      "description": "The xAI voice used when cloud voice is on.",
+      "type": "select",
+      "options": [
+        "eve",
+        "ara",
+        "rex"
+      ],
+      "optionLabels": [
+        "Eve",
+        "Ara",
+        "Rex"
+      ],
+      "default": "eve",
+      "was": "xAI voice"
+    },
+    {
+      "key": "netVoices",
+      "section": "voice",
+      "advanced": true,
+      "label": "Voice per device",
+      "description": "Replies from a linked device are read in that device's voice.",
+      "type": "switch",
+      "default": false,
+      "was": "A voice per Bob"
+    },
+    {
+      "key": "netVoiceMap",
+      "section": "voice",
+      "advanced": true,
+      "label": "Device voices",
+      "description": "The voice for each linked device.",
+      "type": "action",
+      "default": {},
+      "was": "Voice for each Bob"
+    },
+    {
+      "key": "chatHeads.claude",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Claude status icon",
+      "description": "Shows a Claude status icon under the avatar. Click it to open Claude.",
+      "type": "switch",
+      "default": false,
+      "was": "Show Claude's cube under mine"
+    },
+    {
+      "key": "chatHeads.openai",
+      "section": "connectors",
+      "advanced": true,
+      "label": "OpenAI status icon",
+      "description": "Shows a OpenAI status icon under the avatar. Click it to open OpenAI.",
+      "type": "switch",
+      "default": false,
+      "was": "Show OpenAI's cube under mine"
+    },
+    {
+      "key": "chatHeads.gemini",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Gemini status icon",
+      "description": "Shows a Gemini status icon under the avatar. Click it to open Gemini.",
+      "type": "switch",
+      "default": false,
+      "was": "Show Gemini's cube under mine"
+    },
+    {
+      "key": "chatHeads.qwen",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Qwen status icon",
+      "description": "Shows a Qwen status icon under the avatar. Click it to open Qwen.",
+      "type": "switch",
+      "default": false,
+      "was": "Show Qwen's cube under mine"
+    },
+    {
+      "key": "chatHeads.opencode",
+      "section": "connectors",
+      "advanced": true,
+      "label": "OpenCode status icon",
+      "description": "Shows a OpenCode status icon under the avatar. Click it to open OpenCode.",
+      "type": "switch",
+      "default": false,
+      "was": "Show OpenCode's cube under mine"
+    },
+    {
+      "key": "chatHeads.discord",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Discord status icon",
+      "description": "Shows a Discord status icon under the avatar. Click it to open Discord.",
+      "type": "switch",
+      "default": false,
+      "was": "Show Discord's cube under mine"
+    },
+    {
+      "key": "chatHeads.telegram",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Telegram status icon",
+      "description": "Shows a Telegram status icon under the avatar. Click it to open Telegram.",
+      "type": "switch",
+      "default": false,
+      "was": "Show Telegram's cube under mine"
+    },
+    {
+      "key": "codingAgents.on",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Coding agents",
+      "description": "Runs Claude Code, Codex, Gemini CLI, Qwen Code or OpenCode on your projects.",
+      "type": "switch",
+      "default": false,
+      "store": "coding-agents.json",
+      "was": "Run coding agents"
+    },
+    {
+      "key": "codingAgents.handOff",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Agent hand-offs",
+      "description": "One coding agent can pass its result to another with your note.",
+      "type": "switch",
+      "default": false,
+      "store": "coding-agents.json",
+      "was": "Agent hand-offs"
+    },
+    {
+      "key": "codingAgents.claudeStatus",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Claude Code status",
+      "description": "Shows Claude Code session status in the app.",
+      "type": "switch",
+      "default": false,
+      "store": "coding-agents.json",
+      "was": "Claude Code status in Bob"
+    },
+    {
+      "key": "codingAgents.custom",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Custom coding agent",
+      "description": "The program and arguments for another command-line agent.",
+      "type": "text",
+      "default": {},
+      "store": "coding-agents.json",
+      "was": "Program / Its settings"
+    },
+    {
+      "key": "codingAgents.agents",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Coding agent list",
+      "description": "Your coding agents, each with file-edit permission and a hand-off target.",
+      "type": "action",
+      "default": [],
+      "store": "coding-agents.json",
+      "was": "May change files / When done, pass to"
+    },
+    {
+      "key": "claudeDoor.on",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Claude MCP server",
+      "description": "Lets the Claude app use this computer's tools through an MCP server.",
+      "type": "switch",
+      "default": false,
+      "store": "claude-door.json",
+      "was": "Hands for Claude"
+    },
+    {
+      "key": "claudeDoor.groups",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Claude MCP tool groups",
+      "description": "Which tool groups the Claude MCP server offers.",
+      "type": "select",
+      "optionsFrom": "src/claude-door.js DOOR_GROUPS",
+      "default": {},
+      "store": "claude-door.json",
+      "was": "Hands for Claude: groups"
+    },
+    {
+      "key": "appsDoor.enabled",
+      "section": "connectors",
+      "advanced": false,
+      "label": "OpenAI-compatible API",
+      "description": "Other apps on this computer can use local models with an API key.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Brains for other apps"
+    },
+    {
+      "key": "appsDoor.network",
+      "section": "connectors",
+      "advanced": true,
+      "label": "API on linked devices",
+      "description": "Apps on your Tailscale devices can use the local API with the same key.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Allow other devices"
+    },
+    {
+      "key": "appsDoor.key",
+      "section": "connectors",
+      "advanced": true,
+      "label": "API key",
+      "description": "The key other apps send to use the local API.",
+      "type": "secret",
+      "default": "",
+      "store": "config.json",
+      "was": "Key"
+    },
+    {
+      "key": "workshop.port",
+      "section": "connectors",
+      "advanced": true,
+      "label": "ComfyUI port",
+      "description": "The port ComfyUI listens on.",
+      "type": "number",
+      "default": 8188,
+      "was": "ComfyUI port"
+    },
+    {
+      "key": "comfy",
+      "section": "connectors",
+      "advanced": true,
+      "label": "ComfyUI address",
+      "description": "The ComfyUI address, workflow file and timeout.",
+      "type": "text",
+      "default": {
+        "url": "http://127.0.0.1:8188"
+      },
+      "was": "comfy (config)"
+    },
+    {
+      "key": "maestro",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Wan2GP connection",
+      "description": "Uses video and image models from Wan2GP while it runs.",
+      "type": "text",
+      "default": {},
+      "was": "Maestro"
+    },
+    {
+      "key": "discord.enabled",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Discord",
+      "description": "Joins your Discord server as a bot and answers in channels you list.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Bob on Discord"
+    },
+    {
+      "key": "discord.chat",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Discord chat",
+      "description": "Server members can start chats and tasks. Off loads no model for Discord.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Chat on Discord"
+    },
+    {
+      "key": "discord.wake",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Discord wake phrase",
+      "description": "The phrase that calls the assistant in a channel.",
+      "type": "text",
+      "default": "Hey Bob",
+      "store": "config.json",
+      "was": "Wake phrase"
+    },
+    {
+      "key": "discord.caseSensitive",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Case-sensitive wake phrase",
+      "description": "Only the exact capitalization of the wake phrase works.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Case-sensitive"
+    },
+    {
+      "key": "discord.channels",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Discord channels",
+      "description": "Channel IDs where the bot answers.",
+      "type": "text",
+      "default": [],
+      "store": "config.json",
+      "was": "Channels"
+    },
+    {
+      "key": "discord.people",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Discord members",
+      "description": "Member IDs allowed to call the bot.",
+      "type": "text",
+      "default": [],
+      "store": "config.json",
+      "was": "People"
+    },
+    {
+      "key": "discord.jobs",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Discord task types",
+      "description": "Which task types members may request.",
+      "type": "select",
+      "optionsFrom": "src/discord.js JOB_TYPES",
+      "default": {},
+      "store": "config.json",
+      "was": "Jobs"
+    },
+    {
+      "key": "discord.autoAccept",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Accept Discord requests automatically",
+      "description": "Requests run without waiting for your approval.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Auto-accept Discord requests"
+    },
+    {
+      "key": "discord.keepAwake",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Prevent sleep for Discord",
+      "description": "Keeps the computer awake while connected to Discord.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Stay awake for Discord"
+    },
+    {
+      "key": "discord.showChannel",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Show full channel",
+      "description": "Shows every message in listed channels, not only calls and replies.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Show the whole channel"
+    },
+    {
+      "key": "discord.share",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Post media to Discord",
+      "description": "Images, video and audio made for a request are posted to that channel.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Share what Bob makes for Discord"
+    },
+    {
+      "key": "discord.dmEnabled",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Discord direct messages",
+      "description": "Your own account can chat privately with full access. Others get no reply.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Discord DMs"
+    },
+    {
+      "key": "discord.dmPictures",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Media in direct messages",
+      "description": "Media made for your direct messages are sent there.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Send creations to DMs"
+    },
+    {
+      "key": "discord.dmApprove",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Approvals in direct messages",
+      "description": "Approval prompts get Allow and Deny buttons in your direct messages.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "OK cards in Discord DMs"
+    },
+    {
+      "key": "discord.mod.enabled",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Discord moderation",
+      "description": "Deletes spam, scam links and slurs, warns and times out members by rule.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Keep order"
+    },
+    {
+      "key": "discord.mod.spam",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: spam",
+      "description": "Deletes floods, repeated messages and mass mentions.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Spam"
+    },
+    {
+      "key": "discord.mod.scamLinks",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: scam links",
+      "description": "Deletes fake Discord and Steam links and gift bait.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Scam links"
+    },
+    {
+      "key": "discord.mod.slurs",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: slurs",
+      "description": "Deletes common slurs and flags ambiguous words for you.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Slurs"
+    },
+    {
+      "key": "discord.mod.invites",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: invites",
+      "description": "Deletes invite links to other servers from non-moderators.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Invites to other servers"
+    },
+    {
+      "key": "discord.mod.needOk",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: approve kicks and bans",
+      "description": "Kicks and bans wait for your approval during a 1-hour timeout.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Kicks and bans need my OK"
+    },
+    {
+      "key": "discord.mod.raid",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: raid protection",
+      "description": "Turns on slow mode when many people join at once.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Raid guard"
+    },
+    {
+      "key": "discord.mod.welcome",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: welcome message",
+      "description": "Posts a welcome with an agreement button that grants a role.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Welcome new members"
+    },
+    {
+      "key": "discord.mod.reports",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: reports",
+      "description": "Members can flag a message with !report for your review.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Reports"
+    },
+    {
+      "key": "discord.mod.askBrain",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation: model review",
+      "description": "A model reviews unclear flagged messages. It can never kick or ban.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Ask a brain about unclear cases"
+    },
+    {
+      "key": "discord.mod",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Moderation details",
+      "description": "Thresholds, word lists, link lists, log channel and server rules.",
+      "type": "action",
+      "default": {},
+      "store": "config.json",
+      "was": "Keep order details"
+    },
+    {
+      "key": "DISCORD_TOKEN",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Discord bot token",
+      "description": "The token of your Discord bot, kept in locked secrets.",
+      "type": "secret",
+      "default": "",
+      "store": "keys.json",
+      "was": "Bot token"
+    },
+    {
+      "key": "telegram.enabled",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Telegram",
+      "description": "Chat through your own Telegram bot. Only your account can use it.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Bob on Telegram"
+    },
+    {
+      "key": "telegram.pictures",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Images on Telegram",
+      "description": "Images made for the Telegram chat are sent there as photos.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Send pictures Bob makes"
+    },
+    {
+      "key": "telegram.approve",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Approvals on Telegram",
+      "description": "Approval prompts get Allow and Deny buttons in Telegram.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "OK cards on Telegram"
+    },
+    {
+      "key": "telegram.ownerUser",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Telegram account",
+      "description": "Your Telegram user ID or username, used for pairing.",
+      "type": "text",
+      "default": "",
+      "store": "config.json",
+      "was": "Your Telegram account"
+    },
+    {
+      "key": "TELEGRAM_TOKEN",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Telegram bot token",
+      "description": "The token from BotFather, kept in locked secrets.",
+      "type": "secret",
+      "default": "",
+      "store": "keys.json",
+      "was": "Bot token"
+    },
+    {
+      "key": "email.user",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Email account",
+      "description": "The address used to read and send email.",
+      "type": "text",
+      "default": "",
+      "store": "profiles/<id>/email.json",
+      "was": "Account"
+    },
+    {
+      "key": "email.host",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Email IMAP server",
+      "description": "The server used to read email.",
+      "type": "text",
+      "default": "",
+      "store": "profiles/<id>/email.json",
+      "was": "Reading server"
+    },
+    {
+      "key": "email.port",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Email IMAP port",
+      "description": "The port of the reading server.",
+      "type": "number",
+      "default": 993,
+      "store": "profiles/<id>/email.json",
+      "was": "Reading port"
+    },
+    {
+      "key": "email.folder",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Email folder",
+      "description": "The mailbox folder to read.",
+      "type": "text",
+      "default": "INBOX",
+      "store": "profiles/<id>/email.json",
+      "was": "Folder"
+    },
+    {
+      "key": "email.sendHost",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Email SMTP server",
+      "description": "The server used to send email.",
+      "type": "text",
+      "default": "",
+      "store": "profiles/<id>/email.json",
+      "was": "Sending server"
+    },
+    {
+      "key": "email.sendPort",
+      "section": "connectors",
+      "advanced": true,
+      "label": "Email SMTP port",
+      "description": "The port of the sending server.",
+      "type": "number",
+      "default": 465,
+      "store": "profiles/<id>/email.json",
+      "was": "Sending port"
+    },
+    {
+      "key": "email.password",
+      "section": "connectors",
+      "advanced": false,
+      "label": "Email app password",
+      "description": "An app password for the email account, kept in locked secrets.",
+      "type": "secret",
+      "default": "",
+      "store": "profiles/<id>/email.json",
+      "was": "App password"
+    },
+    {
+      "key": "remote.enabled",
+      "section": "devices",
+      "advanced": false,
+      "label": "Linked device access",
+      "description": "Your phone and other computers can connect over Tailscale or your home network.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Bob-Net access"
+    },
+    {
+      "key": "remote.homeNet",
+      "section": "devices",
+      "advanced": false,
+      "label": "Home network access",
+      "description": "Accepts connections from your home network as well as Tailscale.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Home network access"
+    },
+    {
+      "key": "remote.passcode",
+      "section": "devices",
+      "advanced": false,
+      "label": "Device passcode",
+      "description": "The passcode a phone or computer needs to pair. At least 6 characters.",
+      "type": "secret",
+      "default": "",
+      "store": "config.json",
+      "was": "Passcode"
+    },
+    {
+      "key": "remote.hosts",
+      "section": "devices",
+      "advanced": true,
+      "label": "Allowed addresses",
+      "description": "Addresses this computer listens on for linked devices.",
+      "type": "text",
+      "default": [],
+      "store": "config.json",
+      "was": "remote.hosts (config)"
+    },
+    {
+      "key": "remote.bindAddress",
+      "section": "devices",
+      "advanced": true,
+      "label": "Bind address",
+      "description": "The network address the device server binds to.",
+      "type": "text",
+      "default": "0.0.0.0",
+      "store": "config.json",
+      "was": "remote.bindAddress (config)"
+    },
+    {
+      "key": "share.borrow.bobs",
+      "section": "devices",
+      "advanced": false,
+      "label": "Linked devices",
+      "description": "Add, remove and reorder your other computers running the app.",
+      "type": "action",
+      "default": [],
+      "store": "config.json",
+      "was": "Your other Bobs"
+    },
+    {
+      "key": "phoneGlance",
+      "section": "devices",
+      "advanced": false,
+      "label": "Phone status widget",
+      "description": "Your paired phone can show status, GPU temperature, tasks and the next reminder.",
+      "type": "switch",
+      "default": false,
+      "was": "Share status with my phone"
+    },
+    {
+      "key": "carryIn",
+      "section": "devices",
+      "advanced": false,
+      "label": "Receive chats",
+      "description": "Linked devices can hand a chat to this computer. Text only.",
+      "type": "switch",
+      "default": false,
+      "was": "Accept chats"
+    },
+    {
+      "key": "netFiles",
+      "section": "devices",
+      "advanced": false,
+      "label": "Send files and models",
+      "description": "Send files and models to linked devices. Incoming items need your approval.",
+      "type": "switch",
+      "default": false,
+      "was": "Files and brains"
+    },
+    {
+      "key": "netOverlay",
+      "section": "devices",
+      "advanced": true,
+      "label": "Device icons",
+      "description": "Shows an icon for each linked device and coding agent under the avatar.",
+      "type": "switch",
+      "default": false,
+      "was": "Bob-Net icons"
+    },
+    {
+      "key": "netReview",
+      "section": "devices",
+      "advanced": true,
+      "label": "Review on linked devices",
+      "description": "A free linked device with a larger review model checks long replies.",
+      "type": "switch",
+      "default": false,
+      "was": "Review by my other Bobs"
+    },
+    {
+      "key": "share.lend",
+      "section": "devices",
+      "advanced": false,
+      "label": "Remote inference: serve",
+      "description": "Linked devices can send prompts to this computer and get text back.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Lend my brain"
+    },
+    {
+      "key": "share.borrow.on",
+      "section": "devices",
+      "advanced": false,
+      "label": "Remote inference: use",
+      "description": "Sends prompts to a linked device and runs tools here.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Borrow a brain"
+    },
+    {
+      "key": "share.borrow.when",
+      "section": "devices",
+      "advanced": true,
+      "label": "Remote inference: when",
+      "description": "When prompts go to a linked device instead of running here.",
+      "type": "select",
+      "options": [
+        "gaming",
+        "busy",
+        "always"
+      ],
+      "optionLabels": [
+        "While gaming",
+        "While gaming or busy",
+        "Always"
+      ],
+      "default": "gaming",
+      "store": "config.json",
+      "was": "When"
+    },
+    {
+      "key": "share.borrow.jobs",
+      "section": "devices",
+      "advanced": false,
+      "label": "Send tasks",
+      "description": "Tasks that would wait go to a free linked device.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Send jobs"
+    },
+    {
+      "key": "share.takeJobs",
+      "section": "devices",
+      "advanced": false,
+      "label": "Accept tasks",
+      "description": "Linked devices can hand this computer whole tasks it has models for.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Accept jobs"
+    },
+    {
+      "key": "share.borrow.checks",
+      "section": "devices",
+      "advanced": true,
+      "label": "Review by a larger model",
+      "description": "High-effort reviews go to a linked device with a larger review model.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Review by a bigger Bob"
+    },
+    {
+      "key": "share.lendChecks",
+      "section": "devices",
+      "advanced": true,
+      "label": "Review for linked devices",
+      "description": "This computer reviews high-effort answers for devices with smaller models.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Review for other Bobs"
+    },
+    {
+      "key": "share.cardsEverywhere",
+      "section": "devices",
+      "advanced": true,
+      "label": "Approvals on all devices",
+      "description": "Approval prompts show on every linked device and the phone app.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "OK cards on all Bobs"
+    },
+    {
+      "key": "share.passAlong",
+      "section": "devices",
+      "advanced": true,
+      "label": "Introduce linked devices",
+      "description": "Devices paired with this one also pair with each other.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Pass my Bob-Net along"
+    },
+    {
+      "key": "share.lendCard",
+      "section": "devices",
+      "advanced": false,
+      "label": "GPU sharing",
+      "description": "Linked devices can use this GPU for models too big for their own.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Lend my GPU"
+    },
+    {
+      "key": "share.lendFreesOwn",
+      "section": "devices",
+      "advanced": true,
+      "label": "GPU sharing may unload models",
+      "description": "Sharing the GPU may unload the model loaded here.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Lending may unload my brain"
+    },
+    {
+      "key": "share.spread",
+      "section": "devices",
+      "advanced": true,
+      "label": "Split large models",
+      "description": "Splits a model across linked GPUs when it does not fit here.",
+      "type": "select",
+      "options": [
+        "off",
+        "toobig",
+        "big"
+      ],
+      "optionLabels": [
+        "Never",
+        "Only models too large for this computer",
+        "Any model larger than this GPU"
+      ],
+      "default": "off",
+      "store": "config.json",
+      "was": "Spread"
+    },
+    {
+      "key": "share.mode",
+      "section": "devices",
+      "advanced": true,
+      "label": "Device network mode",
+      "description": "More devices runs tasks in parallel. Bigger models pools GPUs.",
+      "type": "select",
+      "options": [
+        "more",
+        "bigger"
+      ],
+      "optionLabels": [
+        "More devices",
+        "Larger models"
+      ],
+      "default": "more",
+      "store": "config.json",
+      "was": "More Bobs / Bigger Bobs"
+    },
+    {
+      "key": "share.homeNet",
+      "section": "devices",
+      "advanced": true,
+      "label": "Prefer home network",
+      "description": "Model traffic uses the home network when both devices are on it.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Home network first"
+    },
+    {
+      "key": "share.scut",
+      "section": "devices",
+      "advanced": true,
+      "label": "Low-latency link",
+      "description": "Uses a UDP transport that resends only lost packets. Experimental.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "SCUT: Bob's fast link"
+    },
+    {
+      "key": "share.scutSeal",
+      "section": "devices",
+      "advanced": true,
+      "label": "Encrypt low-latency link",
+      "description": "Authenticates every packet on the low-latency link.",
+      "type": "switch",
+      "default": true,
+      "store": "config.json",
+      "was": "Seal SCUT packets"
+    },
+    {
+      "key": "share.scutMbps",
+      "section": "devices",
+      "advanced": true,
+      "label": "Link bandwidth cap",
+      "description": "Maximum bandwidth in Mbit/s for the low-latency link.",
+      "type": "select",
+      "optionsFrom": "src/share-brains.js SCUT_MBPS",
+      "default": 400,
+      "store": "config.json",
+      "was": "SCUT speed cap"
+    },
+    {
+      "key": "share.linkDebug",
+      "section": "devices",
+      "advanced": true,
+      "label": "Live link monitor",
+      "description": "Logs link traffic in detail to diagnose slow pooled GPUs.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Watch the link live"
+    },
+    {
+      "key": "share.borrow.pick",
+      "section": "devices",
+      "advanced": true,
+      "label": "Device selection rules",
+      "description": "Rules for which linked device gets a task, such as home network only.",
+      "type": "action",
+      "default": {},
+      "store": "config.json",
+      "was": "Pick rules"
+    },
+    {
+      "key": "action.pairPhone",
+      "section": "devices",
+      "advanced": false,
+      "label": "Pair a phone",
+      "description": "Shows a code to pair the Android app.",
+      "type": "action",
+      "default": null,
+      "was": "Your phone"
+    },
+    {
+      "key": "agentDir",
+      "section": "data",
+      "advanced": false,
+      "label": "Data folder",
+      "description": "Where chats, models and settings are stored. Changing it moves the data.",
+      "type": "path",
+      "default": "",
+      "store": "config.json",
+      "was": "Bob's home folder"
+    },
+    {
+      "key": "saveDir",
+      "section": "data",
+      "advanced": false,
+      "label": "Output folder",
+      "description": "Where generated files are saved. Empty uses the default folder.",
+      "type": "path",
+      "default": "",
+      "was": "Save folder"
+    },
+    {
+      "key": "projectList",
+      "section": "data",
+      "advanced": false,
+      "label": "Projects",
+      "description": "Folders searched when you mention a project by name.",
+      "type": "path",
+      "default": [],
+      "was": "Projects"
+    },
+    {
+      "key": "defaultProject",
+      "section": "data",
+      "advanced": false,
+      "label": "Default project",
+      "description": "The project used when you mention a project without naming it.",
+      "type": "select",
+      "optionsFrom": "projectList",
+      "default": "",
+      "was": "Main project"
+    },
+    {
+      "key": "projects",
+      "section": "data",
+      "advanced": true,
+      "label": "Project paths",
+      "description": "Project names and folder paths as stored in the config file.",
+      "type": "path",
+      "default": {},
+      "was": "projects (config)"
+    },
+    {
+      "key": "backup.auto",
+      "section": "data",
+      "advanced": false,
+      "label": "Automatic backups",
+      "description": "Backs up chats, settings, memory and notes on a schedule.",
+      "type": "switch",
+      "default": false,
+      "was": "Back up by itself"
+    },
+    {
+      "key": "backup.every",
+      "section": "data",
+      "advanced": false,
+      "label": "Backup frequency",
+      "description": "How often an automatic backup runs.",
+      "type": "select",
+      "options": [
+        "day",
+        "week"
+      ],
+      "optionLabels": [
+        "Daily",
+        "Weekly"
+      ],
+      "default": "week",
+      "was": "Every"
+    },
+    {
+      "key": "backup.folder",
+      "section": "data",
+      "advanced": false,
+      "label": "Backup folder",
+      "description": "Where backups are saved.",
+      "type": "path",
+      "default": "",
+      "was": "Backup folder"
+    },
+    {
+      "key": "backup.keep",
+      "section": "data",
+      "advanced": true,
+      "label": "Backups to keep",
+      "description": "How many backups are kept, from 1 to 30.",
+      "type": "number",
+      "default": 5,
+      "was": "Keep"
+    },
+    {
+      "key": "action.backup",
+      "section": "data",
+      "advanced": false,
+      "label": "Back up or restore",
+      "description": "Creates a backup now or restores one from another computer.",
+      "type": "action",
+      "default": null,
+      "was": "Back up and move"
+    },
+    {
+      "key": "housekeeping.enabled",
+      "section": "data",
+      "advanced": false,
+      "label": "Automatic cleanup",
+      "description": "Deletes old chats, images and logs by the rules you set.",
+      "type": "switch",
+      "default": true,
+      "was": "Auto-tidy"
+    },
+    {
+      "key": "housekeeping.wakeBrain",
+      "section": "data",
+      "advanced": true,
+      "label": "Load a model for cleanup",
+      "description": "Loads a model when cleanup needs one to sort files.",
+      "type": "switch",
+      "default": false,
+      "was": "Load a brain if needed"
+    },
+    {
+      "key": "housekeeping",
+      "section": "data",
+      "advanced": true,
+      "label": "Cleanup rules",
+      "description": "Retention rules per file type and extra folders to clean.",
+      "type": "action",
+      "default": {},
+      "was": "Housekeeping rules"
+    },
+    {
+      "key": "lockSecrets",
+      "section": "data",
+      "advanced": false,
+      "label": "Encrypt secrets",
+      "description": "Stores passwords, tokens and API keys encrypted.",
+      "type": "switch",
+      "default": true,
+      "was": "Lock passwords and keys"
+    },
+    {
+      "key": "lock.enabled",
+      "section": "data",
+      "advanced": false,
+      "label": "Passcode lock",
+      "description": "Asks for a passcode to open the app.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Ask for a passcode to open Bob"
+    },
+    {
+      "key": "lock.encrypt",
+      "section": "data",
+      "advanced": false,
+      "label": "Encrypt chats and memory",
+      "description": "Encrypts chats and memory with your passcode.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Lock my chats and memory"
+    },
+    {
+      "key": "lock.idleMinutes",
+      "section": "data",
+      "advanced": true,
+      "label": "Lock after idle",
+      "description": "Minutes of inactivity before the app locks. 0 means never.",
+      "type": "number",
+      "default": 0,
+      "store": "config.json",
+      "was": "Lock after"
+    },
+    {
+      "key": "lock.reset.email",
+      "section": "data",
+      "advanced": true,
+      "label": "Passcode reset by email",
+      "description": "Sends a reset code to your email address.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Email me a code"
+    },
+    {
+      "key": "lock.reset.discord",
+      "section": "data",
+      "advanced": true,
+      "label": "Passcode reset by Discord",
+      "description": "Sends a reset code to your Discord account.",
+      "type": "switch",
+      "default": false,
+      "store": "config.json",
+      "was": "Send a code to my Discord"
+    },
+    {
+      "key": "profilesOn",
+      "section": "data",
+      "advanced": false,
+      "label": "User profiles",
+      "description": "Separate chats, memory and settings for each person on a shared computer.",
+      "type": "switch",
+      "default": false,
+      "was": "Users"
+    },
+    {
+      "key": "settingsUndo",
+      "section": "data",
+      "advanced": true,
+      "label": "Settings history",
+      "description": "Lists the last 20 settings changes, each with Undo.",
+      "type": "switch",
+      "default": false,
+      "was": "Settings undo (last 20)"
+    },
+    {
+      "key": "crashCatcher",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Crash reports",
+      "description": "Saves a local crash report without chats, notes or memory.",
+      "type": "switch",
+      "default": false,
+      "was": "Catch crashes"
+    },
+    {
+      "key": "safeStart",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Safe start",
+      "description": "After 2 crashes in a row, offers to turn off every optional feature.",
+      "type": "switch",
+      "default": false,
+      "was": "Safe start after two crashes"
+    },
+    {
+      "key": "weeklyReport",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Weekly usage stats",
+      "description": "Counts chats, replies and time per model. Numbers only, never content.",
+      "type": "switch",
+      "default": false,
+      "was": "Weekly stats"
+    },
+    {
+      "key": "traceLog.on",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Trace log",
+      "description": "Writes timing for each step, tool call and engine request to a local file.",
+      "type": "switch",
+      "default": false,
+      "was": "Monitoring log"
+    },
+    {
+      "key": "traceLog.details",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Trace details",
+      "description": "Adds tool inputs and outputs to the trace log.",
+      "type": "switch",
+      "default": false,
+      "was": "Include details"
+    },
+    {
+      "key": "traceLog.maxMB",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Trace log size limit",
+      "description": "Maximum size of the trace log in MB.",
+      "type": "number",
+      "default": 1024,
+      "was": "Monitoring log size"
+    },
+    {
+      "key": "contextNoReload",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Resize context without reloading",
+      "description": "Changes context size in place, keeping the model loaded.",
+      "type": "switch",
+      "default": false,
+      "was": "Resize chat memory without reloading"
+    },
+    {
+      "key": "action.helpBundle",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Save diagnostics",
+      "description": "Saves logs and system details as a zip, with secrets and your name removed.",
+      "type": "action",
+      "default": null,
+      "was": "Save a help bundle"
+    },
+    {
+      "key": "action.healthPage",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Health page",
+      "description": "Shows engine, model, GPU memory, disk and recent errors with fixes.",
+      "type": "action",
+      "default": null,
+      "was": "Open the Health page"
+    },
+    {
+      "key": "action.setup",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Run setup again",
+      "description": "Opens the first-time setup again.",
+      "type": "action",
+      "default": null,
+      "was": "Run first-time setup"
+    },
+    {
+      "key": "action.restoreSwitches",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Reset optional features",
+      "description": "Restores the switches that safe start turned off.",
+      "type": "action",
+      "default": null,
+      "was": "Put my switches back"
+    },
+    {
+      "key": "action.uninstall",
+      "section": "advanced",
+      "advanced": false,
+      "label": "Uninstall",
+      "description": "Removes the app and its shortcuts. Chats, settings and models stay unless selected.",
+      "type": "action",
+      "default": null,
+      "was": "Remove Bob"
+    },
+    {
+      "key": "host",
+      "section": "advanced",
+      "advanced": true,
+      "label": "Server address",
+      "description": "The address the local web server listens on.",
+      "type": "text",
+      "default": "127.0.0.1",
+      "was": "host (config)"
+    },
+    {
+      "key": "port",
+      "section": "advanced",
+      "advanced": true,
+      "label": "Server port",
+      "description": "The port the local web server listens on.",
+      "type": "number",
+      "default": 7777,
+      "was": "port (config)"
+    },
+    {
+      "key": "llamacpp.port",
+      "section": "advanced",
+      "advanced": true,
+      "label": "Engine port",
+      "description": "The port the Lamplight engine listens on.",
+      "type": "number",
+      "default": 8091,
+      "was": "llamacpp.port (config)"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "adventure",
+      "name": "Adventure",
+      "keys": [
+        "adventure"
+      ]
+    },
+    {
+      "id": "journey",
+      "name": "Journey",
+      "keys": [],
+      "note": "Saved game only, under the Adventure plugin; no settings key."
+    },
+    {
+      "id": "games",
+      "name": "Games",
+      "keys": [
+        "games"
+      ]
+    },
+    {
+      "id": "star-citizen-copilot",
+      "name": "Star Citizen co-pilot",
+      "keys": [],
+      "note": "No settings key in today's Bob."
+    }
+  ],
+  "internal": [
+    {
+      "key": "setupDone",
+      "why": "First-run state."
+    },
+    {
+      "key": "wantsAsked",
+      "why": "One-time prompt state."
+    },
+    {
+      "key": "lookChange",
+      "why": "Records the last avatar change."
+    },
+    {
+      "key": "catalogRemoved",
+      "why": "Catalog entries hidden by the user; part of the model catalog view."
+    },
+    {
+      "key": "catalogAdded",
+      "why": "Catalog entries added by the list update."
+    },
+    {
+      "key": "catalogAddedGot",
+      "why": "Catalog update bookkeeping."
+    },
+    {
+      "key": "readingFor",
+      "why": "Per-model value written by Calibrate."
+    },
+    {
+      "key": "hotExpertsCopy",
+      "why": "Per-model value written by Calibrate."
+    },
+    {
+      "key": "saveDirsUsed",
+      "why": "History of output folders."
+    },
+    {
+      "key": "sessionBy",
+      "why": "Who picked the current role set."
+    },
+    {
+      "key": "gamingLock",
+      "why": "Toolbar toggle state, not a setting."
+    },
+    {
+      "key": "tourSeen",
+      "why": "Last version whose summary was shown."
+    },
+    {
+      "key": "string",
+      "why": "Stray literal in SETTING_KEYS (src/config.js); not a real setting."
+    },
+    {
+      "key": "defaultsSeen",
+      "why": "Tracks applied default changes."
+    },
+    {
+      "key": "scutMbpsChosen",
+      "why": "Marks share.scutMbps as picked by hand."
+    },
+    {
+      "key": "lightWindow",
+      "why": "Bob Light window switch in Bob; Lightsmith is that window, so it has no setting."
+    },
+    {
+      "key": "quickView",
+      "why": "Bob Light quick view switch in Bob; Lightsmith draws every screen natively, so it has no setting."
+    }
+  ]
+}

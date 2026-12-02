@@ -1,0 +1,23 @@
+[package]
+name = "lightsmith-ui"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's design system: tokens, line icons and components, drawn with egui (app/light/README.md)"
+license = "GPL-3.0-only"
+
+[dependencies]
+# Same egui as quick view (the software renderer is built for 0.34).
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+# Line icons are drawn from their SVG source once per size, then tinted with the text colour.
+resvg = { version = "0.48", default-features = false }
+serde_json = "1"
+# Pictures of the screens with no window (lightsmith-shot): the same CPU renderer quick view uses.
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"], optional = true }
+
+[features]
+shot = ["dep:egui_software_backend"]
+
+[[bin]]
+name = "lightsmith-shot"
+required-features = ["shot"]
+

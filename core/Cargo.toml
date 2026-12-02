@@ -1,0 +1,29 @@
+[package]
+name = "bob-core"
+version = "0.1.0"
+edition = "2021"
+description = "Bob's front door in Rust: serves Bob's local address and passes what it doesn't handle yet to the Node brain (off by default; app/light/README.md)"
+license = "GPL-3.0-only"
+
+[[bin]]
+name = "bob-core"
+path = "src/main.rs"
+
+[dependencies]
+# Why hyper 1 on tokio, not tiny_http: the front door must stream both ways at once (an upload going up while
+# nothing has come back yet, Server-Sent Events that never end, a 101 upgrade handed over as a raw pipe) and keep
+# many such connections open together. tiny_http gives each request a blocking thread, can't hand an upgraded
+# connection over, and can't send a response while the request body is still arriving; hyper streams frame by frame.
+# Kept small: tokio with only its one-thread runtime and sockets, hyper's HTTP/1 server and client and nothing else
+# (no TLS, no HTTP/2, no pooling client), hyper-util only for its tokio adapter. Bob Light's window program already
+# carries these same crates (through Tauri), at the same versions.
+tokio = { version = "1.54", default-features = false, features = ["rt", "net", "io-util"] }
+hyper = { version = "1.13", default-features = false, features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
+http-body-util = "0.1.5"
+bytes = "1"
+serde_json = "1"
+
+[dev-dependencies]
+tokio = { version = "1.54", default-features = false, features = ["rt", "net", "io-util", "time"] }
+

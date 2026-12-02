@@ -1,0 +1,17 @@
+[package]
+name = "bob-quick"
+version = "0.1.0"
+edition = "2021"
+description = "Bob's quick view: his chat and ask box drawn in Rust, with no web engine (off by default; app/light/README.md)"
+license = "GPL-3.0-only"
+
+[dependencies]
+# Drawn by the processor (egui_software_backend), so no graphics driver is loaded at all: on a handheld whose
+# graphics share its memory, a driver alone can cost more than this whole program. Versions kept in step: the
+# software renderer is built for egui 0.34, and egui_commonmark 0.23 is the one on egui 0.34.
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+egui_software_backend = "=0.0.3"
+egui_commonmark = "=0.23.0"
+bob-talk = { path = "../talk" }
+serde_json = "1"
+
