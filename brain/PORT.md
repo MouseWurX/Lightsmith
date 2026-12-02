@@ -98,3 +98,10 @@ running; they move to Rust's own state at cut-over.
 | computerLabRoom, openscadHere, platform, os, features, autostart | from `Machine` | the computer itself |
 
 Not ported in the view: looks made on the character screen ("c:" ids) read as the default look's words.
+
+## Running it (off by default)
+
+`LIGHTSMITH_CORE=1` makes the window start Node on a port of its own (BOB_PORT) and bob-core on Bob's usual port in
+front of it, with `--brain-own-port` (Node trusts only its own port as "this computer", so bob-core passes Host,
+Origin and Referer on with Node's port, and Location back). Add groups with `BOB_CORE_RUST`, for example
+`BOB_CORE_RUST=chats`. While it is on, phones and other computers with remote access reach Node on the inner port.

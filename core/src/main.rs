@@ -36,6 +36,8 @@ pub struct Options {
     pub plugins: bool,
     /// Route groups answered by the Rust brain (lightsmith-brain) instead of Node. Empty by default.
     pub rust: Vec<String>,
+    /// The brain listens on its own port and trusts only that one as this computer's (proxy.rs with_own_port).
+    pub own_port: bool,
 }
 
 const HELP: &str = "bob-core: Bob's front door (off by default; app/light/README.md)
@@ -43,7 +45,9 @@ const HELP: &str = "bob-core: Bob's front door (off by default; app/light/README
   --brain PORT    the Node brain's port on 127.0.0.1 (BOB_CORE_BRAIN, default 7778)
   --home DIR      Bob's home folder, for plugins (BOB_AGENT_DIR)
   --plugins       list plugins at /api/core/plugins (BOB_CORE_PLUGINS=1; off by default)
-  --rust GROUPS   answer these route groups in Rust, comma-separated, or \"all\" (BOB_CORE_RUST; none by default)";
+  --rust GROUPS   answer these route groups in Rust, comma-separated, or \"all\" (BOB_CORE_RUST; none by default)
+  --brain-own-port  the brain trusts its own port only: pass this computer's Host and Origin on with the brain's port
+                  (BOB_CORE_BRAIN_OWN_PORT=1; off by default; Lightsmith's window sets it when it starts both)";
 
 /// Flags win over environment keys. `env` is passed in so tests never read the real computer's.
 pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Options, String> {
@@ -54,6 +58,7 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Op
         home: env("BOB_AGENT_DIR").filter(|s| !s.is_empty()).map(PathBuf::from),
         plugins: env("BOB_CORE_PLUGINS").as_deref() == Some("1"),
         rust: vec![],
+        own_port: env("BOB_CORE_BRAIN_OWN_PORT").as_deref() == Some("1"),
     };
     let mut rust = env("BOB_CORE_RUST").unwrap_or_default();
     let mut it = args.iter();
@@ -64,6 +69,7 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Op
             "--brain" => o.brain = port("--brain", &value("--brain")?)?,
             "--home" => o.home = Some(PathBuf::from(value("--home")?)),
             "--plugins" => o.plugins = true,
+            "--brain-own-port" => o.own_port = true,
             "--rust" => rust = value("--rust")?,
             "--help" | "-h" => return Err(HELP.into()),
             other => return Err(format!("unknown option \"{other}\"\n{HELP}")),
@@ -138,6 +144,7 @@ async fn serve(opts: Options) -> std::io::Result<()> {
             Err(_) => None,
         }
     };
+    let own_port = opts.own_port;
     let ctx = Arc::new(routes::Ctx { port, home: opts.home, plugins: opts.plugins, rust: opts.rust, brain: rust_brain });
     loop {
         let (stream, _) = match listener.accept().await {
@@ -150,6 +157,7 @@ async fn serve(opts: Options) -> std::io::Result<()> {
         let _ = stream.set_nodelay(true);
         let ctx = ctx.clone();
         let link = proxy::BrainLink::new(brain);
+        let link = if own_port { link.with_own_port(port) } else { link };
         tokio::spawn(async move {
             let svc = service_fn(move |req| {
                 let ctx = ctx.clone();
@@ -185,7 +193,7 @@ mod tests {
 
     #[test]
     fn defaults_are_bobs_port_in_front_and_the_next_behind() {
-        assert_eq!(parse(&[], &env(&[])).unwrap(), Options { listen: 7777, brain: 7778, home: None, plugins: false, rust: vec![] });
+        assert_eq!(parse(&[], &env(&[])).unwrap(), Options { listen: 7777, brain: 7778, home: None, plugins: false, rust: vec![], own_port: false });
     }
 
     #[test]

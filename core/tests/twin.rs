@@ -359,3 +359,14 @@ fn config_only_settings_are_answered_in_rust_with_nodes_gates() {
     assert_eq!(saved["llamacpp"]["port"], 8092);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_brain_on_its_own_port_sees_its_own_address() {
+    let (brain, front, _b, _c) = start(&[("BOB_CORE_BRAIN_OWN_PORT", "1")]);
+    rt().block_on(async {
+        let a = fetch(front, front, "GET", "/api/status", &[("origin", &format!("http://127.0.0.1:{front}"))], vec![]).await;
+        assert_eq!(json(&a)["host"], format!("127.0.0.1:{brain}"), "this computer at the front port becomes the brain's port");
+        let a = fetch(front, 9, "GET", "/api/status", &[], vec![]).await;
+        assert_eq!(json(&a)["host"], "127.0.0.1:9", "any other Host goes on as it came");
+    });
+}
