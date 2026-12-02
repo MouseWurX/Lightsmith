@@ -36,4 +36,5 @@ Node keeps its own copy of settings and chats in memory. So, until Node is gone:
 | 1 | status | GET /api/status, /api/brain | in progress (cut-over: reports the engine) |
 | 2 | engine | Lamplight start/stop, health, model load | in progress (cut-over) |
 | 3 | agent | POST /api/chat: the agent loop, tools, Effort workflows | prompt assembly in progress (cut-over) |
+| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 24 requests in 11 recorded turns byte-identical (tests/prompts.rs); unported settings refused by name; tools, approvals, queue and events not started |
 | 4 | the rest | Lab, setup, catalog, hands, voice, pictures, Bob-Net, ... | not started |

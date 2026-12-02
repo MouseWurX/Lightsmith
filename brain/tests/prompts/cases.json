@@ -1,0 +1,361 @@
+{
+  "_": "Prompt cases: record.mjs runs each through Bob's real Node brain and records every request body it sends to the model server; tests/prompts.rs builds the same requests in Rust and compares them byte for byte. settings go over config.example.json; files are seeded in the home; replies are the fake model's answers, in order.",
+  "clock": "2026-03-14T09:26:00Z",
+  "cases": {
+    "low": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        }
+      ]
+    },
+    "medium": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "medium"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        }
+      ]
+    },
+    "high": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        }
+      ]
+    },
+    "max": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "extreme"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        }
+      ]
+    },
+    "tool": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "One quest: fix the bike."
+        }
+      ]
+    },
+    "two-turns": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks. How long will it take?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "One quest: fix the bike."
+        },
+        {
+          "content": "About an hour."
+        }
+      ]
+    },
+    "clock": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "clockStepMs": 420000,
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "low"
+        },
+        {
+          "text": "What time is it now?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "One quest: fix the bike."
+        },
+        {
+          "content": "It is twenty to ten."
+        }
+      ]
+    },
+    "solo-medium": {
+      "settings": {
+        "userName": "Sam",
+        "soloEffort": true,
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "medium"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        }
+      ]
+    },
+    "solo-high": {
+      "settings": {
+        "userName": "Sam",
+        "soloEffort": true,
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        }
+      ]
+    },
+    "solo-max": {
+      "settings": {
+        "userName": "Sam",
+        "soloEffort": true,
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "extreme"
+        }
+      ],
+      "replies": [
+        {
+          "content": "1. Pick three short, friendly cat names. Worked if each is one or two syllables.\n2. Say in a line why each one works. Worked if every name has a reason."
+        },
+        {
+          "content": "Looks right. Two small jobs, each one checkable."
+        },
+        {
+          "content": "Picked Biscuit, Miso and Pepper: all short and friendly. Worked."
+        },
+        {
+          "content": "Biscuit is warm and cosy, Miso is short and cute, Pepper suits a lively cat. Worked."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Looks right. It names good options and says why."
+        }
+      ]
+    },
+    "history": {
+      "settings": {
+        "userName": "Sam",
+        "aboutUser": "Sam rides a bike to work.",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob-memory.md": "- Sam likes short answers. [from: main 2026-03-01]\n- Sam has a cat called Miso.\n",
+        "inn/bob/about-me.md": "I work night shifts on weekends.\n",
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+        "inn/bob/sessions/main.json": [
+          {
+            "role": "user",
+            "content": "Hi Bob",
+            "at": 1773480000000,
+            "id": "a1b2c3d4"
+          },
+          {
+            "role": "assistant",
+            "content": "Hello Sam. What are we fixing today?",
+            "at": 1773480001000,
+            "id": "a1b2c3d5"
+          },
+          {
+            "role": "user",
+            "content": "What is on my board?",
+            "at": 1773480002000,
+            "id": "a1b2c3d6"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_old",
+                "function": {
+                  "name": "notice_board",
+                  "arguments": {
+                    "action": "read"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_name": "notice_board",
+            "tool_call_id": "call_old",
+            "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+          },
+          {
+            "role": "assistant",
+            "content": "Just the bike.",
+            "at": 1773480003000,
+            "id": "a1b2c3d7"
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "Remind me what we talked about.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Your board: fixing the bike."
+        }
+      ]
+    }
+  }
+}
