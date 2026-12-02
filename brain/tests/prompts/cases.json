@@ -2878,6 +2878,306 @@
           "content": "You're welcome."
         }
       ]
+    },
+    "history-trim": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+        "inn/bob/sessions/main.json": [
+          {
+            "role": "user",
+            "content": "What is on my board?",
+            "at": 1773480000000,
+            "id": "b0000001"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_old",
+                "function": {
+                  "name": "notice_board",
+                  "arguments": {
+                    "action": "read"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_name": "notice_board",
+            "tool_call_id": "call_old",
+            "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+          },
+          {
+            "role": "assistant",
+            "content": "Just the bike.",
+            "at": 1773480001000,
+            "id": "b0000002"
+          },
+          {
+            "role": "user",
+            "content": "Plant beans this week?\n\n(Sent from the garden list.)",
+            "text": "Plant beans this week?",
+            "at": 1773480002000,
+            "id": "b0000003"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes, after the last frost.",
+            "at": 1773480003000,
+            "id": "b0000004"
+          },
+          {
+            "role": "user",
+            "content": "Note 5: water the tomatoes.",
+            "at": 1773480010000,
+            "id": "b0000005"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (5).",
+            "at": 1773480011000,
+            "id": "c0000005"
+          },
+          {
+            "role": "user",
+            "content": "Note 6: water the tomatoes.",
+            "at": 1773480012000,
+            "id": "b0000006"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (6).",
+            "at": 1773480013000,
+            "id": "c0000006"
+          },
+          {
+            "role": "user",
+            "content": "Note 7: water the tomatoes.",
+            "at": 1773480014000,
+            "id": "b0000007"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (7).",
+            "at": 1773480015000,
+            "id": "c0000007"
+          },
+          {
+            "role": "user",
+            "content": "Note 8: water the tomatoes.",
+            "at": 1773480016000,
+            "id": "b0000008"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (8).",
+            "at": 1773480017000,
+            "id": "c0000008"
+          },
+          {
+            "role": "user",
+            "content": "Note 9: water the tomatoes.",
+            "at": 1773480018000,
+            "id": "b0000009"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (9).",
+            "at": 1773480019000,
+            "id": "c0000009"
+          },
+          {
+            "role": "user",
+            "content": "Note 10: water the tomatoes.",
+            "at": 1773480020000,
+            "id": "b0000010"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (10).",
+            "at": 1773480021000,
+            "id": "c0000010"
+          },
+          {
+            "role": "user",
+            "content": "Note 11: water the tomatoes.",
+            "at": 1773480022000,
+            "id": "b0000011"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (11).",
+            "at": 1773480023000,
+            "id": "c0000011"
+          },
+          {
+            "role": "user",
+            "content": "Note 12: water the tomatoes.",
+            "at": 1773480024000,
+            "id": "b0000012"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (12).",
+            "at": 1773480025000,
+            "id": "c0000012"
+          },
+          {
+            "role": "user",
+            "content": "Note 13: water the tomatoes.",
+            "at": 1773480026000,
+            "id": "b0000013"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (13).",
+            "at": 1773480027000,
+            "id": "c0000013"
+          },
+          {
+            "role": "user",
+            "content": "Note 14: water the tomatoes.",
+            "at": 1773480028000,
+            "id": "b0000014"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (14).",
+            "at": 1773480029000,
+            "id": "c0000014"
+          },
+          {
+            "role": "user",
+            "content": "Note 15: water the tomatoes.",
+            "at": 1773480030000,
+            "id": "b0000015"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (15).",
+            "at": 1773480031000,
+            "id": "c0000015"
+          },
+          {
+            "role": "user",
+            "content": "Note 16: water the tomatoes.",
+            "at": 1773480032000,
+            "id": "b0000016"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (16).",
+            "at": 1773480033000,
+            "id": "c0000016"
+          },
+          {
+            "role": "user",
+            "content": "Note 17: water the tomatoes.",
+            "at": 1773480034000,
+            "id": "b0000017"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (17).",
+            "at": 1773480035000,
+            "id": "c0000017"
+          },
+          {
+            "role": "user",
+            "content": "Note 18: water the tomatoes.",
+            "at": 1773480036000,
+            "id": "b0000018"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (18).",
+            "at": 1773480037000,
+            "id": "c0000018"
+          },
+          {
+            "role": "user",
+            "content": "Note 19: water the tomatoes.",
+            "at": 1773480038000,
+            "id": "b0000019"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (19).",
+            "at": 1773480039000,
+            "id": "c0000019"
+          },
+          {
+            "role": "user",
+            "content": "Note 20: water the tomatoes.",
+            "at": 1773480040000,
+            "id": "b0000020"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (20).",
+            "at": 1773480041000,
+            "id": "c0000020"
+          },
+          {
+            "role": "user",
+            "content": "Note 21: water the tomatoes.",
+            "at": 1773480042000,
+            "id": "b0000021"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (21).",
+            "at": 1773480043000,
+            "id": "c0000021"
+          }
+        ],
+        "inn/bob/sessions/main.older.json": [
+          {
+            "id": "a0000001",
+            "at": 1773393600000,
+            "role": "user",
+            "content": "Hello Bob"
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "What did I say about the tomatoes?",
+          "effort": "low"
+        },
+        {
+          "text": "What is on my notice board now?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "To water them."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Still the bike."
+        }
+      ]
     }
   }
 }

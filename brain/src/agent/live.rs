@@ -13,7 +13,7 @@
 use super::flow::{self, Clock, Driver, Ran};
 use super::guards;
 use super::run_tools::{self, KEEPS_FOR_LATER, OUTSIDE_CARD_NOTE};
-use super::{file_tools, handoff, jsre, stop_words, together, tools, turn_changes};
+use super::{chats, file_tools, handoff, jsre, stop_words, together, tools, turn_changes};
 use super::stream::{self, Fail, Wait};
 use super::{unsupported, Built, Env};
 use crate::{js, Reply};
@@ -1169,6 +1169,8 @@ impl Desk {
             self.inner.st.lock().unwrap().approvals.remove(id);
         };
         let env = (s.env)();
+        // saveSession's historyKeep, by the chat brain's context (brain-mode.js chatBrain).
+        let keep = env.as_ref().map(|e| chats::history_keep(crate::status::model_for(&e.cfg, "bob").2.unwrap_or(0))).unwrap_or(chats::MAX_HISTORY);
         let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
@@ -1228,14 +1230,14 @@ impl Desk {
             }
             emit(json!({ "type": "steps", "list": list }));
         }
-        self.save(&file, &mut msgs);
+        self.save(&file, &mut msgs, keep, &job.session);
         if let Some(id) = last_answer(&msgs).and_then(|i| msgs[i].get("id").cloned()) {
             emit(json!({ "type": "answer-id", "id": id }));
         }
         if let Some((used, ctx)) = live.stats {
             if let Some(i) = last_answer(&msgs) {
                 msgs[i]["fill"] = json!({ "used": used, "ctx": ctx });
-                self.save(&file, &mut msgs);
+                self.save(&file, &mut msgs, keep, &job.session);
             }
             emit(json!({ "type": "chat-fill", "used": used, "ctx": ctx }));
         }
@@ -1291,9 +1293,10 @@ impl Desk {
         true
     }
 
-    /// brain-chats.js saveSession: every user and assistant message gets an id and a time, pictures stay on the
-    /// shelf, and the file is written in one go.
-    fn save(&self, file: &PathBuf, msgs: &mut [Value]) {
+    /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat keeps its last
+    /// `keep` messages (the older ones go to its older file, chats.rs), pictures stay on the shelf, and the file is
+    /// written in one go.
+    fn save(&self, file: &PathBuf, msgs: &mut Vec<Value>, keep: usize, session: &str) {
         let now = (self.inner.setup.now)();
         for m in msgs.iter_mut() {
             if m["role"] != "user" && m["role"] != "assistant" {
@@ -1306,8 +1309,10 @@ impl Desk {
                 m["at"] = json!(now);
             }
         }
-        // historyKeep (at least 40 messages, more for a big chat memory): Node moves older messages to the chat's older
-        // file, which isn't ported. A chat that long is kept whole here rather than cut, so nothing is lost.
+        let dropped = chats::trim(msgs, keep);
+        if !dropped.is_empty() {
+            chats::keep_older(&chats::older_file(&self.inner.setup.sessions, session), &dropped);
+        }
         let keep: Vec<Value> = msgs
             .iter()
             .map(|m| {

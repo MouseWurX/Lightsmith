@@ -11,7 +11,8 @@
 // Each turn also keeps what the chat window saw and what was saved (the agent loop's parity, tests/live.rs):
 //   events  every event on /api/events that carries this turn's id, in order (ids and times as Node made them);
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
-//   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over.
+//   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
+//   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
 // POST /api/approve) and press Stop when an event of
@@ -176,6 +177,8 @@ async function recordCase(name, c) {
         const others = events.slice(from).filter((e) => e.turnId === undefined);
         let saved = null;
         try { saved = JSON.parse(fs.readFileSync(chatFile, 'utf8').replace(/^\uFEFF/, '')); } catch {}
+        let older;
+        try { older = JSON.parse(fs.readFileSync(chatFile.replace(/\.json$/, '.older.json'), 'utf8').replace(/^\uFEFF/, '')); } catch {}
         // The Undo records (turn-changes.js) as they are after the turn.
         const changes = readChanges();
         let undo;
@@ -187,7 +190,7 @@ async function recordCase(name, c) {
           const u = await fetch(`${base}/api/turn-changes?session=${encodeURIComponent(session)}`, { headers: { 'x-bob': '1' } });
           undo = { status: r.status, body: await r.json(), asks: (await u.json()).asks, files: Object.fromEntries((t.undoFiles || []).map((f) => [f, (() => { try { return fs.readFileSync(path.join(home, ...f.split('/')), 'utf8'); } catch { return null; } })()])) };
         }
-        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), ...(reply !== undefined ? { reply } : {}), ...(duringReplies.length ? { duringReplies } : {}), events: mine, others, saved, changes, ...(undo ? { undoResult: undo } : {}) });
+        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), ...(reply !== undefined ? { reply } : {}), ...(duringReplies.length ? { duringReplies } : {}), events: mine, others, saved, ...(older ? { older } : {}), changes, ...(undo ? { undoResult: undo } : {}) });
       }
       chats.push(readChat());
     } finally {

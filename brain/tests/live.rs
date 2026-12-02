@@ -670,6 +670,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             return Err(format!("{name} turn {i}: saved chat differs at {}", first_diff("message", &w, &g)));
         }
         n_saved += 1;
+        // The chat's older file (the messages trimmed off it), when Node had one; none here when Node had none.
+        let older_file = lightsmith_brain::agent::chats::older_file(&home.data_dir.join("sessions"), &session);
+        let older: Option<Value> = std::fs::read_to_string(&older_file).ok().and_then(|t| serde_json::from_str(&t).ok());
+        let (want_o, got_o) = (turn.get("older").map(|o| norm_saved(o, &mut wi)), older.map(|o| norm_saved(&scrub(&o, &root_s), &mut gi)));
+        if want_o != got_o {
+            return Err(format!("{name} turn {i}: older file differs\n  want {}\n  got  {}", want_o.unwrap_or(Value::Null), got_o.unwrap_or(Value::Null)));
+        }
         // The Undo records (turn-changes.js) as they are after the turn.
         let data_dir = home.data_dir.clone();
         let want_c = norm_changes(turn.get("changes").unwrap_or(&json!([])), &want_turns);

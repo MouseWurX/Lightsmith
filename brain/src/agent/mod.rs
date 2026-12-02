@@ -14,6 +14,7 @@
 pub mod file_tools;
 pub mod flow;
 pub mod guards;
+pub mod chats;
 pub mod handoff;
 pub mod hats;
 pub mod jsre;
