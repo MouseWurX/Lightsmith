@@ -1,0 +1,267 @@
+{
+  "catName": "Rex",
+  "language": "fr",
+  "callMe": "Captain",
+  "lookIcon": true,
+  "tray": false,
+  "ownBar": false,
+  "personality": {
+    "wit": 4,
+    "puns": 0,
+    "mood": 7,
+    "nerd": 1.5,
+    "length": "3"
+  },
+  "lookComments": true,
+  "readingSpeed": "auto",
+  "turboMem": "progressive",
+  "turboExperts": false,
+  "turboSink": true,
+  "hotExpertsGB": 4.3,
+  "apuHoldbackGB": 2.3,
+  "chatHeads": {
+    "claude": true,
+    "openai": "yes",
+    "gemini": true
+  },
+  "qwenPresets": {
+    "on": true,
+    "coding": {
+      "temperature": 3,
+      "top_k": 50.4,
+      "min_p": ""
+    },
+    "quick": {
+      "top_p": 0.8
+    }
+  },
+  "jobHelps": {
+    "steer": true,
+    "receipt": true,
+    "minutes": 30,
+    "editor": "cursor"
+  },
+  "engineTuning": {
+    "mode": "hand",
+    "list": [
+      {
+        "model": "qwen3-4b",
+        "step": 4096,
+        "bogus": 1
+      },
+      {
+        "model": "empty",
+        "step": "x"
+      }
+    ]
+  },
+  "brainMemType": {
+    "qwen3-4b": "sharp",
+    "bad": "huge"
+  },
+  "sessionBrains": {
+    "small": "",
+    "gaming": "gemma4:e4b",
+    "coding": "qwen3-4b"
+  },
+  "session": "coding",
+  "downloads": {
+    "concurrent": 2,
+    "resumeOnStart": true,
+    "pieces": 8
+  },
+  "updates": {
+    "autoCheck": true
+  },
+  "engineUpdates": {
+    "auto": false
+  },
+  "ollamaKeepAlive": "30m",
+  "brainMode": "always",
+  "tts": {
+    "provider": "kokoro",
+    "voice": "bf_emma",
+    "speed": 1.4,
+    "windowsVoice": "Microsoft Zira"
+  },
+  "style": {
+    "theme": "slate",
+    "avatar": "pixel",
+    "motion": "off"
+  },
+  "housekeeping": {
+    "chosen": true,
+    "enabled": false,
+    "chats": {
+      "n": 10,
+      "unit": "days",
+      "mode": "auto"
+    },
+    "extraFolders": [
+      "\"/srv/old stuff/\"",
+      "/srv/old stuff"
+    ]
+  },
+  "hands": {
+    "enabled": true,
+    "files": {
+      "on": true
+    },
+    "folders": [
+      "<ROOT>/home/Downloads",
+      " “/srv/media” "
+    ],
+    "timeoutMin": 30,
+    "limits": {
+      "commands": false
+    }
+  },
+  "houseStyle": {
+    "music": {
+      "style": "lo-fi\nbeats",
+      "seconds": 500,
+      "vocals": "lyrics"
+    },
+    "times": {
+      "morning": "07:30",
+      "night": "25:00"
+    }
+  },
+  "projectList": [
+    {
+      "name": "Garden Planner",
+      "path": "<ROOT>/home/projects/garden"
+    },
+    {
+      "name": "Gone",
+      "path": "<ROOT>/home/projects/gone"
+    },
+    {
+      "name": "garden planner",
+      "path": "<ROOT>/home/x"
+    }
+  ],
+  "defaultProject": "Garden Planner",
+  "selfWork": {
+    "enabled": true,
+    "helpers": true,
+    "ctx": 1048576,
+    "model": "qwen3-coder-30b",
+    "repos": [
+      {
+        "source": "https://github.com/example/widgets.git"
+      },
+      {
+        "name": "Bob",
+        "source": "/srv/bob"
+      }
+    ]
+  },
+  "saveDir": "<ROOT>/home/pictures",
+  "saveDirsUsed": [
+    "<ROOT>/home/pictures"
+  ],
+  "notesFolders": [
+    {
+      "kind": "obsidian",
+      "path": "<ROOT>/home/vault"
+    },
+    {
+      "kind": "onenote",
+      "path": "<ROOT>/home/onenote-export"
+    },
+    {
+      "path": "relative/not/kept"
+    }
+  ],
+  "docTools": true,
+  "textSize": 125,
+  "todayCard": true,
+  "todayPlace": "Paris, France! <b>",
+  "tourSeen": "1.5.200",
+  "focusTimer": true,
+  "profilesOn": true,
+  "memoryRecall": true,
+  "toolLearning": true,
+  "howtos": true,
+  "gamingCard": "never",
+  "factsFirst": "high",
+  "brainCtx": {
+    "qwen3-4b": 65536,
+    "odd": 1234
+  },
+  "brainCtxOn": true,
+  "sessionCtx": {
+    "coding": 131072,
+    "art": 7
+  },
+  "netVoices": true,
+  "netVoiceMap": {
+    "Kitchen": "bf_emma",
+    "Bad<>": "xx"
+  },
+  "talkWithBob": true,
+  "talkCloud": "xai",
+  "talkCloudVoice": "rex",
+  "computerLab": true,
+  "labExtras": {
+    "saveQuestions": true
+  },
+  "labPro": true,
+  "chatRedo": false,
+  "stopWords": false,
+  "quickNotes": true,
+  "speedLog": true,
+  "turbo": true,
+  "activeModels": {
+    "qwen3-4b": true,
+    "bad name!": true
+  },
+  "ownModels": [
+    {
+      "id": "own-my-brain",
+      "name": "My Brain",
+      "gguf": "<ROOT>/home/own/my-brain.gguf"
+    },
+    {
+      "id": "own-missing",
+      "name": "Gone brain",
+      "gguf": "<ROOT>/home/own/gone.gguf"
+    }
+  ],
+  "models": {
+    "bob": "<ROOT>/home/models/bob/coding/35Bob-Coder-Q4_K_M.gguf",
+    "tinker": "qwen3-4b",
+    "scout": "llama3:8b",
+    "small": "own-my-brain"
+  },
+  "llamacpp": {
+    "threads": 8,
+    "args": [
+      "-fa",
+      "on",
+      "/etc/passwd"
+    ],
+    "draft": {
+      "enabled": true,
+      "model": "qwen3-0.6b",
+      "max": 100
+    },
+    "fit": true,
+    "modelArgs": {
+      "qwen3-4b": [
+        "--temp",
+        "0.7"
+      ],
+      "bad name!": [
+        "-x"
+      ]
+    }
+  },
+  "passcodeLock": {
+    "enabled": true
+  },
+  "wantsAsked": true,
+  "readFirst": true,
+  "soloEffort": true
+}

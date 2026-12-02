@@ -9,10 +9,14 @@
 
 pub mod chats;
 pub mod history;
+pub mod config;
 pub mod home;
+pub mod js;
+pub mod settings;
 
 use serde_json::Value;
 
+pub use config::Machine;
 pub use home::Home;
 
 /// One request, already read: what a handler may look at.
@@ -62,25 +66,25 @@ impl Reply {
 /// The brain's state shared by every handler. Today: where the home folder is. It grows as groups move over.
 pub struct Brain {
     pub home: Home,
+    /// The computer Bob runs on (system, user, environment keys). Tests pass a made-up one.
+    pub machine: Machine,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
-        Brain { home }
+        Brain { home, machine: Machine::this_computer() }
     }
 
-    /// Bob's settings as Node holds them in memory (cfg): config.json with inn/bob/settings.json applied over it.
-    /// Read fresh on every call, since Node may save a change at any moment. Today a shallow merge; config.rs
-    /// replaces it with the full port of src/config.js loadConfig (checkSettings, newDefaults, mergeSettings), keeping
-    /// this signature.
+    /// A brain on a given computer, for tests.
+    pub fn with_machine(home: Home, machine: Machine) -> Self {
+        Brain { home, machine }
+    }
+
+    /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
+    /// inn/bob/settings.json checked, given its new defaults and merged over config.json. Read fresh on every call,
+    /// since Node may save a change at any moment. Nothing is written; secrets are left out.
     pub fn cfg(&self) -> Value {
-        let mut cfg = home::read_json(&self.home.config_file).unwrap_or_else(|| Value::Object(Default::default()));
-        if let (Some(c), Some(Value::Object(saved))) = (cfg.as_object_mut(), home::read_json(&self.home.settings_file())) {
-            for (k, v) in saved {
-                c.insert(k, v);
-            }
-        }
-        cfg
+        config::load(&self.home, &self.machine)
     }
 
     /// Whether Rust may answer now. While a passcode lock or people's profiles are set up, Node's door (its lock
@@ -115,6 +119,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chats", method: "GET", path: "/api/topics/messages", handle: chats::get_topic_messages },
     Route { group: "chats", method: "GET", path: "/api/search", handle: chats::get_search },
     Route { group: "chats", method: "GET", path: "/api/pins", handle: chats::get_pins },
+    Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
 ];
 
 /// The groups that exist, for checking --rust.

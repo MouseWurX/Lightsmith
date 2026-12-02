@@ -10,7 +10,7 @@
 //   Record: BOB_APP=<bob>/app LIGHTSMITH_RECORD=1 cargo test --release -p lightsmith-brain --test parity
 // Needs Node 20 or newer on the PATH only when a Bob checkout is used.
 
-use lightsmith_brain::{find, Brain, Call, Home, Reply, ROUTES};
+use lightsmith_brain::{find, Brain, Call, Home, Machine, Reply, ROUTES};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -46,15 +46,27 @@ fn now_nanos() -> u128 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
 }
 
-fn copy_dir(from: &Path, to: &Path) {
+fn copy_dir(from: &Path, to: &Path, root: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for e in std::fs::read_dir(from).unwrap() {
         let e = e.unwrap();
         let t = to.join(e.file_name());
         if e.file_type().unwrap().is_dir() {
-            copy_dir(&e.path(), &t);
+            copy_dir(&e.path(), &t, root);
         } else {
-            std::fs::copy(e.path(), t).unwrap();
+            copy_file(&e.path(), &t, root);
+        }
+    }
+}
+
+/// Copies one file. In a .json or .md file, <ROOT> becomes the copy's root folder, so a home can name its own
+/// folders (a project, a Save folder, a brain file) by full path.
+fn copy_file(from: &Path, to: &Path, root: &Path) {
+    let text = matches!(from.extension().and_then(|x| x.to_str()), Some("json" | "md")).then(|| std::fs::read_to_string(from).ok()).flatten();
+    match text {
+        Some(t) if t.contains("<ROOT>") => std::fs::write(to, t.replace("<ROOT>", &root.to_string_lossy())).unwrap(),
+        _ => {
+            std::fs::copy(from, to).unwrap();
         }
     }
 }
@@ -66,10 +78,10 @@ fn lay_out(name: &str, root: &Path) -> (PathBuf, PathBuf) {
     let home = root.join("home");
     std::fs::create_dir_all(&home).unwrap();
     if src.join("home").is_dir() {
-        copy_dir(&src.join("home"), &home);
+        copy_dir(&src.join("home"), &home, root);
     }
     let cfg = root.join("config.json");
-    std::fs::copy(src.join("config.json"), &cfg).unwrap();
+    copy_file(&src.join("config.json"), &cfg, root);
     (cfg, home)
 }
 
@@ -249,12 +261,19 @@ fn rust_answers_as_node_does() {
         // Rust's answers on a fresh copy.
         let t = temp(&format!("rust-{name}"));
         let (cfg, home) = lay_out(name, &t.0);
-        let brain = Brain::new(Home::from_env(&|k| match k {
+        let home_dir = Home::from_env(&|k| match k {
             "BOB_CONFIG" => Some(cfg.to_string_lossy().into()),
             "BOB_AGENT_DIR" => Some(home.to_string_lossy().into()),
             _ => None,
         })
-        .unwrap());
+        .unwrap();
+        // This computer, with the environment Node is started with (start_node).
+        let mut machine = Machine::this_computer();
+        for (k, v) in [("BOB_TEST", "1"), ("TZ", "UTC"), ("BOB_OLLAMA_URL", "http://127.0.0.1:9")] {
+            machine.env.insert(k.into(), v.into());
+        }
+        machine.time_zone = "UTC".into();
+        let brain = Brain::with_machine(home_dir, machine);
         for c in &calls {
             let (method, path, body) = parse_call(c);
             let Some(r) = rust_call(&brain, &method, &path, body) else { continue };

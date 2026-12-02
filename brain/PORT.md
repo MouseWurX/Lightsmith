@@ -47,8 +47,53 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 |---|---|---|---|
 | 1 | history | GET /api/history | ported, parity-tested (cut-over: Node answers from memory, the file lags a running turn) |
 | 1 | chats | GET /api/chats, /api/topics, /api/topics/messages, /api/search, /api/pins | ported, parity-tested (can switch on now: Node reads these from the files too) |
-| 1 | settings | GET /api/settings | in progress (runtime fields: cut-over) |
+| 1 | settings | GET /api/settings | ported, parity on 3 homes (runtime fields: cut-over; see below) |
 | 1 | status | GET /api/status, /api/brain | in progress (cut-over: reports the engine) |
 | 2 | engine | Lamplight start/stop, health, model load | in progress (cut-over) |
 | 3 | agent | POST /api/chat: the agent loop, tools, Effort workflows | prompt assembly in progress (cut-over) |
 | 4 | the rest | Lab, setup, catalog, hands, voice, pictures, Bob-Net, ... | not started |
+
+## Settings (config.rs, settings.rs)
+
+`Brain::cfg()` is src/config.js loadConfig, ported in `config.rs`: config.json, the folders Bob works out, and
+inn/bob/settings.json laid over it the way Node does at start (readSaved, checkSettings, newDefaults, shareDefaults,
+mergeSettings with every cleaner, the one-time moves to stock Qwen, to Hearing you without Ollama and to the Mercury
+lamp, onlyBrainEngine, callMe, autostart, the Save folder). Rust never writes: where Node writes a one-time fix back
+at start, the same result is worked out in memory on every read. Everything about the computer (system, user name,
+home folder, memory, time zone, environment keys) comes from a `Machine`; tests pass a made-up one.
+
+- Secrets stay out of cfg: every non-empty string under a field named passcode, password, token, key, apiKey,
+  secret, botToken or doorKey (secret-box.js SECRET_FIELDS), in config.json and settings.json alike. keys.json is
+  never read for its values: `config::key_saved` only says whether a key is there (HF_TOKEN, XAI_API_KEY), and a
+  locked one counts as there.
+- Not cleaned yet, passed on as saved: moreTools, presetList and rentals (their cleaners make random ids or parse
+  web addresses). Nothing in GET /api/settings reads them.
+- Not ported: formatCheck, a waiting restore (backup-apply.js), and cfg.catalogFile (a catalogue file named in
+  config.json); the shipped list is `data/catalog.json`.
+- The fixed tables Node builds its answers from (version, labels, voices, sessions, looks, switch lists, defaults)
+  are generated from a Bob checkout into `data/bob-tables.json`, with `data/catalog.json`:
+  `node brain/tools/bob-tables.mjs <bob>/app`. Run it again whenever Bob changes them, then record again.
+
+### Runtime fields
+
+GET /api/settings fields that come from Node's running state. Rust gives what Node gives while idle with nothing
+running; they move to Rust's own state at cut-over.
+
+| Field | Idle answer | Node's source |
+|---|---|---|
+| ownBarNow, trayHere | false | the desktop window (globalThis.bobWindow) |
+| autostart | the Start-up folder shortcut | Electron's login item when Bob runs as the desktop app |
+| readingSteps | by the card only | engine.recentPrompts (Auto looks at the last 3 prompts) |
+| readingWhy | "" | engine.readingWhy |
+| onBattery | null | batteryNow() |
+| docIndex | null | the housekeeper's document index |
+| netBobs, selfWork.bobNet | [], 0 | other Bobs on Bob-Net (brain.lenders) |
+| gamingCardNow | null | engine.currentCard |
+| engineUpdates.waiting | [] | engine updates queued by the engine keeper |
+| memoryBanks.last | null | what the last message recalled |
+| focusNow | { on: false } | a running focus timer |
+| profiles.current and the current* fields | the owner ("main") | the person switched in |
+| passcodeLock.open | false | the vault key held after the passcode is typed |
+| computerLabRoom, openscadHere, platform, os, features, autostart | from `Machine` | the computer itself |
+
+Not ported in the view: looks made on the character screen ("c:" ids) read as the default look's words.
