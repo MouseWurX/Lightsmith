@@ -289,3 +289,23 @@ fn the_shipped_catalog_matches_its_files() {
         }
     }
 }
+
+/// Installs every plugin from the real public catalog over the internet. Not run by default (it needs the network):
+/// cargo test --release -p lightsmith-page-plugins -- --ignored live_catalog
+#[test]
+#[ignore]
+fn live_catalog_installs_and_removes_every_plugin() {
+    let home = std::env::temp_dir().join(format!("lightsmith-plugins-live-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    let st = Store::new(&home);
+    let (entries, problems) = store::fetch_catalog(store::DEFAULT_CATALOG, &store::Net).unwrap();
+    assert!(problems.is_empty(), "{problems:?}");
+    for e in entries.iter().filter(|e| e.works_here()) {
+        let m = st.install(e, &store::Net).unwrap_or_else(|err| panic!("{}: {err}", e.id));
+        assert_eq!(m.version, e.version);
+        st.remove(&e.id).unwrap();
+    }
+    let left = std::fs::read_dir(&st.dir).unwrap().count();
+    let _ = std::fs::remove_dir_all(&home);
+    assert_eq!(left, 0);
+}
