@@ -159,6 +159,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     call.path = req.uri().path().to_string();
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
+    call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     if call.method == "POST" {
         let Ok(bytes) = req.into_body().collect().await.map(|b| b.to_bytes()) else {
             return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" }));

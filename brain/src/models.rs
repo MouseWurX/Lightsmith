@@ -7,8 +7,8 @@
 //
 // Everything is read fresh from Bob's folders on each call. Node's own model scan (inn/bob/model-scan.json, rewritten
 // at every start and every ten minutes) is read as Node holds it; Rust walks the model folders itself only when there
-// is no scan file. Downloads come from inn/bob/downloads.json as Node reads it at start. Nothing is written: the scan,
-// the added-brain sweep and every download stay Node's until the cut-over.
+// is no scan file. Downloads come from inn/bob/downloads.json as Node reads it at start. These routes write nothing (the
+// list changes and picks are model_writes.rs); the scan, the added-brain sweep and downloading stay Node's.
 
 use crate::catalog;
 use crate::config::{self, Machine};
@@ -27,7 +27,7 @@ const SKIP: &[&str] = &["node_modules", ".git", "__pycache__", "site-packages", 
 const MIN_BYTES: u64 = 20_000_000;
 
 /// ModelShop.JOBS.
-const JOBS: &[(&str, &str, &str, &str)] = &[
+pub(crate) const JOBS: &[(&str, &str, &str, &str)] = &[
     ("bob", "Chat", "Chat, planning, to-do list, reminders", "llm"),
     ("tinker", "Coding", "Writing and fixing code", "llm"),
     ("ledger", "Spreadsheets", "Data entry and spreadsheets", "llm"),
@@ -58,7 +58,7 @@ fn agent_dir(cfg: &Value) -> PathBuf {
     PathBuf::from(cfg["agentDir"].as_str().unwrap_or(""))
 }
 /// cfg.bobModelsDir (config.js always sets it).
-fn models_dir(cfg: &Value) -> PathBuf {
+pub(crate) fn models_dir(cfg: &Value) -> PathBuf {
     cfg.as_object().map(config::bob_models_dir).unwrap_or_default()
 }
 fn base_name(p: &str) -> String {
@@ -321,7 +321,7 @@ fn engine_short(cfg: &Value, entry: &Value) -> String {
 }
 
 /// hf-sign-in.js gatedBlock.
-fn gated_block(cfg: &Value, m: &Machine, entry: &Value) -> String {
+pub(crate) fn gated_block(cfg: &Value, m: &Machine, entry: &Value) -> String {
     if !truthy(get(entry, "gated")) {
         return String::new();
     }
@@ -346,7 +346,7 @@ impl Ollama {
     pub fn read(cfg: &Value) -> Ollama {
         Ollama { live: ollama_names(cfg), manifests: ollama_manifests(cfg) }
     }
-    fn has(&self, n: &str) -> bool {
+    pub(crate) fn has(&self, n: &str) -> bool {
         self.live.as_ref().is_some_and(|l| l.iter().any(|x| x == n)) || self.manifests.iter().any(|x| x == n)
     }
     /// Both, in the order Node's Set keeps them.
@@ -440,7 +440,7 @@ fn ollama_manifests(cfg: &Value) -> Vec<String> {
 }
 
 /// ModelShop.statusOf.
-fn status_of(cfg: &Value, m: &Machine, scan: &Value, entry: &Value, ollama: &Ollama) -> Value {
+pub(crate) fn status_of(cfg: &Value, m: &Machine, scan: &Value, entry: &Value, ollama: &Ollama) -> Value {
     let pulled = truthy(get(entry, "ollama")) && ollama.has(st(entry, "ollama"));
     let located = locate(cfg, scan, entry);
     let need = js::concat_list(get(entry, "files")).len();
@@ -838,9 +838,15 @@ fn file_label(entry: &Value, gguf: Option<&str>) -> String {
 
 // ---------------------------------------------------------------- downloads (ModelShop.loadDownloads, downloadsView)
 
-fn downloads_view(cfg: &Value) -> Vec<Value> {
-    let f = Path::new(cfg["dataDir"].as_str().unwrap_or("")).join("downloads.json");
-    let list = js::read_json_strict(&f).and_then(|v| v.as_array().cloned()).unwrap_or_default();
+/// inn/bob/downloads.json.
+pub(crate) fn downloads_file(cfg: &Value) -> PathBuf {
+    Path::new(cfg["dataDir"].as_str().unwrap_or("")).join("downloads.json")
+}
+
+/// ModelShop.loadDownloads: the list as Node holds it once started (old finished ones dropped, an unfinished one
+/// paused, or queued again with "resume after restart" on).
+pub(crate) fn load_downloads(cfg: &Value) -> Vec<Value> {
+    let list = js::read_json_strict(&downloads_file(cfg)).and_then(|v| v.as_array().cloned()).unwrap_or_default();
     let keep = js::now_ms() - 7.0 * 864e5;
     let resume = at(cfg, &["downloads", "resumeOnStart"]) == Some(&json!(true)) || cfg.get("resumeJobs") == Some(&json!(true));
     list.into_iter()
@@ -857,6 +863,19 @@ fn downloads_view(cfg: &Value) -> Vec<Value> {
                     d["note"] = json!(if s == "downloading" { "Bob was closed while this was downloading. Press Resume to carry on." } else { "Waiting from last time. Press Resume to start it." });
                 }
             }
+            d
+        })
+        .collect()
+}
+
+fn downloads_view(cfg: &Value) -> Vec<Value> {
+    downloads_view_of(load_downloads(cfg))
+}
+
+/// ModelShop.downloadsView, with nothing running (Rust starts no download yet).
+pub(crate) fn downloads_view_of(list: Vec<Value>) -> Vec<Value> {
+    list.into_iter()
+        .map(|d| {
             let mut o = Map::new();
             for k in ["id", "name", "kind", "state", "addedAt", "doneAt", "error", "note", "tries", "retryAt", "viaOllama"] {
                 if let Some(v) = d.get(k) {
@@ -1002,7 +1021,7 @@ pub fn get_models(b: &Brain, _c: &Call) -> Reply {
 }
 
 /// canHear: a catalogue brain that hears (the voice job, with a reader file).
-fn can_hear(e: &Value) -> bool {
+pub(crate) fn can_hear(e: &Value) -> bool {
     let files = js::concat_list(get(e, "files"));
     js::concat_list(get(e, "jobs")).iter().any(|j| j == "voice") && files.iter().any(|f| st(f, "role") == "gguf") && files.iter().any(|f| st(f, "role") == "mmproj")
 }
@@ -1279,7 +1298,7 @@ fn spec_line(cpu: &str, gpu: Option<&Value>, ram: Option<f64>) -> String {
 }
 
 /// fit.js packFor: the starter set for this computer.
-fn pack_for(packs: &[Value], vram: f64, integrated: bool, arm: bool, ram: f64) -> Option<Value> {
+pub(crate) fn pack_for(packs: &[Value], vram: f64, integrated: bool, arm: bool, ram: f64) -> Option<Value> {
     let of = |want_arm: bool| packs.iter().filter(move |p| truthy(get(p, "arm")) == want_arm);
     if arm {
         let a: Vec<&Value> = of(true).collect();

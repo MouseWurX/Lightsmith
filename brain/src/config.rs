@@ -16,8 +16,8 @@
 // read here; `key_saved` only says whether one is there.
 //
 // Not ported, because they only report on Node's own start: formatCheck (saving.js checkFormats), a waiting restore
-// (backup-apply.js, which writes), saveNotes and boxNotes. Not cleaned yet (passed on as saved): moreTools, presetList
-// and rentals, whose cleaners make random ids or parse web addresses; nothing in GET /api/settings reads them.
+// (backup-apply.js, which writes), saveNotes and boxNotes. Not cleaned yet (passed on as saved): moreTools
+// and rentals, whose cleaners parse web addresses; nothing in GET /api/settings reads them.
 //
 // Everything about the computer itself (its system, user name, home folder, memory, time zone, environment keys) comes
 // from a `Machine`, so tests pass a made-up one.
@@ -1416,6 +1416,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("stepThinking", not_off);
     set!("toolLearning", on);
     set!("chatPresets", on);
+    set!("presetList", |v: Option<&Value>| Value::Array(crate::brains::clean_preset_list(v)));
     for k in ["crashCatcher", "safeStart", "settingsUndo", "weeklyReport", "quietHours", "globalAsk", "chatPlaces", "contextNoReload", "quickFollowUps", "tryFromHere", "pinMessages", "guestChat", "fadeChat", "amnesiaOffer", "amnesiaMade", "amnesiaAutoOff"] {
         set!(k, |v: Option<&Value>| clean_harness(k, v));
     }
@@ -1616,7 +1617,7 @@ fn clean_name_map(v: Option<&Value>, f: impl Fn(&Value) -> Option<Value>) -> Map
 }
 
 /// config.js cleanRemoved.
-fn clean_removed(v: Option<&Value>) -> Value {
+pub(crate) fn clean_removed(v: Option<&Value>) -> Value {
     let list = v.and_then(Value::as_array).cloned().unwrap_or_default();
     let ok = list.into_iter().filter(|k| k.as_str().is_some_and(|s| plain_name(s, 100)));
     Value::Array(unique(ok.collect()).into_iter().take(500).collect())
@@ -1927,7 +1928,7 @@ pub fn clean_tuning(t: Option<&Value>) -> Value {
     Value::Object(out)
 }
 /// engine-tuning.js savedTuning.
-fn saved_tuning(t: &Value) -> Value {
+pub(crate) fn saved_tuning(t: &Value) -> Value {
     let mut out = Map::new();
     out.insert("mode".into(), t["mode"].clone());
     for k in ["fitWindow", "readerOnDemand", "liveLayers"] {
@@ -1944,7 +1945,7 @@ fn saved_tuning(t: &Value) -> Value {
     out.insert("list".into(), Value::Array(list));
     Value::Object(out)
 }
-fn clean_levers(v: &Value) -> Map<String, Value> {
+pub(crate) fn clean_levers(v: &Value) -> Map<String, Value> {
     let mut out = Map::new();
     let Value::Object(src) = v else { return out };
     let fields = tables()["tuningFields"].as_array().cloned().unwrap_or_default();
@@ -2141,7 +2142,7 @@ pub fn clean_house_style(x: Option<&Value>) -> Value {
 }
 
 /// config.js cleanProjects.
-fn clean_projects(list: Option<&Value>) -> Vec<Value> {
+pub(crate) fn clean_projects(list: Option<&Value>) -> Vec<Value> {
     let Some(Value::Array(list)) = list else { return vec![] };
     let mut seen: Vec<String> = Vec::new();
     let mut out = Vec::new();

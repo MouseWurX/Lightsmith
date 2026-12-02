@@ -19,12 +19,14 @@ pub mod hash;
 pub mod home;
 pub mod host;
 pub mod js;
+pub mod model_writes;
 pub mod models;
 pub mod outside;
 pub mod place;
 pub mod releases;
 pub mod saving;
 pub mod settings;
+pub mod settings_write;
 pub mod setup;
 pub mod speed;
 pub mod engine;
@@ -47,15 +49,17 @@ pub struct Call {
     pub body: Option<Value>,
     /// Whether the request came from this computer's own address (Node's isLocal).
     pub local: bool,
+    /// The x-bob-privacy-ok header: the privacy cards the person confirmed for this change (privacy-services.js).
+    pub privacy_ok: String,
 }
 
 impl Call {
     pub fn get(path: &str) -> Self {
         let (p, q) = path.split_once('?').unwrap_or((path, ""));
-        Call { method: "GET".into(), path: p.into(), query: parse_query(q), body: None, local: true }
+        Call { method: "GET".into(), path: p.into(), query: parse_query(q), body: None, local: true, privacy_ok: String::new() }
     }
     pub fn post(path: &str, body: Value) -> Self {
-        Call { method: "POST".into(), path: path.into(), query: vec![], body: Some(body), local: true }
+        Call { method: "POST".into(), path: path.into(), query: vec![], body: Some(body), local: true, privacy_ok: String::new() }
     }
     /// The first value for `key`, like URLSearchParams.get.
     pub fn q(&self, key: &str) -> Option<&str> {
@@ -233,6 +237,20 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chat-writes", method: "POST", path: "/api/topics/merge", handle: chat_writes::topics_post },
     Route { group: "chat-writes", method: "POST", path: "/api/topics/move", handle: chat_writes::topics_post },
     Route { group: "chat-writes", method: "POST", path: "/api/topics/accept", handle: chat_writes::topics_post },
+    // Settings changes (cut-over: Node keeps its settings in memory).
+    Route { group: "settings-writes", method: "POST", path: "/api/settings", handle: settings_write::post },
+    // The model shop's changes and the assistant presets (cut-over: Node holds its download list and settings in memory).
+    Route { group: "model-writes", method: "POST", path: "/api/models/download", handle: model_writes::download },
+    Route { group: "model-writes", method: "POST", path: "/api/models/role", handle: model_writes::pick },
+    Route { group: "model-writes", method: "POST", path: "/api/models/use", handle: model_writes::pick },
+    Route { group: "model-writes", method: "POST", path: "/api/models/cancel", handle: model_writes::downloads },
+    Route { group: "model-writes", method: "POST", path: "/api/models/pause", handle: model_writes::downloads },
+    Route { group: "model-writes", method: "POST", path: "/api/models/resume", handle: model_writes::downloads },
+    Route { group: "model-writes", method: "POST", path: "/api/models/move", handle: model_writes::downloads },
+    Route { group: "model-writes", method: "POST", path: "/api/models/remove", handle: model_writes::downloads },
+    Route { group: "model-writes", method: "POST", path: "/api/models/clear", handle: model_writes::downloads },
+    Route { group: "model-writes", method: "POST", path: "/api/presets", handle: model_writes::presets },
+    Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

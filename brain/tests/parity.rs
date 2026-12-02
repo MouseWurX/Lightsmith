@@ -147,8 +147,10 @@ fn http(port: u16, method: &str, path: &str, body: Option<&Value>) -> (u16, Valu
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     let b = body.map(|v| v.to_string()).unwrap_or_default();
+    let (method, privacy) = privacy_ok(method);
+    let privacy = if privacy.is_empty() { String::new() } else { format!("x-bob-privacy-ok: {privacy}\r\n") };
     let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nx-bob: 1\r\nOrigin: http://127.0.0.1:{port}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{b}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nx-bob: 1\r\n{privacy}Origin: http://127.0.0.1:{port}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{b}",
         b.len()
     );
     s.write_all(head.as_bytes()).unwrap();
@@ -183,9 +185,17 @@ fn parse_call(c: &str) -> (String, String, Option<Value>) {
     (m, p, b)
 }
 
+/// "POST!web-search /api/settings ..." sends x-bob-privacy-ok: web-search, as the page does once its privacy card
+/// is confirmed.
+fn privacy_ok(method: &str) -> (&str, &str) {
+    method.split_once('!').unwrap_or((method, ""))
+}
+
 fn rust_call(brain: &Brain, method: &str, path: &str, body: Option<Value>) -> Option<Reply> {
     let mut call = Call::get(path);
+    let (method, privacy) = privacy_ok(method);
     call.method = method.into();
+    call.privacy_ok = privacy.into();
     call.body = body;
     let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
     find(&groups, method, &call.path).map(|r| (r.handle)(brain, &call))
@@ -457,6 +467,10 @@ fn rust_answers_as_node_does() {
     let mut compared = 0;
     for (name, calls) in cases["homes"].as_object().unwrap() {
         let calls: Vec<&str> = calls.as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+        // Answers are kept by call: a write sent twice the same way would keep only its second answer.
+        for (i, c) in calls.iter().enumerate() {
+            assert!(c.starts_with("GET ") || !calls[..i].contains(c), "{name}: {c} is sent twice; add a field to tell them apart");
+        }
         let golden_file = Path::new(HERE).join("tests/golden").join(format!("{name}.json"));
         // Node's answers: live, or as recorded.
         let node: BTreeMap<String, Value> = match &app {
