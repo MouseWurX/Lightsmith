@@ -1210,6 +1210,71 @@ dependencies = [
 ]
 
 [[package]]
+name = "lightsmith"
+version = "0.1.0"
+dependencies = [
+ "bob-talk",
+ "egui",
+ "egui_software_backend",
+ "lightsmith-page-chat",
+ "lightsmith-page-lab",
+ "lightsmith-page-plugins",
+ "lightsmith-page-settings",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "lightsmith-page-chat"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "lightsmith-page-lab"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "lightsmith-page-plugins"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "lightsmith-page-settings"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "lightsmith-shell"
+version = "0.1.0"
+dependencies = [
+ "bob-talk",
+ "egui",
+ "serde_json",
+]
+
+[[package]]
 name = "lightsmith-ui"
 version = "0.1.0"
 dependencies = [

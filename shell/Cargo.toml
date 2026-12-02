@@ -1,0 +1,11 @@
+[package]
+name = "lightsmith-shell"
+version = "0.1.0"
+edition = "2021"
+description = "The contract between Lightsmith's main window and its pages: the Page trait and the shared context"
+license = "GPL-3.0-only"
+
+[dependencies]
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+bob-talk = { path = "../talk" }
+serde_json = "1"

@@ -1,0 +1,12 @@
+[package]
+name = "lightsmith-page-settings"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's settings page and first-run setup, connected to the brain's settings"
+license = "GPL-3.0-only"
+
+[dependencies]
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+lightsmith-shell = { path = "../../shell" }
+lightsmith-ui = { path = "../../ui" }
+serde_json = "1"

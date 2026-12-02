@@ -1,0 +1,22 @@
+[package]
+name = "lightsmith"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's main window: navigation rail, brain connection and the pages"
+license = "GPL-3.0-only"
+
+[[bin]]
+name = "lightsmith"
+path = "src/main.rs"
+
+[dependencies]
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+egui_software_backend = "=0.0.3"
+serde_json = "1"
+bob-talk = { path = "../talk" }
+lightsmith-shell = { path = "../shell" }
+lightsmith-ui = { path = "../ui" }
+lightsmith-page-chat = { path = "../pages/chat" }
+lightsmith-page-lab = { path = "../pages/lab" }
+lightsmith-page-plugins = { path = "../pages/plugins" }
+lightsmith-page-settings = { path = "../pages/settings" }

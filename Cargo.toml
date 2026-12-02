@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["talk", "quick", "term", "core", "ui"]
+members = ["talk", "quick", "term", "core", "ui", "shell", "app", "pages/chat", "pages/lab", "pages/plugins", "pages/settings"]
 
 # Small programs: optimised for size, one unit, no unwinding.
 [profile.release]

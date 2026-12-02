@@ -1,0 +1,83 @@
+//! The contract between Lightsmith's main window (`app/`) and its pages (`pages/*`).
+//!
+//! Each page is its own crate and implements [`Page`]. The window owns the navigation rail, the brain connection and
+//! the event stream; it calls `on_event` on every page for every brain event and `show` on the page in front.
+//! Pages never block the drawing thread: network calls go through [`Ctx::spawn`], which runs them on a worker and
+//! delivers the result to the page's `on_reply` on a later frame.
+use serde_json::Value;
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
+
+pub use bob_talk::net::Bob as Brain;
+
+/// Where a page sits in the navigation rail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    /// Top group (Chat, Lab, ...).
+    Main,
+    /// Bottom group (Plugins, Settings).
+    Footer,
+}
+
+/// What a background call hands back: the request's tag and the brain's answer or error.
+#[derive(Debug, Clone)]
+pub struct Reply {
+    pub page: &'static str,
+    pub tag: String,
+    pub result: Result<Value, String>,
+}
+
+/// Shared state handed to every page each frame.
+pub struct Ctx {
+    pub brain: Brain,
+    /// Set by a page to bring another page to the front (by id) at the end of this frame.
+    pub go_to: Option<&'static str>,
+    /// Status line text for the window footer (cleared each frame by the window).
+    pub status: Option<String>,
+    tx: Sender<Reply>,
+    repaint: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Ctx {
+    pub fn new(brain: Brain, repaint: impl Fn() + Send + Sync + 'static) -> (Self, Receiver<Reply>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        (Ctx { brain, go_to: None, status: None, tx, repaint: Arc::new(repaint) }, rx)
+    }
+
+    /// Runs a brain call off the drawing thread. `f` gets a clone of the brain client; its result arrives at the
+    /// page whose id is `page`, through `Page::on_reply`, with `tag` to tell calls apart.
+    pub fn spawn(&self, page: &'static str, tag: impl Into<String>, f: impl FnOnce(&Brain) -> Result<Value, String> + Send + 'static) {
+        let (tx, brain, tag) = (self.tx.clone(), self.brain.clone(), tag.into());
+        let wake = self.waker();
+        std::thread::spawn(move || {
+            let result = f(&brain);
+            let _ = tx.send(Reply { page, tag, result });
+            wake();
+        });
+    }
+
+    /// A handle that asks the window to draw again (for page-owned threads).
+    pub fn waker(&self) -> impl Fn() + Send + 'static {
+        let r = self.repaint.clone();
+        move || r()
+    }
+}
+
+/// One page of the main window.
+pub trait Page {
+    /// Stable id, lowercase ("chat", "settings").
+    fn id(&self) -> &'static str;
+    /// Name in the navigation rail ("Chat").
+    fn title(&self) -> &'static str;
+    /// Line icon name from `ui/line-icons.js`.
+    fn icon(&self) -> &'static str;
+    fn slot(&self) -> Slot { Slot::Main }
+    /// Called once, after the window opens, with the brain reachable or not.
+    fn start(&mut self, _cx: &mut Ctx) {}
+    /// Every event from the brain's `/api/events` stream, whether or not this page is in front.
+    fn on_event(&mut self, _ev: &Value, _cx: &mut Ctx) {}
+    /// The answer to a call this page started with `Ctx::spawn`.
+    fn on_reply(&mut self, _r: Reply, _cx: &mut Ctx) {}
+    /// Draws the page into the content area.
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx);
+}
