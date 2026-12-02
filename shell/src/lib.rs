@@ -34,6 +34,11 @@ pub struct Ctx {
     pub go_to: Option<&'static str>,
     /// Status line text for the window footer (cleared each frame by the window).
     pub status: Option<String>,
+    /// Pages to add to the rail at the end of this frame (installed plugins). They go after the Main pages, get
+    /// `start` once, and then receive events like any other page.
+    pub add_pages: Vec<Box<dyn Page>>,
+    /// Ids of pages to take out of the rail at the end of this frame (a plugin removed). Core pages can't be removed.
+    pub remove_pages: Vec<String>,
     tx: Sender<Reply>,
     repaint: Arc<dyn Fn() + Send + Sync>,
 }
@@ -41,7 +46,7 @@ pub struct Ctx {
 impl Ctx {
     pub fn new(brain: Brain, repaint: impl Fn() + Send + Sync + 'static) -> (Self, Receiver<Reply>) {
         let (tx, rx) = std::sync::mpsc::channel();
-        (Ctx { brain, go_to: None, status: None, tx, repaint: Arc::new(repaint) }, rx)
+        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
     }
 
     /// Runs a brain call off the drawing thread. `f` gets a clone of the brain client; its result arrives at the
@@ -72,6 +77,8 @@ pub trait Page {
     /// Line icon name from `ui/line-icons.js`.
     fn icon(&self) -> &'static str;
     fn slot(&self) -> Slot { Slot::Main }
+    /// Whether the window may take this page out (`Ctx::remove_pages`). Only plugin pages say yes.
+    fn removable(&self) -> bool { false }
     /// Called once, after the window opens, with the brain reachable or not.
     fn start(&mut self, _cx: &mut Ctx) {}
     /// Every event from the brain's `/api/events` stream, whether or not this page is in front.
