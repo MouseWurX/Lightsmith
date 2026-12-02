@@ -348,8 +348,8 @@ impl Page for SettingsPage {
     fn start(&mut self, cx: &mut Ctx) { let c = self.w.start(); self.run(c, cx); }
 
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
-        // The brain came back (a restart): read everything again.
-        if ev["type"] == "quick-connected" && self.pending == 0 && !self.w.answers.is_empty() { let c = self.w.start(); self.run(c, cx); }
+        // The brain came (Lightsmith started it) or came back (a restart): read everything again.
+        if ev["type"] == "quick-connected" && self.pending == 0 { let c = self.w.start(); self.run(c, cx); }
     }
 
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {

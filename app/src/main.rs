@@ -156,8 +156,9 @@ impl App {
         self.take_asks();
         while let Ok(ev) = self.events.try_recv() {
             match ev.get("type").and_then(|t| t.as_str()) {
-                Some("quick-lost") => { self.online = false; continue; }
-                Some("quick-connected") => { self.online = true; self.trouble = None; continue; }
+                // The pages hear these too (to read again after a gap).
+                Some("quick-lost") => self.online = false,
+                Some("quick-connected") => { self.online = true; self.trouble = None; }
                 _ => self.online = true,
             }
             self.cube.on_event(&ev);
