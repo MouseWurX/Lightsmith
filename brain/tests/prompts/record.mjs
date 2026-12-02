@@ -8,6 +8,11 @@
 // with the case's scripted replies (including tool calls) and logs every request body. The case's messages are sent
 // through POST /api/chat one after another, each waiting for its turn's "done" event. Written to
 // <out>/<case>.json: the case itself, and every request Bob sent, in order, with the temp folder written as <HOME>.
+// Each turn also keeps what the chat window saw and what was saved (the agent loop's parity, tests/live.rs):
+//   events  every event on /api/events that carries this turn's id, in order (ids and times as Node made them);
+//   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over.
+// A turn may answer the OK cards it raises (approve: true or false, POST /api/approve) and press Stop when an event of
+// a given type first arrives (stopOn, POST /api/stop; stopDelayMs later, when given).
 //
 // Needs Node 20 or newer. Never reads the real computer's settings: the home, config and models are made here.
 import fs from 'node:fs';
@@ -110,19 +115,28 @@ async function recordCase(name, c) {
       for (const t of c.turns) {
         chats.push(readChat());
         firstRequest.push(logged());
+        const from = events.length;
         const r = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bob': '1', origin: base }, body: JSON.stringify({ sessionId: session, ...t }) });
         const { turnId: id } = await r.json();
         const deadline = Date.now() + 60000;
         let mine = [];
+        const answered = new Set();
+        let stopped = false;
+        const post = (p, b) => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bob': '1', origin: base }, body: JSON.stringify(b) });
         for (;;) {
-          mine = events.filter((e) => e.turnId === id);
+          mine = events.slice(from).filter((e) => e.turnId === id);
+          if (t.stopOn && !stopped && mine.some((e) => e.type === t.stopOn)) { stopped = true; if (t.stopDelayMs) await sleep(t.stopDelayMs); await post('/api/stop', {}); }
+          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && typeof t.approve === 'boolean' && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve }); }
           if (mine.some((e) => e.type === 'done')) break;
           if (Date.now() > deadline) throw new Error(`${name}: no "done" for "${t.text}"`);
           await sleep(50);
         }
         const errors = mine.filter((e) => e.type === 'error').map((e) => e.text);
-        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}) });
         await sleep(300); // the turn's after-work (saving the chat, settling) is done before the next message
+        mine = events.slice(from).filter((e) => e.turnId === id);
+        let saved = null;
+        try { saved = JSON.parse(fs.readFileSync(chatFile, 'utf8').replace(/^\uFEFF/, '')); } catch {}
+        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), events: mine, saved });
       }
       chats.push(readChat());
     } finally {

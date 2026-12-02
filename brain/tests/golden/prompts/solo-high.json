@@ -11,7 +11,443 @@
     {
       "text": "What is a good name for a cat?",
       "effort": "high",
-      "final": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+      "final": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
+      "events": [
+        {
+          "type": "start",
+          "text": "What is a good name for a cat?",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "🛰 Magnus: I plan, do the steps, then check my own work and improve it once.",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "91a63538",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Biscuit ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "is ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "good ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "pick: ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "it ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "is ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "short, ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "easy ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "to ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "call ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "across ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "room, ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "and ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "it ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "suits ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "cat ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "of ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "any ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "colour. ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "If ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "you ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "want ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "more ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "choices, ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Pepper, ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Miso ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "and ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Juniper ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "are ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "friendly ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "too, ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "and ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Captain ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Whiskers ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "works ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "if ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "cat ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "has ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "a ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "big ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "personality.",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "4e4cab98",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n---\n**Checking my own work:**\n\n",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "hat",
+          "hat": "reviewer",
+          "label": "Review",
+          "copy": "Bobby Tables",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Looks ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "right. ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "A ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "short ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "friendly ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "name ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "answers ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "question.",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n🛰 **Magnus:** review 1: looks right. Result: checked, nothing open.",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
+          "checked": "🛰 **Magnus:** review 1: looks right. Result: checked, nothing open.",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "4e4cab98",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "41e6f170-1561-43d1-9b05-3c1f35259c41",
+          "sessionId": "main"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "What is a good name for a cat?",
+          "at": 1773480360558,
+          "id": "91a63538"
+        },
+        {
+          "role": "assistant",
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
+          "id": "4e4cab98",
+          "at": 1773480361190,
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "My own review: Looks right. A short friendly name answers the question.",
+          "moot": "check",
+          "step": true,
+          "id": "f5755349",
+          "at": 1773480361256
+        },
+        {
+          "role": "assistant",
+          "content": "🛰 **Magnus:** review 1: looks right. Result: checked, nothing open.",
+          "moot": "minutes",
+          "step": true,
+          "id": "c90b5fec",
+          "at": 1773480361256
+        }
+      ]
     }
   ],
   "replies": [

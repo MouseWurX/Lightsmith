@@ -40,7 +40,7 @@ Effort means more workflow steps, never more thinking. Thinking is on for planni
 
 - Medium: one run with the solo Medium line; thinking on step 0 only.
 - High: the job, then his own review (main brain, `think: 'medium'`, read-only tools, the review task with the record of what he did), an improve round if it didn't say "Looks right.", and one more go if the answer holds no result.
-- Max: the plan (PLAN_NOTE as a hidden note at the tail, only the look-only tools), the plan check (no tools, one step, so LAST_ROUND_NOTE at the tail and temperature 1), one run per plan step (each step note at the tail), the answer (ANSWER_NOTE, no tools), his review (BETTER), up to two improve rounds. Every request thinks (`soloThink` returns 'high' for Max).
+- Max: the plan (PLAN_NOTE as a hidden note at the tail, only the look-only tools), the plan check (no tools, one step, so LAST_ROUND_NOTE at the tail and temperature 1), one run per plan step (each step note at the tail), the answer (ANSWER_NOTE, no tools), his review (BETTER), up to two improve rounds. In Node every request thinks (`soloThink` returns 'high' for Max); Lightsmith thinks only on the plan and the reviews (see below).
 
 The system prompt and the tool list are worked out once per run and stay the same at every step; the turn note sits before the latest user message; everything per step goes at the tail. tests/prompts.rs checks this on every recorded case (the two-turn and clock cases show the prefix staying the same into the next turn).
 
@@ -60,7 +60,7 @@ The builder returns `Unsupported` naming the setting or situation instead of sen
 
 ## Node behaviour worth knowing
 
-- Max with Effort on one brain thinks on every request (`soloThink` returns 'high' for every phase). That doesn't fit "thinking only on plan and review"; ported as Node does it, for the owner to decide.
+- **A Bob bug fixed in Lightsmith (deliberate difference).** Max with Effort on one brain thinks on every request in Node (`soloThink` returns 'high' for every phase). The owner's rule (Dec 1) is thinking on plan and review steps only, off for tool steps, drafts and the answer, at every Effort including Max. flow.rs `step_think` follows the rule: Max's plan thinks, its steps and answer don't. tests/prompts.rs (`deliberate`) checks those requests equal Node's in everything but the thinking switch and the sampling preset it picks, and that they say `enable_thinking: false` (3 requests in the solo-max recording).
 - The moot's check task leaves `{{USER}}` unreplaced in what the reviewer reads (moot.js CHECK_TASK). Ported as is.
 - The reviewer's system prompt carries the live time (`this.now()`), not the "given in the note" wording, so a review's prefix changes every minute.
 - Hidden notes (Max's plan and step notes, carry-on notes) and the moot's check and minutes stay in the saved chat and are sent again in later turns.
@@ -70,12 +70,43 @@ The builder returns `Unsupported` naming the setting or situation instead of sen
 - Max's plan retry removes the tries from the chat when no plan comes (`msgs.splice`), so that path changes the prefix mid-job.
 - The handoff packet always holds five blank sections' worth of newlines before "Session:", even when the sections are empty.
 
+## The live loop (step 3b)
+
+flow.rs builds the steps and bodies; where the answers and tool results come from is a `Driver`: the recorded `Script` in tests/prompts.rs, or `live::Live` in the app. live.rs is the rest of a chat turn:
+
+| Part | Node | Rust |
+|---|---|---|
+| POST /api/chat, one job at a time | brain-queue.js `enqueue`, `pump` | live.rs `Desk::chat`, `pump` |
+| The turn's frame: start, final, Stopped, error note, steps, save, answer-id, chat-fill, done | brain-turns.js `startTurn`, `run` | live.rs `Desk::run_job` |
+| Streaming the reply: tokens, held text calls, said, timings | llamacpp.js `chat`, `readStream`; brain-run-on.js | stream.rs `chat`; live.rs `Live::reply` |
+| Loading the brain and its announce | brain-loading.js `ensureModel`, brain-words.js `loadLine` | live.rs `Link::ensure`, `load_line`; `EngineLink` over engine/ |
+| Running a tool: the tool line, the OK card after outside text, the trace step, turn-changed | brain-tool-runs.js `runTool`, `runToolNow`; brain-asking.js `approve`; outside-text.js | live.rs `Live::tool`, `Live::card`; run_tools.rs |
+| The tools | tools.js | run_tools.rs: read_file (part 1), notice_board read, remember (add, to an empty memory) |
+| /api/approve, /api/stop, /api/events | server.js, queue-routes.js, brain.js `stop`, `answerApproval` | `Desk::approve`, `Desk::stop`, `Desk::subscribe` and `live::sse` |
+| Saving the chat | brain-chats.js `saveSession`, chats.js `stampMessages` | `Desk::save` |
+
+Engine calls: a connect timeout only; while the server is quiet its /health is asked every `Wait::quiet` (30 s), and a server that answers there is waited for, however long the reply takes. Only one that stops answering /health is called lost, and a request is never sent twice. Node instead lets a brain go after a first-word limit (at least 3 minutes) or a stall (hang-guard.js, items 14 and 208) and asks again; Lightsmith follows PORT.md's rule here.
+
+**Parity.** record.mjs keeps, for each recorded turn, every /api/events event that carries the turn's id and the chat file as saved after it, and can answer OK cards (`approve`) and press Stop (`stopOn`, `stopDelayMs`). tests/live.rs plays every recording through `Desk` against a Rust twin of mock-model.mjs (same replies, stream shape and delays) and checks the requests byte for byte, the events and the saved chat. Normalised on both sides, only: the turn id, message and card ids (numbered by first appearance, so a recurring id must still recur), the "at" stamps, and steps[].ms. Events without the turn id (queue, status, brain) are the queue's and engine's and aren't compared yet. Cases: low, medium, tool, two-turns, clock, history, solo-medium, approve-yes, approve-no (read_file, then remember asks because a file was read), stop-card (Stop on the OK card), stop-slow (Stop while the model server is slow) and slow (a reply 2.5 s late from a healthy server, with /health asked every half second). High, Max and Effort on one brain at High and Max are refused by name at the reviewer (below).
+
+**Node behaviour found while recording:**
+
+- A tool that changes things (tool-kinds.js risk other than look) emits turn-changed even when it changed nothing: the job's ledger saves queue.json inside the tool's turn scope, so Node's Undo record for that turn lists queue.json as a file the turn changed (seen with notice_board read). Undo of such a turn would put an older queue.json back. Ported as the event only; Rust writes no Undo record yet.
+- Stop pressed on an OK card counts as the user saying no: the card's result is allowed false and the saved chat keeps "The user said no. Do not try again..." as the tool's result, as if the person had refused.
+- A refused card's tool message carries no `ok` field and adds no step to "How I got here"; an allowed one does.
+- The system prompt is worked out again at every step, reading the memory file each time, so a fact remembered mid-turn changes the prefix of the turn's next request (the engine reads the whole chat again there). flow.rs now does the same (it used to work it out once per run).
+- Tool-call messages are stamped with an id and a time only when the chat is saved, so their "at" is later than the answer's that follows them.
+- The moot's opening line goes out before the "asked" event; the cat's line in it may vary (not yet checked).
+- Bob's remember writes the day from Date.now() (tools.js today), the real clock even under the recorder's frozen `new Date()`; fake-pc.mjs now starts Date.now() at the frozen time so recordings don't depend on the day they were made.
+
 ## What is left for the loop, and a plan
 
-1. **Tools.** Port each tool's schema with its group (tools.json grows; gen-words.mjs can write them from Bob's source), then the tools themselves, group by group, each behind its own parity cases (record.mjs takes a case per tool). Tool results then come from Rust, not the script.
-2. **Loop guards and nudges.** Mend and bounce calls (loop-help.js), repeat guard, said-but-not-done and "I can't" retries, the steps check (job-steps.js), facts first, the last step and extra steps. Each adds a hidden note and a step; record a case that triggers each one.
-3. **Approvals and cards.** ask_together, offer_setup, plan cards, time limits: a card waits for the person, so the loop needs a pause point and a way to carry on (job.carryOn).
-4. **Queue and jobs.** The per-session lanes, queue file, pause, park, requeue and session switches (brain-turns.js), and the handoff record (handoff.js Ledger).
-5. **Events stream.** token, tool, announce, steps, done and the rest on /api/events, in Node's order, so the window can't tell the two apart (record the event stream next to the requests).
-6. **Engine calls.** POST to Lamplight with a connect timeout only, check /health before calling it lost, stream the reply, and keep the body exactly as request.rs builds it.
-7. **The rest of the turn.** Mid-job messages, borrowing and rented brains, old results tidied in long chats, the cat moment, recalled memories and topics, pictures, sessions and presets: each one lifts an `Unsupported` row once it has a recorded case.
+Done in step 3b: the queue and one job at a time, streaming engine calls with the health rule, the events of a turn, plain OK cards (after outside text), Stop (between steps, on a card, mid-reply), saving the chat, and three core tools. Left, roughly in order:
+
+1. **Loop guards and nudges.** Not ported, and the live loop does not yet notice when Node would use one: said-but-not-done (checkSaid, checkTurn), claims with no tool (claimsPcAction, claimsObservation), "I can't" and empty replies (saysCant, EMPTY_NUDGE: an empty reply is refused), promises (promisesAction), read first, hand-off promises, mend and bounce calls, the repeat guard (a repeated call is refused), the progress and call ceilings, the last step and extra steps, tool errors and their hints (a failing tool is refused). Each needs a recorded case that triggers it. Until then the live loop is not to be switched on.
+2. **Tools.** The rest of the core (list_folder, reminders, bob_help, show_made, offer_setup, ask_user, search_files), notice_board add/done/write, remember with memories already saved (memory-clash.js), read_file parts, then the groups (schemas first: tools.json, then the tools) with their own `check` cards (write_file, edit_file: diffs, Allow all, today).
+3. **High, Max and Effort on one brain.** The moot's opening line, the hat event, "Second look" and "Moot over" lines, the minutes, `checked` on final, and the reviewer's own steps; the same for his own reviews and the plan card.
+4. **Queue and jobs.** queue.json and the `queue` events (jobsView), status and brain events (setState), the handoff ledger, Pause, park, requeue, session switches, mid-job messages, stop words, Carry on after a card times out (today: refused after 10 minutes), the turn-changes Undo record, the howto card, honesty records and the logbook.
+5. **Engine side.** Load retries, the fallback brain, a brain that loads with less memory (realCtx), the Conductor, priming, card guard and the talker beside a job; `EngineLink` is written over engine/ but only the fake link is tested.
+6. **Wiring.** Desk isn't in lightsmith_brain::ROUTES or bob-core yet (SSE needs a streaming route in core/, which this slice doesn't touch). Cut-over group, like the engine.
+7. **The rest of the turn.** Mid-job messages, borrowing and rented brains, old results tidied in long chats (and the chat's older file when a saved chat passes historyKeep: today it is kept whole), the cat moment, recalled memories and topics, pictures, sessions and presets: each one lifts an `Unsupported` row once it has a recorded case.
