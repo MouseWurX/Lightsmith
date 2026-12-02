@@ -349,6 +349,27 @@ fn first_diff(what: &str, want: &[Value], got: &[Value]) -> String {
     String::new()
 }
 
+/// /tmp where there is one (resolved, so /private/tmp on a Mac), else the system temp folder.
+fn short_temp() -> PathBuf {
+    if cfg!(unix) {
+        if let Ok(t) = std::fs::canonicalize("/tmp") {
+            if t.is_dir() {
+                return t;
+            }
+        }
+    }
+    real(&std::env::temp_dir())
+}
+
+/// A folder with its links resolved, as the brains see it. Windows keeps the plain form (canonicalize adds \\?\\).
+fn real(p: &Path) -> PathBuf {
+    if cfg!(windows) {
+        p.to_path_buf()
+    } else {
+        std::fs::canonicalize(p).unwrap()
+    }
+}
+
 // ---- one recording -------------------------------------------------------------------------------------------------
 
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
@@ -356,19 +377,25 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     let name = case["case"].as_str().unwrap_or("?").to_string();
     // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
     // text, and an error names the home folder.
-    let tmp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
-    let mut stem = format!("ls-live-{}-{name}", std::process::id());
-    if let Some(n) = case.get("homeLen").and_then(Value::as_u64).map(|n| n as usize) {
-        let room = n.saturating_sub(tmp.display().to_string().len() + 1);
-        if room >= 12 {
-            stem = format!("{stem}{}", "x".repeat(room));
-            stem.truncate(room);
+    // The temp folder must be short enough: on a Mac it is /private/var/folders/..., far longer than Bob's home was,
+    // so /tmp (as /private/tmp) is used where it exists, with a short name that is still unique in this run.
+    let tmp = short_temp();
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut stem = format!("ls-live-{}-{n}-{name}", std::process::id());
+    if let Some(len) = case.get("homeLen").and_then(Value::as_u64).map(|n| n as usize) {
+        let room = len.saturating_sub(tmp.display().to_string().len() + 1);
+        let short = format!("{:x}-{n:x}", std::process::id());
+        if room >= short.len() {
+            stem = format!("{short}{}", "x".repeat(room - short.len()));
+        } else {
+            eprintln!("{name}: the temp folder is too long to match Bob's home ({len} characters); step sizes may differ");
         }
     }
     let base = tmp.join(stem);
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
-    let root = std::fs::canonicalize(&base).unwrap();
+    let root = real(&base);
     let result = run_in(&case, &name, &root, default_clock);
     let _ = std::fs::remove_dir_all(&root);
     result
