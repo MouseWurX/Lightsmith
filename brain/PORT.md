@@ -68,7 +68,9 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | voice: writes | POST /api/talk (talkWithBob, talkCloud, talkCloudVoice, the xAI key), /api/voice/samples/clear | Node's: settings.json and keys.json writes (the other settings writes' port) |
 | 4 | hands | GET /api/hands, /api/hands/schedules | not started |
 | 4 | hands: writes | POST /api/hands/{settings,stop,stop-all,hold,quick,undo,recipes,selftest,pwned,run-recipe,mytools,sandbox,mcp,packs,browser}, POST /api/hands/schedules | not started (cut-over: Hands' running commands, MCP apps, the Windows task) |
-| 4 | lab | GET /api/lab, /api/lab/measures, /learn, /forge, /guard, /brain-scores, /steps, /runs, /pipelines, /protocol, /recipes, /senses, /diffusion, /lessons, /context, /turbo, /teach, /watch, /best, /plus (lab-routes.js and the pages it hands on to) | not started |
+| 4 | lab | GET /api/lab/recipes, /api/lab/measures, /api/lab/brain-scores, /api/lab/runs (lab.rs) | ported, parity on 2 Lab homes (lesson sets of every kind, Challenges scores old and new, measurements, step runs; the Lab off) and 5 older homes; can switch on now (Node reads these files on each call) |
+| 4 | lab-live | GET /api/lab/learn, /api/lab/guard, /api/lab/lessons | ported, parity on the same 7 homes; cut-over: ready, why, wake, busy, brain and ctx are Node's engine in memory (learnBrain); Rust gives Node's answer with no brain loaded |
+| 4 | lab: more reads | GET /api/lab, /api/lab/forge, /steps, /pipelines, /protocol, /senses, /diffusion, /console, /console/choices, /context, /turbo, /teach, /watch, /best, /plus (lab-routes.js and the pages it hands on to) | not started |
 | 4 | lab: jobs | POST /api/lab/* (about 70: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline, protocol, queue, mistakes, recheck, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, mode, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests) |
@@ -221,6 +223,23 @@ Writes that stay Node's, and what each would take:
   ones as inline code; links become "a link" only with something after "://". Chatterbox's label says
   "voices\bob.wav" with a backslash on every system. A sample made here counts as out of date only for Chatterbox,
   when bob.wav is newer.
+
+## The Lab (lab.rs)
+
+- The fixed lists come from Bob's source through `node brain/tools/rest-tables.mjs <bob>/app` (data/rest-tables.json:
+  recipes, the Lab test's parts as usageOptions gives them with no lesson sets, the Challenges packs with their
+  versions and classes, the Learn cards, Guard rails' demo and choices, the lessons). Run it again when Bob changes
+  them, then record again.
+- The brains the Lab can work on (labBrains) are the catalogue's chat, coding, vision, thinking, small and tiny
+  brains found here, the Lab's own from lab/made.json, then the person's own brain files (ownModels), one per file.
+  The GGUF facts the big GET /api/lab shows for each are not read yet.
+- Node behaviour kept: two Challenges score files for the same brain don't add up: the later file by name replaces the
+  earlier one's row on the Brains page, whatever their dates (a speed-only file named after a full one leaves the
+  brain with no scores). A score's version stamp must be a number ("2" counts as an old version). A step run with no
+  start time sorts before every dated one (String(undefined) is compared). A lesson set's count counts lines that
+  aren't blank, so a set written with Windows line ends counts the same. Lesson sets, score files and the done list
+  are read with JSON.parse, so a file that starts with a byte-order mark counts as missing, except the Lessons done
+  list, which drops the mark.
 
 ## Running it (off by default)
 

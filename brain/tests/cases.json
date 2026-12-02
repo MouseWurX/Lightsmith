@@ -52,7 +52,14 @@
       "GET /api/catalog/latest",
       "GET /api/engines/check",
       "GET /api/capabilities",
-      "GET /api/talk"
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "chatty": [
       "GET /api/history",
@@ -112,7 +119,14 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "many": [
       "GET /api/settings",
@@ -129,7 +143,14 @@
       "GET /api/catalog/latest",
       "GET /api/engines/check",
       "GET /api/capabilities",
-      "GET /api/talk"
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "broken": [
       "GET /api/settings",
@@ -146,7 +167,14 @@
       "GET /api/catalog/latest",
       "GET /api/engines/check",
       "GET /api/capabilities",
-      "GET /api/talk"
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "status-coding": [
       "GET /api/status",
@@ -198,7 +226,14 @@
       "GET /api/settings",
       "GET /api/models",
       "GET /api/roles",
-      "GET /api/talk"
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "brains-ollama": [
       "GET /api/presets?session=main",
@@ -271,6 +306,24 @@
     "voice-bare": [
       "GET /api/talk",
       "GET /api/voice/samples"
+    ],
+    "lab": [
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
+    ],
+    "lab-off": [
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ]
   }
 }

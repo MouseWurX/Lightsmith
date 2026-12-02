@@ -18,6 +18,7 @@ pub mod hash;
 pub mod home;
 pub mod host;
 pub mod js;
+pub mod lab;
 pub mod models;
 pub mod outside;
 pub mod place;
@@ -173,6 +174,15 @@ pub const ROUTES: &[Route] = &[
     // Voice (voice.rs): Talk with Bob's switches and the voice samples list. They read files only (can switch on now).
     Route { group: "voice", method: "GET", path: "/api/talk", handle: voice::get_talk },
     Route { group: "voice", method: "GET", path: "/api/voice/samples", handle: voice::get_samples },
+    // The Lab's reads (lab.rs). "lab" reads files only (can switch on now); "lab-live" also says whether Node's engine
+    // has a brain loaded (cut-over: Rust gives Node's answer with none loaded).
+    Route { group: "lab", method: "GET", path: "/api/lab/recipes", handle: lab::get_recipes },
+    Route { group: "lab", method: "GET", path: "/api/lab/measures", handle: lab::get_measures },
+    Route { group: "lab", method: "GET", path: "/api/lab/brain-scores", handle: lab::get_brain_scores },
+    Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/lessons", handle: lab::get_lessons },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

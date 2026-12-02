@@ -1,0 +1,15 @@
+[
+ {
+  "id": "lab-small",
+  "name": "Made Small",
+  "gguf": "<ROOT>/home/models/bob/lab/small.gguf",
+  "sizeGB": 2.5,
+  "fromName": "Big"
+ },
+ {
+  "id": "lab-missing",
+  "name": "Made Missing",
+  "gguf": "<ROOT>/home/models/bob/lab/none.gguf",
+  "sizeGB": 1
+ }
+]
