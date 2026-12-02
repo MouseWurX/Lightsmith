@@ -14,6 +14,17 @@
     "status": 200,
     "body": []
   },
+  "GET /api/pins?session=main": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "pins": []
+    }
+  },
+  "GET /api/search?q=cat": {
+    "status": 200,
+    "body": []
+  },
   "GET /api/settings": {
     "status": 200,
     "body": {
@@ -1454,5 +1465,9 @@
       "cloud": false,
       "rented": ""
     }
+  },
+  "GET /api/topics": {
+    "status": 200,
+    "body": []
   }
 }
