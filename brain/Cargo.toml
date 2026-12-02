@@ -12,3 +12,8 @@ path = "src/lib.rs"
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
+
+# The engine's life test is its own fake llama-server (see the test), so it runs without libtest.
+[[test]]
+name = "engine_life"
+harness = false

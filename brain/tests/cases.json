@@ -9,7 +9,16 @@
       "GET /api/history?session=main&all=1",
       "GET /api/chats",
       "GET /api/settings",
-      "GET /api/status"
+      "GET /api/status",
+      "GET /api/brain"
+    ],
+    "status-coding": [
+      "GET /api/status",
+      "GET /api/brain"
+    ],
+    "status-gaming": [
+      "GET /api/status",
+      "GET /api/brain"
     ]
   }
 }

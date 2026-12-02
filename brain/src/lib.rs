@@ -7,7 +7,9 @@
 // Handlers are plain functions of (Brain, Call) -> Reply, with no sockets, so they test without a server and the front
 // door stays the only place that speaks HTTP.
 
+pub mod engine;
 pub mod home;
+pub mod status;
 
 use serde_json::Value;
 
@@ -60,11 +62,13 @@ impl Reply {
 /// The brain's state shared by every handler. Today: where the home folder is. It grows as groups move over.
 pub struct Brain {
     pub home: Home,
+    /// Bob's own engine (Lamplight): what runs, and how it is started (engine/). Holds nothing until the cut-over.
+    pub engine: engine::Engines,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
-        Brain { home }
+        Brain { home, engine: engine::Engines::default() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): config.json with inn/bob/settings.json applied over it.
@@ -106,7 +110,10 @@ pub struct Route {
 }
 
 /// Every route ported so far. Groups are added by the slices (see PORT.md).
-pub const ROUTES: &[Route] = &[];
+pub const ROUTES: &[Route] = &[
+    Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
+    Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
+];
 
 /// The groups that exist, for checking --rust.
 pub fn groups() -> Vec<&'static str> {
