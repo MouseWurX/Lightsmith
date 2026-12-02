@@ -1579,6 +1579,359 @@
         "inn/n6.md": "Same words.\n",
         "inn/n7.md": "Same words.\n"
       }
+    },
+    "moot-short": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit. It is short and friendly."
+        }
+      ]
+    },
+    "moot-tool-step": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What does my plan say?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "list_folder: inn"
+        }
+      ],
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost.\n"
+      }
+    },
+    "solo-high-improve": {
+      "settings": {
+        "userName": "Sam",
+        "soloEffort": true,
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Improve it: give a reason for each name, not only for Biscuit."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short and warm, and easy to call across a room. Pepper suits a lively cat, Miso a small and cute one, and Juniper a calm one. Captain Whiskers works if the cat has a big personality and you like a name with a bit of fun in it."
+        }
+      ]
+    },
+    "solo-max-rounds": {
+      "settings": {
+        "userName": "Sam",
+        "soloEffort": true,
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "extreme"
+        }
+      ],
+      "replies": [
+        {
+          "content": "1. Pick three short, friendly cat names. Worked if each is one or two syllables.\n2. Say in a line why each one works. Worked if every name has a reason."
+        },
+        {
+          "content": "Improve it: the first job should also say how the names were picked."
+        },
+        {
+          "content": "1. Pick three short, friendly cat names, saying how they were picked. Worked if each is one or two syllables.\n2. Say in a line why each one works. Worked if every name has a reason."
+        },
+        {
+          "content": "Improve it: still no way to check the second job."
+        },
+        {
+          "content": "Picked Biscuit, Miso and Pepper from the short names people call most: all short and friendly. Worked."
+        },
+        {
+          "content": "Biscuit is warm and cosy, Miso is short and cute, Pepper suits a lively cat. Worked."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Improve it: give a reason for each name, not only for Biscuit."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short and warm, and easy to call across a room. Pepper suits a lively cat, Miso a small and cute one, and Juniper a calm one. Captain Whiskers works if the cat has a big personality and you like a name with a bit of fun in it."
+        },
+        {
+          "content": "Looks right. Every name has its reason now."
+        }
+      ]
+    },
+    "moot-fixes": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Needs fixes: the answer gives no reason for Juniper."
+        }
+      ]
+    },
+    "moot-unclear": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "And a name for a dog?",
+          "effort": "extreme"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Rex is a good pick: it is short, easy to call across a park, and it suits a dog of any size. If you want more choices, Biscuit, Pepper and Scout are friendly too, and Captain Barksalot works if the dog has a big personality."
+        },
+        {
+          "content": "Mostly fine, though a reason for Scout would help."
+        }
+      ]
+    },
+    "list-folder": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is in my garden folder?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/garden"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/garden",
+                "only": "*.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your garden folder has a beds folder, Plan-2.md and seeds.txt."
+        }
+      ],
+      "files": {
+        "inn/garden/seeds.txt": "tomato\nbean\n",
+        "inn/garden/Plan-2.md": "# Plan\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\n",
+        "inn/garden/beds/a.txt": "bed a\n",
+        "inn/garden/.env": "KEY=1\n"
+      }
+    },
+    "notice-board": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "- Water the tomatoes\n- [ ] Buy seeds\n# not an item"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "Buy seeds"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "notice_board",
+              "arguments": {
+                "action": "done",
+                "content": "water the tomatoes"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "notice_board",
+              "arguments": {
+                "action": "done",
+                "content": "walk the dog"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done: buying seeds is on your board, and watering the tomatoes is ticked off."
+        }
+      ]
+    },
+    "ask-user": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Help me name my cat.",
+          "effort": "low",
+          "approve": true,
+          "note": "Short ones"
+        },
+        {
+          "text": "And my dog?",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "ask_user",
+              "arguments": {
+                "question": "What kind of  names do you like?",
+                "choices": [
+                  "Short ones",
+                  "Funny ones",
+                  "Short ones",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Short ones it is: Biscuit, Miso or Pepper."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "ask_user",
+              "arguments": {
+                "question": "Big dog or small dog?",
+                "choices": "Big"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "ask_user",
+              "arguments": {
+                "question": "Big dog or small dog?",
+                "choices": [
+                  "Big",
+                  "Small"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "I'll guess a big dog: Rex."
+        }
+      ]
     }
   }
 }

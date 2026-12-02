@@ -1,12 +1,13 @@
 // Bob's core tools, run for real (tools.js buildTools): what each one does, its one-line summary for the chat, and how
-// risky it is (tool-kinds.js). Ported so far: read_file, notice_board (read, add, done) and remember (add). Every
+// risky it is (tool-kinds.js). Ported so far: read_file, list_folder, notice_board (read, add, done) and remember
+// (add); ask_user runs in the live loop (live.rs), as it waits on a card. Every
 // other tool, and the paths of these that are not ported yet, answer `Unsupported` by name instead of doing something
 // Node wouldn't.
 //
 // Everything about the computer comes from `Env` (the settings' folders, the home folder) and the clock is passed
 // in, so tests run the tools inside a temp home and never touch the real computer.
 
-use super::{unsupported, Built, Env};
+use super::{jsre, unsupported, Built, Env};
 use crate::js;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -108,6 +109,7 @@ pub struct Ctx<'a> {
 pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
     match name {
         "read_file" => read_file(c, args),
+        "list_folder" => list_folder(c, args),
         "notice_board" => notice_board(c, args),
         "remember" => remember(c, args),
         other => unsupported(format!("running the {other} tool")),
@@ -232,13 +234,248 @@ fn piece_of(text: &str) -> Built<String> {
     unsupported("a file long enough to come in parts")
 }
 
+/// tools.js LIST_MAX.
+const LIST_MAX: usize = 300;
+
+/// tools.js filePattern: "*.pdf, notes?.txt" as one case-blind pattern on the whole name (at most 8 parts).
+fn file_pattern(only: &str) -> Option<String> {
+    let parts: Vec<String> = jsre::replace(r"[,;\s]+", "g", only, "\u{0}").split('\u{0}').map(|x| js::trim(x).to_string()).filter(|x| !x.is_empty()).take(8).collect();
+    if parts.is_empty() {
+        return None;
+    }
+    let one = |g: &str| {
+        let mut o = String::new();
+        for ch in g.chars() {
+            match ch {
+                '.' | '+' | '^' | '$' | '{' | '}' | '(' | ')' | '|' | '[' | ']' | '\\' => {
+                    o.push('\\');
+                    o.push(ch);
+                }
+                '*' => o.push_str(".*"),
+                '?' => o.push('.'),
+                c => o.push(c),
+            }
+        }
+        o
+    };
+    Some(format!("^(?:{})$", parts.iter().map(|p| one(p)).collect::<Vec<_>>().join("|")))
+}
+
+/// String.prototype.localeCompare (ICU's root order) for the names this port can order with certainty: spaces, then
+/// `_`, `-` and `.`, then digits, then letters with case second (lower first). None for any other character.
+fn locale_key(name: &str) -> Option<(Vec<u32>, Vec<u8>)> {
+    let mut primary = Vec::new();
+    let mut tertiary = Vec::new();
+    for ch in name.chars() {
+        let (p, t) = match ch {
+            ' ' => (1, 0),
+            '_' => (2, 0),
+            '-' => (3, 0),
+            '.' => (4, 0),
+            '0'..='9' => (10 + ch as u32 - '0' as u32, 0),
+            'a'..='z' => (30 + ch as u32 - 'a' as u32, 0),
+            'A'..='Z' => (30 + ch as u32 - 'A' as u32, 1),
+            _ => return None,
+        };
+        primary.push(p);
+        tertiary.push(t);
+    }
+    Some((primary, tertiary))
+}
+
+struct Row {
+    name: String,
+    folder: bool,
+    size: u64,
+    at: i64,
+}
+
+/// tools.js listRows with the default order (by name).
+fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
+    let mut keyed = Vec::new();
+    for r in rows {
+        let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
+        keyed.push((k, r));
+    }
+    keyed.sort_by(|a, b| a.0.cmp(&b.0));
+    let (folders, files): (Vec<_>, Vec<_>) = keyed.into_iter().map(|(_, r)| r).partition(|r| r.folder);
+    let all: Vec<Row> = folders.into_iter().chain(files).collect();
+    let shown: Vec<String> = all
+        .iter()
+        .take(max)
+        .map(|r| {
+            if r.folder {
+                format!("[folder] {}", r.name)
+            } else {
+                let size = if r.size >= 1_000_000 { format!("{:.1} MB", r.size as f64 / 1e6) } else { format!("{} KB", (r.size as f64 / 1024.0).round()) };
+                let day = if r.at != 0 { format!(", {}", ymd(r.at)) } else { String::new() };
+                format!("{} ({size}{day})", r.name)
+            }
+        })
+        .collect();
+    if shown.is_empty() {
+        return Ok("(empty folder)".into());
+    }
+    Ok(if all.len() > max { format!("{}\n(and {} more not shown: ask with only or sort to narrow it)", shown.join("\n"), all.len() - max) } else { shown.join("\n") })
+}
+
+/// tools.js today for a time in milliseconds: YYYY-MM-DD (UTC; another zone is refused by the turn's clock first).
+pub fn ymd(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
+    let env = c.env;
+    if arg(args, "sort").and_then(Value::as_str).is_some_and(|s| s == "newest" || s == "biggest") {
+        return unsupported("list_folder sorted by newest or biggest (ties keep the folder's own order)");
+    }
+    let dir = match args.get("path").and_then(Value::as_str).ok_or_else(|| "A full file path is needed.".to_string()).and_then(|p| resolve_user_path(env, p)) {
+        Ok(d) => d,
+        Err(e) => return Ok(Err(e)),
+    };
+    let roots = readable_roots(env)?;
+    if !roots.iter().any(|r| is_inside(r, &dir)) {
+        let list: Vec<String> = roots.iter().map(|r| r.display().to_string()).collect();
+        return Ok(Err(format!("I'm not allowed to look in {}. Allowed: {}", dir.display(), list.join("; "))));
+    }
+    if is_sensitive(env, &dir)? {
+        return Ok(Err(SECRET_MSG.into()));
+    }
+    let want = arg(args, "only").map(|o| tpl(Some(o))).and_then(|o| file_pattern(&o));
+    let Ok(read) = std::fs::read_dir(&dir) else { return unsupported("list_folder on a folder that isn't there or can't be read (Node's error names the system's code)") };
+    let mut rows = Vec::new();
+    for e in read.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let folder = e.file_type().is_ok_and(|t| t.is_dir());
+        if is_sensitive(env, &dir.join(&name))? {
+            continue;
+        }
+        if let Some(w) = &want {
+            if !folder && !jsre::test(w, "i", &name) {
+                continue;
+            }
+        }
+        let st = std::fs::metadata(dir.join(&name)).ok();
+        let at = st.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
+        rows.push(Row { size: if folder { 0 } else { st.as_ref().map(|m| m.len()).unwrap_or(0) }, name, folder, at });
+    }
+    Ok(Ok(list_rows(rows, LIST_MAX)?))
+}
+
+/// The notice board's item words (tools.js itemOf).
+fn item_of(l: &str) -> String {
+    let t = jsre::replace(r"^\s*[-*+]\s*(?:\[[ x]\]\s*)?", "i", l, "");
+    let t = jsre::replace(r"^\s*\d+[.)]\s+", "", &t, "");
+    js::trim(&jsre::replace(r"\s+", "g", &t, " ")).to_string()
+}
+
 fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let file = PathBuf::from(cfg_str(c.env, "noticeBoard"));
     let action = arg(args, "action").and_then(Value::as_str).unwrap_or("");
-    match action {
-        "add" | "done" | "write" => unsupported(format!("notice_board {action}")),
-        _ => Ok(Ok(if file.exists() { String::from_utf8_lossy(&std::fs::read(&file).unwrap_or_default()).to_string() } else { BOARD_EMPTY.into() })),
+    if matches!(action, "add" | "done") && super::is_true(&c.env.cfg, "/lock/encrypt") && super::is_true(&c.env.cfg, "/lock/enabled") {
+        return unsupported("a locked notice board (Lock my chats and memory)");
     }
+    let content = arg(args, "content").map(|v| if v.is_null() { String::new() } else { tpl(Some(v)) }).unwrap_or_default();
+    let read = |f: &Path| String::from_utf8_lossy(&std::fs::read(f).unwrap_or_default()).to_string();
+    match action {
+        "add" => {
+            // Several to-dos at once come as several lines, each its own item.
+            let mut items: Vec<String> = Vec::new();
+            for l in content.replace("\r\n", "\n").split('\n') {
+                if jsre::test(r"^\s*#", "", l) {
+                    continue;
+                }
+                let it = item_of(l);
+                if !it.is_empty() && !items.contains(&it) {
+                    items.push(it);
+                }
+            }
+            if items.is_empty() {
+                return Ok(Err("No item given: put the to-do in content.".into()));
+            }
+            let old = if file.exists() { read(&file) } else { format!("# Notice board, {}\n\n## Side quests\n", c.today) };
+            let mut lines: Vec<String> = old.replace("\r\n", "\n").split('\n').map(str::to_string).collect();
+            let (mut added, mut had) = (Vec::new(), Vec::new());
+            for item in items {
+                if lines.iter().any(|l| jsre::test(r"^\s*[-*]\s*\[[ x]\]", "i", l) && item_of(l).to_lowercase() == item.to_lowercase()) {
+                    had.push(item);
+                    continue;
+                }
+                // Under Side quests when there is one, else at the end.
+                let at = lines.iter().position(|l| jsre::test(r"^#+\s*side quests", "i", l));
+                let mut end = at.map(|a| a + 1).unwrap_or(lines.len());
+                if at.is_some() {
+                    while end < lines.len() && !jsre::test(r"^#+\s", "", &lines[end]) {
+                        end += 1;
+                    }
+                }
+                while end > 0 && js::trim(&lines[end - 1]).is_empty() {
+                    end -= 1;
+                }
+                lines.insert(end, format!("- [ ] {item}"));
+                added.push(item);
+            }
+            if added.is_empty() {
+                return Ok(Ok(format!("Already on the notice board: {}. Nothing added.", had.join("; "))));
+            }
+            save(&file, &jsre::replace(r"\n*$", "", &lines.join("\n"), "\n"))?;
+            let open = lines.iter().filter(|l| jsre::test(r"^\s*-\s*\[ \]", "", l)).count();
+            let also = if had.is_empty() { String::new() } else { format!(" Already there: {}.", had.join("; ")) };
+            Ok(Ok(format!("Added to the notice board: {}.{also} It has {open} open items now.", added.join("; "))))
+        }
+        "done" => {
+            let item = jsre::replace(r"^[-*]\s*(?:\[[ x]\]\s*)?", "i", &jsre::replace(r"\s+", "g", &content, " "), "");
+            let item = js::trim(&item).to_lowercase();
+            if item.is_empty() {
+                return Ok(Err("Which item? Put its words in content.".into()));
+            }
+            if !file.exists() {
+                return Ok(Ok("The notice board is empty. Nothing ticked off.".into()));
+            }
+            let mut lines: Vec<String> = read(&file).replace("\r\n", "\n").split('\n').map(str::to_string).collect();
+            let open: Vec<usize> = (0..lines.len()).filter(|i| jsre::test(r"^\s*-\s*\[ \]", "", &lines[*i])).collect();
+            let words = |l: &str| js::trim(&jsre::replace(r"^\s*-\s*\[ \]\s*", "", l, "")).to_string();
+            let exact = open.iter().copied().find(|i| words(&lines[*i]).to_lowercase() == item);
+            let hit = exact.or_else(|| {
+                let near: Vec<usize> = open.iter().copied().filter(|i| words(&lines[*i]).to_lowercase().contains(&item)).collect();
+                if near.len() == 1 { Some(near[0]) } else { None }
+            });
+            let Some(i) = hit else {
+                let list: Vec<String> = open.iter().map(|i| words(&lines[*i])).take(15).collect();
+                let list = if list.is_empty() { "none".to_string() } else { list.join("; ") };
+                return Ok(Ok(format!("No open item matches \"{content}\". Open items: {list}. Nothing ticked off.")));
+            };
+            let was = words(&lines[i]);
+            lines[i] = lines[i].replacen("[ ]", "[x]", 1);
+            save(&file, &jsre::replace(r"\n*$", "", &lines.join("\n"), "\n"))?;
+            Ok(Ok(format!("Ticked off on the notice board: {was}. {} open items left.", open.len() - 1)))
+        }
+        "write" => unsupported("notice_board write (shapeBoard and the open items it keeps)"),
+        _ => Ok(Ok(if file.exists() { read(&file) } else { BOARD_EMPTY.into() })),
+    }
+}
+
+/// saving.js saveFile: whole or not at all (a temp file, then a rename).
+fn save(file: &Path, text: &str) -> Built<()> {
+    if let Some(d) = file.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
+    if std::fs::write(&tmp, text).is_err() || std::fs::rename(&tmp, file).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return unsupported("a file that can't be written (Node's error names the system's code)");
+    }
+    Ok(())
 }
 
 fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {

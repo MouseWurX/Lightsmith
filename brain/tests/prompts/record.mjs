@@ -11,7 +11,8 @@
 // Each turn also keeps what the chat window saw and what was saved (the agent loop's parity, tests/live.rs):
 //   events  every event on /api/events that carries this turn's id, in order (ids and times as Node made them);
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over.
-// A turn may answer the OK cards it raises (approve: true or false, POST /api/approve) and press Stop when an event of
+// A turn may answer the OK cards it raises (approve: true or false, with note: the words typed, as ask_user's pick;
+// POST /api/approve) and press Stop when an event of
 // a given type first arrives (stopOn, POST /api/stop; stopDelayMs later, when given).
 //
 // Needs Node 20 or newer. Never reads the real computer's settings: the home, config and models are made here.
@@ -69,6 +70,9 @@ async function recordCase(name, c) {
       const f = path.join(home, ...rel.split('/'));
       fs.mkdirSync(path.dirname(f), { recursive: true });
       fs.writeFileSync(f, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
+      // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
+      const at = new Date(Date.parse(c.clock || cases.clock));
+      fs.utimesSync(f, at, at);
     }
     const log = path.join(tmp, 'requests.jsonl');
     const clock = path.join(tmp, 'clock');
@@ -126,7 +130,7 @@ async function recordCase(name, c) {
         for (;;) {
           mine = events.slice(from).filter((e) => e.turnId === id);
           if (t.stopOn && !stopped && mine.some((e) => e.type === t.stopOn)) { stopped = true; if (t.stopDelayMs) await sleep(t.stopDelayMs); await post('/api/stop', {}); }
-          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && typeof t.approve === 'boolean' && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve }); }
+          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && typeof t.approve === 'boolean' && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}) }); }
           if (mine.some((e) => e.type === 'done')) break;
           if (Date.now() > deadline) throw new Error(`${name}: no "done" for "${t.text}"`);
           await sleep(50);

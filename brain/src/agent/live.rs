@@ -39,6 +39,10 @@ pub trait Link: Send + Sync {
     /// Has `model` loaded with `ctx` (the chat memory the request was built for). When a load is needed, `loading` is
     /// told first, with the seconds it usually takes and the brain it replaces (if any), so the chat can say so.
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String>;
+    /// Whether `model` is loaded with `ctx` already (no load needed). A link that can't tell says yes.
+    fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
+        true
+    }
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -56,6 +60,9 @@ pub struct EngineLink {
 }
 
 impl Link for EngineLink {
+    fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
+        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false })
+    }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu: false };
         if self.engines.main.is_loaded(model, &o) {
@@ -157,7 +164,8 @@ struct Job {
 struct State {
     queue: Vec<Job>,
     running: Option<(String, Arc<AtomicBool>)>,
-    approvals: HashMap<String, Sender<bool>>,
+    /// Each waiting card: its answer (allowed, and the words typed on it: ask_user's pick).
+    approvals: HashMap<String, Sender<(bool, String)>>,
     worker: bool,
 }
 
@@ -224,8 +232,9 @@ impl Desk {
         if body.get("rows").is_some_and(|v| !v.is_null()) || body.get("items").is_some_and(|v| !v.is_null()) {
             return Reply::err(501, "not ported yet: cards with rows or several steps");
         }
+        let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
-        let ok = tx.is_some_and(|t| t.send(js::truthy(allow)).is_ok());
+        let ok = tx.is_some_and(|t| t.send((js::truthy(allow), note)).is_ok());
         Reply { status: if ok { 200 } else { 404 }, body: json!({ "ok": true }) }
     }
 
@@ -306,10 +315,13 @@ impl Desk {
         for (text, kind) in live.corrections.iter().take(6) {
             live.trace.push(correction_step(text, kind, &label));
         }
-        let (shown, correction) = pick_answer(&mut msgs[base..]);
+        let (shown, correction, checked) = pick_answer(&mut msgs[base..]);
         let mut fin = json!({ "type": "final", "text": shown });
         if let Some(c) = correction {
             fin["correction"] = c;
+        }
+        if let Some(c) = checked.filter(|c| !c.is_empty()) {
+            fin["checked"] = json!(c);
         }
         emit(fin);
         if let Err(e) = &res {
@@ -432,11 +444,12 @@ fn mark_replaced(added: &mut [Value]) {
     }
 }
 
-/// clean-answer.js pickAnswer (no moot): the last plain answer is shown, with its correction; anything else he wrote is
-/// a step.
-fn pick_answer(added: &mut [Value]) -> (String, Option<Value>) {
+/// clean-answer.js pickAnswer: the last plain answer is shown, with its correction, and the moot's minutes as `checked`;
+/// anything else he wrote is a step. (A reviewer's corrected answer is refused before this.)
+fn pick_answer(added: &mut [Value]) -> (String, Option<Value>, Option<String>) {
     let said = |m: &Value| m["role"] == "assistant" && !js::trim(m.get("content").and_then(Value::as_str).unwrap_or("")).is_empty();
     let fin = added.iter().rposition(|m| m["role"] == "assistant" && !has_calls(m) && m.get("moot").is_none() && said(m)).or_else(|| added.iter().rposition(|m| said(m) && m.get("moot").is_none())).or_else(|| added.iter().rposition(said));
+    let checked = added.iter().rev().find(|m| m.get("moot").and_then(Value::as_str) == Some("minutes") && said(m)).map(|m| m["content"].as_str().unwrap_or("").to_string());
     for (i, m) in added.iter_mut().enumerate() {
         if Some(i) == fin || m["role"] != "assistant" {
             continue;
@@ -450,9 +463,9 @@ fn pick_answer(added: &mut [Value]) -> (String, Option<Value>) {
             if let Some(o) = added[i].as_object_mut() {
                 o.remove("step");
             }
-            (added[i].get("content").and_then(Value::as_str).unwrap_or("").to_string(), added[i].get("correction").filter(|c| js::truthy(Some(c))).cloned())
+            (added[i].get("content").and_then(Value::as_str).unwrap_or("").to_string(), added[i].get("correction").filter(|c| js::truthy(Some(c))).cloned(), checked)
         }
-        None => (String::new(), None),
+        None => (String::new(), None, checked),
     }
 }
 
@@ -491,7 +504,7 @@ struct Live<'a> {
     emit: &'a dyn Fn(Value),
     link: &'a dyn Link,
     stop: &'a AtomicBool,
-    register: &'a dyn Fn(&str) -> Receiver<bool>,
+    register: &'a dyn Fn(&str) -> Receiver<(bool, String)>,
     forget: &'a dyn Fn(&str),
     now: &'a (dyn Fn() -> i64 + Send + Sync),
     /// "How I got here": one line per tool step.
@@ -521,7 +534,7 @@ impl Live<'_> {
         let from = Instant::now();
         let allowed = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok(v) => break v,
+                Ok((v, _)) => break v,
                 Err(RecvTimeoutError::Disconnected) => break false,
                 Err(RecvTimeoutError::Timeout) => {
                     if self.stop.load(Ordering::SeqCst) {
@@ -537,6 +550,47 @@ impl Live<'_> {
         (self.forget)(&id);
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed }));
         Ok(allowed)
+    }
+
+    /// brain-asking.js askUser (item 25): one question with choices on a card. The pick (or what was typed under
+    /// "Something else") goes back; no answer in 10 minutes, or Stop, and Bob carries on with his best guess.
+    fn ask_user(&self, args: &Value, who: &str) -> Result<String, String> {
+        let squash = |t: &str, n: usize| js::slice(js::trim(&js::squash_space(t)), n);
+        let q = squash(&args.get("question").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_default(), 300);
+        let given: Vec<Value> = match args.get("choices") {
+            Some(Value::Array(a)) => a.clone(),
+            Some(v) if js::truthy(Some(v)) => vec![v.clone()],
+            _ => Vec::new(),
+        };
+        let mut list: Vec<String> = Vec::new();
+        for c in &given {
+            let c = squash(&if c.is_null() { String::new() } else { text_of(c) }, 120);
+            if !c.is_empty() && !list.contains(&c) {
+                list.push(c);
+            }
+        }
+        list.truncate(6);
+        if q.is_empty() || list.len() < 2 {
+            return Err("ask_user needs a question and at least 2 choices.".into());
+        }
+        let id = new_uuid();
+        let rx = (self.register)(&id);
+        self.emit(json!({ "type": "approval", "id": id, "text": q, "ask": { "question": q, "choices": list } }));
+        let from = Instant::now();
+        let said = loop {
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Ok((v, note)) => break if v { js::slice(js::trim(&note), 500) } else { String::new() },
+                Err(RecvTimeoutError::Disconnected) => break String::new(),
+                Err(RecvTimeoutError::Timeout) => {
+                    if self.stop.load(Ordering::SeqCst) || from.elapsed() > APPROVAL_TIMEOUT {
+                        break String::new();
+                    }
+                }
+            }
+        };
+        (self.forget)(&id);
+        self.emit(json!({ "type": "approval-result", "id": id, "allowed": !said.is_empty() }));
+        Ok(if said.is_empty() { format!("{who} didn't answer. Carry on with your best guess and say which you picked.") } else { format!("{who} picked: {said}") })
     }
 }
 
@@ -585,15 +639,19 @@ impl Driver for Live<'_> {
     }
 
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
-        if review {
-            return unsupported("the reviewer copy in a live turn (the moot's and his own review's events)");
-        }
         if self.stopped() {
             return unsupported("Stopped.");
         }
         let model = body["model"].as_str().unwrap_or("").to_string();
-        self.model = model.clone();
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
+        if review {
+            // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line.
+            if !self.link.loaded(&model, ctx) {
+                return unsupported("a reviewer copy whose brain has to load first (the moot's load line)");
+            }
+        } else {
+            self.model = model.clone();
+        }
         let mut said = |secs: u64, from: Option<String>| {
             (self.emit)(json!({ "type": "announce", "text": load_line(&model, from.as_deref(), secs), "seconds": secs }));
         };
@@ -699,8 +757,8 @@ impl Driver for Live<'_> {
             }
         }
         let started = Instant::now();
-        let today = ymd((self.now)());
-        let ran = run_tools::run(&run_tools::Ctx { env: &env, today }, &name, &args)?;
+        let today = run_tools::ymd((self.now)());
+        let ran = if name == "ask_user" { self.ask_user(&args, &who) } else { run_tools::run(&run_tools::Ctx { env: &env, today }, &name, &args)? };
         let mut text = match ran {
             Ok(t) => t,
             Err(m) => format!("Error: {m}"),
@@ -725,21 +783,6 @@ impl Driver for Live<'_> {
     }
 }
 
-/// tools.js today: YYYY-MM-DD (UTC; another zone is refused by the turn's clock first).
-fn ymd(ms: i64) -> String {
-    let days = ms.div_euclid(86_400_000);
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -759,8 +802,8 @@ mod tests {
     fn lines_and_labels() {
         assert_eq!(brain_label("qwen3.6:27b"), "Brain (qwen3.6:27b)");
         assert_eq!(load_line("qwen3.6:27b", None, 5), "Loading the brain (qwen3.6:27b). Back in about 5 seconds.");
-        assert_eq!(ymd(0), "1970-01-01");
-        assert_eq!(ymd(1_773_480_360_000), "2026-03-14");
+        assert_eq!(run_tools::ymd(0), "1970-01-01");
+        assert_eq!(run_tools::ymd(1_773_480_360_000), "2026-03-14");
     }
 
     #[test]
