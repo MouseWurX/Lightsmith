@@ -74,6 +74,10 @@ pub struct Machine {
     pub gpu: Option<Value>,
     /// fs.statfsSync: the bytes free on the disk that holds a folder, or None.
     pub disk_free: fn(&Path) -> Option<u64>,
+    /// Programs installed outside Bob's home in fixed places (LibreOffice under /usr/lib, /opt, /Applications, Program
+    /// Files): does this file exist there, and its text. Tests pass a recorded computer's answers.
+    pub outside_exists: fn(&Path) -> bool,
+    pub outside_read: fn(&Path) -> Option<String>,
 }
 
 impl Machine {
@@ -103,6 +107,8 @@ impl Machine {
             cpu_model,
             gpu,
             disk_free: crate::host::disk_free,
+            outside_exists: |p| p.exists(),
+            outside_read: |p| std::fs::read_to_string(p).ok(),
             time_zone: local_zone(&env),
             app_dir: std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default(),
             platform,
@@ -127,6 +133,8 @@ impl Machine {
             cpu_model: "Test CPU".into(),
             gpu: None,
             disk_free: |_| None,
+            outside_exists: |_| false,
+            outside_read: |_| None,
         }
     }
 

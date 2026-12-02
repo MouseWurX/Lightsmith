@@ -240,11 +240,42 @@ fn first_difference(a: &Value, b: &Value, at: &str) -> Option<String> {
     }
 }
 
+/// Every file outside Bob's home the Rust side looked for and found while recording, with its text (null when it
+/// isn't text), so a recorded run sees the same installed programs on any computer.
+static OUTSIDE_SEEN: std::sync::Mutex<BTreeMap<String, Option<String>>> = std::sync::Mutex::new(BTreeMap::new());
+
+fn logged_exists(p: &Path) -> bool {
+    let found = p.exists();
+    if found {
+        OUTSIDE_SEEN.lock().unwrap().insert(p.to_string_lossy().into_owned(), std::fs::read_to_string(p).ok());
+    }
+    found
+}
+
+fn logged_read(p: &Path) -> Option<String> {
+    let t = std::fs::read_to_string(p).ok();
+    if t.is_some() {
+        OUTSIDE_SEEN.lock().unwrap().insert(p.to_string_lossy().into_owned(), t.clone());
+    }
+    t
+}
+
+static RECORDED_OUTSIDE: std::sync::OnceLock<BTreeMap<String, Option<String>>> = std::sync::OnceLock::new();
+
+fn recorded_exists(p: &Path) -> bool {
+    RECORDED_OUTSIDE.get().is_some_and(|m| m.contains_key(p.to_string_lossy().as_ref()))
+}
+
+fn recorded_read(p: &Path) -> Option<String> {
+    RECORDED_OUTSIDE.get().and_then(|m| m.get(p.to_string_lossy().as_ref()).cloned().flatten())
+}
+
 /// What the answers depend on about the computer they were recorded on.
 fn record_machine(golden_dir: &Path) {
     let m = Machine::this_computer();
     let free = (m.disk_free)(&std::env::temp_dir());
     let v = json!({
+        "outside": *OUTSIDE_SEEN.lock().unwrap(),
         "platform": m.platform, "arch": m.arch, "homeDir": m.home_dir, "userName": m.user_name, "totalMem": m.total_mem,
         "cpuModel": m.cpu_model, "gpu": m.gpu, "appDir": m.app_dir, "diskFree": free,
         "env": m.env.iter().filter(|(k, _)| ["USER", "USERNAME", "HOME", "USERPROFILE", "APPDATA", "XDG_CONFIG_HOME", "OLLAMA_MODELS"].contains(&k.as_str())).collect::<BTreeMap<_, _>>(),
@@ -273,6 +304,10 @@ fn recorded_machine(golden_dir: &Path) -> Machine {
     m.gpu = Some(v["gpu"].clone()).filter(|g| !g.is_null());
     m.app_dir = PathBuf::from(s("appDir"));
     m.disk_free = recorded_free;
+    let outside: BTreeMap<String, Option<String>> = v["outside"].as_object().map(|o| o.iter().map(|(k, x)| (k.clone(), x.as_str().map(String::from))).collect()).unwrap_or_default();
+    let _ = RECORDED_OUTSIDE.set(outside);
+    m.outside_exists = recorded_exists;
+    m.outside_read = recorded_read;
     m.env = v["env"].as_object().map(|o| o.iter().map(|(k, x)| (k.clone(), x.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
     m
 }
@@ -289,7 +324,6 @@ fn rust_answers_as_node_does() {
     eprintln!("parity: {against}");
     if record {
         bob::record(&golden_dir, app.as_deref().unwrap());
-        record_machine(&golden_dir);
     }
     let mut failures = Vec::new();
     let mut compared = 0;
@@ -346,6 +380,10 @@ fn rust_answers_as_node_does() {
         // so the test never depends on the one it runs on (memory, disk, user name, system). Either way with the
         // environment keys Node is started with (start_node).
         let mut machine = if app.is_some() { Machine::this_computer() } else { recorded_machine(&golden_dir) };
+        if app.is_some() {
+            machine.outside_exists = logged_exists;
+            machine.outside_read = logged_read;
+        }
         machine.env.remove("Path");
         for (k, v) in [("BOB_TEST", "1"), ("TZ", "UTC"), ("BOB_OLLAMA_URL", "http://127.0.0.1:9"), ("PATH", NO_PATH)] {
             machine.env.insert(k.into(), v.into());
@@ -368,5 +406,9 @@ fn rust_answers_as_node_does() {
         }
     }
     eprintln!("parity: {compared} answers compared");
+    // After the Rust side ran, so the files it found outside Bob's home are known.
+    if record {
+        record_machine(&golden_dir);
+    }
     assert!(failures.is_empty(), "Rust differs from Node ({against}):\n  {}", failures.join("\n  "));
 }

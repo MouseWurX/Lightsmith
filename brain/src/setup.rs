@@ -156,10 +156,10 @@ fn find_ffmpeg(cfg: &Value, m: &Machine) -> Option<Found> {
 }
 
 /// office.js versionIn: "25.8.2.2" from version.ini or versionrc.
-fn office_version(dir: &Path) -> String {
+fn office_version(dir: &Path, read: &dyn Fn(&Path) -> Option<String>) -> String {
     let re = regex::Regex::new(r"(?mi)^(?:MsiProductVersion|ProductVersion|OOOBaseVersion)=(\d+(?:\.\d+)+)").expect("a fixed pattern");
     for f in ["version.ini", "versionrc"] {
-        if let Ok(t) = std::fs::read_to_string(dir.join(f)) {
+        if let Some(t) = read(&dir.join(f)) {
             if let Some(c) = re.captures(&t) {
                 return c[1].trim().to_string();
             }
@@ -226,14 +226,17 @@ fn find_office(cfg: &Value, m: &Machine) -> Option<Found> {
         list.push((PathBuf::from("/Applications/OpenOffice.app/Contents/MacOS"), "pc"));
     }
     for (dir, w) in list {
-        let Some(soffice) = ["soffice.exe", "soffice", "soffice.bin"].iter().map(|n| dir.join(n)).find(|p| js::exists(p)) else { continue };
+        // The computer's own places ("pc") are asked through the Machine; Bob's own folders are read directly.
+        let exists = |p: &Path| if w == "pc" { (m.outside_exists)(p) } else { js::exists(p) };
+        let read = |p: &Path| if w == "pc" { (m.outside_read)(p) } else { std::fs::read_to_string(p).ok() };
+        let Some(soffice) = ["soffice.exe", "soffice", "soffice.bin"].iter().map(|n| dir.join(n)).find(|p| exists(p)) else { continue };
         // A Python beside it, or (Mac, Linux) the system's python3: there always is one off Windows.
-        let py = ["python.exe", "python", "python3"].iter().any(|n| js::exists(&dir.join(n))) || (dir.ends_with("Contents/MacOS") && js::exists(&dir.join("..").join("Resources").join("python"))) || !win;
+        let py = ["python.exe", "python", "python3"].iter().any(|n| exists(&dir.join(n))) || (dir.ends_with("Contents/MacOS") && exists(&dir.join("..").join("Resources").join("python"))) || !win;
         if !py {
             continue;
         }
         let open = js::ps(&dir).to_lowercase().contains("openoffice");
-        return Some(Found { exe: js::ps(&soffice), where_: w, name: if open { "Apache OpenOffice".into() } else { "LibreOffice".into() }, version: office_version(&dir) });
+        return Some(Found { exe: js::ps(&soffice), where_: w, name: if open { "Apache OpenOffice".into() } else { "LibreOffice".into() }, version: office_version(&dir, &read) });
     }
     None
 }
