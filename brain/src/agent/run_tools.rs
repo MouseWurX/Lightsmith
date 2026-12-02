@@ -99,6 +99,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "search_files" => super::file_tools::search_summary(args),
         "show_made" => super::file_tools::show_made_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
+        "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         other => return unsupported(format!("the {other} tool's summary")),
     })
@@ -122,6 +123,8 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
+        "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
         other => unsupported(format!("running the {other} tool")),
     }
 }

@@ -22,6 +22,7 @@ pub mod live;
 pub mod prompt;
 pub mod request;
 pub mod run_tools;
+pub mod self_help;
 pub mod stop_words;
 pub mod stream;
 pub mod together;

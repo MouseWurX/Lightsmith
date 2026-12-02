@@ -177,7 +177,7 @@ pub fn ms_text(ms: f64) -> String {
     let sec = (ms / 1000.0).round();
     format!("{} second{}", crate::engine::js::js_num(sec), if sec == 1.0 { "" } else { "s" })
 }
-fn brain_mode(cfg: &Value) -> &'static str {
+pub(crate) fn brain_mode(cfg: &Value) -> &'static str {
     if cfg["brainMode"] == "always" || js_str(&cfg["ollamaKeepAlive"]) == "-1" {
         "always"
     } else {

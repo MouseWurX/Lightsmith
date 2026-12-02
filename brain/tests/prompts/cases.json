@@ -3463,6 +3463,36 @@
           "content": "Your shopping list says oat milk now. I didn't save a.txt."
         }
       ]
+    },
+    "bob-help": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Where do I turn on web search in your settings?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "bob_help",
+              "arguments": {
+                "topic": "web search switch"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings."
+        }
+      ]
     }
   }
 }

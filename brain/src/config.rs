@@ -1858,7 +1858,7 @@ pub fn clean_chat_heads(v: Option<&Value>) -> Value {
 }
 
 /// harness.js cleanHarness.
-fn clean_harness(key: &str, v: Option<&Value>) -> Value {
+pub(crate) fn clean_harness(key: &str, v: Option<&Value>) -> Value {
     match key {
         "chatPlaces" => Value::Bool(not_false(v)),
         "crashCatcher" | "safeStart" | "settingsUndo" | "weeklyReport" | "contextNoReload" | "quickFollowUps" | "tryFromHere" | "pinMessages" | "guestChat" | "amnesiaOffer" => Value::Bool(is_true(v)),
@@ -2054,7 +2054,7 @@ fn clean_folder(f: &Value) -> String {
 }
 
 /// checkin-settings.js cleanCheckins.
-fn clean_checkins(v: &Value) -> Value {
+pub(crate) fn clean_checkins(v: &Value) -> Value {
     let at_raw = js::string_or_empty(get(v, "at"));
     let at_t = trim(&at_raw);
     let at = at_t
