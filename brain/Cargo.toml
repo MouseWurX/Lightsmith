@@ -10,6 +10,11 @@ path = "src/lib.rs"
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
+# Why regex: Bob decides which tool groups a message adds, what counts as a step-by-step plan and what counts as an
+# answer with no result in it with long JavaScript regular expressions (toolbox.js, solo-effort.js). Ported as written
+# (generated from his source by tests/prompts/gen-words.mjs) they pick exactly what his do; hand-written matchers would
+# drift. Only std and Unicode: no SIMD or speed extras are needed for a few short texts.
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 
 [dev-dependencies]
 

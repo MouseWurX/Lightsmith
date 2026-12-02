@@ -7,6 +7,7 @@
 // Handlers are plain functions of (Brain, Call) -> Reply, with no sockets, so they test without a server and the front
 // door stays the only place that speaks HTTP.
 
+pub mod agent;
 pub mod chats;
 pub mod core_config;
 pub mod history;

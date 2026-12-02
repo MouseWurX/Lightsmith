@@ -52,7 +52,14 @@ fn fake_server() {
     let start = Instant::now();
     std::thread::sleep(Duration::from_millis(ms("FAKE_SILENT_MS", 0)));
     let load = Duration::from_millis(ms("FAKE_LOAD_MS", 300));
-    let listener = std::net::TcpListener::bind(("127.0.0.1", port)).expect("port");
+    // A restart can come before the crashed one's port is free again, so try for up to 3 s, as a real server's
+    // socket would be ready by then.
+    let listener = (0..60)
+        .find_map(|_| std::net::TcpListener::bind(("127.0.0.1", port)).ok().or_else(|| {
+            std::thread::sleep(Duration::from_millis(50));
+            None
+        }))
+        .expect("port");
     std::thread::spawn(move || {
         for p in (0..=100).step_by(10) {
             eprintln!("load_progress: text_model {p}");
@@ -123,6 +130,11 @@ fn home(tag: &str, load_timeout: u64) -> Home {
     let _ = std::fs::remove_dir_all(&root);
     let exe = root.join("home/brain-engine").join(format!("llama-server{}", std::env::consts::EXE_SUFFIX));
     std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    // A link, not a copy: a copy is open for writing for a moment, and a test on another thread starting its engine
+    // then inherits that open file, so the kernel refuses to run it ("Text file busy").
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(fake(), &exe).unwrap();
+    #[cfg(not(unix))]
     std::fs::copy(fake(), &exe).unwrap();
     let gguf = root.join("models/Tiny-Q4_K_M.gguf");
     write_fixture(&gguf, &[("general.architecture".into(), json!("qwen3")), ("tokenizer.chat_template".into(), json!("x"))], &[], 1 << 20).unwrap();
