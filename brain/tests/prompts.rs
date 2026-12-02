@@ -124,9 +124,17 @@ struct Replay<'a, 's> {
     day: String,
     stop_at_card: bool,
     stopped: bool,
+    /// The chat's tool groups kept from its last messages, through the case's turns.
+    sticky: &'a mut flow::Sticky,
 }
 
 impl Driver for Replay<'_, '_> {
+    fn sticky(&self) -> Vec<String> {
+        self.sticky.groups()
+    }
+    fn keep_groups(&mut self, used: &[String]) {
+        self.sticky.keep(used);
+    }
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
         self.script.reply(body, review)
     }
@@ -204,12 +212,13 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
     let mut script = Script { replies: &replies, next: 0, results: Vec::new() };
     let mut matched = 0;
     let mut deliberate_count = 0;
+    let mut sticky = flow::Sticky::default();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
             let history = chats[i].as_array().cloned().unwrap_or_default();
             script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
-            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false };
+            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky };
             let (mut msgs, mut sent) = (history, Vec::new());
             match flow::turn(&env, &mut msgs, &mut sent, turn["text"].as_str().unwrap_or(""), turn["effort"].as_str().unwrap_or("low"), &mut replay, &mut clock) {
                 Ok(()) => {}

@@ -15,87 +15,87 @@
         {
           "type": "start",
           "text": "What is in /etc/hostname?",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "c6f32672",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "id": "c9afa5c7",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read /etc/hostname",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'm ",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "not ",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "allowed ",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "read ",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "that ",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "file.",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "30e27bdb",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "id": "547a7b30",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I'm not allowed to read that file.",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
@@ -105,30 +105,30 @@
               "tool": "read_file",
               "what": "read /etc/hostname",
               "ok": false,
-              "ms": 2,
+              "ms": 3,
               "chars": 103,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "30e27bdb",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "id": "547a7b30",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+          "turnId": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
           "sessionId": "main"
         }
       ],
@@ -137,13 +137,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "id": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in /etc/hostname?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360534,
+              "at": 1773480360515,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -159,14 +159,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "id": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in /etc/hostname?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360534,
-              "startedAt": 1773480360538,
+              "at": 1773480360515,
+              "startedAt": 1773480360518,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -182,14 +182,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "id": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in /etc/hostname?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360534,
-              "startedAt": 1773480360538,
+              "at": 1773480360515,
+              "startedAt": 1773480360518,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -243,15 +243,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "id": "6c2eaea1-e89d-4c4c-9a69-e013b99c5761",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in /etc/hostname?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360534,
-              "startedAt": 1773480360538,
-              "doneAt": 1773480361266,
+              "at": 1773480360515,
+              "startedAt": 1773480360518,
+              "doneAt": 1773480361229,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -280,8 +280,8 @@
         {
           "role": "user",
           "content": "What is in /etc/hostname?",
-          "at": 1773480360542,
-          "id": "c6f32672"
+          "at": 1773480360523,
+          "id": "c9afa5c7"
         },
         {
           "role": "assistant",
@@ -297,8 +297,8 @@
               }
             }
           ],
-          "id": "10504a03",
-          "at": 1773480361263
+          "id": "405e99fc",
+          "at": 1773480361227
         },
         {
           "role": "tool",
@@ -310,14 +310,14 @@
         {
           "role": "assistant",
           "content": "I'm not allowed to read that file.",
-          "id": "30e27bdb",
-          "at": 1773480361225,
+          "id": "547a7b30",
+          "at": 1773480361190,
           "steps": [
             {
               "tool": "read_file",
               "what": "read /etc/hostname",
               "ok": false,
-              "ms": 2,
+              "ms": 3,
               "chars": 103,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -327,7 +327,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

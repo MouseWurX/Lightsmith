@@ -13,7 +13,7 @@
 use super::flow::{self, Clock, Driver, Ran};
 use super::guards;
 use super::run_tools::{self, KEEPS_FOR_LATER, OUTSIDE_CARD_NOTE};
-use super::{file_tools, handoff, jsre, stop_words, together, tools};
+use super::{file_tools, handoff, jsre, stop_words, together, tools, turn_changes};
 use super::stream::{self, Fail, Wait};
 use super::{unsupported, Built, Env};
 use crate::{js, Reply};
@@ -556,6 +556,8 @@ struct Inner {
     status: Mutex<Value>,
     /// Switches offered on a Set it up card, and when (Node's brain.offers; kept while Bob runs).
     offers: Mutex<Vec<(String, i64)>>,
+    /// Each chat's tool groups kept from its last messages (brain.stickyGroups; the newest 50 chats).
+    sticky: Mutex<Vec<(String, flow::Sticky)>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -567,7 +569,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()) }) };
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
         let (waiting, delayed): (bool, Vec<(String, i64)>) = {
@@ -625,6 +627,8 @@ impl Desk {
         };
         let zone = cfg.get("timeZone").and_then(Value::as_str).filter(|z| !z.is_empty()).map(str::to_string).unwrap_or_else(|| machine.time_zone.clone());
         let sessions = home.data_dir.join("sessions");
+        // Undo records older than a week go (server.js pruneTurns at start).
+        turn_changes::prune(&home.data_dir, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
         Desk::new(Setup {
             env: Box::new(move || {
                 let cfg = crate::config::load(&home, &machine);
@@ -1072,12 +1076,20 @@ impl Desk {
             let _ = std::fs::create_dir_all(dir);
             let file = dir.join("queue.json");
             let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
+            turn_changes::before_change(&file);
             if std::fs::write(&tmp, super::file_tools::json_spaced(&Value::Array(all), 1)).is_ok() {
                 let _ = std::fs::rename(&tmp, &file);
             }
+            turn_changes::after_change(&file);
         }
         let jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
         self.inner.bus.send(json!({ "type": "queue", "jobs": jobs }));
+    }
+
+    /// brain-queue.js saveQueue from a step of the running job.
+    fn save_queue_now(&self) {
+        let mut st = self.inner.st.lock().unwrap();
+        self.save_queue(&mut st);
     }
 
     /// A copy took part of the running job (brain-hats.js runHat), or handed it back: the Tasks panel's step.
@@ -1334,6 +1346,21 @@ pub fn post_approve(b: &crate::Brain, c: &crate::Call) -> Reply {
 /// POST /api/stop (queue-routes.js): the running job stops.
 pub fn post_stop(b: &crate::Brain, _c: &crate::Call) -> Reply {
     b.desk().stop()
+}
+
+/// GET /api/turn-changes?session= (server.js, item 238): the messages in a chat whose turn has changes to undo.
+pub fn get_turn_changes(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let session = c.query.iter().find(|(k, _)| k == "session").map(|(_, v)| v.clone()).unwrap_or_else(|| "main".into());
+    Reply::ok(json!({ "asks": turn_changes::changed_turns(&b.home.data_dir, &session) }))
+}
+
+/// POST /api/turn-undo { sessionId, askId } (server.js, item 238): Undo a whole turn from the ... menu on a message.
+pub fn post_turn_undo(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let session = body.get("sessionId").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_else(|| "main".into());
+    let ask = body.get("askId").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_default();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    turn_changes::undo_reply(&b.home.data_dir, &session, &ask, now)
 }
 
 /// GET /api/queue (queue-routes.js): the jobs as Tasks shows them.
@@ -1690,6 +1717,20 @@ impl Driver for Live<'_> {
         self.carry_on.clone()
     }
 
+    fn sticky(&self) -> Vec<String> {
+        self.desk.inner.sticky.lock().unwrap().iter().find(|(s, _)| *s == self.session).map(|(_, g)| g.groups()).unwrap_or_default()
+    }
+
+    fn keep_groups(&mut self, used: &[String]) {
+        let mut all = self.desk.inner.sticky.lock().unwrap();
+        let mut mine = all.iter().position(|(s, _)| *s == self.session).map(|i| all.remove(i).1).unwrap_or_default();
+        mine.keep(used);
+        all.push((self.session.clone(), mine));
+        if all.len() > 50 {
+            all.remove(0);
+        }
+    }
+
     fn before(&self) -> Vec<Value> {
         self.before.clone()
     }
@@ -1863,12 +1904,32 @@ impl Driver for Live<'_> {
         Ok(())
     }
 
+    /// brain-tool-runs.js runTool: every save the tool makes is tied to this turn (Undo takes the whole turn back), and
+    /// the window hears the turn changed something.
     fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Ran> {
+        let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+        let scope = match (&self.env, &self.ask_id) {
+            (Some(env), Some(ask)) => Some(turn_changes::Scope::new(&env.home.data_dir, &self.session, ask, &self.job, &name, (self.now)())),
+            _ => None,
+        };
+        let Some(scope) = scope else { return self.tool_now(call) };
+        let (ran, changed) = turn_changes::in_turn(scope, || self.tool_now(call));
+        if changed > 0 {
+            if let Some(a) = &self.ask_id {
+                self.emit(json!({ "type": "turn-changed", "askId": a }));
+            }
+        }
+        ran
+    }
+}
+
+impl Live<'_> {
+    /// brain-tool-runs.js runToolNow: one tool call run, inside the turn's change record.
+    fn tool_now(&mut self, call: &Value) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let Some(env) = self.env.clone() else { return unsupported("a tool with no settings") };
         let summary = run_tools::summary(&name, &args)?;
-        let look = run_tools::is_look(&name);
         let who = super::who(&env.cfg);
         // Item 200: a tool that failed five times in a row in this job isn't run again (before its line in the chat).
         if self.strikes.blocked(&name) {
@@ -1876,18 +1937,14 @@ impl Driver for Live<'_> {
         }
         self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
         self.desk.note_step(&self.job, &summary);
-        let changed = |me: &Self| {
-            // turn-changes.js: a tool that changes things saves the job's record inside the turn, so the turn counts as
-            // changed (Node records the queue file as one of the turn's changes; see MAP.md).
-            if !look {
-                if let Some(a) = &me.ask_id {
-                    me.emit(json!({ "type": "turn-changed", "askId": a }));
-                }
-            }
-        };
+        // handoff.js: a step that changes something saves the job's record (queue.json) at once, inside the turn, so the
+        // queue file is one of the turn's changes (see MAP.md).
+        let changes_things = handoff::side_effect(&name) || handoff::wait_if_cut(&name);
         let declined = |me: &mut Self, text: &str| {
             me.ledger.action(&name, &args, true, "declined", (me.now)());
-            changed(me);
+            if changes_things {
+                me.desk.save_queue_now();
+            }
             Ok(Ran { text: text.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() })
         };
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
@@ -1948,6 +2005,9 @@ impl Driver for Live<'_> {
         let started = Instant::now();
         // 1.5.38: so a restart (or Resume after a pause) knows this step was cut off.
         self.ledger.begin(&name, &args, (self.now)());
+        if changes_things {
+            self.desk.save_queue_now();
+        }
         let today = run_tools::ymd((self.now)());
         let before = if name == "edit_file" { file_tools::file_before(&args) } else { None };
         let ctx = run_tools::Ctx { env: &env, today, now: (self.now)() };
@@ -1983,6 +2043,9 @@ impl Driver for Live<'_> {
         }
         let action = guards::Action::new(&name, &args, ok || declined_now, &text);
         self.ledger.action(&name, &args, ok || declined_now, &text, (self.now)());
+        if changes_things {
+            self.desk.save_queue_now();
+        }
         let mut hinted = false;
         if !declined_now && (ok || !guards::bad_address(&text)) && self.strikes.record(&name, ok, &text) == guards::STRIKES {
             text.push_str(&guards::strike_note(&name, &who));
@@ -2002,7 +2065,6 @@ impl Driver for Live<'_> {
                 self.made(items, false);
             }
         }
-        changed(self);
         Ok(Ran { text, ok: Some(ok), hinted, whole: false, action: Some(action), seen })
     }
 }

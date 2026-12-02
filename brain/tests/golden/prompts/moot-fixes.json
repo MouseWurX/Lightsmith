@@ -15,308 +15,308 @@
         {
           "type": "start",
           "text": "What is a good name for a cat?",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "🛰 Bob calls a moot in The Idle Process. He drafts on the big brain (qwen3.6:27b), then Bobby Tables checks it (qwen3.6:27b). Slower, more careful. Patches is asleep on the warm part of the server rack.",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "9143a6f9",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "id": "71220015",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "good ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "pick: ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short, ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "easy ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "call ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "across ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "room, ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "suits ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cat ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "of ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "any ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "colour. ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "If ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "you ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "want ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "more ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "choices, ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pepper, ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Miso ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Juniper ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "too, ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Captain ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Whiskers ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "works ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "if ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cat ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "big ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "personality.",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "c9d40266",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "id": "f0430425",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n---\n**Second look:**\n\n",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
@@ -324,92 +324,92 @@
           "hat": "reviewer",
           "label": "Review",
           "copy": "Bobby Tables",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Needs ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fixes: ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "answer ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "gives ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "no ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "reason ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "for ",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Juniper.",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n🛰 **Moot over:** Bobby Tables checked: needs fixes. Result: not finished. Bobby Tables's points above are still open.",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
           "checked": "🛰 **Moot over:** Bobby Tables checked: needs fixes. Result: not finished. Bobby Tables's points above are still open.",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "c9d40266",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "id": "f0430425",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "f87ba16f-e5ac-4666-b025-1386db64694b",
+          "turnId": "8a30114c-ca45-4871-b758-fc5521965f20",
           "sessionId": "main"
         }
       ],
@@ -418,13 +418,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f87ba16f-e5ac-4666-b025-1386db64694b",
+              "id": "8a30114c-ca45-4871-b758-fc5521965f20",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360585,
+              "at": 1773480360492,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -440,14 +440,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f87ba16f-e5ac-4666-b025-1386db64694b",
+              "id": "8a30114c-ca45-4871-b758-fc5521965f20",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360585,
-              "startedAt": 1773480360591,
+              "at": 1773480360492,
+              "startedAt": 1773480360496,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -463,14 +463,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f87ba16f-e5ac-4666-b025-1386db64694b",
+              "id": "8a30114c-ca45-4871-b758-fc5521965f20",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360585,
-              "startedAt": 1773480360591,
+              "at": 1773480360492,
+              "startedAt": 1773480360496,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -512,14 +512,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f87ba16f-e5ac-4666-b025-1386db64694b",
+              "id": "8a30114c-ca45-4871-b758-fc5521965f20",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "delegated",
-              "at": 1773480360585,
-              "startedAt": 1773480360591,
+              "at": 1773480360492,
+              "startedAt": 1773480360496,
               "pics": 0,
               "delegatedTo": {
                 "hat": "reviewer",
@@ -533,7 +533,7 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "in progress",
-                  "at": 1773480361286
+                  "at": 1773480361168
                 }
               ],
               "effort": "high",
@@ -554,14 +554,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f87ba16f-e5ac-4666-b025-1386db64694b",
+              "id": "8a30114c-ca45-4871-b758-fc5521965f20",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360585,
-              "startedAt": 1773480360591,
+              "at": 1773480360492,
+              "startedAt": 1773480360496,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -571,8 +571,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480361286,
-                  "doneAt": 1773480361298
+                  "at": 1773480361168,
+                  "doneAt": 1773480361178
                 }
               ],
               "effort": "high",
@@ -593,15 +593,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f87ba16f-e5ac-4666-b025-1386db64694b",
+              "id": "8a30114c-ca45-4871-b758-fc5521965f20",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360585,
-              "startedAt": 1773480360591,
-              "doneAt": 1773480361304,
+              "at": 1773480360492,
+              "startedAt": 1773480360496,
+              "doneAt": 1773480361184,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -611,8 +611,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480361286,
-                  "doneAt": 1773480361298
+                  "at": 1773480361168,
+                  "doneAt": 1773480361178
                 }
               ],
               "effort": "high",
@@ -637,14 +637,14 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360596,
-          "id": "9143a6f9"
+          "at": 1773480360501,
+          "id": "71220015"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "id": "c9d40266",
-          "at": 1773480361239,
+          "id": "f0430425",
+          "at": 1773480361118,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -655,18 +655,19 @@
           "content": "Bobby Tables, second look: Needs fixes: the answer gives no reason for Juniper.",
           "moot": "check",
           "step": true,
-          "id": "6fc7641e",
-          "at": 1773480361302
+          "id": "35a80421",
+          "at": 1773480361182
         },
         {
           "role": "assistant",
           "content": "🛰 **Moot over:** Bobby Tables checked: needs fixes. Result: not finished. Bobby Tables's points above are still open.",
           "moot": "minutes",
           "step": true,
-          "id": "81c0924a",
-          "at": 1773480361302
+          "id": "5e768722",
+          "at": 1773480361182
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

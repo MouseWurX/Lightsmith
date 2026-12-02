@@ -34,111 +34,111 @@
         {
           "type": "start",
           "text": "Look through my garden folder and tell me what to plant.",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "daf9f2b9",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "id": "83a3fbef",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "list_folder",
           "summary": "list ~/inn/garden",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "⏸ Stopping after this step, as asked. Wrapping up with what I have.",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "garden ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "folder ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "seeds.txt; ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "stopped ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "there, ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "as ",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "asked.",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "c3dc558b",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "id": "4affc50e",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your garden folder has seeds.txt; I stopped there, as asked.",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
@@ -148,30 +148,30 @@
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 3,
+              "ms": 2,
               "chars": 28,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "c3dc558b",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "id": "4affc50e",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+          "turnId": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
           "sessionId": "main"
         }
       ],
@@ -180,13 +180,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+              "id": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Look through my garden folder and tell me what to plant.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360549,
+              "at": 1773480360492,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -202,14 +202,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+              "id": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Look through my garden folder and tell me what to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360549,
-              "startedAt": 1773480360552,
+              "at": 1773480360492,
+              "startedAt": 1773480360495,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -225,14 +225,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+              "id": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Look through my garden folder and tell me what to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360549,
-              "startedAt": 1773480360552,
+              "at": 1773480360492,
+              "startedAt": 1773480360495,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -279,14 +279,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+              "id": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Look through my garden folder and tell me what to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360549,
-              "startedAt": 1773480360552,
+              "at": 1773480360492,
+              "startedAt": 1773480360495,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -314,15 +314,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "5970be73-0221-4a6a-918f-47ce5a76ea7f",
+              "id": "7ff3bb3a-0f36-457b-b02a-69a2c8ddd46c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Look through my garden folder and tell me what to plant.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360549,
-              "startedAt": 1773480360552,
-              "doneAt": 1773480362781,
+              "at": 1773480360492,
+              "startedAt": 1773480360495,
+              "doneAt": 1773480362709,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -351,8 +351,8 @@
         {
           "role": "user",
           "content": "Look through my garden folder and tell me what to plant.",
-          "at": 1773480360556,
-          "id": "daf9f2b9"
+          "at": 1773480360500,
+          "id": "83a3fbef"
         },
         {
           "role": "assistant",
@@ -368,8 +368,8 @@
               }
             }
           ],
-          "id": "37076f8f",
-          "at": 1773480362778
+          "id": "52c6b2ce",
+          "at": 1773480362707
         },
         {
           "role": "tool",
@@ -386,14 +386,14 @@
         {
           "role": "assistant",
           "content": "Your garden folder has seeds.txt; I stopped there, as asked.",
-          "id": "c3dc558b",
-          "at": 1773480362722,
+          "id": "4affc50e",
+          "at": 1773480362667,
           "steps": [
             {
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 3,
+              "ms": 2,
               "chars": 28,
               "brain": "Brain (qwen3.6:27b)"
             }

@@ -15,93 +15,93 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "1f84240c",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "id": "3313276f",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "use_tools",
           "summary": "Trying again with all his tools",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Hello ",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Sam, ",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "all ",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "good ",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "here.",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "4bf67b8b",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "id": "3aede143",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Hello Sam, all good here.",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "4bf67b8b",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "id": "3aede143",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+          "turnId": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
           "sessionId": "main"
         }
       ],
@@ -110,13 +110,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+              "id": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360513,
+              "at": 1773480360508,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -132,14 +132,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+              "id": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360513,
-              "startedAt": 1773480360516,
+              "at": 1773480360508,
+              "startedAt": 1773480360512,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -155,14 +155,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+              "id": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360513,
-              "startedAt": 1773480360516,
+              "at": 1773480360508,
+              "startedAt": 1773480360512,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -216,15 +216,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "39a31b27-b98a-407e-8c82-929e5ff0a615",
+              "id": "ea0bfd57-e85b-447e-8ff7-d41aaade2d16",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360513,
-              "startedAt": 1773480360516,
-              "doneAt": 1773480361238,
+              "at": 1773480360508,
+              "startedAt": 1773480360512,
+              "doneAt": 1773480361265,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -253,8 +253,8 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360521,
-          "id": "1f84240c"
+          "at": 1773480360516,
+          "id": "3313276f"
         },
         {
           "role": "system",
@@ -264,14 +264,15 @@
         {
           "role": "assistant",
           "content": "Hello Sam, all good here.",
-          "id": "4bf67b8b",
-          "at": 1773480361195,
+          "id": "3aede143",
+          "at": 1773480361203,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

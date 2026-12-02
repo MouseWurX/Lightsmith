@@ -15,151 +15,151 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "fa8f2cf7",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "id": "25dad6ff",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read missing1.md",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read missing2.md",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read missing3.md",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read missing4.md",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read missing5.md",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "(I stopped using tools: every call failed 6 rounds in a row. Here's what went wrong.)",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "None ",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "of ",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "those ",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "files ",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "there.",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "2c5f675b",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "id": "12c6eed9",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n🔧 read_file kept failing on this job, so I set it aside. I kept a record of each miss. Want me to look at it harder and try to fix it?",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "None of those files are there.\n\n🔧 read_file kept failing on this job, so I set it aside. I kept a record of each miss. Want me to look at it harder and try to fix it?",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
@@ -206,25 +206,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "2c5f675b",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "id": "12c6eed9",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "275d2734-7fd9-44c5-9340-a43c0920233f",
+          "turnId": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
           "sessionId": "main"
         }
       ],
@@ -233,13 +233,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "275d2734-7fd9-44c5-9340-a43c0920233f",
+              "id": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360505,
+              "at": 1773480360517,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -255,14 +255,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "275d2734-7fd9-44c5-9340-a43c0920233f",
+              "id": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360505,
-              "startedAt": 1773480360509,
+              "at": 1773480360517,
+              "startedAt": 1773480360522,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -278,14 +278,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "275d2734-7fd9-44c5-9340-a43c0920233f",
+              "id": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360505,
-              "startedAt": 1773480360509,
+              "at": 1773480360517,
+              "startedAt": 1773480360522,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -369,15 +369,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "275d2734-7fd9-44c5-9340-a43c0920233f",
+              "id": "98b7ef23-8f11-4981-996e-f1bd8ab2a910",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360505,
-              "startedAt": 1773480360509,
-              "doneAt": 1773480361441,
+              "at": 1773480360517,
+              "startedAt": 1773480360522,
+              "doneAt": 1773480361395,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -406,8 +406,8 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360514,
-          "id": "fa8f2cf7"
+          "at": 1773480360528,
+          "id": "25dad6ff"
         },
         {
           "role": "assistant",
@@ -423,8 +423,8 @@
               }
             }
           ],
-          "id": "03e106d8",
-          "at": 1773480361439
+          "id": "61e5a710",
+          "at": 1773480361393
         },
         {
           "role": "tool",
@@ -447,8 +447,8 @@
               }
             }
           ],
-          "id": "9c7969d2",
-          "at": 1773480361439
+          "id": "13a7baa5",
+          "at": 1773480361393
         },
         {
           "role": "tool",
@@ -471,8 +471,8 @@
               }
             }
           ],
-          "id": "99780587",
-          "at": 1773480361439
+          "id": "6905d399",
+          "at": 1773480361393
         },
         {
           "role": "tool",
@@ -495,8 +495,8 @@
               }
             }
           ],
-          "id": "9a9d7d9b",
-          "at": 1773480361439
+          "id": "90801c85",
+          "at": 1773480361393
         },
         {
           "role": "tool",
@@ -519,8 +519,8 @@
               }
             }
           ],
-          "id": "67b41aed",
-          "at": 1773480361439
+          "id": "054cd70c",
+          "at": 1773480361393
         },
         {
           "role": "tool",
@@ -543,8 +543,8 @@
               }
             }
           ],
-          "id": "07475587",
-          "at": 1773480361439
+          "id": "b55f8134",
+          "at": 1773480361393
         },
         {
           "role": "tool",
@@ -560,8 +560,8 @@
         {
           "role": "assistant",
           "content": "None of those files are there.\n\n🔧 read_file kept failing on this job, so I set it aside. I kept a record of each miss. Want me to look at it harder and try to fix it?",
-          "id": "2c5f675b",
-          "at": 1773480361398,
+          "id": "12c6eed9",
+          "at": 1773480361352,
           "steps": [
             {
               "tool": "read_file",
@@ -609,7 +609,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

@@ -349,6 +349,64 @@ fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>, Vec<Val
     (queue, status, notes)
 }
 
+/// An ask or job id as the turn it came from ("turn N"), so random ids compare.
+fn turn_of(id: &str, turns: &[(String, String)], job: bool) -> Value {
+    match turns.iter().position(|t| if job { t.1 == id } else { t.0 == id }) {
+        Some(n) => json!(format!("turn {n}")),
+        None => json!(id),
+    }
+}
+
+fn turn_of_asks(asks: &Value, turns: &[(String, String)]) -> Value {
+    let mut l: Vec<Value> = asks.as_array().into_iter().flatten().map(|a| turn_of(a.as_str().unwrap_or(""), turns, false)).collect();
+    l.sort_by_key(|v| v.to_string());
+    Value::Array(l)
+}
+
+/// The Undo records as the recorder keeps them (record.mjs readChanges).
+fn read_changes(data_dir: &Path) -> Value {
+    let mut out = Vec::new();
+    let mut names: Vec<PathBuf> = std::fs::read_dir(data_dir.join("turn-changes")).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect()).unwrap_or_default();
+    names.sort();
+    for p in names {
+        let r: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
+            let mut v = json!({ "file": f["file"], "existed": f["existed"], "tool": f["tool"], "blob": f.get("blob").is_some() });
+            if f["tooBig"] == true {
+                v["tooBig"] = json!(true);
+            }
+            v["after"] = f.get("after").cloned().unwrap_or(json!("unset"));
+            v
+        }).collect();
+        out.push(json!({ "sessionId": r["sessionId"], "askId": r["askId"], "jobId": r["jobId"], "files": files }));
+    }
+    Value::Array(out)
+}
+
+/// The Undo records as compared: ids as the turn they came from, sorted by it. queue.json, made.json and reminders.json
+/// are kept by both, but what they hold isn't Node's byte for byte (the job's record, the times things were made, new
+/// reminders' random ids), so only whether their later state was noted is compared; every other file's hash must match.
+fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
+    let mut out: Vec<Value> = list
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| {
+            let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
+                let mut f = f.clone();
+                let name = f["file"].as_str().unwrap_or("");
+                if ["queue.json", "made.json", "reminders.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                    f["after"] = json!("set");
+                }
+                f
+            }).collect();
+            json!({ "sessionId": r["sessionId"], "ask": turn_of(r["askId"].as_str().unwrap_or(""), turns, false), "job": turn_of(r["jobId"].as_str().unwrap_or(""), turns, true), "files": files })
+        })
+        .collect();
+    out.sort_by_key(|v| v["ask"].to_string());
+    Value::Array(out)
+}
+
 /// Where two lists of values first differ.
 fn first_diff(what: &str, want: &[Value], got: &[Value]) -> String {
     for i in 0..want.len().max(got.len()) {
@@ -438,6 +496,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let (mut n_req, mut n_ev, mut n_saved, mut n_others) = (0, 0, 0, 0);
     let refused = REFUSED.iter().find(|(c, _)| *c == name).map(|(_, why)| *why);
     let (mut want_rands, mut got_rands) = (Vec::new(), Vec::new());
+    // Each turn's ask id and job id on both sides, so the Undo records can be compared by turn.
+    let mut want_turns: Vec<(String, String)> = Vec::new();
+    let mut got_turns: Vec<(String, String)> = Vec::new();
     let mut last_id = String::new();
     // What a POST answered, as the recorder keeps it: the chat route's JSON, or { status, body } for a Tasks button.
     let act = |a: &Value, job: &str| -> Value {
@@ -542,6 +603,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         if !id.is_empty() {
             last_id = id.clone();
         }
+        let asked = |evs: &[Value]| evs.iter().find(|e| e["type"] == "asked").and_then(|e| e["id"].as_str()).unwrap_or("").to_string();
+        want_turns.push((asked(turn["events"].as_array().map(Vec::as_slice).unwrap_or(&[])), turn["events"].get(0).and_then(|e| e["turnId"].as_str()).unwrap_or("").to_string()));
+        got_turns.push((asked(&got), id.clone()));
         let want_during = turn.get("duringReplies").and_then(Value::as_array).cloned().unwrap_or_default();
         if during_replies != want_during {
             return Err(format!("{name} turn {i}: what the messages sent during the turn answered\n  want {want_during:?}\n  got  {during_replies:?}"));
@@ -606,6 +670,26 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             return Err(format!("{name} turn {i}: saved chat differs at {}", first_diff("message", &w, &g)));
         }
         n_saved += 1;
+        // The Undo records (turn-changes.js) as they are after the turn.
+        let data_dir = home.data_dir.clone();
+        let want_c = norm_changes(turn.get("changes").unwrap_or(&json!([])), &want_turns);
+        let got_c = norm_changes(&scrub(&read_changes(&data_dir), &root_s), &got_turns);
+        if want_c != got_c {
+            return Err(format!("{name} turn {i}: Undo records differ\n  want {want_c}\n  got  {got_c}"));
+        }
+        // Undo of an earlier turn, which of the chat's messages still have changes, and the files afterwards.
+        if let Some(n) = turn.get("undo").and_then(Value::as_u64) {
+            let ask = got_turns.get(n as usize).map(|t| t.0.clone()).unwrap_or_default();
+            let r = lightsmith_brain::agent::turn_changes::undo_reply(&data_dir, &session, &ask, 0);
+            let asks = Value::Array(lightsmith_brain::agent::turn_changes::changed_turns(&data_dir, &session).into_iter().map(Value::String).collect());
+            let files: serde_json::Map<String, Value> = turn.get("undoFiles").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|f| (f.to_string(), std::fs::read_to_string(home_dir.join(f)).map(Value::String).unwrap_or(Value::Null))).collect();
+            let got_u = json!({ "status": r.status, "body": scrub(&r.body, &root_s), "asks": turn_of_asks(&asks, &got_turns), "files": files });
+            let mut want_u = turn["undoResult"].clone();
+            want_u["asks"] = turn_of_asks(&want_u["asks"], &want_turns);
+            if want_u != got_u {
+                return Err(format!("{name} turn {i}: Undo differs\n  want {want_u}\n  got  {got_u}"));
+            }
+        }
         // Node's turn is over once "done" is out; the desk has let go of the job by the next message.
         let until = Instant::now() + Duration::from_secs(5);
         while desk.busy() && Instant::now() < until {

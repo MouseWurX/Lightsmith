@@ -184,6 +184,39 @@ pub trait Driver {
     fn before(&self) -> Vec<Value> {
         Vec::new()
     }
+    /// The tool groups this chat used in its last few messages (brain.stickyGroups).
+    fn sticky(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// A run of the loop is over: the groups it used stay for the chat's next messages (brain-prompting.js keepGroups).
+    fn keep_groups(&mut self, _used: &[String]) {}
+}
+
+/// toolbox.js STICKY_TURNS: a group used in a turn stays for this many more runs of the loop in that chat.
+pub const STICKY_TURNS: u32 = 3;
+
+/// brain.stickyGroups for one chat: each group a turn used, and how many more runs it stays for (in the order added).
+#[derive(Debug, Clone, Default)]
+pub struct Sticky(pub Vec<(String, u32)>);
+
+impl Sticky {
+    /// The groups still kept.
+    pub fn groups(&self) -> Vec<String> {
+        self.0.iter().filter(|g| g.1 > 0).map(|g| g.0.clone()).collect()
+    }
+    /// brain-prompting.js keepGroups: the rest count down, then the groups used now stay for STICKY_TURNS.
+    pub fn keep(&mut self, used: &[String]) {
+        self.0.retain(|g| g.1 > 1);
+        for g in self.0.iter_mut() {
+            g.1 -= 1;
+        }
+        for u in used {
+            match self.0.iter_mut().find(|g| &g.0 == u) {
+                Some(g) => g.1 = STICKY_TURNS,
+                None => self.0.push((u.clone(), STICKY_TURNS)),
+            }
+        }
+    }
 }
 
 impl Driver for Script<'_> {
@@ -235,6 +268,8 @@ struct Ctx {
     last_round: bool,
     /// "Stop after this step" took effect (ctx.softStopped).
     soft_stopped: bool,
+    /// The groups this run's calls belong to (runOn's `used`): they stay for the chat's next messages.
+    used: Vec<String>,
     retrying: bool,
     wrapped: bool,
     claim_checked: bool,
@@ -274,6 +309,7 @@ impl Ctx {
             no_tools,
             last_round: false,
             soft_stopped: false,
+            used: Vec::new(),
             retrying: false,
             wrapped: false,
             claim_checked: false,
@@ -506,6 +542,9 @@ impl Turn<'_> {
             }
         }
         let done = self.run_steps(&mut ctx, note, phase, again, left);
+        if done.is_ok() {
+            self.driver.keep_groups(&ctx.used);
+        }
         if self.solo {
             self.solo_seen = std::mem::take(&mut ctx.calls_seen);
             self.solo_actions = ctx.actions.clone();
@@ -530,7 +569,7 @@ impl Turn<'_> {
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };
-        ctx.groups = Some(Groups::start(env, &self.text, family)?);
+        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?);
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
         let base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
@@ -954,6 +993,9 @@ impl Turn<'_> {
             if name != "use_tools" {
                 if let Some(g) = ctx.groups.as_ref().and_then(|g| g.group_of(&name)) {
                     ctx.groups.as_mut().unwrap().add(&g);
+                    if !ctx.used.contains(&g) {
+                        ctx.used.push(g);
+                    }
                 }
             }
             let key = key_of(call);
@@ -1049,7 +1091,11 @@ impl Turn<'_> {
                 }
                 if name == "use_tools" {
                     let id = args.get("group").map(|g| js::string(Some(g))).unwrap_or_default().to_lowercase();
-                    ctx.groups.as_mut().unwrap().add(js::trim(&id));
+                    let id = js::trim(&id).to_string();
+                    ctx.groups.as_mut().unwrap().add(&id);
+                    if ctx.groups.as_ref().is_some_and(|g| g.has(&id)) && !ctx.used.contains(&id) {
+                        ctx.used.push(id);
+                    }
                 }
                 ok = res.ok;
                 text = t;

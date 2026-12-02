@@ -30,51 +30,51 @@
         {
           "type": "start",
           "text": "Put buying seeds on my board, then tell me what else to plant.",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "07203cd4",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "id": "6a089ff8",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: add",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "07203cd4",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "askId": "6a089ff8",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n*(Paused. It waits in Tasks; Resume carries on from the last finished step.)*",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
@@ -84,24 +84,24 @@
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 9,
+              "ms": 7,
               "chars": 62,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         }
       ],
@@ -110,13 +110,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360513,
+              "at": 1773480360465,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -132,14 +132,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360513,
-              "startedAt": 1773480360519,
+              "at": 1773480360465,
+              "startedAt": 1773480360469,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -155,14 +155,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360513,
-              "startedAt": 1773480360519,
+              "at": 1773480360465,
+              "startedAt": 1773480360469,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -204,14 +204,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360513,
-              "startedAt": 1773480360519,
+              "at": 1773480360465,
+              "startedAt": 1773480360469,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -227,14 +227,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360513,
-              "startedAt": 1773480360519,
+              "at": 1773480360465,
+              "startedAt": 1773480360469,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -262,15 +262,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "paused",
               "status": "paused",
-              "at": 1773480360513,
-              "startedAt": 1773480360519,
-              "doneAt": 1773480361585,
+              "at": 1773480360465,
+              "startedAt": 1773480360469,
+              "doneAt": 1773480361481,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -280,7 +280,7 @@
                 "folder": "<HOME>/home/inn/painter"
               },
               "pausedFrom": "working",
-              "pausedAt": 1773480361581
+              "pausedAt": 1773480361478
             }
           ]
         },
@@ -301,8 +301,8 @@
         {
           "role": "user",
           "content": "Put buying seeds on my board, then tell me what else to plant.",
-          "at": 1773480360526,
-          "id": "07203cd4"
+          "at": 1773480360473,
+          "id": "6a089ff8"
         },
         {
           "role": "assistant",
@@ -319,8 +319,8 @@
               }
             }
           ],
-          "id": "b705529e",
-          "at": 1773480361583
+          "id": "cf7047a9",
+          "at": 1773480361479
         },
         {
           "role": "tool",
@@ -332,10 +332,10 @@
       ],
       "changes": [
         {
-          "name": "50e1e7b5819be2c8e9ee.json",
+          "name": "471f9081920ecf7cb4e2.json",
           "sessionId": "main",
-          "askId": "07203cd4",
-          "jobId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "askId": "6a089ff8",
+          "jobId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "bytes": 672,
           "files": [
             {
@@ -343,7 +343,7 @@
               "existed": true,
               "tool": "notice_board",
               "blob": true,
-              "after": "3478867e987ccc4a9006f2e0bbe004bbca64b2b04ebde026f1c13c6a0492fdef"
+              "after": "98b1c9fb27c322069c5e29c99936b9d34da35fe909fc638a7620a1241a7999d3"
             },
             {
               "file": "<HOME>/home/inn/notice-board.md",
@@ -370,146 +370,146 @@
         {
           "type": "start",
           "text": "Put buying seeds on my board, then tell me what else to plant.",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "I was closed partway through this one. Picking up where I left off: 1 step was already done, so I won't redo it.",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "91fbb129",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "id": "3fa2d878",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Buying ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "seeds ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board. ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Beans ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "peas ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "grow ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "well ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "next ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tomatoes.",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "c9df9657",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "id": "4b1d1570",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "All ",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "done.",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "a9dec2a2",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "id": "18a32a92",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way.",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Buying seeds is on your board. Beans and peas grow well next to tomatoes.",
           "correction": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way.",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
@@ -526,25 +526,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "a9dec2a2",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "id": "18a32a92",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "turnId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "sessionId": "main"
         }
       ],
@@ -553,15 +553,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480361935,
-              "startedAt": 1773480360519,
-              "doneAt": 1773480361585,
+              "at": 1773480361830,
+              "startedAt": 1773480360469,
+              "doneAt": 1773480361481,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -578,15 +578,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361935,
-              "startedAt": 1773480361936,
-              "doneAt": 1773480361585,
+              "at": 1773480361830,
+              "startedAt": 1773480361831,
+              "doneAt": 1773480361481,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -602,15 +602,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361935,
-              "startedAt": 1773480361936,
-              "doneAt": 1773480361585,
+              "at": 1773480361830,
+              "startedAt": 1773480361831,
+              "doneAt": 1773480361481,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -650,15 +650,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+              "id": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361935,
-              "startedAt": 1773480361936,
-              "doneAt": 1773480362054,
+              "at": 1773480361830,
+              "startedAt": 1773480361831,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -687,8 +687,8 @@
         {
           "role": "user",
           "content": "Put buying seeds on my board, then tell me what else to plant.",
-          "at": 1773480360526,
-          "id": "07203cd4"
+          "at": 1773480360473,
+          "id": "6a089ff8"
         },
         {
           "role": "assistant",
@@ -705,8 +705,8 @@
               }
             }
           ],
-          "id": "b705529e",
-          "at": 1773480361583
+          "id": "cf7047a9",
+          "at": 1773480361479
         },
         {
           "role": "tool",
@@ -718,8 +718,8 @@
         {
           "role": "user",
           "content": "Put buying seeds on my board, then tell me what else to plant.\n\n[Bob note, not from the user: Bob was closed (an update, a restart or a crash) while working on this message, and has opened again. Carry on from where you stopped. Don't greet the user again or start over.\nAlready finished. Do NOT do these again:\n1. notice_board {\"action\":\"add\",\"content\":\"Buy seeds\"} -> Added to the notice board: Buy seeds. It has 1 open items now.\nDo the next step that is still left, then answer.\n]",
-          "at": 1773480361937,
-          "id": "91fbb129",
+          "at": 1773480361833,
+          "id": "3fa2d878",
           "text": "Put buying seeds on my board, then tell me what else to plant."
         },
         {
@@ -730,8 +730,8 @@
         {
           "role": "assistant",
           "content": "Buying seeds is on your board. Beans and peas grow well next to tomatoes.",
-          "id": "a9dec2a2",
-          "at": 1773480362042,
+          "id": "18a32a92",
+          "at": 1773480361942,
           "correction": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way.",
           "steps": [
             {
@@ -753,10 +753,10 @@
       ],
       "changes": [
         {
-          "name": "50e1e7b5819be2c8e9ee.json",
+          "name": "471f9081920ecf7cb4e2.json",
           "sessionId": "main",
-          "askId": "07203cd4",
-          "jobId": "67615b9b-6aa3-4ae8-9e17-b5c83c89c7fb",
+          "askId": "6a089ff8",
+          "jobId": "5a0fa017-c820-4e2c-a8bd-8b3fc4d67ee7",
           "bytes": 672,
           "files": [
             {
@@ -764,7 +764,7 @@
               "existed": true,
               "tool": "notice_board",
               "blob": true,
-              "after": "3478867e987ccc4a9006f2e0bbe004bbca64b2b04ebde026f1c13c6a0492fdef"
+              "after": "98b1c9fb27c322069c5e29c99936b9d34da35fe909fc638a7620a1241a7999d3"
             },
             {
               "file": "<HOME>/home/inn/notice-board.md",

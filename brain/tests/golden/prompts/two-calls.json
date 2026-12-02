@@ -15,82 +15,82 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "67411512",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "id": "799f2f9b",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read a.md",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read b.md",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Both ",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "read: ",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tomatoes ",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "beans.",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "487e5330",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "id": "c96cb29c",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Both read: tomatoes and beans.",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
@@ -100,7 +100,7 @@
               "tool": "read_file",
               "what": "read a.md",
               "ok": true,
-              "ms": 3,
+              "ms": 5,
               "chars": 126,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -108,30 +108,30 @@
               "tool": "read_file",
               "what": "read b.md",
               "ok": true,
-              "ms": 3,
+              "ms": 4,
               "chars": 123,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "487e5330",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "id": "c96cb29c",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+          "turnId": "48acc32d-6bf3-47de-9536-417a01c15c5b",
           "sessionId": "main"
         }
       ],
@@ -140,13 +140,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+              "id": "48acc32d-6bf3-47de-9536-417a01c15c5b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360497,
+              "at": 1773480360498,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -162,14 +162,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+              "id": "48acc32d-6bf3-47de-9536-417a01c15c5b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360497,
-              "startedAt": 1773480360501,
+              "at": 1773480360498,
+              "startedAt": 1773480360509,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -185,14 +185,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+              "id": "48acc32d-6bf3-47de-9536-417a01c15c5b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360497,
-              "startedAt": 1773480360501,
+              "at": 1773480360498,
+              "startedAt": 1773480360509,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -246,15 +246,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "728e53ee-fb87-4f60-a871-f34c53f9b30d",
+              "id": "48acc32d-6bf3-47de-9536-417a01c15c5b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360497,
-              "startedAt": 1773480360501,
-              "doneAt": 1773480361226,
+              "at": 1773480360498,
+              "startedAt": 1773480360509,
+              "doneAt": 1773480361271,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -283,8 +283,8 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360505,
-          "id": "67411512"
+          "at": 1773480360515,
+          "id": "799f2f9b"
         },
         {
           "role": "assistant",
@@ -309,8 +309,8 @@
               }
             }
           ],
-          "id": "4bd98bde",
-          "at": 1773480361224
+          "id": "ecae07fc",
+          "at": 1773480361270
         },
         {
           "role": "tool",
@@ -329,14 +329,14 @@
         {
           "role": "assistant",
           "content": "Both read: tomatoes and beans.",
-          "id": "487e5330",
-          "at": 1773480361178,
+          "id": "c96cb29c",
+          "at": 1773480361226,
           "steps": [
             {
               "tool": "read_file",
               "what": "read a.md",
               "ok": true,
-              "ms": 3,
+              "ms": 5,
               "chars": 126,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -344,7 +344,7 @@
               "tool": "read_file",
               "what": "read b.md",
               "ok": true,
-              "ms": 3,
+              "ms": 4,
               "chars": 123,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -354,7 +354,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

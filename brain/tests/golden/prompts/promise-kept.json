@@ -15,129 +15,129 @@
         {
           "type": "start",
           "text": "What is on my notice board?",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "7837d7ac",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "id": "c91abf80",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Let ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "me ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "check ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "notice ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board.",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "487898e6",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "id": "f5de8eec",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: read",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "7837d7ac",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "askId": "c91abf80",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "One ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "quest: ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fix ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bike.",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "19578b13",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "id": "8d427e55",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "One quest: fix the bike.",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
@@ -152,25 +152,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "19578b13",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "id": "8d427e55",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+          "turnId": "9e8be653-5b78-425e-bf89-fb12675af106",
           "sessionId": "main"
         }
       ],
@@ -179,13 +179,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+              "id": "9e8be653-5b78-425e-bf89-fb12675af106",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is on my notice board?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360510,
+              "at": 1773480360496,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -201,14 +201,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+              "id": "9e8be653-5b78-425e-bf89-fb12675af106",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is on my notice board?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360510,
-              "startedAt": 1773480360515,
+              "at": 1773480360496,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -224,14 +224,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+              "id": "9e8be653-5b78-425e-bf89-fb12675af106",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is on my notice board?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360510,
-              "startedAt": 1773480360515,
+              "at": 1773480360496,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -279,14 +279,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+              "id": "9e8be653-5b78-425e-bf89-fb12675af106",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is on my notice board?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360510,
-              "startedAt": 1773480360515,
+              "at": 1773480360496,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -302,14 +302,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+              "id": "9e8be653-5b78-425e-bf89-fb12675af106",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is on my notice board?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360510,
-              "startedAt": 1773480360515,
+              "at": 1773480360496,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -337,15 +337,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ef2cc617-ec84-4ee9-9233-dcf4193a2d74",
+              "id": "9e8be653-5b78-425e-bf89-fb12675af106",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is on my notice board?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360510,
-              "startedAt": 1773480360515,
-              "doneAt": 1773480361351,
+              "at": 1773480360496,
+              "startedAt": 1773480360500,
+              "doneAt": 1773480361249,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -374,14 +374,14 @@
         {
           "role": "user",
           "content": "What is on my notice board?",
-          "at": 1773480360521,
-          "id": "7837d7ac"
+          "at": 1773480360504,
+          "id": "c91abf80"
         },
         {
           "role": "assistant",
           "content": "Let me check your notice board.",
-          "id": "487898e6",
-          "at": 1773480361207,
+          "id": "f5de8eec",
+          "at": 1773480361119,
           "step": true
         },
         {
@@ -403,8 +403,8 @@
               }
             }
           ],
-          "id": "0c70d246",
-          "at": 1773480361349
+          "id": "7e15ccc6",
+          "at": 1773480361247
         },
         {
           "role": "tool",
@@ -416,8 +416,8 @@
         {
           "role": "assistant",
           "content": "One quest: fix the bike.",
-          "id": "19578b13",
-          "at": 1773480361318,
+          "id": "8d427e55",
+          "at": 1773480361215,
           "steps": [
             {
               "tool": "notice_board",
@@ -432,6 +432,24 @@
             "used": 15,
             "ctx": 32768
           }
+        }
+      ],
+      "changes": [
+        {
+          "name": "c78d1b283aff96654ed3.json",
+          "sessionId": "main",
+          "askId": "c91abf80",
+          "jobId": "9e8be653-5b78-425e-bf89-fb12675af106",
+          "bytes": 571,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "notice_board",
+              "blob": true,
+              "after": "a659c9bd66e9c3806ffa654ad20b825201eb62edd68dcd154c4dd08eaa731087"
+            }
+          ]
         }
       ]
     }

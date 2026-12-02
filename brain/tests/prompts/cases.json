@@ -2737,6 +2737,147 @@
           "content": "Your garden folder has seeds.txt; I stopped there, as asked."
         }
       ]
+    },
+    "undo-turn": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/notes.md": "# Notes\nfirst\nsecond\n"
+      },
+      "turns": [
+        {
+          "text": "Please save my packing list.",
+          "effort": "low"
+        },
+        {
+          "text": "Change first to one in my notes.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low",
+          "undo": 1,
+          "undoFiles": [
+            "Documents/notes.md",
+            "inn/packing.txt"
+          ]
+        },
+        {
+          "text": "And the packing list too, please undo that.",
+          "effort": "low",
+          "undo": 0,
+          "undoFiles": [
+            "Documents/notes.md",
+            "inn/packing.txt"
+          ]
+        },
+        {
+          "text": "Once more.",
+          "effort": "low",
+          "undo": 0
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/inn/packing.txt",
+                "content": "socks\nboots\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved packing.txt in the inn."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/notes.md",
+                "find": "first",
+                "replace": "one"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your notes say one now."
+        },
+        {
+          "content": "You're welcome."
+        },
+        {
+          "content": "Done."
+        },
+        {
+          "content": "Done."
+        }
+      ]
+    },
+    "undo-memory": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Remember that my bike is blue, and put fixing it on my board.",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low",
+          "undo": 0,
+          "undoFiles": [
+            "inn/bob-memory.md",
+            "inn/notice-board.md"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam's bike is blue."
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "Fix the bike"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Remembered, and fixing the bike is on your board."
+        },
+        {
+          "content": "You're welcome."
+        }
+      ]
     }
   }
 }

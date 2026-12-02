@@ -15,113 +15,113 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "8f439cb1",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "id": "b41dc0aa",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read /etc/one.txt",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read /etc/two.txt",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read /etc/three.txt",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "(I stopped looking: 3 places in a row were off-limits to me. Here's what I have.)",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Those ",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "places ",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "off-limits ",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "me.",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "c2231495",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "id": "dace2492",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Those places are off-limits to me.",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
@@ -131,7 +131,7 @@
               "tool": "read_file",
               "what": "read /etc/one.txt",
               "ok": false,
-              "ms": 2,
+              "ms": 4,
               "chars": 102,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -139,7 +139,7 @@
               "tool": "read_file",
               "what": "read /etc/two.txt",
               "ok": false,
-              "ms": 1,
+              "ms": 2,
               "chars": 102,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -147,30 +147,30 @@
               "tool": "read_file",
               "what": "read /etc/three.txt",
               "ok": false,
-              "ms": 0,
+              "ms": 1,
               "chars": 104,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "c2231495",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "id": "dace2492",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+          "turnId": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
           "sessionId": "main"
         }
       ],
@@ -179,13 +179,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+              "id": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360526,
+              "at": 1773480360489,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -201,14 +201,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+              "id": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360526,
-              "startedAt": 1773480360529,
+              "at": 1773480360489,
+              "startedAt": 1773480360492,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -224,14 +224,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+              "id": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360526,
-              "startedAt": 1773480360529,
+              "at": 1773480360489,
+              "startedAt": 1773480360492,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -297,15 +297,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "114b0e92-5fb1-4d38-82c0-d9d2c3cc3c5c",
+              "id": "8b9b105a-d74c-4fc6-a877-d12f24aeedd6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360526,
-              "startedAt": 1773480360529,
-              "doneAt": 1773480361299,
+              "at": 1773480360489,
+              "startedAt": 1773480360492,
+              "doneAt": 1773480361347,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -334,8 +334,8 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360534,
-          "id": "8f439cb1"
+          "at": 1773480360497,
+          "id": "b41dc0aa"
         },
         {
           "role": "assistant",
@@ -351,8 +351,8 @@
               }
             }
           ],
-          "id": "35564df8",
-          "at": 1773480361296
+          "id": "9e084891",
+          "at": 1773480361343
         },
         {
           "role": "tool",
@@ -375,8 +375,8 @@
               }
             }
           ],
-          "id": "8c02eafb",
-          "at": 1773480361296
+          "id": "f67d911d",
+          "at": 1773480361343
         },
         {
           "role": "tool",
@@ -399,8 +399,8 @@
               }
             }
           ],
-          "id": "3c848113",
-          "at": 1773480361296
+          "id": "0027e0fd",
+          "at": 1773480361343
         },
         {
           "role": "tool",
@@ -417,14 +417,14 @@
         {
           "role": "assistant",
           "content": "Those places are off-limits to me.",
-          "id": "c2231495",
-          "at": 1773480361245,
+          "id": "dace2492",
+          "at": 1773480361272,
           "steps": [
             {
               "tool": "read_file",
               "what": "read /etc/one.txt",
               "ok": false,
-              "ms": 2,
+              "ms": 4,
               "chars": 102,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -432,7 +432,7 @@
               "tool": "read_file",
               "what": "read /etc/two.txt",
               "ok": false,
-              "ms": 1,
+              "ms": 2,
               "chars": 102,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -440,7 +440,7 @@
               "tool": "read_file",
               "what": "read /etc/three.txt",
               "ok": false,
-              "ms": 0,
+              "ms": 1,
               "chars": 104,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -450,7 +450,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

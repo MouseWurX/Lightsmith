@@ -20,43 +20,43 @@
         {
           "type": "start",
           "text": "Edit my shopping list and my notes.",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "3c05b39c",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "id": "42a5e2b0",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/shopping.txt",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "7339ef51-9efe-4c3a-a5be-7dd0b06574df",
+          "id": "5ef2f28a-e3f1-4e8a-89eb-ed113e89d02c",
           "text": "Edit <HOME>/home/Documents/shopping.txt",
           "diff": "- buy eggs\n+ buy eggs\n+ buy jam",
           "allowAll": true,
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "7339ef51-9efe-4c3a-a5be-7dd0b06574df",
+          "id": "5ef2f28a-e3f1-4e8a-89eb-ed113e89d02c",
           "allowed": true,
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
@@ -70,158 +70,158 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fshopping.txt",
               "bytes": 26,
               "canOpen": true,
-              "at": 1773480361138,
+              "at": 1773480361175,
               "tool": "edit_file"
             }
           ],
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "3c05b39c",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "askId": "42a5e2b0",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/notes.md",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "3c05b39c",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "askId": "42a5e2b0",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/notes.md",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Done: ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "jam ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "shopping ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "list ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "notes ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "say ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "one ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "two.",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "66782471",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "id": "8ed6a6b6",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Only part of this worked. Done: changed shopping.txt. Not done: Changing notes.md didn't work: a file it needed wasn't there.",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Done: jam is on your shopping list and the notes say one and two.",
           "correction": "Only part of this worked. Done: changed shopping.txt. Not done: Changing notes.md didn't work: a file it needed wasn't there.",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
@@ -231,7 +231,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 12,
+              "ms": 10,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -239,7 +239,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": false,
-              "ms": 6,
+              "ms": 7,
               "chars": 120,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -254,25 +254,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "66782471",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "id": "8ed6a6b6",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+          "turnId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
           "sessionId": "main"
         }
       ],
@@ -281,13 +281,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360466,
+              "at": 1773480360505,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -303,14 +303,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -326,14 +326,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -387,14 +387,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -410,14 +410,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -439,14 +439,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -462,14 +462,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -503,15 +503,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -540,8 +540,8 @@
         {
           "role": "user",
           "content": "Edit my shopping list and my notes.",
-          "at": 1773480360473,
-          "id": "3c05b39c"
+          "at": 1773480360513,
+          "id": "42a5e2b0"
         },
         {
           "role": "assistant",
@@ -559,8 +559,8 @@
               }
             }
           ],
-          "id": "69160224",
-          "at": 1773480361386
+          "id": "725f6517",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -591,8 +591,8 @@
               }
             }
           ],
-          "id": "5480aaa4",
-          "at": 1773480361386
+          "id": "a5d01dbd",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -617,8 +617,8 @@
               }
             }
           ],
-          "id": "b5e7a413",
-          "at": 1773480361386
+          "id": "422e523e",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -630,8 +630,8 @@
         {
           "role": "assistant",
           "content": "Done: jam is on your shopping list and the notes say one and two.",
-          "id": "66782471",
-          "at": 1773480361343,
+          "id": "8ed6a6b6",
+          "at": 1773480361339,
           "correction": "Only part of this worked. Done: changed shopping.txt. Not done: Changing notes.md didn't work: a file it needed wasn't there.",
           "media": [
             {
@@ -647,7 +647,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 12,
+              "ms": 10,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -655,7 +655,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": false,
-              "ms": 6,
+              "ms": 7,
               "chars": 120,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -675,6 +675,45 @@
             "ctx": 32768
           }
         }
+      ],
+      "changes": [
+        {
+          "name": "c8ea811cf5677e45cd2b.json",
+          "sessionId": "main",
+          "askId": "42a5e2b0",
+          "jobId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
+          "bytes": 618,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "5472622d64fbd939252c5174869af25af650e60f8f1157cafd9e4f4f857b14fc"
+            },
+            {
+              "file": "<HOME>/home/Documents/shopping.txt",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "59a6652698ab9685450246de1d0af96a8140578c52ceb2f75576237f98e74584"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": false,
+              "tool": "edit_file",
+              "blob": false,
+              "after": "8fb0df7955cd58c437b573b5fcffce025f30af9f016bf8389d88a000de3bb064"
+            },
+            {
+              "file": "<HOME>/home/Documents/notes.md",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "b22d93b52554eb013fb905f42dc5d7eab958d488426178ebc22e4b1349ff5012"
+            }
+          ]
+        }
       ]
     },
     {
@@ -686,120 +725,120 @@
         {
           "type": "start",
           "text": "Now edit the notes file again.",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "98b32c72",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "id": "6151128f",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/notes.md",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "f30a52f4-86fa-4482-8d3f-e5735bb88caf",
+          "id": "f2971c0c-9425-4b87-be0b-2a9c98f73d50",
           "text": "Edit <HOME>/home/Documents/notes.md",
           "diff": "- one\n+ uno",
           "allowAll": true,
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "f30a52f4-86fa-4482-8d3f-e5735bb88caf",
+          "id": "f2971c0c-9425-4b87-be0b-2a9c98f73d50",
           "allowed": false,
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "98b32c72",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "askId": "6151128f",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Fine, ",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I ",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "left ",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "as ",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is.",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "9c5401cf",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "id": "7b93c853",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Fine, I left it as it is.",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "9c5401cf",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "id": "7b93c853",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+          "turnId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
           "sessionId": "main"
         }
       ],
@@ -808,15 +847,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -827,13 +866,13 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480361731,
+              "at": 1773480361717,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -849,15 +888,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -868,14 +907,14 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -891,15 +930,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -910,14 +949,14 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -957,15 +996,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -976,14 +1015,14 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1011,15 +1050,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1030,15 +1069,15 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
-              "doneAt": 1773480361890,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
+              "doneAt": 1773480361828,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1067,8 +1106,8 @@
         {
           "role": "user",
           "content": "Edit my shopping list and my notes.",
-          "at": 1773480360473,
-          "id": "3c05b39c"
+          "at": 1773480360513,
+          "id": "42a5e2b0"
         },
         {
           "role": "assistant",
@@ -1086,8 +1125,8 @@
               }
             }
           ],
-          "id": "69160224",
-          "at": 1773480361386
+          "id": "725f6517",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -1118,8 +1157,8 @@
               }
             }
           ],
-          "id": "5480aaa4",
-          "at": 1773480361386
+          "id": "a5d01dbd",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -1144,8 +1183,8 @@
               }
             }
           ],
-          "id": "b5e7a413",
-          "at": 1773480361386
+          "id": "422e523e",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -1157,8 +1196,8 @@
         {
           "role": "assistant",
           "content": "Done: jam is on your shopping list and the notes say one and two.",
-          "id": "66782471",
-          "at": 1773480361343,
+          "id": "8ed6a6b6",
+          "at": 1773480361339,
           "correction": "Only part of this worked. Done: changed shopping.txt. Not done: Changing notes.md didn't work: a file it needed wasn't there.",
           "media": [
             {
@@ -1174,7 +1213,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 12,
+              "ms": 10,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1182,7 +1221,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": false,
-              "ms": 6,
+              "ms": 7,
               "chars": 120,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1205,8 +1244,8 @@
         {
           "role": "user",
           "content": "Now edit the notes file again.",
-          "at": 1773480361736,
-          "id": "98b32c72"
+          "at": 1773480361721,
+          "id": "6151128f"
         },
         {
           "role": "assistant",
@@ -1224,8 +1263,8 @@
               }
             }
           ],
-          "id": "802d4672",
-          "at": 1773480361889
+          "id": "8203ae30",
+          "at": 1773480361826
         },
         {
           "role": "tool",
@@ -1236,12 +1275,67 @@
         {
           "role": "assistant",
           "content": "Fine, I left it as it is.",
-          "id": "9c5401cf",
-          "at": 1773480361862,
+          "id": "7b93c853",
+          "at": 1773480361798,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
+        }
+      ],
+      "changes": [
+        {
+          "name": "915d9ae99eb07510a7d6.json",
+          "sessionId": "main",
+          "askId": "6151128f",
+          "jobId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
+          "bytes": 1843,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "b826a9e76c5bef446f2453b7db91fa9ceff7b8fcaf212506fdd28bb5fffc87c2"
+            }
+          ]
+        },
+        {
+          "name": "c8ea811cf5677e45cd2b.json",
+          "sessionId": "main",
+          "askId": "42a5e2b0",
+          "jobId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
+          "bytes": 618,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "5472622d64fbd939252c5174869af25af650e60f8f1157cafd9e4f4f857b14fc"
+            },
+            {
+              "file": "<HOME>/home/Documents/shopping.txt",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "59a6652698ab9685450246de1d0af96a8140578c52ceb2f75576237f98e74584"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": false,
+              "tool": "edit_file",
+              "blob": false,
+              "after": "8fb0df7955cd58c437b573b5fcffce025f30af9f016bf8389d88a000de3bb064"
+            },
+            {
+              "file": "<HOME>/home/Documents/notes.md",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "b22d93b52554eb013fb905f42dc5d7eab958d488426178ebc22e4b1349ff5012"
+            }
+          ]
         }
       ]
     },
@@ -1254,36 +1348,36 @@
         {
           "type": "start",
           "text": "Edit it once more.",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "0e2efd20",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "id": "b9a48a24",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/notes.md",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "f932fb2f-a6a4-4b98-8550-d716a811bf60",
+          "id": "83dd74f7-b15b-4aea-8750-0d93f4b98adc",
           "text": "Edit <HOME>/home/Documents/notes.md",
           "diff": "- two\n+ dos",
           "allowAll": true,
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "f932fb2f-a6a4-4b98-8550-d716a811bf60",
+          "id": "83dd74f7-b15b-4aea-8750-0d93f4b98adc",
           "allowed": true,
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
@@ -1297,59 +1391,59 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fnotes.md",
               "bytes": 16,
               "canOpen": true,
-              "at": 1773480362299,
+              "at": 1773480362235,
               "tool": "edit_file"
             }
           ],
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "0e2efd20",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "askId": "b9a48a24",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Changed ",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "two ",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dos.",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "4414ce58",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "id": "2edebb0d",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Changed two to dos.",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
@@ -1359,30 +1453,30 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": true,
-              "ms": 5,
+              "ms": 6,
               "chars": 80,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "4414ce58",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "id": "2edebb0d",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+          "turnId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
           "sessionId": "main"
         }
       ],
@@ -1391,15 +1485,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1410,15 +1504,15 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
-              "doneAt": 1773480361890,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
+              "doneAt": 1773480361828,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1429,13 +1523,13 @@
               }
             },
             {
-              "id": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+              "id": "38e597e8-4f83-493b-bb29-218199f9cf7d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit it once more.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362240,
+              "at": 1773480362173,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1451,15 +1545,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1470,15 +1564,15 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
-              "doneAt": 1773480361890,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
+              "doneAt": 1773480361828,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1489,14 +1583,14 @@
               }
             },
             {
-              "id": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+              "id": "38e597e8-4f83-493b-bb29-218199f9cf7d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit it once more.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362240,
-              "startedAt": 1773480362242,
+              "at": 1773480362173,
+              "startedAt": 1773480362176,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1512,15 +1606,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1531,15 +1625,15 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
-              "doneAt": 1773480361890,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
+              "doneAt": 1773480361828,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1550,14 +1644,14 @@
               }
             },
             {
-              "id": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+              "id": "38e597e8-4f83-493b-bb29-218199f9cf7d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit it once more.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362240,
-              "startedAt": 1773480362242,
+              "at": 1773480362173,
+              "startedAt": 1773480362176,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1597,15 +1691,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1616,15 +1710,15 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
-              "doneAt": 1773480361890,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
+              "doneAt": 1773480361828,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1635,14 +1729,14 @@
               }
             },
             {
-              "id": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+              "id": "38e597e8-4f83-493b-bb29-218199f9cf7d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit it once more.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362240,
-              "startedAt": 1773480362242,
+              "at": 1773480362173,
+              "startedAt": 1773480362176,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1658,15 +1752,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1677,15 +1771,15 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
-              "doneAt": 1773480361890,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
+              "doneAt": 1773480361828,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1696,14 +1790,14 @@
               }
             },
             {
-              "id": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+              "id": "38e597e8-4f83-493b-bb29-218199f9cf7d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit it once more.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362240,
-              "startedAt": 1773480362242,
+              "at": 1773480362173,
+              "startedAt": 1773480362176,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1731,15 +1825,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "9d26e32e-3ea7-484a-8e46-fdc2d9d5d683",
+              "id": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit my shopping list and my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360466,
-              "startedAt": 1773480360469,
-              "doneAt": 1773480361389,
+              "at": 1773480360505,
+              "startedAt": 1773480360508,
+              "doneAt": 1773480361379,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1750,15 +1844,15 @@
               }
             },
             {
-              "id": "ed015a27-9f0b-4299-ad4a-2a1d96237be1",
+              "id": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
               "sessionId": "main",
               "kind": "chat",
               "text": "Now edit the notes file again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361731,
-              "startedAt": 1773480361735,
-              "doneAt": 1773480361890,
+              "at": 1773480361717,
+              "startedAt": 1773480361720,
+              "doneAt": 1773480361828,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1769,15 +1863,15 @@
               }
             },
             {
-              "id": "641331d7-07a3-4c2a-b5e4-2b53654d4465",
+              "id": "38e597e8-4f83-493b-bb29-218199f9cf7d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Edit it once more.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362240,
-              "startedAt": 1773480362242,
-              "doneAt": 1773480362342,
+              "at": 1773480362173,
+              "startedAt": 1773480362176,
+              "doneAt": 1773480362277,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1806,8 +1900,8 @@
         {
           "role": "user",
           "content": "Edit my shopping list and my notes.",
-          "at": 1773480360473,
-          "id": "3c05b39c"
+          "at": 1773480360513,
+          "id": "42a5e2b0"
         },
         {
           "role": "assistant",
@@ -1825,8 +1919,8 @@
               }
             }
           ],
-          "id": "69160224",
-          "at": 1773480361386
+          "id": "725f6517",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -1857,8 +1951,8 @@
               }
             }
           ],
-          "id": "5480aaa4",
-          "at": 1773480361386
+          "id": "a5d01dbd",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -1883,8 +1977,8 @@
               }
             }
           ],
-          "id": "b5e7a413",
-          "at": 1773480361386
+          "id": "422e523e",
+          "at": 1773480361377
         },
         {
           "role": "tool",
@@ -1896,8 +1990,8 @@
         {
           "role": "assistant",
           "content": "Done: jam is on your shopping list and the notes say one and two.",
-          "id": "66782471",
-          "at": 1773480361343,
+          "id": "8ed6a6b6",
+          "at": 1773480361339,
           "correction": "Only part of this worked. Done: changed shopping.txt. Not done: Changing notes.md didn't work: a file it needed wasn't there.",
           "media": [
             {
@@ -1913,7 +2007,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 12,
+              "ms": 10,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1921,7 +2015,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": false,
-              "ms": 6,
+              "ms": 7,
               "chars": 120,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1944,8 +2038,8 @@
         {
           "role": "user",
           "content": "Now edit the notes file again.",
-          "at": 1773480361736,
-          "id": "98b32c72"
+          "at": 1773480361721,
+          "id": "6151128f"
         },
         {
           "role": "assistant",
@@ -1963,8 +2057,8 @@
               }
             }
           ],
-          "id": "802d4672",
-          "at": 1773480361889
+          "id": "8203ae30",
+          "at": 1773480361826
         },
         {
           "role": "tool",
@@ -1975,8 +2069,8 @@
         {
           "role": "assistant",
           "content": "Fine, I left it as it is.",
-          "id": "9c5401cf",
-          "at": 1773480361862,
+          "id": "7b93c853",
+          "at": 1773480361798,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -1985,8 +2079,8 @@
         {
           "role": "user",
           "content": "Edit it once more.",
-          "at": 1773480362243,
-          "id": "0e2efd20"
+          "at": 1773480362176,
+          "id": "b9a48a24"
         },
         {
           "role": "assistant",
@@ -2004,8 +2098,8 @@
               }
             }
           ],
-          "id": "44c680de",
-          "at": 1773480362340
+          "id": "346117ef",
+          "at": 1773480362275
         },
         {
           "role": "tool",
@@ -2017,8 +2111,8 @@
         {
           "role": "assistant",
           "content": "Changed two to dos.",
-          "id": "4414ce58",
-          "at": 1773480362327,
+          "id": "2edebb0d",
+          "at": 1773480362261,
           "media": [
             {
               "type": "file",
@@ -2033,7 +2127,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": true,
-              "ms": 5,
+              "ms": 6,
               "chars": 80,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -2042,6 +2136,91 @@
             "used": 15,
             "ctx": 32768
           }
+        }
+      ],
+      "changes": [
+        {
+          "name": "915d9ae99eb07510a7d6.json",
+          "sessionId": "main",
+          "askId": "6151128f",
+          "jobId": "dee0c38a-1bf9-416a-bb31-328016fab7ec",
+          "bytes": 1843,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "b826a9e76c5bef446f2453b7db91fa9ceff7b8fcaf212506fdd28bb5fffc87c2"
+            }
+          ]
+        },
+        {
+          "name": "b7f5e5d08c69f5ae19a4.json",
+          "sessionId": "main",
+          "askId": "b9a48a24",
+          "jobId": "38e597e8-4f83-493b-bb29-218199f9cf7d",
+          "bytes": 2787,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "453f355744fba376753f01ab19c881866b990cf0e6a2a840f2085087cf71c7c4"
+            },
+            {
+              "file": "<HOME>/home/Documents/notes.md",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "5b6f55698cd54a3a132a06b1f67159a0bcc0ecc40ea3955ad190c846d550411f"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "bc7d648c6b545941f5d574baca76878fa33b5aedb565207ce0321ffff41c6d76"
+            }
+          ]
+        },
+        {
+          "name": "c8ea811cf5677e45cd2b.json",
+          "sessionId": "main",
+          "askId": "42a5e2b0",
+          "jobId": "1d3ff355-3bfc-48ed-b255-838cfd23e237",
+          "bytes": 618,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "5472622d64fbd939252c5174869af25af650e60f8f1157cafd9e4f4f857b14fc"
+            },
+            {
+              "file": "<HOME>/home/Documents/shopping.txt",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "59a6652698ab9685450246de1d0af96a8140578c52ceb2f75576237f98e74584"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": false,
+              "tool": "edit_file",
+              "blob": false,
+              "after": "8fb0df7955cd58c437b573b5fcffce025f30af9f016bf8389d88a000de3bb064"
+            },
+            {
+              "file": "<HOME>/home/Documents/notes.md",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "b22d93b52554eb013fb905f42dc5d7eab958d488426178ebc22e4b1349ff5012"
+            }
+          ]
         }
       ]
     }

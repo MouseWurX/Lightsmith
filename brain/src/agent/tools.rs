@@ -115,13 +115,21 @@ const CHECKED: &[&str] = &["write_file", "edit_file", "save_spreadsheet", "forge
 impl Groups {
     /// brain-prompting.js startGroups for a turn: the groups the user's words point at (toolbox.js guessGroups). The
     /// groups the Memory model matched by meaning, and those a chat used lately (stickyGroups), aren't ported.
-    pub fn start(env: &Env, text: &str, family: Option<&str>) -> Built<Groups> {
+    /// brain-prompting.js startGroups: the groups the message's words add, then the groups this chat used in its last
+    /// few messages (`sticky`, brain.stickyGroups).
+    pub fn start(env: &Env, text: &str, family: Option<&str>, sticky: &[String]) -> Built<Groups> {
         let all = groups_for(env)?;
         if let Some(g) = env.meaning_groups.first() {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
-        let loaded = all.iter().filter(|g| g.words.is_match(text)).map(|g| g.id.to_string()).collect();
-        Ok(Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)?, loaded })
+        let loaded: Vec<String> = all.iter().filter(|g| g.words.is_match(text)).map(|g| g.id.to_string()).collect();
+        let mut g = Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)?, loaded };
+        for id in sticky {
+            if !g.loaded.contains(id) {
+                g.loaded.push(id.clone());
+            }
+        }
+        Ok(g)
     }
     /// The groups a default home has, in Node's order.
     pub fn ids(&self) -> Vec<String> {

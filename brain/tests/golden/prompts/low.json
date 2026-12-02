@@ -15,62 +15,62 @@
         {
           "type": "start",
           "text": "What is a good name for a cat?",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "96b0632d",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "id": "483098ee",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Try ",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit.",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "4bdb4455",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "id": "5fa8c69e",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Try Biscuit.",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "4bdb4455",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "id": "5fa8c69e",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
           "sessionId": "main"
         }
       ],
@@ -79,13 +79,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360500,
+              "at": 1773480360574,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -101,14 +101,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360500,
-              "startedAt": 1773480360504,
+              "at": 1773480360574,
+              "startedAt": 1773480360579,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -124,14 +124,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360500,
-              "startedAt": 1773480360504,
+              "at": 1773480360574,
+              "startedAt": 1773480360579,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -179,15 +179,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "0d42374c-7a22-4e55-8721-4a442b7ec753",
+              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360500,
-              "startedAt": 1773480360504,
-              "doneAt": 1773480361181,
+              "at": 1773480360574,
+              "startedAt": 1773480360579,
+              "doneAt": 1773480361280,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -216,20 +216,21 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360509,
-          "id": "96b0632d"
+          "at": 1773480360585,
+          "id": "483098ee"
         },
         {
           "role": "assistant",
           "content": "Try Biscuit.",
-          "id": "4bdb4455",
-          "at": 1773480361136,
+          "id": "5fa8c69e",
+          "at": 1773480361231,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [
