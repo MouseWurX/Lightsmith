@@ -7,6 +7,8 @@
 // Handlers are plain functions of (Brain, Call) -> Reply, with no sockets, so they test without a server and the front
 // door stays the only place that speaks HTTP.
 
+pub mod chats;
+pub mod history;
 pub mod home;
 
 use serde_json::Value;
@@ -106,7 +108,14 @@ pub struct Route {
 }
 
 /// Every route ported so far. Groups are added by the slices (see PORT.md).
-pub const ROUTES: &[Route] = &[];
+pub const ROUTES: &[Route] = &[
+    Route { group: "history", method: "GET", path: "/api/history", handle: history::get_history },
+    Route { group: "chats", method: "GET", path: "/api/chats", handle: chats::get_chats },
+    Route { group: "chats", method: "GET", path: "/api/topics", handle: chats::get_topics },
+    Route { group: "chats", method: "GET", path: "/api/topics/messages", handle: chats::get_topic_messages },
+    Route { group: "chats", method: "GET", path: "/api/search", handle: chats::get_search },
+    Route { group: "chats", method: "GET", path: "/api/pins", handle: chats::get_pins },
+];
 
 /// The groups that exist, for checking --rust.
 pub fn groups() -> Vec<&'static str> {

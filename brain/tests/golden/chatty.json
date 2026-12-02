@@ -1,0 +1,1649 @@
+{
+  "GET /api/chats": {
+    "status": 200,
+    "body": {
+      "chats": [
+        {
+          "id": "work-1",
+          "title": "Work: budget (imported)",
+          "from": "chatgpt",
+          "messages": 3,
+          "lastTouched": 4102444710000,
+          "bytes": 424,
+          "summary": "",
+          "pinned": true
+        },
+        {
+          "id": "main",
+          "title": "Very first words about tabby cats and Starfall",
+          "messages": 22,
+          "lastTouched": 4102444800070,
+          "bytes": 5391,
+          "summary": "We planned the Starfall map and talked about cats.",
+          "pinned": false
+        },
+        {
+          "id": "cleared-chat",
+          "title": "before clearing",
+          "messages": 6,
+          "lastTouched": 4102444800002,
+          "bytes": 439,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "phone-a1",
+          "title": "(empty chat)",
+          "messages": 1,
+          "lastTouched": 4102444799996,
+          "bytes": 191,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "longtitle",
+          "title": "word word word word word word word word word word word word word abc😀",
+          "messages": 1,
+          "lastTouched": 1577836800001,
+          "bytes": 234,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "empty",
+          "title": "(empty chat)",
+          "messages": 0,
+          "lastTouched": 5,
+          "bytes": 45,
+          "summary": "",
+          "pinned": false
+        }
+      ],
+      "tidied": [
+        {
+          "id": "gone-1",
+          "title": "Trip to Lisbon",
+          "summary": "Planned a trip to Lisbon with the cat sitter.",
+          "from": 1577836800000,
+          "to": 1577836805000,
+          "removed": 1577836809000
+        },
+        {
+          "id": "gone-2",
+          "title": "Old Starfall notes",
+          "summary": "(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)",
+          "from": 0,
+          "to": 0,
+          "removed": 1
+        }
+      ]
+    }
+  },
+  "GET /api/history": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "n1u00000",
+        "at": 4102444800000,
+        "content": "Draw my cat Ünïcödé 猫 🐈 please",
+        "versions": [
+          {
+            "text": "Draw my cat",
+            "at": 4102444799995
+          }
+        ],
+        "pics": [
+          {
+            "name": "Tabby the cat",
+            "url": "/refs/a1b2c3d4.png"
+          },
+          {
+            "name": "Tabby",
+            "url": "/refs/eeeeeeee.jpg"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "id": "n1a00000",
+        "at": 4102444800010,
+        "content": "Here is your cat, **Tabby**.",
+        "media": [
+          {
+            "type": "image",
+            "url": "/images/cat-1.png"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "make_image",
+            "ms": 1200
+          }
+        ],
+        "guppi": [
+          {
+            "note": "fast"
+          }
+        ],
+        "fill": {
+          "used": 5000,
+          "ctx": 32768
+        },
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n2u00000",
+        "at": 4102444800020,
+        "content": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end",
+        "edited": 4102444800025,
+        "was": "Istanbul",
+        "editedBy": "you",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2a00000",
+        "at": 4102444800030,
+        "content": "",
+        "correction": "⚠ the brain stopped",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2s00000",
+        "at": 4102444800031,
+        "content": "A step line",
+        "step": true,
+        "replaced": true,
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n3u00000",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "[forgotten: secrets]",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "(Forgotten, as you asked.)",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n4u00000",
+        "at": 4102444800050,
+        "content": "edited by Bob",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n4a00000",
+        "at": 4102444800060,
+        "content": "I fixed my last line.",
+        "edited": true,
+        "was": "",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n5u00000",
+        "at": 4102444800070,
+        "content": "",
+        "media": [
+          {
+            "type": "audio",
+            "url": "/images/voice.webm"
+          }
+        ],
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?all=1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "o0u0000",
+        "at": 1577836800000,
+        "content": "Old question 0 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o0a0000",
+        "at": 1577836800002,
+        "content": "Old answer 0: the Starfall map has 0 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o1u0000",
+        "at": 1577836860000,
+        "content": "Old question 1 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o1a0000",
+        "at": 1577836860002,
+        "content": "Old answer 1: the Starfall map has 1 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o2u0000",
+        "at": 1577836920000,
+        "content": "Old question 2 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o2a0000",
+        "at": 1577836920002,
+        "content": "Old answer 2: the Starfall map has 2 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o3u0000",
+        "at": 1577836980000,
+        "content": "Old question 3 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o3a0000",
+        "at": 1577836980002,
+        "content": "Old answer 3: the Starfall map has 3 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o4u0000",
+        "at": 1577837040000,
+        "content": "Old question 4 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o4a0000",
+        "at": 1577837040002,
+        "content": "Old answer 4: the Starfall map has 4 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o5u0000",
+        "at": 1577837100000,
+        "content": "Old question 5 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o5a0000",
+        "at": 1577837100002,
+        "content": "Old answer 5: the Starfall map has 5 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n1u00000",
+        "at": 4102444800000,
+        "content": "Draw my cat Ünïcödé 猫 🐈 please",
+        "versions": [
+          {
+            "text": "Draw my cat",
+            "at": 4102444799995
+          }
+        ],
+        "pics": [
+          {
+            "name": "Tabby the cat",
+            "url": "/refs/a1b2c3d4.png"
+          },
+          {
+            "name": "Tabby",
+            "url": "/refs/eeeeeeee.jpg"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "id": "n1a00000",
+        "at": 4102444800010,
+        "content": "Here is your cat, **Tabby**.",
+        "media": [
+          {
+            "type": "image",
+            "url": "/images/cat-1.png"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "make_image",
+            "ms": 1200
+          }
+        ],
+        "guppi": [
+          {
+            "note": "fast"
+          }
+        ],
+        "fill": {
+          "used": 5000,
+          "ctx": 32768
+        },
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n2u00000",
+        "at": 4102444800020,
+        "content": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end",
+        "edited": 4102444800025,
+        "was": "Istanbul",
+        "editedBy": "you",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2a00000",
+        "at": 4102444800030,
+        "content": "",
+        "correction": "⚠ the brain stopped",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2s00000",
+        "at": 4102444800031,
+        "content": "A step line",
+        "step": true,
+        "replaced": true,
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n3u00000",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "[forgotten: secrets]",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "(Forgotten, as you asked.)",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n4u00000",
+        "at": 4102444800050,
+        "content": "edited by Bob",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n4a00000",
+        "at": 4102444800060,
+        "content": "I fixed my last line.",
+        "edited": true,
+        "was": "",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n5u00000",
+        "at": 4102444800070,
+        "content": "",
+        "media": [
+          {
+            "type": "audio",
+            "url": "/images/voice.webm"
+          }
+        ],
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "n1u00000",
+        "at": 4102444800000,
+        "content": "Draw my cat Ünïcödé 猫 🐈 please",
+        "versions": [
+          {
+            "text": "Draw my cat",
+            "at": 4102444799995
+          }
+        ],
+        "pics": [
+          {
+            "name": "Tabby the cat",
+            "url": "/refs/a1b2c3d4.png"
+          },
+          {
+            "name": "Tabby",
+            "url": "/refs/eeeeeeee.jpg"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "id": "n1a00000",
+        "at": 4102444800010,
+        "content": "Here is your cat, **Tabby**.",
+        "media": [
+          {
+            "type": "image",
+            "url": "/images/cat-1.png"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "make_image",
+            "ms": 1200
+          }
+        ],
+        "guppi": [
+          {
+            "note": "fast"
+          }
+        ],
+        "fill": {
+          "used": 5000,
+          "ctx": 32768
+        },
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n2u00000",
+        "at": 4102444800020,
+        "content": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end",
+        "edited": 4102444800025,
+        "was": "Istanbul",
+        "editedBy": "you",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2a00000",
+        "at": 4102444800030,
+        "content": "",
+        "correction": "⚠ the brain stopped",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2s00000",
+        "at": 4102444800031,
+        "content": "A step line",
+        "step": true,
+        "replaced": true,
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n3u00000",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "[forgotten: secrets]",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "(Forgotten, as you asked.)",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n4u00000",
+        "at": 4102444800050,
+        "content": "edited by Bob",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n4a00000",
+        "at": 4102444800060,
+        "content": "I fixed my last line.",
+        "edited": true,
+        "was": "",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n5u00000",
+        "at": 4102444800070,
+        "content": "",
+        "media": [
+          {
+            "type": "audio",
+            "url": "/images/voice.webm"
+          }
+        ],
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=cleared-chat": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "c2u00001",
+        "at": 4102444800001,
+        "content": "after clearing",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "c2a00001",
+        "at": 4102444800002,
+        "content": "visible",
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=cleared-chat&all=1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "c1u00001",
+        "at": 1650000000000,
+        "content": "before clearing",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "c1a00001",
+        "at": 1650000000001,
+        "content": "ok",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "content": "a turn with no time",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "content": "still no time",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "c2u00001",
+        "at": 4102444800001,
+        "content": "after clearing",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "c2a00001",
+        "at": 4102444800002,
+        "content": "visible",
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=empty": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/history?session=longtitle": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/history?session=longtitle&all=1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "lt000001",
+        "at": 1577836800000,
+        "content": "  word word word word word word word word word word word word word abc😀😀😀",
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=main&all=0": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "n1u00000",
+        "at": 4102444800000,
+        "content": "Draw my cat Ünïcödé 猫 🐈 please",
+        "versions": [
+          {
+            "text": "Draw my cat",
+            "at": 4102444799995
+          }
+        ],
+        "pics": [
+          {
+            "name": "Tabby the cat",
+            "url": "/refs/a1b2c3d4.png"
+          },
+          {
+            "name": "Tabby",
+            "url": "/refs/eeeeeeee.jpg"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "id": "n1a00000",
+        "at": 4102444800010,
+        "content": "Here is your cat, **Tabby**.",
+        "media": [
+          {
+            "type": "image",
+            "url": "/images/cat-1.png"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "make_image",
+            "ms": 1200
+          }
+        ],
+        "guppi": [
+          {
+            "note": "fast"
+          }
+        ],
+        "fill": {
+          "used": 5000,
+          "ctx": 32768
+        },
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n2u00000",
+        "at": 4102444800020,
+        "content": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end",
+        "edited": 4102444800025,
+        "was": "Istanbul",
+        "editedBy": "you",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2a00000",
+        "at": 4102444800030,
+        "content": "",
+        "correction": "⚠ the brain stopped",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2s00000",
+        "at": 4102444800031,
+        "content": "A step line",
+        "step": true,
+        "replaced": true,
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n3u00000",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "[forgotten: secrets]",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "(Forgotten, as you asked.)",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n4u00000",
+        "at": 4102444800050,
+        "content": "edited by Bob",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n4a00000",
+        "at": 4102444800060,
+        "content": "I fixed my last line.",
+        "edited": true,
+        "was": "",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n5u00000",
+        "at": 4102444800070,
+        "content": "",
+        "media": [
+          {
+            "type": "audio",
+            "url": "/images/voice.webm"
+          }
+        ],
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=nope": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/history?session=phone-a1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "p1u00001",
+        "at": 4102444799995,
+        "content": "",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "p1a00001",
+        "at": 4102444799996,
+        "content": "reply about Starfall",
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=wo.rk_-1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "w1u00001",
+        "at": 4102444700000,
+        "content": "Budget for Q3 — numbers please",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "w1a00001",
+        "at": 4102444710000,
+        "content": "Here are the Q3 numbers: 12, 15, 18.",
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=work-1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "w1u00001",
+        "at": 4102444700000,
+        "content": "Budget for Q3 — numbers please",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "w1a00001",
+        "at": 4102444710000,
+        "content": "Here are the Q3 numbers: 12, 15, 18.",
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/pins": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "pins": []
+    }
+  },
+  "GET /api/pins?session=guest-abc": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "pins": []
+    }
+  },
+  "GET /api/pins?session=main": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "pins": [
+        {
+          "id": "n1u00000",
+          "text": "Draw my cat"
+        }
+      ]
+    }
+  },
+  "GET /api/pins?session=work-1": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "pins": []
+    }
+  },
+  "GET /api/search": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/search?q=": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/search?q=%C3%BCn%C3%AFc%C3%B6d%C3%A9": {
+    "status": 200,
+    "body": [
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n1u00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Draw my cat Ünïcödé 猫 🐈 please",
+        "at": 4102444800000
+      }
+    ]
+  },
+  "GET /api/search?q=%CE%BF%CE%B4%CE%BF%CF%82": {
+    "status": 200,
+    "body": [
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n2u00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem…",
+        "at": 4102444800020
+      }
+    ]
+  },
+  "GET /api/search?q=%E7%8C%AB": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/search?q=%F0%9F%90%88": {
+    "status": 200,
+    "body": [
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n1u00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Draw my cat Ünïcödé 猫 🐈 please",
+        "at": 4102444800000
+      }
+    ]
+  },
+  "GET /api/search?q=STARFALL%20map": {
+    "status": 200,
+    "body": [
+      {
+        "type": "topic",
+        "id": "t1",
+        "title": "Starfall > Starfall map",
+        "snippet": "Rooms: 6. The needle room is last.",
+        "at": 1577836800100
+      },
+      {
+        "type": "summary",
+        "session": "main",
+        "title": "Summary: Very first words about tabby cats and Starfall",
+        "snippet": "We planned the Starfall map and talked about cats.",
+        "at": 0
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o5a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 5: the Starfall map has 5 rooms.",
+        "at": 1577837100002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o5u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 5 about the Starfall map",
+        "at": 1577837100000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o4a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 4: the Starfall map has 4 rooms.",
+        "at": 1577837040002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o4u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 4 about the Starfall map",
+        "at": 1577837040000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o3a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 3: the Starfall map has 3 rooms.",
+        "at": 1577836980002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o3u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 3 about the Starfall map",
+        "at": 1577836980000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o2a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 2: the Starfall map has 2 rooms.",
+        "at": 1577836920002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o2u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 2 about the Starfall map",
+        "at": 1577836920000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o1a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 1: the Starfall map has 1 rooms.",
+        "at": 1577836860002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o1u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 1 about the Starfall map",
+        "at": 1577836860000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o0a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 0: the Starfall map has 0 rooms.",
+        "at": 1577836800002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o0u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 0 about the Starfall map",
+        "at": 1577836800000
+      }
+    ]
+  },
+  "GET /api/search?q=Starfall": {
+    "status": 200,
+    "body": [
+      {
+        "type": "topic",
+        "id": "t1",
+        "title": "Starfall > Starfall map",
+        "snippet": "Rooms: 6. The needle room is last.",
+        "at": 1577836800100
+      },
+      {
+        "type": "summary",
+        "session": "main",
+        "title": "Summary: Very first words about tabby cats and Starfall",
+        "snippet": "We planned the Starfall map and talked about cats.",
+        "at": 0
+      },
+      {
+        "type": "note",
+        "kind": "memory",
+        "title": "Bob's memory",
+        "snippet": "- Starfall has six rooms.",
+        "at": 0
+      },
+      {
+        "type": "note",
+        "kind": "board",
+        "title": "Notice board",
+        "snippet": "Starfall release on Friday",
+        "at": 0
+      },
+      {
+        "type": "chat",
+        "session": "phone-a1",
+        "msgId": "p1a00001",
+        "title": "(empty chat)",
+        "who": "Bob",
+        "snippet": "reply about Starfall",
+        "at": 4102444799996
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o5a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 5: the Starfall map has 5 rooms.",
+        "at": 1577837100002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o5u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 5 about the Starfall map",
+        "at": 1577837100000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o4a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 4: the Starfall map has 4 rooms.",
+        "at": 1577837040002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o4u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 4 about the Starfall map",
+        "at": 1577837040000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o3a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 3: the Starfall map has 3 rooms.",
+        "at": 1577836980002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o3u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 3 about the Starfall map",
+        "at": 1577836980000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o2a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 2: the Starfall map has 2 rooms.",
+        "at": 1577836920002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o2u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 2 about the Starfall map",
+        "at": 1577836920000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o1a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 1: the Starfall map has 1 rooms.",
+        "at": 1577836860002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o1u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 1 about the Starfall map",
+        "at": 1577836860000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o0a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 0: the Starfall map has 0 rooms.",
+        "at": 1577836800002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o0u0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Old question 0 about the Starfall map",
+        "at": 1577836800000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "oldr0001",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Very first words about tabby cats and Starfall",
+        "at": 1577836791000
+      },
+      {
+        "type": "removed",
+        "title": "Tidied chat: Old Starfall notes",
+        "snippet": "(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)",
+        "at": 0
+      }
+    ]
+  },
+  "GET /api/search?q=a": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/search?q=budget": {
+    "status": 200,
+    "body": [
+      {
+        "type": "topic",
+        "id": "t3",
+        "title": "Budget",
+        "snippet": "Q3 numbers",
+        "at": 10
+      },
+      {
+        "type": "chat",
+        "session": "work-1",
+        "msgId": "w1u00001",
+        "title": "Work: budget (imported)",
+        "who": "you",
+        "snippet": "Budget for Q3 — numbers please",
+        "at": 4102444700000
+      },
+      {
+        "type": "chat",
+        "session": "work-1",
+        "msgId": "w0u00001",
+        "title": "Work: budget (imported)",
+        "who": "you",
+        "snippet": "Older budget talk",
+        "at": 1600000000000
+      }
+    ]
+  },
+  "GET /api/search?q=cat": {
+    "status": 200,
+    "body": [
+      {
+        "type": "topic",
+        "id": "t2",
+        "title": "Cats",
+        "snippet": "Tabby",
+        "at": 4102444800000
+      },
+      {
+        "type": "summary",
+        "session": "main",
+        "title": "Summary: Very first words about tabby cats and Starfall",
+        "snippet": "We planned the Starfall map and talked about cats.",
+        "at": 0
+      },
+      {
+        "type": "note",
+        "kind": "memory",
+        "title": "Bob's memory",
+        "snippet": "- The user's cat is called Tabby. ",
+        "at": 0
+      },
+      {
+        "type": "note",
+        "kind": "about",
+        "title": "About you",
+        "snippet": "I live in Lisbon with my cat.",
+        "at": 0
+      },
+      {
+        "type": "note",
+        "kind": "quick",
+        "title": "Quick notes",
+        "snippet": "- buy cat food",
+        "at": 0
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n1a00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Here is your cat.",
+        "at": 4102444800010
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n1u00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Draw my cat Ünïcödé 猫 🐈 please",
+        "at": 4102444800000
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "oldr0001",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "Very first words about tabby cats and Starfall",
+        "at": 1577836791000
+      },
+      {
+        "type": "removed",
+        "title": "Tidied chat: Trip to Lisbon",
+        "snippet": "Planned a trip to Lisbon with the cat sitter.",
+        "at": 1577836805000
+      }
+    ]
+  },
+  "GET /api/search?q=forgotten": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/search?q=i%CC%87stanbul": {
+    "status": 200,
+    "body": [
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n2u00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem…",
+        "at": 4102444800020
+      }
+    ]
+  },
+  "GET /api/search?q=lisbon": {
+    "status": 200,
+    "body": [
+      {
+        "type": "note",
+        "kind": "about",
+        "title": "About you",
+        "snippet": "I live in Lisbon with my cat.",
+        "at": 0
+      },
+      {
+        "type": "removed",
+        "title": "Tidied chat: Trip to Lisbon",
+        "snippet": "Planned a trip to Lisbon with the cat sitter.",
+        "at": 1577836805000
+      }
+    ]
+  },
+  "GET /api/search?q=lorem": {
+    "status": 200,
+    "body": [
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n2u00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem…",
+        "at": 4102444800020
+      }
+    ]
+  },
+  "GET /api/search?q=needle": {
+    "status": 200,
+    "body": [
+      {
+        "type": "topic",
+        "id": "t1",
+        "title": "Starfall > Starfall map",
+        "snippet": "Rooms: 6. The needle room is last.",
+        "at": 1577836800100
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "n2u00000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "you",
+        "snippet": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem…",
+        "at": 4102444800020
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "oldr0002",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Older reply with a needle inside it.",
+        "at": 1577836792000
+      }
+    ]
+  },
+  "GET /api/search?q=room": {
+    "status": 200,
+    "body": [
+      {
+        "type": "topic",
+        "id": "t1",
+        "title": "Starfall > Starfall map",
+        "snippet": "Rooms: 6. The needle room is last.",
+        "at": 1577836800100
+      },
+      {
+        "type": "note",
+        "kind": "memory",
+        "title": "Bob's memory",
+        "snippet": "- Starfall has six rooms.",
+        "at": 0
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o5a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 5: the Starfall map has 5 rooms.",
+        "at": 1577837100002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o4a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 4: the Starfall map has 4 rooms.",
+        "at": 1577837040002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o3a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 3: the Starfall map has 3 rooms.",
+        "at": 1577836980002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o2a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 2: the Starfall map has 2 rooms.",
+        "at": 1577836920002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o1a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 1: the Starfall map has 1 rooms.",
+        "at": 1577836860002
+      },
+      {
+        "type": "chat",
+        "session": "main",
+        "msgId": "o0a0000",
+        "title": "Very first words about tabby cats and Starfall",
+        "who": "Bob",
+        "snippet": "Old answer 0: the Starfall map has 0 rooms.",
+        "at": 1577836800002
+      }
+    ]
+  },
+  "GET /api/search?q=sent": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/search?q=tabby+six": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/search?q=undefined": {
+    "status": 200,
+    "body": [
+      {
+        "type": "topic",
+        "id": "t2",
+        "title": "Cats",
+        "snippet": "Tabby",
+        "at": 4102444800000
+      },
+      {
+        "type": "topic",
+        "id": "t4",
+        "title": "Pinned but no time",
+        "snippet": "",
+        "at": 0
+      }
+    ]
+  },
+  "GET /api/search?q=word+abc": {
+    "status": 200,
+    "body": [
+      {
+        "type": "chat",
+        "session": "longtitle",
+        "msgId": "lt000001",
+        "title": "word word word word word word word word word word word word word abc😀",
+        "who": "you",
+        "snippet": " word word word word word word word word word word word word word abc😀😀😀",
+        "at": 1577836800000
+      }
+    ]
+  },
+  "GET /api/topics": {
+    "status": 200,
+    "body": [
+      {
+        "id": "t3",
+        "name": "Budget",
+        "project": "",
+        "pinned": true,
+        "note": "",
+        "summary": "Q3 numbers",
+        "spans": [],
+        "lastSeen": 10,
+        "messages": 0
+      },
+      {
+        "id": "t4",
+        "name": "Pinned but no time",
+        "pinned": true,
+        "messages": 0
+      },
+      {
+        "id": "t2",
+        "name": "Cats",
+        "summary": "Tabby",
+        "spans": [
+          {
+            "session": "main",
+            "msgIds": [
+              "n1a00000"
+            ]
+          }
+        ],
+        "lastSeen": 4102444800000,
+        "pinned": false,
+        "messages": 1
+      },
+      {
+        "id": "t1",
+        "name": "Starfall map",
+        "project": "Starfall",
+        "aliases": [
+          "map",
+          null
+        ],
+        "summary": "The game map",
+        "note": "Rooms: 6. The needle room is last.",
+        "open": [
+          "How many doors?"
+        ],
+        "spans": [
+          {
+            "session": "main",
+            "msgIds": [
+              "o1u0000",
+              "o1a0000",
+              "oldr0002",
+              "n1u00000"
+            ]
+          },
+          {
+            "session": "work-1",
+            "msgIds": [
+              "w0u00001"
+            ]
+          }
+        ],
+        "lastSeen": 1577836800100,
+        "pics": [],
+        "messages": 5
+      }
+    ]
+  },
+  "GET /api/topics/messages": {
+    "status": 404,
+    "body": {
+      "error": "No such topic."
+    }
+  },
+  "GET /api/topics/messages?id=missing": {
+    "status": 404,
+    "body": {
+      "error": "No such topic."
+    }
+  },
+  "GET /api/topics/messages?id=t1": {
+    "status": 200,
+    "body": [
+      {
+        "session": "main",
+        "chat": "Very first words about tabby cats and Starfall",
+        "msgId": "n1u00000",
+        "role": "user",
+        "at": 4102444800000,
+        "text": "Draw my cat Ünïcödé 猫 🐈 please",
+        "media": []
+      },
+      {
+        "session": "work-1",
+        "chat": "Older budget talk",
+        "msgId": "w0u00001",
+        "role": "user",
+        "at": 1600000000000,
+        "text": "Older budget talk",
+        "media": []
+      },
+      {
+        "session": "main",
+        "chat": "Very first words about tabby cats and Starfall",
+        "msgId": "o1a0000",
+        "role": "assistant",
+        "at": 1577836860002,
+        "text": "Old answer 1: the Starfall map has 1 rooms.",
+        "media": []
+      },
+      {
+        "session": "main",
+        "chat": "Very first words about tabby cats and Starfall",
+        "msgId": "o1u0000",
+        "role": "user",
+        "at": 1577836860000,
+        "text": "Old question 1 about the Starfall map",
+        "media": []
+      },
+      {
+        "session": "main",
+        "chat": "Very first words about tabby cats and Starfall",
+        "msgId": "oldr0002",
+        "role": "assistant",
+        "at": 1577836792000,
+        "text": "Older reply with a needle inside it.",
+        "media": [
+          "/images/old.png"
+        ]
+      }
+    ]
+  },
+  "GET /api/topics/messages?id=t2": {
+    "status": 200,
+    "body": [
+      {
+        "session": "main",
+        "chat": "Very first words about tabby cats and Starfall",
+        "msgId": "n1a00000",
+        "role": "assistant",
+        "at": 4102444800010,
+        "text": "Here is your cat.",
+        "media": [
+          "/images/cat-1.png"
+        ]
+      }
+    ]
+  },
+  "GET /api/topics/messages?id=t3": {
+    "status": 200,
+    "body": []
+  }
+}
