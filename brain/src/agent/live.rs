@@ -454,7 +454,7 @@ impl Desk {
         Desk::new(Setup {
             env: Box::new(move || {
                 let cfg = crate::config::load(&home, &machine);
-                let Some(free) = (machine.free_mem)() else { return unsupported("the free memory on this system (read on Linux only so far)") };
+                let Some(free) = (machine.free_mem)() else { return unsupported("the free memory on this system (it could not be read)") };
                 let caps = crate::setup::capabilities(&cfg, &machine);
                 let c = |k: &str| caps.get(k) == Some(&Value::Bool(true));
                 let can = super::Can { hearing: c("hearing"), pictures: c("pictures"), video: c("video"), edits: c("edits"), voice: c("voice"), music: c("music"), sfx: c("sfx"), workshop: c("workshop") };

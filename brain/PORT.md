@@ -188,7 +188,9 @@ Origin and Referer on with Node's port, and Location back). Add groups with `BOB
 `BOB_CORE_RUST=chats`. While it is on, phones and other computers with remote access reach Node on the inner port.
 With `agent`, the Rust brain starts Lamplight itself; `--agent-engine PORT` (BOB_CORE_AGENT_ENGINE) points it at a
 model server already running on 127.0.0.1 instead (the front-door test uses that with the fake model server). The free
-memory the turn note shows is read on Linux only so far: on Windows and Mac a turn is refused by name.
+memory the turn note shows is read as Bob reads it: BOB_FREE_MEM_GB when set (tests), else MemAvailable on Linux,
+GlobalMemoryStatusEx on Windows, and vm_stat's free + inactive + speculative + purgeable pages on a Mac. The Windows
+and Mac readers are unproven in our lab, as we have yet to test them on those computers beyond the kit runners.
 
 Known: one live parity run (BOB_APP set, two Node-backed tests at once, first build on a busy machine) failed once and
 didn't repeat in 11 runs, so its message wasn't kept. The likely cause is Node's first walk of the model folders racing

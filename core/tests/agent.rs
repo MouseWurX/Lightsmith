@@ -79,6 +79,8 @@ fn start(root: &Path, replies: &str, agent: bool) -> (u16, Vec<Kid>) {
         .env("BOB_CONFIG", root.join("config.json"))
         .env("BOB_AGENT_DIR", root.join("home"))
         .env("TZ", "UTC")
+        // How much memory is free, as Bob's tests set it, so the computer running the test doesn't decide.
+        .env("BOB_FREE_MEM_GB", "20")
         .env("BOB_CORE_AGENT_ENGINE", engine.to_string());
     if agent {
         core.args(["--rust", "agent"]);

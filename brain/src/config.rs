@@ -200,17 +200,102 @@ fn passwd_name() -> String {
     .unwrap_or_default()
 }
 
-/// Linux's MemAvailable (what os.freemem() reads there). Not read on Windows or Mac yet.
+/// platform.js freeMemNow: BOB_FREE_MEM_GB when set (Bob's tests set it so the computer running them doesn't decide),
+/// else what os.freemem() reads (Linux MemAvailable, Windows GlobalMemoryStatusEx's available memory), and on a Mac
+/// vm_stat's free + inactive + speculative + purgeable pages, as Bob reads it there (os.freemem() alone counts only
+/// the free pages, far too low on a Mac).
 fn mem_available() -> Option<u64> {
+    if let Some(gb) = std::env::var("BOB_FREE_MEM_GB").ok().and_then(|v| v.trim().parse::<f64>().ok()) {
+        return Some((gb * 1024f64.powi(3)) as u64);
+    }
+    free_now()
+}
+
+#[cfg(target_os = "linux")]
+fn free_now() -> Option<u64> {
+    meminfo("MemAvailable:")
+}
+
+#[cfg(target_os = "linux")]
+fn mem_total() -> Option<u64> {
+    meminfo("MemTotal:")
+}
+
+#[cfg(target_os = "linux")]
+fn meminfo(key: &str) -> Option<u64> {
     let t = std::fs::read_to_string("/proc/meminfo").ok()?;
-    let kb: u64 = t.lines().find(|l| l.starts_with("MemAvailable:"))?.split_whitespace().nth(1)?.parse().ok()?;
+    let kb: u64 = t.lines().find(|l| l.starts_with(key))?.split_whitespace().nth(1)?.parse().ok()?;
     Some(kb * 1024)
 }
 
+#[cfg(windows)]
+fn memory_status() -> Option<windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: MEMORYSTATUSEX is plain data; dwLength is set as the call requires before it fills the rest.
+    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some(m)
+}
+
+#[cfg(windows)]
+fn free_now() -> Option<u64> {
+    memory_status().map(|m| m.ullAvailPhys)
+}
+
+#[cfg(windows)]
 fn mem_total() -> Option<u64> {
-    let t = std::fs::read_to_string("/proc/meminfo").ok()?;
-    let kb: u64 = t.lines().find(|l| l.starts_with("MemTotal:"))?.split_whitespace().nth(1)?.parse().ok()?;
-    Some(kb * 1024)
+    memory_status().map(|m| m.ullTotalPhys)
+}
+
+#[cfg(target_os = "macos")]
+fn sysctl_u64(name: &str) -> Option<u64> {
+    let c = std::ffi::CString::new(name).ok()?;
+    let mut v = 0u64;
+    let mut len = std::mem::size_of::<u64>();
+    // SAFETY: the name is a valid C string and the output buffer is a u64 whose size is passed in len.
+    let r = unsafe { libc::sysctlbyname(c.as_ptr(), &mut v as *mut u64 as *mut libc::c_void, &mut len, std::ptr::null_mut(), 0) };
+    (r == 0 && len > 0).then_some(v)
+}
+
+#[cfg(target_os = "macos")]
+fn mem_total() -> Option<u64> {
+    sysctl_u64("hw.memsize")
+}
+
+#[cfg(target_os = "macos")]
+fn free_now() -> Option<u64> {
+    let out = std::process::Command::new("/usr/bin/vm_stat").output().ok();
+    let bytes = out.map(|o| vm_stat_free(&String::from_utf8_lossy(&o.stdout))).unwrap_or(0);
+    if bytes > 0 {
+        return Some(mem_total().map_or(bytes, |t| bytes.min(t)));
+    }
+    // os.freemem() on a Mac: the free pages only.
+    let pages = sysctl_u64("vm.page_free_count")?;
+    // SAFETY: sysconf takes no pointers.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+    Some(pages * page.max(0) as u64)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn free_now() -> Option<u64> {
+    None
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn mem_total() -> Option<u64> {
+    None
+}
+
+/// platform.js parseVmStat: free + inactive + speculative + purgeable pages, times the page size it names (16 KB if
+/// it names none).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn vm_stat_free(text: &str) -> u64 {
+    let page = text.split("page size of ").nth(1).and_then(|r| r.split_whitespace().next()).and_then(|n| n.parse::<u64>().ok()).filter(|&n| n > 0).unwrap_or(16384);
+    let n = |k: &str| -> u64 {
+        let key = format!("Pages {k}:");
+        text.split(key.as_str()).nth(1).and_then(|r| r.split_whitespace().next()).and_then(|v| v.trim_end_matches('.').parse().ok()).unwrap_or(0)
+    };
+    (n("free") + n("inactive") + n("speculative") + n("purgeable")) * page
 }
 
 fn local_zone(env: &BTreeMap<String, String>) -> String {
@@ -2481,6 +2566,14 @@ fn added_url_ok(u: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_mac_counts_free_inactive_speculative_and_purgeable_pages() {
+        let t = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               10.\nPages active:                            999.\nPages inactive:                             20.\nPages speculative:                           3.\nPages purgeable:                             1.\n";
+        assert_eq!(vm_stat_free(t), 34 * 16384);
+        assert_eq!(vm_stat_free("Pages free: 2."), 2 * 16384);
+        assert_eq!(vm_stat_free(""), 0);
+    }
+
     use super::*;
 
     fn home_at(dir: &Path) -> Home {
