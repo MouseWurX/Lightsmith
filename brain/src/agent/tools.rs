@@ -19,6 +19,11 @@ fn schemas() -> &'static Value {
     S.get_or_init(|| serde_json::from_str(include_str!("tools.json")).expect("tools.json is valid JSON"))
 }
 
+/// A tool's schema as tools.json keeps it ({{USER}} and {{HOME}} still in), for checking what goes into a call.
+pub fn raw_schema(name: &str) -> Option<&'static Value> {
+    schema(name)
+}
+
 fn schema(name: &str) -> Option<&'static Value> {
     schemas().get(name)
 }
@@ -82,57 +87,101 @@ fn groups_for(env: &Env) -> Built<Vec<Group>> {
     ])
 }
 
-/// The tool groups of one step: the ones a default home has, which of them this turn added (none, in this slice), and
-/// what the answering brain's family hides.
+/// The tool groups of one turn: the ones a default home has, which of them are added (the user's words, "I can't"
+/// and the end-of-turn checks add them; use_tools does in Node), and what the answering brain's family hides.
+#[derive(Clone)]
 pub struct Groups {
     all: Vec<(String, String)>,
     hide: &'static [&'static str],
+    /// The groups added so far, in the order they were added (Node's Set).
+    pub loaded: Vec<String>,
 }
 
+/// toolbox.js and more-tools.js: each default group's tools that a default home can use, in Node's order.
+fn group_tools(id: &str) -> &'static [&'static str] {
+    match id {
+        "pictures" => &["make_image", "make_video", "save_reference", "make_music", "make_sound", "save_as"],
+        "diagrams" => &["make_diagram"],
+        "documents" => &["write_file", "edit_file", "save_spreadsheet", "search_files", "code_map", "git_look"],
+        "memory" => &["forget_topic", "tool_record"],
+        "calc" => &["calculate"],
+        _ => &[],
+    }
+}
+
+/// The tools that ask for an OK on a card of their own (a `check`): with one of them offered, ask_together comes too.
+const CHECKED: &[&str] = &["write_file", "edit_file", "save_spreadsheet", "forget_topic"];
+
 impl Groups {
-    /// brain-prompting.js startGroups for a turn: the groups the user's words point at, plus the ones the Memory model
-    /// matched by meaning. Either one adds a group's tools, which this slice doesn't build yet.
+    /// brain-prompting.js startGroups for a turn: the groups the user's words point at (toolbox.js guessGroups). The
+    /// groups the Memory model matched by meaning, and those a chat used lately (stickyGroups), aren't ported.
     pub fn start(env: &Env, text: &str, family: Option<&str>) -> Built<Groups> {
         let all = groups_for(env)?;
-        if let Some(g) = all.iter().find(|g| g.words.is_match(text)) {
-            return unsupported(format!("the {} tool group, which the message's words add", g.id));
-        }
         if let Some(g) = env.meaning_groups.first() {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
-        Ok(Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)? })
+        let loaded = all.iter().filter(|g| g.words.is_match(text)).map(|g| g.id.to_string()).collect();
+        Ok(Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)?, loaded })
     }
-    /// A group added this step (none are, in this slice).
-    pub fn has(&self, _id: &str) -> bool {
-        false
+    /// The groups a default home has, in Node's order.
+    pub fn ids(&self) -> Vec<String> {
+        self.all.iter().map(|g| g.0.clone()).collect()
+    }
+    /// Adds a group to this turn (ctx.loaded.add); a group this home doesn't have is left out, as Node's groupsFor check.
+    pub fn add(&mut self, id: &str) {
+        if self.all.iter().any(|g| g.0 == id) && !self.loaded.iter().any(|g| g == id) {
+            self.loaded.push(id.to_string());
+        }
+    }
+    /// The groups not added yet.
+    pub fn missing(&self) -> Vec<String> {
+        self.all.iter().filter(|g| !self.loaded.contains(&g.0)).map(|g| g.0.clone()).collect()
+    }
+    /// The group a tool belongs to (toolbox.js groupOf), if any.
+    pub fn group_of(&self, tool: &str) -> Option<String> {
+        self.all.iter().find(|g| group_tools(&g.0).contains(&tool)).map(|g| g.0.clone())
+    }
+    pub fn has(&self, id: &str) -> bool {
+        self.loaded.iter().any(|g| g == id)
     }
     pub fn hides(&self, tool: &str) -> bool {
         self.hide.contains(&tool)
     }
-    /// brain-prompting.js usable for a default home.
+    /// brain-prompting.js usable for a default home: a tool Bob has that isn't switched off.
     pub fn usable(&self, tool: &str) -> bool {
-        !OFF.contains(&tool)
+        (CORE.contains(&tool) || self.all.iter().any(|g| group_tools(&g.0).contains(&tool))) && !OFF.contains(&tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
     pub fn toolbox_prompt(&self) -> String {
-        if self.all.is_empty() {
+        let open: Vec<String> = self.all.iter().filter(|g| !self.loaded.contains(&g.0)).map(|(id, what)| format!("{id} = {what}")).collect();
+        if open.is_empty() {
             return String::new();
         }
-        let list: Vec<String> = self.all.iter().map(|(id, what)| format!("{id} = {what}")).collect();
-        format!("\n\nMore you CAN do: call use_tools with a group, then its tool. {}. Never say you can't do these.", list.join("; "))
+        format!("\n\nMore you CAN do: call use_tools with a group, then its tool. {}. Never say you can't do these.", open.join("; "))
     }
     /// frontDeskTools: the core (less what is off or hidden), then use_tools naming the groups not added yet.
     pub fn front_desk_tools(&self, env: &Env) -> Built<Vec<Value>> {
-        let names: Vec<&str> = CORE.iter().copied().filter(|n| *n != "use_tools" && self.usable(n) && !self.hides(n)).collect();
+        let mut names: Vec<&str> = CORE.to_vec();
+        for g in &self.loaded {
+            for t in group_tools(g) {
+                if !names.contains(t) {
+                    names.push(t);
+                }
+            }
+        }
+        if names.iter().any(|n| CHECKED.contains(n) && self.usable(n)) {
+            names.push("ask_together");
+        }
+        let names: Vec<&str> = names.into_iter().filter(|n| *n != "use_tools" && (self.usable(n) || *n == "ask_together") && !self.hides(n)).collect();
         let mut list = tool_schemas(env, &names)?;
-        if !self.all.is_empty() {
-            let ids: Vec<&str> = self.all.iter().map(|(id, _)| id.as_str()).collect();
+        let open = self.missing();
+        if !open.is_empty() {
             list.push(tidy_schema(&json!({
                 "type": "function",
                 "function": {
                     "name": "use_tools",
-                    "description": format!("Add a group of tools you need for this job, then call them. Groups: {}.", ids.join(", ")),
-                    "parameters": { "type": "object", "properties": { "group": { "type": "string", "description": "Which group", "enum": ids } }, "required": ["group"] }
+                    "description": format!("Add a group of tools you need for this job, then call them. Groups: {}.", open.join(", ")),
+                    "parameters": { "type": "object", "properties": { "group": { "type": "string", "description": "Which group", "enum": open } }, "required": ["group"] }
                 }
             })));
         }

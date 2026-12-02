@@ -547,6 +547,1391 @@
           "delayMs": 4000
         }
       ]
+    },
+    "claim-pc": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I've opened Notepad for you."
+        },
+        {
+          "content": "Sorry, I have not opened anything. I'm well, thanks for asking."
+        }
+      ]
+    },
+    "claim-observe": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "How is my computer doing?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I was just checking the system memory and the CPU load looks fine."
+        },
+        {
+          "content": "The Right now line says the memory is about a third in use, so it looks fine."
+        }
+      ]
+    },
+    "empty": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": ""
+        },
+        {
+          "content": "Hello Sam, all good here."
+        }
+      ]
+    },
+    "empty-twice": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": ""
+        },
+        {
+          "content": ""
+        }
+      ]
+    },
+    "cant": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I can't do that."
+        },
+        {
+          "content": "I'm well, thanks. What can I help with?"
+        }
+      ]
+    },
+    "promise": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Let me check your notice board."
+        },
+        {
+          "content": "I'll check it now."
+        }
+      ],
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      }
+    },
+    "promise-kept": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Let me check your notice board."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "One quest: fix the bike."
+        }
+      ],
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      }
+    },
+    "said-sent": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I'm well. I've sent the message to Alex as well."
+        }
+      ]
+    },
+    "said-switch": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I'm well. Web search is now on, by the way."
+        }
+      ]
+    },
+    "record-claim": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I'm well. I've deleted the old files for you."
+        }
+      ]
+    },
+    "turn-claim": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I've saved the file to your desktop."
+        },
+        {
+          "content": "Sorry, I did not save anything."
+        }
+      ]
+    },
+    "error-hint": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is in /etc/hostname?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_host",
+              "name": "read_file",
+              "arguments": {
+                "path": "/etc/hostname"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I'm not allowed to read that file."
+        }
+      ]
+    },
+    "repeat": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "never sent"
+        }
+      ],
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost.\n"
+      }
+    },
+    "two-calls": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_file",
+              "arguments": {
+                "path": "a.md"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "read_file",
+              "arguments": {
+                "path": "b.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Both read: tomatoes and beans."
+        }
+      ],
+      "files": {
+        "inn/a.md": "Tomatoes.\n",
+        "inn/b.md": "Beans.\n"
+      }
+    },
+    "refused": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "read_file",
+              "arguments": {
+                "path": "/etc/one.txt"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "read_file",
+              "arguments": {
+                "path": "/etc/two.txt"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "read_file",
+              "arguments": {
+                "path": "/etc/three.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Those places are off-limits to me."
+        }
+      ]
+    },
+    "stale": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "read_file",
+              "arguments": {
+                "path": "n1.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "read_file",
+              "arguments": {
+                "path": "n2.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "read_file",
+              "arguments": {
+                "path": "n3.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "read_file",
+              "arguments": {
+                "path": "n4.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_5",
+              "name": "read_file",
+              "arguments": {
+                "path": "n5.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_6",
+              "name": "read_file",
+              "arguments": {
+                "path": "n6.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "They all say the same thing."
+        }
+      ],
+      "files": {
+        "inn/n1.md": "Same words.\n",
+        "inn/n2.md": "Same words.\n",
+        "inn/n3.md": "Same words.\n",
+        "inn/n4.md": "Same words.\n",
+        "inn/n5.md": "Same words.\n",
+        "inn/n6.md": "Same words.\n"
+      }
+    },
+    "record-edit": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I'm well. I've updated your config file."
+        }
+      ]
+    },
+    "file-claim": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Save the list to a file called list.txt",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "I've written a file with the list."
+        },
+        {
+          "content": "Sorry, I have not saved it yet."
+        }
+      ]
+    },
+    "picture-ask": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Draw me a picture of a cat",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Here is a cat for you: a fluffy one."
+        },
+        {
+          "content": "Sorry, no picture this time."
+        }
+      ]
+    },
+    "two-steps": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Read notes.txt and read plan.md",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_n",
+              "name": "read_file",
+              "arguments": {
+                "path": "notes.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your notes say: buy milk."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_p",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Notes: buy milk. Plan: plant the tomatoes."
+        }
+      ],
+      "files": {
+        "inn/notes.txt": "Buy milk.\n",
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost.\n"
+      }
+    },
+    "bounce": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_x",
+              "name": "read_file",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_y",
+              "name": "read_file",
+              "arguments": {
+                "file": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your plan: plant the tomatoes."
+        }
+      ],
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost.\n"
+      }
+    },
+    "seven-calls": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "read_file",
+              "arguments": {
+                "path": "s1.md"
+              }
+            },
+            {
+              "id": "call_2",
+              "name": "read_file",
+              "arguments": {
+                "path": "s2.md"
+              }
+            },
+            {
+              "id": "call_3",
+              "name": "read_file",
+              "arguments": {
+                "path": "s3.md"
+              }
+            },
+            {
+              "id": "call_4",
+              "name": "read_file",
+              "arguments": {
+                "path": "s4.md"
+              }
+            },
+            {
+              "id": "call_5",
+              "name": "read_file",
+              "arguments": {
+                "path": "s5.md"
+              }
+            },
+            {
+              "id": "call_6",
+              "name": "read_file",
+              "arguments": {
+                "path": "s6.md"
+              }
+            },
+            {
+              "id": "call_7",
+              "name": "read_file",
+              "arguments": {
+                "path": "s7.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Read six of them."
+        }
+      ],
+      "files": {
+        "inn/s1.md": "Note 1.\n",
+        "inn/s2.md": "Note 2.\n",
+        "inn/s3.md": "Note 3.\n",
+        "inn/s4.md": "Note 4.\n",
+        "inn/s5.md": "Note 5.\n",
+        "inn/s6.md": "Note 6.\n",
+        "inn/s7.md": "Note 7.\n"
+      }
+    },
+    "answer-now": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "read_file",
+              "arguments": {
+                "path": "a.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "read_file",
+              "arguments": {
+                "path": "a.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "read_file",
+              "arguments": {
+                "path": "b.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "read_file",
+              "arguments": {
+                "path": "b.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_5",
+              "name": "read_file",
+              "arguments": {
+                "path": "c.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_6",
+              "name": "read_file",
+              "arguments": {
+                "path": "c.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "A, B and C read."
+        }
+      ],
+      "files": {
+        "inn/a.md": "Apples.\n",
+        "inn/b.md": "Bananas.\n",
+        "inn/c.md": "Cherries.\n"
+      }
+    },
+    "errors": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "read_file",
+              "arguments": {
+                "path": "missing1.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "read_file",
+              "arguments": {
+                "path": "missing2.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "read_file",
+              "arguments": {
+                "path": "missing3.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "read_file",
+              "arguments": {
+                "path": "missing4.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_5",
+              "name": "read_file",
+              "arguments": {
+                "path": "missing5.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_6",
+              "name": "read_file",
+              "arguments": {
+                "path": "missing6.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "None of those files are there."
+        }
+      ]
+    },
+    "stale-calls": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Hello Bob, how are you today?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "read_file",
+              "arguments": {
+                "path": "n1.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "read_file",
+              "arguments": {
+                "path": "n2.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "read_file",
+              "arguments": {
+                "path": "n3.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "read_file",
+              "arguments": {
+                "path": "n4.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_5",
+              "name": "read_file",
+              "arguments": {
+                "path": "n5.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_6",
+              "name": "read_file",
+              "arguments": {
+                "path": "n6.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_7",
+              "name": "read_file",
+              "arguments": {
+                "path": "n7.md"
+              }
+            }
+          ]
+        }
+      ],
+      "files": {
+        "inn/n1.md": "Same words.\n",
+        "inn/n2.md": "Same words.\n",
+        "inn/n3.md": "Same words.\n",
+        "inn/n4.md": "Same words.\n",
+        "inn/n5.md": "Same words.\n",
+        "inn/n6.md": "Same words.\n",
+        "inn/n7.md": "Same words.\n"
+      }
+    },
+    "moot-short": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit. It is short and friendly."
+        }
+      ]
+    },
+    "moot-tool-step": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What does my plan say?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "list_folder: inn"
+        }
+      ],
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost.\n"
+      }
+    },
+    "solo-high-improve": {
+      "settings": {
+        "userName": "Sam",
+        "soloEffort": true,
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Improve it: give a reason for each name, not only for Biscuit."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short and warm, and easy to call across a room. Pepper suits a lively cat, Miso a small and cute one, and Juniper a calm one. Captain Whiskers works if the cat has a big personality and you like a name with a bit of fun in it."
+        }
+      ]
+    },
+    "solo-max-rounds": {
+      "settings": {
+        "userName": "Sam",
+        "soloEffort": true,
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "extreme"
+        }
+      ],
+      "replies": [
+        {
+          "content": "1. Pick three short, friendly cat names. Worked if each is one or two syllables.\n2. Say in a line why each one works. Worked if every name has a reason."
+        },
+        {
+          "content": "Improve it: the first job should also say how the names were picked."
+        },
+        {
+          "content": "1. Pick three short, friendly cat names, saying how they were picked. Worked if each is one or two syllables.\n2. Say in a line why each one works. Worked if every name has a reason."
+        },
+        {
+          "content": "Improve it: still no way to check the second job."
+        },
+        {
+          "content": "Picked Biscuit, Miso and Pepper from the short names people call most: all short and friendly. Worked."
+        },
+        {
+          "content": "Biscuit is warm and cosy, Miso is short and cute, Pepper suits a lively cat. Worked."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Improve it: give a reason for each name, not only for Biscuit."
+        },
+        {
+          "content": "Biscuit is a good pick: it is short and warm, and easy to call across a room. Pepper suits a lively cat, Miso a small and cute one, and Juniper a calm one. Captain Whiskers works if the cat has a big personality and you like a name with a bit of fun in it."
+        },
+        {
+          "content": "Looks right. Every name has its reason now."
+        }
+      ]
+    },
+    "moot-fixes": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "Needs fixes: the answer gives no reason for Juniper."
+        }
+      ]
+    },
+    "moot-unclear": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "And a name for a dog?",
+          "effort": "extreme"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Rex is a good pick: it is short, easy to call across a park, and it suits a dog of any size. If you want more choices, Biscuit, Pepper and Scout are friendly too, and Captain Barksalot works if the dog has a big personality."
+        },
+        {
+          "content": "Mostly fine, though a reason for Scout would help."
+        }
+      ]
+    },
+    "list-folder": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is in my garden folder?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/garden"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/garden",
+                "only": "*.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your garden folder has a beds folder, Plan-2.md and seeds.txt."
+        }
+      ],
+      "files": {
+        "inn/garden/seeds.txt": "tomato\nbean\n",
+        "inn/garden/Plan-2.md": "# Plan\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\nWater every morning.\n",
+        "inn/garden/beds/a.txt": "bed a\n",
+        "inn/garden/.env": "KEY=1\n"
+      }
+    },
+    "notice-board": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "- Water the tomatoes\n- [ ] Buy seeds\n# not an item"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "Buy seeds"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "notice_board",
+              "arguments": {
+                "action": "done",
+                "content": "water the tomatoes"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "notice_board",
+              "arguments": {
+                "action": "done",
+                "content": "walk the dog"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done: buying seeds is on your board, and watering the tomatoes is ticked off."
+        }
+      ]
+    },
+    "ask-user": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Help me name my cat.",
+          "effort": "low",
+          "approve": true,
+          "note": "Short ones"
+        },
+        {
+          "text": "And my dog?",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "ask_user",
+              "arguments": {
+                "question": "What kind of  names do you like?",
+                "choices": [
+                  "Short ones",
+                  "Funny ones",
+                  "Short ones",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Short ones it is: Biscuit, Miso or Pepper."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "ask_user",
+              "arguments": {
+                "question": "Big dog or small dog?",
+                "choices": "Big"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "ask_user",
+              "arguments": {
+                "question": "Big dog or small dog?",
+                "choices": [
+                  "Big",
+                  "Small"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "I'll guess a big dog: Rex."
+        }
+      ]
     }
   }
 }

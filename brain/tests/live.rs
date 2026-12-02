@@ -33,12 +33,28 @@ use std::time::{Duration, Instant};
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
 /// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
-const REFUSED: &[(&str, &str)] = &[
-    ("high", "the reviewer copy in a live turn"),
-    ("max", "the reviewer copy in a live turn"),
-    ("solo-high", "the reviewer copy in a live turn"),
-    ("solo-max", "the reviewer copy in a live turn"),
-];
+/// tests/prompts.rs `deliberate`: with Effort on one brain at Max, Node thinks on every request of the job; the
+/// owner's rule is thinking on plan and review steps only. Such a request equals Node's in everything but the thinking
+/// switch and the sampling preset that goes with it, and says `enable_thinking: false`.
+fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
+    const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
+    let (Ok(w), Ok(g)) = (serde_json::from_str::<Value>(want), serde_json::from_str::<Value>(got)) else { return false };
+    let off = json!({ "enable_thinking": false });
+    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
+    if !(solo_max && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+        return false;
+    }
+    let strip = |v: &Value| {
+        let mut o = v.as_object().cloned().unwrap_or_default();
+        for k in THINK_KEYS {
+            o.remove(*k);
+        }
+        Value::Object(o)
+    };
+    strip(&w) == strip(&g)
+}
+
+const REFUSED: &[(&str, &str)] = &[];
 
 fn read(p: &Path) -> Value {
     let text = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())).replace("\r\n", "\n");
@@ -266,7 +282,18 @@ fn first_diff(what: &str, want: &[Value], got: &[Value]) -> String {
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize), String> {
     let case = read(file);
     let name = case["case"].as_str().unwrap_or("?").to_string();
-    let base = std::env::temp_dir().join(format!("ls-live-{}-{name}", std::process::id()));
+    // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
+    // text, and an error names the home folder.
+    let tmp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let mut stem = format!("ls-live-{}-{name}", std::process::id());
+    if let Some(n) = case.get("homeLen").and_then(Value::as_u64).map(|n| n as usize) {
+        let room = n.saturating_sub(tmp.display().to_string().len() + 1);
+        if room >= 12 {
+            stem = format!("{stem}{}", "x".repeat(room));
+            stem.truncate(room);
+        }
+    }
+    let base = tmp.join(stem);
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     let root = std::fs::canonicalize(&base).unwrap();
@@ -299,7 +326,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home_dir.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        std::fs::write(f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap())).unwrap();
+        std::fs::write(&f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap())).unwrap();
+        // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)) as u64);
+        std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
     }
     let config_file = root.join("config.json");
     std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
@@ -351,7 +381,11 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
             if ev["type"] == "approval" && !stopped {
                 if let Some(a) = turn.get("approve").and_then(Value::as_bool) {
-                    desk.approve(&json!({ "id": ev["id"], "allow": a }));
+                    let mut body = json!({ "id": ev["id"], "allow": a });
+                    if let Some(n) = turn.get("note").and_then(Value::as_str) {
+                        body["note"] = json!(n);
+                    }
+                    desk.approve(&body);
                 }
             }
             if ev["type"] == "done" {
@@ -368,8 +402,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         // the requests
         let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| b.replace(&root_s, "<HOME>")).collect();
         let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| serde_json::to_string(&r["body"]).unwrap()).collect();
-        if sent != want {
-            let k = (0..want.len().max(sent.len())).find(|k| want.get(*k) != sent.get(*k)).unwrap();
+        let same = |k: usize| match (want.get(k), sent.get(k)) {
+            (Some(w), Some(g)) => w == g || deliberate(case, turn, w, g),
+            _ => false,
+        };
+        if (0..want.len().max(sent.len())).any(|k| !same(k)) {
+            let k = (0..want.len().max(sent.len())).find(|k| !same(*k)).unwrap();
             let (w, g) = (want.get(k).cloned().unwrap_or("-".into()), sent.get(k).cloned().unwrap_or("-".into()));
             let at = w.chars().zip(g.chars()).take_while(|(a, b)| a == b).count();
             let errs: Vec<String> = got.iter().filter(|e| e["type"] == "error").map(|e| e["text"].to_string()).collect();

@@ -15,320 +15,320 @@
         {
           "type": "start",
           "text": "What is a good name for a cat?",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "e761f30b",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "id": "a2330077",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "good ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "pick: ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short, ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "easy ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "call ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "across ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "room, ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "suits ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cat ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "of ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "any ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "colour. ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "If ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "you ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "want ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "more ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "choices, ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pepper, ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Miso ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Juniper ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "too, ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Captain ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Whiskers ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "works ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "if ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cat ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "big ",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "personality.",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "212a4676",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "id": "38749d9f",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "212a4676",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "id": "38749d9f",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "e2c168c9-4adc-4d87-8f0e-03b30e3a6edf",
+          "turnId": "a0e2df8f-1d44-4029-a7f2-c4cf72fbb156",
           "sessionId": "main"
         }
       ],
@@ -336,14 +336,14 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360486,
-          "id": "e761f30b"
+          "at": 1773480360651,
+          "id": "a2330077"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "id": "212a4676",
-          "at": 1773480361115,
+          "id": "38749d9f",
+          "at": 1773480361320,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -708,5 +708,6 @@
         "repeat_penalty": 1
       }
     }
-  ]
+  ],
+  "homeLen": 22
 }

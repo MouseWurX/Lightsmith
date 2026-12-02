@@ -15,6 +15,11 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # (generated from his source by tests/prompts/gen-words.mjs) they pick exactly what his do; hand-written matchers would
 # drift. Only std and Unicode: no SIMD or speed extras are needed for a few short texts.
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+# Why fancy-regex: Bob's honesty and loop checks (said-done.js, honest.js, verify.js, answer-checks.js, loop-help.js)
+# use JavaScript lookbehinds and lookaheads, which the regex crate has no way to run. agent/jsre.rs turns each JS
+# pattern into fancy-regex syntax as written, so the checks match what his do. Its defaults are only std, perf and
+# unicode, on top of the regex crate already here.
+fancy-regex = "0.14"
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask. Only statfs is used,
 # on Mac and Linux; it is already in the workspace's lock file.
 [target.'cfg(unix)'.dependencies]

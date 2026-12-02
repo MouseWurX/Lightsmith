@@ -311,5 +311,550 @@
         ]
       }
     }
+  },
+  "make_image": {
+    "type": "function",
+    "function": {
+      "name": "make_image",
+      "description": "Paint a picture, or change one (give a reference). Also posters, banners, logos and thumbnails.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "New picture: the full prompt. Edit: only what to change, like \"Swap his hat for a tiara\", or it gets repainted."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Default 1024. Leave out for edits."
+          },
+          "height": {
+            "type": "integer",
+            "description": "Default 1024. Leave out for edits."
+          },
+          "reference": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 4 pictures to edit or paint from: a shelf or attached name, \"last\" (your newest) or a painted file."
+          },
+          "mode": {
+            "type": "string",
+            "description": "With a reference: keep_look = edit it, same look (default); start_from = rework the picture (the look can drift); new = paint anew.",
+            "enum": [
+              "keep_look",
+              "start_from",
+              "new"
+            ]
+          },
+          "strength": {
+            "type": "number",
+            "description": "start_from only: how much changes, 0.1 to 0.95. Default 0.6."
+          },
+          "save_to": {
+            "type": "string",
+            "description": "Where to keep a copy, like ~/Pictures/logo.png."
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  },
+  "make_video": {
+    "type": "function",
+    "function": {
+      "name": "make_video",
+      "description": "Make a short video clip (takes minutes).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Subject, motion, camera, style."
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "1 to 5, default 2."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Default 832."
+          },
+          "height": {
+            "type": "integer",
+            "description": "Default 480."
+          },
+          "reference": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A picture name to start from."
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  },
+  "save_reference": {
+    "type": "function",
+    "function": {
+      "name": "save_reference",
+      "description": "Put a picture on the reference shelf to reuse by name: one you painted or one attached in chat.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "picture": {
+            "type": "string",
+            "description": "The painted file name or the attached picture's name."
+          },
+          "name": {
+            "type": "string",
+            "description": "Short name, like \"Captain Mira\"."
+          },
+          "kind": {
+            "type": "string",
+            "description": "What it is.",
+            "enum": [
+              "character",
+              "scene",
+              "style",
+              "object"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "description": "Anything to remember about it."
+          }
+        },
+        "required": [
+          "picture",
+          "name",
+          "kind"
+        ]
+      }
+    }
+  },
+  "make_music": {
+    "type": "function",
+    "function": {
+      "name": "make_music",
+      "description": "Make a piece of music (takes a few minutes).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Style tags: genre, mood, instruments, tempo, like \"chiptune, upbeat, 140 bpm\". No style given? Pick one and say which."
+          },
+          "lyrics": {
+            "type": "string",
+            "description": "With [verse] and [chorus]. Empty = instrumental."
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "10 to 240, default 30."
+          },
+          "title": {
+            "type": "string",
+            "description": "2 to 5 words. Make one up if none given."
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  },
+  "make_sound": {
+    "type": "function",
+    "function": {
+      "name": "make_sound",
+      "description": "Make a short sound effect.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "What it sounds like: \"heavy wooden door creaking open in a stone hall\"."
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "1 to 20, default 5."
+          },
+          "save_to": {
+            "type": "string",
+            "description": "Where to keep a copy, like ~/Pictures/logo.png."
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  },
+  "save_as": {
+    "type": "function",
+    "function": {
+      "name": "save_as",
+      "description": "Save a copy of something you made as another file type; the original stays. Pictures: png, jpg, webp, gif. Clips: mp4, webm, gif. Sound: wav, mp3, ogg, flac. Not diagrams.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The file name, or \"last\" for the newest."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "png",
+              "jpg",
+              "webp",
+              "gif",
+              "mp4",
+              "webm",
+              "wav",
+              "mp3",
+              "ogg",
+              "flac"
+            ]
+          },
+          "save_to": {
+            "type": "string",
+            "description": "Where to keep a copy, like ~/Pictures/logo.png."
+          }
+        },
+        "required": [
+          "name",
+          "format"
+        ]
+      }
+    }
+  },
+  "make_diagram": {
+    "type": "function",
+    "function": {
+      "name": "make_diagram",
+      "description": "Draw a flowchart or other diagram in the chat, in Mermaid. To change one, send the whole changed diagram again.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "A short title, 2 to 6 words."
+          },
+          "mermaid": {
+            "type": "string",
+            "description": "Mermaid, starting with its type: \"flowchart TD\" (or LR), sequenceDiagram, mindmap, timeline, gantt, pie, classDiagram, erDiagram, stateDiagram-v2."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "png",
+              "svg",
+              "pdf"
+            ],
+            "description": "Only if {{USER}} named png, svg or pdf."
+          },
+          "save_to": {
+            "type": "string",
+            "description": "Where to keep a copy, like ~/Pictures/logo.png."
+          }
+        },
+        "required": [
+          "mermaid"
+        ]
+      }
+    }
+  },
+  "write_file": {
+    "type": "function",
+    "function": {
+      "name": "write_file",
+      "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks {{USER}} first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Full file path."
+          },
+          "content": {
+            "type": "string",
+            "description": "The full file contents."
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ]
+      }
+    }
+  },
+  "edit_file": {
+    "type": "function",
+    "function": {
+      "name": "edit_file",
+      "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. {{USER}} approves each change.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Full file path."
+          },
+          "find": {
+            "type": "string",
+            "description": "The exact text, copied from the file."
+          },
+          "replace": {
+            "type": "string",
+            "description": "The new text."
+          },
+          "more": {
+            "type": "array",
+            "description": "More changes, in order, all or none.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "find": {
+                  "type": "string"
+                },
+                "replace": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "find",
+                "replace"
+              ]
+            }
+          }
+        },
+        "required": [
+          "path",
+          "find",
+          "replace"
+        ]
+      }
+    }
+  },
+  "save_spreadsheet": {
+    "type": "function",
+    "function": {
+      "name": "save_spreadsheet",
+      "description": "Save a table as a CSV file in the ledger folder (opens in Excel). Never overwrites.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Short file name, like monthly-bills."
+          },
+          "csv": {
+            "type": "string",
+            "description": "CSV text with a header row first."
+          }
+        },
+        "required": [
+          "name",
+          "csv"
+        ]
+      }
+    }
+  },
+  "code_map": {
+    "type": "function",
+    "function": {
+      "name": "code_map",
+      "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "Project name. Leave out for the main project."
+          },
+          "folder": {
+            "type": "string",
+            "description": "A full folder path instead, like one folder of a big project."
+          }
+        }
+      }
+    }
+  },
+  "git_look": {
+    "type": "function",
+    "function": {
+      "name": "git_look",
+      "description": "See what changed in a project folder with git: status (changed files), changes (line by line) or history (recent commits). Read-only; never for running, building, testing or installing.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "description": "status, changes or history",
+            "enum": [
+              "status",
+              "changes",
+              "history"
+            ]
+          },
+          "project": {
+            "type": "string",
+            "description": "Project name. Leave out for the main project."
+          },
+          "folder": {
+            "type": "string",
+            "description": "A full folder path instead."
+          },
+          "file": {
+            "type": "string",
+            "description": "One file, for changes or history."
+          }
+        },
+        "required": [
+          "what"
+        ]
+      }
+    }
+  },
+  "forget_topic": {
+    "type": "function",
+    "function": {
+      "name": "forget_topic",
+      "description": "Forget what was said about a topic, when {{USER}} asks. {{USER}} sees a preview and decides. mode note (default) keeps the short topic note; all forgets that too.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "The topic, in the user's words."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "note",
+              "all"
+            ]
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      }
+    }
+  },
+  "tool_record": {
+    "type": "function",
+    "function": {
+      "name": "tool_record",
+      "description": "Your saved tool calls, word for word (ask, inputs, result, thinking). For \"why did you...\". Quote it; never guess.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "missed",
+              "worked",
+              "any"
+            ]
+          },
+          "job": {
+            "type": "string",
+            "description": "this, last or an id"
+          },
+          "words": {
+            "type": "string"
+          },
+          "last": {
+            "type": "integer",
+            "description": "1-10"
+          }
+        }
+      }
+    }
+  },
+  "calculate": {
+    "type": "function",
+    "function": {
+      "name": "calculate",
+      "description": "Work out a sum exactly, or convert units. Use it for any arithmetic, money, percent or unit question instead of working it out yourself.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sum": {
+            "type": "string",
+            "description": "The sum, like \"(1299.99 * 0.13) + 15\", \"15% of 80\", \"sqrt(2)\", \"2^64\", \"round(22/7, 3)\". Leave out for a unit conversion."
+          },
+          "value": {
+            "type": "string",
+            "description": "Unit conversion: the amount (a number or a sum)."
+          },
+          "from": {
+            "type": "string",
+            "description": "Unit conversion: its unit, like km, lb, F, cup, GB."
+          },
+          "to": {
+            "type": "string",
+            "description": "Unit conversion: the unit wanted."
+          }
+        }
+      }
+    }
+  },
+  "ask_together": {
+    "type": "function",
+    "function": {
+      "name": "ask_together",
+      "description": "Before a job needing several OKs, list those steps with the exact tool and args. {{USER}} answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "why": {
+            "type": "string",
+            "description": "One short line: what the whole job is for."
+          },
+          "steps": {
+            "type": "array",
+            "description": "Every step that needs an OK, in order.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "description": "The tool you will call, like run_command or file_hands."
+                },
+                "args": {
+                  "type": "object",
+                  "description": "The exact arguments you will call it with."
+                },
+                "say": {
+                  "type": "string",
+                  "description": "The step in a few plain words."
+                }
+              },
+              "required": [
+                "tool",
+                "args"
+              ]
+            }
+          }
+        },
+        "required": [
+          "steps"
+        ]
+      }
+    }
   }
 }

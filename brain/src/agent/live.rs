@@ -10,7 +10,8 @@
 //
 // Nothing here reads the real computer: the settings, the clock and the engine come in through `Setup`.
 
-use super::flow::{self, Clock, Driver};
+use super::flow::{self, Clock, Driver, Ran};
+use super::guards;
 use super::run_tools::{self, KEEPS_FOR_LATER, OUTSIDE_CARD_NOTE};
 use super::stream::{self, Fail, Wait};
 use super::{unsupported, Built, Env};
@@ -38,6 +39,10 @@ pub trait Link: Send + Sync {
     /// Has `model` loaded with `ctx` (the chat memory the request was built for). When a load is needed, `loading` is
     /// told first, with the seconds it usually takes and the brain it replaces (if any), so the chat can say so.
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String>;
+    /// Whether `model` is loaded with `ctx` already (no load needed). A link that can't tell says yes.
+    fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
+        true
+    }
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -55,6 +60,9 @@ pub struct EngineLink {
 }
 
 impl Link for EngineLink {
+    fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
+        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false })
+    }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let o = crate::engine::Opts { ctx, cpu: false };
         if self.engines.main.is_loaded(model, &o) {
@@ -156,7 +164,8 @@ struct Job {
 struct State {
     queue: Vec<Job>,
     running: Option<(String, Arc<AtomicBool>)>,
-    approvals: HashMap<String, Sender<bool>>,
+    /// Each waiting card: its answer (allowed, and the words typed on it: ask_user's pick).
+    approvals: HashMap<String, Sender<(bool, String)>>,
     worker: bool,
 }
 
@@ -223,8 +232,9 @@ impl Desk {
         if body.get("rows").is_some_and(|v| !v.is_null()) || body.get("items").is_some_and(|v| !v.is_null()) {
             return Reply::err(501, "not ported yet: cards with rows or several steps");
         }
+        let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
-        let ok = tx.is_some_and(|t| t.send(js::truthy(allow)).is_ok());
+        let ok = tx.is_some_and(|t| t.send((js::truthy(allow), note)).is_ok());
         Reply { status: if ok { 200 } else { 404 }, body: json!({ "ok": true }) }
     }
 
@@ -292,15 +302,28 @@ impl Desk {
             self.inner.st.lock().unwrap().approvals.remove(id);
         };
         let env = (s.env)();
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, seen: Vec::new(), env: None, model: String::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
-        // run()'s finally: which message the chat shows as the answer, and the rest marked as steps.
-        let shown = pick_answer(&mut msgs[base..]);
-        emit(json!({ "type": "final", "text": shown }));
+        // run()'s finally: corrected answers tried again are marked replaced, each correction is a step in "How I got
+        // here" (honesty-score.js), then which message the chat shows as the answer, and the rest marked as steps.
+        mark_replaced(&mut msgs[base..]);
+        let label = if live.model.is_empty() { String::new() } else { brain_label(&live.model) };
+        for (text, kind) in live.corrections.iter().take(6) {
+            live.trace.push(correction_step(text, kind, &label));
+        }
+        let (shown, correction, checked) = pick_answer(&mut msgs[base..]);
+        let mut fin = json!({ "type": "final", "text": shown });
+        if let Some(c) = correction {
+            fin["correction"] = c;
+        }
+        if let Some(c) = checked.filter(|c| !c.is_empty()) {
+            fin["checked"] = json!(c);
+        }
+        emit(fin);
         if let Err(e) = &res {
             if stop.load(Ordering::SeqCst) {
                 emit(json!({ "type": "token", "text": STOPPED_LINE }));
@@ -394,10 +417,39 @@ fn has_calls(m: &Value) -> bool {
     m.get("tool_calls").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
 }
 
-/// clean-answer.js pickAnswer (no moot): the last plain answer is shown; anything else he wrote is a step.
-fn pick_answer(added: &mut [Value]) -> String {
+/// honesty-score.js KIND_WORDS: the kinds a correction step may name.
+const KINDS: &[&str] = &["claims", "record", "switch", "setting", "sent", "looked", "number", "quote", "link", "other"];
+
+/// honesty-score.js correctionStep: a correction as a step in "How I got here".
+fn correction_step(text: &str, kind: &str, brain: &str) -> Value {
+    let clip = |t: &str, n: usize| js::slice(js::trim(&js::squash_space(t)), n);
+    let kind = if KINDS.contains(&kind) { kind } else { "other" };
+    let mut s = json!({ "tool": "correction", "what": format!("App's note: {}", clip(text, 150)), "ok": false, "ms": 0, "chars": 0, "correction": true, "kind": kind });
+    if !brain.is_empty() {
+        s["brain"] = json!(clip(brain, 80));
+    }
+    s
+}
+
+/// honesty-score.js markReplaced: an answer with a correction that has a later answer after it was tried again.
+fn mark_replaced(added: &mut [Value]) {
+    let said = |m: &Value| m["role"] == "assistant" && !has_calls(m) && !js::trim(m.get("content").and_then(Value::as_str).unwrap_or("")).is_empty();
+    for i in 0..added.len() {
+        if !said(&added[i]) || added[i].get("correction").is_none() || js::truthy(added[i].get("replaced")) {
+            continue;
+        }
+        if added[i + 1..].iter().any(said) {
+            added[i]["replaced"] = json!(true);
+        }
+    }
+}
+
+/// clean-answer.js pickAnswer: the last plain answer is shown, with its correction, and the moot's minutes as `checked`;
+/// anything else he wrote is a step. (A reviewer's corrected answer is refused before this.)
+fn pick_answer(added: &mut [Value]) -> (String, Option<Value>, Option<String>) {
     let said = |m: &Value| m["role"] == "assistant" && !js::trim(m.get("content").and_then(Value::as_str).unwrap_or("")).is_empty();
     let fin = added.iter().rposition(|m| m["role"] == "assistant" && !has_calls(m) && m.get("moot").is_none() && said(m)).or_else(|| added.iter().rposition(|m| said(m) && m.get("moot").is_none())).or_else(|| added.iter().rposition(said));
+    let checked = added.iter().rev().find(|m| m.get("moot").and_then(Value::as_str) == Some("minutes") && said(m)).map(|m| m["content"].as_str().unwrap_or("").to_string());
     for (i, m) in added.iter_mut().enumerate() {
         if Some(i) == fin || m["role"] != "assistant" {
             continue;
@@ -411,9 +463,9 @@ fn pick_answer(added: &mut [Value]) -> String {
             if let Some(o) = added[i].as_object_mut() {
                 o.remove("step");
             }
-            added[i].get("content").and_then(Value::as_str).unwrap_or("").to_string()
+            (added[i].get("content").and_then(Value::as_str).unwrap_or("").to_string(), added[i].get("correction").filter(|c| js::truthy(Some(c))).cloned(), checked)
         }
-        None => String::new(),
+        None => (String::new(), None, checked),
     }
 }
 
@@ -452,7 +504,7 @@ struct Live<'a> {
     emit: &'a dyn Fn(Value),
     link: &'a dyn Link,
     stop: &'a AtomicBool,
-    register: &'a dyn Fn(&str) -> Receiver<bool>,
+    register: &'a dyn Fn(&str) -> Receiver<(bool, String)>,
     forget: &'a dyn Fn(&str),
     now: &'a (dyn Fn() -> i64 + Send + Sync),
     /// "How I got here": one line per tool step.
@@ -462,9 +514,11 @@ struct Live<'a> {
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
     ask_id: Option<String>,
-    seen: Vec<String>,
     env: Option<Env>,
     model: String,
+    /// The turn's corrections (text, kind), for its record and "How I got here" (brain-turns.js honestAfter).
+    corrections: Vec<(String, String)>,
+    strikes: guards::Strikes,
 }
 
 impl Live<'_> {
@@ -480,7 +534,7 @@ impl Live<'_> {
         let from = Instant::now();
         let allowed = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok(v) => break v,
+                Ok((v, _)) => break v,
                 Err(RecvTimeoutError::Disconnected) => break false,
                 Err(RecvTimeoutError::Timeout) => {
                     if self.stop.load(Ordering::SeqCst) {
@@ -497,6 +551,47 @@ impl Live<'_> {
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed }));
         Ok(allowed)
     }
+
+    /// brain-asking.js askUser (item 25): one question with choices on a card. The pick (or what was typed under
+    /// "Something else") goes back; no answer in 10 minutes, or Stop, and Bob carries on with his best guess.
+    fn ask_user(&self, args: &Value, who: &str) -> Result<String, String> {
+        let squash = |t: &str, n: usize| js::slice(js::trim(&js::squash_space(t)), n);
+        let q = squash(&args.get("question").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_default(), 300);
+        let given: Vec<Value> = match args.get("choices") {
+            Some(Value::Array(a)) => a.clone(),
+            Some(v) if js::truthy(Some(v)) => vec![v.clone()],
+            _ => Vec::new(),
+        };
+        let mut list: Vec<String> = Vec::new();
+        for c in &given {
+            let c = squash(&if c.is_null() { String::new() } else { text_of(c) }, 120);
+            if !c.is_empty() && !list.contains(&c) {
+                list.push(c);
+            }
+        }
+        list.truncate(6);
+        if q.is_empty() || list.len() < 2 {
+            return Err("ask_user needs a question and at least 2 choices.".into());
+        }
+        let id = new_uuid();
+        let rx = (self.register)(&id);
+        self.emit(json!({ "type": "approval", "id": id, "text": q, "ask": { "question": q, "choices": list } }));
+        let from = Instant::now();
+        let said = loop {
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Ok((v, note)) => break if v { js::slice(js::trim(&note), 500) } else { String::new() },
+                Err(RecvTimeoutError::Disconnected) => break String::new(),
+                Err(RecvTimeoutError::Timeout) => {
+                    if self.stop.load(Ordering::SeqCst) || from.elapsed() > APPROVAL_TIMEOUT {
+                        break String::new();
+                    }
+                }
+            }
+        };
+        (self.forget)(&id);
+        self.emit(json!({ "type": "approval-result", "id": id, "allowed": !said.is_empty() }));
+        Ok(if said.is_empty() { format!("{who} didn't answer. Carry on with your best guess and say which you picked.") } else { format!("{who} picked: {said}") })
+    }
 }
 
 impl Driver for Live<'_> {
@@ -512,20 +607,51 @@ impl Driver for Live<'_> {
         self.stop.load(Ordering::SeqCst)
     }
 
-    fn round_done(&mut self) {
-        self.emit(json!({ "type": "token", "text": "\n\n" }));
+    fn event(&mut self, ev: Value) {
+        if ev["type"] == "correction" {
+            let text = ev["text"].as_str().unwrap_or("").to_string();
+            if !text.is_empty() {
+                // brain-turns.js: a correction with no kind of its own is 'claims' for the two claim notes.
+                let kind = match ev.get("kind").and_then(Value::as_str) {
+                    Some(k) if !k.is_empty() => k.to_string(),
+                    _ if text == guards::CLAIM_CORRECTION || text == guards::OBSERVE_CORRECTION => "claims".into(),
+                    _ => String::new(),
+                };
+                self.corrections.push((text, kind));
+            }
+        }
+        self.emit(ev);
+    }
+
+    fn said(&mut self, msg: &mut Value) {
+        let id = new_msg_id();
+        msg["id"] = json!(id);
+        msg["at"] = json!((self.now)());
+        self.emit(json!({ "type": "said", "id": id }));
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        std::path::Path::new(path).exists()
+    }
+
+    fn struck(&self) -> Vec<String> {
+        self.strikes.off.clone()
     }
 
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
-        if review {
-            return unsupported("the reviewer copy in a live turn (the moot's and his own review's events)");
-        }
         if self.stopped() {
             return unsupported("Stopped.");
         }
         let model = body["model"].as_str().unwrap_or("").to_string();
-        self.model = model.clone();
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
+        if review {
+            // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line.
+            if !self.link.loaded(&model, ctx) {
+                return unsupported("a reviewer copy whose brain has to load first (the moot's load line)");
+            }
+        } else {
+            self.model = model.clone();
+        }
         let mut said = |secs: u64, from: Option<String>| {
             (self.emit)(json!({ "type": "announce", "text": load_line(&model, from.as_deref(), secs), "seconds": secs }));
         };
@@ -595,39 +721,24 @@ impl Driver for Live<'_> {
                     }
                 };
                 let Some(id) = id else { return unsupported("a call with no id from the engine (tool-kinds.js giveIds)") };
-                if tools_on && !offered.contains(name) {
-                    return unsupported(format!("a call to {name}, which this step doesn't offer (brain.js notOffered)"));
-                }
                 calls.push(json!({ "id": id, "function": { "name": name, "arguments": args } }));
             }
-            if calls.len() > 1 {
-                return unsupported("two or more calls in one reply (together.js, side-by-side look-ups)");
-            }
             msg["tool_calls"] = Value::Array(calls);
-        } else if js::trim(&got.content).is_empty() {
-            return unsupported("an empty reply (one more go with every tool, EMPTY_NUDGE)");
-        }
-        if !js::trim(&got.content).is_empty() {
-            let id = new_msg_id();
-            msg["id"] = json!(id);
-            msg["at"] = json!((self.now)());
-            self.emit(json!({ "type": "said", "id": id }));
         }
         Ok(msg)
     }
 
-    fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Value> {
+    fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
-        let id = call["id"].clone();
-        let key = format!("{name}\n{}", serde_json::to_string(&args).unwrap_or_default());
-        if self.seen.contains(&key) {
-            return unsupported("the same call twice in one turn (brain.js repeatCheck)");
-        }
-        self.seen.push(key);
         let Some(env) = self.env.clone() else { return unsupported("a tool with no settings") };
         let summary = run_tools::summary(&name, &args)?;
         let look = run_tools::is_look(&name);
+        let who = super::who(&env.cfg);
+        // Item 200: a tool that failed five times in a row in this job isn't run again (before its line in the chat).
+        if self.strikes.blocked(&name) {
+            return Ok(Ran { text: guards::struck_out(&name, &who, &self.strikes.last_error(&name)), ok: None, hinted: true, ..Default::default() });
+        }
         self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
         let changed = |me: &Self| {
             // turn-changes.js: a tool that changes things saves the job's record inside the turn, so the turn counts as
@@ -642,44 +753,34 @@ impl Driver for Live<'_> {
             let allowed = self.card(&format!("{summary}{OUTSIDE_CARD_NOTE}"))?;
             if !allowed {
                 changed(self);
-                return Ok(json!({ "role": "tool", "tool_name": name, "content": SAID_NO, "tool_call_id": id }));
+                return Ok(Ran { text: SAID_NO.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() });
             }
         }
         let started = Instant::now();
-        let today = ymd((self.now)());
-        let ran = run_tools::run(&run_tools::Ctx { env: &env, today }, &name, &args)?;
+        let today = run_tools::ymd((self.now)());
+        let ran = if name == "ask_user" { self.ask_user(&args, &who) } else { run_tools::run(&run_tools::Ctx { env: &env, today }, &name, &args)? };
         let mut text = match ran {
             Ok(t) => t,
             Err(m) => format!("Error: {m}"),
         };
         let ok = !text.starts_with("Error:");
+        // Items 186-188: the turn's results in full, for the answer's checks.
+        let seen = ok.then(|| js::slice(&text, 100_000));
         if run_tools::is_outside(&name) && ok {
             text = run_tools::mark_outside(&name, &text);
             self.outside_read = true;
         }
+        let action = guards::Action::new(&name, &args, ok, &text);
+        let mut hinted = false;
+        if (ok || !guards::bad_address(&text)) && self.strikes.record(&name, ok, &text) == guards::STRIKES {
+            text.push_str(&guards::strike_note(&name, &who));
+            hinted = true;
+        }
         let ms = started.elapsed().as_millis() as u64;
         self.trace.push(json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": ms, "chars": js::len16(&text), "brain": js::slice(&brain_label(&self.model), 80) }));
         changed(self);
-        if !ok {
-            return unsupported("a tool that failed (loop-help.js errorHint and the other-route note)");
-        }
-        Ok(json!({ "role": "tool", "tool_name": name, "content": text, "tool_call_id": id, "ok": ok }))
+        Ok(Ran { text, ok: Some(ok), hinted, whole: false, action: Some(action), seen })
     }
-}
-
-/// tools.js today: YYYY-MM-DD (UTC; another zone is refused by the turn's clock first).
-fn ymd(ms: i64) -> String {
-    let days = ms.div_euclid(86_400_000);
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
 }
 
 #[cfg(test)]
@@ -701,14 +802,14 @@ mod tests {
     fn lines_and_labels() {
         assert_eq!(brain_label("qwen3.6:27b"), "Brain (qwen3.6:27b)");
         assert_eq!(load_line("qwen3.6:27b", None, 5), "Loading the brain (qwen3.6:27b). Back in about 5 seconds.");
-        assert_eq!(ymd(0), "1970-01-01");
-        assert_eq!(ymd(1_773_480_360_000), "2026-03-14");
+        assert_eq!(run_tools::ymd(0), "1970-01-01");
+        assert_eq!(run_tools::ymd(1_773_480_360_000), "2026-03-14");
     }
 
     #[test]
     fn answer_picked_and_steps_marked() {
         let mut added = vec![json!({ "role": "user", "content": "hi" }), json!({ "role": "assistant", "content": "Looking.", "tool_calls": [{ "id": "a" }] }), json!({ "role": "tool", "content": "x" }), json!({ "role": "assistant", "content": "Done." })];
-        assert_eq!(pick_answer(&mut added), "Done.");
+        assert_eq!(pick_answer(&mut added).0, "Done.");
         assert_eq!(added[1]["step"], json!(true));
         assert!(added[3].get("step").is_none());
     }
