@@ -145,6 +145,10 @@ pub trait Driver {
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
     }
+    /// A copy took part of the job (brain-hats.js runHat): its step in Tasks, and Bob's status line says so.
+    fn hat_start(&mut self, _task: &str) {}
+    /// The copy handed back (or failed).
+    fn hat_end(&mut self, _ok: bool) {}
     /// The switches offered on a Set it up card in the last 2 hours (brain-setup-offers.js pendingSwitches; still-off
     /// is checked by the caller against the settings).
     fn pending(&self) -> Vec<String> {
@@ -1089,7 +1093,10 @@ impl Turn<'_> {
         // brain-hats.js runHat: the copy's line in the chat. (`quiet` when the review brain still has to load: a live
         // turn refuses that load, see live.rs.)
         self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false }, true)?;
+        self.driver.hat_start(task);
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false }, true);
+        self.driver.hat_end(reply.is_ok());
+        let reply = reply?;
         if calls_of(&reply).is_some() {
             return unsupported("a review that calls tools (their results aren't in the saved chat to replay)");
         }

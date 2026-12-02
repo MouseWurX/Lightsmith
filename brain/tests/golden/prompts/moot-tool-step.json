@@ -15,70 +15,70 @@
         {
           "type": "start",
           "text": "What does my plan say?",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "🛰 Bob calls a moot in The Idle Process. He drafts on the big brain (qwen3.6:27b), then Bobby Tables checks it (qwen3.6:27b). Slower, more careful. Patches is asleep on the warm part of the server rack.",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "f3c3d0f5",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "id": "e59f0cab",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read plan.md",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "list_folder: ",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "inn",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "8f4ac96a",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "id": "21d5ac28",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n🛰 **Moot over:** the answer came out as a tool step (list_folder: inn), not an answer, so there was nothing to check. Result: not finished. Ask me again.",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "list_folder: inn",
           "checked": "🛰 **Moot over:** the answer came out as a tool step (list_folder: inn), not an answer, so there was nothing to check. Result: not finished. Ask me again.",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
@@ -93,34 +93,175 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "8f4ac96a",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "id": "21d5ac28",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "3f5a8971-6a98-43f4-b3e9-b6f08fc9cca2",
+          "turnId": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What does my plan say?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360464,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What does my plan say?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360464,
+              "startedAt": 1773480360467,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What does my plan say?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360464,
+              "startedAt": 1773480360467,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "06116c46-3a45-4606-b8bf-eb5eacaf5b42",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What does my plan say?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360464,
+              "startedAt": 1773480360467,
+              "doneAt": 1773480361197,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "waking",
+          "detail": "Waking up...",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "What does my plan say?",
-          "at": 1773480360506,
-          "id": "f3c3d0f5"
+          "at": 1773480360471,
+          "id": "e59f0cab"
         },
         {
           "role": "assistant",
@@ -136,8 +277,8 @@
               }
             }
           ],
-          "id": "4955ce01",
-          "at": 1773480361223
+          "id": "e95cde12",
+          "at": 1773480361195
         },
         {
           "role": "tool",
@@ -149,8 +290,8 @@
         {
           "role": "assistant",
           "content": "list_folder: inn",
-          "id": "8f4ac96a",
-          "at": 1773480361178,
+          "id": "21d5ac28",
+          "at": 1773480361142,
           "steps": [
             {
               "tool": "read_file",
@@ -171,8 +312,8 @@
           "content": "🛰 **Moot over:** the answer came out as a tool step (list_folder: inn), not an answer, so there was nothing to check. Result: not finished. Ask me again.",
           "moot": "minutes",
           "step": true,
-          "id": "3cb31dc9",
-          "at": 1773480361223
+          "id": "6d527778",
+          "at": 1773480361195
         }
       ]
     }

@@ -15,87 +15,87 @@
         {
           "type": "start",
           "text": "What is in /etc/hostname?",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "5e758426",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "id": "c6f32672",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read /etc/hostname",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'm ",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "not ",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "allowed ",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "read ",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "that ",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "file.",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ad4834b8",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "id": "30e27bdb",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I'm not allowed to read that file.",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
@@ -105,39 +105,183 @@
               "tool": "read_file",
               "what": "read /etc/hostname",
               "ok": false,
-              "ms": 3,
+              "ms": 2,
               "chars": 103,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "ad4834b8",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "id": "30e27bdb",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "34c8b3bc-ebb1-45c6-a4e1-a3c4fa9aaeac",
+          "turnId": "c708c764-7b09-4c52-9fa0-0341770a4bca",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in /etc/hostname?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360534,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in /etc/hostname?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360534,
+              "startedAt": 1773480360538,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in /etc/hostname?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360534,
+              "startedAt": 1773480360538,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "c708c764-7b09-4c52-9fa0-0341770a4bca",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in /etc/hostname?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360534,
+              "startedAt": 1773480360538,
+              "doneAt": 1773480361266,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "What is in /etc/hostname?",
-          "at": 1773480360478,
-          "id": "5e758426"
+          "at": 1773480360542,
+          "id": "c6f32672"
         },
         {
           "role": "assistant",
@@ -153,8 +297,8 @@
               }
             }
           ],
-          "id": "98543f5a",
-          "at": 1773480361228
+          "id": "10504a03",
+          "at": 1773480361263
         },
         {
           "role": "tool",
@@ -166,14 +310,14 @@
         {
           "role": "assistant",
           "content": "I'm not allowed to read that file.",
-          "id": "ad4834b8",
-          "at": 1773480361197,
+          "id": "30e27bdb",
+          "at": 1773480361225,
           "steps": [
             {
               "tool": "read_file",
               "what": "read /etc/hostname",
               "ok": false,
-              "ms": 3,
+              "ms": 2,
               "chars": 103,
               "brain": "Brain (qwen3.6:27b)"
             }

@@ -18,160 +18,160 @@
         {
           "type": "start",
           "text": "Rewrite my notice board with watering and planting beans.",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "d8f16c60",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "id": "1958cc59",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: write",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "d8f16c60",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "askId": "1958cc59",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: read",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "d8f16c60",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "askId": "1958cc59",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "planting ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "beans, ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "kept ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fixing ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bike ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "buying ",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "seeds.",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "b8af2b5e",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "id": "55b62890",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your board now has planting beans, and I kept fixing the bike and buying seeds.",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
@@ -181,7 +181,7 @@
               "tool": "notice_board",
               "what": "notice board: write",
               "ok": true,
-              "ms": 13,
+              "ms": 11,
               "chars": 188,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -189,30 +189,30 @@
               "tool": "notice_board",
               "what": "notice board: read",
               "ok": true,
-              "ms": 3,
+              "ms": 6,
               "chars": 133,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "b8af2b5e",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "id": "55b62890",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+          "turnId": "3632349b-4b20-4629-ac36-596500c40840",
           "sessionId": "main"
         }
       ],
@@ -221,13 +221,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360524,
+              "at": 1773480360499,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -243,14 +243,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360524,
-              "startedAt": 1773480360528,
+              "at": 1773480360499,
+              "startedAt": 1773480360503,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -266,14 +266,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360524,
-              "startedAt": 1773480360528,
+              "at": 1773480360499,
+              "startedAt": 1773480360503,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -315,14 +315,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360524,
-              "startedAt": 1773480360528,
+              "at": 1773480360499,
+              "startedAt": 1773480360503,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -338,14 +338,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360524,
-              "startedAt": 1773480360528,
+              "at": 1773480360499,
+              "startedAt": 1773480360503,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -367,14 +367,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360524,
-              "startedAt": 1773480360528,
+              "at": 1773480360499,
+              "startedAt": 1773480360503,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -390,14 +390,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360524,
-              "startedAt": 1773480360528,
+              "at": 1773480360499,
+              "startedAt": 1773480360503,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -425,15 +425,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "bf4d235b-0294-4f61-ba3c-5cbec0ba8519",
+              "id": "3632349b-4b20-4629-ac36-596500c40840",
               "sessionId": "main",
               "kind": "chat",
               "text": "Rewrite my notice board with watering and planting beans.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360524,
-              "startedAt": 1773480360528,
-              "doneAt": 1773480361312,
+              "at": 1773480360499,
+              "startedAt": 1773480360503,
+              "doneAt": 1773480361289,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -462,8 +462,8 @@
         {
           "role": "user",
           "content": "Rewrite my notice board with watering and planting beans.",
-          "at": 1773480360533,
-          "id": "d8f16c60"
+          "at": 1773480360507,
+          "id": "1958cc59"
         },
         {
           "role": "assistant",
@@ -480,8 +480,8 @@
               }
             }
           ],
-          "id": "b5552da1",
-          "at": 1773480361310
+          "id": "e53425ed",
+          "at": 1773480361287
         },
         {
           "role": "tool",
@@ -504,8 +504,8 @@
               }
             }
           ],
-          "id": "ff23e377",
-          "at": 1773480361310
+          "id": "d1b8a670",
+          "at": 1773480361287
         },
         {
           "role": "tool",
@@ -517,14 +517,14 @@
         {
           "role": "assistant",
           "content": "Your board now has planting beans, and I kept fixing the bike and buying seeds.",
-          "id": "b8af2b5e",
-          "at": 1773480361265,
+          "id": "55b62890",
+          "at": 1773480361241,
           "steps": [
             {
               "tool": "notice_board",
               "what": "notice board: write",
               "ok": true,
-              "ms": 13,
+              "ms": 11,
               "chars": 188,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -532,7 +532,7 @@
               "tool": "notice_board",
               "what": "notice board: read",
               "ok": true,
-              "ms": 3,
+              "ms": 6,
               "chars": 133,
               "brain": "Brain (qwen3.6:27b)"
             }

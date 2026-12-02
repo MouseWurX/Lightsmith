@@ -19,27 +19,27 @@
         {
           "type": "start",
           "text": "Please save my packing list and the shopping list.",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "25dea226",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "id": "d941099b",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "write_file",
           "summary": "write ~/inn/packing.txt",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
@@ -53,46 +53,46 @@
               "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fpacking.txt",
               "bytes": 12,
               "canOpen": true,
-              "at": 1773480361213,
+              "at": 1773480361141,
               "tool": "write_file"
             }
           ],
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "25dea226",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "askId": "d941099b",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "write_file",
           "summary": "write ~/Documents/shopping.txt",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "7d7d3a67-7409-4f4d-aeeb-e6fcde143a68",
+          "id": "a5947215-bffa-467b-829d-ba9243557c27",
           "text": "Overwrite <HOME>/home/Documents/shopping.txt (28 bytes): 0 lines out, 1 in, from line 2",
           "diff": "@@ line 2\n+ buy bread",
           "allowAll": true,
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "7d7d3a67-7409-4f4d-aeeb-e6fcde143a68",
+          "id": "a5947215-bffa-467b-829d-ba9243557c27",
           "allowed": true,
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
@@ -106,107 +106,107 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fshopping.txt",
               "bytes": 28,
               "canOpen": true,
-              "at": 1773480361314,
+              "at": 1773480361203,
               "tool": "write_file"
             }
           ],
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "25dea226",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "askId": "d941099b",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Saved ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "packing.txt ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "in ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "inn ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "added ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bread ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "shopping ",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "list.",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "df44c91d",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "id": "8fafa7ac",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Saved packing.txt in the inn and added bread to your shopping list.",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
@@ -216,7 +216,7 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 7,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -229,25 +229,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "df44c91d",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "id": "8fafa7ac",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "574df4e6-0e64-41c5-be48-430e590c0d37",
+          "turnId": "44903674-5d34-4ccc-be87-87498aa50fed",
           "sessionId": "main"
         }
       ],
@@ -256,13 +256,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360544,
+              "at": 1773480360487,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -278,14 +278,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360544,
-              "startedAt": 1773480360547,
+              "at": 1773480360487,
+              "startedAt": 1773480360490,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -301,14 +301,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360544,
-              "startedAt": 1773480360547,
+              "at": 1773480360487,
+              "startedAt": 1773480360490,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -350,14 +350,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360544,
-              "startedAt": 1773480360547,
+              "at": 1773480360487,
+              "startedAt": 1773480360490,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -373,14 +373,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360544,
-              "startedAt": 1773480360547,
+              "at": 1773480360487,
+              "startedAt": 1773480360490,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -414,14 +414,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360544,
-              "startedAt": 1773480360547,
+              "at": 1773480360487,
+              "startedAt": 1773480360490,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -437,14 +437,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360544,
-              "startedAt": 1773480360547,
+              "at": 1773480360487,
+              "startedAt": 1773480360490,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -472,15 +472,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "574df4e6-0e64-41c5-be48-430e590c0d37",
+              "id": "44903674-5d34-4ccc-be87-87498aa50fed",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list and the shopping list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360544,
-              "startedAt": 1773480360547,
-              "doneAt": 1773480361415,
+              "at": 1773480360487,
+              "startedAt": 1773480360490,
+              "doneAt": 1773480361278,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -509,8 +509,8 @@
         {
           "role": "user",
           "content": "Please save my packing list and the shopping list.",
-          "at": 1773480360552,
-          "id": "25dea226"
+          "at": 1773480360495,
+          "id": "d941099b"
         },
         {
           "role": "assistant",
@@ -527,8 +527,8 @@
               }
             }
           ],
-          "id": "1d39fbce",
-          "at": 1773480361412
+          "id": "248c4d4c",
+          "at": 1773480361276
         },
         {
           "role": "tool",
@@ -552,8 +552,8 @@
               }
             }
           ],
-          "id": "4976bd12",
-          "at": 1773480361412
+          "id": "d11748fb",
+          "at": 1773480361276
         },
         {
           "role": "tool",
@@ -565,8 +565,8 @@
         {
           "role": "assistant",
           "content": "Saved packing.txt in the inn and added bread to your shopping list.",
-          "id": "df44c91d",
-          "at": 1773480361349,
+          "id": "8fafa7ac",
+          "at": 1773480361232,
           "media": [
             {
               "type": "file",
@@ -588,7 +588,7 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 7,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             },

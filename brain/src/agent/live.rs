@@ -13,7 +13,7 @@
 use super::flow::{self, Clock, Driver, Ran};
 use super::guards;
 use super::run_tools::{self, KEEPS_FOR_LATER, OUTSIDE_CARD_NOTE};
-use super::{file_tools, together, tools};
+use super::{file_tools, jsre, together, tools};
 use super::stream::{self, Fail, Wait};
 use super::{unsupported, Built, Env};
 use crate::{js, Reply};
@@ -175,7 +175,141 @@ struct Job {
     session: String,
     text: String,
     effort: String,
-    waiting: bool,
+    /// waiting, working, done, cancelled or failed (brain-queue.js job.state).
+    state: String,
+    at: i64,
+    started_at: Option<i64>,
+    done_at: Option<i64>,
+    error: Option<String>,
+    /// Brain.guessKind: chat, picture, video, research, code or data.
+    kind: String,
+    /// job-home.js jobHome: the chat's title when the job came in, and where pictures go.
+    title: String,
+    folder: String,
+    who: String,
+    /// The copies this job handed work to (brain-hats.js runHat): the Tasks panel's steps.
+    steps: Vec<Value>,
+}
+
+impl Job {
+    fn waiting(&self) -> bool {
+        self.state == "waiting"
+    }
+
+    /// brain-queue.js jobsView for one job.
+    fn view(&self) -> Value {
+        let out = self.steps.iter().find(|x| x["state"] == "in progress");
+        let status = match self.state.as_str() {
+            "waiting" => "queued",
+            "working" if out.is_some() => "delegated",
+            "working" => "in progress",
+            "done" => "completed",
+            s => s,
+        };
+        let mut v = json!({ "id": self.id, "sessionId": self.session, "kind": self.kind, "text": js::slice(&self.text, 140), "state": self.state, "status": status, "at": self.at });
+        if let Some(t) = self.started_at {
+            v["startedAt"] = json!(t);
+        }
+        if let Some(t) = self.done_at {
+            v["doneAt"] = json!(t);
+        }
+        if let Some(e) = &self.error {
+            v["error"] = json!(e);
+        }
+        v["pics"] = json!(0);
+        v["delegatedTo"] = out.map(|o| json!({ "hat": o["hat"], "label": o["label"], "copy": o["copy"] })).unwrap_or(Value::Null);
+        let from = self.steps.len().saturating_sub(8);
+        v["steps"] = Value::Array(self.steps[from..].to_vec());
+        v["effort"] = json!(if self.effort.is_empty() { "low" } else { self.effort.as_str() });
+        v["home"] = json!({ "title": self.title, "folder": self.folder });
+        v
+    }
+
+    /// The job as queue.json keeps it (brain-queue.js saveQueue writes the job objects).
+    fn saved(&self) -> Value {
+        let mut v = json!({ "id": self.id, "sessionId": self.session, "text": self.text, "refs": [], "state": self.state, "at": self.at, "kind": self.kind, "effort": self.effort, "home": { "chat": self.session, "title": self.title, "profile": self.who, "folder": self.folder } });
+        if let Some(t) = self.started_at {
+            v["startedAt"] = json!(t);
+            v["steps"] = Value::Array(self.steps.clone());
+        }
+        if let Some(t) = self.done_at {
+            v["doneAt"] = json!(t);
+        }
+        if let Some(e) = &self.error {
+            v["error"] = json!(e);
+        }
+        v
+    }
+}
+
+/// brain-queue.js loadQueue: queue.json as Bob left it. A job that was running when he closed is marked interrupted
+/// (handoff.js interruptedNote's plain line: this port keeps no step record to name what it had started). Jobs from
+/// before are kept and shown, not run: picking them up again isn't ported.
+fn load_queue(setup: &Setup) -> Vec<Value> {
+    let Some(file) = setup.sessions.parent().map(|d| d.join("queue.json")) else { return Vec::new() };
+    let Ok(text) = std::fs::read_to_string(&file) else { return Vec::new() };
+    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else { return Vec::new() };
+    list.into_iter()
+        .filter(|j| j.is_object() && js::truthy(j.get("id")) && js::truthy(j.get("text")))
+        .map(|mut j| {
+            if j["state"] == "working" {
+                j["state"] = json!("interrupted");
+                j["error"] = json!("Bob was closed while this was running. Carry on picks up from where it stopped.");
+            }
+            j
+        })
+        .collect()
+}
+
+/// brain-queue.js jobsView for a job kept from queue.json.
+fn kept_view(j: &Value) -> Value {
+    let state = j["state"].as_str().unwrap_or("").to_string();
+    let status = match state.as_str() {
+        "waiting" => "queued",
+        "working" => "in progress",
+        "done" => "completed",
+        s => s,
+    };
+    let mut v = json!({ "id": j["id"], "sessionId": j["sessionId"], "kind": j["kind"], "text": js::slice(j["text"].as_str().unwrap_or(""), 140), "state": state, "status": status, "at": j["at"] });
+    for k in ["startedAt", "doneAt", "error"] {
+        if let Some(x) = j.get(k).filter(|x| !x.is_null()) {
+            v[k] = x.clone();
+        }
+    }
+    v["pics"] = json!(j.get("refs").and_then(Value::as_array).map_or(0, Vec::len));
+    v["delegatedTo"] = Value::Null;
+    let steps = j.get("steps").and_then(Value::as_array).cloned().unwrap_or_default();
+    v["steps"] = Value::Array(steps[steps.len().saturating_sub(8)..].to_vec());
+    v["effort"] = json!(j.get("effort").and_then(Value::as_str).filter(|e| !e.is_empty()).unwrap_or("low"));
+    if let Some(h) = j.get("home").filter(|h| h.is_object()) {
+        v["home"] = json!({ "title": h.get("title").and_then(Value::as_str).unwrap_or(""), "folder": h.get("folder").and_then(Value::as_str).unwrap_or("") });
+    }
+    v
+}
+
+/// brain.js Brain.guessKind: what a message asks for, by its words.
+fn guess_kind(text: &str) -> &'static str {
+    let t = text.to_lowercase();
+    let has = |p: &str| jsre::test(p, "", &t);
+    if has(r"\b(this|the|that|attached|my) (picture|image|photo|pic|screenshot)\b") && (has(r"\?\s*$") || has(r"^(what|who|where|which|how|why|is|are|can|does|do|describe|tell me)\b")) {
+        return "chat";
+    }
+    if has(r"\b(video|clip|film|animate)\b") {
+        return "video";
+    }
+    if has(r"\b(paint|draw|picture|image|illustrat|render)\b") {
+        return "picture";
+    }
+    if has(r"\b(research|look up|find out|search|sources)\b") {
+        return "research";
+    }
+    if has(r"\b(code|bug|function|compile|script)\b") {
+        return "code";
+    }
+    if has(r"\b(spreadsheet|csv|table|data entry)\b") {
+        return "data";
+    }
+    "chat"
 }
 
 #[derive(Default)]
@@ -191,6 +325,10 @@ struct Inner {
     setup: Setup,
     bus: Bus,
     st: Mutex<State>,
+    /// Bob's state as the status line shows it (brain.js setState): state, detail, model, and how a brain loads.
+    status: Mutex<Value>,
+    /// Jobs queue.json held from before this run that this port doesn't run (kept as they are when it is written).
+    kept: Mutex<Vec<Value>>,
     /// Switches offered on a Set it up card, and when (Node's brain.offers; kept while Bob runs).
     offers: Mutex<Vec<(String, i64)>>,
 }
@@ -203,7 +341,7 @@ pub struct Desk {
 
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
-        Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State::default()), offers: Mutex::new(Vec::new()) }) }
+        Desk { inner: Arc::new(Inner { kept: Mutex::new(load_queue(&setup)), setup, bus: Bus::default(), st: Mutex::new(State::default()), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()) }) }
     }
 
     pub fn subscribe(&self) -> Receiver<Value> {
@@ -231,9 +369,17 @@ impl Desk {
         let session = body.get("sessionId").map(text_of).unwrap_or_else(|| "main".into());
         let effort = body.get("effort").map(text_of).unwrap_or_else(|| "low".into());
         let id = new_uuid();
+        // job-home.js jobHome: the chat's title as it is now, and where pictures go.
+        let cfg = (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null);
+        let file = self.file_of(&session);
+        let title = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str::<Vec<Value>>(t.trim_start_matches('\u{feff}')).ok()).map(|m| crate::chats::chat_title(&m.iter().collect::<Vec<_>>())).unwrap_or_default();
+        let folder = [cfg.get("saveDir"), cfg.get("painterDir")].into_iter().flatten().find(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
+        let effort = if ["low", "medium", "high", "extreme"].contains(&effort.as_str()) { effort } else { "low".to_string() };
+        let job = Job { id: id.clone(), session, kind: guess_kind(&text).into(), text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), started_at: None, done_at: None, error: None, title: js::slice(&title, 80), folder, who: super::who(&cfg), steps: Vec::new() };
         let mut st = self.inner.st.lock().unwrap();
-        st.queue.push(Job { id: id.clone(), session, text, effort, waiting: true });
-        let ahead = st.queue.iter().filter(|j| j.waiting && j.id != id).count() + usize::from(st.running.is_some());
+        st.queue.push(job);
+        self.save_queue(&mut st);
+        let ahead = st.queue.iter().filter(|j| j.waiting() && j.id != id).count() + usize::from(st.running.is_some());
         if !st.worker {
             st.worker = true;
             let me = self.clone();
@@ -276,27 +422,93 @@ impl Desk {
     /// Whether a job runs or waits.
     pub fn busy(&self) -> bool {
         let st = self.inner.st.lock().unwrap();
-        st.running.is_some() || st.queue.iter().any(|j| j.waiting)
+        st.running.is_some() || st.queue.iter().any(|j| j.waiting())
+    }
+
+    /// brain.js setState: Bob's state for the status line, on the events stream (no turn id).
+    fn set_state(&self, state: &str, detail: &str, model: Option<Value>, extra: Option<Value>) {
+        let mut cur = self.inner.status.lock().unwrap();
+        let model = model.unwrap_or_else(|| cur["model"].clone());
+        let mut v = json!({ "state": state, "detail": detail, "model": model });
+        for (k, x) in extra.and_then(|e| e.as_object().cloned()).unwrap_or_default() {
+            v[k] = x;
+        }
+        *cur = v.clone();
+        drop(cur);
+        let mut ev = json!({ "type": "status" });
+        for (k, x) in v.as_object().cloned().unwrap_or_default() {
+            ev[k] = x;
+        }
+        self.inner.bus.send(ev);
+    }
+
+    /// brain-queue.js saveQueue: queue.json written (finished jobs kept a week, at most 200), then the queue event.
+    fn save_queue(&self, st: &mut State) {
+        let now = (self.inner.setup.now)();
+        let keep = now - 7 * 86_400_000;
+        let open = |j: &Job| j.state == "waiting" || j.state == "working";
+        st.queue.retain(|j| open(j) || j.done_at.unwrap_or(j.at) >= keep);
+        let finished = st.queue.iter().filter(|j| !open(j)).count();
+        let mut extra = finished.saturating_sub(200);
+        st.queue.retain(|j| {
+            if extra > 0 && !open(j) {
+                extra -= 1;
+                return false;
+            }
+            true
+        });
+        let kept = self.inner.kept.lock().unwrap().clone();
+        let all: Vec<Value> = kept.iter().cloned().chain(st.queue.iter().map(Job::saved)).collect();
+        if let Some(dir) = self.inner.setup.sessions.parent() {
+            let _ = std::fs::create_dir_all(dir);
+            let file = dir.join("queue.json");
+            let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
+            if std::fs::write(&tmp, super::file_tools::json_spaced(&Value::Array(all), 1)).is_ok() {
+                let _ = std::fs::rename(&tmp, &file);
+            }
+        }
+        let jobs: Vec<Value> = kept.iter().map(kept_view).chain(st.queue.iter().map(Job::view)).collect();
+        self.inner.bus.send(json!({ "type": "queue", "jobs": jobs }));
+    }
+
+    /// A copy took part of the running job (brain-hats.js runHat), or handed it back: the Tasks panel's step.
+    fn hat_step(&self, id: &str, step: Option<Value>, end: Option<&str>) {
+        let now = (self.inner.setup.now)();
+        let mut st = self.inner.st.lock().unwrap();
+        let Some(j) = st.queue.iter_mut().find(|j| j.id == id) else { return };
+        if let Some(s) = step {
+            j.steps.push(s);
+        }
+        if let Some(state) = end {
+            if let Some(s) = j.steps.iter_mut().rev().find(|s| s["state"] == "in progress") {
+                s["state"] = json!(state);
+                s["doneAt"] = json!(now);
+            }
+        }
+        self.save_queue(&mut st);
     }
 
     fn pump(&self) {
         loop {
             let job = {
                 let mut st = self.inner.st.lock().unwrap();
-                let Some(j) = st.queue.iter_mut().find(|j| j.waiting) else {
+                let now = (self.inner.setup.now)();
+                let Some(j) = st.queue.iter_mut().find(|j| j.waiting()) else {
                     st.worker = false;
                     return;
                 };
-                j.waiting = false;
+                j.state = "working".into();
+                j.started_at = Some(now);
+                j.steps.clear();
                 let job = j.clone();
                 st.running = Some((job.id.clone(), Arc::new(AtomicBool::new(false))));
+                self.save_queue(&mut st);
                 job
             };
             let stop = self.inner.st.lock().unwrap().running.as_ref().map(|r| r.1.clone()).unwrap();
             self.run_job(&job, &stop);
             let mut st = self.inner.st.lock().unwrap();
             st.running = None;
-            st.queue.retain(|j| j.id != job.id);
         }
     }
 
@@ -318,6 +530,8 @@ impl Desk {
         };
         let started = (s.now)();
         emit(json!({ "type": "start", "text": js::slice(&job.text, 140) }));
+        // brain-run-on.js runOn: Bob is thinking (the model he last had stays on the status line).
+        self.set_state("thinking", "", None, None);
         let file = self.file_of(&job.session);
         let mut msgs: Vec<Value> = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
         let base = msgs.len();
@@ -330,7 +544,7 @@ impl Desk {
             self.inner.st.lock().unwrap().approvals.remove(id);
         };
         let env = (s.env)();
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -396,6 +610,24 @@ impl Desk {
             emit(json!({ "type": "chat-fill", "used": used, "ctx": ctx }));
         }
         emit(json!({ "type": "done" }));
+        // startTurn's finally: idle once no turn runs, then the job's end on the Tasks list.
+        self.set_state("idle", "", None, None);
+        let mut st = self.inner.st.lock().unwrap();
+        if let Some(j) = st.queue.iter_mut().find(|j| j.id == job.id) {
+            let (state, error) = match &res {
+                Ok(()) => ("done", None),
+                Err(_) if stop.load(Ordering::SeqCst) => ("cancelled", None),
+                Err(e) => ("failed", Some(js::slice(&e.to_string(), 200))),
+            };
+            j.state = state.into();
+            j.error = error;
+            j.done_at = Some((s.now)());
+            let after = if state == "done" { "completed" } else { state };
+            for step in j.steps.iter_mut().filter(|x| x["state"] == "in progress") {
+                step["state"] = json!(after);
+            }
+        }
+        self.save_queue(&mut st);
     }
 
     /// brain-chats.js saveSession: every user and assistant message gets an id and a time, pictures stay on the
@@ -590,6 +822,11 @@ struct Live<'a> {
     session: String,
     /// Switches offered on a card, and when (brain-setup-offers.js pendingSwitches).
     offers: &'a Mutex<Vec<(String, i64)>>,
+    /// The desk, for the status line and the job's line in Tasks.
+    desk: &'a Desk,
+    job: String,
+    /// The copy wearing a hat now (the hat event names it).
+    copy: String,
 }
 
 impl Live<'_> {
@@ -605,6 +842,7 @@ impl Live<'_> {
         for (k, v) in card.as_object().cloned().unwrap_or_default() {
             ordered[k] = v;
         }
+        self.desk.set_state("waiting", card["text"].as_str().unwrap_or(""), None, None);
         self.emit(ordered);
         let from = Instant::now();
         let allowed = loop {
@@ -617,6 +855,7 @@ impl Live<'_> {
                     }
                     if from.elapsed() > APPROVAL_TIMEOUT {
                         (self.forget)(&id);
+                        self.desk.set_state("thinking", "", None, None);
                         return unsupported("a card nobody answered in 10 minutes (the job waits in Tasks for the OK)");
                     }
                 }
@@ -624,6 +863,7 @@ impl Live<'_> {
         };
         (self.forget)(&id);
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
+        self.desk.set_state("thinking", "", None, None);
         Ok(allowed)
     }
 
@@ -650,6 +890,7 @@ impl Live<'_> {
         }
         let id = new_uuid();
         let rx = (self.register)(&id);
+        self.desk.set_state("waiting", &q, None, None);
         self.emit(json!({ "type": "approval", "id": id, "text": q, "ask": { "question": q, "choices": list } }));
         let from = Instant::now();
         let said = loop {
@@ -665,6 +906,7 @@ impl Live<'_> {
         };
         (self.forget)(&id);
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": !said.is_empty() }));
+        self.desk.set_state("thinking", "", None, None);
         Ok(if said.is_empty() { format!("{who} didn't answer. Carry on with your best guess and say which you picked.") } else { format!("{who} picked: {said}") })
     }
 
@@ -766,6 +1008,9 @@ impl Driver for Live<'_> {
     }
 
     fn event(&mut self, ev: Value) {
+        if ev["type"] == "hat" {
+            self.copy = ev["copy"].as_str().unwrap_or("").to_string();
+        }
         if ev["type"] == "correction" {
             let text = ev["text"].as_str().unwrap_or("").to_string();
             if !text.is_empty() {
@@ -796,6 +1041,17 @@ impl Driver for Live<'_> {
         self.strikes.off.clone()
     }
 
+    fn hat_start(&mut self, task: &str) {
+        let step = json!({ "hat": "reviewer", "label": "Review", "copy": self.copy, "task": js::slice(task, 140), "state": "in progress", "at": (self.now)() });
+        self.desk.hat_step(&self.job, Some(step), None);
+        self.desk.set_state("busy", &format!("{} is on it (Review)", self.copy), None, None);
+    }
+
+    fn hat_end(&mut self, ok: bool) {
+        let state = if ok { "completed" } else if self.stopped() { "cancelled" } else { "failed" };
+        self.desk.hat_step(&self.job, None, Some(state));
+    }
+
     fn pending(&self) -> Vec<String> {
         let now = (self.now)();
         self.offers.lock().unwrap().iter().filter(|(_, at)| now - at < 7_200_000).map(|(k, _)| k.clone()).collect()
@@ -815,11 +1071,18 @@ impl Driver for Live<'_> {
         } else {
             self.model = model.clone();
         }
+        let desk = self.desk;
         let mut said = |secs: u64, from: Option<String>| {
-            (self.emit)(json!({ "type": "announce", "text": load_line(&model, from.as_deref(), secs), "seconds": secs }));
+            let line = load_line(&model, from.as_deref(), secs);
+            (self.emit)(json!({ "type": "announce", "text": line, "seconds": secs }));
+            // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
+            desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": if from.is_some() { "swap" } else { "load" }, "from": from.clone().unwrap_or_default() })));
         };
         if self.link.ensure(&model, ctx, &mut said).is_err() {
             return unsupported("a brain that didn't load (Node's load retries and fallback brain)");
+        }
+        if !review {
+            self.desk.set_state("thinking", "", Some(json!(model)), None);
         }
         let offered: Vec<String> = body.get("tools").and_then(Value::as_array).into_iter().flatten().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str).map(str::to_string)).collect();
         let tools_on = !offered.is_empty();

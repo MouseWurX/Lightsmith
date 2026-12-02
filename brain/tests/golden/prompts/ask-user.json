@@ -17,32 +17,32 @@
         {
           "type": "start",
           "text": "Help me name my cat.",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "00ba2db4",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "id": "7037f0d1",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "ask_user",
           "summary": "ask: What kind of  names do you like?",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "a8818c80-478e-4f30-95f0-537e099d37ae",
+          "id": "de16fc16-f366-4635-b4ca-162fa3555f41",
           "text": "What kind of names do you like?",
           "ask": {
             "question": "What kind of names do you like?",
@@ -52,79 +52,79 @@
             ]
           },
           "sessionId": "main",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0"
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f"
         },
         {
           "type": "approval-result",
-          "id": "a8818c80-478e-4f30-95f0-537e099d37ae",
+          "id": "de16fc16-f366-4635-b4ca-162fa3555f41",
           "allowed": true,
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Short ",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "ones ",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is: ",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit, ",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Miso ",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "or ",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pepper.",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "8a798b76",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "id": "73f0ed53",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Short ones it is: Biscuit, Miso or Pepper.",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
@@ -134,39 +134,195 @@
               "tool": "ask_user",
               "what": "ask: What kind of  names do you like?",
               "ok": true,
-              "ms": 12,
+              "ms": 22,
               "chars": 22,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "8a798b76",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "id": "73f0ed53",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "2cec5218-1191-421d-bd87-23d02f5778b0",
+          "turnId": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360524,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "waiting",
+          "detail": "What kind of names do you like?",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "doneAt": 1773480361256,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "Help me name my cat.",
-          "at": 1773480360542,
-          "id": "00ba2db4"
+          "at": 1773480360532,
+          "id": "7037f0d1"
         },
         {
           "role": "assistant",
@@ -188,8 +344,8 @@
               }
             }
           ],
-          "id": "816fe0d0",
-          "at": 1773480361268
+          "id": "16503894",
+          "at": 1773480361255
         },
         {
           "role": "tool",
@@ -201,14 +357,14 @@
         {
           "role": "assistant",
           "content": "Short ones it is: Biscuit, Miso or Pepper.",
-          "id": "8a798b76",
-          "at": 1773480361224,
+          "id": "73f0ed53",
+          "at": 1773480361213,
           "steps": [
             {
               "tool": "ask_user",
               "what": "ask: What kind of  names do you like?",
               "ok": true,
-              "ms": 12,
+              "ms": 22,
               "chars": 22,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -229,38 +385,38 @@
         {
           "type": "start",
           "text": "And my dog?",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "98f404fd",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "id": "fa7f6b50",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "ask_user",
           "summary": "ask: Big dog or small dog?",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "ask_user",
           "summary": "ask: Big dog or small dog?",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "1d02c1ed-c1e2-40e0-8f3c-d4f22941369e",
+          "id": "81fffb41-f6eb-46af-8dc8-284f107a9352",
           "text": "Big dog or small dog?",
           "ask": {
             "question": "Big dog or small dog?",
@@ -270,67 +426,67 @@
             ]
           },
           "sessionId": "main",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021"
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9"
         },
         {
           "type": "approval-result",
-          "id": "1d02c1ed-c1e2-40e0-8f3c-d4f22941369e",
+          "id": "81fffb41-f6eb-46af-8dc8-284f107a9352",
           "allowed": false,
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'll ",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "guess ",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "big ",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dog: ",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Rex.",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "2dba6422",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "id": "f24f48e2",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I'll guess a big dog: Rex.",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
@@ -340,7 +496,7 @@
               "tool": "ask_user",
               "what": "ask: Big dog or small dog?",
               "ok": false,
-              "ms": 3,
+              "ms": 2,
               "chars": 56,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -348,39 +504,263 @@
               "tool": "ask_user",
               "what": "ask: Big dog or small dog?",
               "ok": true,
-              "ms": 27,
+              "ms": 38,
               "chars": 74,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "2dba6422",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "id": "f24f48e2",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "729f93a7-dac2-484a-b1ab-27ab2f8bb021",
+          "turnId": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "doneAt": 1773480361256,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            },
+            {
+              "id": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "And my dog?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480361588,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Help me name my cat.",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "doneAt": 1773480361256,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            },
+            {
+              "id": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "And my dog?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480361588,
+              "startedAt": 1773480361591,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Help me name my cat.",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "doneAt": 1773480361256,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            },
+            {
+              "id": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "And my dog?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480361588,
+              "startedAt": 1773480361591,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Help me name my cat.",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "waiting",
+          "detail": "Big dog or small dog?",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "de97f39d-29d7-4cec-b1a5-87e0eb59903f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Help me name my cat.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360524,
+              "startedAt": 1773480360528,
+              "doneAt": 1773480361256,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            },
+            {
+              "id": "7bd5cebd-bdc9-4e38-ad5e-e161ff2b70e9",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "And my dog?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480361588,
+              "startedAt": 1773480361591,
+              "doneAt": 1773480361817,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Help me name my cat.",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "Help me name my cat.",
-          "at": 1773480360542,
-          "id": "00ba2db4"
+          "at": 1773480360532,
+          "id": "7037f0d1"
         },
         {
           "role": "assistant",
@@ -402,8 +782,8 @@
               }
             }
           ],
-          "id": "816fe0d0",
-          "at": 1773480361268
+          "id": "16503894",
+          "at": 1773480361255
         },
         {
           "role": "tool",
@@ -415,14 +795,14 @@
         {
           "role": "assistant",
           "content": "Short ones it is: Biscuit, Miso or Pepper.",
-          "id": "8a798b76",
-          "at": 1773480361224,
+          "id": "73f0ed53",
+          "at": 1773480361213,
           "steps": [
             {
               "tool": "ask_user",
               "what": "ask: What kind of  names do you like?",
               "ok": true,
-              "ms": 12,
+              "ms": 22,
               "chars": 22,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -435,8 +815,8 @@
         {
           "role": "user",
           "content": "And my dog?",
-          "at": 1773480361605,
-          "id": "98f404fd"
+          "at": 1773480361592,
+          "id": "fa7f6b50"
         },
         {
           "role": "assistant",
@@ -458,8 +838,8 @@
               ]
             }
           ],
-          "id": "d7868b01",
-          "at": 1773480361833
+          "id": "3a0c5934",
+          "at": 1773480361815
         },
         {
           "role": "tool",
@@ -486,8 +866,8 @@
               }
             }
           ],
-          "id": "bb3c5714",
-          "at": 1773480361833
+          "id": "75294a66",
+          "at": 1773480361815
         },
         {
           "role": "tool",
@@ -499,14 +879,14 @@
         {
           "role": "assistant",
           "content": "I'll guess a big dog: Rex.",
-          "id": "2dba6422",
-          "at": 1773480361798,
+          "id": "f24f48e2",
+          "at": 1773480361780,
           "steps": [
             {
               "tool": "ask_user",
               "what": "ask: Big dog or small dog?",
               "ok": false,
-              "ms": 3,
+              "ms": 2,
               "chars": 56,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -514,7 +894,7 @@
               "tool": "ask_user",
               "what": "ask: Big dog or small dog?",
               "ok": true,
-              "ms": 27,
+              "ms": 38,
               "chars": 74,
               "brain": "Brain (qwen3.6:27b)"
             }

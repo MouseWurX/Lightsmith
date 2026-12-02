@@ -15,113 +15,248 @@
         {
           "type": "start",
           "text": "What is a good name for a cat?",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "🛰 Bob calls a moot in The Idle Process. He drafts on the big brain (qwen3.6:27b), then Bobby Tables checks it (qwen3.6:27b). Slower, more careful. Patches is asleep on the warm part of the server rack.",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "145e929f",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "id": "5a5e77d8",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit. ",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "It ",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short ",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly.",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "2dd494ac",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "id": "cee7af20",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Short reply, so the moot skipped the second look.",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Biscuit. It is short and friendly.",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "2dd494ac",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "id": "cee7af20",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "00b80f33-ad9b-4375-8105-fc3efc64b1c4",
+          "turnId": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a cat?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360463,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a cat?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360463,
+              "startedAt": 1773480360466,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a cat?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360463,
+              "startedAt": 1773480360466,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "db0e2715-ec25-4bbc-a56a-ec5dfdd7cea7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a cat?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360463,
+              "startedAt": 1773480360466,
+              "doneAt": 1773480361143,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "high",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "waking",
+          "detail": "Waking up...",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360551,
-          "id": "145e929f"
+          "at": 1773480360472,
+          "id": "5a5e77d8"
         },
         {
           "role": "assistant",
           "content": "Biscuit. It is short and friendly.",
-          "id": "2dd494ac",
-          "at": 1773480361174,
+          "id": "cee7af20",
+          "at": 1773480361087,
           "fill": {
             "used": 15,
             "ctx": 32768

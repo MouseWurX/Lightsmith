@@ -26,27 +26,27 @@
         {
           "type": "start",
           "text": "Show me what you made lately.",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "95bc2981",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "id": "eb9c0020",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "show_made",
           "summary": "showing the latest document",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
@@ -65,79 +65,79 @@
             }
           ],
           "show": true,
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "There ",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is: ",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "report. ",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "No ",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "pictures ",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "yet.",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "20e249a1",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "id": "ce41223a",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "There it is: your report. No pictures yet.",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
@@ -147,30 +147,30 @@
               "tool": "show_made",
               "what": "showing the latest document",
               "ok": true,
-              "ms": 2,
+              "ms": 3,
               "chars": 131,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "20e249a1",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "id": "ce41223a",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+          "turnId": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
           "sessionId": "main"
         }
       ],
@@ -179,13 +179,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+              "id": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
               "sessionId": "main",
               "kind": "chat",
               "text": "Show me what you made lately.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360539,
+              "at": 1773480360495,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -201,14 +201,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+              "id": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
               "sessionId": "main",
               "kind": "chat",
               "text": "Show me what you made lately.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360539,
-              "startedAt": 1773480360544,
+              "at": 1773480360495,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -224,14 +224,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+              "id": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
               "sessionId": "main",
               "kind": "chat",
               "text": "Show me what you made lately.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360539,
-              "startedAt": 1773480360544,
+              "at": 1773480360495,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -291,15 +291,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "dce88f6b-40a1-4f8b-ba8a-03e8ef5b7b78",
+              "id": "dcaf68f3-c692-4b7e-90b0-03ad29181b46",
               "sessionId": "main",
               "kind": "chat",
               "text": "Show me what you made lately.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360539,
-              "startedAt": 1773480360544,
-              "doneAt": 1773480361323,
+              "at": 1773480360495,
+              "startedAt": 1773480360500,
+              "doneAt": 1773480361285,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -328,8 +328,8 @@
         {
           "role": "user",
           "content": "Show me what you made lately.",
-          "at": 1773480360550,
-          "id": "95bc2981"
+          "at": 1773480360505,
+          "id": "eb9c0020"
         },
         {
           "role": "assistant",
@@ -345,8 +345,8 @@
               }
             }
           ],
-          "id": "ba97137b",
-          "at": 1773480361320
+          "id": "c7c7208f",
+          "at": 1773480361283
         },
         {
           "role": "tool",
@@ -371,8 +371,8 @@
               "bounce": "(Not run: show_made kind must be one of \"image\", \"video\", \"audio\", \"document\", \"model\", \"any\". You sent {\"kind\":\"pictures\",\"name\":\"cat\"}. Call show_made again with that fixed.)"
             }
           ],
-          "id": "6dedf04f",
-          "at": 1773480361320
+          "id": "2800f94a",
+          "at": 1773480361283
         },
         {
           "role": "tool",
@@ -384,8 +384,8 @@
         {
           "role": "assistant",
           "content": "There it is: your report. No pictures yet.",
-          "id": "20e249a1",
-          "at": 1773480361277,
+          "id": "ce41223a",
+          "at": 1773480361237,
           "media": [
             {
               "type": "file",
@@ -400,7 +400,7 @@
               "tool": "show_made",
               "what": "showing the latest document",
               "ok": true,
-              "ms": 2,
+              "ms": 3,
               "chars": 131,
               "brain": "Brain (qwen3.6:27b)"
             }

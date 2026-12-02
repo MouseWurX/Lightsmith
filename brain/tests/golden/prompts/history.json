@@ -68,81 +68,219 @@
         {
           "type": "start",
           "text": "Remind me what we talked about.",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "cd1fb73e",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "id": "2f07b57a",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board: ",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fixing ",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bike.",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "a213cd52",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "id": "6acf0169",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your board: fixing the bike.",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "a213cd52",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "id": "6acf0169",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "66d9c1c5-67b2-42fa-8b8c-ae6909bf33d9",
+          "turnId": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Remind me what we talked about.",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360482,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Hi Bob",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Remind me what we talked about.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360482,
+              "startedAt": 1773480360486,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Hi Bob",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Remind me what we talked about.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360482,
+              "startedAt": 1773480360486,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Hi Bob",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "49b08fce-dd85-4df4-99e5-c714fc16c6b6",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Remind me what we talked about.",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360482,
+              "startedAt": 1773480360486,
+              "doneAt": 1773480361192,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "Hi Bob",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
@@ -178,8 +316,8 @@
               }
             }
           ],
-          "id": "586fef52",
-          "at": 1773480361167
+          "id": "54071f7a",
+          "at": 1773480361191
         },
         {
           "role": "tool",
@@ -196,14 +334,14 @@
         {
           "role": "user",
           "content": "Remind me what we talked about.",
-          "at": 1773480360496,
-          "id": "cd1fb73e"
+          "at": 1773480360492,
+          "id": "2f07b57a"
         },
         {
           "role": "assistant",
           "content": "Your board: fixing the bike.",
-          "id": "a213cd52",
-          "at": 1773480361125,
+          "id": "6acf0169",
+          "at": 1773480361144,
           "fill": {
             "used": 15,
             "ctx": 32768

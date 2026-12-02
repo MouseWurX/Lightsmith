@@ -15,32 +15,32 @@
         {
           "type": "start",
           "text": "Can you look things up online and tidy my files?",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "be650666",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "id": "84f8b53f",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "offer_setup",
           "summary": "offer to set up: web",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "offer-setup",
-          "id": "3eca715fd74a",
+          "id": "ab58bf5563dd",
           "need": "web",
           "kind": "switch",
           "name": "Web search",
@@ -50,25 +50,25 @@
           "free": false,
           "folders": false,
           "carryOn": true,
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "offer_setup",
           "summary": "offer to set up: hand:files",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "offer-setup",
-          "id": "e7b35de0fa8a",
+          "id": "0f90aa90e723",
           "need": "hand:files",
           "kind": "switch",
           "name": "Let Bob use Hands, Files",
@@ -78,139 +78,139 @@
           "free": false,
           "folders": true,
           "carryOn": true,
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Two ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cards ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "under ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "chat: ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "one ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "switches ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Web ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "search, ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "other ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "lets ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "me ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tidy ",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "files.",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ebe76bf3",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "id": "b87472e4",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Two cards are under the chat: one switches on Web search, the other lets me tidy files.",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
@@ -220,7 +220,7 @@
               "tool": "offer_setup",
               "what": "offer to set up: web",
               "ok": true,
-              "ms": 1,
+              "ms": 2,
               "chars": 179,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -228,30 +228,30 @@
               "tool": "offer_setup",
               "what": "offer to set up: hand:files",
               "ok": true,
-              "ms": 1,
+              "ms": 0,
               "chars": 237,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "ebe76bf3",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "id": "b87472e4",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "19259074-5cd1-4ff9-be96-e06def525993",
+          "turnId": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
           "sessionId": "main"
         }
       ],
@@ -260,13 +260,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "19259074-5cd1-4ff9-be96-e06def525993",
+              "id": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
               "sessionId": "main",
               "kind": "chat",
               "text": "Can you look things up online and tidy my files?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360482,
+              "at": 1773480360495,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -282,14 +282,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "19259074-5cd1-4ff9-be96-e06def525993",
+              "id": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
               "sessionId": "main",
               "kind": "chat",
               "text": "Can you look things up online and tidy my files?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360482,
-              "startedAt": 1773480360486,
+              "at": 1773480360495,
+              "startedAt": 1773480360499,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -305,14 +305,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "19259074-5cd1-4ff9-be96-e06def525993",
+              "id": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
               "sessionId": "main",
               "kind": "chat",
               "text": "Can you look things up online and tidy my files?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360482,
-              "startedAt": 1773480360486,
+              "at": 1773480360495,
+              "startedAt": 1773480360499,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -384,15 +384,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "19259074-5cd1-4ff9-be96-e06def525993",
+              "id": "45f0ce1b-c47e-4417-a3db-dd0bedb05b75",
               "sessionId": "main",
               "kind": "chat",
               "text": "Can you look things up online and tidy my files?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360482,
-              "startedAt": 1773480360486,
-              "doneAt": 1773480361291,
+              "at": 1773480360495,
+              "startedAt": 1773480360499,
+              "doneAt": 1773480361316,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -421,8 +421,8 @@
         {
           "role": "user",
           "content": "Can you look things up online and tidy my files?",
-          "at": 1773480360491,
-          "id": "be650666"
+          "at": 1773480360503,
+          "id": "84f8b53f"
         },
         {
           "role": "assistant",
@@ -438,8 +438,8 @@
               }
             }
           ],
-          "id": "51c93f29",
-          "at": 1773480361289
+          "id": "0a3d99a0",
+          "at": 1773480361314
         },
         {
           "role": "tool",
@@ -462,8 +462,8 @@
               }
             }
           ],
-          "id": "be1930a1",
-          "at": 1773480361289
+          "id": "8417cab2",
+          "at": 1773480361314
         },
         {
           "role": "tool",
@@ -486,8 +486,8 @@
               }
             }
           ],
-          "id": "db749c9e",
-          "at": 1773480361289
+          "id": "fd68a031",
+          "at": 1773480361314
         },
         {
           "role": "tool",
@@ -510,8 +510,8 @@
               "bounce": "(Not run: offer_setup what must be one of \"pictures\", \"edits\", \"video\", \"music\", \"sfx\", \"voice\", \"hearing\", \"ffmpeg\", \"openscad\", \"model3d\", \"web\", \"workshop\", \"hand:files\", \"hand:sort\", \"hand:run\", \"hand:schedules\", \"hand:apps\", \"hand:office\", \"hand:security\", \"hand:maker\", \"hand:browser\", \"hand:mcp\", \"hand:routines\", \"hand:packs\". You sent {\"what\":\"teleport\"}. Call offer_setup again with that fixed.)"
             }
           ],
-          "id": "9f6285b9",
-          "at": 1773480361289
+          "id": "b8ef3492",
+          "at": 1773480361314
         },
         {
           "role": "tool",
@@ -523,14 +523,14 @@
         {
           "role": "assistant",
           "content": "Two cards are under the chat: one switches on Web search, the other lets me tidy files.",
-          "id": "ebe76bf3",
-          "at": 1773480361242,
+          "id": "b87472e4",
+          "at": 1773480361270,
           "steps": [
             {
               "tool": "offer_setup",
               "what": "offer to set up: web",
               "ok": true,
-              "ms": 1,
+              "ms": 2,
               "chars": 179,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -538,7 +538,7 @@
               "tool": "offer_setup",
               "what": "offer to set up: hand:files",
               "ok": true,
-              "ms": 1,
+              "ms": 0,
               "chars": 237,
               "brain": "Brain (qwen3.6:27b)"
             }
