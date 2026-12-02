@@ -84,6 +84,37 @@ jobs:
             *.tar.xz) tar xJf "$f"; d="${f%.tar.xz}"; mkdir -p "$k/node/bin"; cp "$d/bin/node" "$k/node/bin/"; cp "$d/LICENSE" "$k/node/" ;;
           esac
           du -sh "$k"
+      # Mac: one Lightsmith.app holding the whole kit (not signed yet, so the first open is right-click > Open).
+      # Dictate asks for the microphone, which macOS allows only with NSMicrophoneUsageDescription.
+      - name: Mac app bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=dist/Lightsmith.app/Contents
+          mkdir -p "$a/MacOS" "$a/Resources"
+          mv dist/lightsmith/* "$a/MacOS/"
+          cat > "$a/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Lightsmith</string>
+            <key>CFBundleDisplayName</key><string>Lightsmith</string>
+            <key>CFBundleIdentifier</key><string>ca.mousewurx.lightsmith</string>
+            <key>CFBundleExecutable</key><string>lightsmith</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleVersion</key><string>0.1.0</string>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSMicrophoneUsageDescription</key><string>Lightsmith uses the microphone only while you dictate a message.</string>
+          </dict>
+          </plist>
+          PLIST
+          sed -i '' 's/^          //' "$a/Info.plist"
+          plutil -lint "$a/Info.plist"
+          mv dist/Lightsmith.app dist/lightsmith/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lightsmith-kit-${{ matrix.name }}
