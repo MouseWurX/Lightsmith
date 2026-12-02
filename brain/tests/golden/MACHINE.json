@@ -1,0 +1,14 @@
+{
+  "platform": "linux",
+  "arch": "x64",
+  "homeDir": "/root",
+  "userName": "root",
+  "totalMem": 16868556800,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "gpu": null,
+  "appDir": "/home/user/lightsmith/target/release/deps",
+  "diskFree": 60465303552,
+  "env": {
+    "HOME": "/root"
+  }
+}

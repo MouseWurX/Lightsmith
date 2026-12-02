@@ -22,6 +22,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
+/// node from the test's own PATH, found here because the brain's PATH is NO_PATH (a command is looked up in the
+/// child's PATH once that is set).
+fn node_exe() -> PathBuf {
+    let name = if cfg!(windows) { "node.exe" } else { "node" };
+    std::env::var_os("PATH")
+        .and_then(|p| std::env::split_paths(&p).map(|d| d.join(name)).find(|f| f.is_file()))
+        .unwrap_or_else(|| PathBuf::from(name))
+}
+
+/// The PATH both brains get: a folder that doesn't exist.
+const NO_PATH: &str = if cfg!(windows) { "C:\\nonexistent-path" } else { "/nonexistent-path" };
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
 struct Kid(Child);
@@ -105,7 +116,7 @@ fn free_port() -> u16 {
 
 fn start_node(app: &Path, cfg: &Path, home: &Path) -> (Kid, u16) {
     let port = free_port();
-    let mut kid = Command::new("node")
+    let mut kid = Command::new(node_exe())
         .arg(app.join("src/server.js"))
         .env("BOB_TEST", "1")
         .env("TZ", "UTC")
@@ -113,6 +124,10 @@ fn start_node(app: &Path, cfg: &Path, home: &Path) -> (Kid, u16) {
         .env("BOB_AGENT_DIR", home)
         .env("BOB_OLLAMA_URL", "http://127.0.0.1:9")
         .env("BOB_PORT", port.to_string())
+        // Nothing on the PATH: programs installed on the computer running the test (uv, ollama, ...) never change
+        // Node's answers. Node itself is found with the test's own PATH.
+        .env("PATH", NO_PATH)
+        .env_remove("Path")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -225,6 +240,43 @@ fn first_difference(a: &Value, b: &Value, at: &str) -> Option<String> {
     }
 }
 
+/// What the answers depend on about the computer they were recorded on.
+fn record_machine(golden_dir: &Path) {
+    let m = Machine::this_computer();
+    let free = (m.disk_free)(&std::env::temp_dir());
+    let v = json!({
+        "platform": m.platform, "arch": m.arch, "homeDir": m.home_dir, "userName": m.user_name, "totalMem": m.total_mem,
+        "cpuModel": m.cpu_model, "gpu": m.gpu, "appDir": m.app_dir, "diskFree": free,
+        "env": m.env.iter().filter(|(k, _)| ["USER", "USERNAME", "HOME", "USERPROFILE", "APPDATA", "XDG_CONFIG_HOME", "OLLAMA_MODELS"].contains(&k.as_str())).collect::<BTreeMap<_, _>>(),
+    });
+    std::fs::write(golden_dir.join("MACHINE.json"), serde_json::to_string_pretty(&v).unwrap() + "\n").unwrap();
+}
+
+static RECORDED_FREE: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+
+fn recorded_free(_: &Path) -> Option<u64> {
+    RECORDED_FREE.get().copied().flatten()
+}
+
+fn recorded_machine(golden_dir: &Path) -> Machine {
+    let t = std::fs::read_to_string(golden_dir.join("MACHINE.json")).expect("tests/golden/MACHINE.json (record again with BOB_APP)");
+    let v: Value = serde_json::from_str(&t).unwrap();
+    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
+    let _ = RECORDED_FREE.set(v["diskFree"].as_u64());
+    let mut m = Machine::test();
+    m.platform = s("platform");
+    m.arch = s("arch");
+    m.home_dir = PathBuf::from(s("homeDir"));
+    m.user_name = s("userName");
+    m.total_mem = v["totalMem"].as_u64();
+    m.cpu_model = s("cpuModel");
+    m.gpu = Some(v["gpu"].clone()).filter(|g| !g.is_null());
+    m.app_dir = PathBuf::from(s("appDir"));
+    m.disk_free = recorded_free;
+    m.env = v["env"].as_object().map(|o| o.iter().map(|(k, x)| (k.clone(), x.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
+    m
+}
+
 #[test]
 fn rust_answers_as_node_does() {
     let cases: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(HERE).join("tests/cases.json")).unwrap()).unwrap();
@@ -237,6 +289,7 @@ fn rust_answers_as_node_does() {
     eprintln!("parity: {against}");
     if record {
         bob::record(&golden_dir, app.as_deref().unwrap());
+        record_machine(&golden_dir);
     }
     let mut failures = Vec::new();
     let mut compared = 0;
@@ -279,9 +332,12 @@ fn rust_answers_as_node_does() {
             _ => None,
         })
         .unwrap();
-        // This computer, with the environment Node is started with (start_node).
-        let mut machine = Machine::this_computer();
-        for (k, v) in [("BOB_TEST", "1"), ("TZ", "UTC"), ("BOB_OLLAMA_URL", "http://127.0.0.1:9")] {
+        // Live: this computer, as Node sees it. Recorded: the computer the answers were recorded on (MACHINE.json),
+        // so the test never depends on the one it runs on (memory, disk, user name, system). Either way with the
+        // environment keys Node is started with (start_node).
+        let mut machine = if app.is_some() { Machine::this_computer() } else { recorded_machine(&golden_dir) };
+        machine.env.remove("Path");
+        for (k, v) in [("BOB_TEST", "1"), ("TZ", "UTC"), ("BOB_OLLAMA_URL", "http://127.0.0.1:9"), ("PATH", NO_PATH)] {
             machine.env.insert(k.into(), v.into());
         }
         machine.time_zone = "UTC".into();

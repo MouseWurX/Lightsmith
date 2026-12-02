@@ -97,7 +97,7 @@
     "status": 200,
     "body": {
       "gpu": null,
-      "freeGB": 61,
+      "freeGB": 60,
       "vramGB": null,
       "ramGB": 16,
       "board": null,
@@ -7594,7 +7594,7 @@
           "sizeGB": 0.1,
           "available": true,
           "note": "",
-          "installed": true,
+          "installed": false,
           "bundled": false,
           "version": null,
           "pinned": false,
