@@ -14,7 +14,7 @@ use std::time::Duration;
 
 /// The catalog the Plugins page reads unless LIGHTSMITH_PLUGIN_CATALOG names another (an https address, or a file
 /// path for a catalog on this computer).
-pub const DEFAULT_CATALOG: &str = "https://raw.githubusercontent.com/MouseWurX/Lightsmith/main/pages/plugins/catalog/catalog.json";
+pub const DEFAULT_CATALOG: &str = "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/main/catalog.json";
 
 /// Lightsmith's home folder: LIGHTSMITH_HOME, else BOB_AGENT_DIR (the brain's home, as the front door uses), else
 /// the system's place for app data. `env` is passed in so tests never read the real computer's.

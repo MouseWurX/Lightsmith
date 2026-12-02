@@ -1,12 +1,12 @@
 //! Writes pages/plugins/catalog/catalog.json from the plugin folders beside it, pinning every file by size and
 //! sha256. Run after changing a plugin:  cargo run -p lightsmith-page-plugins --bin lightsmith-make-catalog [BASE_URL]
-//! BASE_URL is where the catalog folder is served (default: the repository's raw files on main).
+//! BASE_URL is where the catalog folder is served (default: the public MouseWurX/Lightsmith-plugins repository, which mirrors this folder).
 use lightsmith_page_plugins::{rules, store};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 const ORDER: &[&str] = &["games", "adventure", "journey", "star-citizen"];
-const BASE: &str = "https://raw.githubusercontent.com/MouseWurX/Lightsmith/main/pages/plugins/catalog";
+const BASE: &str = "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/main";
 
 fn files(dir: &Path, rel: &str, out: &mut Vec<String>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir.join(rel)).expect("plugin folder").flatten().collect();
