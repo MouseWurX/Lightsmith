@@ -639,7 +639,9 @@ mod tests {
         let st = engine_status(&cfg, &m);
         let llama = st.iter().find(|e| e["id"] == "llamacpp").unwrap();
         assert_eq!(llama["installed"], json!(false));
-        assert_eq!(llama["folder"], json!("/nonexistent-bob/llama.cpp"));
+        // Built with the computer's own separator, as engine_status does.
+        let folder = std::path::Path::new("/nonexistent-bob").join("llama.cpp");
+        assert_eq!(llama["folder"], json!(folder.to_string_lossy()));
         assert_eq!(check_engine(&cfg, &m, "llamacpp"), json!({ "id": "llamacpp", "ok": false, "why": "not downloaded yet" }));
         assert_eq!(engine_choices(&cfg, &m), json!({ "brainsNow": "llamacpp", "brainsPick": "brainengine", "only": "brainengine", "lab": "" }));
     }
