@@ -147,10 +147,6 @@ impl BrainLink {
     }
 }
 
-fn answer(res: Response<Incoming>, upgrade: bool) -> Response<Body> {
-    answer_as(res, upgrade, None)
-}
-
 fn answer_as(res: Response<Incoming>, upgrade: bool, ports: Option<(u16, u16)>) -> Response<Body> {
     let (mut parts, body) = res.into_parts();
     if let Some((front, brain)) = ports {

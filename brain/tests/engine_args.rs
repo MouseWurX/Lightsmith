@@ -2,11 +2,14 @@
 // what Bob's own src/llamacpp.js builds for the same brain, settings and computer.
 //
 // tests/engine/cases.json lists the cases. Both sides get one fixture folder: GGUF headers stretched to real sizes
-// (sparse files, nothing loaded), the engine's marker files, Bob's home folders. With a Bob checkout (BOB_APP, else
-// ../bob/app), tests/engine/node-args.mjs runs Bob's real startEngineNow with spawn recorded and Bob's fake
+// (sparse files, nothing loaded), the engine's marker files, Bob's home folders. With a Bob checkout (BOB_APP
+// only), tests/engine/node-args.mjs runs Bob's real startEngineNow with spawn recorded and Bob's fake
 // llama-server started instead; without one, the answers recorded last time (tests/golden/engine-args.json) stand in.
 //   Record: BOB_APP=<bob>/app LIGHTSMITH_RECORD=1 cargo test --release -p lightsmith-brain --test engine_args
 // The fixture folder is written as <ROOT>, the port as <PORT> and Bob's chat templates folder as <TEMPLATES>.
+
+#[path = "support/bob.rs"]
+mod bob;
 
 use lightsmith_brain::engine::args::{build_args, pick_exe, start_env, Facts, Memory, Profile};
 use lightsmith_brain::engine::extras::{Caps, Env};
@@ -27,9 +30,7 @@ impl Drop for Temp {
 }
 
 fn bob_app() -> Option<PathBuf> {
-    let p = std::env::var("BOB_APP").map(PathBuf::from).unwrap_or_else(|_| Path::new(HERE).join("../../bob/app"));
-    // Canonical, so the path Node reports matches the one scrubbed from its answers.
-    p.join("src/llamacpp.js").is_file().then(|| p.canonicalize().unwrap_or(p))
+    bob::app("src/llamacpp.js")
 }
 
 fn free_port() -> u16 {
@@ -199,6 +200,12 @@ fn the_command_line_is_the_one_node_builds() {
     };
     let tstr = templates.to_string_lossy().into_owned();
     let golden_file = Path::new(HERE).join("tests/golden/engine-args.json");
+    let golden_dir = Path::new(HERE).join("tests/golden");
+    let against = bob::against(app.as_deref(), &golden_dir);
+    eprintln!("engine args: {against}");
+    if record {
+        bob::record(&golden_dir, app.as_deref().unwrap());
+    }
     // The environment both sides start from: only the PATH that finds node.
     let path = node_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
     let parent: Env = BTreeMap::from([("PATH".to_string(), path.clone())]);
@@ -259,5 +266,5 @@ fn the_command_line_is_the_one_node_builds() {
         }
     }
     eprintln!("engine args: {compared} starts and programs compared");
-    assert!(failures.is_empty(), "Rust differs from Node:\n  {}", failures.join("\n  "));
+    assert!(failures.is_empty(), "Rust differs from Node ({against}):\n  {}", failures.join("\n  "));
 }

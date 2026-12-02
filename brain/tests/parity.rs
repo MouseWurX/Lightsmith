@@ -5,10 +5,13 @@
 // engine, a dead Ollama address, TZ=UTC), and answers the calls; lightsmith-brain answers the same calls on the other.
 // Status and JSON bodies must match, with the temp folder written as <HOME> and the pointers in "ignore" left out.
 //
-// Where the Bob checkout is: BOB_APP (its app/ folder), else ../bob/app beside this repository. Without one, the
+// Which Bob: only BOB_APP (its app/ folder) names one, never a checkout that happens to sit nearby. Without it, the
 // answers recorded last time (tests/golden/<home>.json) stand in for Node, so the test still runs on any computer.
 //   Record: BOB_APP=<bob>/app LIGHTSMITH_RECORD=1 cargo test --release -p lightsmith-brain --test parity
 // Needs Node 20 or newer on the PATH only when a Bob checkout is used.
+
+#[path = "support/bob.rs"]
+mod bob;
 
 use lightsmith_brain::{find, Brain, Call, Home, Machine, Reply, ROUTES};
 use serde_json::{json, Value};
@@ -86,8 +89,7 @@ fn lay_out(name: &str, root: &Path) -> (PathBuf, PathBuf) {
 }
 
 fn bob_app() -> Option<PathBuf> {
-    let p = std::env::var("BOB_APP").map(PathBuf::from).unwrap_or_else(|_| Path::new(HERE).join("../../bob/app"));
-    p.join("src/server.js").is_file().then(|| p.canonicalize().unwrap_or(p))
+    bob::app("src/server.js")
 }
 
 fn free_port() -> u16 {
@@ -223,8 +225,11 @@ fn rust_answers_as_node_does() {
     let app = bob_app();
     let record = std::env::var("LIGHTSMITH_RECORD").as_deref() == Ok("1");
     assert!(!record || app.is_some(), "LIGHTSMITH_RECORD=1 needs a Bob checkout (BOB_APP)");
-    if app.is_none() {
-        eprintln!("parity: no Bob checkout (BOB_APP); comparing with the recorded answers in tests/golden/");
+    let golden_dir = Path::new(HERE).join("tests/golden");
+    let against = bob::against(app.as_deref(), &golden_dir);
+    eprintln!("parity: {against}");
+    if record {
+        bob::record(&golden_dir, app.as_deref().unwrap());
     }
     let mut failures = Vec::new();
     let mut compared = 0;
@@ -290,5 +295,5 @@ fn rust_answers_as_node_does() {
         }
     }
     eprintln!("parity: {compared} answers compared");
-    assert!(failures.is_empty(), "Rust differs from Node:\n  {}", failures.join("\n  "));
+    assert!(failures.is_empty(), "Rust differs from Node ({against}):\n  {}", failures.join("\n  "));
 }

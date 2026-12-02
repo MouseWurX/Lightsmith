@@ -7,8 +7,10 @@ and everything else still goes to Node. Off by default. Node leaves when every g
 ## Rules
 
 - A group is ported only with a parity test: `tests/parity.rs` starts Bob's real brain on one copy of a test home and
-  this crate on another, sends the same calls (`tests/cases.json`) and compares status and JSON. Without a Bob
-  checkout the answers recorded in `tests/golden/` stand in for Node. Record again after changing a case:
+  this crate on another, sends the same calls (`tests/cases.json`) and compares status and JSON. Only `BOB_APP`
+  names the Bob to compare with live, never a checkout that happens to sit nearby; without it the answers recorded in
+  `tests/golden/` stand in, and `tests/golden/BOB-COMMIT.txt` names the Bob commit they came from. Every run says
+  which Bob it compared against. Record again (from Bob's main) after changing a case:
   `BOB_APP=<bob>/app LIGHTSMITH_RECORD=1 cargo test --release -p lightsmith-brain --test parity`.
 - Keep Bob's behaviour and its tested defaults. Lamplight carries over unchanged.
 - Brain calls: a connect timeout only, never a whole-request timeout; check `/health` before calling a server lost;
