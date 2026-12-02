@@ -184,24 +184,30 @@ impl App {
         let mut entry = |ui: &mut egui::Ui, i: usize, p: &dyn Page, front: bool| {
             let fill = if front { t.surface2 } else { egui::Color32::TRANSPARENT };
             let tint = if front { t.text } else { t.muted };
-            let r = Frame::new().fill(fill).corner_radius(CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::symmetric(SPACE[2] as i8, SPACE[1] as i8))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        if let Some(img) = icon(ui.ctx(), p.icon(), ICON, tint) { ui.add(img); }
-                        ui.label(RichText::new(p.title()).color(tint));
-                    });
-                }).response.interact(Sense::click());
+            let (rect, r) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ICON + 2.0 * SPACE[1]), Sense::click());
+            let hover = r.hovered() && !front;
+            let fill = if hover { t.surface2.gamma_multiply(0.6) } else { fill };
+            ui.painter().rect_filled(rect, CornerRadius::same(RADIUS_CONTROL), fill);
+            let ic = egui::Rect::from_min_size(rect.min + Vec2::new(SPACE[2], SPACE[1]), Vec2::splat(ICON));
+            if let Some(img) = icon(ui.ctx(), p.icon(), ICON, tint) { img.paint_at(ui, ic); }
+            ui.painter().text(egui::pos2(ic.max.x + SPACE[2], rect.center().y), egui::Align2::LEFT_CENTER, p.title(), egui::FontId::proportional(BODY), tint);
             if r.clicked() { pick = Some(i); }
         };
-        for (i, p) in self.pages.iter().enumerate().filter(|(_, p)| p.slot() == Slot::Main) { entry(ui, i, p.as_ref(), i == self.front); }
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+        // Footer group (Plugins, Settings) and the brain's status pinned to the bottom, the main pages from the top.
+        let foot: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Footer).collect();
+        let main: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Main).collect();
+        Panel::bottom("rail-foot").resizable(false).frame(Frame::new()).show_inside(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
+            for &i in &foot { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            ui.add_space(SPACE[2]);
             let (word, s) = if self.online { ("Brain connected", Status::Ok) } else if self.host.owns_brain() && self.trouble.is_none() { ("Brain starting", Status::Busy) } else { ("Brain not connected", Status::Warn) };
+            badge(ui, s, word);
             if let Some(why) = &self.trouble { ui.label(RichText::new(why).size(CAPTION).color(t.muted)); }
             if let Some(b) = &self.busy { ui.label(RichText::new(b).size(CAPTION).color(t.muted)); }
-            badge(ui, s, word);
-            ui.add_space(SPACE[1]);
-            for (i, p) in self.pages.iter().enumerate().filter(|(_, p)| p.slot() == Slot::Footer).collect::<Vec<_>>().into_iter().rev() { entry(ui, i, p.as_ref(), i == self.front); }
+        });
+        CentralPanel::default().frame(Frame::new()).show_inside(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
+            for &i in &main { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
         });
         if let Some(i) = pick { self.front = i; }
     }

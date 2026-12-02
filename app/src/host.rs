@@ -68,13 +68,13 @@ impl Host {
 /// True when something answers on the brain's port.
 pub fn brain_up(port: u16) -> bool { TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(400)).is_ok() }
 
-/// Bob's files: BOB_APP_ROOT, else the folder holding src/server.js at or above `exe_dir` (resources/app beside
-/// Bob.exe, or app/ in a checkout).
+/// Bob's files: BOB_APP_ROOT, else the folder holding src/server.js at or above `exe_dir`: brain/ in the Lightsmith
+/// kit, resources/app beside an unpacked Bob, or app/ in a Bob checkout.
 pub fn app_root(exe_dir: &Path, env_root: Option<PathBuf>, is_file: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
     if let Some(r) = env_root { return Some(r); }
     let mut d = Some(exe_dir.to_path_buf());
     while let Some(dir) = d {
-        for c in [dir.clone(), dir.join("resources").join("app"), dir.join("app")] {
+        for c in [dir.join("brain"), dir.clone(), dir.join("resources").join("app"), dir.join("app")] {
             if is_file(&c.join("src").join("server.js")) { return Some(c); }
         }
         d = dir.parent().map(|p| p.to_path_buf());
@@ -184,6 +184,8 @@ mod tests {
 
     #[test]
     fn finds_bobs_files_beside_bob_exe() {
+        let kit = ["/k/brain/src/server.js"];
+        assert_eq!(app_root(Path::new("/k"), None, &|p: &Path| kit.iter().any(|f| Path::new(f) == p)), Some(PathBuf::from("/k/brain")));
         let files = ["/i/resources/app/src/server.js"];
         let is = |p: &Path| files.iter().any(|f| Path::new(f) == p);
         assert_eq!(app_root(Path::new("/i"), None, &is), Some(PathBuf::from("/i/resources/app")));
