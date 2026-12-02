@@ -44,6 +44,11 @@ pub trait Link: Send + Sync {
     fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
         true
     }
+    /// The brain the engine holds now and the chat memory it was loaded with, if one was asked for (llamacpp.js
+    /// current and currentCtx). A link that can't tell says None, and a request sends the memory it asks for.
+    fn current(&self) -> Option<(String, Option<u64>)> {
+        None
+    }
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -72,6 +77,9 @@ impl Link for EngineLink {
         let from = self.engines.main.loaded().first().map(|l| l.name.clone());
         loading(self.engines.main.estimate_load(&self.cfg, model), from);
         self.engines.start(&self.cfg, model, &o).map(|_| ())
+    }
+    fn current(&self) -> Option<(String, Option<u64>)> {
+        self.engines.main.current()
     }
     fn port(&self) -> u16 {
         self.engines.main.report().port
@@ -1128,9 +1136,54 @@ impl Desk {
             };
             let stop = self.inner.st.lock().unwrap().running.as_ref().map(|r| r.1.clone()).unwrap();
             self.run_job(&job, &stop);
-            let mut st = self.inner.st.lock().unwrap();
-            st.running = None;
+            let more = {
+                let mut st = self.inner.st.lock().unwrap();
+                st.running = None;
+                st.queue.iter().any(|j| j.waiting() && !j.drop_after)
+            };
+            // brain-turns.js: pump first, then settle, so a waiting job keeps its brain.
+            if !more {
+                self.settle();
+            }
         }
+    }
+
+    /// brain-loading.js settle, after a job: unless the chat is a big session (Coding), the chat brain comes back
+    /// ("Always on" holds it; otherwise Bob goes back to his quick brain so a follow-up is answered fast), then the
+    /// `brain` event. Node also lets go of other big brains here and starts the idle clock; one engine holds one brain
+    /// here, so waking the chat brain is what swaps them. Node settles beside the next job; here the worker settles
+    /// before it picks the next one up, so a message sent while the brain wakes waits for it (unproven in our lab, as
+    /// we have yet to test how long that wait is on a real brain).
+    fn settle(&self) {
+        let Ok(env) = (self.inner.setup.env)() else { return };
+        if crate::status::current_session(&env.cfg)["id"] != "coding" {
+            self.wake(&env.cfg);
+        }
+        self.inner.bus.send(json!({ "type": "brain" }));
+    }
+
+    /// brain-loading.js wake: the chat brain loaded at its size ("Waking up..." while it loads), unless it already is.
+    /// Its size stands for fitCtx as the Low step's does (flow::LOW_CTX).
+    fn wake(&self, cfg: &Value) {
+        let (model, _, _) = crate::status::model_for(cfg, "bob");
+        if model.is_empty() {
+            return;
+        }
+        let link = self.inner.setup.link.clone();
+        let ctx = Some(flow::LOW_CTX);
+        if !link.loaded(&model, ctx) {
+            self.set_state("waking", "Waking up...", Some(json!(model)), None);
+            self.inner.bus.send(json!({ "type": "brain" }));
+            let _ = link.ensure(&model, ctx, &mut |_, _| {});
+        }
+        // wake's finally: idle again, or thinking when a message came in while it loaded.
+        let running = self.inner.st.lock().unwrap().running.is_some();
+        if !running {
+            self.set_state("idle", "", None, None);
+        } else if self.inner.status.lock().unwrap()["state"] == "waking" {
+            self.set_state("thinking", "", None, None);
+        }
+        self.inner.bus.send(json!({ "type": "brain" }));
     }
 
     fn file_of(&self, session: &str) -> PathBuf {
@@ -1720,6 +1773,15 @@ impl Driver for Live<'_> {
 
     fn carry_on(&self) -> Option<String> {
         self.carry_on.clone()
+    }
+
+    fn loaded_ctx(&self, model: &str, asked: Option<u64>) -> Option<u64> {
+        // llamacpp.js post: max_tokens is the memory the engine holds this brain with (currentCtx). A step that asks
+        // for none uses the brain as it is loaded (isLoaded); one that asks for another size loads it again first.
+        match self.link.current() {
+            Some((m, c)) if m == model && (asked.is_none() || c == asked) => c,
+            _ => asked,
+        }
     }
 
     fn sticky(&self) -> Vec<String> {

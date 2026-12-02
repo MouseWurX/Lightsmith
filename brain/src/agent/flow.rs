@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 
 /// The chat memory the Low chat brain is loaded with on a brain file whose own length can't be read (fitCtx; the
 /// recordings' brain files are stand-ins). A brain loaded with a size sends it as max_tokens.
-const LOW_CTX: u64 = 32768;
+pub const LOW_CTX: u64 = 32768;
 /// solo-effort.js: replies a Max or High job may make in all (SOLO_CALLS), and what each review counts (REVIEW_STEPS).
 const SOLO_CALLS: usize = 96;
 const REVIEW_STEPS: usize = 6;
@@ -183,6 +183,12 @@ pub trait Driver {
     /// The steps that finished before the job carried on (job.before).
     fn before(&self) -> Vec<Value> {
         Vec::new()
+    }
+    /// The chat memory a request to `model` sends as max_tokens (llamacpp.js post: engine.currentCtx when the engine
+    /// holds that brain). `asked` is the memory this step loads it with, if any: a brain already held keeps the memory
+    /// it was loaded with when the step asks for none. A driver with no engine of its own sends what was asked.
+    fn loaded_ctx(&self, _model: &str, asked: Option<u64>) -> Option<u64> {
+        asked
     }
     /// The tool groups this chat used in its last few messages (brain.stickyGroups).
     fn sticky(&self) -> Vec<String> {
@@ -564,7 +570,7 @@ impl Turn<'_> {
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
-        let (think, loaded_ctx) = match self.effort {
+        let (think, asked_ctx) = match self.effort {
             Effort::Low => (Think::Off, Some(LOW_CTX)),
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
@@ -604,6 +610,7 @@ impl Turn<'_> {
             }
             ctx.retrying = false;
             let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
+            let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
             // loopView: old results tidied once the chat is long, and the "where we are" note last.
             let size: usize = self.msgs.iter().map(|m| js_len(m.get("content").and_then(Value::as_str).unwrap_or(""))).sum::<usize>() / 3;
             if size as f64 > loaded_ctx.unwrap_or(32768) as f64 * 0.5 {
@@ -1199,7 +1206,7 @@ impl Turn<'_> {
         // turn refuses that load, see live.rs.)
         self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
         self.driver.hat_start(task);
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false }, true);
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false }, true);
         self.driver.hat_end(reply.is_ok());
         let reply = reply?;
         if calls_of(&reply).is_some() {

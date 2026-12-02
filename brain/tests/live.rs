@@ -187,17 +187,28 @@ fn serve(mut s: TcpStream, log: &Mutex<Vec<String>>, next: &AtomicUsize, replies
 }
 
 /// The engine as the recordings had it: nothing loaded at the start, each load said with the engine port's own
-/// estimate (engine::Engine::estimate_load) for the stand-in brain file.
+/// estimate (engine::Engine::estimate_load) for the stand-in brain file. A brain counts as loaded as llamacpp.js
+/// isLoaded counts it: the same brain, with the memory asked for when one is.
 struct FakeLink {
     port: u16,
     secs: u64,
     loaded: Mutex<Option<(String, Option<u64>)>>,
 }
 
+fn same_brain(l: &Option<(String, Option<u64>)>, model: &str, ctx: Option<u64>) -> bool {
+    l.as_ref().is_some_and(|(m, c)| m == model && (ctx.is_none() || *c == ctx))
+}
+
 impl Link for FakeLink {
+    fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
+        same_brain(&self.loaded.lock().unwrap(), model, ctx)
+    }
+    fn current(&self) -> Option<(String, Option<u64>)> {
+        self.loaded.lock().unwrap().clone()
+    }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
         let mut l = self.loaded.lock().unwrap();
-        if l.as_ref().is_some_and(|(m, _)| m == model) {
+        if same_brain(&l, model, ctx) {
             return Ok(());
         }
         loading(self.secs, l.as_ref().map(|(m, _)| m.clone()));
@@ -314,6 +325,7 @@ fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>, Vec<Val
     let mut status: Vec<Value> = Vec::new();
     let mut notes: Vec<Value> = Vec::new();
     let mut idle = false;
+    let mut woke = false;
     for e in evs {
         if e["type"] == "busy-note" {
             notes.push(e.clone());
@@ -344,6 +356,10 @@ fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>, Vec<Val
                 status.push(e.clone());
             }
             idle = e["state"] == "idle";
+        } else if e["type"] == "status" && e["state"] == "waking" && !woke {
+            // After the job: the chat brain woken at its size (settle), or not.
+            status.push(e.clone());
+            woke = true;
         }
     }
     (queue, status, notes)
@@ -615,6 +631,14 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let until = Instant::now() + Duration::from_secs(if id.is_empty() { 0 } else { 5 });
         while !others.iter().any(finished) && Instant::now() < until {
             if let Ok(ev) = rx.recv_timeout(Duration::from_millis(20)) {
+                if ev.get("turnId").is_none() {
+                    others.push(ev);
+                }
+            }
+        }
+        // Then the settling after the job (the chat brain woken, the brain events), as Node's recorder waits for it.
+        if !id.is_empty() {
+            while let Ok(ev) = rx.recv_timeout(Duration::from_millis(150)) {
                 if ev.get("turnId").is_none() {
                     others.push(ev);
                 }

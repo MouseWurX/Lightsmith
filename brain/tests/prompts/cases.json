@@ -3178,6 +3178,56 @@
           "content": "Still the bike."
         }
       ]
+    },
+    "effort-mix": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "medium"
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low"
+        },
+        {
+          "text": "And a good name for a dog?",
+          "effort": "high"
+        },
+        {
+          "text": "Thanks again.",
+          "effort": "low"
+        },
+        {
+          "text": "One more for a fish?",
+          "effort": "medium"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "You're welcome."
+        },
+        {
+          "content": "Pepper is a good pick for a dog: it is short and easy to call across a park, and it suits a dog of any colour. Biscuit, Rocket and Juniper are friendly too, and Captain works if the dog has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        },
+        {
+          "content": "Any time."
+        },
+        {
+          "content": "Bubbles is a good pick for a fish: it is short and cheerful, and it suits a fish of any colour. Finn, Nemo and Goldie are friendly too, and Admiral works if the fish has a big personality."
+        }
+      ]
     }
   }
 }
