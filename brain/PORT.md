@@ -51,7 +51,8 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 1 | status | GET /api/status, /api/brain | cut-over: parity on idle homes (fresh, status-coding, status-gaming); Ollama asked live, picture engine and queue as never started |
 | 2 | engine | Lamplight start/stop, health, model load | cut-over: command line and Lamplight keys match Node on 16 starts and 6 engine picks (tests/engine_args.rs), start/health/stop/crash restart against a fake server (tests/engine_life.rs); beside role, shared graphics, step fit, hot experts and Bob-Net spread not yet ported |
 | 3 | agent | POST /api/chat: the agent loop, tools, Effort workflows | prompt assembly in progress (cut-over) |
-| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 24 requests in 11 recorded turns byte-identical (tests/prompts.rs); unported settings refused by name; tools, approvals, queue and events not started |
+| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 32 requests in 16 recorded cases byte-identical, 3 more Max steps deliberately without thinking (tests/prompts.rs); unported settings refused by name |
+| 3 | agent: live loop | POST /api/chat, /api/approve, /api/stop, /api/events (src/agent/live.rs, stream.rs, run_tools.rs) | cut-over: 12 recordings replayed live with the same requests, turn events and saved chat (tests/live.rs: Low and Medium, a tool, OK cards allowed and refused, Stop on a card and mid-reply, a slow healthy server); High and Max refused at the reviewer; loop guards, most tools, queue events and route wiring left (MAP.md) |
 | 4 | the rest | Lab, setup, catalog, hands, voice, pictures, Bob-Net, ... | not started |
 
 ## Settings (config.rs, settings.rs)

@@ -10,7 +10,88 @@
     {
       "text": "What is a good name for a cat?",
       "effort": "low",
-      "final": "Try Biscuit."
+      "final": "Try Biscuit.",
+      "events": [
+        {
+          "type": "start",
+          "text": "What is a good name for a cat?",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "3b1b2ab0",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Try ",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Biscuit.",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "38b8ecf6",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "Try Biscuit.",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "38b8ecf6",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "904c1a22-b31f-4bb7-bc1d-df9181cb8973",
+          "sessionId": "main"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "What is a good name for a cat?",
+          "at": 1773480360543,
+          "id": "3b1b2ab0"
+        },
+        {
+          "role": "assistant",
+          "content": "Try Biscuit.",
+          "id": "38b8ecf6",
+          "at": 1773480361165,
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ]
     }
   ],
   "replies": [

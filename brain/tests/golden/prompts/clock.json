@@ -14,12 +14,321 @@
     {
       "text": "What is on my notice board?",
       "effort": "low",
-      "final": "One quest: fix the bike."
+      "final": "One quest: fix the bike.",
+      "events": [
+        {
+          "type": "start",
+          "text": "What is on my notice board?",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "c81a9b17",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "notice_board",
+          "summary": "notice board: read",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "turn-changed",
+          "askId": "c81a9b17",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "One ",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "quest: ",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "fix ",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "bike.",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "68f3bae5",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "One quest: fix the bike.",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "steps",
+          "list": [
+            {
+              "tool": "notice_board",
+              "what": "notice board: read",
+              "ok": true,
+              "ms": 6,
+              "chars": 67,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "68f3bae5",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "sessionId": "main"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "What is on my notice board?",
+          "at": 1773480360516,
+          "id": "c81a9b17"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "function": {
+                "name": "notice_board",
+                "arguments": {
+                  "action": "read"
+                }
+              }
+            }
+          ],
+          "id": "b09554fc",
+          "at": 1773480361286
+        },
+        {
+          "role": "tool",
+          "tool_name": "notice_board",
+          "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+          "tool_call_id": "call_board",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "One quest: fix the bike.",
+          "id": "68f3bae5",
+          "at": 1773480361222,
+          "steps": [
+            {
+              "tool": "notice_board",
+              "what": "notice board: read",
+              "ok": true,
+              "ms": 6,
+              "chars": 67,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ]
     },
     {
       "text": "What time is it now?",
       "effort": "low",
-      "final": "It is twenty to ten."
+      "final": "It is twenty to ten.",
+      "events": [
+        {
+          "type": "start",
+          "text": "What time is it now?",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "4c67e415",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "It ",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "is ",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "twenty ",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "to ",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "ten.",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "b6ec0bd9",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "It is twenty to ten.",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "b6ec0bd9",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "sessionId": "main"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "What is on my notice board?",
+          "at": 1773480360516,
+          "id": "c81a9b17"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "function": {
+                "name": "notice_board",
+                "arguments": {
+                  "action": "read"
+                }
+              }
+            }
+          ],
+          "id": "b09554fc",
+          "at": 1773480361286
+        },
+        {
+          "role": "tool",
+          "tool_name": "notice_board",
+          "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+          "tool_call_id": "call_board",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "One quest: fix the bike.",
+          "id": "68f3bae5",
+          "at": 1773480361222,
+          "steps": [
+            {
+              "tool": "notice_board",
+              "what": "notice board: read",
+              "ok": true,
+              "ms": 6,
+              "chars": 67,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        },
+        {
+          "role": "user",
+          "content": "What time is it now?",
+          "at": 1773480361625,
+          "id": "4c67e415"
+        },
+        {
+          "role": "assistant",
+          "content": "It is twenty to ten.",
+          "id": "b6ec0bd9",
+          "at": 1773480361677,
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ]
     }
   ],
   "replies": [

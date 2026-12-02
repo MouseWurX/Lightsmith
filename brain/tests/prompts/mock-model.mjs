@@ -4,7 +4,8 @@
 // Every POST body it receives is appended, whole and unchanged, to LS_PROMPT_LOG (one JSON line per request:
 // { path, body }). Replies to /v1/chat/completions come in order from LS_MOCK_REPLIES (a JSON array; each item is
 // { content } or { tool_calls: [{ name, arguments }] }); when the list runs out it answers "All done.". A priming
-// request (stream false, max_tokens 1) is answered with one word and takes no scripted reply.
+// request (stream false, max_tokens 1) is answered with one word and takes no scripted reply. A reply with delayMs is
+// sent that long after the request came in (a slow model server that is still healthy: /health answers at once).
 import fs from 'node:fs';
 import http from 'node:http';
 
@@ -38,6 +39,8 @@ http.createServer(async (req, res) => {
     // The clock moves on with every answer (fake-pc.mjs), so a prompt that read the time on each step would show it.
     const clock = process.env.LS_CLOCK_FILE, stepMs = Number(process.env.LS_CLOCK_STEP_MS) || 0;
     if (clock && stepMs) fs.writeFileSync(clock, String(Number(fs.readFileSync(clock, 'utf8')) + stepMs));
+    if (r.delayMs) await new Promise((ok) => setTimeout(ok, r.delayMs));
+    if (res.destroyed || req.socket.destroyed) return;
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
     if (r.tool_calls) r.tool_calls.forEach((c, index) => send({ choices: [{ delta: { tool_calls: [{ index, id: c.id || `mock_${index}`, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.arguments || {}) } }] } }] }));

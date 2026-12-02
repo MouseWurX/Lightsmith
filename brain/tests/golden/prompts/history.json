@@ -63,7 +63,153 @@
     {
       "text": "Remind me what we talked about.",
       "effort": "low",
-      "final": "Your board: fixing the bike."
+      "final": "Your board: fixing the bike.",
+      "events": [
+        {
+          "type": "start",
+          "text": "Remind me what we talked about.",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "f908c662",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Your ",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "board: ",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "fixing ",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "bike.",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "39e708f4",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "Your board: fixing the bike.",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "39e708f4",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "7291e811-1f9d-4f6a-b279-415a56cc96a5",
+          "sessionId": "main"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "Hi Bob",
+          "at": 1773480000000,
+          "id": "a1b2c3d4"
+        },
+        {
+          "role": "assistant",
+          "content": "Hello Sam. What are we fixing today?",
+          "at": 1773480001000,
+          "id": "a1b2c3d5"
+        },
+        {
+          "role": "user",
+          "content": "What is on my board?",
+          "at": 1773480002000,
+          "id": "a1b2c3d6"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_old",
+              "function": {
+                "name": "notice_board",
+                "arguments": {
+                  "action": "read"
+                }
+              }
+            }
+          ],
+          "id": "861c306b",
+          "at": 1773480361181
+        },
+        {
+          "role": "tool",
+          "tool_name": "notice_board",
+          "tool_call_id": "call_old",
+          "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+        },
+        {
+          "role": "assistant",
+          "content": "Just the bike.",
+          "at": 1773480003000,
+          "id": "a1b2c3d7"
+        },
+        {
+          "role": "user",
+          "content": "Remind me what we talked about.",
+          "at": 1773480360506,
+          "id": "f908c662"
+        },
+        {
+          "role": "assistant",
+          "content": "Your board: fixing the bike.",
+          "id": "39e708f4",
+          "at": 1773480361138,
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ]
     }
   ],
   "replies": [

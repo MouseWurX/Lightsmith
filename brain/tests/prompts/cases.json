@@ -356,6 +356,197 @@
           "content": "Your board: fixing the bike."
         }
       ]
+    },
+    "approve-yes": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost, around May 20.\n"
+      },
+      "turns": [
+        {
+          "text": "What does plan.md in the inn say? Keep the gist in mind.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_read",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_keep",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam plants the tomatoes around May 20, after the last frost."
+              }
+            }
+          ]
+        },
+        {
+          "content": "It says to plant the tomatoes after the last frost, around May 20. I'll keep that in mind."
+        }
+      ]
+    },
+    "approve-no": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost, around May 20.\n"
+      },
+      "turns": [
+        {
+          "text": "What does plan.md in the inn say? Keep the gist in mind.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_read",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_keep",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam plants the tomatoes around May 20, after the last frost."
+              }
+            }
+          ]
+        },
+        {
+          "content": "It says to plant the tomatoes after the last frost, around May 20. I'll keep that in mind."
+        }
+      ]
+    },
+    "stop-card": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/plan.md": "# Garden plan\n\nPlant the tomatoes after the last frost, around May 20.\n"
+      },
+      "turns": [
+        {
+          "text": "What does plan.md in the inn say? Keep the gist in mind.",
+          "effort": "low",
+          "stopOn": "approval"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_read",
+              "name": "read_file",
+              "arguments": {
+                "path": "plan.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_keep",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam plants the tomatoes around May 20, after the last frost."
+              }
+            }
+          ]
+        },
+        {
+          "content": "It says to plant the tomatoes after the last frost, around May 20. I'll keep that in mind."
+        }
+      ]
+    },
+    "slow": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a dog?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Pickle.",
+          "delayMs": 2500
+        }
+      ]
+    },
+    "stop-slow": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+      },
+      "turns": [
+        {
+          "text": "What is on my notice board?",
+          "effort": "low",
+          "stopOn": "turn-changed",
+          "stopDelayMs": 1000
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "One quest: fix the bike.",
+          "delayMs": 4000
+        }
+      ]
     }
   }
 }

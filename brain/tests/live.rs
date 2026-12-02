@@ -1,0 +1,426 @@
+// The live chat loop against Bob's recordings (agent::live, MAP.md step 3b).
+//
+//   cargo test --release -p lightsmith-brain --test live
+//
+// Each recording in tests/golden/prompts/ (made by tests/prompts/record.mjs from Bob's real Node brain) is played
+// again through the Rust desk: a fresh temp home like the recorder's, POST /api/chat turn by turn, the OK cards
+// answered and Stop pressed as the recording did, against a scripted model server (a Rust twin of
+// tests/prompts/mock-model.mjs: the same replies in order, the same stream shape, the same delays). Three things must
+// equal Node's:
+//   - every request body the model server got, byte for byte (the temp folder written as <HOME>);
+//   - every event on /api/events that carries the turn's id, in order;
+//   - the chat file saved after each turn.
+// Normalised on both sides, and only these: the turn's id (a random UUID), message and card ids (random; each is
+// numbered by where it first appears, so an id must still match where it recurs, as the asked id does in the
+// turn-changed event and the saved user message), the times messages were stamped with ("at"), and how long each tool
+// step took (steps[].ms). Events without the turn's id (queue, status, brain) aren't compared: they are the queue's and
+// the engine's, not ported here.
+//
+// Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
+
+use lightsmith_brain::agent::live::{Desk, Link, Setup};
+use lightsmith_brain::agent::stream::Wait;
+use lightsmith_brain::agent::{Can, Env, Os};
+use lightsmith_brain::{config, Home, Machine};
+use serde_json::{json, Value};
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const HERE: &str = env!("CARGO_MANIFEST_DIR");
+
+/// Recordings this slice can't run yet, and why: the turn must end with an error naming what isn't ported.
+const REFUSED: &[(&str, &str)] = &[
+    ("high", "the reviewer copy in a live turn"),
+    ("max", "the reviewer copy in a live turn"),
+    ("solo-high", "the reviewer copy in a live turn"),
+    ("solo-max", "the reviewer copy in a live turn"),
+];
+
+fn read(p: &Path) -> Value {
+    let text = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())).replace("\r\n", "\n");
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+/// "2026-03-14T09:26:00Z" in milliseconds since 1970.
+fn parse_utc(s: &str) -> i64 {
+    let n = |a: usize, b: usize| s[a..b].parse::<i64>().unwrap();
+    let (y, m, d, h, mi, sec) = (n(0, 4), n(5, 7), n(8, 10), n(11, 13), n(14, 16), n(17, 19));
+    let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doy = (153 * m2 + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    ((days * 24 + h) * 60 + mi) * 60_000 + sec * 1000
+}
+
+// ---- the scripted model server (mock-model.mjs) ------------------------------------------------------------------
+
+struct Mock {
+    port: u16,
+    log: Arc<Mutex<Vec<String>>>,
+}
+
+fn mock(replies: Vec<Value>, clock: Arc<AtomicI64>, step_ms: i64) -> Mock {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let next = Arc::new(AtomicUsize::new(0));
+    let (log2, replies) = (log.clone(), Arc::new(replies));
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let (log, next, replies, clock) = (log2.clone(), next.clone(), replies.clone(), clock.clone());
+            std::thread::spawn(move || serve(s, &log, &next, &replies, &clock, step_ms));
+        }
+    });
+    Mock { port, log }
+}
+
+fn serve(mut s: TcpStream, log: &Mutex<Vec<String>>, next: &AtomicUsize, replies: &[Value], clock: &AtomicI64, step_ms: i64) {
+    let mut raw = Vec::new();
+    let mut buf = [0u8; 65536];
+    let (head, body) = loop {
+        let Ok(n) = s.read(&mut buf) else { return };
+        if n == 0 {
+            return;
+        }
+        raw.extend_from_slice(&buf[..n]);
+        if let Some(at) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+            let head = String::from_utf8_lossy(&raw[..at]).to_string();
+            let len = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+            while raw.len() < at + 4 + len {
+                let Ok(n) = s.read(&mut buf) else { return };
+                if n == 0 {
+                    return;
+                }
+                raw.extend_from_slice(&buf[..n]);
+            }
+            break (head, String::from_utf8_lossy(&raw[at + 4..at + 4 + len]).to_string());
+        }
+    };
+    let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
+    let json = |s: &mut TcpStream, o: Value| {
+        let b = o.to_string();
+        let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{b}", b.len());
+    };
+    if path == "/health" {
+        return json(&mut s, json!({ "status": "ok" }));
+    }
+    if path != "/v1/chat/completions" {
+        let _ = s.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+        return;
+    }
+    log.lock().unwrap().push(body.clone());
+    let j: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+    if j["stream"] == false {
+        return json(&mut s, json!({ "choices": [{ "message": { "role": "assistant", "content": "ok" }, "finish_reason": "stop" }] }));
+    }
+    let r = replies.get(next.fetch_add(1, Ordering::SeqCst)).cloned().unwrap_or(json!({ "content": "All done." }));
+    if step_ms != 0 {
+        clock.fetch_add(step_ms, Ordering::SeqCst);
+    }
+    if let Some(ms) = r.get("delayMs").and_then(Value::as_u64) {
+        std::thread::sleep(Duration::from_millis(ms));
+    }
+    let _ = s.write_all(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\nconnection: close\r\n\r\n");
+    let send = |s: &mut TcpStream, o: Value| {
+        let line = format!("data: {o}\n\n");
+        let _ = write!(s, "{:x}\r\n{line}\r\n", line.len());
+        let _ = s.flush();
+    };
+    match r.get("tool_calls").and_then(Value::as_array) {
+        Some(calls) => {
+            for (index, c) in calls.iter().enumerate() {
+                let id = c.get("id").and_then(Value::as_str).map(str::to_string).unwrap_or(format!("mock_{index}"));
+                let args = serde_json::to_string(c.get("arguments").unwrap_or(&json!({}))).unwrap();
+                send(&mut s, json!({ "choices": [{ "delta": { "tool_calls": [{ "index": index, "id": id, "type": "function", "function": { "name": c["name"], "arguments": args } }] } }] }));
+            }
+        }
+        None => {
+            // String(r.content).split(/(?<= )/): each word with the space after it.
+            let text = r.get("content").and_then(Value::as_str).unwrap_or("");
+            let mut from = 0;
+            for (i, ch) in text.char_indices() {
+                if ch == ' ' {
+                    send(&mut s, json!({ "choices": [{ "delta": { "content": &text[from..i + 1] } }] }));
+                    from = i + 1;
+                }
+            }
+            if from < text.len() || text.is_empty() {
+                send(&mut s, json!({ "choices": [{ "delta": { "content": &text[from..] } }] }));
+            }
+        }
+    }
+    let finish = if r.get("tool_calls").is_some() { "tool_calls" } else { "stop" };
+    send(&mut s, json!({ "choices": [{ "delta": {}, "finish_reason": finish }], "timings": { "prompt_n": 10, "cache_n": 0, "predicted_n": 5, "predicted_per_second": 50, "prompt_per_second": 500 } }));
+    let line = "data: [DONE]\n\n";
+    let _ = write!(s, "{:x}\r\n{line}\r\n0\r\n\r\n", line.len());
+}
+
+/// The engine as the recordings had it: nothing loaded at the start, each load said with the engine port's own
+/// estimate (engine::Engine::estimate_load) for the stand-in brain file.
+struct FakeLink {
+    port: u16,
+    secs: u64,
+    loaded: Mutex<Option<(String, Option<u64>)>>,
+}
+
+impl Link for FakeLink {
+    fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+        let mut l = self.loaded.lock().unwrap();
+        if l.as_ref().is_some_and(|(m, _)| m == model) {
+            return Ok(());
+        }
+        loading(self.secs, l.as_ref().map(|(m, _)| m.clone()));
+        *l = Some((model.to_string(), ctx));
+        Ok(())
+    }
+    fn port(&self) -> u16 {
+        self.port
+    }
+    fn ctx(&self) -> u64 {
+        self.loaded.lock().unwrap().as_ref().and_then(|(_, c)| *c).unwrap_or(32768)
+    }
+    fn wait(&self) -> Wait {
+        // Asks /health after half a second of quiet, so the slow case (2.5 s before its first word) shows the loop
+        // keeps waiting on a server that is busy but healthy.
+        Wait { connect: Duration::from_secs(2), quiet: Duration::from_millis(500), poll: Duration::from_millis(20) }
+    }
+}
+
+// ---- normalising ---------------------------------------------------------------------------------------------------
+
+struct Ids(Vec<String>);
+
+impl Ids {
+    fn of(&mut self, v: &Value) -> Value {
+        let s = v.as_str().unwrap_or("").to_string();
+        let n = self.0.iter().position(|x| *x == s).unwrap_or_else(|| {
+            self.0.push(s);
+            self.0.len() - 1
+        });
+        json!(format!("<id {n}>"))
+    }
+}
+
+fn norm_steps(list: &mut Value) {
+    for st in list.as_array_mut().into_iter().flatten() {
+        st["ms"] = json!(0);
+    }
+}
+
+fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
+    evs.iter()
+        .map(|e| {
+            let mut e = e.clone();
+            e["turnId"] = json!("<turn>");
+            for k in ["id", "askId"] {
+                if let Some(v) = e.get(k).cloned() {
+                    e[k] = ids.of(&v);
+                }
+            }
+            if e["type"] == "steps" {
+                norm_steps(&mut e["list"]);
+            }
+            e
+        })
+        .collect()
+}
+
+fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
+    let mut s = saved.clone();
+    for m in s.as_array_mut().into_iter().flatten() {
+        if m.get("at").is_some() {
+            m["at"] = json!(0);
+        }
+        if let Some(v) = m.get("id").cloned() {
+            m["id"] = ids.of(&v);
+        }
+        if let Some(st) = m.get_mut("steps") {
+            norm_steps(st);
+        }
+    }
+    s
+}
+
+fn scrub(v: &Value, root: &str) -> Value {
+    serde_json::from_str(&serde_json::to_string(v).unwrap().replace(root, "<HOME>")).unwrap()
+}
+
+/// Where two lists of values first differ.
+fn first_diff(what: &str, want: &[Value], got: &[Value]) -> String {
+    for i in 0..want.len().max(got.len()) {
+        if want.get(i) != got.get(i) {
+            return format!("{what} {i}:\n  want {}\n  got  {}", want.get(i).map(|v| v.to_string()).unwrap_or("-".into()), got.get(i).map(|v| v.to_string()).unwrap_or("-".into()));
+        }
+    }
+    String::new()
+}
+
+// ---- one recording -------------------------------------------------------------------------------------------------
+
+fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize), String> {
+    let case = read(file);
+    let name = case["case"].as_str().unwrap_or("?").to_string();
+    let base = std::env::temp_dir().join(format!("ls-live-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let root = std::fs::canonicalize(&base).unwrap();
+    let result = run_in(&case, &name, &root, default_clock);
+    let _ = std::fs::remove_dir_all(&root);
+    result
+}
+
+fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize), String> {
+    let root_s = root.display().to_string();
+    // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
+    // Ollama-style models folder, and the case's files.
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    for (k, v) in case.get("settings").and_then(Value::as_object).into_iter().flatten() {
+        cfg[k.as_str()] = v.clone();
+    }
+    let models = root.join("models");
+    for (i, m) in cfg["models"].as_object().cloned().unwrap_or_default().values().filter_map(Value::as_str).filter(|s| !s.is_empty()).enumerate() {
+        let (n, tag) = m.split_once(':').unwrap_or((m, "latest"));
+        let hex = format!("{:03x}abc", i + 1);
+        let dir = models.join("manifests/registry.ollama.ai/library").join(n);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(models.join("blobs")).unwrap();
+        std::fs::write(models.join("blobs").join(format!("sha256-{hex}")), "GGUF").unwrap();
+        std::fs::write(dir.join(tag), json!({ "layers": [{ "mediaType": "application/vnd.ollama.image.model", "digest": format!("sha256:{hex}") }] }).to_string()).unwrap();
+    }
+    cfg["llamacpp"]["ollamaModelsDir"] = json!(models.display().to_string());
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
+        let f = home_dir.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap())).unwrap();
+    }
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let loaded = config::load(&home, &machine);
+    let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
+
+    let clock = Arc::new(AtomicI64::new(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock))));
+    let m = mock(case["replies"].as_array().cloned().unwrap_or_default(), clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
+    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None) });
+    let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+    let c2 = clock.clone();
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new() })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let rx = desk.subscribe();
+    let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
+    let requests = case["requests"].as_array().cloned().unwrap_or_default();
+    let (mut n_req, mut n_ev, mut n_saved) = (0, 0, 0);
+    let refused = REFUSED.iter().find(|(c, _)| *c == name).map(|(_, why)| *why);
+    for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+        let before = m.log.lock().unwrap().len();
+        let r = desk.chat(&json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] }));
+        let id = r.body["turnId"].as_str().ok_or(format!("{name} turn {i}: {:?}", r))?.to_string();
+        let mut got = Vec::new();
+        let (mut stopped, deadline) = (false, Instant::now() + Duration::from_secs(60));
+        loop {
+            let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else {
+                if Instant::now() > deadline {
+                    return Err(format!("{name} turn {i}: no done"));
+                }
+                continue;
+            };
+            if ev["turnId"] != id.as_str() {
+                continue;
+            }
+            got.push(ev.clone());
+            if turn.get("stopOn").and_then(Value::as_str) == Some(ev["type"].as_str().unwrap_or("")) && !stopped {
+                stopped = true;
+                if let Some(ms) = turn.get("stopDelayMs").and_then(Value::as_u64) {
+                    std::thread::sleep(Duration::from_millis(ms));
+                }
+                desk.stop();
+            }
+            if ev["type"] == "approval" && !stopped {
+                if let Some(a) = turn.get("approve").and_then(Value::as_bool) {
+                    desk.approve(&json!({ "id": ev["id"], "allow": a }));
+                }
+            }
+            if ev["type"] == "done" {
+                break;
+            }
+        }
+        if let Some(why) = refused {
+            let err = got.iter().find(|e| e["type"] == "error").and_then(|e| e["text"].as_str()).unwrap_or("");
+            if !err.contains(why) {
+                return Err(format!("{name} turn {i}: should be refused naming \"{why}\", got {err:?}"));
+            }
+            return Ok((n_req, n_ev, n_saved));
+        }
+        // the requests
+        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| b.replace(&root_s, "<HOME>")).collect();
+        let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| serde_json::to_string(&r["body"]).unwrap()).collect();
+        if sent != want {
+            let k = (0..want.len().max(sent.len())).find(|k| want.get(*k) != sent.get(*k)).unwrap();
+            let (w, g) = (want.get(k).cloned().unwrap_or("-".into()), sent.get(k).cloned().unwrap_or("-".into()));
+            let at = w.chars().zip(g.chars()).take_while(|(a, b)| a == b).count();
+            let errs: Vec<String> = got.iter().filter(|e| e["type"] == "error").map(|e| e["text"].to_string()).collect();
+            return Err(format!("{name} turn {i}, request {k} of {} (Rust sent {}): at character {at}\n  want …{}\n  got  …{}\n  errors: {errs:?}", want.len(), sent.len(), w.chars().skip(at.saturating_sub(60)).take(200).collect::<String>(), g.chars().skip(at.saturating_sub(60)).take(200).collect::<String>()));
+        }
+        n_req += sent.len();
+        // the events and the saved chat
+        let (mut wi, mut gi) = (Ids(Vec::new()), Ids(Vec::new()));
+        let want_ev = norm_events(turn["events"].as_array().map(Vec::as_slice).unwrap_or(&[]), &mut wi);
+        let got_ev = norm_events(&scrub(&Value::Array(got), &root_s).as_array().cloned().unwrap_or_default(), &mut gi);
+        if want_ev != got_ev {
+            return Err(format!("{name} turn {i}: events differ at {}", first_diff("event", &want_ev, &got_ev)));
+        }
+        n_ev += got_ev.len();
+        let file = home.data_dir.join("sessions").join(format!("{}.json", session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>()));
+        let saved: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+        let (want_s, got_s) = (norm_saved(&turn["saved"], &mut wi), norm_saved(&scrub(&saved, &root_s), &mut gi));
+        if want_s != got_s {
+            let (w, g) = (want_s.as_array().cloned().unwrap_or_default(), got_s.as_array().cloned().unwrap_or_default());
+            return Err(format!("{name} turn {i}: saved chat differs at {}", first_diff("message", &w, &g)));
+        }
+        n_saved += 1;
+        // Node's turn is over once "done" is out; the desk has let go of the job by the next message.
+        let until = Instant::now() + Duration::from_secs(5);
+        while desk.busy() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    Ok((n_req, n_ev, n_saved))
+}
+
+#[test]
+fn live_turns_match_node() {
+    let dir = Path::new(HERE).join("tests/golden/prompts");
+    let cases = read(&Path::new(HERE).join("tests/prompts/cases.json"));
+    let clock = cases["clock"].as_str().unwrap().to_string();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+    files.sort();
+    let mut failed = Vec::new();
+    let (mut req, mut ev, mut saved, mut ran) = (0, 0, 0, 0);
+    for f in &files {
+        match run_case(f, &clock) {
+            Ok((a, b, c)) => {
+                req += a;
+                ev += b;
+                saved += c;
+                ran += 1;
+            }
+            Err(e) => failed.push(e),
+        }
+    }
+    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {saved} saved chats; {} refused by name as not ported yet", ran - REFUSED.len(), files.len(), REFUSED.len());
+    assert!(failed.is_empty(), "{} of {} recordings differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
+}

@@ -11,7 +11,8 @@
 // The recordings ran on a fake computer (tests/prompts/fake-pc.mjs): a frozen clock, 32 GiB of memory with 20 free, a
 // home in a temp folder written as <HOME>. The test passes the same to the builder; it never reads the real computer.
 
-use lightsmith_brain::agent::flow::{self, Clock, Script};
+use lightsmith_brain::agent::flow::{self, Clock, Driver, Script};
+use lightsmith_brain::agent::Built;
 use lightsmith_brain::agent::{Can, Env, Os};
 use lightsmith_brain::Home;
 use serde_json::Value;
@@ -97,8 +98,70 @@ fn first_difference(want: &Value, got: &Value) -> String {
     format!("key order or other keys: want {:?}, got {:?}", want.as_object().map(|o| o.keys().collect::<Vec<_>>()), got.as_object().map(|o| o.keys().collect::<Vec<_>>()))
 }
 
+/// The recorded script, plus what Bob's tools did outside the chat that a later step can see, and the Stop press:
+/// - a `remember` that said "Remembered." added its line to the memory file, which the next step's system prompt
+///   shows (Node reads the memory file at every step);
+/// - a turn recorded with Stop pressed at its OK card ends before the next step, as Node's did.
+struct Replay<'a, 's> {
+    script: &'a mut Script<'s>,
+    memory: PathBuf,
+    /// The recording's day (YYYY-MM-DD), which Bob's remember writes on the line.
+    day: String,
+    stop_at_card: bool,
+    stopped: bool,
+}
+
+impl Driver for Replay<'_, '_> {
+    fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
+        self.script.reply(body, review)
+    }
+    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Value> {
+        let r = Driver::tool(self.script, call, msgs)?;
+        if call.pointer("/function/name") == Some(&Value::from("remember")) && r["content"] == "Remembered." {
+            let fact = call.pointer("/function/arguments/fact").and_then(Value::as_str).unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+            let mut text = std::fs::read_to_string(&self.memory).unwrap_or_default();
+            text.push_str(&format!("- {fact} ({})\n", self.day));
+            std::fs::create_dir_all(self.memory.parent().unwrap()).unwrap();
+            std::fs::write(&self.memory, text).unwrap();
+        }
+        if self.stop_at_card && r["content"].as_str().is_some_and(|c| c.starts_with("The user said no.")) {
+            self.stopped = true;
+        }
+        Ok(r)
+    }
+    fn stopped(&self) -> bool {
+        self.stopped
+    }
+}
+
+/// Keys of a body that follow from the thinking switch: the switch itself and the sampling preset it picks.
+const THINK_KEYS: &[&str] = &["chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"];
+
+/// Deliberate differences from Node, each with its reason. Only one so far:
+///
+/// Max with "Effort on one brain" on: Node's soloThink thinks on every request of the job (each step and the answer).
+/// The owner's rule (Dec 1) is thinking on plan and review steps only, at every Effort, so Lightsmith's Max steps and
+/// answer don't think. Such a request must equal Node's in everything but the thinking switch and the sampling preset
+/// that goes with it, and must say `enable_thinking: false`.
+fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<Result<(), String>> {
+    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
+    let node_thinks = want.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
+    let ours_off = got.get("chat_template_kwargs") == Some(&serde_json::json!({ "enable_thinking": false }));
+    if !(solo_max && node_thinks && ours_off) {
+        return None;
+    }
+    let strip = |v: &Value| {
+        let mut o = v.as_object().cloned().unwrap_or_default();
+        for k in THINK_KEYS {
+            o.remove(*k);
+        }
+        serde_json::to_string(&o).unwrap()
+    };
+    Some(if strip(want) == strip(got) { Ok(()) } else { Err(format!("a Max step without thinking differs from Node's beyond the thinking switch: {}", first_difference(want, got))) })
+}
+
 /// One recorded case, turn by turn. Returns how many requests matched, or what went wrong.
-fn replay_case(file: &Path, default_clock: &str) -> Result<usize, String> {
+fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), String> {
     let case = read(file);
     let name = case["case"].as_str().unwrap_or("?").to_string();
     let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}", std::process::id()));
@@ -122,14 +185,27 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<usize, String> {
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
     let mut script = Script { replies: &replies, next: 0, results: Vec::new() };
     let mut matched = 0;
+    let mut deliberate_count = 0;
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
             let history = chats[i].as_array().cloned().unwrap_or_default();
             script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
-            let (sent, _) = flow::replay(&env, history, turn["text"].as_str().unwrap_or(""), turn["effort"].as_str().unwrap_or("low"), &mut script, &mut clock).map_err(|e| format!("{name} turn {i}: {e}"))?;
+            let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
+            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false };
+            let (mut msgs, mut sent) = (history, Vec::new());
+            match flow::turn(&env, &mut msgs, &mut sent, turn["text"].as_str().unwrap_or(""), turn["effort"].as_str().unwrap_or("low"), &mut replay, &mut clock) {
+                Ok(()) => {}
+                Err(e) if replay.stopped && e.to_string().ends_with("Stopped.") => {}
+                Err(e) => return Err(format!("{name} turn {i}: {e}")),
+            }
             let want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
             for (k, w) in want.iter().enumerate() {
                 let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                if let Some(d) = deliberate(&case, turn, w, g) {
+                    d.map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                    deliberate_count += 1;
+                    continue;
+                }
                 if serde_json::to_string(w).unwrap() != serde_json::to_string(g).unwrap() {
                     return Err(format!("{name} turn {i}, request {k}: {}", first_difference(w, g)));
                 }
@@ -142,7 +218,7 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<usize, String> {
         Ok(())
     })();
     let _ = std::fs::remove_dir_all(&root);
-    result.map(|_| matched)
+    result.map(|_| (matched, deliberate_count))
 }
 
 #[test]
@@ -154,14 +230,17 @@ fn requests_match_node_byte_for_byte() {
     files.sort();
     assert!(!files.is_empty(), "no recordings in {}", dir.display());
     let mut failed = Vec::new();
-    let mut total = 0;
+    let (mut total, mut differ) = (0, 0);
     for f in &files {
         match replay_case(f, &clock) {
-            Ok(n) => total += n,
+            Ok((n, d)) => {
+                total += n;
+                differ += d;
+            }
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("prompts: {total} requests in {} cases match Node byte for byte", files.len() - failed.len());
+    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking)", files.len() - failed.len());
     if dir.starts_with(std::env::temp_dir()) {
         let _ = std::fs::remove_dir_all(&dir); // a live recording, not the golden files
     }
