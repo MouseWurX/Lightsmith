@@ -4,8 +4,8 @@
 // holds those, so these answer from the Rust engine (lightsmith_brain::engine), which holds nothing until the cut-over.
 // Parity is checked on idle homes. What Node knows that isn't ported yet: the agent's own state line and queue
 // (a loading line here is the engine's, with no words), the picture engine, the card guard and Bob-Net lending, the
-// last reply's speed, the catalogue's friendly names (a brain is named by its id), and keys saved in Bob's locked
-// key store (only environment keys count for cloud helpers here).
+// last reply's speed, the catalogue's friendly names (a brain is named by its id), and keys in Bob's locked key store
+// (a plain keys.json counts for cloud helpers, as do environment keys).
 
 use crate::engine::args::pick_exe;
 use crate::engine::js::{at, is_true, js_str, truthy};
@@ -246,9 +246,13 @@ fn engine_label(b: &Brain, cfg: &Value) -> &'static str {
 
 const CLOUD: &[(&str, &str, &str)] = &[("anthropic", "ANTHROPIC_API_KEY", "claude-sonnet-5-5"), ("openai", "OPENAI_API_KEY", ""), ("gemini", "GEMINI_API_KEY", ""), ("openrouter", "OPENROUTER_API_KEY", "")];
 
-/// cloudHelpers(cfg).length > 0, with keys from the environment.
+/// cloudHelpers(cfg).length > 0. A key counts from the environment (set at all wins, as secret-box.js keyValue) or,
+/// when the environment has none, from Bob's key store (keys.json).
 fn cloud_on(b: &Brain, cfg: &Value) -> bool {
-    let key = |k: &str| (b.engine.env)(k).is_some_and(|v| !v.is_empty());
+    let key = |k: &str| match (b.engine.env)(k).filter(|v| !v.is_empty()) {
+        Some(v) => !v.trim().is_empty(),
+        None => crate::config::key_saved(cfg, &b.machine, k),
+    };
     let on = &cfg["cloudHelpers"];
     let builtin = CLOUD.iter().any(|(id, env, model)| {
         let s = &on[*id];

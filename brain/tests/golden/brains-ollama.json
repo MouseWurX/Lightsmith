@@ -30,7 +30,7 @@
       {
         "id": "anthropic",
         "name": "Claude (Anthropic)",
-        "keyFound": false,
+        "keyFound": true,
         "apiKeyEnv": "ANTHROPIC_API_KEY",
         "keyPage": "https://console.anthropic.com/settings/keys",
         "enabled": true,
@@ -9377,6 +9377,36 @@
       "stopWords": true,
       "labPro": false,
       "labLessons": false
+    }
+  },
+  "GET /api/status": {
+    "status": 200,
+    "body": {
+      "state": "idle",
+      "model": null,
+      "detail": "",
+      "busy": false,
+      "session": {
+        "id": "normal",
+        "label": "Normal",
+        "icon": "☕",
+        "what": "Each job uses the brain picked for it in Settings, Brains. Bob swaps brains when a job needs another one."
+      },
+      "waiting": 0,
+      "ollama": false,
+      "engine": "Ollama",
+      "loaded": [],
+      "models": {
+        "bob": "gemma4:26b",
+        "tinker": "qwen3-coder:30b",
+        "ledger": "",
+        "scout": "",
+        "painter": "",
+        "reviewer": "",
+        "eyes": "gemma4:e4b"
+      },
+      "cloud": true,
+      "rented": ""
     }
   }
 }

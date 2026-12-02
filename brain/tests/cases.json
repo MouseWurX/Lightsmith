@@ -191,7 +191,8 @@
       "GET /api/models/caps?name=x%3By",
       "GET /api/settings",
       "GET /api/models",
-      "GET /api/roles"
+      "GET /api/roles",
+      "GET /api/status"
     ]
   }
 }
