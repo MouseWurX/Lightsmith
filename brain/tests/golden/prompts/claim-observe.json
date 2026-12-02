@@ -15,224 +15,224 @@
         {
           "type": "start",
           "text": "How is my computer doing?",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "695c8588",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "id": "cb1ff725",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "was ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "just ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "checking ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "system ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "memory ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "CPU ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "load ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "looks ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fine.",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "2a951b4b",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "id": "4465ba7b",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Nothing was actually checked in that reply. Bob said he checked, but no check ran.",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "The ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Right ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "line ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "says ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "memory ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "about ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "third ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "in ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "use, ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "so ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "looks ",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fine.",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "b51ca7a2",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "id": "c7d0e8c0",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "The Right now line says the memory is about a third in use, so it looks fine.",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
@@ -249,25 +249,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "b51ca7a2",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "id": "c7d0e8c0",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "12910dd7-6b09-465d-b762-01f1fd874e61",
+          "turnId": "7340bd45-f04d-48de-9503-c9992397f078",
           "sessionId": "main"
         }
       ],
@@ -276,13 +276,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "12910dd7-6b09-465d-b762-01f1fd874e61",
+              "id": "7340bd45-f04d-48de-9503-c9992397f078",
               "sessionId": "main",
               "kind": "chat",
               "text": "How is my computer doing?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360610,
+              "at": 1773480360511,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -298,14 +298,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "12910dd7-6b09-465d-b762-01f1fd874e61",
+              "id": "7340bd45-f04d-48de-9503-c9992397f078",
               "sessionId": "main",
               "kind": "chat",
               "text": "How is my computer doing?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360610,
-              "startedAt": 1773480360614,
+              "at": 1773480360511,
+              "startedAt": 1773480360515,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -321,14 +321,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "12910dd7-6b09-465d-b762-01f1fd874e61",
+              "id": "7340bd45-f04d-48de-9503-c9992397f078",
               "sessionId": "main",
               "kind": "chat",
               "text": "How is my computer doing?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360610,
-              "startedAt": 1773480360614,
+              "at": 1773480360511,
+              "startedAt": 1773480360515,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -382,15 +382,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "12910dd7-6b09-465d-b762-01f1fd874e61",
+              "id": "7340bd45-f04d-48de-9503-c9992397f078",
               "sessionId": "main",
               "kind": "chat",
               "text": "How is my computer doing?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360610,
-              "startedAt": 1773480360614,
-              "doneAt": 1773480361332,
+              "at": 1773480360511,
+              "startedAt": 1773480360515,
+              "doneAt": 1773480361221,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -419,14 +419,14 @@
         {
           "role": "user",
           "content": "How is my computer doing?",
-          "at": 1773480360618,
-          "id": "695c8588"
+          "at": 1773480360519,
+          "id": "cb1ff725"
         },
         {
           "role": "assistant",
           "content": "I was just checking the system memory and the CPU load looks fine.",
-          "id": "2a951b4b",
-          "at": 1773480361240,
+          "id": "4465ba7b",
+          "at": 1773480361144,
           "correction": "Nothing was actually checked in that reply. Bob said he checked, but no check ran.",
           "replaced": true,
           "step": true
@@ -439,8 +439,8 @@
         {
           "role": "assistant",
           "content": "The Right now line says the memory is about a third in use, so it looks fine.",
-          "id": "b51ca7a2",
-          "at": 1773480361276,
+          "id": "c7d0e8c0",
+          "at": 1773480361175,
           "steps": [
             {
               "tool": "correction",
@@ -458,7 +458,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

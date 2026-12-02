@@ -15,81 +15,81 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "c7c0ba51",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "id": "905b6b4e",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read plan.md",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "plan: ",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "plant ",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tomatoes.",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "eb7d1206",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "id": "b73fa787",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your plan: plant the tomatoes.",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
@@ -104,25 +104,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "eb7d1206",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "id": "b73fa787",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+          "turnId": "058bac7e-957a-4e4d-9479-dc03d64a844c",
           "sessionId": "main"
         }
       ],
@@ -131,13 +131,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+              "id": "058bac7e-957a-4e4d-9479-dc03d64a844c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360495,
+              "at": 1773480360497,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -153,14 +153,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+              "id": "058bac7e-957a-4e4d-9479-dc03d64a844c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360499,
+              "at": 1773480360497,
+              "startedAt": 1773480360501,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -176,14 +176,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+              "id": "058bac7e-957a-4e4d-9479-dc03d64a844c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360499,
+              "at": 1773480360497,
+              "startedAt": 1773480360501,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -243,15 +243,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c6059ae7-637c-4502-9c46-1316c988e4f4",
+              "id": "058bac7e-957a-4e4d-9479-dc03d64a844c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360495,
-              "startedAt": 1773480360499,
-              "doneAt": 1773480361275,
+              "at": 1773480360497,
+              "startedAt": 1773480360501,
+              "doneAt": 1773480361337,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -280,8 +280,8 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360503,
-          "id": "c7c0ba51"
+          "at": 1773480360506,
+          "id": "905b6b4e"
         },
         {
           "role": "assistant",
@@ -296,8 +296,8 @@
               "bounce": "(Not run: read_file path is missing (string: Full file path.). You sent {}. Call read_file again with that fixed.)"
             }
           ],
-          "id": "8e65db0c",
-          "at": 1773480361273
+          "id": "55e6a6fd",
+          "at": 1773480361335
         },
         {
           "role": "tool",
@@ -323,8 +323,8 @@
               ]
             }
           ],
-          "id": "8e35b478",
-          "at": 1773480361273
+          "id": "e32105c8",
+          "at": 1773480361335
         },
         {
           "role": "tool",
@@ -336,8 +336,8 @@
         {
           "role": "assistant",
           "content": "Your plan: plant the tomatoes.",
-          "id": "eb7d1206",
-          "at": 1773480361229,
+          "id": "b73fa787",
+          "at": 1773480361281,
           "steps": [
             {
               "tool": "read_file",
@@ -353,7 +353,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

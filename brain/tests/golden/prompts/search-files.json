@@ -20,125 +20,125 @@
         {
           "type": "start",
           "text": "Search my documents for eggs and bread.",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "1a47627a",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "id": "0c1ae3b2",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "search_files",
           "summary": "search ~/Documents for \"eggs\"",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "search_files",
           "summary": "search ~/Documents (*.md) for \"/bre.d/\"",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "search_files",
           "summary": "search all projects for \"bread\"",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Eggs ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "in ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "shopping.txt ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bread ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "in ",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "sub/shop.md.",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "d7783bce",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "id": "70e22290",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Eggs are in shopping.txt and bread is in sub/shop.md.",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
@@ -148,7 +148,7 @@
               "tool": "search_files",
               "what": "search ~/Documents for \"eggs\"",
               "ok": true,
-              "ms": 3,
+              "ms": 4,
               "chars": 62,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -156,7 +156,7 @@
               "tool": "search_files",
               "what": "search ~/Documents (*.md) for \"/bre.d/\"",
               "ok": true,
-              "ms": 2,
+              "ms": 1,
               "chars": 67,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -169,25 +169,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "d7783bce",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "id": "70e22290",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+          "turnId": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
           "sessionId": "main"
         }
       ],
@@ -196,13 +196,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+              "id": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
               "sessionId": "main",
               "kind": "research",
               "text": "Search my documents for eggs and bread.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360614,
+              "at": 1773480360490,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -218,14 +218,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+              "id": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
               "sessionId": "main",
               "kind": "research",
               "text": "Search my documents for eggs and bread.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360614,
-              "startedAt": 1773480360618,
+              "at": 1773480360490,
+              "startedAt": 1773480360494,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -241,14 +241,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+              "id": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
               "sessionId": "main",
               "kind": "research",
               "text": "Search my documents for eggs and bread.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360614,
-              "startedAt": 1773480360618,
+              "at": 1773480360490,
+              "startedAt": 1773480360494,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -314,15 +314,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1200b6c4-10c8-4df8-8c64-2708298d63d6",
+              "id": "93f2288b-cf78-4b63-ae64-896da01cb4ba",
               "sessionId": "main",
               "kind": "research",
               "text": "Search my documents for eggs and bread.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360614,
-              "startedAt": 1773480360618,
-              "doneAt": 1773480361466,
+              "at": 1773480360490,
+              "startedAt": 1773480360494,
+              "doneAt": 1773480361300,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -351,8 +351,8 @@
         {
           "role": "user",
           "content": "Search my documents for eggs and bread.",
-          "at": 1773480360623,
-          "id": "1a47627a"
+          "at": 1773480360499,
+          "id": "0c1ae3b2"
         },
         {
           "role": "assistant",
@@ -369,8 +369,8 @@
               }
             }
           ],
-          "id": "6af15d69",
-          "at": 1773480361464
+          "id": "5eac687f",
+          "at": 1773480361298
         },
         {
           "role": "tool",
@@ -395,8 +395,8 @@
               }
             }
           ],
-          "id": "03d2d903",
-          "at": 1773480361464
+          "id": "9c9aa0cf",
+          "at": 1773480361298
         },
         {
           "role": "tool",
@@ -419,8 +419,8 @@
               }
             }
           ],
-          "id": "b2418243",
-          "at": 1773480361464
+          "id": "ba653c48",
+          "at": 1773480361298
         },
         {
           "role": "tool",
@@ -432,14 +432,14 @@
         {
           "role": "assistant",
           "content": "Eggs are in shopping.txt and bread is in sub/shop.md.",
-          "id": "d7783bce",
-          "at": 1773480361416,
+          "id": "70e22290",
+          "at": 1773480361254,
           "steps": [
             {
               "tool": "search_files",
               "what": "search ~/Documents for \"eggs\"",
               "ok": true,
-              "ms": 3,
+              "ms": 4,
               "chars": 62,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -447,7 +447,7 @@
               "tool": "search_files",
               "what": "search ~/Documents (*.md) for \"/bre.d/\"",
               "ok": true,
-              "ms": 2,
+              "ms": 1,
               "chars": 67,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -465,7 +465,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

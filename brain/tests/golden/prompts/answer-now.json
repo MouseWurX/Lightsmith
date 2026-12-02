@@ -15,125 +15,125 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "e02887fb",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "id": "9b73297d",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read a.md",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read b.md",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read c.md",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "(I stopped using tools: I kept asking for things I already had. Here's what I have.)",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "A, ",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "B ",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "C ",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "read.",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "a72db876",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "id": "a64590cf",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "A, B and C read.",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
@@ -143,7 +143,7 @@
               "tool": "read_file",
               "what": "read a.md",
               "ok": true,
-              "ms": 4,
+              "ms": 2,
               "chars": 124,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -164,25 +164,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "a72db876",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "id": "a64590cf",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+          "turnId": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
           "sessionId": "main"
         }
       ],
@@ -191,13 +191,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+              "id": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360516,
+              "at": 1773480360495,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -213,14 +213,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+              "id": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360516,
-              "startedAt": 1773480360522,
+              "at": 1773480360495,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -236,14 +236,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+              "id": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360516,
-              "startedAt": 1773480360522,
+              "at": 1773480360495,
+              "startedAt": 1773480360500,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -327,15 +327,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "51266a2f-7d70-4f3e-8044-7c65768c650c",
+              "id": "a9850e78-2e38-4ef5-a45d-a5e61380da3b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360516,
-              "startedAt": 1773480360522,
-              "doneAt": 1773480361477,
+              "at": 1773480360495,
+              "startedAt": 1773480360500,
+              "doneAt": 1773480361377,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -364,8 +364,8 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360528,
-          "id": "e02887fb"
+          "at": 1773480360506,
+          "id": "9b73297d"
         },
         {
           "role": "assistant",
@@ -381,8 +381,8 @@
               }
             }
           ],
-          "id": "877e26fb",
-          "at": 1773480361475
+          "id": "cb623ac4",
+          "at": 1773480361375
         },
         {
           "role": "tool",
@@ -405,8 +405,8 @@
               }
             }
           ],
-          "id": "99bc7045",
-          "at": 1773480361475
+          "id": "78533b38",
+          "at": 1773480361375
         },
         {
           "role": "tool",
@@ -428,8 +428,8 @@
               }
             }
           ],
-          "id": "ffe951ea",
-          "at": 1773480361475
+          "id": "7583e9c1",
+          "at": 1773480361375
         },
         {
           "role": "tool",
@@ -452,8 +452,8 @@
               }
             }
           ],
-          "id": "e28ab265",
-          "at": 1773480361475
+          "id": "15a409c1",
+          "at": 1773480361375
         },
         {
           "role": "tool",
@@ -475,8 +475,8 @@
               }
             }
           ],
-          "id": "8f3a0aaf",
-          "at": 1773480361475
+          "id": "8d7ef16d",
+          "at": 1773480361375
         },
         {
           "role": "tool",
@@ -499,8 +499,8 @@
               }
             }
           ],
-          "id": "40a55684",
-          "at": 1773480361475
+          "id": "089aad52",
+          "at": 1773480361375
         },
         {
           "role": "tool",
@@ -516,14 +516,14 @@
         {
           "role": "assistant",
           "content": "A, B and C read.",
-          "id": "a72db876",
-          "at": 1773480361432,
+          "id": "a64590cf",
+          "at": 1773480361332,
           "steps": [
             {
               "tool": "read_file",
               "what": "read a.md",
               "ok": true,
-              "ms": 4,
+              "ms": 2,
               "chars": 124,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -549,7 +549,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

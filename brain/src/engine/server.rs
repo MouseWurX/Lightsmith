@@ -353,6 +353,15 @@ impl Engine {
         vec![Loaded { name, size, ctx, uses_card: !s.opts.cpu }]
     }
 
+    /// The brain the engine holds and the chat memory it was loaded with, when one was asked for (llamacpp.js current
+    /// and currentCtx; a request sends that memory as max_tokens).
+    pub fn current(&self) -> Option<(String, Option<u64>)> {
+        let mut s = self.st.lock().unwrap();
+        let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
+        let name = s.current.clone().filter(|_| alive)?;
+        Some((name, s.opts.ctx.filter(|c| *c > 0)))
+    }
+
     /// Whether this brain is loaded the way asked and its engine answers /health (isLoaded, 219).
     pub fn is_loaded(&self, model: &str, o: &Opts) -> bool {
         let port = {

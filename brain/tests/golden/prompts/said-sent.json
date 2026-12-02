@@ -15,100 +15,100 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "69f6e927",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "id": "54a70350",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'm ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "well. ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I've ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "sent ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "message ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Alex ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "as ",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "well.",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "2b951c1a",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "id": "b66bd9d2",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Nothing was sent this time: no message went out.",
           "kind": "sent",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I'm well. I've sent the message to Alex as well.",
           "correction": "Nothing was sent this time: no message went out.",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
@@ -125,25 +125,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "2b951c1a",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "id": "b66bd9d2",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+          "turnId": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
           "sessionId": "main"
         }
       ],
@@ -152,13 +152,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+              "id": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360523,
+              "at": 1773480360501,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -174,14 +174,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+              "id": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360523,
-              "startedAt": 1773480360529,
+              "at": 1773480360501,
+              "startedAt": 1773480360505,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -197,14 +197,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+              "id": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360523,
-              "startedAt": 1773480360529,
+              "at": 1773480360501,
+              "startedAt": 1773480360505,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -252,15 +252,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b977c43d-ef40-4eb6-8daf-c2fb5097fe68",
+              "id": "ee5cafad-5fa2-4990-9ca2-7242245ce47c",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360523,
-              "startedAt": 1773480360529,
-              "doneAt": 1773480361236,
+              "at": 1773480360501,
+              "startedAt": 1773480360505,
+              "doneAt": 1773480361169,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -289,14 +289,14 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360534,
-          "id": "69f6e927"
+          "at": 1773480360509,
+          "id": "54a70350"
         },
         {
           "role": "assistant",
           "content": "I'm well. I've sent the message to Alex as well.",
-          "id": "2b951c1a",
-          "at": 1773480361205,
+          "id": "b66bd9d2",
+          "at": 1773480361133,
           "correction": "Nothing was sent this time: no message went out.",
           "steps": [
             {
@@ -315,7 +315,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

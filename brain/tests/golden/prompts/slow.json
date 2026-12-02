@@ -15,62 +15,62 @@
         {
           "type": "start",
           "text": "What is a good name for a dog?",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "13de132a",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "id": "ccb0440e",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Try ",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pickle.",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "991eca81",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "id": "225c1cac",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Try Pickle.",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "991eca81",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "id": "225c1cac",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+          "turnId": "166886e5-996a-421b-8950-703412078f0f",
           "sessionId": "main"
         }
       ],
@@ -79,13 +79,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "id": "166886e5-996a-421b-8950-703412078f0f",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a dog?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360516,
+              "at": 1773480360475,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -101,14 +101,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "id": "166886e5-996a-421b-8950-703412078f0f",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360516,
-              "startedAt": 1773480360520,
+              "at": 1773480360475,
+              "startedAt": 1773480360479,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -124,14 +124,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "id": "166886e5-996a-421b-8950-703412078f0f",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360516,
-              "startedAt": 1773480360520,
+              "at": 1773480360475,
+              "startedAt": 1773480360479,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -173,14 +173,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "id": "166886e5-996a-421b-8950-703412078f0f",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360516,
-              "startedAt": 1773480360520,
+              "at": 1773480360475,
+              "startedAt": 1773480360479,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -202,15 +202,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "id": "166886e5-996a-421b-8950-703412078f0f",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360516,
-              "startedAt": 1773480360520,
-              "doneAt": 1773480363698,
+              "at": 1773480360475,
+              "startedAt": 1773480360479,
+              "doneAt": 1773480363648,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -239,20 +239,21 @@
         {
           "role": "user",
           "content": "What is a good name for a dog?",
-          "at": 1773480360524,
-          "id": "13de132a"
+          "at": 1773480360483,
+          "id": "ccb0440e"
         },
         {
           "role": "assistant",
           "content": "Try Pickle.",
-          "id": "991eca81",
-          "at": 1773480363649,
+          "id": "225c1cac",
+          "at": 1773480363606,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

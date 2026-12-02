@@ -2549,6 +2549,950 @@
           "content": "Got it: black tea now, and you have a dog."
         }
       ]
+    },
+    "pause-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Tell me a short story about a lighthouse.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "hold on",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "text": "go on",
+          "follow": true
+        }
+      ],
+      "replies": [
+        {
+          "content": "Once there was a lighthouse.",
+          "delayMs": 2000
+        },
+        {
+          "content": "Once there was a lighthouse that kept a light for the boats."
+        }
+      ]
+    },
+    "pause-tool": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Put buying seeds on my board, then tell me what else to plant.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "turn-changed",
+              "queue": "pause",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "queue": "resume",
+          "follow": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "Buy seeds"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Buying seeds is on your board.",
+          "delayMs": 2500
+        },
+        {
+          "content": "Buying seeds is on your board. Beans and peas grow well next to tomatoes."
+        }
+      ]
+    },
+    "stop-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Tell me a short story about a lighthouse.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "no no",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "text": "stop",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Once there was a lighthouse.",
+          "delayMs": 2000
+        },
+        {
+          "content": "Stopped. Nothing is running now."
+        }
+      ]
+    },
+    "delay-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Tell me a short story about a lighthouse.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "wait 2 seconds",
+              "delayMs": 300
+            }
+          ]
+        },
+        {
+          "follow": true
+        }
+      ],
+      "replies": [
+        {
+          "content": "Once there was a lighthouse.",
+          "delayMs": 2000
+        },
+        {
+          "content": "Once there was a lighthouse that kept a light for the boats."
+        }
+      ]
+    },
+    "wrap-word": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/garden/seeds.txt": "tomato\nbean\n"
+      },
+      "turns": [
+        {
+          "text": "Look through my garden folder and tell me what to plant.",
+          "effort": "low",
+          "during": [
+            {
+              "on": "brain-ready",
+              "chat": "that'll do",
+              "delayMs": 300
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/garden"
+              }
+            }
+          ],
+          "delayMs": 1500
+        },
+        {
+          "content": "Your garden folder has seeds.txt; I stopped there, as asked."
+        }
+      ]
+    },
+    "undo-turn": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/notes.md": "# Notes\nfirst\nsecond\n"
+      },
+      "turns": [
+        {
+          "text": "Please save my packing list.",
+          "effort": "low"
+        },
+        {
+          "text": "Change first to one in my notes.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low",
+          "undo": 1,
+          "undoFiles": [
+            "Documents/notes.md",
+            "inn/packing.txt"
+          ]
+        },
+        {
+          "text": "And the packing list too, please undo that.",
+          "effort": "low",
+          "undo": 0,
+          "undoFiles": [
+            "Documents/notes.md",
+            "inn/packing.txt"
+          ]
+        },
+        {
+          "text": "Once more.",
+          "effort": "low",
+          "undo": 0
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/inn/packing.txt",
+                "content": "socks\nboots\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved packing.txt in the inn."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/notes.md",
+                "find": "first",
+                "replace": "one"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your notes say one now."
+        },
+        {
+          "content": "You're welcome."
+        },
+        {
+          "content": "Done."
+        },
+        {
+          "content": "Done."
+        }
+      ]
+    },
+    "undo-memory": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Remember that my bike is blue, and put fixing it on my board.",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low",
+          "undo": 0,
+          "undoFiles": [
+            "inn/bob-memory.md",
+            "inn/notice-board.md"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam's bike is blue."
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "notice_board",
+              "arguments": {
+                "action": "add",
+                "content": "Fix the bike"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Remembered, and fixing the bike is on your board."
+        },
+        {
+          "content": "You're welcome."
+        }
+      ]
+    },
+    "history-trim": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+        "inn/bob/sessions/main.json": [
+          {
+            "role": "user",
+            "content": "What is on my board?",
+            "at": 1773480000000,
+            "id": "b0000001"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_old",
+                "function": {
+                  "name": "notice_board",
+                  "arguments": {
+                    "action": "read"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_name": "notice_board",
+            "tool_call_id": "call_old",
+            "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n"
+          },
+          {
+            "role": "assistant",
+            "content": "Just the bike.",
+            "at": 1773480001000,
+            "id": "b0000002"
+          },
+          {
+            "role": "user",
+            "content": "Plant beans this week?\n\n(Sent from the garden list.)",
+            "text": "Plant beans this week?",
+            "at": 1773480002000,
+            "id": "b0000003"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes, after the last frost.",
+            "at": 1773480003000,
+            "id": "b0000004"
+          },
+          {
+            "role": "user",
+            "content": "Note 5: water the tomatoes.",
+            "at": 1773480010000,
+            "id": "b0000005"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (5).",
+            "at": 1773480011000,
+            "id": "c0000005"
+          },
+          {
+            "role": "user",
+            "content": "Note 6: water the tomatoes.",
+            "at": 1773480012000,
+            "id": "b0000006"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (6).",
+            "at": 1773480013000,
+            "id": "c0000006"
+          },
+          {
+            "role": "user",
+            "content": "Note 7: water the tomatoes.",
+            "at": 1773480014000,
+            "id": "b0000007"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (7).",
+            "at": 1773480015000,
+            "id": "c0000007"
+          },
+          {
+            "role": "user",
+            "content": "Note 8: water the tomatoes.",
+            "at": 1773480016000,
+            "id": "b0000008"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (8).",
+            "at": 1773480017000,
+            "id": "c0000008"
+          },
+          {
+            "role": "user",
+            "content": "Note 9: water the tomatoes.",
+            "at": 1773480018000,
+            "id": "b0000009"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (9).",
+            "at": 1773480019000,
+            "id": "c0000009"
+          },
+          {
+            "role": "user",
+            "content": "Note 10: water the tomatoes.",
+            "at": 1773480020000,
+            "id": "b0000010"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (10).",
+            "at": 1773480021000,
+            "id": "c0000010"
+          },
+          {
+            "role": "user",
+            "content": "Note 11: water the tomatoes.",
+            "at": 1773480022000,
+            "id": "b0000011"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (11).",
+            "at": 1773480023000,
+            "id": "c0000011"
+          },
+          {
+            "role": "user",
+            "content": "Note 12: water the tomatoes.",
+            "at": 1773480024000,
+            "id": "b0000012"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (12).",
+            "at": 1773480025000,
+            "id": "c0000012"
+          },
+          {
+            "role": "user",
+            "content": "Note 13: water the tomatoes.",
+            "at": 1773480026000,
+            "id": "b0000013"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (13).",
+            "at": 1773480027000,
+            "id": "c0000013"
+          },
+          {
+            "role": "user",
+            "content": "Note 14: water the tomatoes.",
+            "at": 1773480028000,
+            "id": "b0000014"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (14).",
+            "at": 1773480029000,
+            "id": "c0000014"
+          },
+          {
+            "role": "user",
+            "content": "Note 15: water the tomatoes.",
+            "at": 1773480030000,
+            "id": "b0000015"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (15).",
+            "at": 1773480031000,
+            "id": "c0000015"
+          },
+          {
+            "role": "user",
+            "content": "Note 16: water the tomatoes.",
+            "at": 1773480032000,
+            "id": "b0000016"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (16).",
+            "at": 1773480033000,
+            "id": "c0000016"
+          },
+          {
+            "role": "user",
+            "content": "Note 17: water the tomatoes.",
+            "at": 1773480034000,
+            "id": "b0000017"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (17).",
+            "at": 1773480035000,
+            "id": "c0000017"
+          },
+          {
+            "role": "user",
+            "content": "Note 18: water the tomatoes.",
+            "at": 1773480036000,
+            "id": "b0000018"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (18).",
+            "at": 1773480037000,
+            "id": "c0000018"
+          },
+          {
+            "role": "user",
+            "content": "Note 19: water the tomatoes.",
+            "at": 1773480038000,
+            "id": "b0000019"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (19).",
+            "at": 1773480039000,
+            "id": "c0000019"
+          },
+          {
+            "role": "user",
+            "content": "Note 20: water the tomatoes.",
+            "at": 1773480040000,
+            "id": "b0000020"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (20).",
+            "at": 1773480041000,
+            "id": "c0000020"
+          },
+          {
+            "role": "user",
+            "content": "Note 21: water the tomatoes.",
+            "at": 1773480042000,
+            "id": "b0000021"
+          },
+          {
+            "role": "assistant",
+            "content": "Noted (21).",
+            "at": 1773480043000,
+            "id": "c0000021"
+          }
+        ],
+        "inn/bob/sessions/main.older.json": [
+          {
+            "id": "a0000001",
+            "at": 1773393600000,
+            "role": "user",
+            "content": "Hello Bob"
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "What did I say about the tomatoes?",
+          "effort": "low"
+        },
+        {
+          "text": "What is on my notice board now?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "To water them."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_board",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Still the bike."
+        }
+      ]
+    },
+    "effort-mix": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "medium"
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low"
+        },
+        {
+          "text": "And a good name for a dog?",
+          "effort": "high"
+        },
+        {
+          "text": "Thanks again.",
+          "effort": "low"
+        },
+        {
+          "text": "One more for a fish?",
+          "effort": "medium"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality."
+        },
+        {
+          "content": "You're welcome."
+        },
+        {
+          "content": "Pepper is a good pick for a dog: it is short and easy to call across a park, and it suits a dog of any colour. Biscuit, Rocket and Juniper are friendly too, and Captain works if the dog has a big personality."
+        },
+        {
+          "content": "Looks right. A short friendly name answers the question."
+        },
+        {
+          "content": "Any time."
+        },
+        {
+          "content": "Bubbles is a good pick for a fish: it is short and cheerful, and it suits a fish of any colour. Finn, Nemo and Goldie are friendly too, and Admiral works if the fish has a big personality."
+        }
+      ]
+    },
+    "queue-pickup": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+        "inn/bob/queue.json": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "sessionId": "main",
+            "kind": "chat",
+            "text": "Put buying seeds on my board, then tell me what else to plant.",
+            "state": "working",
+            "at": 1773480300000,
+            "startedAt": 1773480301000,
+            "effort": "low",
+            "steps": [],
+            "handoff": {
+              "expect": null,
+              "steps": [],
+              "outputs": [],
+              "actions": [
+                {
+                  "name": "notice_board",
+                  "args": "{\"action\":\"add\",\"item\":\"Buy seeds\"}",
+                  "ok": true,
+                  "text": "Added \"Buy seeds\" to Side quests.",
+                  "at": 1773480302000
+                }
+              ],
+              "current": null
+            }
+          },
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000002",
+            "sessionId": "main",
+            "kind": "chat",
+            "text": "What is a good name for a cat?",
+            "state": "waiting",
+            "at": 1773480330000,
+            "effort": "low",
+            "steps": []
+          }
+        ]
+      },
+      "turns": [
+        {
+          "startup": true
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: short and easy to call."
+        },
+        {
+          "content": "You're welcome."
+        }
+      ]
+    },
+    "queue-resume": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "resumeJobs": true
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n\n## Side quests\n- [ ] Buy seeds\n",
+        "inn/bob/queue.json": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "sessionId": "main",
+            "kind": "chat",
+            "text": "Put buying seeds on my board, then tell me what else to plant.",
+            "state": "working",
+            "at": 1773480300000,
+            "startedAt": 1773480301000,
+            "effort": "low",
+            "steps": [],
+            "handoff": {
+              "expect": null,
+              "steps": [],
+              "outputs": [],
+              "actions": [
+                {
+                  "name": "notice_board",
+                  "args": "{\"action\":\"add\",\"item\":\"Buy seeds\"}",
+                  "ok": true,
+                  "text": "Added \"Buy seeds\" to Side quests.",
+                  "at": 1773480302000
+                }
+              ],
+              "current": null
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "startup": true
+        }
+      ],
+      "replies": [
+        {
+          "content": "Buying seeds is on your board. Beans and lettuce are easy to plant next."
+        },
+        {
+          "content": "Beans and lettuce are easy to plant next."
+        }
+      ]
+    },
+    "together-some": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n"
+      },
+      "turns": [
+        {
+          "text": "Please save a.txt and change my shopping list.",
+          "effort": "low",
+          "approve": true,
+          "items": [
+            {
+              "n": 1
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "ask_together",
+              "arguments": {
+                "steps": [
+                  {
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/Documents/a.txt",
+                      "content": "alpha\n"
+                    }
+                  },
+                  {
+                    "tool": "edit_file",
+                    "args": {
+                      "path": "~/Documents/shopping.txt",
+                      "find": "buy milk",
+                      "replace": "buy oat milk"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "alpha\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved a.txt. I left your shopping list as it was."
+        }
+      ]
+    },
+    "together-calls-some": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n"
+      },
+      "turns": [
+        {
+          "text": "Please save a.txt and change my shopping list.",
+          "effort": "low",
+          "approve": true,
+          "items": [
+            {
+              "n": "2"
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "alpha\n"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/shopping.txt",
+                "find": "buy milk",
+                "replace": "buy oat milk"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your shopping list says oat milk now. I didn't save a.txt."
+        }
+      ]
+    },
+    "bob-help": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Where do I turn on web search in your settings?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "bob_help",
+              "arguments": {
+                "topic": "web search switch"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings."
+        }
+      ]
     }
   }
 }

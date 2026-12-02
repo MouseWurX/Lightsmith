@@ -11,9 +11,11 @@
 // Each turn also keeps what the chat window saw and what was saved (the agent loop's parity, tests/live.rs):
 //   events  every event on /api/events that carries this turn's id, in order (ids and times as Node made them);
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
-//   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over.
+//   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
+//   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
+// items: the steps ticked on a combined card, as [{ n }];
 // POST /api/approve) and press Stop when an event of
 // a given type first arrives (stopOn, POST /api/stop; stopDelayMs later, when given).
 //
@@ -111,41 +113,97 @@ async function recordCase(name, c) {
       }
     })().catch(() => {});
     await sleep(200);
+    const opened = events.length; // the frames /api/events opens with (Bob's state, waiting cards)
     const turns = [];
     const session = c.session || 'main';
     const chatFile = path.join(home, 'inn', 'bob', 'sessions', `${session.replace(/[^a-zA-Z0-9-]/g, '')}.json`);
     const readChat = () => { try { return JSON.parse(fs.readFileSync(chatFile, 'utf8').replace(/^﻿/, '')); } catch { return []; } };
+    // turn-changes.js records: each with its files (file, existed, tool, whether a copy was kept, too big, the hash after).
+    const changesDir = path.join(home, 'inn', 'bob', 'turn-changes');
+    const readChanges = () => { try { return fs.readdirSync(changesDir).filter((n) => n.endsWith('.json')).sort().map((n) => { const r = JSON.parse(fs.readFileSync(path.join(changesDir, n), 'utf8')); return { name: n, sessionId: r.sessionId, askId: r.askId, jobId: r.jobId, bytes: r.bytes, files: r.files.map((f) => ({ file: f.file, existed: f.existed, tool: f.tool, blob: Boolean(f.blob), ...(f.tooBig ? { tooBig: true } : {}), after: f.after === undefined ? 'unset' : f.after })) }; }); } catch { return []; } };
     const logged = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } };
     const chats = [];
     const firstRequest = [];
     try {
+      let lastId = null;
       for (const t of c.turns) {
         chats.push(readChat());
         firstRequest.push(logged());
-        const from = events.length;
-        const r = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bob': '1', origin: base }, body: JSON.stringify({ sessionId: session, ...t }) });
-        const { turnId: id } = await r.json();
+        // startup: a job queue.json held from an earlier run, which Bob picks up by himself 1.5 s after he starts (as the
+        // first turn, its events count from the first one after the frames the stream opens with).
+        const from = t.startup && !turns.length ? opened : events.length;
+        const post = (p, b) => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bob': '1', origin: base }, body: JSON.stringify(b) });
+        // What a POST answered: the chat route's JSON, or { status, body } for the Tasks buttons.
+        const act = async (a, jobId) => {
+          if (typeof a.chat === 'string') return (await post('/api/chat', { sessionId: session, text: a.chat, effort: 'low' })).json();
+          const r = await post(`/api/queue/${a.queue}`, { id: jobId });
+          return { status: r.status, body: await r.json() };
+        };
+        // follow: the turn is the last job running again (resumed by words, a Tasks button or its own timer), so its
+        // events carry the earlier turn's id. A turn with text sends it first (its answer is kept as reply); one with
+        // queue presses that Tasks button on the last job.
+        let id, reply;
+        if (t.startup) {
+          const deadline = Date.now() + 30000;
+          const taken = new Set(turns.map((x) => x.events[0]?.turnId));
+          for (;;) {
+            id = events.find((e) => e.type === 'start' && !taken.has(e.turnId))?.turnId;
+            if (id) break;
+            if (Date.now() > deadline) throw new Error(`${name}: no job picked up from queue.json`);
+            await sleep(50);
+          }
+        } else if (t.follow) {
+          if (typeof t.text === 'string') reply = await act({ chat: t.text });
+          else if (t.queue) reply = await act({ queue: t.queue }, lastId);
+          id = lastId;
+        } else {
+          const r = await post('/api/chat', { sessionId: session, ...Object.fromEntries(Object.entries(t).filter(([k]) => ['text', 'effort'].includes(k))) });
+          const body = await r.json();
+          id = body.turnId;
+          // A message the app acted on itself (stop and wait words): no job, no turn. Its answer is kept.
+          if (!id) reply = body;
+        }
         const deadline = Date.now() + 60000;
         let mine = [];
         const answered = new Set();
         let stopped = false;
-        const post = (p, b) => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bob': '1', origin: base }, body: JSON.stringify(b) });
+        const during = (t.during || []).map((d) => ({ ...d, sent: false }));
+        const duringReplies = [];
         for (;;) {
+          if (!id) { await sleep(t.settleMs || 600); break; }
           mine = events.slice(from).filter((e) => e.turnId === id);
           if (t.stopOn && !stopped && mine.some((e) => e.type === t.stopOn)) { stopped = true; if (t.stopDelayMs) await sleep(t.stopDelayMs); await post('/api/stop', {}); }
-          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && (typeof t.approve === 'boolean' || typeof t.approve === 'string') && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}) }); }
+          // on: an event type of this turn, or "brain-ready": Bob's status line says he is thinking on a loaded brain (the
+          // request is about to go out).
+          const seen = (d) => (d.on === 'brain-ready' ? events.slice(from).some((e) => e.type === 'status' && e.state === 'thinking' && e.model) : mine.some((e) => e.type === d.on));
+          for (const d of during) if (!d.sent && seen(d)) { d.sent = true; if (d.delayMs) await sleep(d.delayMs); duringReplies.push(await act(d, id)); }
+          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && (typeof t.approve === 'boolean' || typeof t.approve === 'string') && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}), ...(Array.isArray(t.items) ? { items: t.items } : {}) }); }
           if (mine.some((e) => e.type === 'done')) break;
           if (Date.now() > deadline) throw new Error(`${name}: no "done" for "${t.text}"`);
           await sleep(50);
         }
+        if (id) lastId = id;
         const errors = mine.filter((e) => e.type === 'error').map((e) => e.text);
         await sleep(300); // the turn's after-work (saving the chat, settling) is done before the next message
-        mine = events.slice(from).filter((e) => e.turnId === id);
-        // The queue's and the engine's events in the same span (queue, status, brain): they carry no turn id.
+        mine = id ? events.slice(from).filter((e) => e.turnId === id) : [];
+        // The queue's and the engine's events in the same span (queue, status, brain, busy-note): they carry no turn id.
         const others = events.slice(from).filter((e) => e.turnId === undefined);
         let saved = null;
         try { saved = JSON.parse(fs.readFileSync(chatFile, 'utf8').replace(/^\uFEFF/, '')); } catch {}
-        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), events: mine, others, saved });
+        let older;
+        try { older = JSON.parse(fs.readFileSync(chatFile.replace(/\.json$/, '.older.json'), 'utf8').replace(/^\uFEFF/, '')); } catch {}
+        // The Undo records (turn-changes.js) as they are after the turn.
+        const changes = readChanges();
+        let undo;
+        if (t.undo !== undefined) {
+          // Undo of an earlier turn (its number): POST /api/turn-undo with that turn's ask id, then which asks still have
+          // changes, and the files named in undoFiles as they are afterwards.
+          const askOf = (n) => turns[n]?.events.find((e) => e.type === 'asked')?.id;
+          const r = await post('/api/turn-undo', { sessionId: session, askId: askOf(t.undo) || '' });
+          const u = await fetch(`${base}/api/turn-changes?session=${encodeURIComponent(session)}`, { headers: { 'x-bob': '1' } });
+          undo = { status: r.status, body: await r.json(), asks: (await u.json()).asks, files: Object.fromEntries((t.undoFiles || []).map((f) => [f, (() => { try { return fs.readFileSync(path.join(home, ...f.split('/')), 'utf8'); } catch { return null; } })()])) };
+        }
+        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), ...(reply !== undefined ? { reply } : {}), ...(duringReplies.length ? { duringReplies } : {}), events: mine, others, saved, ...(older ? { older } : {}), changes, ...(undo ? { undoResult: undo } : {}) });
       }
       chats.push(readChat());
     } finally {

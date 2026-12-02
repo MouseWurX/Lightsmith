@@ -14,6 +14,7 @@ pub mod chats;
 pub mod core_config;
 pub mod history;
 pub mod config;
+pub mod hash;
 pub mod home;
 pub mod host;
 pub mod js;
@@ -173,6 +174,16 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
     Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
+    Route { group: "agent", method: "GET", path: "/api/turn-changes", handle: agent::live::get_turn_changes },
+    Route { group: "agent", method: "POST", path: "/api/turn-undo", handle: agent::live::post_turn_undo },
+    Route { group: "agent", method: "GET", path: "/api/queue", handle: agent::live::get_queue },
+    Route { group: "agent", method: "POST", path: "/api/queue/cancel", handle: agent::live::post_queue },
+    Route { group: "agent", method: "POST", path: "/api/queue/retry", handle: agent::live::post_queue },
+    Route { group: "agent", method: "POST", path: "/api/queue/pause", handle: agent::live::post_queue },
+    Route { group: "agent", method: "POST", path: "/api/queue/resume", handle: agent::live::post_queue },
+    Route { group: "agent", method: "POST", path: "/api/queue/move", handle: agent::live::post_queue },
+    Route { group: "agent", method: "POST", path: "/api/queue/remove", handle: agent::live::post_queue },
+    Route { group: "agent", method: "POST", path: "/api/queue/clear", handle: agent::live::post_queue },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

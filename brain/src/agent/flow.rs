@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 
 /// The chat memory the Low chat brain is loaded with on a brain file whose own length can't be read (fitCtx; the
 /// recordings' brain files are stand-ins). A brain loaded with a size sends it as max_tokens.
-const LOW_CTX: u64 = 32768;
+pub const LOW_CTX: u64 = 32768;
 /// solo-effort.js: replies a Max or High job may make in all (SOLO_CALLS), and what each review counts (REVIEW_STEPS).
 const SOLO_CALLS: usize = 96;
 const REVIEW_STEPS: usize = 6;
@@ -172,6 +172,57 @@ pub trait Driver {
     fn stopped(&self) -> bool {
         false
     }
+    /// "Stop after this step" (a wrap word, or the Tasks button): no more tools, he wraps up (job.stopAfter).
+    fn stop_after(&self) -> bool {
+        false
+    }
+    /// The job carries on after a pause or a restart (handoff.js): the note the brain is told (job.carryOn).
+    fn carry_on(&self) -> Option<String> {
+        None
+    }
+    /// The steps that finished before the job carried on (job.before).
+    fn before(&self) -> Vec<Value> {
+        Vec::new()
+    }
+    /// The chat memory a request to `model` sends as max_tokens (llamacpp.js post: engine.currentCtx when the engine
+    /// holds that brain). `asked` is the memory this step loads it with, if any: a brain already held keeps the memory
+    /// it was loaded with when the step asks for none. A driver with no engine of its own sends what was asked.
+    fn loaded_ctx(&self, _model: &str, asked: Option<u64>) -> Option<u64> {
+        asked
+    }
+    /// The tool groups this chat used in its last few messages (brain.stickyGroups).
+    fn sticky(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// A run of the loop is over: the groups it used stay for the chat's next messages (brain-prompting.js keepGroups).
+    fn keep_groups(&mut self, _used: &[String]) {}
+}
+
+/// toolbox.js STICKY_TURNS: a group used in a turn stays for this many more runs of the loop in that chat.
+pub const STICKY_TURNS: u32 = 3;
+
+/// brain.stickyGroups for one chat: each group a turn used, and how many more runs it stays for (in the order added).
+#[derive(Debug, Clone, Default)]
+pub struct Sticky(pub Vec<(String, u32)>);
+
+impl Sticky {
+    /// The groups still kept.
+    pub fn groups(&self) -> Vec<String> {
+        self.0.iter().filter(|g| g.1 > 0).map(|g| g.0.clone()).collect()
+    }
+    /// brain-prompting.js keepGroups: the rest count down, then the groups used now stay for STICKY_TURNS.
+    pub fn keep(&mut self, used: &[String]) {
+        self.0.retain(|g| g.1 > 1);
+        for g in self.0.iter_mut() {
+            g.1 -= 1;
+        }
+        for u in used {
+            match self.0.iter_mut().find(|g| &g.0 == u) {
+                Some(g) => g.1 = STICKY_TURNS,
+                None => self.0.push((u.clone(), STICKY_TURNS)),
+            }
+        }
+    }
 }
 
 impl Driver for Script<'_> {
@@ -221,6 +272,10 @@ struct Ctx {
     groups: Option<Groups>,
     no_tools: bool,
     last_round: bool,
+    /// "Stop after this step" took effect (ctx.softStopped).
+    soft_stopped: bool,
+    /// The groups this run's calls belong to (runOn's `used`): they stay for the chat's next messages.
+    used: Vec<String>,
     retrying: bool,
     wrapped: bool,
     claim_checked: bool,
@@ -259,6 +314,8 @@ impl Ctx {
             groups: None,
             no_tools,
             last_round: false,
+            soft_stopped: false,
+            used: Vec::new(),
             retrying: false,
             wrapped: false,
             claim_checked: false,
@@ -332,6 +389,25 @@ fn tool_message(call: &Value, text: &str, ok: Option<bool>) -> Value {
         m["ok"] = json!(o);
     }
     m
+}
+
+/// job-helps.js SOFT_STOP_LINE.
+const SOFT_STOP_LINE: &str = "⏸ Stopping after this step, as asked. Wrapping up with what I have.";
+
+/// job-helps.js stepsRan: the tools that really ran since the ask, each with how often.
+fn steps_ran(msgs: &[Value]) -> Vec<String> {
+    let mut n: Vec<(String, usize)> = Vec::new();
+    for m in msgs {
+        if m["role"] != "tool" || jsre::test(r"^\(Not (?:run|done)", "", m.get("content").and_then(Value::as_str).unwrap_or("")) {
+            continue;
+        }
+        let k = [m.get("tool_name"), m.get("name")].into_iter().flatten().find(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "a tool".into());
+        match n.iter_mut().find(|e| e.0 == k) {
+            Some(e) => e.1 += 1,
+            None => n.push((k, 1)),
+        }
+    }
+    n.into_iter().take(12).map(|(k, c)| if c > 1 { format!("{k} ×{c}") } else { k }).collect()
 }
 
 /// brain-run-on.js LONG_CODER: /qwen3\.6[-_ ]?35b/i, whose retries think it through.
@@ -435,6 +511,12 @@ impl Turn<'_> {
         } else {
             prompt::settle_old(&mut self.msgs);
             let mut user = json!({ "role": "user", "content": self.text });
+            // 1.5.38: carrying on after a pause or a restart, the brain is told which steps already finished (the chat
+            // shows only the user's own words).
+            if let Some(note) = self.driver.carry_on() {
+                user["content"] = json!(format!("{}\n\n{note}", self.text));
+                user["text"] = json!(self.text);
+            }
             self.driver.asked(&mut user);
             self.msgs.push(user);
         }
@@ -447,6 +529,11 @@ impl Turn<'_> {
             return unsupported("a long pasted text (loop-help.js PASTED_NOTE)");
         }
         let mut ctx = Ctx::new(&self.text, no_tools);
+        // Item 171: the last action that finished before Bob was closed (or the job paused), asked for again first
+        // thing, hands back its result instead of running twice.
+        if let Some((name, args, text)) = super::handoff::last_finished(&self.driver.before()) {
+            ctx.last_doing = Some((guards::call_key(&name, &args), format!("{text} (this finished before Bob was closed)")));
+        }
         if self.solo {
             // job.soloSeen: the repeat guard and the record go on through every part of a High or Max job.
             ctx.calls_seen = std::mem::take(&mut self.solo_seen);
@@ -461,6 +548,9 @@ impl Turn<'_> {
             }
         }
         let done = self.run_steps(&mut ctx, note, phase, again, left);
+        if done.is_ok() {
+            self.driver.keep_groups(&ctx.used);
+        }
         if self.solo {
             self.solo_seen = std::mem::take(&mut ctx.calls_seen);
             self.solo_actions = ctx.actions.clone();
@@ -480,12 +570,12 @@ impl Turn<'_> {
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
-        let (think, loaded_ctx) = match self.effort {
+        let (think, asked_ctx) = match self.effort {
             Effort::Low => (Think::Off, Some(LOW_CTX)),
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };
-        ctx.groups = Some(Groups::start(env, &self.text, family)?);
+        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?);
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
         let base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
@@ -495,6 +585,16 @@ impl Turn<'_> {
         loop {
             if self.driver.stopped() {
                 return unsupported("Stopped.");
+            }
+            // Jobs (job-helps.js): "Stop after this step" pressed (or a wrap word): no more tools, he wraps up.
+            if !ctx.last_round && step > 0 && !ctx.soft_stopped && self.driver.stop_after() {
+                ctx.soft_stopped = true;
+                ctx.no_tools = true;
+                ctx.last_round = true;
+                let ran = steps_ran(&self.msgs[turn_start..]);
+                let found = if ran.is_empty() { "No step ran yet, so there is nothing found to report.".to_string() } else { format!("The steps that really ran: {}. Report only what their results say; count nothing they didn't show.", ran.join(", ")) };
+                self.msgs.push(hidden(&format!("{who} pressed \"Stop after this step\". Don't start anything new: no more tool calls. Say plainly what you did and found, what is left undone, and how to carry on. {found}")));
+                self.driver.event(json!({ "type": "announce", "text": SOFT_STOP_LINE }));
             }
             let tool_ran = self.msgs[turn_start..].iter().any(|m| m["role"] == "tool");
             if max_steps.is_some_and(|m| step + 1 >= m as isize) && tool_ran && !ctx.no_tools {
@@ -510,6 +610,7 @@ impl Turn<'_> {
             }
             ctx.retrying = false;
             let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
+            let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
             // loopView: old results tidied once the chat is long, and the "where we are" note last.
             let size: usize = self.msgs.iter().map(|m| js_len(m.get("content").and_then(Value::as_str).unwrap_or(""))).sum::<usize>() / 3;
             if size as f64 > loaded_ctx.unwrap_or(32768) as f64 * 0.5 {
@@ -899,6 +1000,9 @@ impl Turn<'_> {
             if name != "use_tools" {
                 if let Some(g) = ctx.groups.as_ref().and_then(|g| g.group_of(&name)) {
                     ctx.groups.as_mut().unwrap().add(&g);
+                    if !ctx.used.contains(&g) {
+                        ctx.used.push(g);
+                    }
                 }
             }
             let key = key_of(call);
@@ -908,8 +1012,12 @@ impl Turn<'_> {
             let mut ran_it = false;
             let mut ok: Option<bool> = None;
             let text: String;
+            let before = self.driver.before();
             if let Some(b) = call.get("bounce").and_then(Value::as_str) {
                 text = b.to_string();
+            } else if let Some(note) = super::handoff::done_before(&before, &name, &args) {
+                // Item 245: this exact action finished before Bob restarted (or the job paused). It isn't done twice.
+                text = note;
             } else if again == "stop" {
                 ctx.repeat_stop = true;
                 text = "(Not run: this exact call came three times this turn, so the turn has stopped.)".into();
@@ -990,7 +1098,11 @@ impl Turn<'_> {
                 }
                 if name == "use_tools" {
                     let id = args.get("group").map(|g| js::string(Some(g))).unwrap_or_default().to_lowercase();
-                    ctx.groups.as_mut().unwrap().add(js::trim(&id));
+                    let id = js::trim(&id).to_string();
+                    ctx.groups.as_mut().unwrap().add(&id);
+                    if ctx.groups.as_ref().is_some_and(|g| g.has(&id)) && !ctx.used.contains(&id) {
+                        ctx.used.push(id);
+                    }
                 }
                 ok = res.ok;
                 text = t;
@@ -1094,7 +1206,7 @@ impl Turn<'_> {
         // turn refuses that load, see live.rs.)
         self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
         self.driver.hat_start(task);
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false }, true);
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false }, true);
         self.driver.hat_end(reply.is_ok());
         let reply = reply?;
         if calls_of(&reply).is_some() {

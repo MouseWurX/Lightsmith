@@ -15,142 +15,142 @@
         {
           "type": "start",
           "text": "Save the list to a file called list.txt",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "9fbbdf94",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "id": "01e5d53e",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I've ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "written ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "file ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "with ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "list.",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ecb290e0",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "id": "da7c2c0f",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
           "kind": "claims",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Sorry, ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "have ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "not ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "saved ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "yet.",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "95be5a07",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "id": "9eaa50f3",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Bob didn't save the file you asked for. Ask again, or put it another way.",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Sorry, I have not saved it yet.",
           "correction": "Bob didn't save the file you asked for. Ask again, or put it another way.",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
@@ -177,25 +177,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "95be5a07",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "id": "9eaa50f3",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+          "turnId": "efa77849-65c3-4356-b0cf-741e4a7768e6",
           "sessionId": "main"
         }
       ],
@@ -204,13 +204,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+              "id": "efa77849-65c3-4356-b0cf-741e4a7768e6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Save the list to a file called list.txt",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360502,
+              "at": 1773480360499,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -226,14 +226,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+              "id": "efa77849-65c3-4356-b0cf-741e4a7768e6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Save the list to a file called list.txt",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360502,
-              "startedAt": 1773480360505,
+              "at": 1773480360499,
+              "startedAt": 1773480360502,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -249,14 +249,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+              "id": "efa77849-65c3-4356-b0cf-741e4a7768e6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Save the list to a file called list.txt",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360502,
-              "startedAt": 1773480360505,
+              "at": 1773480360499,
+              "startedAt": 1773480360502,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -310,15 +310,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "36d7ce67-c084-4568-9d40-3b5b60fbcdab",
+              "id": "efa77849-65c3-4356-b0cf-741e4a7768e6",
               "sessionId": "main",
               "kind": "chat",
               "text": "Save the list to a file called list.txt",
               "state": "done",
               "status": "completed",
-              "at": 1773480360502,
-              "startedAt": 1773480360505,
-              "doneAt": 1773480361211,
+              "at": 1773480360499,
+              "startedAt": 1773480360502,
+              "doneAt": 1773480361228,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -347,14 +347,14 @@
         {
           "role": "user",
           "content": "Save the list to a file called list.txt",
-          "at": 1773480360509,
-          "id": "9fbbdf94"
+          "at": 1773480360507,
+          "id": "01e5d53e"
         },
         {
           "role": "assistant",
           "content": "I've written a file with the list.",
-          "id": "ecb290e0",
-          "at": 1773480361138,
+          "id": "da7c2c0f",
+          "at": 1773480361140,
           "correction": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
           "replaced": true,
           "step": true
@@ -367,8 +367,8 @@
         {
           "role": "assistant",
           "content": "Sorry, I have not saved it yet.",
-          "id": "95be5a07",
-          "at": 1773480361195,
+          "id": "9eaa50f3",
+          "at": 1773480361211,
           "correction": "Bob didn't save the file you asked for. Ask again, or put it another way.",
           "steps": [
             {
@@ -397,7 +397,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [

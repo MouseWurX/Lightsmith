@@ -121,17 +121,20 @@ impl Answers {
     }
 
     /// together.js keepAnswers for a card answered Allow (every step) or Deny (none). Returns how many were allowed.
-    pub fn keep(&mut self, items: &[Item], allow: bool) -> usize {
+    /// keepAnswers: each step allowed (whole card allowed, or ticked in `picks` by its number, which may come as
+    /// text) or not. The numbers allowed. Plan rows on a step aren't ported, so a ticked step is allowed whole.
+    pub fn keep(&mut self, items: &[Item], allow: bool, picks: Option<&[Value]>) -> Vec<usize> {
         self.asked = true;
+        let mut ok_ns = Vec::new();
         for it in items {
-            let bag = if allow { &mut self.ok } else { &mut self.no };
+            let ok = allow && picks.is_none_or(|p| p.iter().any(|x| js::number(x.get("n")) == it.n as f64));
+            let bag = if ok { &mut self.ok } else { &mut self.no };
             bag.entry(it.key.clone()).or_default().push(it.clone());
+            if ok {
+                ok_ns.push(it.n);
+            }
         }
-        if allow {
-            items.len()
-        } else {
-            0
-        }
+        ok_ns
     }
 }
 
@@ -187,12 +190,18 @@ pub fn steps_of(args: &Value) -> Vec<(String, Value, String)> {
 pub const TOGETHER_TEXT: &str = "Here they all are, so you can see the whole job before any of it starts.";
 
 /// ask_together's answer once the card is answered.
-pub fn answer_text(items: &[Item], allowed: usize) -> String {
-    if allowed == 0 {
+pub fn answer_text(items: &[Item], ok_ns: &[usize]) -> String {
+    if ok_ns.is_empty() {
         return "The user said no to all of it. Do not do these steps or try another way; say it is fine and ask what to do instead.".into();
     }
-    let names = items.iter().map(|i| format!("{}. {}", i.n, i.need.text)).collect::<Vec<_>>().join("; ");
-    format!("Allowed {allowed} of {}: {names}. Now do the allowed steps, one tool call each, with exactly the same arguments.", items.len())
+    let names = |ok: bool| items.iter().filter(|i| ok_ns.contains(&i.n) == ok).map(|i| format!("{}. {}", i.n, i.need.text)).collect::<Vec<_>>().join("; ");
+    let no = items.len() - ok_ns.len();
+    let said_no = if no > 0 {
+        format!(" Said no to: {}. Skip those and don't try another way. If an allowed step needed one of those (like zipping files that were never copied), don't do it either: tell the user why in one line.", names(false))
+    } else {
+        String::new()
+    };
+    format!("Allowed {} of {}: {}.{said_no} Now do the allowed steps, one tool call each, with exactly the same arguments.", ok_ns.len(), items.len(), names(true))
 }
 
 #[cfg(test)]

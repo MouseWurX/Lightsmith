@@ -27,8 +27,17 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 const LIVE_ONLY: &[(&str, &str)] = &[
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
+    ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
+    ("pause-tool", "Pause and Resume in Tasks while the job runs: it carries on after its finished step"),
+    ("stop-word", "a stop word sent while the job runs stops it"),
+    ("delay-word", "a timed wait word pauses the job, which picks itself up when the time is up"),
+    ("wrap-word", "a wrap word sent while the job runs: the next step wraps up"),
+    ("queue-pickup", "a job queue.json held from the last run, which the desk picks up by itself when it starts"),
+    ("queue-resume", "a job cut off by the last run, carried on from its finished step when the desk starts"),
+    ("effort-mix","the memory the engine holds the brain with carries over from the last job and its settling"),
 ];
 
 fn read(p: &Path) -> Value {
@@ -119,9 +128,17 @@ struct Replay<'a, 's> {
     day: String,
     stop_at_card: bool,
     stopped: bool,
+    /// The chat's tool groups kept from its last messages, through the case's turns.
+    sticky: &'a mut flow::Sticky,
 }
 
 impl Driver for Replay<'_, '_> {
+    fn sticky(&self) -> Vec<String> {
+        self.sticky.groups()
+    }
+    fn keep_groups(&mut self, used: &[String]) {
+        self.sticky.keep(used);
+    }
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
         self.script.reply(body, review)
     }
@@ -199,12 +216,13 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
     let mut script = Script { replies: &replies, next: 0, results: Vec::new() };
     let mut matched = 0;
     let mut deliberate_count = 0;
+    let mut sticky = flow::Sticky::default();
     let result = (|| {
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
             let history = chats[i].as_array().cloned().unwrap_or_default();
             script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
-            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false };
+            let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky };
             let (mut msgs, mut sent) = (history, Vec::new());
             match flow::turn(&env, &mut msgs, &mut sent, turn["text"].as_str().unwrap_or(""), turn["effort"].as_str().unwrap_or("low"), &mut replay, &mut clock) {
                 Ok(()) => {}

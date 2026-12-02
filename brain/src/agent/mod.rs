@@ -14,15 +14,20 @@
 pub mod file_tools;
 pub mod flow;
 pub mod guards;
+pub mod chats;
+pub mod handoff;
 pub mod hats;
 pub mod jsre;
 pub mod live;
 pub mod prompt;
 pub mod request;
 pub mod run_tools;
+pub mod self_help;
+pub mod stop_words;
 pub mod stream;
 pub mod together;
 pub mod tools;
+pub mod turn_changes;
 pub mod words;
 
 use crate::Home;

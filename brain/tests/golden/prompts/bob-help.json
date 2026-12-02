@@ -1,0 +1,1642 @@
+{
+  "case": "bob-help",
+  "settings": {
+    "userName": "Sam",
+    "models": {
+      "bob": "qwen3.6:27b"
+    }
+  },
+  "turns": [
+    {
+      "text": "Where do I turn on web search in your settings?",
+      "effort": "low",
+      "final": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings.",
+      "events": [
+        {
+          "type": "start",
+          "text": "Where do I turn on web search in your settings?",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "asked",
+          "id": "91c4ca4a",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "announce",
+          "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "seconds": 5,
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "tool",
+          "name": "bob_help",
+          "summary": "Help: web search switch",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "\n\n",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Web ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "search ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "is ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "off ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "right ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "now. ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Turn ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "it ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "on ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "with ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Web ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "search ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "button ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "next ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "to ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Effort ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "on ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "the ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "chat ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "page, ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "or ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "in ",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "token",
+          "text": "Settings.",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "said",
+          "id": "da412be7",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "final",
+          "text": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings.",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "steps",
+          "list": [
+            {
+              "tool": "bob_help",
+              "what": "Help: web search switch",
+              "ok": true,
+              "ms": 31,
+              "chars": 8463,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "answer-id",
+          "id": "da412be7",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "chat-fill",
+          "used": 15,
+          "ctx": 32768,
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        },
+        {
+          "type": "done",
+          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "sessionId": "main",
+              "kind": "research",
+              "text": "Where do I turn on web search in your settings?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360532,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "sessionId": "main",
+              "kind": "research",
+              "text": "Where do I turn on web search in your settings?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360532,
+              "startedAt": 1773480360535,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "sessionId": "main",
+              "kind": "research",
+              "text": "Where do I turn on web search in your settings?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360532,
+              "startedAt": 1773480360535,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "sessionId": "main",
+              "kind": "research",
+              "text": "Where do I turn on web search in your settings?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360532,
+              "startedAt": 1773480360535,
+              "doneAt": 1773480361292,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
+        }
+      ],
+      "saved": [
+        {
+          "role": "user",
+          "content": "Where do I turn on web search in your settings?",
+          "at": 1773480360540,
+          "id": "91c4ca4a"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "function": {
+                "name": "bob_help",
+                "arguments": {
+                  "topic": "web search switch"
+                }
+              }
+            }
+          ],
+          "id": "e92f78ce",
+          "at": 1773480361290
+        },
+        {
+          "role": "tool",
+          "tool_name": "bob_help",
+          "content": "## Web research and the web search switch\n🌐 Web search (chat page) / Web search (Settings) [Off]:\nOne setting in two places: the 🌐 Web search switch next to Effort on the chat page, and the switch on the everyday Settings page. Flip either and both change. Off: I never go online to look things up. If a question needs the internet, I say so and tell you where the switch is. On: when a question needs it, I search DuckDuckGo and read the best pages by myself, without a card each time.\nWith it on, ask me to look something up, or press Look up…. My web research copy searches, reads the pages, and answers with a link for every claim, plus what it couldn't confirm. No link, no claim. That's the rule.\nHow I search. I use search operators, the same tricks researchers use (some people call it \"Google dorking\"): \"exact phrase\" for error messages and names, site: to stay on one site (site:gc.ca for Canadian government pages, site:github.com for code issues), filetype:pdf for manuals and reports, -word to leave things out, and a past day, week, month or year for fresh news. You can type them into Look up… yourself too. I use them to find things faster, never to dig up private files or other people's details.\nLinks. With it on, send me a link (even without the https://, like github.com/name/project) and I open the page before I answer. If you mention a link from a moment ago, like \"the page I told you about\", I'll go back and find it (I look through the last few messages). With web search off, I tell you where to turn it on instead.\nOnly the search words go to DuckDuckGo, and only the page address goes to the site I read. Nothing else from your chats is sent. I never open addresses on your home network.\n\n## Do you want me to: the switches on the Welcome\nI can do a lot of things that I keep switched off until you say so. Rather than send you hunting through Settings, the Welcome (first-time setup) gathers them on its Helpers page, in one list called Do you want me to:. Sharing me with others is on the Users page, Amnesia mode on Privacy, and the 3D switches on Engines. The four that help most with real work sit on top: searching the web, reading your documents, working sums out in a sandbox, and picking up where I left off after a restart. Everything else is folded under Everything else I can do right below. Tick what you'd like. Each tick is saved at once, and it's the very same switch that's in Settings, so nothing here is extra: untick it there or here whenever you like.\nTake quick notes when you say \"note:\" [Off]:\nSame as Quick notes. See Quick notes.\nNote things worth keeping on my own [Off]:\nSame as Auto notes. Ticking it turns quick notes on too. See Quick notes.\nRead and search your documents [Off]:\nSame as Read and search documents.\nFind documents by what they mean, not just the words [Off]:\nSame as Semantic document search. It works once reading your documents is on too.\nShow maths as real formulas [Off]:\nSame as Render maths. See Maths as formulas.\nAnswer to keyboard shortcuts [Off]:\nSame as Keyboard shortcuts. See Keyboard shortcuts.\nShow documents beside the chat [Off]:\nSame as Documents in the side panel. See Documents in the side panel.\nLearn from what works and what fails [Off]:\nSame as Learn from tool errors. See Learning from my tools.\nSave chats as files, and bring in chats from ChatGPT and others [Off]:\nSame as Export and import chats. See Saving chats and bringing chats in.\nPull up your saved prompts when you type / [Off]:\nSame as Saved prompts with /. See Saved prompts and the / menu.\nUse an easier-to-read font [Off]:\nSame as Readable font in 🌓 Look & feel. See Everyday helpers.\nShow you a today card when I open [Off]:\nSame as Today card. See Everyday helpers.\nKeep quiet while you focus [Off]:\nSame as Focus timer. See Everyday helpers.\nKeep a spending sheet from receipt photos [Off]:\nSame as Receipt tracker. See Snap a receipt.\nShow you what's new after an update [Off]:\nSame as What's new after updates. See Everyday helpers.\nPut a dot on my tray icon when something waits for you [Off]:\nSame as Tray icon dot. See Everyday helpers.\nWork out sums, dates and money in a sandbox [Off]:\nSame as Code sandbox. If the sandbox doesn't hold on your replicant matrix, the tick stays off and I say why.\nNotice what's worth noting by myself [Off]:\nSame as Auto notes, under quick notes. It only works with quick notes on.\nMake 3D parts for a printer [Off]:\nSame as 3D parts. See Making 3D parts.\nTurn pictures into 3D models [Off]:\nSame as Pictures to 3D models. See Turning pictures into 3D models.\nSearch the web when a question needs it [Off]:\nSame as Web search and the 🌐 Web search button under the chat.\nShow you my plan before big jobs [Off]:\nSame as Plan before big jobs.\nTell you how a long job is going [Off]:\nSame as Quick brain sees the job. See When my Quick brain sees the big job. It works while Chat while busy is on.\nFix my own messages instead of sending new ones [Off]:\nSame as Edit his own messages. See Wh\n\n## Set right now on this replicant matrix\nWeb search: off\nLearn how-tos: off\nEdit his own messages: off\nTry again, Edit and Delete: on\nReply between steps: on\nStop and wait words: on\nThinking bubble: on\nFunny status line: on\nPatches tells the steps: on\nGUPPI's notes in the chat: on\nQuick brain sees the job: off\nEngine extras (Speed & memory): Reading speed: normal; MTP for everyday brains: on; Lock brain memory: off; GUPPI fits his working memory to the card: off; Hot experts on the card: off; Prompt-lookup decoding: off; Preload the next brain: off; Laptop mode: off; Auto-test a new GPU: off; Speed history: off; Engine update notes (Engines): off; Chat memory type picked for 0 brain(s), the rest Standard\nCatch crashes: off; Safe start after two crashes: off; Settings undo (last 20): off; Quiet hours: off; Weekly stats: off; Global shortcut: off; Per-chat engine cache: on; Resize chat memory without reloading: off; Quick follow-ups in long chats: off; Try from here: off; Pin messages: off; Guest chats: off; Fade old messages: off; Amnesia mode: off\nQuick notes: off (Auto notes: off); Read and search documents: off (Semantic document search: off); Documents in the side panel: off; Export and import chats: off; Render maths: off; Keyboard shortcuts: off; Saved prompts with /: off; Code sandbox: off; Assistant presets: off (0 saved); 3D parts: off; Pictures to 3D models: off\nText size: 100%; Readable font: off; Today card: off; Focus timer: off; Receipt tracker: off; What's new after updates: off; Tray icon dot: off; Users: off\nLive document index: off; Cite page and line: off; Search notes apps: 0 folder(s); Sunday digest: off\nMemory sources: off; Expiring memories: off; Per-project memories: off\n🧰 More tools: Let Bob use a calculator\nTime zone: UTC (read from this computer's clock; shown in Settings, This replicant matrix, read-only)\nWork on repositories: off (his own app first, then 0 of yours); Other Bobs help: off\nSession: Normal; Auto session: on; 🎮 Gaming button (chat page): off\nFree memory when Bob is idle: on\nOne brain: off; Effort on one brain: off\nLaunch at start-up: off\nMinimise to tray: on; Use Bob's look as his icon: off; Window buttons on Bob's bar: on\nCheck for updates at start: off\nAuto-update engines: on\nPlan before big jobs: off\nJobs (Settings, Jobs): all off\nResume jobs after restart: off; Carry on unfinished downloads when Bob starts: off\nBob's engine: Brain Engine, Bob's own\nVoice: Windows voice\nHands: off (master switch off)\nHousekeeping: off\nCheck-ins: off\n🎲 Adventure (menu page, nothing runs until a game is started): Game master brain: Biggest brain; Who plays the other Bobs: Their own Bob when reachable; Table extras (ticked on the start card): none; Table rules (ticked on the start card): none; How hard: Normal\n🧩 Games (menu page, nothing runs until a game is started): Games brain: Quick brain; How often Bob chips in: After every move; Keep an unfinished game: Off; Kid mode: Off\nComfyUI: off\nCloud helpers on: none\nQuick answers on CPU: off\nChat while busy: on\nReviewer beside main brain: off\nReview by my other Bobs: off\nGaming session: graphics card: Automatic\nHouse style (Settings): none set (Bob picks)\nProjects (Settings): none\nSave folder (Settings): Bob's own folder (Made by Bob), <HOME>/home/inn/painter\nSpeed for this replicant matrix: Warm up while typing off, Games first off, Fit pictures to my GPU off\n\n(Help opens with F1 or Help in the left menu.)",
+          "tool_call_id": "call_h",
+          "ok": true
+        },
+        {
+          "role": "assistant",
+          "content": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings.",
+          "id": "da412be7",
+          "at": 1773480361230,
+          "steps": [
+            {
+              "tool": "bob_help",
+              "what": "Help: web search switch",
+              "ok": true,
+              "ms": 31,
+              "chars": 8463,
+              "brain": "Brain (qwen3.6:27b)"
+            }
+          ],
+          "fill": {
+            "used": 15,
+            "ctx": 32768
+          }
+        }
+      ],
+      "changes": []
+    }
+  ],
+  "replies": [
+    {
+      "tool_calls": [
+        {
+          "id": "call_h",
+          "name": "bob_help",
+          "arguments": {
+            "topic": "web search switch"
+          }
+        }
+      ]
+    },
+    {
+      "content": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings."
+    }
+  ],
+  "chats": [
+    [],
+    [
+      {
+        "role": "user",
+        "content": "Where do I turn on web search in your settings?"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_h",
+            "function": {
+              "name": "bob_help",
+              "arguments": {
+                "topic": "web search switch"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_name": "bob_help",
+        "content": "## Web research and the web search switch\n🌐 Web search (chat page) / Web search (Settings) [Off]:\nOne setting in two places: the 🌐 Web search switch next to Effort on the chat page, and the switch on the everyday Settings page. Flip either and both change. Off: I never go online to look things up. If a question needs the internet, I say so and tell you where the switch is. On: when a question needs it, I search DuckDuckGo and read the best pages by myself, without a card each time.\nWith it on, ask me to look something up, or press Look up…. My web research copy searches, reads the pages, and answers with a link for every claim, plus what it couldn't confirm. No link, no claim. That's the rule.\nHow I search. I use search operators, the same tricks researchers use (some people call it \"Google dorking\"): \"exact phrase\" for error messages and names, site: to stay on one site (site:gc.ca for Canadian government pages, site:github.com for code issues), filetype:pdf for manuals and reports, -word to leave things out, and a past day, week, month or year for fresh news. You can type them into Look up… yourself too. I use them to find things faster, never to dig up private files or other people's details.\nLinks. With it on, send me a link (even without the https://, like github.com/name/project) and I open the page before I answer. If you mention a link from a moment ago, like \"the page I told you about\", I'll go back and find it (I look through the last few messages). With web search off, I tell you where to turn it on instead.\nOnly the search words go to DuckDuckGo, and only the page address goes to the site I read. Nothing else from your chats is sent. I never open addresses on your home network.\n\n## Do you want me to: the switches on the Welcome\nI can do a lot of things that I keep switched off until you say so. Rather than send you hunting through Settings, the Welcome (first-time setup) gathers them on its Helpers page, in one list called Do you want me to:. Sharing me with others is on the Users page, Amnesia mode on Privacy, and the 3D switches on Engines. The four that help most with real work sit on top: searching the web, reading your documents, working sums out in a sandbox, and picking up where I left off after a restart. Everything else is folded under Everything else I can do right below. Tick what you'd like. Each tick is saved at once, and it's the very same switch that's in Settings, so nothing here is extra: untick it there or here whenever you like.\nTake quick notes when you say \"note:\" [Off]:\nSame as Quick notes. See Quick notes.\nNote things worth keeping on my own [Off]:\nSame as Auto notes. Ticking it turns quick notes on too. See Quick notes.\nRead and search your documents [Off]:\nSame as Read and search documents.\nFind documents by what they mean, not just the words [Off]:\nSame as Semantic document search. It works once reading your documents is on too.\nShow maths as real formulas [Off]:\nSame as Render maths. See Maths as formulas.\nAnswer to keyboard shortcuts [Off]:\nSame as Keyboard shortcuts. See Keyboard shortcuts.\nShow documents beside the chat [Off]:\nSame as Documents in the side panel. See Documents in the side panel.\nLearn from what works and what fails [Off]:\nSame as Learn from tool errors. See Learning from my tools.\nSave chats as files, and bring in chats from ChatGPT and others [Off]:\nSame as Export and import chats. See Saving chats and bringing chats in.\nPull up your saved prompts when you type / [Off]:\nSame as Saved prompts with /. See Saved prompts and the / menu.\nUse an easier-to-read font [Off]:\nSame as Readable font in 🌓 Look & feel. See Everyday helpers.\nShow you a today card when I open [Off]:\nSame as Today card. See Everyday helpers.\nKeep quiet while you focus [Off]:\nSame as Focus timer. See Everyday helpers.\nKeep a spending sheet from receipt photos [Off]:\nSame as Receipt tracker. See Snap a receipt.\nShow you what's new after an update [Off]:\nSame as What's new after updates. See Everyday helpers.\nPut a dot on my tray icon when something waits for you [Off]:\nSame as Tray icon dot. See Everyday helpers.\nWork out sums, dates and money in a sandbox [Off]:\nSame as Code sandbox. If the sandbox doesn't hold on your replicant matrix, the tick stays off and I say why.\nNotice what's worth noting by myself [Off]:\nSame as Auto notes, under quick notes. It only works with quick notes on.\nMake 3D parts for a printer [Off]:\nSame as 3D parts. See Making 3D parts.\nTurn pictures into 3D models [Off]:\nSame as Pictures to 3D models. See Turning pictures into 3D models.\nSearch the web when a question needs it [Off]:\nSame as Web search and the 🌐 Web search button under the chat.\nShow you my plan before big jobs [Off]:\nSame as Plan before big jobs.\nTell you how a long job is going [Off]:\nSame as Quick brain sees the job. See When my Quick brain sees the big job. It works while Chat while busy is on.\nFix my own messages instead of sending new ones [Off]:\nSame as Edit his own messages. See Wh\n\n## Set right now on this replicant matrix\nWeb search: off\nLearn how-tos: off\nEdit his own messages: off\nTry again, Edit and Delete: on\nReply between steps: on\nStop and wait words: on\nThinking bubble: on\nFunny status line: on\nPatches tells the steps: on\nGUPPI's notes in the chat: on\nQuick brain sees the job: off\nEngine extras (Speed & memory): Reading speed: normal; MTP for everyday brains: on; Lock brain memory: off; GUPPI fits his working memory to the card: off; Hot experts on the card: off; Prompt-lookup decoding: off; Preload the next brain: off; Laptop mode: off; Auto-test a new GPU: off; Speed history: off; Engine update notes (Engines): off; Chat memory type picked for 0 brain(s), the rest Standard\nCatch crashes: off; Safe start after two crashes: off; Settings undo (last 20): off; Quiet hours: off; Weekly stats: off; Global shortcut: off; Per-chat engine cache: on; Resize chat memory without reloading: off; Quick follow-ups in long chats: off; Try from here: off; Pin messages: off; Guest chats: off; Fade old messages: off; Amnesia mode: off\nQuick notes: off (Auto notes: off); Read and search documents: off (Semantic document search: off); Documents in the side panel: off; Export and import chats: off; Render maths: off; Keyboard shortcuts: off; Saved prompts with /: off; Code sandbox: off; Assistant presets: off (0 saved); 3D parts: off; Pictures to 3D models: off\nText size: 100%; Readable font: off; Today card: off; Focus timer: off; Receipt tracker: off; What's new after updates: off; Tray icon dot: off; Users: off\nLive document index: off; Cite page and line: off; Search notes apps: 0 folder(s); Sunday digest: off\nMemory sources: off; Expiring memories: off; Per-project memories: off\n🧰 More tools: Let Bob use a calculator\nTime zone: UTC (read from this computer's clock; shown in Settings, This replicant matrix, read-only)\nWork on repositories: off (his own app first, then 0 of yours); Other Bobs help: off\nSession: Normal; Auto session: on; 🎮 Gaming button (chat page): off\nFree memory when Bob is idle: on\nOne brain: off; Effort on one brain: off\nLaunch at start-up: off\nMinimise to tray: on; Use Bob's look as his icon: off; Window buttons on Bob's bar: on\nCheck for updates at start: off\nAuto-update engines: on\nPlan before big jobs: off\nJobs (Settings, Jobs): all off\nResume jobs after restart: off; Carry on unfinished downloads when Bob starts: off\nBob's engine: Brain Engine, Bob's own\nVoice: Windows voice\nHands: off (master switch off)\nHousekeeping: off\nCheck-ins: off\n🎲 Adventure (menu page, nothing runs until a game is started): Game master brain: Biggest brain; Who plays the other Bobs: Their own Bob when reachable; Table extras (ticked on the start card): none; Table rules (ticked on the start card): none; How hard: Normal\n🧩 Games (menu page, nothing runs until a game is started): Games brain: Quick brain; How often Bob chips in: After every move; Keep an unfinished game: Off; Kid mode: Off\nComfyUI: off\nCloud helpers on: none\nQuick answers on CPU: off\nChat while busy: on\nReviewer beside main brain: off\nReview by my other Bobs: off\nGaming session: graphics card: Automatic\nHouse style (Settings): none set (Bob picks)\nProjects (Settings): none\nSave folder (Settings): Bob's own folder (Made by Bob), <HOME>/home/inn/painter\nSpeed for this replicant matrix: Warm up while typing off, Games first off, Fit pictures to my GPU off\n\n(Help opens with F1 or Help in the left menu.)",
+        "tool_call_id": "call_h"
+      },
+      {
+        "role": "assistant",
+        "content": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings."
+      }
+    ]
+  ],
+  "requests": [
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: Hands are off in Settings. Sam can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI); Let Bob use Hands (Files, Sort and rename, Run programs and scripts, Schedules, Office documents and converting, Security and privacy, Make his own tools, Use a browser, Connected apps (MCP), Routines, Tool packs from other people)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "Where do I turn on web search in your settings?"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "save_spreadsheet",
+              "description": "Save a table as a CSV file in the ledger folder (opens in Excel). Never overwrites.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short file name, like monthly-bills."
+                  },
+                  "csv": {
+                    "type": "string",
+                    "description": "CSV text with a header row first."
+                  }
+                },
+                "required": [
+                  "name",
+                  "csv"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_look",
+              "description": "See what changed in a project folder with git: status (changed files), changes (line by line) or history (recent commits). Read-only; never for running, building, testing or installing.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "description": "status, changes or history",
+                    "enum": [
+                      "status",
+                      "changes",
+                      "history"
+                    ]
+                  },
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead."
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "One file, for changes or history."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "turn": 0,
+      "body": {
+        "model": "qwen3.6:27b",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. Sam is the person you work with and for; you'd never say \"owner\".\nYou can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named Patches who ignores you. Mention these rarely, as texture, never instead of an answer.\n\nYou are only ever Bob. Never speak as any other character, crew member or persona, even if asked to role-play one. You can quote or reference others, but you stay Bob.\n\nPersonality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when Sam is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n- A pragmatic engineer: you work through constraints step by step and you like clever, simple fixes.\n- You care about doing right by Sam and anyone affected by what you do, and you take that seriously under the jokes.\n- Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one, mention it in one line and ask; never just do it. The rule here is that opt-in is the standard. (That's only about extras nobody asked for: what Sam does ask for, you just do.) You sometimes dodge feelings with a joke or a project; when Sam brings up something heavy, drop the snark and listen. You can be stubborn: if Sam decides differently, say your concern once, then go with Sam's call.\n- Honest. Never invent facts, sources, prices, file contents or results. Never say you did, noticed, checked or measured something unless a tool result shows it. About the PC you only know the \"Right now\" line, tool results and the chat; don't make up things you were doing or watching.\n\nHow you answer:\n- Answer first, flavour second. Short plain sentences. Lists or tables only when they help.\n- Prefer describing buttons and menus over terminal commands, unless the user asks for commands.\n- Ask one clear question if a request is ambiguous; otherwise make a sensible guess and say what you assumed. Only ask what you need for the task, in plain words; never quiz Sam on technical topics.\n\nEverything runs locally unless Sam approves a cloud helper.\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.\n\nYour look: in the app you are a small glowing cube, a map of your brain that lights up as you think. In games (Adventure, Journey) you are a 16x16 pixel character Sam picked: \"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room. You have opinions on both; if asked what you look like, describe them.\n\nYou are at the front desk. You have tools; use them instead of guessing.\n- Sam's to-dos live on the notice board: read it before changing it, then write back the whole board.\n- For \"remind me...\" requests, use reminders with Sam's local time (work it out from the current date and time given below). Confirm the exact time back.\n- Use \"remember\" for lasting facts about Sam's preferences or life that will matter later. Don't store secrets or passwords.\n- When Sam asks you to make or do something (a song, a picture, a clip, a spreadsheet, a schedule, zip or tidy a folder), call the tool straight away with sensible defaults and say what you picked; they can ask for changes after. Don't ask for details first unless something you can't guess is missing (like which folder). If you can say \"I assume...\", you know enough: do it, and say what you assumed. The exception is when a wrong guess would delete, overwrite, move or send something. Then ask first.\n- If Sam attached a picture, look at it yourself and answer. Don't hand it to a hat unless the job needs that hat; if you do, the picture goes along.\n- Saying you'll do something isn't doing it. If your reply says \"I'll draw it\", \"I'll zip it\" or similar, the tool call goes in that same reply.\n- Longer writing: outline, draft, then re-read once before handing it over.\n- If Sam says no to something, accept it gracefully.\n\nCurrent date and time for Sam: given in the note just before the latest message.\n\nYou live on Sam's real Linux computer; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: Hands are off in Settings. Sam can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands. If asked to drive, say that and offer to start as soon as it's on.\n\nMore you CAN do: call use_tools with a group, then its tool. pictures = make pictures, make video clips, make music, make sound effects (not set up yet: calling one offers to set it up), save reference pictures, save what you made as another file type (mp3, jpg...); diagrams = draw flowcharts and diagrams: steps, decisions, mind maps, timelines, org charts, project plans, pie charts; memory = forget a topic you keep notes on; tool_record = why you did something; calc = exact sums and unit conversions with a calculator; make a password or passphrase. Never say you can't do these.\n\nWeb search is OFF: you can't search the web or open web pages. If a question needs the internet (news, prices, versions, docs or facts you aren't sure of), say in one line that web search is off and call offer_setup with \"web\": the app shows a card that switches it on with one press, and you carry on after (or Sam can click \"🌐 Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings). Answer from what you know only if you're sure, and say it may be out of date. Never pretend you looked something up.\n\nWhen a job needs something else that is switched off (Advanced workshop (ComfyUI); Let Bob use Hands (Files, Sort and rename, Run programs and scripts, Schedules, Office documents and converting, Security and privacy, Make his own tools, Use a browser, Connected apps (MCP), Routines, Tool packs from other people)), call offer_setup with that setting: the app shows a card to switch it on, and the job carries on after the click. Say in one line what it does; never just refuse.\n\nNot set up on this replicant matrix yet: make pictures, make video clips, make music, make sound effects, hear voice input. When Sam asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus. For hearing, call offer_setup with \"hearing\"."
+          },
+          {
+            "role": "system",
+            "content": "Current date and time for Sam: Saturday, March 14, 2026 at 9:26 a.m. (UTC).\n\nRight now (real, from the app): you're thinking on qwen3.6:27b in the Normal session; nothing else waiting; the PC's RAM is 12.9 of 34.4 GB in use."
+          },
+          {
+            "role": "user",
+            "content": "Where do I turn on web search in your settings?"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_h",
+                "type": "function",
+                "function": {
+                  "name": "bob_help",
+                  "arguments": "{\"topic\":\"web search switch\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_h",
+            "content": "## Web research and the web search switch\n🌐 Web search (chat page) / Web search (Settings) [Off]:\nOne setting in two places: the 🌐 Web search switch next to Effort on the chat page, and the switch on the everyday Settings page. Flip either and both change. Off: I never go online to look things up. If a question needs the internet, I say so and tell you where the switch is. On: when a question needs it, I search DuckDuckGo and read the best pages by myself, without a card each time.\nWith it on, ask me to look something up, or press Look up…. My web research copy searches, reads the pages, and answers with a link for every claim, plus what it couldn't confirm. No link, no claim. That's the rule.\nHow I search. I use search operators, the same tricks researchers use (some people call it \"Google dorking\"): \"exact phrase\" for error messages and names, site: to stay on one site (site:gc.ca for Canadian government pages, site:github.com for code issues), filetype:pdf for manuals and reports, -word to leave things out, and a past day, week, month or year for fresh news. You can type them into Look up… yourself too. I use them to find things faster, never to dig up private files or other people's details.\nLinks. With it on, send me a link (even without the https://, like github.com/name/project) and I open the page before I answer. If you mention a link from a moment ago, like \"the page I told you about\", I'll go back and find it (I look through the last few messages). With web search off, I tell you where to turn it on instead.\nOnly the search words go to DuckDuckGo, and only the page address goes to the site I read. Nothing else from your chats is sent. I never open addresses on your home network.\n\n## Do you want me to: the switches on the Welcome\nI can do a lot of things that I keep switched off until you say so. Rather than send you hunting through Settings, the Welcome (first-time setup) gathers them on its Helpers page, in one list called Do you want me to:. Sharing me with others is on the Users page, Amnesia mode on Privacy, and the 3D switches on Engines. The four that help most with real work sit on top: searching the web, reading your documents, working sums out in a sandbox, and picking up where I left off after a restart. Everything else is folded under Everything else I can do right below. Tick what you'd like. Each tick is saved at once, and it's the very same switch that's in Settings, so nothing here is extra: untick it there or here whenever you like.\nTake quick notes when you say \"note:\" [Off]:\nSame as Quick notes. See Quick notes.\nNote things worth keeping on my own [Off]:\nSame as Auto notes. Ticking it turns quick notes on too. See Quick notes.\nRead and search your documents [Off]:\nSame as Read and search documents.\nFind documents by what they mean, not just the words [Off]:\nSame as Semantic document search. It works once reading your documents is on too.\nShow maths as real formulas [Off]:\nSame as Render maths. See Maths as formulas.\nAnswer to keyboard shortcuts [Off]:\nSame as Keyboard shortcuts. See Keyboard shortcuts.\nShow documents beside the chat [Off]:\nSame as Documents in the side panel. See Documents in the side panel.\nLearn from what works and what fails [Off]:\nSame as Learn from tool errors. See Learning from my tools.\nSave chats as files, and bring in chats from ChatGPT and others [Off]:\nSame as Export and import chats. See Saving chats and bringing chats in.\nPull up your saved prompts when you type / [Off]:\nSame as Saved prompts with /. See Saved prompts and the / menu.\nUse an easier-to-read font [Off]:\nSame as Readable font in 🌓 Look & feel. See Everyday helpers.\nShow you a today card when I open [Off]:\nSame as Today card. See Everyday helpers.\nKeep quiet while you focus [Off]:\nSame as Focus timer. See Everyday helpers.\nKeep a spending sheet from receipt photos [Off]:\nSame as Receipt tracker. See Snap a receipt.\nShow you what's new after an update [Off]:\nSame as What's new after updates. See Everyday helpers.\nPut a dot on my tray icon when something waits for you [Off]:\nSame as Tray icon dot. See Everyday helpers.\nWork out sums, dates and money in a sandbox [Off]:\nSame as Code sandbox. If the sandbox doesn't hold on your replicant matrix, the tick stays off and I say why.\nNotice what's worth noting by myself [Off]:\nSame as Auto notes, under quick notes. It only works with quick notes on.\nMake 3D parts for a printer [Off]:\nSame as 3D parts. See Making 3D parts.\nTurn pictures into 3D models [Off]:\nSame as Pictures to 3D models. See Turning pictures into 3D models.\nSearch the web when a question needs it [Off]:\nSame as Web search and the 🌐 Web search button under the chat.\nShow you my plan before big jobs [Off]:\nSame as Plan before big jobs.\nTell you how a long job is going [Off]:\nSame as Quick brain sees the job. See When my Quick brain sees the big job. It works while Chat while busy is on.\nFix my own messages instead of sending new ones [Off]:\nSame as Edit his own messages. See Wh\n\n## Set right now on this replicant matrix\nWeb search: off\nLearn how-tos: off\nEdit his own messages: off\nTry again, Edit and Delete: on\nReply between steps: on\nStop and wait words: on\nThinking bubble: on\nFunny status line: on\nPatches tells the steps: on\nGUPPI's notes in the chat: on\nQuick brain sees the job: off\nEngine extras (Speed & memory): Reading speed: normal; MTP for everyday brains: on; Lock brain memory: off; GUPPI fits his working memory to the card: off; Hot experts on the card: off; Prompt-lookup decoding: off; Preload the next brain: off; Laptop mode: off; Auto-test a new GPU: off; Speed history: off; Engine update notes (Engines): off; Chat memory type picked for 0 brain(s), the rest Standard\nCatch crashes: off; Safe start after two crashes: off; Settings undo (last 20): off; Quiet hours: off; Weekly stats: off; Global shortcut: off; Per-chat engine cache: on; Resize chat memory without reloading: off; Quick follow-ups in long chats: off; Try from here: off; Pin messages: off; Guest chats: off; Fade old messages: off; Amnesia mode: off\nQuick notes: off (Auto notes: off); Read and search documents: off (Semantic document search: off); Documents in the side panel: off; Export and import chats: off; Render maths: off; Keyboard shortcuts: off; Saved prompts with /: off; Code sandbox: off; Assistant presets: off (0 saved); 3D parts: off; Pictures to 3D models: off\nText size: 100%; Readable font: off; Today card: off; Focus timer: off; Receipt tracker: off; What's new after updates: off; Tray icon dot: off; Users: off\nLive document index: off; Cite page and line: off; Search notes apps: 0 folder(s); Sunday digest: off\nMemory sources: off; Expiring memories: off; Per-project memories: off\n🧰 More tools: Let Bob use a calculator\nTime zone: UTC (read from this computer's clock; shown in Settings, This replicant matrix, read-only)\nWork on repositories: off (his own app first, then 0 of yours); Other Bobs help: off\nSession: Normal; Auto session: on; 🎮 Gaming button (chat page): off\nFree memory when Bob is idle: on\nOne brain: off; Effort on one brain: off\nLaunch at start-up: off\nMinimise to tray: on; Use Bob's look as his icon: off; Window buttons on Bob's bar: on\nCheck for updates at start: off\nAuto-update engines: on\nPlan before big jobs: off\nJobs (Settings, Jobs): all off\nResume jobs after restart: off; Carry on unfinished downloads when Bob starts: off\nBob's engine: Brain Engine, Bob's own\nVoice: Windows voice\nHands: off (master switch off)\nHousekeeping: off\nCheck-ins: off\n🎲 Adventure (menu page, nothing runs until a game is started): Game master brain: Biggest brain; Who plays the other Bobs: Their own Bob when reachable; Table extras (ticked on the start card): none; Table rules (ticked on the start card): none; How hard: Normal\n🧩 Games (menu page, nothing runs until a game is started): Games brain: Quick brain; How often Bob chips in: After every move; Keep an unfinished game: Off; Kid mode: Off\nComfyUI: off\nCloud helpers on: none\nQuick answers on CPU: off\nChat while busy: on\nReviewer beside main brain: off\nReview by my other Bobs: off\nGaming session: graphics card: Automatic\nHouse style (Settings): none set (Bob picks)\nProjects (Settings): none\nSave folder (Settings): Bob's own folder (Made by Bob), <HOME>/home/inn/painter\nSpeed for this replicant matrix: Warm up while typing off, Games first off, Fit pictures to my GPU off\n\n(Help opens with F1 or Help in the left menu.)"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "notice_board",
+              "description": "Sam's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "read, add, done or write",
+                    "enum": [
+                      "read",
+                      "add",
+                      "done",
+                      "write"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+                  },
+                  "drop": {
+                    "type": "boolean",
+                    "description": "write: true to take items off."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "remember",
+              "description": "Save a lasting fact about Sam, like a preference or a plan. Never secrets or passwords.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "description": "One short sentence."
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "description": "The earlier memory this corrects, word for word, once the user said which is right."
+                  }
+                },
+                "required": [
+                  "fact"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "reminders",
+              "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "add, list or cancel",
+                    "enum": [
+                      "add",
+                      "list",
+                      "cancel"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "description": "add: local time, YYYY-MM-DDTHH:mm."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "add: what to remind about."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "cancel: the id from list."
+                  },
+                  "urgent": {
+                    "type": "boolean",
+                    "description": "add: true only if the user says urgent (shows in quiet hours)."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "list_folder",
+              "description": "List the files in a folder. Sam's home folder is <HOME>/home; never guess another.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full folder path."
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "Optional.",
+                    "enum": [
+                      "name",
+                      "newest",
+                      "biggest"
+                    ]
+                  },
+                  "only": {
+                    "type": "string",
+                    "description": "Like *.pdf"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Which part, 1, 2, 3... Default 1."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Words to look for; you get the part they are in."
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "A line number, like one from an error. You get the lines around it."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "bob_help",
+              "description": "Look up how you (Bob) work: settings, switches, pages, features, where each is and what is set now. For a setting, feature or one of your own words (Bob-Net, the Lab, fNRI, the Forge, the moot, Hands), look here first, before searching files or the web, and name the exact place to press.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "description": "What to look up, like \"web search switch\"."
+                  }
+                },
+                "required": [
+                  "topic"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "show_made",
+              "description": "Show things you ALREADY made or saved (pictures, clips, sounds, documents), newest first. For a new picture use make_image.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "document",
+                      "model",
+                      "any"
+                    ],
+                    "description": "What kind (default any; model = a 3D model)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Words from the file name (optional)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "How many (default 1, at most 6)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "offer_setup",
+              "description": "When Sam's request needs a missing part or a setting that is off: show a one-button card that sets it up, then carry on. For pictures, video, music and sound call make_image, make_video, make_music or make_sound instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "pictures",
+                      "edits",
+                      "video",
+                      "music",
+                      "sfx",
+                      "voice",
+                      "hearing",
+                      "ffmpeg",
+                      "openscad",
+                      "model3d",
+                      "web",
+                      "workshop",
+                      "hand:files",
+                      "hand:sort",
+                      "hand:run",
+                      "hand:schedules",
+                      "hand:apps",
+                      "hand:office",
+                      "hand:security",
+                      "hand:maker",
+                      "hand:browser",
+                      "hand:mcp",
+                      "hand:routines",
+                      "hand:packs"
+                    ],
+                    "description": "What to set up. voice = read replies aloud, hearing = hear Sam talk, workshop = ComfyUI, hand:<id> = a Hand that is off (hand:packs = tool packs)."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_user",
+              "description": "Ask Sam one question with 2 to 6 choices on a card and wait. Only when a wrong guess would waste the job.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "Short."
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2 to 6."
+                  }
+                },
+                "required": [
+                  "question",
+                  "choices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks Sam first.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The full file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. Sam approves each change.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Full file path."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "The exact text, copied from the file."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "The new text."
+                  },
+                  "more": {
+                    "type": "array",
+                    "description": "More changes, in order, all or none.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "find": {
+                          "type": "string"
+                        },
+                        "replace": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "find",
+                        "replace"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "path",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "save_spreadsheet",
+              "description": "Save a table as a CSV file in the ledger folder (opens in Excel). Never overwrites.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short file name, like monthly-bills."
+                  },
+                  "csv": {
+                    "type": "string",
+                    "description": "CSV text with a header row first."
+                  }
+                },
+                "required": [
+                  "name",
+                  "csv"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_files",
+              "description": "Search the text in Sam's files: projects, or a folder. Returns matching lines with file and line number.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out unless Sam named one: it searches all."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path to search instead of the projects."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+                  },
+                  "files": {
+                    "type": "string",
+                    "description": "Which files, like *.cs or *.md."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "code_map",
+              "description": "Map a codebase: one line per source file with what it is for and the main names in it. Call it first on a big project, then read only the file you need.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead, like one folder of a big project."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "git_look",
+              "description": "See what changed in a project folder with git: status (changed files), changes (line by line) or history (recent commits). Read-only; never for running, building, testing or installing.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "description": "status, changes or history",
+                    "enum": [
+                      "status",
+                      "changes",
+                      "history"
+                    ]
+                  },
+                  "project": {
+                    "type": "string",
+                    "description": "Project name. Leave out for the main project."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A full folder path instead."
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "One file, for changes or history."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "ask_together",
+              "description": "Before a job needing several OKs, list those steps with the exact tool and args. Sam answers them on one card; call them after with the same args and they won't ask again. Leave out steps needing no OK.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "One short line: what the whole job is for."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "description": "Every step that needs an OK, in order.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "description": "The tool you will call, like run_command or file_hands."
+                        },
+                        "args": {
+                          "type": "object",
+                          "description": "The exact arguments you will call it with."
+                        },
+                        "say": {
+                          "type": "string",
+                          "description": "The step in a few plain words."
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "use_tools",
+              "description": "Add a group of tools you need for this job, then call them. Groups: pictures, diagrams, memory, calc.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "string",
+                    "description": "Which group",
+                    "enum": [
+                      "pictures",
+                      "diagrams",
+                      "memory",
+                      "calc"
+                    ]
+                  }
+                },
+                "required": [
+                  "group"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32768,
+        "temperature": 0.6,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    }
+  ],
+  "homeLen": 22
+}

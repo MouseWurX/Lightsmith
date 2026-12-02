@@ -15,82 +15,82 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "490e954f",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "id": "0a31ea29",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'm ",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "well. ",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I've ",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "updated ",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "config ",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "file.",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ba0d645e",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "id": "233d2f74",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "The answer says \"I've updated your config file.\" No step this turn did that.",
           "kind": "record",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I'm well. I've updated your config file.",
           "correction": "The answer says \"I've updated your config file.\" No step this turn did that.",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
@@ -107,25 +107,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "ba0d645e",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "id": "233d2f74",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+          "turnId": "d989f189-8658-4dbe-a767-c96d8637fce1",
           "sessionId": "main"
         }
       ],
@@ -134,13 +134,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+              "id": "d989f189-8658-4dbe-a767-c96d8637fce1",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360515,
+              "at": 1773480360497,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -156,14 +156,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+              "id": "d989f189-8658-4dbe-a767-c96d8637fce1",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360515,
-              "startedAt": 1773480360518,
+              "at": 1773480360497,
+              "startedAt": 1773480360501,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -179,14 +179,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+              "id": "d989f189-8658-4dbe-a767-c96d8637fce1",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360515,
-              "startedAt": 1773480360518,
+              "at": 1773480360497,
+              "startedAt": 1773480360501,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -234,15 +234,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3db93aa0-56bc-4482-958c-b84b2f9790d6",
+              "id": "d989f189-8658-4dbe-a767-c96d8637fce1",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360515,
-              "startedAt": 1773480360518,
-              "doneAt": 1773480361220,
+              "at": 1773480360497,
+              "startedAt": 1773480360501,
+              "doneAt": 1773480361212,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -271,14 +271,14 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360523,
-          "id": "490e954f"
+          "at": 1773480360506,
+          "id": "0a31ea29"
         },
         {
           "role": "assistant",
           "content": "I'm well. I've updated your config file.",
-          "id": "ba0d645e",
-          "at": 1773480361165,
+          "id": "233d2f74",
+          "at": 1773480361152,
           "correction": "The answer says \"I've updated your config file.\" No step this turn did that.",
           "steps": [
             {
@@ -297,7 +297,8 @@
             "ctx": 32768
           }
         }
-      ]
+      ],
+      "changes": []
     }
   ],
   "replies": [
