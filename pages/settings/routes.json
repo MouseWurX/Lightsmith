@@ -1,0 +1,1670 @@
+{
+ "version": 1,
+ "default": {
+  "get": "/api/settings",
+  "post": "/api/settings"
+ },
+ "prefixes": [
+  {
+   "prefix": "chatHeads.",
+   "get": "/api/settings",
+   "read": "chatHeads.{rest}",
+   "post": "/api/settings",
+   "write": {
+    "chatHeads": {
+     "{rest}": "$v"
+    }
+   },
+   "note": "Only claude, openai, gemini, qwen, opencode are kept (public/agent-companies.js COMPANY_IDS). POST answers { chatHeads } with the cleaned map.",
+   "absent": false
+  },
+  {
+   "prefix": "codingAgents.",
+   "get": "/api/coding-agents",
+   "read": "{rest}",
+   "post": "/api/coding-agents",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "Stored in coding-agents.json. claudeStatus true also writes Claude Code hooks into ~/.claude/settings.json (with a backup); false removes them."
+  },
+  {
+   "prefix": "claudeDoor.",
+   "get": "/api/claude-door",
+   "read": "{rest}",
+   "post": "/api/claude-door",
+   "write": {
+    "{rest}": "$v"
+   }
+  },
+  {
+   "prefix": "appsDoor.",
+   "get": "/api/apps-door",
+   "read": "{rest}",
+   "post": "/api/apps-door",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "Only enabled, network (booleans) and newKey:true are accepted (src/apps-door.js cleanAppsDoorPatch)."
+  },
+  {
+   "prefix": "discord.mod.",
+   "get": "/api/discord",
+   "read": "mod.{rest}",
+   "post": "/api/discord",
+   "write": {
+    "mod": {
+     "{rest}": "$v"
+    }
+   },
+   "note": "src/discord-mod.js cleanModPatch: switches, numbers, id lists, words/links, welcomeText, rules, prefix."
+  },
+  {
+   "prefix": "discord.",
+   "get": "/api/discord",
+   "read": "{rest}",
+   "post": "/api/discord",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "src/discord.js cleanDiscordPatch. enabled:true first asks the privacy card (428), confirmed with x-bob-privacy-ok."
+  },
+  {
+   "prefix": "telegram.",
+   "get": "/api/telegram",
+   "read": "{rest}",
+   "post": "/api/telegram",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "src/telegram.js cleanTelegramPatch: enabled, approve, pictures only. enabled:true asks the privacy card."
+  },
+  {
+   "prefix": "email.",
+   "get": "/api/email-account",
+   "read": "{rest}",
+   "post": "/api/email-account",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "src/email-account.js: host, port, user, folder, sendHost, sendPort, password. The owner's details go to moreTools.email* in settings.json, a signed-in user's to their profile."
+  },
+  {
+   "prefix": "remote.",
+   "get": "/api/phone-access",
+   "read": "{rest}",
+   "post": "/api/phone-access",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "src/phone-access.js cleanPhonePatch: enabled, homeNet, passcode, hosts; newPasscode:true makes one and answers it once as passcode."
+  },
+  {
+   "prefix": "share.",
+   "get": "/api/share-brains",
+   "read": "{rest}",
+   "post": "/api/share-brains",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "src/share-brains.js cleanSharePatch. Body names differ from the stored ones for borrow.* (see keys)."
+  },
+  {
+   "prefix": "hands.limits.",
+   "get": "/api/settings",
+   "read": "hands.limits.{rest}",
+   "post": "/api/hands/settings",
+   "write": {
+    "limits": {
+     "{rest}": "$v"
+    }
+   }
+  },
+  {
+   "prefix": "hands.",
+   "get": "/api/settings",
+   "read": "hands.{rest}",
+   "post": "/api/hands/settings",
+   "write": {
+    "{rest}": "$v"
+   },
+   "note": "enabled, free, today, eyesCheck, strictOffline; from this computer only (403 otherwise)."
+  },
+  {
+   "prefix": "privateWeb.",
+   "get": "/api/private-web",
+   "read": "{rest}",
+   "post": "/api/private-web",
+   "write": {
+    "{rest}": "$v"
+   }
+  },
+  {
+   "prefix": "noInternet.",
+   "get": "/api/no-internet",
+   "read": "{rest}",
+   "post": "/api/no-internet",
+   "write": {
+    "{rest}": "$v"
+   }
+  },
+  {
+   "prefix": "moreTools.",
+   "get": "/api/more-tools",
+   "read": "{rest}",
+   "post": "/api/more-tools",
+   "write": {
+    "set": {
+     "{rest}": "$v"
+    }
+   },
+   "note": "Turning email on goes through the 428 privacy card."
+  },
+  {
+   "prefix": "checkins.",
+   "get": "/api/checkins",
+   "read": "{rest}",
+   "post": "/api/checkins",
+   "write": {
+    "{rest}": "$v"
+   }
+  },
+  {
+   "prefix": "backup.",
+   "get": "/api/backup",
+   "read": "settings.{rest}",
+   "post": "/api/backup",
+   "write": {
+    "backup": {
+     "{rest}": "$v"
+    }
+   },
+   "note": "auto needs a folder first; the folder must be outside Bob's inn folder."
+  },
+  {
+   "prefix": "models.",
+   "get": "/api/roles",
+   "read": "current.{rest}",
+   "post": "/api/models/role",
+   "write": {
+    "job": "{rest}",
+    "value": "$v"
+   },
+   "options": {
+    "get": "/api/roles",
+    "path": "options.llm",
+    "value": "value",
+    "label": "label"
+   },
+   "skip": "no brains on this machine, so /api/roles options.llm is empty (a slot only takes a brain that's here)",
+   "note": "'' takes a helper slot off (not the bob slot)."
+  }
+ ],
+ "keys": {
+  "chatHeads.discord": {
+   "skip": "no route: Bob has no Discord chat head switch",
+   "note": "cleanChatHeads keeps only COMPANY_IDS; Discord's chat head shows while discord.enabled is on (public/agent-companies.js CHAT_APPS). Lightsmith could mirror discord.enabled."
+  },
+  "chatHeads.telegram": {
+   "skip": "no route: Bob has no Telegram chat head switch",
+   "note": "cleanChatHeads keeps only COMPANY_IDS; Telegram's chat head shows while telegram.enabled is on (public/agent-companies.js CHAT_APPS). Lightsmith could mirror telegram.enabled."
+  },
+  "codingAgents.custom": {
+   "get": "/api/coding-agents",
+   "read": "custom.cmd",
+   "post": "/api/coding-agents",
+   "write": {
+    "custom": {
+     "cmd": "$v"
+    }
+   },
+   "note": "Stored as custom: { cmd, args[] }. A save replaces both: send args with cmd (Bob's UI sends { custom: { cmd, args: text.split(/\\s+/) } }) or the args are cleared. GET custom.args holds the args."
+  },
+  "codingAgents.agents": {
+   "get": "/api/coding-agents",
+   "read": "agents",
+   "action": {
+    "post": "/api/coding-agents",
+    "body": {
+     "add": {
+      "kind": "claude",
+      "folder": "",
+      "name": "",
+      "edits": false,
+      "account": "",
+      "owner": ""
+     }
+    }
+   },
+   "note": "Add: POST /api/coding-agents { add: { kind, folder (absolute, must exist), name, edits, account, owner } } (privacy card). Change one: POST /api/coding-agents/<id>/change { edits, owner, ... }; remove: POST /api/coding-agents/<id>/remove. The list is GET agents."
+  },
+  "claudeDoor.groups": {
+   "get": "/api/claude-door",
+   "read": "groups",
+   "post": "/api/claude-door",
+   "write": {
+    "groups": "$v"
+   },
+   "options": {
+    "get": "/api/claude-door",
+    "path": "groups",
+    "value": "id",
+    "label": "label"
+   },
+   "skip": "a set of switches, not one choice: GET groups is [{ id, label, what, on, tools }], POST takes { groups: { <id>: true|false } }; the checker has no multi-select (fix recorded)",
+   "note": "Groups: hands, media, docs, notes (src/claude-door.js DOOR_GROUPS). Checked by hand: { groups: { media: false } } turned only media off."
+  },
+  "appsDoor.key": {
+   "get": "/api/apps-door",
+   "read": "key",
+   "action": {
+    "post": "/api/apps-door",
+    "body": {
+     "newKey": true
+    }
+   },
+   "note": "The brain makes the key itself (src/apps-door.js saveAppsDoor); it cannot be set to a value. GET /api/apps-door key shows it (this computer only). Turning enabled on also makes one if none. Fix recorded: type action."
+  },
+  "comfy": {
+   "skip": "no route: comfy is read from config.json only",
+   "note": "cfg.comfy { url, workflowFile, timeout... } is set by hand in config.json (src/config.js, src/brain-making.js); no GET or POST route reads or writes it, and POST /api/settings ignores it."
+  },
+  "maestro": {
+   "skip": "no route: maestro is read from config.json only",
+   "note": "cfg.maestro { enabled, url, image, video, fps, timeoutSeconds, outputsDir } is in SETTING_KEYS but POST /api/settings has no handler for it, and GET /api/settings does not send it. Only the painter picker reflects maestro:<model> choices."
+  },
+  "discord.jobs": {
+   "get": "/api/discord",
+   "read": "jobs",
+   "post": "/api/discord",
+   "write": {
+    "jobs": "$v"
+   },
+   "options": {
+    "get": "/api/discord",
+    "path": "jobTypes",
+    "value": "id",
+    "label": "label"
+   },
+   "skip": "a set of switches, not one choice: GET jobs is { chat: true, code: true, web: false, ... }, POST takes { jobs: { <id>: true|false } } merged into the current ones; the checker has no multi-select (fix recorded)",
+   "note": "Checked by hand: { jobs: { web: true } } turned only web on."
+  },
+  "discord.channels": {
+   "get": "/api/discord",
+   "read": "channels",
+   "post": "/api/discord",
+   "write": {
+    "channels": "$v"
+   },
+   "skip": "list of Discord channel IDs (digits only): the checker's text value is dropped by the ID filter (fix recorded)",
+   "note": "GET /api/discord channels (array of id strings); POST /api/discord { channels: [ids] or 'id id,id' } keeps only /^\\d{17,20}$/-style IDs (ID_RX), at most 50. Checked by hand: '123456789012345678, 223456789012345678' read back as two ids."
+  },
+  "discord.people": {
+   "get": "/api/discord",
+   "read": "people",
+   "post": "/api/discord",
+   "write": {
+    "people": "$v"
+   },
+   "skip": "list of Discord member IDs (digits only): the checker's text value is dropped by the ID filter (fix recorded)",
+   "note": "GET /api/discord people; POST /api/discord { people: [ids] or 'id id' }, same rules as channels."
+  },
+  "discord.mod": {
+   "get": "/api/discord",
+   "read": "mod",
+   "action": {
+    "post": "/api/discord",
+    "body": {
+     "mod": {}
+    }
+   },
+   "note": "The details editor: POST /api/discord { mod: { floodCount, dupeCount, mentionCount, warnTimeout, timeoutMinutes, kickAt, banAt, forgetDays, raidJoins, raidSlow, raidMinutes, channels, modRoles, selfRoles, logChannel, welcomeChannel, verifyRole, words, links, welcomeText, rules, prefix } } (src/discord-mod.js cleanModPatch). Answers: { modAnswer: { id, ok } }, { modFlag: { id, remove } }."
+  },
+  "DISCORD_TOKEN": {
+   "get": "/api/discord",
+   "post": "/api/discord",
+   "write": {
+    "token": "$v"
+   },
+   "writeOnly": {
+    "get": "/api/discord",
+    "saved": "tokenFound"
+   },
+   "skip": "the brain checks the Discord token format (TOKEN_RX) and rejects the checker's test value with 400; a real token would start the bot (network service)",
+   "note": "Saved into locked secrets as BOB_DISCORD_TOKEN (bridge.store). Never sent back; tokenFound says one is there.",
+   "read": "tokenFound"
+  },
+  "telegram.ownerUser": {
+   "get": "/api/telegram",
+   "read": "ownerUser",
+   "post": "/api/telegram",
+   "write": {
+    "owner": "$v"
+   },
+   "note": "POST { owner } takes a user ID (5-15 digits, sets ownerId, ownerUser stays empty) or an @username (5-32 letters, digits, _; stored lower case without @). Anything else is 400. To clear it: POST { forget: true }.",
+   "skip": "the brain takes only a Telegram user ID (5-15 digits) or an @username (letters, digits, _), so the checker's 'lightsmith-check' gets 400; checked by hand: '@Lightsmith_check' saves and reads back 'lightsmith_check', { forget: true } clears it"
+  },
+  "TELEGRAM_TOKEN": {
+   "get": "/api/telegram",
+   "post": "/api/secrets",
+   "write": {
+    "addKey": {
+     "name": "BOB_TELEGRAM_TOKEN",
+     "value": "$v"
+    }
+   },
+   "writeOnly": {
+    "get": "/api/telegram",
+    "saved": "tokenFound"
+   },
+   "skip": "the Telegram bridge only counts a token of Telegram's format (TOKEN_RX), so the checker's test value never shows as found; a real token would connect to Telegram (network service)",
+   "note": "Bob's Telegram page has no token box: it reads BOB_TELEGRAM_TOKEN from the environment or locked secrets (Settings, Locked secrets: POST /api/secrets { addKey: { name, value } }, remove with { removeKey: name }). Never sent back; tokenFound says one is there.",
+   "read": "tokenFound"
+  },
+  "email.password": {
+   "get": "/api/email-account",
+   "post": "/api/email-account",
+   "write": {
+    "password": "$v"
+   },
+   "writeOnly": {
+    "get": "/api/email-account",
+    "saved": "passwordSaved"
+   },
+   "note": "Saved locked (EMAIL_KEY). Remove with POST { forgetPassword: true }.",
+   "read": "passwordSaved"
+  },
+  "remote.enabled": {
+   "get": "/api/phone-access",
+   "read": "enabled",
+   "post": "/api/phone-access",
+   "write": {
+    "enabled": "$v"
+   },
+   "skip": "opening the device door needs a Tailscale or home-network address and a passcode; this container has neither (400 'No Tailscale address and no home network found')",
+   "note": "GET /api/phone-access enabled; POST { enabled }. Turning on with no hosts fills hosts from found Tailscale addresses."
+  },
+  "remote.passcode": {
+   "get": "/api/phone-access",
+   "read": "passcodeSet",
+   "post": "/api/phone-access",
+   "write": {
+    "passcode": "$v"
+   },
+   "writeOnly": {
+    "get": "/api/phone-access",
+    "saved": "passcodeSet"
+   },
+   "note": "POST /api/phone-access { passcode } (6-64 characters), or { newPasscode: true } to have the brain make one (answered once as passcode)."
+  },
+  "remote.hosts": {
+   "get": "/api/phone-access",
+   "read": "hosts",
+   "post": "/api/phone-access",
+   "write": {
+    "hosts": "$v"
+   },
+   "skip": "list of Tailscale addresses (100.x.y.z or *.ts.net, on this brain's port): the checker's text value is dropped by cleanHost (fix recorded)",
+   "note": "GET /api/phone-access hosts (array 'host:port'); POST { hosts: [..] } keeps at most 8 valid ones. GET found lists this computer's own Tailscale addresses."
+  },
+  "remote.bindAddress": {
+   "skip": "no route: remote.bindAddress is read from config.json only",
+   "note": "Only an explicit remote.bindAddress in config.json binds wide, at start (server.js startedWide). cleanPhonePatch carries it along but no route reads or sets it; GET /api/phone-access does not send it."
+  },
+  "share.borrow.on": {
+   "get": "/api/share-brains",
+   "post": "/api/share-brains",
+   "read": "borrow.on",
+   "write": {
+    "borrow": "$v"
+   },
+   "note": "Needs at least one other Bob on the list (400 'Add one of your other Bobs first')."
+  },
+  "share.borrow.when": {
+   "get": "/api/share-brains",
+   "post": "/api/share-brains",
+   "read": "borrow.when",
+   "write": {
+    "when": "$v"
+   }
+  },
+  "share.borrow.jobs": {
+   "get": "/api/share-brains",
+   "post": "/api/share-brains",
+   "read": "borrow.jobs",
+   "write": {
+    "sendJobs": "$v"
+   },
+   "note": "Needs at least one other Bob on the list."
+  },
+  "share.borrow.checks": {
+   "get": "/api/share-brains",
+   "post": "/api/share-brains",
+   "read": "borrow.checks",
+   "write": {
+    "askChecks": "$v"
+   },
+   "note": "Needs at least one other Bob on the list."
+  },
+  "share.mode": {
+   "get": "/api/share-brains",
+   "post": "/api/share-brains",
+   "note": "bigger turns lendCard on and spread to toobig if off, and needs another Bob on the list; more turns lendCard off and spread off.",
+   "read": "mode",
+   "write": {
+    "mode": "$v"
+   }
+  },
+  "share.spread": {
+   "get": "/api/share-brains",
+   "post": "/api/share-brains",
+   "note": "Anything but off needs another Bob on the list.",
+   "read": "spread",
+   "write": {
+    "spread": "$v"
+   }
+  },
+  "share.scutMbps": {
+   "get": "/api/share-brains",
+   "post": "/api/share-brains",
+   "note": "GET answers 'auto' or the chosen number; POST takes 'auto' or one of 50, 100, 300, 400, 1000 (src/share-card.js SCUT_MBPS), else 400. No route lists the choices (fix recorded).",
+   "read": "scutMbps",
+   "write": {
+    "scutMbps": "$v"
+   }
+  },
+  "share.borrow.bobs": {
+   "get": "/api/share-brains",
+   "read": "borrow.bobs",
+   "action": {
+    "post": "/api/share-brains",
+    "body": {
+     "addBob": {
+      "name": "",
+      "address": "",
+      "passcode": ""
+     }
+    }
+   },
+   "note": "Add: { addBob: { name, address, passcode (6-64) } }; remove: { removeBob: address }; reorder: { order: [addresses] }. Pairing instead: GET /api/bob-net/find, POST /api/bob-net/pair { address }."
+  },
+  "share.borrow.pick": {
+   "get": "/api/share-brains",
+   "read": "borrow.pick",
+   "action": {
+    "post": "/api/share-brains",
+    "body": {
+     "jobPick": {}
+    }
+   },
+   "note": "POST { jobPick: { rules: [...], homeOnly, computersOnly, maxQueue, first: {...} } } merged and cleaned (src/job-pick.js cleanJobPick); the default removes it."
+  },
+  "action.pairPhone": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Bob has no separate pairing code for the phone: Bob for Android logs in with the Bob-Net access address and passcode (public/phone-access.js). Lightsmith's Devices section shows remote.* (GET /api/phone-access found/home for the address); POST /api/phone-access { newPasscode: true } makes a passcode and answers it once, but it replaces the current one."
+  },
+  "hands.files.on": {
+   "get": "/api/settings",
+   "read": "hands.files.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "files": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.sort.on": {
+   "get": "/api/settings",
+   "read": "hands.sort.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "sort": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.run.on": {
+   "get": "/api/settings",
+   "read": "hands.run.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "run": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.schedules.on": {
+   "get": "/api/settings",
+   "read": "hands.schedules.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "schedules": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.apps.on": {
+   "get": "/api/settings",
+   "read": "hands.apps.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "apps": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.office.on": {
+   "get": "/api/settings",
+   "read": "hands.office.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "office": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.security.on": {
+   "get": "/api/settings",
+   "read": "hands.security.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "security": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.maker.on": {
+   "get": "/api/settings",
+   "read": "hands.maker.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "maker": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.browser.on": {
+   "get": "/api/settings",
+   "read": "hands.browser.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "browser": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.mcp.on": {
+   "get": "/api/settings",
+   "read": "hands.mcp.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "mcp": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.routines.on": {
+   "get": "/api/settings",
+   "read": "hands.routines.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "routines": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.packs.on": {
+   "get": "/api/settings",
+   "read": "hands.packs.on",
+   "post": "/api/hands/settings",
+   "write": {
+    "packs": {
+     "on": "$v"
+    }
+   }
+  },
+  "hands.folders": {
+   "get": "/api/settings",
+   "read": "hands.folders",
+   "post": "/api/hands/settings",
+   "write": {
+    "folders": "$v"
+   },
+   "skip": "list value: the brain stores an array of folders (only existing ones are kept), roundtrip.py writes a single string; checked by hand with curl",
+   "note": "Whole list each time. Folders that don't exist come back in the answer's 'refused'. Also in GET /api/hands at settings.folders."
+  },
+  "scheduleTask": {
+   "get": "/api/hands/schedules",
+   "read": "windowsTask",
+   "post": "/api/hands/schedules",
+   "write": {
+    "windowsTask": "$v"
+   },
+   "skip": "adds or removes a Windows Task Scheduler entry; off Windows the brain answers 409 'The Windows task works on Windows.'",
+   "note": "public/hands.js data-hschedtask calls this. Saved as config scheduleTask only after the task was set."
+  },
+  "readRoots": {
+   "skip": "no route: config.json readRoots only (src/config.js fills it from Documents/Desktop/Downloads when empty)",
+   "note": "No GET or POST exposes it. Notes folders (POST /api/settings notesFolders) add to it at run time; Hands folders are hands.folders."
+  },
+  "readOnlyRoots": {
+   "get": "/api/hands",
+   "read": "readOnly",
+   "skip": "no route: config.json readOnlyRoots only; nothing writes it (GET /api/hands readOnly shows it)",
+   "note": "GET /api/hands 'readOnly' lists them (without Bob's own). The Settings UI adds read-only folders as hands.readOnlyFolders via POST /api/hands/settings {readOnlyFolders:[...]} (public/hands.js), which the brain merges into readOnlyRoots()."
+  },
+  "quarantine.on": {
+   "get": "/api/quarantine",
+   "read": "on",
+   "post": "/api/quarantine/settings",
+   "write": {
+    "on": "$v"
+   }
+  },
+  "searchBackup.use.marginalia": {
+   "get": "/api/search-backup",
+   "read": "services.0.on",
+   "post": "/api/search-backup",
+   "write": {
+    "use": {
+     "id": "marginalia",
+     "on": "$v"
+    }
+   },
+   "note": "services[] is in src/web-search.js ORDER order; match by id. Turning one on goes through the 428 privacy card."
+  },
+  "searchBackup.use.brave": {
+   "get": "/api/search-backup",
+   "read": "services.1.on",
+   "post": "/api/search-backup",
+   "write": {
+    "use": {
+     "id": "brave",
+     "on": "$v"
+    }
+   },
+   "note": "services[] is in src/web-search.js ORDER order; match by id. Turning one on goes through the 428 privacy card."
+  },
+  "searchBackup.use.mojeek": {
+   "get": "/api/search-backup",
+   "read": "services.2.on",
+   "post": "/api/search-backup",
+   "write": {
+    "use": {
+     "id": "mojeek",
+     "on": "$v"
+    }
+   },
+   "note": "services[] is in src/web-search.js ORDER order; match by id. Turning one on goes through the 428 privacy card."
+  },
+  "searchBackup.use.tavily": {
+   "get": "/api/search-backup",
+   "read": "services.3.on",
+   "post": "/api/search-backup",
+   "write": {
+    "use": {
+     "id": "tavily",
+     "on": "$v"
+    }
+   },
+   "note": "services[] is in src/web-search.js ORDER order; match by id. Turning one on goes through the 428 privacy card."
+  },
+  "searchBackup.use.firecrawl": {
+   "get": "/api/search-backup",
+   "read": "services.4.on",
+   "post": "/api/search-backup",
+   "write": {
+    "use": {
+     "id": "firecrawl",
+     "on": "$v"
+    }
+   },
+   "note": "services[] is in src/web-search.js ORDER order; match by id. Turning one on goes through the 428 privacy card."
+  },
+  "searchBackup.order": {
+   "get": "/api/search-backup",
+   "read": "order",
+   "post": "/api/search-backup",
+   "write": {
+    "order": "$v"
+   },
+   "options": {
+    "get": "/api/search-backup",
+    "path": "services",
+    "value": "id",
+    "label": "name"
+   },
+   "skip": "list value: the brain stores the whole order as an array of service ids, roundtrip.py writes one string; checked by hand with curl",
+   "note": "Send the whole order; ids left out are appended in default order (cleanSearchBackup)."
+  },
+  "privateWeb.route": {
+   "get": "/api/private-web",
+   "read": "route",
+   "post": "/api/private-web",
+   "write": {
+    "route": "$v"
+   },
+   "skip": "the brain only accepts a proxy address (socks5://, http://...) or ''; roundtrip.py's test text is refused with 400; checked by hand with curl",
+   "note": "'' clears it. Bad address: 400 with an error."
+  },
+  "noInternet.allow": {
+   "get": "/api/no-internet",
+   "read": "allow",
+   "post": "/api/no-internet",
+   "write": {
+    "allow": "$v"
+   },
+   "skip": "list value: the brain stores an array of site names, roundtrip.py writes one string; checked by hand with curl",
+   "note": "Whole list with {allow:[...]}, or one at a time with {add:'site'} / {remove:'site'}."
+  },
+  "moreTools.pictureText": {
+   "get": "/api/more-tools",
+   "read": "switches.15.on",
+   "post": "/api/more-tools",
+   "write": {
+    "set": {
+     "pictureText": "$v"
+    }
+   },
+   "note": "Top-level pictureText is null when unset (on by default for some brains); switches[] (SWITCHES order, match by key) has the effective on."
+  },
+  "docMeaning": {
+   "map": [
+    [
+     "keyword",
+     false
+    ],
+    [
+     "semantic",
+     true
+    ]
+   ]
+  },
+  "moreTools.python": {
+   "get": "/api/more-tools",
+   "read": "python",
+   "post": "/api/more-tools",
+   "write": {
+    "set": {
+     "python": "$v"
+    }
+   },
+   "skip": "needs Pyodide downloaded (POST /api/more-tools {getPython:true}, a network download) and a working sandbox; until then the brain keeps it off and answers 200 with 'why'",
+   "note": "When it stays off, the answer's 'why' says so; show it."
+  },
+  "autostart": {
+   "skip": "changes this computer's login items (setAutostart)",
+   "note": "GET /api/settings autostart; POST /api/settings {autostart}"
+  },
+  "globalAsk.on": {
+   "get": "/api/harness",
+   "read": "globalAsk.on",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "globalAsk": {
+      "on": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does.",
+   "whole": {
+    "from": "globalAsk",
+    "at": "patch.globalAsk"
+   }
+  },
+  "globalAsk.key": {
+   "get": "/api/harness",
+   "read": "globalAsk.key",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "globalAsk": {
+      "key": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does. Keys listed at GET /api/harness askKeys.",
+   "options": {
+    "get": "/api/harness",
+    "path": "askKeys",
+    "value": "key",
+    "label": "label"
+   },
+   "whole": {
+    "from": "globalAsk",
+    "at": "patch.globalAsk"
+   }
+  },
+  "quietHours.on": {
+   "get": "/api/harness",
+   "read": "quietHours.on",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "quietHours": {
+      "on": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does.",
+   "whole": {
+    "from": "quietHours",
+    "at": "patch.quietHours"
+   }
+  },
+  "quietHours.from": {
+   "get": "/api/harness",
+   "read": "quietHours.from",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "quietHours": {
+      "from": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does. HH:MM only. Anything not HH:MM is replaced by the default.",
+   "whole": {
+    "from": "quietHours",
+    "at": "patch.quietHours"
+   }
+  },
+  "quietHours.to": {
+   "get": "/api/harness",
+   "read": "quietHours.to",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "quietHours": {
+      "to": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does. HH:MM only. Anything not HH:MM is replaced by the default.",
+   "whole": {
+    "from": "quietHours",
+    "at": "patch.quietHours"
+   }
+  },
+  "bob-alerts": {
+   "local": true
+  },
+  "bob-effort": {
+   "local": true
+  },
+  "bob-wake": {
+   "local": true
+  },
+  "bob-speak": {
+   "local": true
+  },
+  "style.motion": {
+   "note": "GET /api/settings style.motion is absent until first saved (treat absent as 'on'); the check ran after one save of 'on'. POST {style:{motion}} is merged into style.",
+   "absent": "on"
+  },
+  "style.theme": {
+   "note": "POST /api/settings {style:{theme}} is merged. Theme ids are PRESETS in public/themes.js plus style.custom ids (my-*)."
+  },
+  "style.look": {},
+  "style.avatar": {},
+  "look": {
+   "note": "Ids: Bob's own looks (public/bob-sprite.js LOOKS), avatar ids like robot-3 (public/avatars.js), or c:<parts> from the character screen. No route lists them."
+  },
+  "chatPresets": {
+   "get": "/api/presets",
+   "read": "on",
+   "post": "/api/presets",
+   "write": {
+    "on": "$v"
+   }
+  },
+  "amnesiaMade": {
+   "get": "/api/harness",
+   "read": "amnesiaMade",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "amnesiaMade": "$v"
+    }
+   }
+  },
+  "amnesiaAutoOff": {
+   "get": "/api/harness",
+   "read": "amnesiaAutoOff",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "amnesiaAutoOff": "$v"
+    }
+   },
+   "options": {
+    "get": "/api/harness",
+    "path": "amnesiaAuto",
+    "value": "minutes",
+    "label": "label"
+   },
+   "note": "One of 0, 60, 240, 1440 minutes (GET /api/harness amnesiaAuto); anything else is saved as 0."
+  },
+  "fadeChat.on": {
+   "get": "/api/harness",
+   "read": "fadeChat.on",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "fadeChat": {
+      "on": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does.",
+   "whole": {
+    "from": "fadeChat",
+    "at": "patch.fadeChat"
+   }
+  },
+  "fadeChat.minutes": {
+   "get": "/api/harness",
+   "read": "fadeChat.minutes",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "fadeChat": {
+      "minutes": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does. 1 to 525600; quick picks at GET /api/harness fadePicks.",
+   "whole": {
+    "from": "fadeChat",
+    "at": "patch.fadeChat"
+   }
+  },
+  "fadeChat.mode": {
+   "get": "/api/harness",
+   "read": "fadeChat.mode",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "fadeChat": {
+      "mode": "$v"
+     }
+    }
+   },
+   "note": "POST /api/harness cleans the whole object, so fields left out go back to their defaults: send the whole object (read it from GET /api/harness first), as Bob's page does.",
+   "whole": {
+    "from": "fadeChat",
+    "at": "patch.fadeChat"
+   }
+  },
+  "session": {
+   "read": "session.id",
+   "note": "GET /api/settings session is the whole session card; sessions lists them."
+  },
+  "HF_TOKEN": {
+   "get": "/api/secrets",
+   "post": "/api/secrets",
+   "write": {
+    "addKey": {
+     "name": "HF_TOKEN",
+     "value": "$v"
+    }
+   },
+   "writeOnly": {
+    "get": "/api/settings",
+    "saved": "hfKeySaved"
+   },
+   "note": "Forget it with POST /api/secrets {removeKey:'HF_TOKEN'}.",
+   "read": "keys"
+  },
+  "cloudHelpers": {
+   "get": "/api/cloud",
+   "read": "",
+   "post": "/api/settings",
+   "write": {
+    "cloudHelpers": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Not one secret: an object {serviceId:{enabled, model}} (GET /api/cloud lists services with enabled, model, models, keyFound, apiKeyEnv). Keys themselves go in Locked secrets: POST /api/secrets {addKey:{name: apiKeyEnv, value}}. Turning one on is privacy-gated (428)."
+  },
+  "painter": {
+   "get": "/api/roles",
+   "read": "current.image",
+   "post": "/api/models/role",
+   "write": {
+    "job": "image",
+    "value": "$v"
+   },
+   "options": {
+    "get": "/api/roles",
+    "path": "options.images",
+    "value": "value",
+    "label": "label"
+   },
+   "skip": "no picture engines or models on this machine, so /api/roles options.images is empty",
+   "note": "The brain picks a picture model (or 'comfy', or maestro:<type>), not an engine name; GET /api/settings painter only reports cfg.painter.engine."
+  },
+  "labConsole": {
+   "get": "/api/lab/console",
+   "read": "allowed",
+   "post": "/api/lab/console/allow",
+   "write": {
+    "on": "$v"
+   }
+  },
+  "labForgeStart": {
+   "get": "/api/lab/forge",
+   "read": "allowed",
+   "post": "/api/lab/forge/allow",
+   "write": {
+    "on": "$v"
+   }
+  },
+  "labRecheck": {
+   "get": "/api/lab",
+   "read": "recheck.on",
+   "post": "/api/lab/recheck",
+   "write": {
+    "on": "$v"
+   }
+  },
+  "labExtras": {
+   "get": "/api/lab/plus",
+   "read": "extras",
+   "post": "/api/lab/plus/switch",
+   "write": {
+    "key": "<hoverWords|tellPhone|saveQuestions>",
+    "on": "$v"
+   },
+   "action": {
+    "goTo": "lab"
+   },
+   "note": "Not one switch: a heading over three Lab switches (extras.hoverWords, extras.tellPhone, extras.saveQuestions), each saved with POST /api/lab/plus/switch {key, on}. Bob showed them on the Lab's My Lab tab."
+  },
+  "labEngine": {
+   "get": "/api/models",
+   "read": "engineChoices.lab",
+   "post": "/api/settings",
+   "write": {
+    "labEngine": "$v"
+   }
+  },
+  "llamacpp.ctx": {
+   "read": "speed.ctx",
+   "write": {
+    "speed": {
+     "ctx": "$v"
+    }
+   }
+  },
+  "llamacpp.args": {
+   "read": "speed.args",
+   "write": {
+    "speed": {
+     "args": "$v"
+    }
+   },
+   "skip": "a list of flags (array), and the checker only writes one string",
+   "note": "GET /api/settings speed.args is an array of strings; POST /api/settings {speed:{args:[...]}}. Lightsmith should split/join on spaces."
+  },
+  "brainMemType": {
+   "write": {
+    "brainMemType": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "A map {modelId: memory type} for each brain, saved whole with POST /api/settings {brainMemType:{...}}; needs a brain to pick for, none here. Each brain's current type also shows at GET /api/brain-place brains.<model>.memType."
+  },
+  "gpuVramGB": {
+   "skip": "no route: config.json only (read at start; no GET shows it, no POST saves it)",
+   "note": "Bob reads cfg.gpuVramGB in apu-fit.js, engine-extras.js, hot-experts.js, lab-*. GET /api/hardware shows the detected card instead."
+  },
+  "engine": {
+   "skip": "the brain accepts only 'llamacpp' (POST /api/settings {engine:'llamacpp'} sets restart:true), so there's no other value to try",
+   "note": "GET /api/settings engine"
+  },
+  "stt.provider": {
+   "get": "/api/roles",
+   "read": "current.voice",
+   "post": "/api/models/role",
+   "write": {
+    "job": "voice",
+    "value": "$v"
+   },
+   "options": {
+    "get": "/api/roles",
+    "path": "options.voice",
+    "value": "value",
+    "label": "label"
+   },
+   "skip": "no hearing models on this machine, so /api/roles options.voice is empty",
+   "note": "Saved by picking the 'voice' slot: a catalogue model id (whispercpp), ollama:<name> (needs Ollama on) or be:<id> (Bob's own engine). No route takes stt.provider itself, and GET /api/settings doesn't show it."
+  },
+  "tts.provider": {
+   "get": "/api/roles",
+   "read": "current.speech",
+   "post": "/api/models/role",
+   "write": {
+    "job": "speech",
+    "value": "$v"
+   },
+   "options": {
+    "get": "/api/roles",
+    "path": "options.speech",
+    "value": "value",
+    "label": "label"
+   },
+   "skip": "only 'windows' is offered here (no Kokoro, Piper or Chatterbox installed), so there's no other value to try",
+   "note": "Saved by picking the 'speech' slot: 'windows' (stores provider ''), 'chatterbox', or a voice model id (kokoro-v1, piper models). GET /api/settings tts.provider shows the stored provider ('' for Windows)."
+  },
+  "tts.voice": {
+   "options": {
+    "get": "/api/voice/samples",
+    "path": "voices",
+    "value": "voice",
+    "label": "label"
+   },
+   "note": "Kokoro voice ids (entries with engine 'kokoro'; GET /api/settings kokoroVoices has the same as [id, label] pairs). POST /api/settings {tts:{voice}}."
+  },
+  "tts.windowsVoice": {
+   "skip": "the choices are the computer's own voices (the browser's speechSynthesis list on Windows); none here and no brain route lists them",
+   "note": "GET /api/settings tts.windowsVoice; POST /api/settings {tts:{windowsVoice}} (letters, digits, spaces and .,()'- only)."
+  },
+  "talkWithBob": {
+   "get": "/api/talk",
+   "post": "/api/talk"
+  },
+  "talkCloud": {
+   "get": "/api/talk",
+   "post": "/api/talk",
+   "note": "'xai' is privacy-gated (428 until confirmed)."
+  },
+  "talkCloudVoice": {
+   "get": "/api/talk",
+   "post": "/api/talk"
+  },
+  "agentDir": {
+   "get": "/api/home",
+   "read": "folder",
+   "post": "/api/home",
+   "write": {
+    "folder": "$v",
+    "confirm": true
+   },
+   "skip": "moves Bob's whole home folder and only works from Bob's own desktop window (globalThis.bobHome.move)",
+   "note": "Without confirm, POST /api/home {folder} only checks it and returns the confirm card's details."
+  },
+  "saveDir": {
+   "read": "saveDir.picked",
+   "note": "'' means Bob's own folder; saveDir.folder is the one in use."
+  },
+  "projectList": {
+   "skip": "a list of {name, path} objects, and the checker only writes one path",
+   "note": "GET /api/settings projectList [{name, path, missing}]; POST /api/settings {projectList:[{name, path}], defaultProject} replaces the whole list (every folder must exist)."
+  },
+  "defaultProject": {
+   "write": {
+    "projectList": "<the current projectList>",
+    "defaultProject": "$v"
+   },
+   "options": {
+    "get": "/api/settings",
+    "path": "projectList",
+    "value": "name",
+    "label": "name"
+   },
+   "skip": "saved only together with projectList, and there are no projects here to pick",
+   "note": "POST /api/settings {defaultProject} alone is ignored: it must come with the whole projectList."
+  },
+  "projects": {
+   "skip": "no route: config.json's projects map; once projectList is saved in Settings it replaces it",
+   "note": "Read and saved through projectList (GET/POST /api/settings)."
+  },
+  "notesFolders": {
+   "skip": "a list of {path, kind} objects, and the checker only writes one path",
+   "note": "GET /api/settings notesFolders [{path, kind, missing, vault}]; POST /api/settings {notesFolders:[{path, kind}]} replaces the whole list."
+  },
+  "ownModels": {
+   "get": "/api/settings",
+   "read": "ownKit",
+   "skip": "a list of .gguf files added one at a time (POST /api/own-models {gguf, mmproj, name} after inspecting; POST /api/own-models/remove {id}); needs a real .gguf file",
+   "note": "No GET lists cfg.ownModels directly; they show in GET /api/roles options.llm and GET /api/models."
+  },
+  "lockSecrets": {
+   "get": "/api/secrets",
+   "read": "on",
+   "post": "/api/secrets",
+   "write": {
+    "on": "$v"
+   },
+   "note": "Also shown as GET /api/settings lockSecrets."
+  },
+  "lock.enabled": {
+   "get": "/api/lock",
+   "read": "enabled",
+   "post": "/api/lock",
+   "write": {
+    "enabled": "$v"
+   },
+   "skip": "needs a passcode: on needs one made first ({enabled:true, newPasscode}); off needs it typed ({enabled:false, passcode}); and on locks the API behind a cookie",
+   "note": "POST /api/lock {enabled, newPasscode, current, passcode}."
+  },
+  "lock.encrypt": {
+   "get": "/api/lock",
+   "read": "encrypt",
+   "post": "/api/lock",
+   "write": {
+    "encrypt": "$v"
+   },
+   "skip": "needs the passcode lock on first (and its passcode), which this check can't do",
+   "note": "Turning it on or off rewrites every chat and memory file."
+  },
+  "lock.idleMinutes": {
+   "get": "/api/lock",
+   "read": "idleMinutes",
+   "post": "/api/lock",
+   "write": {
+    "idleMinutes": "$v"
+   }
+  },
+  "lock.reset.email": {
+   "get": "/api/lock/reset",
+   "read": "email",
+   "post": "/api/lock/reset",
+   "write": {
+    "email": "$v"
+   },
+   "skip": "turning it on needs an email account set up (a network service)",
+   "note": "emailReady in the same GET says whether it can be turned on."
+  },
+  "lock.reset.discord": {
+   "get": "/api/lock/reset",
+   "read": "discord",
+   "post": "/api/lock/reset",
+   "write": {
+    "discord": "$v"
+   },
+   "skip": "turning it on needs Bob on Discord with DMs (a network service)",
+   "note": "discordReady in the same GET says whether it can be turned on."
+  },
+  "traceLog.maxMB": {
+   "get": "/api/trace-log",
+   "read": "maxMB",
+   "post": "/api/trace-log",
+   "write": {
+    "maxMB": "$v"
+   },
+   "options": {
+    "get": "/api/trace-log",
+    "path": "sizes",
+    "value": "mb",
+    "label": "label"
+   },
+   "note": "One of the sizes at GET /api/trace-log sizes (MB); anything else is refused (400)."
+  },
+  "host": {
+   "skip": "no route: config.json only, read at start",
+   "note": "The address Bob listens on."
+  },
+  "port": {
+   "skip": "no route: config.json only, read at start",
+   "note": "BOB_PORT overrides it."
+  },
+  "llamacpp.port": {
+   "skip": "no route: config.json only (POST /api/settings speed takes no port)",
+   "note": "The engine's own port."
+  },
+  "checkins.checks": {
+   "get": "/api/checkins",
+   "read": "checks",
+   "post": "/api/checkins",
+   "write": {
+    "checks": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Four switches {downloads, tasks, schedules, disk}, merged on save (labels at checkLabels)."
+  },
+  "style.custom": {
+   "read": "style.custom",
+   "write": {
+    "style": {
+     "custom": "$v"
+    }
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Your own themes [{id:'my-...', name, colors, font, radius}], saved whole inside style (absent until one is made)."
+  },
+  "personality": {
+   "write": {
+    "personality": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Sliders 0-4 (wit, puns, ...), merged on save."
+  },
+  "houseStyle": {
+   "write": {
+    "houseStyle": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Saved whole, so an emptied box clears."
+  },
+  "presetList": {
+   "get": "/api/presets",
+   "read": "list",
+   "post": "/api/presets",
+   "write": {
+    "list": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   }
+  },
+  "sessionBrains": {
+   "write": {
+    "sessionBrains": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   }
+  },
+  "activeModels": {
+   "write": {
+    "activeModels": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   }
+  },
+  "rentals": {
+   "get": "/api/rent",
+   "read": "",
+   "post": "/api/rent/settings",
+   "write": {
+    "enabled": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "POST /api/rent/settings {enabled:{service:bool}, warned, caps, current}; add with /api/rent/add. Turning a service on is privacy-gated (428). Never returns keys."
+  },
+  "sessionCtx": {
+   "write": {
+    "sessionCtx": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   }
+  },
+  "brainCtx": {
+   "write": {
+    "brainCtx": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Used only with brainCtxOn (GET/POST /api/settings)."
+  },
+  "engineTuning": {
+   "write": {
+    "engineTuning": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Merged on save; fields listed at GET /api/settings tuningFields."
+  },
+  "brainPlace": {
+   "get": "/api/brain-place",
+   "read": "brains",
+   "write": {
+    "brainPlace": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "GET /api/brain-place brains.<model>.set is each brain's place ({mode:'auto'} by default). Save one brain at a time: POST /api/settings {brainPlace:{<model>:{...set, ...change}}} (merged). Bob edited it on a brain's Set up page in Settings; the Lab's calibrate sets it too."
+  },
+  "llamacpp": {
+   "read": "speed",
+   "write": {
+    "speed": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Only threads, batch, ubatch, ctx, draft, modelArgs, args, fit, turbo, brainEngine, expertsPerWord are taken."
+  },
+  "selfWork": {
+   "write": {
+    "selfWork": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Merged on save; the code copy is made with POST /api/self-work/copy {repo}."
+  },
+  "netVoiceMap": {
+   "write": {
+    "netVoiceMap": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "{BobName: voice}; Bob names at GET /api/settings netBobs."
+  },
+  "housekeeping": {
+   "write": {
+    "housekeeping": "$v"
+   },
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Partial updates: {enabled, wakeBrain, embedModel, addFolder, removeFolder, <kind>:{n, unit, mode}}."
+  },
+  "action.backup": {
+   "action": {
+    "post": "/api/backup/save",
+    "body": {
+     "keys": false
+    }
+   },
+   "note": "Opens the computer's folder picker; parts defaults to all (list at GET /api/backup parts). Restore is /api/backup/pick then /api/backup/restore."
+  },
+  "action.helpBundle": {
+   "action": {
+    "post": "/api/help-bundle",
+    "body": {}
+   },
+   "note": "Opens a folder picker, then shows the zip."
+  },
+  "action.healthPage": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Bob opened a Health dialog filled from GET /api/health; each fix is POST /api/health {fix}."
+  },
+  "action.setup": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Bob's button switched the Settings window to its first-time setup pages (client side; GET /api/harness for the Privacy step). No brain call."
+  },
+  "action.restoreSwitches": {
+   "action": {
+    "post": "/api/crash",
+    "body": {
+     "safeStart": "back"
+    }
+   }
+  },
+  "action.uninstall": {
+   "action": {
+    "post": "/api/uninstall",
+    "body": {
+     "confirm": "remove",
+     "notes": false,
+     "models": false
+    }
+   },
+   "note": "Bob first shows GET /api/uninstall (what goes, canRun) and asks; notes/models are the two tick boxes."
+  },
+  "tryFromHere": {
+   "get": "/api/harness",
+   "read": "tryFromHere",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "tryFromHere": "$v"
+    }
+   }
+  },
+  "pinMessages": {
+   "get": "/api/harness",
+   "read": "pinMessages",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "pinMessages": "$v"
+    }
+   }
+  },
+  "guestChat": {
+   "get": "/api/harness",
+   "read": "guestChat",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "guestChat": "$v"
+    }
+   }
+  },
+  "amnesiaOffer": {
+   "get": "/api/harness",
+   "read": "amnesiaOffer",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "amnesiaOffer": "$v"
+    }
+   }
+  },
+  "chatPlaces": {
+   "get": "/api/harness",
+   "read": "chatPlaces",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "chatPlaces": "$v"
+    }
+   }
+  },
+  "quickFollowUps": {
+   "get": "/api/harness",
+   "read": "quickFollowUps",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "quickFollowUps": "$v"
+    }
+   }
+  },
+  "crashCatcher": {
+   "get": "/api/harness",
+   "read": "crashCatcher",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "crashCatcher": "$v"
+    }
+   }
+  },
+  "safeStart": {
+   "get": "/api/harness",
+   "read": "safeStart",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "safeStart": "$v"
+    }
+   }
+  },
+  "settingsUndo": {
+   "get": "/api/harness",
+   "read": "settingsUndo",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "settingsUndo": "$v"
+    }
+   }
+  },
+  "weeklyReport": {
+   "get": "/api/harness",
+   "read": "weeklyReport",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "weeklyReport": "$v"
+    }
+   }
+  },
+  "contextNoReload": {
+   "get": "/api/harness",
+   "read": "contextNoReload",
+   "post": "/api/harness",
+   "write": {
+    "patch": {
+     "contextNoReload": "$v"
+    }
+   }
+  },
+  "traceLog.on": {
+   "get": "/api/trace-log",
+   "read": "on",
+   "post": "/api/trace-log",
+   "write": {
+    "on": "$v"
+   }
+  },
+  "traceLog.details": {
+   "get": "/api/trace-log",
+   "read": "details",
+   "post": "/api/trace-log",
+   "write": {
+    "details": "$v"
+   }
+  },
+  "checkins.own": {
+   "skip": "a list of lines (array), and the checker only writes one string",
+   "note": "GET /api/checkins own is an array (8 lines of 160 at most); POST /api/checkins {own:[...]}. Bob's box split the text on new lines."
+  },
+  "ollamaKeepAlive": {
+   "note": "Bob's page offered 1m, 2m, 150s, 5m, 10m, 15m, 30m, 1h; the brain keeps any <n>[smh] and turns anything else into 5m. '-1' is the old 'never' (sets brainMode always)."
+  },
+  "textSize": {
+   "note": "80 to 160 in steps of 10 (rounded on save)."
+  },
+  "checkins.at": {
+   "get": "/api/checkins",
+   "read": "at",
+   "post": "/api/checkins",
+   "write": {
+    "at": "$v"
+   },
+   "note": "HH:MM; anything else is saved as 09:00."
+  }
+ }
+}

@@ -18,6 +18,140 @@
     "advanced"
   ],
   "merges": {
+    "updates": {
+      "section": "general",
+      "after": "language",
+      "label": "Updates",
+      "description": "How the app, the Lamplight engine and the model catalog update. Installing an app update always needs your click.",
+      "options": [
+        {
+          "label": "Automatic",
+          "set": {
+            "updates.autoCheck": true,
+            "catalogUpdates": true,
+            "engineUpdates.auto": true,
+            "updateTour": true
+          }
+        },
+        {
+          "label": "Models and engine only",
+          "set": {
+            "updates.autoCheck": false,
+            "catalogUpdates": true,
+            "engineUpdates.auto": true,
+            "updateTour": false
+          }
+        },
+        {
+          "label": "Notify only",
+          "set": {
+            "updates.autoCheck": true,
+            "catalogUpdates": true,
+            "engineUpdates.auto": false,
+            "updateTour": true
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "updates.autoCheck": false,
+            "catalogUpdates": false,
+            "engineUpdates.auto": false,
+            "updateTour": false
+          }
+        }
+      ]
+    },
+    "model-routing": {
+      "section": "models",
+      "after": "models.reviewer",
+      "label": "Model routing",
+      "description": "Single model uses the default model for every task and skips model switching.",
+      "options": [
+        {
+          "label": "Single model",
+          "set": {
+            "oneBrain": true,
+            "autoSession": false
+          }
+        },
+        {
+          "label": "Automatic by task",
+          "set": {
+            "oneBrain": false,
+            "autoSession": true
+          }
+        }
+      ]
+    },
+    "memory-scope": {
+      "section": "agent",
+      "after": "smartNotes",
+      "label": "Memory scope",
+      "description": "Which memories go with each message.",
+      "options": [
+        {
+          "label": "All",
+          "set": {
+            "memoryRecall": false,
+            "memoryWhere": false
+          }
+        },
+        {
+          "label": "Relevant only",
+          "set": {
+            "memoryRecall": true,
+            "memoryWhere": false
+          }
+        },
+        {
+          "label": "Per project",
+          "set": {
+            "memoryRecall": false,
+            "memoryWhere": true
+          }
+        }
+      ]
+    },
+    "interruptions": {
+      "section": "voice",
+      "after": "talkWithBob",
+      "parent": "talkWithBob",
+      "label": "Interruptions",
+      "description": "How you can interrupt while a reply is spoken or a task runs.",
+      "options": [
+        {
+          "label": "Off",
+          "set": {
+            "talkOver": false,
+            "stopWords": false
+          }
+        },
+        {
+          "label": "Command words",
+          "set": {
+            "talkOver": false,
+            "stopWords": true
+          }
+        },
+        {
+          "label": "By voice",
+          "set": {
+            "talkOver": true,
+            "stopWords": false
+          }
+        },
+        {
+          "label": "By voice and command words",
+          "set": {
+            "talkOver": true,
+            "stopWords": true
+          }
+        }
+      ]
+    }
+  },
+  "groups": {
     "fast-mode": {
       "label": "Fast mode",
       "type": "switch"
@@ -68,7 +202,8 @@
     "everyday-tools": {
       "label": "Everyday tools",
       "type": "group"
-    }
+    },
+    "_note": "Related keys (each setting's \"merge\" field). Rows in \"merges\" set several keys at once; every key also stays editable on its own."
   },
   "settings": [
     {
@@ -144,15 +279,10 @@
     {
       "key": "updates.autoCheck",
       "section": "general",
-      "advanced": false,
-      "label": "Updates",
+      "advanced": true,
+      "label": "Check for app updates",
       "description": "Checks for new app versions at startup. Installing always needs your click.",
-      "type": "select",
-      "options": [
-        "Automatic",
-        "Notify only",
-        "Off"
-      ],
+      "type": "switch",
       "default": false,
       "merge": "updates",
       "facet": "app",
@@ -161,15 +291,10 @@
     {
       "key": "catalogUpdates",
       "section": "general",
-      "advanced": false,
-      "label": "Updates",
+      "advanced": true,
+      "label": "Update the model catalog",
       "description": "Refreshes the model list once a day. Sends nothing about you.",
-      "type": "select",
-      "options": [
-        "Automatic",
-        "Notify only",
-        "Off"
-      ],
+      "type": "switch",
       "default": true,
       "merge": "updates",
       "facet": "model-list",
@@ -178,15 +303,10 @@
     {
       "key": "engineUpdates.auto",
       "section": "general",
-      "advanced": false,
-      "label": "Updates",
+      "advanced": true,
+      "label": "Install engine updates",
       "description": "Installs tested Lamplight engine builds when they are released.",
-      "type": "select",
-      "options": [
-        "Automatic",
-        "Notify only",
-        "Off"
-      ],
+      "type": "switch",
       "default": true,
       "merge": "updates",
       "facet": "engine",
@@ -195,15 +315,10 @@
     {
       "key": "updateTour",
       "section": "general",
-      "advanced": false,
-      "label": "Updates",
+      "advanced": true,
+      "label": "Show what's new after updates",
       "description": "Shows a short summary of new features after an update.",
-      "type": "select",
-      "options": [
-        "Automatic",
-        "Notify only",
-        "Off"
-      ],
+      "type": "switch",
       "default": false,
       "merge": "updates",
       "facet": "whats-new",
@@ -244,7 +359,8 @@
         "Alt+Shift+B"
       ],
       "default": "CommandOrControl+Shift+Space",
-      "was": "The key"
+      "was": "The key",
+      "parent": "globalAsk.on"
     },
     {
       "key": "quietHours.on",
@@ -262,9 +378,60 @@
       "advanced": false,
       "label": "Quiet hours start",
       "description": "The time quiet hours begin, in 24-hour format.",
-      "type": "text",
+      "type": "select",
       "default": "22:00",
-      "was": "From"
+      "was": "From",
+      "parent": "quietHours.on",
+      "options": [
+        "00:00",
+        "00:30",
+        "01:00",
+        "01:30",
+        "02:00",
+        "02:30",
+        "03:00",
+        "03:30",
+        "04:00",
+        "04:30",
+        "05:00",
+        "05:30",
+        "06:00",
+        "06:30",
+        "07:00",
+        "07:30",
+        "08:00",
+        "08:30",
+        "09:00",
+        "09:30",
+        "10:00",
+        "10:30",
+        "11:00",
+        "11:30",
+        "12:00",
+        "12:30",
+        "13:00",
+        "13:30",
+        "14:00",
+        "14:30",
+        "15:00",
+        "15:30",
+        "16:00",
+        "16:30",
+        "17:00",
+        "17:30",
+        "18:00",
+        "18:30",
+        "19:00",
+        "19:30",
+        "20:00",
+        "20:30",
+        "21:00",
+        "21:30",
+        "22:00",
+        "22:30",
+        "23:00",
+        "23:30"
+      ]
     },
     {
       "key": "quietHours.to",
@@ -272,9 +439,60 @@
       "advanced": false,
       "label": "Quiet hours end",
       "description": "The time quiet hours end, in 24-hour format.",
-      "type": "text",
+      "type": "select",
       "default": "07:00",
-      "was": "To"
+      "was": "To",
+      "parent": "quietHours.on",
+      "options": [
+        "00:00",
+        "00:30",
+        "01:00",
+        "01:30",
+        "02:00",
+        "02:30",
+        "03:00",
+        "03:30",
+        "04:00",
+        "04:30",
+        "05:00",
+        "05:30",
+        "06:00",
+        "06:30",
+        "07:00",
+        "07:30",
+        "08:00",
+        "08:30",
+        "09:00",
+        "09:30",
+        "10:00",
+        "10:30",
+        "11:00",
+        "11:30",
+        "12:00",
+        "12:30",
+        "13:00",
+        "13:30",
+        "14:00",
+        "14:30",
+        "15:00",
+        "15:30",
+        "16:00",
+        "16:30",
+        "17:00",
+        "17:30",
+        "18:00",
+        "18:30",
+        "19:00",
+        "19:30",
+        "20:00",
+        "20:30",
+        "21:00",
+        "21:30",
+        "22:00",
+        "22:30",
+        "23:00",
+        "23:30"
+      ]
     },
     {
       "key": "bob-alerts",
@@ -323,9 +541,59 @@
       "advanced": true,
       "label": "Check-in time",
       "description": "The time of day a daily check-in runs.",
-      "type": "text",
+      "type": "select",
       "default": "09:00",
-      "was": "Check-ins: at"
+      "was": "Check-ins: at",
+      "options": [
+        "00:00",
+        "00:30",
+        "01:00",
+        "01:30",
+        "02:00",
+        "02:30",
+        "03:00",
+        "03:30",
+        "04:00",
+        "04:30",
+        "05:00",
+        "05:30",
+        "06:00",
+        "06:30",
+        "07:00",
+        "07:30",
+        "08:00",
+        "08:30",
+        "09:00",
+        "09:30",
+        "10:00",
+        "10:30",
+        "11:00",
+        "11:30",
+        "12:00",
+        "12:30",
+        "13:00",
+        "13:30",
+        "14:00",
+        "14:30",
+        "15:00",
+        "15:30",
+        "16:00",
+        "16:30",
+        "17:00",
+        "17:30",
+        "18:00",
+        "18:30",
+        "19:00",
+        "19:30",
+        "20:00",
+        "20:30",
+        "21:00",
+        "21:30",
+        "22:00",
+        "22:30",
+        "23:00",
+        "23:30"
+      ]
     },
     {
       "key": "checkins.hours",
@@ -353,7 +621,7 @@
       "advanced": true,
       "label": "Custom checks",
       "description": "Your own lines for a check-in to look at, one per line.",
-      "type": "text",
+      "type": "lines",
       "default": [],
       "was": "Check-ins: your own checks"
     },
@@ -385,7 +653,7 @@
     {
       "key": "shortcuts",
       "section": "general",
-      "advanced": false,
+      "advanced": true,
       "label": "Keyboard shortcuts",
       "description": "Enables shortcuts such as Ctrl+K for search and Esc to stop a reply.",
       "type": "switch",
@@ -401,7 +669,27 @@
       "type": "select",
       "optionsFrom": "public/themes.js",
       "default": "moondust",
-      "was": "Theme"
+      "was": "Theme",
+      "options": [
+        "inn",
+        "moondust",
+        "nightside",
+        "otterbend",
+        "rivercoil",
+        "emberfall",
+        "hullplate",
+        "homestead",
+        "sandbar",
+        "longthaw",
+        "hc-dark",
+        "hc-light",
+        "drydock",
+        "drydock-night",
+        "mercury",
+        "sodium",
+        "thallium",
+        "neon"
+      ]
     },
     {
       "key": "style.lamp",
@@ -441,9 +729,20 @@
       "advanced": false,
       "label": "Text size",
       "description": "Text size in percent, from 80 to 160.",
-      "type": "number",
+      "type": "select",
       "default": 100,
-      "was": "Text size"
+      "was": "Text size",
+      "options": [
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160
+      ]
     },
     {
       "key": "readableFont",
@@ -484,7 +783,12 @@
       "type": "select",
       "optionsFrom": "public/looks.css",
       "default": "lamplight",
-      "was": "Look (style)"
+      "was": "Look (style)",
+      "options": [
+        "classic",
+        "lamplight",
+        "terminal"
+      ]
     },
     {
       "key": "style.avatar",
@@ -495,7 +799,11 @@
       "type": "select",
       "optionsFrom": "public/avatars.js",
       "default": "cube",
-      "was": "Avatar"
+      "was": "Avatar",
+      "options": [
+        "pixel",
+        "cube"
+      ]
     },
     {
       "key": "look",
@@ -506,7 +814,142 @@
       "type": "select",
       "optionsFrom": "src/look.js",
       "default": "sysop",
-      "was": "Bob's look"
+      "was": "Bob's look",
+      "options": [
+        "sysop",
+        "bot",
+        "holo",
+        "cyber",
+        "innkeeper",
+        "m-0",
+        "m-1",
+        "m-2",
+        "m-3",
+        "m-4",
+        "m-5",
+        "m-6",
+        "m-7",
+        "m-8",
+        "m-9",
+        "m-10",
+        "m-11",
+        "m-12",
+        "m-13",
+        "m-14",
+        "m-15",
+        "m-16",
+        "m-17",
+        "m-18",
+        "m-19",
+        "m-20",
+        "m-21",
+        "m-22",
+        "m-23",
+        "m-24",
+        "m-25",
+        "m-26",
+        "m-27",
+        "m-28",
+        "m-29",
+        "m-30",
+        "m-31",
+        "f-0",
+        "f-1",
+        "f-2",
+        "f-3",
+        "f-4",
+        "f-5",
+        "f-6",
+        "f-7",
+        "f-8",
+        "f-9",
+        "f-10",
+        "f-11",
+        "f-12",
+        "f-13",
+        "f-14",
+        "f-15",
+        "f-16",
+        "f-17",
+        "f-18",
+        "f-19",
+        "f-20",
+        "f-21",
+        "f-22",
+        "f-23",
+        "f-24",
+        "f-25",
+        "f-26",
+        "f-27",
+        "f-28",
+        "f-29",
+        "f-30",
+        "f-31",
+        "alien-0",
+        "alien-1",
+        "alien-2",
+        "alien-3",
+        "alien-4",
+        "alien-5",
+        "alien-6",
+        "alien-7",
+        "alien-8",
+        "alien-9",
+        "alien-10",
+        "alien-11",
+        "alien-12",
+        "alien-13",
+        "alien-14",
+        "alien-15",
+        "robot-0",
+        "robot-1",
+        "robot-2",
+        "robot-3",
+        "robot-4",
+        "robot-5",
+        "robot-6",
+        "robot-7",
+        "robot-8",
+        "robot-9",
+        "robot-10",
+        "robot-11",
+        "robot-12",
+        "robot-13",
+        "robot-14",
+        "robot-15",
+        "pc-0",
+        "pc-1",
+        "pc-2",
+        "pc-3",
+        "pc-4",
+        "pc-5",
+        "pc-6",
+        "pc-7",
+        "pc-8",
+        "pc-9",
+        "pc-10",
+        "pc-11",
+        "pc-12",
+        "pc-13",
+        "pc-14",
+        "pc-15",
+        "odd-0",
+        "odd-1",
+        "odd-2",
+        "odd-3",
+        "odd-4",
+        "odd-5",
+        "odd-6",
+        "odd-7",
+        "odd-8",
+        "odd-9",
+        "odd-10",
+        "odd-11",
+        "odd-12",
+        "odd-13",
+        "odd-14",
+        "odd-15"
+      ]
     },
     {
       "key": "mathView",
@@ -597,7 +1040,8 @@
       "description": "Create, edit or delete your saved presets.",
       "type": "action",
       "default": [],
-      "was": "Assistant presets list"
+      "was": "Assistant presets list",
+      "parent": "chatPresets"
     },
     {
       "key": "chatRedo",
@@ -622,7 +1066,7 @@
     {
       "key": "tryFromHere",
       "section": "chat",
-      "advanced": false,
+      "advanced": true,
       "label": "Branch from message",
       "description": "Copies the chat up to a message into a new chat.",
       "type": "switch",
@@ -632,7 +1076,7 @@
     {
       "key": "pinMessages",
       "section": "chat",
-      "advanced": false,
+      "advanced": true,
       "label": "Pin messages",
       "description": "Keeps up to 12 pinned messages in context for that chat.",
       "type": "switch",
@@ -703,9 +1147,15 @@
       "advanced": true,
       "label": "Forget session timeout",
       "description": "Minutes until forget session mode turns itself off. 0 means never.",
-      "type": "number",
+      "type": "select",
       "default": 0,
-      "was": "Auto-off after"
+      "was": "Auto-off after",
+      "options": [
+        0,
+        60,
+        240,
+        1440
+      ]
     },
     {
       "key": "fadeChat.on",
@@ -815,7 +1265,7 @@
     {
       "key": "weeklyDigest",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "Sunday digest",
       "description": "Posts a weekly summary of chats and reminders every Sunday at 9 AM.",
       "type": "switch",
@@ -926,14 +1376,10 @@
     {
       "key": "oneBrain",
       "section": "models",
-      "advanced": false,
-      "label": "Model routing",
+      "advanced": true,
+      "label": "Single model",
       "description": "Single model uses the default model for every task and skips model swaps.",
-      "type": "select",
-      "options": [
-        "Single model",
-        "Automatic by task"
-      ],
+      "type": "switch",
       "default": false,
       "merge": "model-routing",
       "facet": "single",
@@ -942,14 +1388,10 @@
     {
       "key": "autoSession",
       "section": "models",
-      "advanced": false,
-      "label": "Model routing",
+      "advanced": true,
+      "label": "Automatic model routing",
       "description": "Automatic by task switches role sets to suit the task, then returns after 2 minutes.",
-      "type": "select",
-      "options": [
-        "Single model",
-        "Automatic by task"
-      ],
+      "type": "switch",
       "default": true,
       "merge": "model-routing",
       "facet": "automatic",
@@ -1062,7 +1504,8 @@
       "type": "secret",
       "default": "",
       "store": "keys.json",
-      "was": "HF_TOKEN in Locked secrets"
+      "was": "HF_TOKEN in Locked secrets",
+      "parent": "hfGated"
     },
     {
       "key": "cloudHelpers",
@@ -1070,9 +1513,10 @@
       "advanced": false,
       "label": "Cloud model API keys",
       "description": "API keys for cloud models, read from environment variables you set.",
-      "type": "secret",
+      "type": "action",
       "default": {},
-      "was": "Cloud helpers"
+      "was": "Cloud helpers",
+      "action": "Edit"
     },
     {
       "key": "rentals",
@@ -1091,10 +1535,7 @@
       "label": "Image generation engine",
       "description": "The engine used for image and video generation.",
       "type": "select",
-      "options": [
-        "sdcpp",
-        "comfy"
-      ],
+      "options": null,
       "optionLabels": [
         "Built-in (stable-diffusion.cpp)",
         "ComfyUI"
@@ -1170,9 +1611,10 @@
       "advanced": true,
       "label": "Workshop extras",
       "description": "Hover definitions, phone alerts and saved questions in the Lab.",
-      "type": "switch",
+      "type": "action",
       "default": false,
-      "was": "Lab extras"
+      "was": "Lab extras",
+      "action": "Edit"
     },
     {
       "key": "labEngine",
@@ -1266,7 +1708,7 @@
       "advanced": true,
       "label": "KV cache type",
       "description": "Engine flags, including flash attention and the KV cache quantization.",
-      "type": "text",
+      "type": "lines",
       "default": [
         "-fa",
         "on",
@@ -1283,10 +1725,11 @@
       "advanced": true,
       "label": "KV cache per model",
       "description": "The KV cache precision for each model. Standard unless changed.",
-      "type": "select",
+      "type": "action",
       "optionsFrom": "src/engine-extras.js",
       "default": {},
-      "was": "Memory type per brain"
+      "was": "Memory type per brain",
+      "action": "Edit"
     },
     {
       "key": "brainMode",
@@ -1312,9 +1755,19 @@
       "advanced": false,
       "label": "Unload after",
       "description": "Idle time before a model is unloaded, such as 5m or 1h.",
-      "type": "text",
+      "type": "select",
       "default": "5m",
-      "was": "Unload brains after"
+      "was": "Unload brains after",
+      "options": [
+        "1m",
+        "2m",
+        "150s",
+        "5m",
+        "10m",
+        "15m",
+        "30m",
+        "1h"
+      ]
     },
     {
       "key": "quickOnCpu",
@@ -1329,7 +1782,7 @@
     {
       "key": "pictureNoWait",
       "section": "performance",
-      "advanced": false,
+      "advanced": true,
       "label": "Show images immediately",
       "description": "Shows a finished image without reloading the model to comment on it.",
       "type": "switch",
@@ -1389,7 +1842,7 @@
     {
       "key": "pictureFit",
       "section": "performance",
-      "advanced": false,
+      "advanced": true,
       "label": "Fit images to VRAM",
       "description": "With 8 GB VRAM or less, images are generated at 768 px.",
       "type": "switch",
@@ -1780,7 +2233,7 @@
     {
       "key": "readFirst",
       "section": "agent",
-      "advanced": false,
+      "advanced": true,
       "label": "Read attachments first",
       "description": "Reads a named file or folder before answering about it.",
       "type": "switch",
@@ -1820,7 +2273,7 @@
     {
       "key": "chatWhileBusy",
       "section": "agent",
-      "advanced": false,
+      "advanced": true,
       "label": "Chat during background tasks",
       "description": "A small model answers chat while a long task runs.",
       "type": "switch",
@@ -1830,7 +2283,7 @@
     {
       "key": "answerMidJob",
       "section": "agent",
-      "advanced": false,
+      "advanced": true,
       "label": "Reply between steps",
       "description": "Messages sent during a task are answered between two steps.",
       "type": "switch",
@@ -1850,7 +2303,7 @@
     {
       "key": "jobHelps.steer",
       "section": "agent",
-      "advanced": false,
+      "advanced": true,
       "label": "Steer tasks",
       "description": "A message in a task chat is read before the next step.",
       "type": "switch",
@@ -1860,7 +2313,7 @@
     {
       "key": "jobHelps.softStop",
       "section": "agent",
-      "advanced": false,
+      "advanced": true,
       "label": "Stop after current step",
       "description": "Stop finishes the current step, keeps its result and reports progress.",
       "type": "switch",
@@ -1903,12 +2356,13 @@
         "60 min"
       ],
       "default": 10,
-      "was": "Time limit"
+      "was": "Time limit",
+      "parent": "jobHelps.timeLimit"
     },
     {
       "key": "jobHelps.receipt",
       "section": "agent",
-      "advanced": false,
+      "advanced": true,
       "label": "Task summary",
       "description": "Lists changed files, commands and pages, each with Open or Undo for 7 days.",
       "type": "switch",
@@ -1938,7 +2392,7 @@
     {
       "key": "jobHelps.rememberNo",
       "section": "agent",
-      "advanced": false,
+      "advanced": true,
       "label": "Remember denials",
       "description": "A denied step stays denied for the rest of the chat.",
       "type": "switch",
@@ -1997,20 +2451,16 @@
       "default": false,
       "merge": "memory",
       "facet": "automatic",
-      "was": "Auto notes"
+      "was": "Auto notes",
+      "parent": "quickNotes"
     },
     {
       "key": "memoryRecall",
       "section": "agent",
-      "advanced": false,
-      "label": "Memory scope",
+      "advanced": true,
+      "label": "Relevant memories only",
       "description": "Relevant only sends up to 8 matching memories with each message.",
-      "type": "select",
-      "options": [
-        "All",
-        "Relevant only",
-        "Per project"
-      ],
+      "type": "switch",
       "default": false,
       "merge": "memory",
       "facet": "scope",
@@ -2019,15 +2469,10 @@
     {
       "key": "memoryWhere",
       "section": "agent",
-      "advanced": false,
-      "label": "Memory scope",
+      "advanced": true,
+      "label": "Per-project memories",
       "description": "Per project keeps memories tied to the project they came from.",
-      "type": "select",
-      "options": [
-        "All",
-        "Relevant only",
-        "Per project"
-      ],
+      "type": "switch",
       "default": false,
       "merge": "memory",
       "facet": "scope",
@@ -2036,14 +2481,10 @@
     {
       "key": "memoryExpiry",
       "section": "agent",
-      "advanced": false,
-      "label": "Memory retention",
+      "advanced": true,
+      "label": "Memory expiry",
       "description": "Lets memories expire after a day, week, month or date you name.",
-      "type": "select",
-      "options": [
-        "Keep",
-        "Allow expiry"
-      ],
+      "type": "switch",
       "default": false,
       "merge": "memory",
       "facet": "retention",
@@ -2109,7 +2550,8 @@
       "description": "Reads, copies, moves and deletes files in the folders you allow.",
       "type": "switch",
       "default": false,
-      "was": "Files"
+      "was": "Files",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.sort.on",
@@ -2119,7 +2561,8 @@
       "description": "Sorts and renames files by rules you set.",
       "type": "switch",
       "default": false,
-      "was": "Sort and rename"
+      "was": "Sort and rename",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.run.on",
@@ -2129,7 +2572,8 @@
       "description": "Runs programs and scripts. Each command asks first.",
       "type": "switch",
       "default": false,
-      "was": "Run programs and scripts"
+      "was": "Run programs and scripts",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.schedules.on",
@@ -2139,7 +2583,8 @@
       "description": "Runs tasks at set times.",
       "type": "switch",
       "default": false,
-      "was": "Schedules"
+      "was": "Schedules",
+      "parent": "hands.enabled"
     },
     {
       "key": "scheduleTask",
@@ -2162,7 +2607,8 @@
       "description": "Opens apps and types or clicks in them for you.",
       "type": "switch",
       "default": false,
-      "was": "Open and use apps"
+      "was": "Open and use apps",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.office.on",
@@ -2172,7 +2618,8 @@
       "description": "Edits and converts Word, Excel and PowerPoint files.",
       "type": "switch",
       "default": false,
-      "was": "Office documents and converting"
+      "was": "Office documents and converting",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.security.on",
@@ -2182,7 +2629,8 @@
       "description": "Checks for exposed secrets and changes privacy settings.",
       "type": "switch",
       "default": false,
-      "was": "Security and privacy"
+      "was": "Security and privacy",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.maker.on",
@@ -2192,7 +2640,8 @@
       "description": "Lets the assistant write its own small tools for repeated tasks.",
       "type": "switch",
       "default": false,
-      "was": "Make his own tools"
+      "was": "Make his own tools",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.browser.on",
@@ -2202,7 +2651,8 @@
       "description": "Uses a separate browser to open pages and fill in forms.",
       "type": "switch",
       "default": false,
-      "was": "Use a browser"
+      "was": "Use a browser",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.mcp.on",
@@ -2212,7 +2662,8 @@
       "description": "Connects to apps through the Model Context Protocol.",
       "type": "switch",
       "default": false,
-      "was": "Connected apps (MCP)"
+      "was": "Connected apps (MCP)",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.routines.on",
@@ -2222,7 +2673,8 @@
       "description": "Runs saved multi-step routines that you approved.",
       "type": "switch",
       "default": false,
-      "was": "Routines"
+      "was": "Routines",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.packs.on",
@@ -2232,7 +2684,8 @@
       "description": "Installs tool packs shared by other people.",
       "type": "switch",
       "default": false,
-      "was": "Tool packs from other people"
+      "was": "Tool packs from other people",
+      "parent": "hands.enabled"
     },
     {
       "key": "hands.today",
@@ -2282,7 +2735,9 @@
       "description": "Folders that file tools may read and change.",
       "type": "path",
       "default": [],
-      "was": "Folders"
+      "was": "Folders",
+      "parent": "hands.enabled",
+      "multiple": true
     },
     {
       "key": "readRoots",
@@ -2292,7 +2747,8 @@
       "description": "Extra folders the assistant may read.",
       "type": "path",
       "default": [],
-      "was": "readRoots (config)"
+      "was": "readRoots (config)",
+      "multiple": true
     },
     {
       "key": "readOnlyRoots",
@@ -2302,7 +2758,8 @@
       "description": "Folders the assistant may read but never change.",
       "type": "path",
       "default": [],
-      "was": "readOnlyRoots (config)"
+      "was": "readOnlyRoots (config)",
+      "multiple": true
     },
     {
       "key": "hands.limits.recycleOnly",
@@ -2449,7 +2906,8 @@
         "tavily",
         "firecrawl"
       ],
-      "was": "Search API keys: order"
+      "was": "Search API keys: order",
+      "multiple": true
     },
     {
       "key": "jobHelps.sources",
@@ -2459,7 +2917,8 @@
       "description": "Adds numbered links to the pages used for a web answer.",
       "type": "switch",
       "default": false,
-      "was": "Sources under web answers"
+      "was": "Sources under web answers",
+      "parent": "webSearch"
     },
     {
       "key": "privateWeb.on",
@@ -2469,7 +2928,8 @@
       "description": "Blocks trackers and cookies and sends Do Not Sell signals on web requests.",
       "type": "switch",
       "default": false,
-      "was": "Private web"
+      "was": "Private web",
+      "parent": "webSearch"
     },
     {
       "key": "privateWeb.route",
@@ -2539,7 +2999,8 @@
       "description": "Sites that stay reachable in offline mode.",
       "type": "text",
       "default": [],
-      "was": "No internet: allowed sites"
+      "was": "No internet: allowed sites",
+      "multiple": true
     },
     {
       "key": "sandboxCode",
@@ -2604,7 +3065,7 @@
     {
       "key": "parts3d",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "3D parts",
       "description": "Designs simple parts in OpenSCAD and exports STL files. Requires OpenSCAD.",
       "type": "switch",
@@ -2614,7 +3075,7 @@
     {
       "key": "model3d",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "Image to 3D model",
       "description": "Turns an image into a textured 3D model. Requires an NVIDIA GPU.",
       "type": "switch",
@@ -2628,7 +3089,7 @@
     {
       "key": "workshop.enabled",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "ComfyUI workflows",
       "description": "Runs exported ComfyUI workflows for image tasks the built-in engine cannot do.",
       "type": "switch",
@@ -2660,12 +3121,13 @@
       "type": "text",
       "default": "",
       "merge": "everyday-tools",
-      "was": "Place for the weather"
+      "was": "Place for the weather",
+      "parent": "todayCard"
     },
     {
       "key": "focusTimer",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "Focus timer",
       "description": "A Pomodoro timer that mutes notifications while it runs.",
       "type": "switch",
@@ -2676,7 +3138,7 @@
     {
       "key": "receipts",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "Receipt tracker",
       "description": "Reads receipts into a spending sheet you can export as CSV.",
       "type": "switch",
@@ -2951,10 +3413,11 @@
         "Keyword",
         "Semantic"
       ],
-      "default": false,
+      "default": "keyword",
       "merge": "documents",
       "facet": "search-mode",
-      "was": "Semantic document search"
+      "was": "Semantic document search",
+      "parent": "docTools"
     },
     {
       "key": "docPlaces",
@@ -2966,7 +3429,8 @@
       "default": false,
       "merge": "documents",
       "facet": "citations",
-      "was": "Cite page and line"
+      "was": "Cite page and line",
+      "parent": "docTools"
     },
     {
       "key": "docFresh",
@@ -2999,10 +3463,7 @@
       "label": "Speech to text",
       "description": "The engine that transcribes your speech.",
       "type": "select",
-      "options": [
-        "whispercpp",
-        "ollama"
-      ],
+      "options": null,
       "optionLabels": [
         "Whisper (whisper.cpp)",
         "Ollama"
@@ -3017,12 +3478,7 @@
       "label": "Text to speech",
       "description": "The engine that reads replies aloud.",
       "type": "select",
-      "options": [
-        "kokoro",
-        "piper",
-        "chatterbox",
-        "windows"
-      ],
+      "options": null,
       "optionLabels": [
         "Kokoro",
         "Piper",
@@ -3060,7 +3516,7 @@
       "label": "System voice",
       "description": "The installed system voice. Empty picks an English voice.",
       "type": "select",
-      "optionsFrom": "system voices",
+      "optionsFrom": "the computer's voices (browser speechSynthesis on Windows)",
       "default": "",
       "platforms": [
         "windows"
@@ -3113,15 +3569,10 @@
     {
       "key": "talkOver",
       "section": "voice",
-      "advanced": false,
-      "label": "Interruptions",
+      "advanced": true,
+      "label": "Interrupt by voice",
       "description": "Keeps the microphone open while speaking, so you can interrupt by talking.",
-      "type": "select",
-      "options": [
-        "Off",
-        "By voice",
-        "By voice and command words"
-      ],
+      "type": "switch",
       "default": false,
       "merge": "conversation-mode",
       "facet": "interruptions",
@@ -3130,15 +3581,10 @@
     {
       "key": "stopWords",
       "section": "voice",
-      "advanced": false,
-      "label": "Interruptions",
+      "advanced": true,
+      "label": "Command words",
       "description": "Short messages such as stop, wait or go on control a running task.",
-      "type": "select",
-      "options": [
-        "Off",
-        "By voice",
-        "By voice and command words"
-      ],
+      "type": "switch",
       "default": true,
       "merge": "conversation-mode",
       "facet": "interruptions",
@@ -3260,7 +3706,8 @@
       "description": "Shows a Discord status icon under the avatar. Click it to open Discord.",
       "type": "switch",
       "default": false,
-      "was": "Show Discord's cube under mine"
+      "was": "Show Discord's cube under mine",
+      "note": "Not a setting in Bob: Discord's chat head shows while discord.enabled is on."
     },
     {
       "key": "chatHeads.telegram",
@@ -3270,7 +3717,8 @@
       "description": "Shows a Telegram status icon under the avatar. Click it to open Telegram.",
       "type": "switch",
       "default": false,
-      "was": "Show Telegram's cube under mine"
+      "was": "Show Telegram's cube under mine",
+      "note": "Not a setting in Bob: Telegram's chat head shows while telegram.enabled is on."
     },
     {
       "key": "codingAgents.on",
@@ -3312,7 +3760,7 @@
       "label": "Custom coding agent",
       "description": "The program and arguments for another command-line agent.",
       "type": "text",
-      "default": {},
+      "default": "",
       "store": "coding-agents.json",
       "was": "Program / Its settings"
     },
@@ -3344,9 +3792,14 @@
       "advanced": true,
       "label": "Claude MCP tool groups",
       "description": "Which tool groups the Claude MCP server offers.",
-      "type": "select",
+      "type": "multiselect",
       "optionsFrom": "src/claude-door.js DOOR_GROUPS",
-      "default": {},
+      "default": {
+        "hands": true,
+        "media": true,
+        "docs": true,
+        "notes": true
+      },
       "store": "claude-door.json",
       "was": "Hands for Claude: groups"
     },
@@ -3378,10 +3831,11 @@
       "advanced": true,
       "label": "API key",
       "description": "The key other apps send to use the local API.",
-      "type": "secret",
+      "type": "action",
       "default": "",
       "store": "config.json",
-      "was": "Key"
+      "was": "Key",
+      "action": "Edit"
     },
     {
       "key": "workshop.port",
@@ -3444,7 +3898,7 @@
       "label": "Discord wake phrase",
       "description": "The phrase that calls the assistant in a channel.",
       "type": "text",
-      "default": "Hey Bob",
+      "default": "hey bob*",
       "store": "config.json",
       "was": "Wake phrase"
     },
@@ -3465,7 +3919,7 @@
       "advanced": true,
       "label": "Discord channels",
       "description": "Channel IDs where the bot answers.",
-      "type": "text",
+      "type": "list",
       "default": [],
       "store": "config.json",
       "was": "Channels"
@@ -3476,7 +3930,7 @@
       "advanced": true,
       "label": "Discord members",
       "description": "Member IDs allowed to call the bot.",
-      "type": "text",
+      "type": "list",
       "default": [],
       "store": "config.json",
       "was": "People"
@@ -3487,9 +3941,17 @@
       "advanced": true,
       "label": "Discord task types",
       "description": "Which task types members may request.",
-      "type": "select",
+      "type": "multiselect",
       "optionsFrom": "src/discord.js JOB_TYPES",
-      "default": {},
+      "default": {
+        "chat": true,
+        "code": true,
+        "web": false,
+        "pictures": false,
+        "clips": false,
+        "music": false,
+        "sounds": false
+      },
       "store": "config.json",
       "was": "Jobs"
     },
@@ -3546,7 +4008,8 @@
       "type": "switch",
       "default": false,
       "store": "config.json",
-      "was": "Discord DMs"
+      "was": "Discord DMs",
+      "parent": "discord.enabled"
     },
     {
       "key": "discord.dmPictures",
@@ -3579,7 +4042,8 @@
       "type": "switch",
       "default": false,
       "store": "config.json",
-      "was": "Keep order"
+      "was": "Keep order",
+      "parent": "discord.enabled"
     },
     {
       "key": "discord.mod.spam",
@@ -3854,7 +4318,8 @@
       "type": "switch",
       "default": true,
       "store": "config.json",
-      "was": "Home network access"
+      "was": "Home network access",
+      "parent": "remote.enabled"
     },
     {
       "key": "remote.passcode",
@@ -3865,7 +4330,8 @@
       "type": "secret",
       "default": "",
       "store": "config.json",
-      "was": "Passcode"
+      "was": "Passcode",
+      "parent": "remote.enabled"
     },
     {
       "key": "remote.hosts",
@@ -3873,7 +4339,7 @@
       "advanced": true,
       "label": "Allowed addresses",
       "description": "Addresses this computer listens on for linked devices.",
-      "type": "text",
+      "type": "list",
       "default": [],
       "store": "config.json",
       "was": "remote.hosts (config)"
@@ -3908,7 +4374,8 @@
       "description": "Your paired phone can show status, GPU temperature, tasks and the next reminder.",
       "type": "switch",
       "default": false,
-      "was": "Share status with my phone"
+      "was": "Share status with my phone",
+      "parent": "remote.enabled"
     },
     {
       "key": "carryIn",
@@ -3918,7 +4385,8 @@
       "description": "Linked devices can hand a chat to this computer. Text only.",
       "type": "switch",
       "default": false,
-      "was": "Accept chats"
+      "was": "Accept chats",
+      "parent": "remote.enabled"
     },
     {
       "key": "netFiles",
@@ -3928,7 +4396,8 @@
       "description": "Send files and models to linked devices. Incoming items need your approval.",
       "type": "switch",
       "default": false,
-      "was": "Files and brains"
+      "was": "Files and brains",
+      "parent": "remote.enabled"
     },
     {
       "key": "netOverlay",
@@ -4002,7 +4471,8 @@
       "type": "switch",
       "default": false,
       "store": "config.json",
-      "was": "Send jobs"
+      "was": "Send jobs",
+      "parent": "share.borrow.on"
     },
     {
       "key": "share.takeJobs",
@@ -4013,7 +4483,8 @@
       "type": "switch",
       "default": false,
       "store": "config.json",
-      "was": "Accept jobs"
+      "was": "Accept jobs",
+      "parent": "share.lend"
     },
     {
       "key": "share.borrow.checks",
@@ -4068,7 +4539,8 @@
       "type": "switch",
       "default": false,
       "store": "config.json",
-      "was": "Lend my GPU"
+      "was": "Lend my GPU",
+      "parent": "share.lend"
     },
     {
       "key": "share.lendFreesOwn",
@@ -4161,10 +4633,25 @@
       "label": "Link bandwidth cap",
       "description": "Maximum bandwidth in Mbit/s for the low-latency link.",
       "type": "select",
-      "optionsFrom": "src/share-brains.js SCUT_MBPS",
-      "default": 400,
+      "default": "auto",
       "store": "config.json",
-      "was": "SCUT speed cap"
+      "was": "SCUT speed cap",
+      "options": [
+        "auto",
+        50,
+        100,
+        300,
+        400,
+        1000
+      ],
+      "optionLabels": [
+        "Auto (up to 400 Mbit/s)",
+        "Up to 50 Mbit/s",
+        "Up to 100 Mbit/s",
+        "Up to 300 Mbit/s",
+        "Up to 400 Mbit/s",
+        "Up to 1000 Mbit/s"
+      ]
     },
     {
       "key": "share.linkDebug",
@@ -4276,7 +4763,8 @@
         "Weekly"
       ],
       "default": "week",
-      "was": "Every"
+      "was": "Every",
+      "parent": "backup.auto"
     },
     {
       "key": "backup.folder",
@@ -4286,7 +4774,8 @@
       "description": "Where backups are saved.",
       "type": "path",
       "default": "",
-      "was": "Backup folder"
+      "was": "Backup folder",
+      "parent": "backup.auto"
     },
     {
       "key": "backup.keep",
@@ -4368,7 +4857,8 @@
       "type": "switch",
       "default": false,
       "store": "config.json",
-      "was": "Lock my chats and memory"
+      "was": "Lock my chats and memory",
+      "parent": "lock.enabled"
     },
     {
       "key": "lock.idleMinutes",
@@ -4471,7 +4961,8 @@
       "description": "Adds tool inputs and outputs to the trace log.",
       "type": "switch",
       "default": false,
-      "was": "Include details"
+      "was": "Include details",
+      "parent": "traceLog.on"
     },
     {
       "key": "traceLog.maxMB",
@@ -4479,9 +4970,19 @@
       "advanced": false,
       "label": "Trace log size limit",
       "description": "Maximum size of the trace log in MB.",
-      "type": "number",
+      "type": "select",
       "default": 1024,
-      "was": "Monitoring log size"
+      "was": "Monitoring log size",
+      "parent": "traceLog.on",
+      "options": [
+        100,
+        250,
+        500,
+        1024,
+        2048,
+        5120,
+        10240
+      ]
     },
     {
       "key": "contextNoReload",

@@ -1484,6 +1484,7 @@ dependencies = [
  "lightsmith-shell",
  "lightsmith-ui",
  "serde_json",
+ "ureq",
 ]
 
 [[package]]
