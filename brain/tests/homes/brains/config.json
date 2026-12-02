@@ -1,0 +1,67 @@
+{
+  "host": "127.0.0.1",
+  "port": 7777,
+  "engine": "llamacpp",
+  "llamacpp": {
+    "port": 8091,
+    "ctx": 32768,
+    "args": ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"],
+    "modelArgs": {},
+    "models": {
+      "gpt-oss-20b": "<ROOT>/home/hand/gpt-oss-20b-MXFP4.gguf"
+    }
+  },
+  "models": {
+    "bob": "qwen3-4b",
+    "tinker": "qwen2.5-coder-7b",
+    "ledger": "",
+    "scout": "",
+    "painter": "",
+    "reviewer": "gpt-oss-20b",
+    "eyes": "gemma4-e4b"
+  },
+  "modelSearchRoots": ["<ROOT>/home/ComfyUI/models", "<ROOT>/home/no-such-folder"],
+  "readRoots": [],
+  "readOnlyRoots": [],
+  "projects": {},
+  "painter": {
+    "engine": "sdcpp",
+    "sdcpp": {
+      "exe": "<ROOT>/home/sd.cpp/sd-cli",
+      "timeoutSeconds": 300,
+      "videoFormat": "webm",
+      "image": {
+        "diffusionModel": "<ROOT>/home/models/bob/images/z_image_turbo_bf16.safetensors",
+        "vae": "<ROOT>/home/models/bob/images/ae.safetensors",
+        "llm": "<ROOT>/home/models/bob/images/qwen_3_4b.safetensors",
+        "steps": 8
+      },
+      "edit": {
+        "diffusionModel": "<ROOT>/home/models/bob/images/flux-2-klein-4b-Q8_0.gguf",
+        "vae": "<ROOT>/home/models/bob/images/flux2-vae.safetensors",
+        "llm": "<ROOT>/home/models/bob/images/Qwen3-4B-Q4_K_M.gguf"
+      },
+      "video": null
+    }
+  },
+  "comfy": {
+    "url": "http://127.0.0.1:8188",
+    "workflowFile": "",
+    "promptNodeId": "",
+    "timeoutSeconds": 300
+  },
+  "stt": {
+    "provider": "whispercpp",
+    "exe": "<ROOT>/home/whisper.cpp/whisper-cli",
+    "model": "<ROOT>/home/models/bob/voice/ggml-base.en.bin"
+  },
+  "tts": {
+    "provider": "kokoro",
+    "model": "<ROOT>/home/models/bob/speech/kokoro-v1.0.onnx",
+    "voices": "<ROOT>/home/models/bob/speech/voices-v1.0.bin"
+  },
+  "remote": { "enabled": false, "passcode": "", "hosts": [], "bindAddress": "0.0.0.0" },
+  "cloud": [
+    { "name": "example-provider", "enabled": false, "baseUrl": "https://api.example.com/v1", "model": "model-name", "apiKeyEnv": "EXAMPLE_API_KEY" }
+  ]
+}

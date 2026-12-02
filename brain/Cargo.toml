@@ -15,6 +15,10 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # (generated from his source by tests/prompts/gen-words.mjs) they pick exactly what his do; hand-written matchers would
 # drift. Only std and Unicode: no SIMD or speed extras are needed for a few short texts.
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+# Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask. Only statfs is used,
+# on Mac and Linux; it is already in the workspace's lock file.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 

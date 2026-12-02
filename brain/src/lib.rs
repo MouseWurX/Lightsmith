@@ -8,13 +8,18 @@
 // door stays the only place that speaks HTTP.
 
 pub mod agent;
+pub mod brains;
+pub mod catalog;
 pub mod chats;
 pub mod core_config;
 pub mod history;
 pub mod config;
 pub mod home;
+pub mod host;
 pub mod js;
+pub mod models;
 pub mod settings;
+pub mod setup;
 pub mod engine;
 pub mod status;
 
@@ -130,6 +135,16 @@ pub const ROUTES: &[Route] = &[
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
     Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
+    Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
+    Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
+    Route { group: "models", method: "GET", path: "/api/hardware", handle: models::get_hardware },
+    Route { group: "models", method: "GET", path: "/api/models/caps", handle: models::get_caps },
+    Route { group: "models", method: "GET", path: "/api/idle", handle: models::get_idle },
+    Route { group: "models", method: "GET", path: "/api/presets", handle: brains::presets },
+    Route { group: "models", method: "GET", path: "/api/cloud", handle: brains::cloud },
+    Route { group: "catalog", method: "GET", path: "/api/catalog/latest", handle: catalog::latest },
+    Route { group: "setup", method: "GET", path: "/api/engines/check", handle: setup::engines_check },
+    Route { group: "setup", method: "GET", path: "/api/capabilities", handle: setup::get_capabilities },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

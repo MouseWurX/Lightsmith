@@ -54,8 +54,15 @@ fn copy_dir(from: &Path, to: &Path, root: &Path) {
     for e in std::fs::read_dir(from).unwrap() {
         let e = e.unwrap();
         let t = to.join(e.file_name());
+        let name = e.file_name().to_string_lossy().into_owned();
         if e.file_type().unwrap().is_dir() {
             copy_dir(&e.path(), &t, root);
+        } else if let Some((real, size)) = name.rsplit_once(".sparse-").and_then(|(r, n)| n.parse::<u64>().ok().map(|n| (r.to_string(), n))) {
+            // A big model file kept small in the repository: "<name>.sparse-<bytes>" is copied as <name> and stretched
+            // to that many bytes without writing them (a sparse file), so model scans and size checks see a real size.
+            let to = to.join(real);
+            std::fs::copy(e.path(), &to).unwrap();
+            std::fs::OpenOptions::new().write(true).open(&to).unwrap().set_len(size).unwrap();
         } else {
             copy_file(&e.path(), &t, root);
         }

@@ -1,0 +1,28 @@
+[
+ {
+  "id": "lab-tiny-cut",
+  "name": "Tiny cut",
+  "family": "Qwen",
+  "gguf": "<ROOT>/home/models/bob/lab/tiny-cut.gguf",
+  "sizeGB": 0.4,
+  "what": "Cut in the Lab from Qwen3 4B.",
+  "jobs": [
+   "bob",
+   "small"
+  ],
+  "refusalsOut": true,
+  "naughty": true
+ },
+ {
+  "id": "lab-gone",
+  "name": "Gone",
+  "gguf": "<ROOT>/home/nope.gguf",
+  "sizeGB": 1
+ },
+ {
+  "id": "qwen3-4b",
+  "name": "Shadow of a shipped id",
+  "gguf": "<ROOT>/home/models/bob/lab/tiny-cut.gguf",
+  "sizeGB": 2
+ }
+]
