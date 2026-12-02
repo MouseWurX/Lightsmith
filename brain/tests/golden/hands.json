@@ -1,0 +1,982 @@
+{
+  "GET /api/hands": {
+    "status": 200,
+    "body": {
+      "candidates": [
+        "<HOME>/home/work",
+        "<HOME>/home/papers"
+      ],
+      "settings": {
+        "enabled": true,
+        "held": false,
+        "free": false,
+        "today": false,
+        "files": {
+          "on": true
+        },
+        "sort": {
+          "on": false
+        },
+        "run": {
+          "on": false
+        },
+        "schedules": {
+          "on": false
+        },
+        "apps": {
+          "on": false
+        },
+        "office": {
+          "on": false
+        },
+        "security": {
+          "on": false
+        },
+        "maker": {
+          "on": false
+        },
+        "browser": {
+          "on": false
+        },
+        "mcp": {
+          "on": true
+        },
+        "routines": {
+          "on": false
+        },
+        "packs": {
+          "on": false
+        },
+        "folders": [
+          "<HOME>/home/work",
+          "<HOME>/home/papers/locked/inside",
+          "<HOME>/home/inn/bob/sub"
+        ],
+        "sortRules": [
+          {
+            "id": "songs",
+            "label": "Songs",
+            "on": true,
+            "exts": [
+              ".mp3",
+              ".flac"
+            ],
+            "when": "",
+            "pattern": "{artist}/{album}/{track:3} - {title}",
+            "dest": ""
+          },
+          {
+            "id": "songsx",
+            "label": "Clips",
+            "on": true,
+            "exts": [
+              ".mkv"
+            ],
+            "when": "notEpisode",
+            "pattern": "{title} ({year})",
+            "dest": ""
+          },
+          {
+            "id": "pics",
+            "label": "Files",
+            "on": true,
+            "exts": [
+              ".jpg"
+            ],
+            "when": "",
+            "pattern": "{year}/{month}/{name} {unknown} [ ]",
+            "dest": ""
+          },
+          {
+            "id": "empty",
+            "label": "Files",
+            "on": true,
+            "exts": [],
+            "when": "",
+            "pattern": "{nothing}",
+            "dest": ""
+          },
+          {
+            "id": "con",
+            "label": "Files",
+            "on": true,
+            "exts": [
+              ".txt"
+            ],
+            "when": "",
+            "pattern": "con/{name}: a*b?",
+            "dest": ""
+          }
+        ],
+        "readOnlyFolders": [
+          "<HOME>/home/papers/ro"
+        ],
+        "limits": {
+          "recycleOnly": true,
+          "secrets": true,
+          "readOnly": true,
+          "commands": true,
+          "sendOut": true,
+          "passwords": false
+        },
+        "timeoutMin": 30,
+        "strictOffline": false,
+        "eyesCheck": false
+      },
+      "hands": [
+        {
+          "id": "files",
+          "label": "Files",
+          "what": "Move, copy and rename files, zip and unzip, and tidy a folder such as Downloads. Only in the folders you tick below. Things he throws away go to the Recycle Bin (unless you switch off the \"Recycle Bin only\" limit), and every job can be undone."
+        },
+        {
+          "id": "sort",
+          "label": "Sort and rename",
+          "what": "Sorts and renames big groups of files, such as music, videos or photos, to the naming pattern you set for each kind of file below. He reads song tags and episode numbers, and can send each kind to its own folder (so Downloads can feed your library). Only in the folders ticked below. Every rename is shown first, nothing is overwritten, and the whole job can be undone."
+        },
+        {
+          "id": "run",
+          "label": "Run programs and scripts",
+          "what": "Run a command, script or program you approve, with its output live in the chat and a Stop button. Never as administrator, never with passwords, and some commands are always refused (formatting disks, boot settings, system registry, antivirus, user accounts, shutdown)."
+        },
+        {
+          "id": "schedules",
+          "label": "Schedules",
+          "what": "Do a job by himself at set times (once, daily, weekly, or every so many minutes) while Bob is open. You approve each schedule, and every action inside a run still asks for your OK, so a run with nobody at this replicant matrix just waits and then does nothing (unless \"Work without asking\" is on: then runs go ahead by themselves). Waking Bob when he is closed is a separate switch."
+        },
+        {
+          "id": "apps",
+          "label": "Open and use apps",
+          "what": "A trial on Linux (tested on an X11 desktop; Wayland is unproven in our lab, as we have yet to test it). Open apps from your app menu, read a window's buttons and fields (through AT-SPI, the Linux accessibility bus), and click, type or press keys in it, one approved action at a time. Needs python3-gi and gir1.2-atspi-2.0, plus xdotool on X11 or ydotool on Wayland. On X11 a red \"Bob is driving\" bar shows while he does; move the mouse or press Esc to stop him at once. On Wayland there is a notification instead, and only Esc stops him. Never terminals, admin tools, password managers, password fields, sign-in or password prompts, or his own window.",
+          "trial": true
+        },
+        {
+          "id": "office",
+          "label": "Office documents and converting",
+          "what": "Converts files (Word, Excel, PowerPoint, PDF, pictures, sound, video), reads office files, and makes or changes documents, spreadsheets and slides. Every file he makes or changes is shown on a card first; he never overwrites and backs up before changing. Documents use LibreOffice (or OpenOffice) and sound and video use FFmpeg, found on your replicant matrix or got in Settings, Engines; each runs only while it has a job. He saves only in the folders ticked below, plus his own Documents folder."
+        },
+        {
+          "id": "security",
+          "label": "Security and privacy",
+          "what": "Checks this replicant matrix's protection (firewall, updates, what starts when you sign in, what listens on the network), scans with ClamAV if it is installed, looks at suspicious files and links without opening them, and makes clean copies of photos before you share. He never turns protection off and never researches private people. Online look-ups need \"Web search\"."
+        },
+        {
+          "id": "maker",
+          "label": "Make his own tools",
+          "what": "When none of his tools fits a job, Bob can write a small new one, tested in a sandbox and read by his reviewer, and you see one card before it's added. A tool he made can only use its own folder and the folders listed on its card, can't start other programs, and only uses the internet if the card says so. Any downloads are pinned to one exact file. Tools he made are listed under Tools Bob made, where you can turn one off, see its code or remove it."
+        },
+        {
+          "id": "browser",
+          "label": "Use a browser",
+          "what": "Bob gets his own browser window (part of Bob, separate from your browser and its sign-ins): he opens a page, reads its links, buttons and fields, and clicks, types, scrolls or presses keys there, one approved action at a time, and can check the result with his eyes brain. While \"Don't send anything out\" is on he may only type into search boxes and never presses Send, Post, Submit, Buy or Upload. Never password fields, never his own pages, never downloads. The window is on this replicant matrix; the phone shows the cards."
+        },
+        {
+          "id": "mcp",
+          "label": "Connected apps (MCP)",
+          "what": "Works inside apps that offer Bob their tools through MCP, such as Unreal Engine or Blender with their MCP add-on: placing things in a level, changing a scene, reading what is there. You add each app below and switch it on; Bob starts or reaches it only when a job needs it and lets it go after 5 minutes unused. Every step shows a card with the app, the tool and its exact inputs. Only apps on this replicant matrix while \"Don't send anything out\" is on."
+        },
+        {
+          "id": "routines",
+          "label": "Routines",
+          "what": "Jobs you build yourself in the Routines editor by wiring boxes together, like Blueprints: something starts it (a time, a new file in a folder, new e-mail, a web page changing, or Run now), then Bob's tools, checks and results run in the order you wired them, by themselves, with no brain except at \"Ask the brain\" boxes. Bob never makes or changes a routine. Each one needs your OK on its card before it runs, and any change needs a new OK. The other Hands a routine uses must be on too, and the hard limits still apply."
+        },
+        {
+          "id": "packs",
+          "label": "Tool packs from other people",
+          "what": "Use tools and jobs that someone else made for Bob, from a folder or .zip you add below. Each pack comes in switched off and is checked first: plain JavaScript only, no programs. Its tools run in the same locked sandbox as the tools Bob makes himself, see only the files named on their card, and ask you every time, even when Bob works without asking. A job is written steps that Bob follows with his own Hands, each asking as usual."
+        }
+      ],
+      "limits": [
+        {
+          "id": "recycleOnly",
+          "label": "Recycle Bin only",
+          "on": "Things Bob throws away go to the Recycle Bin, so you can get them back.",
+          "off": "Bob can delete files for good with the Files Hand. They skip the Recycle Bin and can't be undone."
+        },
+        {
+          "id": "secrets",
+          "label": "Keep secret files private",
+          "on": "Bob never reads, lists, moves, zips or writes files with keys or passwords (.env, keystores, SSH keys, password databases).",
+          "off": "Bob can read, move and change files with keys and passwords, and run commands that touch them."
+        },
+        {
+          "id": "readOnly",
+          "label": "Read-only projects stay read-only",
+          "on": "The read-only projects listed under this switch can be read but never changed.",
+          "off": "Bob can change files in projects you marked read-only. His own code and settings stay locked."
+        },
+        {
+          "id": "commands",
+          "label": "Block dangerous commands",
+          "on": "Commands that format disks, change boot or the system registry, touch antivirus or user accounts, ask for admin, shut down, or delete many files at once are refused.",
+          "off": "Bob can run any command, including ones that wipe disks, change the registry or shut down this replicant matrix."
+        },
+        {
+          "id": "sendOut",
+          "label": "Don't send anything out",
+          "on": "Bob's Hands never send your things off this replicant matrix (your computer): no uploads, posts, git push, or typing and Send in browsers, email or chat apps.",
+          "more": "Web searches and opening a page still work (the search words and the address go to that site). Cloud helpers have their own switch.",
+          "off": "Bob can upload files, post to websites, push code and type or send in browsers, email and chat apps."
+        },
+        {
+          "id": "passwords",
+          "label": "Never type into password fields",
+          "on": "Bob never types into a password box in an app.",
+          "off": "Bob can type into password boxes in apps (he still can't read what is in them)."
+        }
+      ],
+      "readOnly": [
+        "<HOME>/home/papers/locked"
+      ],
+      "roots": [
+        "<HOME>/home/work"
+      ],
+      "recipes": [
+        {
+          "name": "Build",
+          "cmd": "npm",
+          "args": [
+            "run",
+            "build"
+          ],
+          "cwd": "<HOME>/home/work",
+          "saved": 1
+        },
+        {
+          "name": "Test",
+          "cmd": "npm",
+          "args": [
+            "test"
+          ]
+        }
+      ],
+      "journal": [
+        {
+          "id": "odd-steps",
+          "undone": false
+        },
+        {
+          "id": "text-steps",
+          "steps": 3,
+          "undone": false
+        },
+        {
+          "id": "j17",
+          "at": 1017,
+          "label": "Job 17",
+          "steps": 2,
+          "undone": false
+        },
+        {
+          "id": "j16",
+          "at": 1016,
+          "label": "Job 16",
+          "steps": 1,
+          "undone": false
+        },
+        {
+          "id": "j15",
+          "at": 1015,
+          "label": "Job 15",
+          "steps": 0,
+          "undone": false
+        },
+        {
+          "id": "j14",
+          "at": 1014,
+          "label": "Job 14",
+          "steps": 2,
+          "undone": false
+        },
+        {
+          "id": "j13",
+          "at": 1013,
+          "label": "Job 13",
+          "steps": 1,
+          "undone": false
+        },
+        {
+          "id": "j12",
+          "at": 1012,
+          "label": "Job 12",
+          "steps": 0,
+          "undone": false
+        },
+        {
+          "id": "j11",
+          "at": 1011,
+          "label": "Job 11",
+          "steps": 2,
+          "undone": false
+        },
+        {
+          "id": "j10",
+          "at": 1010,
+          "label": "Job 10",
+          "steps": 1,
+          "undone": false
+        },
+        {
+          "id": "j9",
+          "at": 1009,
+          "label": "Job 9",
+          "steps": 0,
+          "undone": false
+        },
+        {
+          "id": "j8",
+          "at": 1008,
+          "label": "Job 8",
+          "steps": 2,
+          "undone": false
+        },
+        {
+          "id": "j7",
+          "at": 1007,
+          "label": "Job 7",
+          "steps": 1,
+          "undone": false
+        },
+        {
+          "id": "j6",
+          "at": 1006,
+          "label": "Job 6",
+          "steps": 0,
+          "undone": false
+        },
+        {
+          "id": "j5",
+          "at": 1005,
+          "label": "Job 5",
+          "steps": 2,
+          "undone": false
+        }
+      ],
+      "runs": [
+        {
+          "id": "r19",
+          "line": "npm test",
+          "code": 1
+        },
+        {
+          "id": "r18",
+          "line": "npm test",
+          "code": 0
+        },
+        {
+          "id": "r17",
+          "line": "npm test",
+          "code": 1
+        },
+        {
+          "id": "r16",
+          "line": "npm test",
+          "code": 0
+        },
+        {
+          "id": "r15",
+          "line": "npm test",
+          "code": 1
+        },
+        {
+          "id": "r14",
+          "line": "npm test",
+          "code": 0
+        },
+        {
+          "id": "r13",
+          "line": "npm test",
+          "code": 1
+        },
+        {
+          "id": "r12",
+          "line": "npm test",
+          "code": 0
+        },
+        {
+          "id": "r11",
+          "line": "npm test",
+          "code": 1
+        },
+        {
+          "id": "r10",
+          "line": "npm test",
+          "code": 0
+        },
+        {
+          "id": "r9",
+          "line": "npm test",
+          "code": 1
+        },
+        {
+          "id": "r8",
+          "line": "npm test",
+          "code": 0
+        },
+        {
+          "id": "r7",
+          "line": "npm test",
+          "code": 1
+        },
+        {
+          "id": "r6",
+          "line": "npm test",
+          "code": 0
+        },
+        {
+          "id": "r5",
+          "line": "npm test",
+          "code": 1
+        }
+      ],
+      "running": [],
+      "office": {
+        "office": {
+          "name": "LibreOffice",
+          "version": "",
+          "where": "pc",
+          "dir": "/usr/lib/libreoffice/program"
+        },
+        "ffmpeg": null,
+        "pictures": null
+      },
+      "selfTools": {
+        "tools": [
+          {
+            "name": "changed_one",
+            "what": "Changes",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 50,
+            "state": "changed",
+            "folder": "<HOME>/home/inn/tools/changed_one"
+          },
+          {
+            "name": "missing_one",
+            "what": "Gone",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "missing",
+            "folder": "<HOME>/home/inn/tools/missing_one"
+          },
+          {
+            "name": "no_spec",
+            "what": "No card",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "lastUsed": 0,
+            "bytes": 24,
+            "state": "missing",
+            "folder": "<HOME>/home/inn/tools/no_spec"
+          },
+          {
+            "name": "word_count",
+            "what": "Counts words",
+            "when": "asked for a count",
+            "example": {
+              "text": "a b"
+            },
+            "inputs": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "reads": [
+              "<HOME>/home/work"
+            ],
+            "writes": [],
+            "internet": true,
+            "downloads": 1,
+            "at": 5,
+            "lastUsed": 9,
+            "bytes": 162,
+            "state": "on",
+            "folder": "<HOME>/home/inn/tools/word_count"
+          },
+          {
+            "name": "zipper",
+            "what": "Zips folders",
+            "when": "",
+            "example": null,
+            "inputs": {},
+            "reads": [],
+            "writes": [],
+            "internet": false,
+            "downloads": 0,
+            "at": 3,
+            "lastUsed": 0,
+            "bytes": 36,
+            "state": "changed",
+            "folder": "<HOME>/home/inn/tools/zipper"
+          }
+        ],
+        "max": 30,
+        "sandbox": null
+      },
+      "mcp": {
+        "servers": [
+          {
+            "id": "unreal",
+            "name": "Unreal",
+            "url": "http://127.0.0.1:8000/mcp",
+            "cmd": "",
+            "args": [],
+            "cwd": "",
+            "env": [],
+            "on": true,
+            "tools": [
+              {
+                "name": "spawn",
+                "what": "Adds an actor",
+                "readOnly": true,
+                "risky": false,
+                "code": false
+              }
+            ],
+            "checked": 12,
+            "error": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "running": false,
+            "problem": ""
+          },
+          {
+            "id": "far-away",
+            "name": "Far away",
+            "url": "https://user:pw@Example.COM:8443/mcp?x=1",
+            "cmd": "",
+            "args": [],
+            "cwd": "",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "example.com isn't on this replicant matrix, and \"Don't send anything out\" is on. Bob only talks to apps on this replicant matrix (localhost or 127.0.0.1) while it is."
+          },
+          {
+            "id": "ipv6",
+            "name": "IPv6",
+            "url": "http://[::1]:9000/mcp",
+            "cmd": "",
+            "args": [],
+            "cwd": "",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": ""
+          },
+          {
+            "id": "blender-mcp",
+            "name": "Blender MCP",
+            "url": "",
+            "cmd": "uvx",
+            "args": [
+              "blender-mcp"
+            ],
+            "cwd": "",
+            "env": [
+              "BLENDER_KEY"
+            ],
+            "on": true,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": ""
+          },
+          {
+            "id": "root",
+            "name": "Root",
+            "url": "",
+            "cmd": "sudo",
+            "args": [
+              "ls"
+            ],
+            "cwd": "",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "sudo is never run by Bob: it runs as administrator."
+          },
+          {
+            "id": "sender",
+            "name": "Sender",
+            "url": "",
+            "cmd": "scp",
+            "args": [
+              "a",
+              "b:"
+            ],
+            "cwd": "",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "scp isn't run while \"Don't send anything out\" is on: it copies files to another replicant matrix."
+          },
+          {
+            "id": "wipe",
+            "name": "Wipe",
+            "url": "",
+            "cmd": "bash",
+            "args": [
+              "-c",
+              "rm -rf /tmp/x"
+            ],
+            "cwd": "",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "That command is refused: it deletes many files at once (Bob throws things away through the Files Hand, to the Recycle Bin)."
+          },
+          {
+            "id": "push",
+            "name": "Push",
+            "url": "",
+            "cmd": "git",
+            "args": [
+              "push"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "That command is refused: it pushes or sends code to another replicant matrix, and \"Don't send anything out\" is on."
+          },
+          {
+            "id": "script",
+            "name": "Script",
+            "url": "",
+            "cmd": "./run.sh",
+            "args": [],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "The script <HOME>/home/work/run.sh doesn't exist."
+          },
+          {
+            "id": "bad-script",
+            "name": "Bad script",
+            "url": "",
+            "cmd": "python3",
+            "args": [
+              "evil.py"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "The script evil.py is refused: it shuts down or restarts this replicant matrix."
+          },
+          {
+            "id": "secrets",
+            "name": "Secrets",
+            "url": "",
+            "cmd": "cat",
+            "args": [
+              ".env"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "That command touches a file with keys or passwords, which stays off-limits to Bob."
+          },
+          {
+            "id": "own-settings",
+            "name": "Own settings",
+            "url": "",
+            "cmd": "cat",
+            "args": [
+              "--file=<HOME>/home/inn/bob/settings.json"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "That command touches Bob's own settings folder, which he can't change himself."
+          },
+          {
+            "id": "read-only",
+            "name": "Read-only",
+            "url": "",
+            "cmd": "ls",
+            "args": [],
+            "cwd": "<HOME>/home/papers/locked",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "<HOME>/home/papers/locked is read-only for Bob (his own files, backups, or a project you marked read-only)."
+          },
+          {
+            "id": "nowhere",
+            "name": "Nowhere",
+            "url": "",
+            "cmd": "ls",
+            "args": [],
+            "cwd": "<HOME>/home/nowhere",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "The folder <HOME>/home/nowhere doesn't exist."
+          },
+          {
+            "id": "bat",
+            "name": "Bat",
+            "url": "",
+            "cmd": "run.bat",
+            "args": [
+              "a&b"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "The script <HOME>/home/work/run.bat doesn't exist."
+          },
+          {
+            "id": "cmd",
+            "name": "Cmd",
+            "url": "",
+            "cmd": "cmd.exe",
+            "args": [
+              "/k",
+              "dir"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "Only cmd /c (run one command) is allowed."
+          },
+          {
+            "id": "wscript",
+            "name": "Wscript",
+            "url": "",
+            "cmd": "C:/Windows/wscript.exe",
+            "args": [],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "wscript is never run by Bob: old script hosts make it too easy to hide what runs."
+          },
+          {
+            "id": "ok-script",
+            "name": "Ok script",
+            "url": "",
+            "cmd": "python3",
+            "args": [
+              "good.py",
+              "--out=result.txt"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": ""
+          },
+          {
+            "id": "cafe-tools",
+            "name": "App",
+            "url": "",
+            "cmd": "",
+            "args": [],
+            "cwd": "",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": "No program was given."
+          },
+          {
+            "id": "fine",
+            "name": "Fine",
+            "url": "",
+            "cmd": "node",
+            "args": [
+              "server.mjs"
+            ],
+            "cwd": "<HOME>/home/work",
+            "env": [],
+            "on": false,
+            "tools": [],
+            "checked": 0,
+            "error": "",
+            "running": false,
+            "problem": ""
+          }
+        ],
+        "presets": {
+          "blender": {
+            "name": "Blender",
+            "cmd": "uvx",
+            "args": [
+              "blender-mcp"
+            ],
+            "note": "Needs the Blender MCP add-on switched on in Blender (its panel: Connect), and uv (Bob can get it).",
+            "needsUv": true
+          },
+          "unreal": {
+            "name": "Unreal Engine",
+            "url": "http://127.0.0.1:8000/mcp",
+            "note": "Needs the editor open with its MCP plugin running. Use the address (or program) from your Unreal MCP plugin's own instructions; this one is a common default."
+          }
+        },
+        "idleMin": 5,
+        "uv": "own"
+      },
+      "packs": {
+        "packs": [
+          {
+            "id": "edited-pack",
+            "name": "edited",
+            "what": "",
+            "by": "",
+            "version": "",
+            "link": "",
+            "tools": [],
+            "jobs": [],
+            "at": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "changed"
+          },
+          {
+            "id": "gone-pack",
+            "name": "gone-pack",
+            "what": "",
+            "by": "",
+            "version": "",
+            "link": "",
+            "tools": [],
+            "jobs": [],
+            "at": 0,
+            "lastUsed": 0,
+            "bytes": 0,
+            "state": "missing"
+          },
+          {
+            "id": "word-tools",
+            "name": "Word tools",
+            "what": "Counts",
+            "by": "Someone",
+            "version": "1.0.0",
+            "link": "",
+            "tools": [
+              {
+                "name": "count"
+              }
+            ],
+            "jobs": [],
+            "at": 7,
+            "lastUsed": 0,
+            "bytes": 30,
+            "state": "on"
+          }
+        ],
+        "max": 20,
+        "folder": "<HOME>/home/inn/tool-packs"
+      },
+      "browser": {
+        "available": false,
+        "eyes": "eyes-brain",
+        "eyesCheck": false
+      },
+      "sort": {
+        "tokens": {
+          "name": "the old name",
+          "folder": "the folder it is in",
+          "artist": "artist",
+          "albumartist": "album artist",
+          "album": "album",
+          "title": "title",
+          "track": "track number",
+          "disc": "disc number",
+          "year": "year",
+          "genre": "genre",
+          "show": "TV show",
+          "season": "season",
+          "episode": "episode",
+          "month": "month",
+          "day": "day",
+          "date": "date (2026-11-11)",
+          "ext": "file type (mp3)",
+          "n": "a count (01, 02...)"
+        },
+        "examples": {
+          "songs": "Queen/A Night at the Opera/011 - Bohemian Rhapsody.mp3",
+          "songsx": "The Lighthouse (2019).mkv",
+          "pics": "2026/11/IMG_0042 {unknown}.jpg",
+          "empty": "{nothing}",
+          "con": "_con/IMG_0042 - ab.txt"
+        }
+      }
+    }
+  }
+}

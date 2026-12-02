@@ -128,6 +128,335 @@
       ]
     }
   },
+  "GET /api/hands": {
+    "status": 200,
+    "body": {
+      "candidates": [],
+      "settings": {
+        "enabled": false,
+        "held": false,
+        "free": false,
+        "today": false,
+        "files": {
+          "on": false
+        },
+        "sort": {
+          "on": false
+        },
+        "run": {
+          "on": false
+        },
+        "schedules": {
+          "on": false
+        },
+        "apps": {
+          "on": false
+        },
+        "office": {
+          "on": false
+        },
+        "security": {
+          "on": false
+        },
+        "maker": {
+          "on": false
+        },
+        "browser": {
+          "on": false
+        },
+        "mcp": {
+          "on": false
+        },
+        "routines": {
+          "on": false
+        },
+        "packs": {
+          "on": false
+        },
+        "folders": [],
+        "sortRules": [
+          {
+            "id": "music",
+            "label": "Music",
+            "on": true,
+            "exts": [
+              ".mp3",
+              ".flac",
+              ".m4a",
+              ".aac",
+              ".ogg",
+              ".opus",
+              ".wav",
+              ".wma",
+              ".aiff",
+              ".ape",
+              ".wv"
+            ],
+            "when": "",
+            "pattern": "{albumartist}/{album}/{track} {title}",
+            "dest": ""
+          },
+          {
+            "id": "tv",
+            "label": "TV episodes",
+            "on": true,
+            "exts": [
+              ".mp4",
+              ".mkv",
+              ".mov",
+              ".avi",
+              ".webm",
+              ".wmv",
+              ".m4v",
+              ".mpg",
+              ".mpeg",
+              ".ts"
+            ],
+            "when": "episode",
+            "pattern": "{show}/Season {season}/{show} - S{season}E{episode}",
+            "dest": ""
+          },
+          {
+            "id": "films",
+            "label": "Films and other videos",
+            "on": true,
+            "exts": [
+              ".mp4",
+              ".mkv",
+              ".mov",
+              ".avi",
+              ".webm",
+              ".wmv",
+              ".m4v",
+              ".mpg",
+              ".mpeg",
+              ".ts"
+            ],
+            "when": "notEpisode",
+            "pattern": "{title} ({year})/{title} ({year})",
+            "dest": ""
+          },
+          {
+            "id": "photos",
+            "label": "Photos",
+            "on": false,
+            "exts": [
+              ".jpg",
+              ".jpeg",
+              ".png",
+              ".heic",
+              ".heif",
+              ".webp",
+              ".gif",
+              ".tif",
+              ".tiff",
+              ".dng",
+              ".cr2",
+              ".nef",
+              ".arw"
+            ],
+            "when": "",
+            "pattern": "{year}/{year}-{month}/{date} {name}",
+            "dest": ""
+          }
+        ],
+        "readOnlyFolders": [],
+        "limits": {
+          "recycleOnly": true,
+          "secrets": true,
+          "readOnly": true,
+          "commands": true,
+          "sendOut": true,
+          "passwords": true
+        },
+        "timeoutMin": 15,
+        "strictOffline": false,
+        "eyesCheck": true
+      },
+      "hands": [
+        {
+          "id": "files",
+          "label": "Files",
+          "what": "Move, copy and rename files, zip and unzip, and tidy a folder such as Downloads. Only in the folders you tick below. Things he throws away go to the Recycle Bin (unless you switch off the \"Recycle Bin only\" limit), and every job can be undone."
+        },
+        {
+          "id": "sort",
+          "label": "Sort and rename",
+          "what": "Sorts and renames big groups of files, such as music, videos or photos, to the naming pattern you set for each kind of file below. He reads song tags and episode numbers, and can send each kind to its own folder (so Downloads can feed your library). Only in the folders ticked below. Every rename is shown first, nothing is overwritten, and the whole job can be undone."
+        },
+        {
+          "id": "run",
+          "label": "Run programs and scripts",
+          "what": "Run a command, script or program you approve, with its output live in the chat and a Stop button. Never as administrator, never with passwords, and some commands are always refused (formatting disks, boot settings, system registry, antivirus, user accounts, shutdown)."
+        },
+        {
+          "id": "schedules",
+          "label": "Schedules",
+          "what": "Do a job by himself at set times (once, daily, weekly, or every so many minutes) while Bob is open. You approve each schedule, and every action inside a run still asks for your OK, so a run with nobody at this replicant matrix just waits and then does nothing (unless \"Work without asking\" is on: then runs go ahead by themselves). Waking Bob when he is closed is a separate switch."
+        },
+        {
+          "id": "apps",
+          "label": "Open and use apps",
+          "what": "A trial on Linux (tested on an X11 desktop; Wayland is unproven in our lab, as we have yet to test it). Open apps from your app menu, read a window's buttons and fields (through AT-SPI, the Linux accessibility bus), and click, type or press keys in it, one approved action at a time. Needs python3-gi and gir1.2-atspi-2.0, plus xdotool on X11 or ydotool on Wayland. On X11 a red \"Bob is driving\" bar shows while he does; move the mouse or press Esc to stop him at once. On Wayland there is a notification instead, and only Esc stops him. Never terminals, admin tools, password managers, password fields, sign-in or password prompts, or his own window.",
+          "trial": true
+        },
+        {
+          "id": "office",
+          "label": "Office documents and converting",
+          "what": "Converts files (Word, Excel, PowerPoint, PDF, pictures, sound, video), reads office files, and makes or changes documents, spreadsheets and slides. Every file he makes or changes is shown on a card first; he never overwrites and backs up before changing. Documents use LibreOffice (or OpenOffice) and sound and video use FFmpeg, found on your replicant matrix or got in Settings, Engines; each runs only while it has a job. He saves only in the folders ticked below, plus his own Documents folder."
+        },
+        {
+          "id": "security",
+          "label": "Security and privacy",
+          "what": "Checks this replicant matrix's protection (firewall, updates, what starts when you sign in, what listens on the network), scans with ClamAV if it is installed, looks at suspicious files and links without opening them, and makes clean copies of photos before you share. He never turns protection off and never researches private people. Online look-ups need \"Web search\"."
+        },
+        {
+          "id": "maker",
+          "label": "Make his own tools",
+          "what": "When none of his tools fits a job, Bob can write a small new one, tested in a sandbox and read by his reviewer, and you see one card before it's added. A tool he made can only use its own folder and the folders listed on its card, can't start other programs, and only uses the internet if the card says so. Any downloads are pinned to one exact file. Tools he made are listed under Tools Bob made, where you can turn one off, see its code or remove it."
+        },
+        {
+          "id": "browser",
+          "label": "Use a browser",
+          "what": "Bob gets his own browser window (part of Bob, separate from your browser and its sign-ins): he opens a page, reads its links, buttons and fields, and clicks, types, scrolls or presses keys there, one approved action at a time, and can check the result with his eyes brain. While \"Don't send anything out\" is on he may only type into search boxes and never presses Send, Post, Submit, Buy or Upload. Never password fields, never his own pages, never downloads. The window is on this replicant matrix; the phone shows the cards."
+        },
+        {
+          "id": "mcp",
+          "label": "Connected apps (MCP)",
+          "what": "Works inside apps that offer Bob their tools through MCP, such as Unreal Engine or Blender with their MCP add-on: placing things in a level, changing a scene, reading what is there. You add each app below and switch it on; Bob starts or reaches it only when a job needs it and lets it go after 5 minutes unused. Every step shows a card with the app, the tool and its exact inputs. Only apps on this replicant matrix while \"Don't send anything out\" is on."
+        },
+        {
+          "id": "routines",
+          "label": "Routines",
+          "what": "Jobs you build yourself in the Routines editor by wiring boxes together, like Blueprints: something starts it (a time, a new file in a folder, new e-mail, a web page changing, or Run now), then Bob's tools, checks and results run in the order you wired them, by themselves, with no brain except at \"Ask the brain\" boxes. Bob never makes or changes a routine. Each one needs your OK on its card before it runs, and any change needs a new OK. The other Hands a routine uses must be on too, and the hard limits still apply."
+        },
+        {
+          "id": "packs",
+          "label": "Tool packs from other people",
+          "what": "Use tools and jobs that someone else made for Bob, from a folder or .zip you add below. Each pack comes in switched off and is checked first: plain JavaScript only, no programs. Its tools run in the same locked sandbox as the tools Bob makes himself, see only the files named on their card, and ask you every time, even when Bob works without asking. A job is written steps that Bob follows with his own Hands, each asking as usual."
+        }
+      ],
+      "limits": [
+        {
+          "id": "recycleOnly",
+          "label": "Recycle Bin only",
+          "on": "Things Bob throws away go to the Recycle Bin, so you can get them back.",
+          "off": "Bob can delete files for good with the Files Hand. They skip the Recycle Bin and can't be undone."
+        },
+        {
+          "id": "secrets",
+          "label": "Keep secret files private",
+          "on": "Bob never reads, lists, moves, zips or writes files with keys or passwords (.env, keystores, SSH keys, password databases).",
+          "off": "Bob can read, move and change files with keys and passwords, and run commands that touch them."
+        },
+        {
+          "id": "readOnly",
+          "label": "Read-only projects stay read-only",
+          "on": "The read-only projects listed under this switch can be read but never changed.",
+          "off": "Bob can change files in projects you marked read-only. His own code and settings stay locked."
+        },
+        {
+          "id": "commands",
+          "label": "Block dangerous commands",
+          "on": "Commands that format disks, change boot or the system registry, touch antivirus or user accounts, ask for admin, shut down, or delete many files at once are refused.",
+          "off": "Bob can run any command, including ones that wipe disks, change the registry or shut down this replicant matrix."
+        },
+        {
+          "id": "sendOut",
+          "label": "Don't send anything out",
+          "on": "Bob's Hands never send your things off this replicant matrix (your computer): no uploads, posts, git push, or typing and Send in browsers, email or chat apps.",
+          "more": "Web searches and opening a page still work (the search words and the address go to that site). Cloud helpers have their own switch.",
+          "off": "Bob can upload files, post to websites, push code and type or send in browsers, email and chat apps."
+        },
+        {
+          "id": "passwords",
+          "label": "Never type into password fields",
+          "on": "Bob never types into a password box in an app.",
+          "off": "Bob can type into password boxes in apps (he still can't read what is in them)."
+        }
+      ],
+      "readOnly": [],
+      "roots": [],
+      "recipes": [],
+      "journal": [],
+      "runs": [],
+      "running": [],
+      "office": {
+        "office": {
+          "name": "LibreOffice",
+          "version": "",
+          "where": "pc",
+          "dir": "/usr/lib/libreoffice/program"
+        },
+        "ffmpeg": null,
+        "pictures": null
+      },
+      "selfTools": {
+        "tools": [],
+        "max": 30,
+        "sandbox": null
+      },
+      "mcp": {
+        "servers": [],
+        "presets": {
+          "blender": {
+            "name": "Blender",
+            "cmd": "uvx",
+            "args": [
+              "blender-mcp"
+            ],
+            "note": "Needs the Blender MCP add-on switched on in Blender (its panel: Connect), and uv (Bob can get it).",
+            "needsUv": true
+          },
+          "unreal": {
+            "name": "Unreal Engine",
+            "url": "http://127.0.0.1:8000/mcp",
+            "note": "Needs the editor open with its MCP plugin running. Use the address (or program) from your Unreal MCP plugin's own instructions; this one is a common default."
+          }
+        },
+        "idleMin": 5,
+        "uv": "pc"
+      },
+      "packs": {
+        "packs": [],
+        "max": 20,
+        "folder": "<HOME>/home/inn/tool-packs"
+      },
+      "browser": {
+        "available": false,
+        "eyes": "",
+        "eyesCheck": true
+      },
+      "sort": {
+        "tokens": {
+          "name": "the old name",
+          "folder": "the folder it is in",
+          "artist": "artist",
+          "albumartist": "album artist",
+          "album": "album",
+          "title": "title",
+          "track": "track number",
+          "disc": "disc number",
+          "year": "year",
+          "genre": "genre",
+          "show": "TV show",
+          "season": "season",
+          "episode": "episode",
+          "month": "month",
+          "day": "day",
+          "date": "date (2026-11-11)",
+          "ext": "file type (mp3)",
+          "n": "a count (01, 02...)"
+        },
+        "examples": {
+          "music": "Queen/A Night at the Opera/11 Bohemian Rhapsody.mp3",
+          "tv": "Star Trek/Season 01/Star Trek - S01E04.mp4",
+          "films": "The Lighthouse (2019)/The Lighthouse (2019).mp4",
+          "photos": "2026/2026-11/2026-11-11 IMG_0042.jpg"
+        }
+      }
+    }
+  },
   "GET /api/hardware": {
     "status": 200,
     "body": {

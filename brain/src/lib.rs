@@ -14,6 +14,7 @@ pub mod chats;
 pub mod core_config;
 pub mod history;
 pub mod config;
+pub mod hands;
 pub mod hash;
 pub mod home;
 pub mod host;
@@ -184,6 +185,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
     Route { group: "lab-live", method: "GET", path: "/api/lab/lessons", handle: lab::get_lessons },
+    // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
+    // are Node's memory (Rust gives a Bob that has started nothing).
+    Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

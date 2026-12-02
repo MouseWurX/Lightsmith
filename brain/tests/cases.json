@@ -26,6 +26,10 @@
       "/brains/2/room/65536/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
       "/brains/2/room/131072/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
       "/brains/2/room/131072/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared"
+    },
+    "/api/hands": {
+      "/selfTools/netGuard": "whether Node itself can keep a made tool off the network (its --allow-net flag): Node's own runtime, not a setting; Lightsmith says false until it runs made tools itself",
+      "/packs/netGuard": "the same flag, for tool packs"
     }
   },
   "homes": {
@@ -59,7 +63,8 @@
       "GET /api/lab/runs",
       "GET /api/lab/learn",
       "GET /api/lab/guard",
-      "GET /api/lab/lessons"
+      "GET /api/lab/lessons",
+      "GET /api/hands"
     ],
     "chatty": [
       "GET /api/history",
@@ -324,6 +329,12 @@
       "GET /api/lab/learn",
       "GET /api/lab/guard",
       "GET /api/lab/lessons"
+    ],
+    "hands": [
+      "GET /api/hands"
+    ],
+    "hands-off": [
+      "GET /api/hands"
     ]
   }
 }

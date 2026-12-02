@@ -1,0 +1,102 @@
+[
+ {
+  "id": "r0",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r1",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r2",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r3",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r4",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r5",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r6",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r7",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r8",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r9",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r10",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r11",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r12",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r13",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r14",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r15",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r16",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r17",
+  "line": "npm test",
+  "code": 1
+ },
+ {
+  "id": "r18",
+  "line": "npm test",
+  "code": 0
+ },
+ {
+  "id": "r19",
+  "line": "npm test",
+  "code": 1
+ }
+]

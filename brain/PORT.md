@@ -66,7 +66,8 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | voice | GET /api/talk, /api/voice/samples (voice.rs) | ported, parity on 2 voice homes (Kokoro, Piper and Chatterbox set up, samples saved and shipped, xAI picked with a key; nothing set up) and 5 older homes; can switch on now (Node reads settings, keys.json and the voice files on each call) |
 | 4 | voice: run | POST /api/transcribe, /api/speak, /api/talk/hear, /api/talk/say, /api/voice/sample | cut-over, not wired: what each one starts or sends (whisper-cli, Piper, the Kokoro and Chatterbox worker with its job line, Bob's own ears and their request, Ollama, an OpenAI-style address, xAI's hearing and voice), the words read aloud, the voice per Bob and the words heard are byte-identical to Node's in 33 cases (tests/voice_args.rs); left: running them (the worker kept ten minutes, the ears' start and stop) and raw bodies in `Call` and `Reply` for the recording in and the sound out |
 | 4 | voice: writes | POST /api/talk (talkWithBob, talkCloud, talkCloudVoice, the xAI key), /api/voice/samples/clear | Node's: settings.json and keys.json writes (the other settings writes' port) |
-| 4 | hands | GET /api/hands, /api/hands/schedules | not started |
+| 4 | hands | GET /api/hands (hands.rs) | ported, parity on 2 Hands homes (folders offered and allowed, recipes, file jobs and runs, tools Bob made in every state, tool packs, 20 connected apps with hands-run.js checkCommand's refusals, Sort and rename examples; everything off with the limits lifted and a file job Node can't read) and 3 older homes; cut-over: what is running, the made-tools sandbox check and the started connected apps are Node's memory (Rust gives a Bob that has started nothing) |
+| 4 | hands: schedules | GET /api/hands/schedules | not started: the next run is worked out in the computer's own time zone, which `Machine` does not carry yet (as for rent), and Node renames a schedules.json it can't read while answering |
 | 4 | hands: writes | POST /api/hands/{settings,stop,stop-all,hold,quick,undo,recipes,selftest,pwned,run-recipe,mytools,sandbox,mcp,packs,browser}, POST /api/hands/schedules | not started (cut-over: Hands' running commands, MCP apps, the Windows task) |
 | 4 | lab | GET /api/lab/recipes, /api/lab/measures, /api/lab/brain-scores, /api/lab/runs (lab.rs) | ported, parity on 2 Lab homes (lesson sets of every kind, Challenges scores old and new, measurements, step runs; the Lab off) and 5 older homes; can switch on now (Node reads these files on each call) |
 | 4 | lab-live | GET /api/lab/learn, /api/lab/guard, /api/lab/lessons | ported, parity on the same 7 homes; cut-over: ready, why, wake, busy, brain and ctx are Node's engine in memory (learnBrain); Rust gives Node's answer with no brain loaded |
@@ -241,6 +242,27 @@ Writes that stay Node's, and what each would take:
   aren't blank, so a set written with Windows line ends counts the same. Lesson sets, score files and the done list
   are read with JSON.parse, so a file that starts with a byte-order mark counts as missing, except the Lessons done
   list, which drops the mark.
+
+## Hands (hands.rs)
+
+- GET /api/hands is hands.js handsView. The fixed lists (the Hands and their words per system, the hard limits, the
+  Sort and rename tokens and samples, the connected-app presets) come from Bob's source through
+  `node brain/tools/rest-tables.mjs <bob>/app`, and so do hands-run.js's command rules, which Bob doesn't export: the
+  generator reads them from the file's text. `check_command` is the whole of checkCommand (programs never run, script
+  hosts, sending programs, the text patterns run as JavaScript reads them, paths to secrets and to Bob's own settings,
+  scripts read and checked, .bat arguments, cmd's switches), ready for run_command and recipes later.
+- The usual folders in the home folder, the home folder as a connected app's working folder and the places uvx is
+  looked for are the computer's own, asked through the `Machine`.
+- mcp.js slug folds accents with NFKD; Rust has no Unicode normalization of its own, so the generator writes Node's
+  decomposition of every character that holds a letter or digit (data/rest-tables.json, hands.nfkd).
+- Deliberate difference: netGuard (selfTools and packs) is whether the Node running Bob accepts --allow-net; Lightsmith
+  says false until it runs made tools itself. The parity test leaves both out.
+- Node behaviour kept: a file job without steps (or a null one) among the newest 15 makes the whole page a 500 with
+  the TypeError's words. A connected-app record that is null empties the list. A made tool's size adds up until the
+  first file that can't be read. Recipes, the run log, the journal, the made tools and the connected apps are read with
+  JSON.parse, so a byte-order mark makes them empty; the tool packs' list drops the mark. Node's GET also clears made
+  tools past their 30 days on the shelf and opens the locked store for the apps' keys (writes); Rust only reads, and
+  its answer is the same since the view lists neither.
 
 ## Pictures (painter.rs)
 

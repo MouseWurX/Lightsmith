@@ -1,0 +1,159 @@
+{
+ "servers": [
+  {
+   "name": "Unreal",
+   "url": "http://127.0.0.1:8000/mcp",
+   "on": true,
+   "tools": [
+    {
+     "name": "spawn",
+     "what": "Adds an actor",
+     "readOnly": true
+    },
+    {
+     "what": "no name"
+    },
+    null
+   ],
+   "checked": "12",
+   "error": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  {
+   "name": "Far away",
+   "url": "https://user:pw@Example.COM:8443/mcp?x=1"
+  },
+  {
+   "name": "IPv6",
+   "url": "http://[::1]:9000/mcp"
+  },
+  {
+   "name": "Blender <MCP>",
+   "cmd": "uvx",
+   "args": [
+    "blender-mcp",
+    5,
+    "x\u0000y"
+   ],
+   "env": {
+    "BLENDER_KEY": "secret",
+    "bad key": "x",
+    "N": 5
+   },
+   "on": true
+  },
+  {
+   "name": "Root",
+   "cmd": "sudo",
+   "args": [
+    "ls"
+   ]
+  },
+  {
+   "name": "Sender",
+   "cmd": "scp",
+   "args": [
+    "a",
+    "b:"
+   ]
+  },
+  {
+   "name": "Wipe",
+   "cmd": "bash",
+   "args": [
+    "-c",
+    "rm -rf /tmp/x"
+   ]
+  },
+  {
+   "name": "Push",
+   "cmd": "git",
+   "args": [
+    "push"
+   ],
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Script",
+   "cmd": "./run.sh",
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Bad script",
+   "cmd": "python3",
+   "args": [
+    "evil.py"
+   ],
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Secrets",
+   "cmd": "cat",
+   "args": [
+    ".env"
+   ],
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Own settings",
+   "cmd": "cat",
+   "args": [
+    "--file=<ROOT>/home/inn/bob/settings.json"
+   ],
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Read-only",
+   "cmd": "ls",
+   "cwd": "<ROOT>/home/papers/locked"
+  },
+  {
+   "name": "Nowhere",
+   "cmd": "ls",
+   "cwd": "<ROOT>/home/nowhere"
+  },
+  {
+   "name": "Bat",
+   "cmd": "run.bat",
+   "args": [
+    "a&b"
+   ],
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Cmd",
+   "cmd": "cmd.exe",
+   "args": [
+    "/k",
+    "dir"
+   ],
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Wscript",
+   "cmd": "C:/Windows/wscript.exe",
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "Ok script",
+   "cmd": "python3",
+   "args": [
+    "good.py",
+    "--out=result.txt"
+   ],
+   "cwd": "<ROOT>/home/work"
+  },
+  {
+   "name": "",
+   "cmd": "  ",
+   "id": "Caf\u00e9 Tools"
+  },
+  {
+   "name": "Fine",
+   "cmd": "node",
+   "args": [
+    "server.mjs"
+   ],
+   "cwd": "<ROOT>/home/work"
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "servers": [
+  {
+   "name": "Far away",
+   "url": "https://example.com/mcp"
+  },
+  {
+   "name": "Root",
+   "cmd": "sudo",
+   "args": [
+    "ls"
+   ]
+  },
+  {
+   "name": "Sender",
+   "cmd": "scp",
+   "args": [
+    "a",
+    "b:"
+   ]
+  },
+  {
+   "name": "Secrets",
+   "cmd": "cat",
+   "args": [
+    ".env"
+   ]
+  }
+ ]
+}
