@@ -14,7 +14,8 @@
       "GET /api/status",
       "GET /api/topics",
       "GET /api/search?q=cat",
-      "GET /api/pins?session=main"
+      "GET /api/pins?session=main",
+      "GET /api/brain"
     ],
     "chatty": [
       "GET /api/history",
@@ -68,6 +69,14 @@
     ],
     "broken": [
       "GET /api/settings"
+    ],
+    "status-coding": [
+      "GET /api/status",
+      "GET /api/brain"
+    ],
+    "status-gaming": [
+      "GET /api/status",
+      "GET /api/brain"
     ]
   }
 }

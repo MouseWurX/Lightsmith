@@ -14,6 +14,8 @@ pub mod config;
 pub mod home;
 pub mod js;
 pub mod settings;
+pub mod engine;
+pub mod status;
 
 use serde_json::Value;
 
@@ -69,16 +71,18 @@ pub struct Brain {
     pub home: Home,
     /// The computer Bob runs on (system, user, environment keys). Tests pass a made-up one.
     pub machine: Machine,
+    /// Bob's own engine (Lamplight): what runs, and how it is started (engine/). Holds nothing until the cut-over.
+    pub engine: engine::Engines,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
-        Brain { home, machine: Machine::this_computer() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
-        Brain { home, machine }
+        Brain { home, machine, engine: engine::Engines::default() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -123,6 +127,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chats", method: "GET", path: "/api/search", handle: chats::get_search },
     Route { group: "chats", method: "GET", path: "/api/pins", handle: chats::get_pins },
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
+    Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
+    Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

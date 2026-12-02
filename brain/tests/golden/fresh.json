@@ -1,4 +1,30 @@
 {
+  "GET /api/brain": {
+    "status": 200,
+    "body": {
+      "mode": "wake",
+      "holds": false,
+      "bigSession": false,
+      "session": "Normal",
+      "state": "asleep",
+      "models": [],
+      "gb": 0,
+      "ramGB": null,
+      "chatBrain": null,
+      "sleepAfter": "5 minutes",
+      "bigGrace": "2 minutes",
+      "wakeSeconds": null,
+      "engineOk": true,
+      "speed": null,
+      "handoff": {
+        "card": "free",
+        "loading": null,
+        "waiting": 0,
+        "painter": "unavailable",
+        "ready": {}
+      }
+    }
+  },
   "GET /api/chats": {
     "status": 200,
     "body": {

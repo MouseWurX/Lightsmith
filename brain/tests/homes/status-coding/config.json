@@ -1,0 +1,28 @@
+{
+  "host": "127.0.0.1",
+  "port": 7777,
+  "engine": "llamacpp",
+  "llamacpp": {
+    "port": 8091,
+    "ctx": 32768,
+    "args": ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"],
+    "modelArgs": {},
+    "models": {}
+  },
+  "models": {
+    "bob": "qwen3.6-35b-a3b",
+    "tinker": "coder-big",
+    "ledger": "qwen3.6-35b-a3b",
+    "scout": "qwen3.6-35b-a3b",
+    "painter": "qwen3.6-35b-a3b",
+    "reviewer": "qwen3.6-35b-a3b"
+  },
+  "readRoots": [],
+  "readOnlyRoots": [],
+  "projects": {},
+  "stt": { "provider": "whispercpp" },
+  "remote": { "enabled": false, "passcode": "", "hosts": [], "bindAddress": "0.0.0.0" },
+  "cloud": [
+    { "name": "example-provider", "enabled": true, "baseUrl": "https://api.example.com/v1", "model": "model-name", "apiKeyEnv": "LIGHTSMITH_PARITY_NO_SUCH_KEY", "roughCostPerJob": "a few cents" }
+  ]
+}
