@@ -1,0 +1,30 @@
+{
+  "howtos": [
+    {
+      "id": "h1",
+      "name": "Make a spreadsheet budget",
+      "when": "budget asked",
+      "steps": [
+        {
+          "did": "made the sheet"
+        }
+      ],
+      "made": 1764000000000
+    },
+    {
+      "id": "h2",
+      "name": "Resize photos",
+      "when": "photos too big",
+      "steps": [],
+      "made": 1764100000000
+    },
+    {
+      "id": "h4",
+      "name": "Recently deleted",
+      "when": "sometimes",
+      "steps": [],
+      "made": 1764200000000,
+      "deleted": 4102444800000
+    }
+  ]
+}

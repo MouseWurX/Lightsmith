@@ -10,6 +10,12 @@
       "GET /api/chats",
       "GET /api/settings",
       "GET /api/status"
+    ],
+    "many": [
+      "GET /api/settings"
+    ],
+    "broken": [
+      "GET /api/settings"
     ]
   }
 }

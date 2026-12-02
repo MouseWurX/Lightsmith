@@ -1,0 +1,20 @@
+{
+  "tidy_csv": {
+    "what": "Tidies a CSV file",
+    "on": true,
+    "hashes": {},
+    "at": 1764000000000
+  },
+  "word_count": {
+    "what": "Counts words",
+    "on": false,
+    "hashes": {},
+    "at": 1764000000000
+  },
+  "shelved": {
+    "what": "On the shelf",
+    "hashes": {},
+    "at": 1764000000000,
+    "deleted": 4102444800000
+  }
+}

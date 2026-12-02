@@ -1,0 +1,26 @@
+{
+  "tools": {
+    "read_file": {
+      "wins": 12,
+      "misses": 1
+    },
+    "web_search": {
+      "wins": 2,
+      "misses": 5,
+      "notes": [
+        "blocked by the site"
+      ]
+    },
+    "make_chart": {
+      "wins": 4
+    },
+    "zip_files": {
+      "wins": 4,
+      "misses": 0
+    },
+    "convert_file": {
+      "wins": 0,
+      "misses": 5
+    }
+  }
+}
