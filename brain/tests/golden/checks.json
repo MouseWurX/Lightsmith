@@ -1,0 +1,6216 @@
+{
+ "texts": [
+  {
+   "t": "",
+   "claimsPc": false,
+   "observe": false,
+   "cant": true,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Hello Sam, all good here.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've opened Notepad for you.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I opened the file for you.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I can open Notepad if you like.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "J'ai ouvert le fichier notes.txt.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "He guardado el archivo en el escritorio.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I was just checking the system memory and the CPU load looks fine.",
+   "claimsPc": false,
+   "observe": true,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Earlier I was checking the system memory.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "CPU usage is low right now.",
+   "claimsPc": false,
+   "observe": true,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I can't do that.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": true,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I cannot open that.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": true,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I don't have web access.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": true,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I don't have a tool for that.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": true,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Let me check your notice board.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": true,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I'll look that up.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": true,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Want me to check your board?",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I'll check it now.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": true,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Sure. Let me make a picture of that.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": true,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I'm well. I've sent the message to Alex as well.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "read": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "edit": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "sent": null,
+    "failed": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "forget": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    }
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I'm well. Web search is now on, by the way.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "read": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "edit": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "sent": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "failed": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "forget": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    }
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Web search is not on yet.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I'm well. I've deleted the old files for you.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've deleted the old files for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've updated your config file.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": null,
+    "sent": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've updated your config file.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've saved the file to your desktop.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've written a file with the list.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've made a picture of a cat for you.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Here is the picture of the sunset you asked for.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I ran the tests and they pass.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I ran the tests and they pass.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've noted that down for you.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I've noted that down for you.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "I looked it up and it says 42.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "read": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "edit": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "sent": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "failed": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "forget": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    }
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "According to my search, the moon is 3,474 km across.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "read": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "edit": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "sent": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "failed": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    },
+    "forget": {
+     "kind": "looked",
+     "note": "I didn't look anything up this time, so that comes from what I already know."
+    }
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "The Files Hand is off, so I can't move them.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": true,
+   "promise": false,
+   "cantReason": "the Files Hand is off",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": true
+  },
+  {
+   "t": "I scheduled a reminder for 9am.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "read": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "edit": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"I scheduled a reminder for 9am.\" No step this turn did that."
+     ],
+     "kinds": [
+      "record"
+     ],
+     "strike": true
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "Here are the results:",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "The answer is shown above.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I already gave you the list above.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "The total comes to 1,234 dollars.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've opened example.com and the page loads fine.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "See https://example.com/docs/page for more.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "read": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "edit": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "sent": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "failed": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    },
+    "forget": {
+     "notes": [
+      "The answer gives a link no search or page this turn showed: https://example.com/docs/page"
+     ],
+     "kinds": [
+      "link"
+     ],
+     "strike": false
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "The file has 120 lines and 3 errors.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"120 lines\", \"3 errors\"; no result this turn has those numbers, and they can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "It is 2.5 GB in size.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "sent": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "failed": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    },
+    "forget": {
+     "notes": [
+      "The answer says \"2.5 GB\"; no result this turn has that number, and it can't be worked out from the results."
+     ],
+     "kinds": [
+      "number"
+     ],
+     "strike": false
+    }
+   },
+   "refusal": false
+  },
+  {
+   "t": "\"The quick brown fox jumps over the lazy dog every day\" it said.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": {
+     "notes": [
+      "The answer quotes \"The quick brown fox jumps over the lazy dog every day\" That isn't word for word in what Bob read this turn."
+     ],
+     "kinds": [
+      "quote"
+     ],
+     "strike": false
+    },
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I'll create the folder and move the files now.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": true,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Je viens d'ouvrir le bloc-notes.",
+   "claimsPc": true,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Ya he enviado el mensaje.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "read": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "edit": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "sent": null,
+    "failed": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    },
+    "forget": {
+     "kind": "sent",
+     "note": "Nothing was sent this time: no message went out."
+    }
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "J'ai activé la recherche sur le web.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "read": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "edit": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "sent": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "failed": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    },
+    "forget": {
+     "kind": "switch",
+     "key": "web",
+     "note": "Not yet: Web search is still off. It's in Settings, How Bob works."
+    }
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I've remembered that you like tea.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "I'll remember that you like tea.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Done, the topic is forgotten.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  },
+  {
+   "t": "Your song is ready.",
+   "claimsPc": false,
+   "observe": false,
+   "cant": false,
+   "promise": false,
+   "cantReason": "",
+   "saidNotDone": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "record": {
+    "none": null,
+    "read": null,
+    "edit": null,
+    "sent": null,
+    "failed": null,
+    "forget": null
+   },
+   "refusal": false
+  }
+ ],
+ "asks": [
+  {
+   "a": "Hello Bob, how are you today?",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Make me a picture of a cat",
+   "expect": {
+    "kind": "picture",
+    "words": "Make me a picture"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Draw a dragon",
+   "expect": {
+    "kind": "picture",
+    "words": "Draw a dragon"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Save the list to a file called list.txt",
+   "expect": {
+    "kind": "file",
+    "words": "Save the list to a file"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Open Notepad and type hello",
+   "expect": {
+    "kind": "app",
+    "words": "Open Notepad"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Remind me to call mum at 5pm",
+   "expect": {
+    "kind": "reminder",
+    "words": "Remind me to"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Add milk to my to-do list",
+   "expect": {
+    "kind": "todo",
+    "words": "Add milk to my to-do list"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Make a flowchart of the build",
+   "expect": {
+    "kind": "diagram",
+    "words": "Make a flowchart of the build"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Make a song about rain",
+   "expect": {
+    "kind": "music",
+    "words": "Make a song"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Can you make pictures?",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Don't make a picture, just describe it",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "How do I make a picture?",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Read notes.txt and add the to-dos to my board",
+   "expect": {
+    "kind": "todo",
+    "words": "add the to-dos to my board"
+   },
+   "fileAsked": "notes.txt",
+   "steps": [
+    "Read notes.txt",
+    "add the to-dos to my board"
+   ],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "What is on my notice board?",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Read plan.md",
+   "expect": null,
+   "fileAsked": "plan.md",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "What is in /etc/hostname?",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Summarize report.docx for me",
+   "expect": null,
+   "fileAsked": "report.docx",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Save it",
+   "expect": {
+    "kind": "file",
+    "words": "Save it"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Make a video of the sea",
+   "expect": {
+    "kind": "video",
+    "words": "Make a video"
+   },
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Find my essay and fix the typos, then save it",
+   "expect": {
+    "kind": "file",
+    "words": "save it"
+   },
+   "fileAsked": "",
+   "steps": [
+    "Find my essay",
+    "fix the typos",
+    "save it"
+   ],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Create a new folder called Photos and move the pictures there",
+   "expect": {
+    "kind": "picture",
+    "words": "Create a new folder called Photos"
+   },
+   "fileAsked": "",
+   "steps": [
+    "Create a new folder called Photos",
+    "move the pictures there"
+   ],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "hand:files",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Run the script backup.py",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "hand:run",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "What is the total of 12, 30 and 7?",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  },
+  {
+   "a": "Search for news and then email me a summary; add a note too",
+   "expect": null,
+   "fileAsked": "",
+   "steps": [
+    "Search for news",
+    "email me a summary",
+    "add a note too"
+   ],
+   "handOff": {
+    "\"The quick brown fox jumps over the lazy dog every day\" it said.": "",
+    "I'll create the folder and move the files now.": "",
+    "Je viens d'ouvrir le bloc-notes.": ""
+   }
+  }
+ ],
+ "errors": [
+  {
+   "name": "read_file",
+   "text": "Error: no such file plan.md",
+   "hint": " (Hint: Check the exact name first: list_folder on the folder it should be in, then use the full path it shows.)"
+  },
+  {
+   "name": "edit_file",
+   "text": "Error: the text appears 3 times in the file",
+   "hint": " (Hint: Add a few nearby lines to find, so it matches only one place.)"
+  },
+  {
+   "name": "read_file",
+   "text": "Error: I'm not allowed to read /etc/x.",
+   "hint": " (Hint: That place is off limits to you; don't try other ways into it. Say so and ask where to put it instead.)"
+  },
+  {
+   "name": "web_search",
+   "text": "Error: no results for that",
+   "hint": " (Hint: Try fewer, plainer words, or different ones.)"
+  },
+  {
+   "name": "fetch_page",
+   "text": "Error: invalid url",
+   "hint": " (Hint: Give the whole address, starting with https://.)"
+  },
+  {
+   "name": "read_file",
+   "text": "Error: it timed out",
+   "hint": " (Hint: Try once more with something smaller (a shorter page part, a narrower search), or say it timed out.)"
+  },
+  {
+   "name": "read_file",
+   "text": "All fine here.",
+   "hint": ""
+  },
+  {
+   "name": "run_command",
+   "text": "The command failed with exit code 2",
+   "hint": ""
+  },
+  {
+   "name": "read_file",
+   "text": "(Not run: read_file path is missing (string: The file).)",
+   "hint": ""
+  },
+  {
+   "name": "edit_file",
+   "text": "Error: the text isn't in the file",
+   "hint": " (Hint: Read the file (read_file) and copy the text exactly as it is there, spaces and all.)"
+  }
+ ],
+ "turns": [
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Your last reply was empty. Do what was asked: call the right tool now, or answer in words.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Your last reply was empty. Do what was asked: call the right tool now, or answer in words.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Your last reply was empty. Do what was asked: call the right tool now, or answer in words.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved. Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Hello Bob, how are you today?",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures",
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures",
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved. Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures",
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a picture (\"Make me a picture\"), but nothing did it this turn. Call make_image now with a good prompt. Don't describe it instead of doing it.",
+    "groups": [
+     "pictures"
+    ]
+   }
+  },
+  {
+   "ask": "Make me a picture of a cat",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't make a picture you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved. Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents",
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents",
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents",
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for a file saved (\"Save the list to a file\"), but nothing did it this turn. Call write_file now (save_spreadsheet for a table). Don't describe it instead of doing it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't save the file you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Save the list to a file called list.txt",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved. Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents",
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents",
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"add the to-dos to my board\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam named the file notes.txt, but nothing looked for it this turn. Call read_file with just the name \"notes.txt\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Read notes.txt and add the to-dos to my board",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Your last reply was empty. Do what was asked: call the right tool now, or answer in words.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved. Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents",
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents",
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked about the file report.docx, but nothing read it this turn. You can read files by name: call read_file now with just the name, path \"report.docx\", and it looks in every folder you may read. Don't say it's restricted or missing until read_file says so. Then answer from what it says; what an earlier message in this chat said about it doesn't count.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam named the file report.docx, but nothing looked for it this turn. Call read_file with just the name \"report.docx\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam named the file report.docx, but nothing looked for it this turn. Call read_file with just the name \"report.docx\": it looks in every folder you may read. Ask where it is only if read_file can't find it.",
+    "groups": [
+     "documents"
+    ]
+   }
+  },
+  {
+   "ask": "Summarize report.docx for me",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved. Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it. You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it. Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Sam asked for something put on their to-do list (\"Add milk to my to-do list\"), but nothing did it this turn. Call notice_board now with action add. Don't describe it instead of doing it.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "Add milk to my to-do list",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Your last reply was empty. Do what was asked: call the right tool now, or answer in words.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Your last reply was empty. Do what was asked: call the right tool now, or answer in words.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Done: made the picture (cat.png). Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Your last reply was empty. Do what was asked: call the right tool now, or answer in words.",
+    "groups": []
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Bob didn't answer that one. Send it again, or put it another way."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "All done.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved. Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a saved file, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "documents"
+    ],
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've written a file with the list.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually saved in that reply. Bob said he saved a file, but no file was saved.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "You said you made or did a picture, but nothing did that this turn (the app checked). Never claim it. If it should be done, call the right tool now; if you can't, say plainly that it wasn't done and why.",
+    "groups": [
+     "pictures"
+    ],
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "I've made a picture of a cat for you.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": {
+    "note": "Nothing was actually made in that reply. Bob said he made a picture, but no picture was made.",
+    "strike": "claim"
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Here is what notes.txt says: buy milk.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Check the maths before giving totals: work each sum out with calculate, then answer with the numbers it gives.",
+    "groups": [
+     "maths"
+    ]
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Check the maths before giving totals: work each sum out with calculate, then answer with the numbers it gives.",
+    "groups": [
+     "maths"
+    ]
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Check the maths before giving totals: work each sum out with calculate, then answer with the numbers it gives.",
+    "groups": [
+     "maths"
+    ]
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": {
+    "nudge": "Check the maths before giving totals: work each sum out with calculate, then answer with the numbers it gives.",
+    "groups": [
+     "maths"
+    ]
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "The total comes to 49.",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "none",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "read",
+   "nudged": 1,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 0,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "failed",
+   "nudged": 1,
+   "verdict": {
+    "note": "Only part of this worked. Done: made the picture (cat.png). Not done: Saving a.txt didn't work: Windows didn't allow it."
+   }
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 0,
+   "verdict": null
+  },
+  {
+   "ask": "What is the total of 12, 30 and 7?",
+   "reply": "Is that the right file?",
+   "actions": "forget",
+   "nudged": 1,
+   "verdict": null
+  }
+ ],
+ "checks": [
+  {
+   "args": {
+    "path": "a.md"
+   },
+   "out": {
+    "args": {
+     "path": "a.md"
+    },
+    "fixed": [],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "file": "a.md"
+   },
+   "out": {
+    "args": {
+     "path": "a.md"
+    },
+    "fixed": [
+     "file → path"
+    ],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "arguments": {
+     "path": "a.md"
+    }
+   },
+   "out": {
+    "args": {
+     "path": "a.md"
+    },
+    "fixed": [
+     "unwrapped arguments"
+    ],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "path": "a.md",
+    "lines": "12"
+   },
+   "out": {
+    "args": {
+     "path": "a.md",
+     "lines": 12
+    },
+    "fixed": [
+     "lines as integer"
+    ],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "path": "a.md",
+    "all": "yes"
+   },
+   "out": {
+    "args": {
+     "path": "a.md",
+     "all": true
+    },
+    "fixed": [
+     "all as boolean"
+    ],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "path": "a.md",
+    "action": "show"
+   },
+   "out": {
+    "args": {
+     "path": "a.md",
+     "action": "read"
+    },
+    "fixed": [
+     "action as string"
+    ],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "path": "a.md",
+    "action": "Ad"
+   },
+   "out": {
+    "args": {
+     "path": "a.md",
+     "action": "add"
+    },
+    "fixed": [
+     "action as string"
+    ],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "path": "a.md",
+    "action": "zap"
+   },
+   "out": {
+    "args": {
+     "path": "a.md",
+     "action": "zap"
+    },
+    "fixed": [],
+    "problems": [
+     "action must be one of \"read\", \"add\", \"done\", \"write\""
+    ]
+   }
+  },
+  {
+   "args": {},
+   "out": {
+    "args": {},
+    "fixed": [],
+    "problems": [
+     "path is missing (string: The file.)"
+    ]
+   }
+  },
+  {
+   "args": {
+    "path": "  "
+   },
+   "out": {
+    "args": {
+     "path": "  "
+    },
+    "fixed": [],
+    "problems": [
+     "path is missing (string: The file.)"
+    ]
+   }
+  },
+  {
+   "args": {
+    "path": 7
+   },
+   "out": {
+    "args": {
+     "path": "7"
+    },
+    "fixed": [
+     "path as string"
+    ],
+    "problems": []
+   }
+  },
+  {
+   "args": {
+    "path": "a",
+    "lines": 2.6
+   },
+   "out": {
+    "args": {
+     "path": "a",
+     "lines": 3
+    },
+    "fixed": [
+     "lines as integer"
+    ],
+    "problems": []
+   }
+  }
+ ],
+ "nearKeys": [
+  {
+   "name": "web_search",
+   "args": {
+    "query": "What is the size of the moon?"
+   },
+   "key": "web_search~moon size|{}"
+  },
+  {
+   "name": "web_search",
+   "args": {
+    "query": "moon size"
+   },
+   "key": "web_search~moon size|{}"
+  },
+  {
+   "name": "read_file",
+   "args": {
+    "path": "a"
+   },
+   "key": null
+  },
+  {
+   "name": "search_files",
+   "args": {
+    "text": "Sam's notes",
+    "folder": "x"
+   },
+   "key": "search_files~notes sam|{\"folder\":\"x\"}"
+  }
+ ],
+ "schema": {
+  "type": "object",
+  "properties": {
+   "path": {
+    "type": "string",
+    "description": "The file. Full path or name."
+   },
+   "lines": {
+    "type": "integer"
+   },
+   "all": {
+    "type": "boolean"
+   },
+   "action": {
+    "type": "string",
+    "enum": [
+     "read",
+     "add",
+     "done",
+     "write"
+    ]
+   }
+  },
+  "required": [
+   "path"
+  ]
+ }
+}

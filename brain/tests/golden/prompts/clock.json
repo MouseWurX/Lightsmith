@@ -19,81 +19,81 @@
         {
           "type": "start",
           "text": "What is on my notice board?",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "c81a9b17",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "id": "32253149",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: read",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "c81a9b17",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "askId": "32253149",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "One ",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "quest: ",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fix ",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bike.",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "68f3bae5",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "id": "f7e56cd1",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "One quest: fix the bike.",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
@@ -103,30 +103,30 @@
               "tool": "notice_board",
               "what": "notice board: read",
               "ok": true,
-              "ms": 6,
+              "ms": 5,
               "chars": 67,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "68f3bae5",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "id": "f7e56cd1",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "2656ee62-834a-4e95-870f-9f00eae2ee5d",
+          "turnId": "17d16965-6a6d-4c42-b2e8-43382a8bc18a",
           "sessionId": "main"
         }
       ],
@@ -134,8 +134,8 @@
         {
           "role": "user",
           "content": "What is on my notice board?",
-          "at": 1773480360516,
-          "id": "c81a9b17"
+          "at": 1773480360535,
+          "id": "32253149"
         },
         {
           "role": "assistant",
@@ -151,8 +151,8 @@
               }
             }
           ],
-          "id": "b09554fc",
-          "at": 1773480361286
+          "id": "bb7f3ec8",
+          "at": 1773480361260
         },
         {
           "role": "tool",
@@ -164,14 +164,14 @@
         {
           "role": "assistant",
           "content": "One quest: fix the bike.",
-          "id": "68f3bae5",
-          "at": 1773480361222,
+          "id": "f7e56cd1",
+          "at": 1773480361216,
           "steps": [
             {
               "tool": "notice_board",
               "what": "notice board: read",
               "ok": true,
-              "ms": 6,
+              "ms": 5,
               "chars": 67,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -191,73 +191,73 @@
         {
           "type": "start",
           "text": "What time is it now?",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "4c67e415",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "id": "f6beaad0",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "It ",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "twenty ",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "ten.",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "b6ec0bd9",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "id": "9d7b9782",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "It is twenty to ten.",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "b6ec0bd9",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "id": "9d7b9782",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "8c7526d6-26b3-4021-9c84-6c28f4c316a8",
+          "turnId": "59fd443f-74d8-403a-a2d3-513f50eeba5c",
           "sessionId": "main"
         }
       ],
@@ -265,8 +265,8 @@
         {
           "role": "user",
           "content": "What is on my notice board?",
-          "at": 1773480360516,
-          "id": "c81a9b17"
+          "at": 1773480360535,
+          "id": "32253149"
         },
         {
           "role": "assistant",
@@ -282,8 +282,8 @@
               }
             }
           ],
-          "id": "b09554fc",
-          "at": 1773480361286
+          "id": "bb7f3ec8",
+          "at": 1773480361260
         },
         {
           "role": "tool",
@@ -295,14 +295,14 @@
         {
           "role": "assistant",
           "content": "One quest: fix the bike.",
-          "id": "68f3bae5",
-          "at": 1773480361222,
+          "id": "f7e56cd1",
+          "at": 1773480361216,
           "steps": [
             {
               "tool": "notice_board",
               "what": "notice board: read",
               "ok": true,
-              "ms": 6,
+              "ms": 5,
               "chars": 67,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -315,14 +315,14 @@
         {
           "role": "user",
           "content": "What time is it now?",
-          "at": 1773480361625,
-          "id": "4c67e415"
+          "at": 1773480361593,
+          "id": "f6beaad0"
         },
         {
           "role": "assistant",
           "content": "It is twenty to ten.",
-          "id": "b6ec0bd9",
-          "at": 1773480361677,
+          "id": "9d7b9782",
+          "at": 1773480361637,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -1493,5 +1493,6 @@
         }
       }
     }
-  ]
+  ],
+  "homeLen": 22
 }

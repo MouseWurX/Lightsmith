@@ -266,7 +266,18 @@ fn first_diff(what: &str, want: &[Value], got: &[Value]) -> String {
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize), String> {
     let case = read(file);
     let name = case["case"].as_str().unwrap_or("?").to_string();
-    let base = std::env::temp_dir().join(format!("ls-live-{}-{name}", std::process::id()));
+    // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
+    // text, and an error names the home folder.
+    let tmp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    let mut stem = format!("ls-live-{}-{name}", std::process::id());
+    if let Some(n) = case.get("homeLen").and_then(Value::as_u64).map(|n| n as usize) {
+        let room = n.saturating_sub(tmp.display().to_string().len() + 1);
+        if room >= 12 {
+            stem = format!("{stem}{}", "x".repeat(room));
+            stem.truncate(room);
+        }
+    }
+    let base = tmp.join(stem);
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     let root = std::fs::canonicalize(&base).unwrap();

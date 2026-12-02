@@ -20,51 +20,51 @@
         {
           "type": "start",
           "text": "What is on my notice board?",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "9b584e7b",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "id": "9ac1f650",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: read",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "9b584e7b",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "askId": "9ac1f650",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n*(Stopped.)*",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
@@ -74,24 +74,24 @@
               "tool": "notice_board",
               "what": "notice board: read",
               "ok": true,
-              "ms": 8,
+              "ms": 6,
               "chars": 67,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "2edc0b4e-9f8e-43e8-ba7d-584837151d2c",
+          "turnId": "6393e0ca-4b0d-44c9-817d-cc95d4ebc21a",
           "sessionId": "main"
         }
       ],
@@ -99,8 +99,8 @@
         {
           "role": "user",
           "content": "What is on my notice board?",
-          "at": 1773480360536,
-          "id": "9b584e7b"
+          "at": 1773480360492,
+          "id": "9ac1f650"
         },
         {
           "role": "assistant",
@@ -116,8 +116,8 @@
               }
             }
           ],
-          "id": "a4748916",
-          "at": 1773480362246
+          "id": "6da200b5",
+          "at": 1773480362202
         },
         {
           "role": "tool",
@@ -878,5 +878,6 @@
         }
       }
     }
-  ]
+  ],
+  "homeLen": 22
 }

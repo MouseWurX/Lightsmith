@@ -12,7 +12,9 @@
 // MAP.md maps the Node code, the step sequence per Effort, and what is left for the loop.
 
 pub mod flow;
+pub mod guards;
 pub mod hats;
+pub mod jsre;
 pub mod live;
 pub mod prompt;
 pub mod request;

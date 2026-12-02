@@ -156,7 +156,8 @@ async function recordCase(name, c) {
     // The chats keep only what the brain is sent (role, content, tool calls, tool names and ids, hidden), so ids and
     // times, which change every run, stay out of the golden file.
     const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step'].includes(k)));
-    const out = scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests }, tmp);
+    // homeLen: the temp folder's length, so a replay can use a home of the same length (a step's size counts its text).
+    const out = { ...scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests }, tmp), homeLen: tmp.length };
     fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify(out, null, 2) + '\n');
     console.log(`${name}: ${requests.length} request(s)`);
   } finally {

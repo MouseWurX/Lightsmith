@@ -11,7 +11,7 @@
 // The recordings ran on a fake computer (tests/prompts/fake-pc.mjs): a frozen clock, 32 GiB of memory with 20 free, a
 // home in a temp folder written as <HOME>. The test passes the same to the builder; it never reads the real computer.
 
-use lightsmith_brain::agent::flow::{self, Clock, Driver, Script};
+use lightsmith_brain::agent::flow::{self, Clock, Driver, Ran, Script};
 use lightsmith_brain::agent::Built;
 use lightsmith_brain::agent::{Can, Env, Os};
 use lightsmith_brain::Home;
@@ -115,16 +115,16 @@ impl Driver for Replay<'_, '_> {
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
         self.script.reply(body, review)
     }
-    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Value> {
+    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran> {
         let r = Driver::tool(self.script, call, msgs)?;
-        if call.pointer("/function/name") == Some(&Value::from("remember")) && r["content"] == "Remembered." {
+        if call.pointer("/function/name") == Some(&Value::from("remember")) && r.text == "Remembered." {
             let fact = call.pointer("/function/arguments/fact").and_then(Value::as_str).unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
             let mut text = std::fs::read_to_string(&self.memory).unwrap_or_default();
             text.push_str(&format!("- {fact} ({})\n", self.day));
             std::fs::create_dir_all(self.memory.parent().unwrap()).unwrap();
             std::fs::write(&self.memory, text).unwrap();
         }
-        if self.stop_at_card && r["content"].as_str().is_some_and(|c| c.starts_with("The user said no.")) {
+        if self.stop_at_card && r.text.starts_with("The user said no.") {
             self.stopped = true;
         }
         Ok(r)
@@ -271,7 +271,8 @@ fn unported_settings_and_groups_are_refused() {
     let mut web = cfg.clone();
     web["webSearch"] = Value::Bool(true);
     assert_eq!(run(&env(web), "Hello Bob"), Err("not ported yet: Web search".into()));
-    assert!(run(&env(cfg.clone()), "Draw me a picture of a cat").unwrap_err().contains("pictures tool group"));
-    assert!(run(&env(cfg.clone()), "Read notes.txt and add the to-dos to my board").unwrap_err().contains("two or more things"));
+    let mut meaning = env(cfg.clone());
+    meaning.meaning_groups = vec!["pictures".into()];
+    assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
     let _ = std::fs::remove_dir_all(&root);
 }

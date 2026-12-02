@@ -15,62 +15,62 @@
         {
           "type": "start",
           "text": "What is a good name for a dog?",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "fcc6f159",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "id": "b2d916df",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Try ",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pickle.",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "df56f260",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "id": "9fc3f204",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Try Pickle.",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "df56f260",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "id": "9fc3f204",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "11a03176-a2ef-410d-8e14-aee14791dcb2",
+          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
           "sessionId": "main"
         }
       ],
@@ -78,14 +78,14 @@
         {
           "role": "user",
           "content": "What is a good name for a dog?",
-          "at": 1773480360517,
-          "id": "fcc6f159"
+          "at": 1773480360516,
+          "id": "b2d916df"
         },
         {
           "role": "assistant",
           "content": "Try Pickle.",
-          "id": "df56f260",
-          "at": 1773480363659,
+          "id": "9fc3f204",
+          "at": 1773480363640,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -455,5 +455,6 @@
         }
       }
     }
-  ]
+  ],
+  "homeLen": 22
 }

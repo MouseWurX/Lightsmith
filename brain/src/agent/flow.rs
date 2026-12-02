@@ -9,6 +9,9 @@
 // per-step notes (Max's step notes, "Where we are") go at the tail.
 
 use super::hats::{self, looks_right};
+use super::{guards, jsre, run_tools};
+use crate::js;
+use std::collections::HashMap;
 use super::prompt::{self, js_len};
 use super::request::{self, family_of, Ask, Think};
 use super::tools::{self, Groups};
@@ -92,12 +95,43 @@ impl Script<'_> {
             None => json!({ "role": "assistant", "content": r.get("content").and_then(Value::as_str).unwrap_or("") }),
         }
     }
-    fn result(&self, id: &str) -> Built<Value> {
-        match self.results.iter().find(|m| m["role"] == "tool" && m.get("tool_call_id").and_then(Value::as_str) == Some(id)) {
-            Some(m) => Ok(json!({ "role": "tool", "tool_name": m.get("tool_name").cloned().unwrap_or(Value::Null), "content": m.get("content").cloned().unwrap_or(json!("")), "tool_call_id": id })),
-            None => unsupported(format!("a tool result for call {id} that the script doesn't have")),
-        }
+    /// A call's result as the saved chat holds it: the loop's own lines (hints, the other-route note) are already in.
+    fn result(&self, call: &Value) -> Built<Ran> {
+        let id = call["id"].as_str().unwrap_or("");
+        let Some(m) = self.results.iter().find(|m| m["role"] == "tool" && m.get("tool_call_id").and_then(Value::as_str) == Some(id)) else {
+            return unsupported(format!("a tool result for call {id} that the script doesn't have"));
+        };
+        let text = m.get("content").and_then(Value::as_str).unwrap_or("").to_string();
+        let ok = m.get("ok").and_then(Value::as_bool);
+        let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        let err = text.starts_with("Error:");
+        Ok(Ran {
+            action: Some(guards::Action::new(name, &args, ok.unwrap_or(true) && !err, &text)),
+            seen: (!err).then(|| text.clone()),
+            text,
+            ok,
+            hinted: false,
+            whole: true,
+        })
     }
+}
+
+/// One tool run as the loop gets it back (brain-tool-runs.js runTool's result).
+#[derive(Debug, Clone, Default)]
+pub struct Ran {
+    /// What goes back to the brain.
+    pub text: String,
+    /// Whether it worked, when that is known (toolMessage's ok: left out for a card's no, for instance).
+    pub ok: Option<bool>,
+    /// The tool's own error already says what to try (no errorHint after it).
+    pub hinted: bool,
+    /// The text is whole as the saved chat holds it (a replay): the loop adds no hint or note to it.
+    pub whole: bool,
+    /// The run in the turn's record (handoff.js Ledger.action), when it went in.
+    pub action: Option<guards::Action>,
+    /// The result in full for the record checks (ctx.seen), when it wasn't an error.
+    pub seen: Option<String>,
 }
 
 /// Where the answers and tool results of a turn come from.
@@ -105,12 +139,22 @@ pub trait Driver {
     /// The model's answer to one request (`body`, exactly as sent), as Bob keeps it in the chat: content, and calls
     /// with their arguments as objects. `review` is the reviewer copy's request (brain-hats.js wearHat).
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value>;
-    /// One tool call's result, as the tool message Bob keeps (brain-run-on.js toolMessage). `msgs` is the job's chat.
-    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Value>;
+    /// One tool call run (brain-tool-runs.js runTool). `msgs` is the job's chat.
+    fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran>;
     /// The user's message is going into the chat (Node gives it a time and an id and says "asked").
     fn asked(&mut self, _user: &mut Value) {}
-    /// A round of tool calls is over and the loop goes on to its next step.
-    fn round_done(&mut self) {}
+    /// A reply with words in it is in the chat: Node gives it an id and a time and says "said" (the window's bubble).
+    fn said(&mut self, _msg: &mut Value) {}
+    /// An event the loop says on the events stream (a correction, a token, an announce, "stuck").
+    fn event(&mut self, _ev: Value) {}
+    /// Whether a file is there (verify.js afterTurn: "saved at C:\x.txt" is checked on the computer).
+    fn exists(&self, _path: &str) -> bool {
+        false
+    }
+    /// Tools set aside this job after failing five times in a row (retry.js ToolStrikes).
+    fn struck(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Stop was pressed: the loop ends before its next step (brain-run-on.js, item 244).
     fn stopped(&self) -> bool {
         false
@@ -121,8 +165,8 @@ impl Driver for Script<'_> {
     fn reply(&mut self, _body: &Value, _review: bool) -> Built<Value> {
         Ok(Script::reply(self))
     }
-    fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Value> {
-        self.result(call["id"].as_str().unwrap_or(""))
+    fn tool(&mut self, call: &Value, _msgs: &[Value]) -> Built<Ran> {
+        self.result(call)
     }
 }
 
@@ -147,6 +191,139 @@ pub struct Turn<'a> {
     clock: &'a mut Clock,
     /// A run of the loop has happened in this job (Node's `ran`: later runs are "again").
     ran: bool,
+    /// job.soloSeen and job.soloLedger: a High or Max job's repeat guard and record, through all its parts.
+    solo_seen: HashMap<String, (usize, String)>,
+    solo_actions: Vec<guards::Action>,
+}
+
+/// What the loop does after a check: one more step, or the turn's answer is in.
+enum Next {
+    Again,
+    Done,
+}
+
+/// One run of the loop's own record (brain-run-on.js ctx): the groups added, the checks done, the repeat guard and the
+/// progress guards, what ran.
+struct Ctx {
+    groups: Option<Groups>,
+    no_tools: bool,
+    last_round: bool,
+    retrying: bool,
+    wrapped: bool,
+    claim_checked: bool,
+    observe_checked: bool,
+    cant_retried: bool,
+    said_checked: bool,
+    record_checked: bool,
+    promise_checked: bool,
+    promise_undone_said: bool,
+    hand_off_said: bool,
+    fix_offered: bool,
+    /// markCant: the "I can't" answer (its place in the chat) and how many tool results there were then.
+    cant_at: Option<(usize, usize)>,
+    /// callsSeen: each call's key, how often it came and its result.
+    calls_seen: HashMap<String, (usize, String)>,
+    repeat_skips: usize,
+    repeat_stop: bool,
+    progress: guards::Progress,
+    last_doing: Option<(String, String)>,
+    done_this_turn: Vec<String>,
+    alt_tried: bool,
+    bounced: HashMap<String, usize>,
+    trail: guards::TrailSay,
+    /// The ledger: what was asked for, each run, the end-of-turn nudges and whether a note was given.
+    expect: Option<guards::Expect>,
+    steps_asked: Vec<String>,
+    actions: Vec<guards::Action>,
+    seen: Vec<String>,
+    nudged: usize,
+    noted: bool,
+}
+
+impl Ctx {
+    fn new(text: &str, no_tools: bool) -> Ctx {
+        Ctx {
+            groups: None,
+            no_tools,
+            last_round: false,
+            retrying: false,
+            wrapped: false,
+            claim_checked: false,
+            observe_checked: false,
+            cant_retried: false,
+            said_checked: false,
+            record_checked: false,
+            promise_checked: false,
+            promise_undone_said: false,
+            hand_off_said: false,
+            fix_offered: false,
+            cant_at: None,
+            calls_seen: HashMap::new(),
+            repeat_skips: 0,
+            repeat_stop: false,
+            progress: guards::Progress::default(),
+            last_doing: None,
+            done_this_turn: Vec::new(),
+            alt_tried: false,
+            bounced: HashMap::new(),
+            trail: guards::TrailSay::default(),
+            expect: guards::expect_from(text),
+            steps_asked: Vec::new(),
+            actions: Vec::new(),
+            seen: Vec::new(),
+            nudged: 0,
+            noted: false,
+        }
+    }
+}
+
+/// tool-kinds.js volatile looks: their answer changes between calls, so they are never repeats (brain-words.js isLook).
+const VOLATILE: &[&str] = &["app_look", "list_schedules", "make_password", "read_email", "tool_record", "read_calendar"];
+/// brain-words.js DOING_TOOLS (the Hand tools are off on every home this port runs).
+const DOING_TOOLS: &[&str] = &["write_file", "edit_file", "save_spreadsheet"];
+/// loop-help.js LOOK_TOGETHER: read-only looks that don't wait on anyone and aren't volatile.
+const TOGETHER: &[&str] = &["list_folder", "read_file", "git_look", "code_map", "search_files", "find_in_documents", "bob_help", "show_made", "web_search", "fetch_page"];
+
+/// A call's key for the repeat guard: loop-help.js nearKey for searches, brain-words.js callKey otherwise.
+fn key_of(call: &Value) -> String {
+    let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
+    let args = call.pointer("/function/arguments").cloned().unwrap_or(Value::Null);
+    guards::near_key(name, &args).unwrap_or_else(|| guards::call_key(name, &args))
+}
+
+/// brain.js repeatCheck: "new" the first time, "repeat" the second, "stop" from the third.
+fn repeat_check(seen: &mut HashMap<String, (usize, String)>, key: &str) -> &'static str {
+    match seen.get_mut(key) {
+        None => {
+            seen.insert(key.to_string(), (1, String::new()));
+            "new"
+        }
+        Some(e) => {
+            e.0 += 1;
+            if e.0 >= 3 {
+                "stop"
+            } else {
+                "repeat"
+            }
+        }
+    }
+}
+
+/// tool-kinds.js toolMessage: the result names its call; ok only when it is known.
+fn tool_message(call: &Value, text: &str, ok: Option<bool>) -> Value {
+    let mut m = json!({ "role": "tool", "tool_name": call.pointer("/function/name").cloned().unwrap_or(Value::Null), "content": text });
+    if let Some(id) = call.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        m["tool_call_id"] = json!(id);
+    }
+    if let Some(o) = ok {
+        m["ok"] = json!(o);
+    }
+    m
+}
+
+/// brain-run-on.js LONG_CODER: /qwen3\.6[-_ ]?35b/i, whose retries think it through.
+fn long_coder(model: &str) -> bool {
+    jsre::test(r"qwen3\.6[-_ ]?35b", "i", model)
 }
 
 /// One turn of a chat: the history before it, the user's words and the Effort. Returns the requests, in order, and
@@ -164,7 +341,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     check_settings(&env.cfg)?;
     check_env(env)?;
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new() };
     let base = t.msgs.len();
     let done = match (solo, t.effort) {
         (true, Effort::High) => t.solo_high(),
@@ -226,8 +403,6 @@ impl Turn<'_> {
     /// (job.soloStep), `left` what is left of a Max job's budget (job.soloLeft). Returns nothing; the replies and tool
     /// results are in self.msgs.
     fn run_on(&mut self, note: &str, phase: Phase, no_tools: bool, left: Option<usize>) -> Built<()> {
-        let env = self.env;
-        let who = who(&env.cfg);
         let again = self.ran && self.msgs.iter().rev().find(|m| m["role"] == "user").is_some_and(|u| hats_text(u).starts_with(&self.text));
         if self.ran && !again {
             return unsupported("a later part of the job whose ask is no longer the chat's last message");
@@ -241,7 +416,6 @@ impl Turn<'_> {
             self.driver.asked(&mut user);
             self.msgs.push(user);
         }
-        let turn_start = if again { self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0) } else { self.msgs.len() - 1 };
         let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
         if turn_no % 20 == 7 {
             return unsupported("a turn with a moment with the cat (turns 7, 27, 47 ...: Node picks it by the real clock)");
@@ -250,9 +424,34 @@ impl Turn<'_> {
         if !again && !no_tools && pasted_text(&self.text) {
             return unsupported("a long pasted text (loop-help.js PASTED_NOTE)");
         }
-        if !again && !no_tools && phase != Phase::Plan && may_ask_steps(&self.text) {
-            return unsupported("an ask that may hold two or more things to do (job-steps.js planLine)");
+        let mut ctx = Ctx::new(&self.text, no_tools);
+        if self.solo {
+            // job.soloSeen: the repeat guard and the record go on through every part of a High or Max job.
+            ctx.calls_seen = std::mem::take(&mut self.solo_seen);
+            if again {
+                ctx.actions = self.solo_actions.clone();
+            }
         }
+        if !again && !no_tools && phase != Phase::Plan {
+            ctx.steps_asked = guards::asked_steps(&self.text);
+            if !ctx.steps_asked.is_empty() {
+                self.msgs.push(hidden(&guards::plan_line(&ctx.steps_asked)));
+            }
+        }
+        let done = self.run_steps(&mut ctx, note, phase, again, left);
+        if self.solo {
+            self.solo_seen = std::mem::take(&mut ctx.calls_seen);
+            self.solo_actions = ctx.actions.clone();
+        }
+        done
+    }
+
+    /// The steps of one run of the loop (brain-run-on.js runOn's `for (step ...)`), with the checks after each reply
+    /// and each round of tool calls in Node's order.
+    fn run_steps(&mut self, ctx: &mut Ctx, note: &str, phase: Phase, again: bool, left: Option<usize>) -> Built<()> {
+        let env = self.env;
+        let who = who(&env.cfg);
+        let turn_start = self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
         if !again && !note.is_empty() {
             self.msgs.push(hidden(note));
         }
@@ -264,29 +463,34 @@ impl Turn<'_> {
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };
-        let groups = Groups::start(env, &self.text, family)?;
+        ctx.groups = Some(Groups::start(env, &self.text, family)?);
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
         let mut note_text = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
         if !env.recalled.is_empty() {
             note_text = format!("{note_text}\n\n{}", env.recalled);
         }
-        let mut tools = if no_tools { Vec::new() } else { groups.front_desk_tools(env)? };
-        if self.solo && phase == Phase::Plan {
-            tools.retain(|t| tools::look_only(t["function"]["name"].as_str().unwrap_or("")));
-        }
         let max_steps = left.map(|l| l.max(2));
-        let last_round = false;
-        for step in 0.. {
+        let plan_step = self.solo && phase == Phase::Plan;
+        let mut step: isize = 0;
+        loop {
             if self.driver.stopped() {
                 return unsupported("Stopped.");
             }
             let tool_ran = self.msgs[turn_start..].iter().any(|m| m["role"] == "tool");
-            if max_steps == Some(step + 1) && tool_ran && !no_tools {
+            if max_steps.is_some_and(|m| step + 1 >= m as isize) && tool_ran && !ctx.no_tools {
                 return unsupported("the last step of a capped run (a few extra steps once a turn, then no tools)");
             }
-            let step_tools: &[Value] = if no_tools { &[] } else { &tools };
-            let think_now = self.step_think(think, phase, tool_ran && !no_tools, last_round);
+            let groups = ctx.groups.clone().expect("groups are set");
+            let mut tools = if ctx.no_tools { Vec::new() } else { groups.front_desk_tools(env)? };
+            if plan_step {
+                tools.retain(|t| tools::look_only(t["function"]["name"].as_str().unwrap_or("")));
+            }
+            if ctx.retrying && think == Think::Off && long_coder(&model) {
+                return unsupported("a retry on a long coder brain, which thinks it through (Trying again, thinking it through)");
+            }
+            ctx.retrying = false;
+            let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
             // loopView: old results tidied once the chat is long, and the "where we are" note last.
             let size: usize = self.msgs.iter().map(|m| js_len(m.get("content").and_then(Value::as_str).unwrap_or(""))).sum::<usize>() / 3;
             if size as f64 > loaded_ctx.unwrap_or(32768) as f64 * 0.5 {
@@ -296,29 +500,504 @@ impl Turn<'_> {
                 return unsupported("an older Hand tool result in the chat (brain-words.js staleHandErrors)");
             }
             let mut view: Vec<Value> = self.msgs.clone();
-            let track = if last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step, max_steps, &who) };
+            let track = if ctx.last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who) };
             if !track.is_empty() {
                 view.push(json!({ "role": "system", "content": track }));
             }
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
-            // is in the next step's system prompt (the prefix changes there, in Node too).
+            // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
             let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
             let mut messages = vec![json!({ "role": "system", "content": steady })];
             messages.extend(meanwhile_near(view, &note_text));
-            let reply = self.send(&Ask { model: &model, messages: &messages, tools: step_tools, loaded_ctx, think: think_now, coding: false }, false)?;
-            let calls = calls_of(&reply).cloned();
+            let mut reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false }, false)?;
+            // A round with no tools offered runs no calls, even if the brain writes some anyway.
+            if ctx.no_tools && calls_of(&reply).is_some() {
+                if let Some(o) = reply.as_object_mut() {
+                    o.remove("tool_calls");
+                }
+                if js::trim(reply["content"].as_str().unwrap_or("")).is_empty() {
+                    let line = guards::out_of_steps_line(&ctx.trail, "I stopped there.");
+                    self.driver.event(json!({ "type": "token", "text": line }));
+                    reply["content"] = json!(line);
+                }
+            }
             self.msgs.push(reply);
-            let Some(calls) = calls else { break };
-            if no_tools {
-                return unsupported("tool calls written in a step that offers no tools");
+            let mut ri = Some(self.msgs.len() - 1);
+            let has_calls = calls_of(&self.msgs[self.msgs.len() - 1]).is_some();
+            if has_calls {
+                self.mend_calls(ctx, &tools)?;
             }
-            for c in &calls {
-                let r = self.driver.tool(c, &self.msgs)?;
-                self.msgs.push(r);
+            let last = self.msgs.len() - 1;
+            if !js::trim(self.msgs[last]["content"].as_str().unwrap_or("")).is_empty() {
+                let mut m = std::mem::take(&mut self.msgs[last]);
+                self.driver.said(&mut m);
+                self.msgs[last] = m;
             }
-            self.driver.round_done();
+            step += 1;
+            if !has_calls {
+                match self.check_reply(ctx, &mut ri, turn_start, plan_step)? {
+                    Next::Again => {
+                        step -= 1; // nudged(): a send-back isn't a step
+                        continue;
+                    }
+                    Next::Done => return Ok(()),
+                }
+            }
+            match self.tool_round(ctx, turn_start)? {
+                Next::Done => return Ok(()),
+                Next::Again => {}
+            }
         }
+    }
+
+    /// The checks on a reply with no tool calls, in Node's order: Again for one more go, Done when it is the answer.
+    fn check_reply(&mut self, ctx: &mut Ctx, ri: &mut Option<usize>, turn_start: usize, plan_step: bool) -> Built<Next> {
+        let who = who(&self.env.cfg);
+        let content = |me: &Self, ri: &Option<usize>| ri.map(|i| me.msgs[i]["content"].as_str().unwrap_or("").to_string()).unwrap_or_default();
+        let nudge_ok = !plan_step;
+        let text = content(self, ri);
+        if !ctx.claim_checked && guards::claims_pc_action(&text) {
+            // Said he did something on the PC that no tool did: say so, and one go to really do it.
+            ctx.claim_checked = true;
+            self.correct(ri, guards::CLAIM_CORRECTION, None);
+            if nudge_ok {
+                self.msgs.push(hidden(guards::CLAIM_NUDGE));
+                ctx.retrying = true;
+                return Ok(Next::Again);
+            }
+        }
+        if !ctx.observe_checked && !self.msgs[turn_start..].iter().any(|m| m["role"] == "tool") && guards::claims_observation(&text) {
+            ctx.observe_checked = true;
+            self.correct(ri, guards::OBSERVE_CORRECTION, None);
+            if nudge_ok {
+                self.msgs.push(hidden(&guards::OBSERVE_NUDGE.replace("{{USER}}", &who)));
+                ctx.retrying = true;
+                return Ok(Next::Again);
+            }
+        }
+        let empty = js::trim(&text).is_empty();
+        if !empty {
+            self.check_said(ctx, ri);
+            // After "I can't" and one more go, one answer stays (cant-retry.js settleCant).
+            if let Some((at, tools_then)) = ctx.cant_at.filter(|c| Some(c.0) != *ri) {
+                ctx.cant_at = None;
+                let ran = self.msgs.iter().filter(|m| m["role"] == "tool").count() > tools_then;
+                let first = self.msgs.remove(at);
+                if let Some(i) = ri.as_mut() {
+                    if *i > at {
+                        *i -= 1;
+                    }
+                    if !ran {
+                        self.msgs[*i]["content"] = first["content"].clone();
+                    }
+                }
+            }
+        }
+        let text = content(self, ri);
+        let says_cant = guards::says_cant(&text);
+        if !empty && !ctx.cant_retried && says_cant && !guards::cant_reason(&text, &self.msgs[turn_start..]).is_empty() {
+            ctx.cant_retried = true;
+        }
+        if !ctx.cant_retried && nudge_ok && says_cant {
+            let groups = ctx.groups.as_mut().expect("groups are set");
+            let missing = groups.missing();
+            if !missing.is_empty() || empty {
+                ctx.cant_retried = true;
+                for g in &missing {
+                    groups.add(g);
+                }
+                if !missing.is_empty() {
+                    self.driver.event(json!({ "type": "tool", "name": "use_tools", "summary": "Trying again with all his tools" }));
+                }
+                if empty {
+                    if let Some(i) = ri.take() {
+                        self.msgs.remove(i);
+                    }
+                } else {
+                    ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+                }
+                self.msgs.push(hidden(if empty { guards::EMPTY_NUDGE } else { guards::CANT_NUDGE }));
+                ctx.retrying = true;
+                self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+                return Ok(Next::Again);
+            }
+        }
+        if empty {
+            // Still nothing after the retry: the end-of-turn check says what was really done, or the plain app note.
+            self.check_turn(ctx, ri, false, plan_step);
+            if !ctx.noted {
+                if let Some(i) = ri.take() {
+                    self.msgs.remove(i);
+                }
+                self.driver.event(json!({ "type": "correction", "text": guards::EMPTY_NOTE }));
+                self.msgs.push(json!({ "role": "assistant", "content": "", "correction": guards::EMPTY_NOTE }));
+            }
+        } else if self.check_turn(ctx, ri, nudge_ok, plan_step) {
+            // One answer stays, as after "I can't" (cant-retry.js). A reply corrected for a claim isn't kept.
+            let corrected = ri.is_some_and(|i| self.msgs[i].get("correction").is_some());
+            if !corrected && ctx.cant_at.is_none() {
+                ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+            }
+            ctx.retrying = true;
+            return Ok(Next::Again);
+        }
+        let text = content(self, ri);
+        if !empty && !ctx.hand_off_said && !ctx.no_tools {
+            let groups = ctx.groups.as_ref().expect("groups are set");
+            if !guards::hand_off_promise(&self.text, &text, &|n| groups.usable(n)).is_empty() {
+                return unsupported("a promise to do what a Hand that is off would do (hand-off-promise.js: the Switch it on card)");
+            }
+        }
+        // "I'll look that up." and nothing ran: one nudge to really do it.
+        if !empty && !ctx.promise_checked && !ctx.no_tools && nudge_ok && guards::promises_action(&text) {
+            ctx.promise_checked = true;
+            self.msgs.push(hidden(guards::PROMISE_NUDGE));
+            ctx.retrying = true;
+            self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            return Ok(Next::Again);
+        }
+        // Sent back once, he promised again and still called nothing: say plainly it wasn't done.
+        if !empty && ctx.promise_checked && !ctx.hand_off_said && !ctx.promise_undone_said && !ctx.no_tools && guards::promises_action(&text) {
+            ctx.promise_undone_said = true;
+            self.driver.event(json!({ "type": "token", "text": guards::PROMISE_UNDONE_LINE }));
+            if let Some(i) = *ri {
+                self.msgs[i]["content"] = json!(format!("{text}{}", guards::PROMISE_UNDONE_LINE));
+            }
+        }
+        // The answer: said but not done, the record, a tool set aside.
+        self.check_said(ctx, ri);
+        self.check_record(ctx, ri);
+        let off = self.driver_struck();
+        if !off.is_empty() && !ctx.fix_offered {
+            ctx.fix_offered = true;
+            let line = guards::fix_offer(&off);
+            self.driver.event(json!({ "type": "token", "text": format!("\n\n{line}") }));
+            if let Some(i) = *ri {
+                let c = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
+                self.msgs[i]["content"] = json!(format!("{c}\n\n{line}"));
+            }
+        }
+        Ok(Next::Done)
+    }
+
+    fn driver_struck(&self) -> Vec<String> {
+        self.driver.struck()
+    }
+
+    fn tool_count(&self) -> usize {
+        self.msgs.iter().filter(|m| m["role"] == "tool").count()
+    }
+
+    /// A correction shown under the reply (and kept with it): `kind` as the event says it.
+    fn correct(&mut self, ri: &Option<usize>, note: &str, kind: Option<&str>) {
+        let mut ev = json!({ "type": "correction", "text": note });
+        if let Some(k) = kind {
+            ev["kind"] = json!(k);
+        }
+        self.driver.event(ev);
+        if let Some(i) = *ri {
+            let had = self.msgs[i].get("correction").and_then(Value::as_str).map(str::to_string);
+            self.msgs[i]["correction"] = json!(match had {
+                Some(h) => format!("{h} {note}"),
+                None => note.to_string(),
+            });
+        }
+    }
+
+    /// brain-setup-offers.js checkSaid: a switch said to be on that is off, a message said to be sent, a look-up said
+    /// to be done, with nothing behind it.
+    fn check_said(&mut self, ctx: &mut Ctx, ri: &Option<usize>) {
+        let Some(i) = *ri else { return };
+        if self.msgs[i].get("correction").is_some() || ctx.said_checked {
+            return;
+        }
+        ctx.said_checked = true;
+        let mut off: Vec<guards::Off> = tools::switches_off(self.env)
+            .into_iter()
+            .map(|s| {
+                let r#where = match s.key.as_str() {
+                    "web" => "Settings, How Bob works",
+                    "workshop" => "Settings, Other apps",
+                    _ => "Settings, Hands",
+                };
+                guards::Off { key: s.key, name: s.name, r#where: r#where.into(), words: None }
+            })
+            .collect();
+        off.extend(guards::more_switches_off(&self.env.cfg));
+        let text = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
+        if let Some((kind, note)) = guards::said_not_done(&text, &ctx.actions, &off, &Default::default()) {
+            let kind = if kind == "switch" { "setting".to_string() } else { kind };
+            self.driver.event(json!({ "type": "correction", "text": note, "kind": kind }));
+            self.msgs[i]["correction"] = json!(note);
+        }
+    }
+
+    /// brain-setup-offers.js checkRecord: the answer against the turn's record.
+    fn check_record(&mut self, ctx: &mut Ctx, ri: &Option<usize>) {
+        let Some(i) = *ri else { return };
+        if self.msgs[i].get("correction").is_some() || ctx.record_checked {
+            return;
+        }
+        ctx.record_checked = true;
+        let chat: Vec<String> = self.msgs.iter().enumerate().filter(|(j, m)| *j != i && (m["role"] == "user" || m["role"] == "tool")).map(|(_, m)| hats_text(m)).collect();
+        let chat = chat[chat.len().saturating_sub(40)..].to_vec();
+        let text = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
+        if let Some(v) = guards::check_record(&text, &ctx.actions, &ctx.seen, &chat) {
+            let note = v.notes.join(" ");
+            self.driver.event(json!({ "type": "correction", "text": note, "kind": v.kinds[0] }));
+            self.msgs[i]["correction"] = json!(note);
+        }
+    }
+
+    /// brain-tool-runs.js checkTurn: what the user asked for, against what happened. True for one more go.
+    fn check_turn(&mut self, ctx: &mut Ctx, ri: &Option<usize>, again: bool, plan_step: bool) -> bool {
+        if plan_step {
+            return false;
+        }
+        let text = ri.map(|i| self.msgs[i]["content"].as_str().unwrap_or("").to_string()).unwrap_or_default();
+        let who = who(&self.env.cfg);
+        let groups = ctx.groups.clone().expect("groups are set");
+        let driver = &*self.driver;
+        let usable = |n: &str| groups.usable(n);
+        let exists = |p: &str| driver.exists(p);
+        let view = guards::TurnView { who: &who, turn_text: &self.text, expect: ctx.expect.as_ref(), actions: &ctx.actions, outputs: 0, nudged: ctx.nudged > 0, claim_checked: ctx.claim_checked, steps_asked: &ctx.steps_asked, usable: &usable, exists: &exists, tool_help: true };
+        let Some(v) = guards::after_turn(&view, &text) else { return false };
+        let kind = v.strike.then_some("claims");
+        if let Some(nudge) = v.nudge.as_ref().filter(|_| again && ctx.nudged == 0) {
+            ctx.nudged += 1;
+            if let Some(note) = &v.note {
+                self.correct(ri, note, kind);
+            }
+            let g = ctx.groups.as_mut().expect("groups are set");
+            for id in &v.groups {
+                g.add(id);
+            }
+            self.msgs.push(hidden(nudge));
+            self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            return true;
+        }
+        if let Some(note) = &v.note {
+            self.correct(ri, note, kind);
+            ctx.noted = true;
+        }
+        false
+    }
+
+    /// loop-help.js fixCalls and brain.js notOffered on a reply's calls: mended where that's sure, sent back otherwise.
+    fn mend_calls(&mut self, ctx: &mut Ctx, offered: &[Value]) -> Built<()> {
+        let last = self.msgs.len() - 1;
+        let groups = ctx.groups.clone().expect("groups are set");
+        let open = groups.missing();
+        let schema = |n: &str| -> Option<Value> {
+            if n == "use_tools" {
+                return Some(json!({ "parameters": { "type": "object", "properties": { "group": { "type": "string", "enum": open } }, "required": ["group"] } }));
+            }
+            tools::raw_schema(n).map(|s| s["function"].clone())
+        };
+        let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
+        guards::fix_calls(&mut calls, &schema, &mut ctx.bounced).map_err(super::Unsupported)?;
+        let names: Vec<&str> = offered.iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str)).collect();
+        for c in calls.iter_mut() {
+            let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+            if c.get("bounce").is_some() || names.contains(&name.as_str()) || run_tools::is_look(&name) {
+                continue;
+            }
+            if ctx.no_tools {
+                c["bounce"] = json!("(Not run: no tools are offered for this step. Answer with what you have.)");
+            } else if groups.group_of(&name).is_none() {
+                return unsupported(format!("a call to {name}, which this job can't be offered (brain.js NOT_OFFERED)"));
+            }
+        }
+        self.msgs[last]["tool_calls"] = Value::Array(calls);
         Ok(())
+    }
+
+    /// One round of tool calls (brain-run-on.js): at most 6 run, look-ups side by side, the repeat guard, hints after
+    /// errors, then the progress guards. Done when the turn ends here.
+    fn tool_round(&mut self, ctx: &mut Ctx, _turn_start: usize) -> Built<Next> {
+        let who = who(&self.env.cfg);
+        let last = self.msgs.len() - 1;
+        let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
+        let mut dropped: Vec<Value> = Vec::new();
+        if calls.len() > guards::MAX_CALLS_PER_REPLY {
+            dropped = calls.split_off(guards::MAX_CALLS_PER_REPLY);
+        }
+        // The calls past six leave the saved reply too (Node cuts reply.tool_calls); bounce and fixed marks stay on it.
+        self.msgs[last]["tool_calls"] = Value::Array(calls.clone());
+        // Two or more look-ups in one reply run side by side (brain-prompting.js lookTogether): their "tool" lines first.
+        let mut early: HashMap<usize, Ran> = HashMap::new();
+        {
+            let mut seen_keys: Vec<String> = Vec::new();
+            let picked: Vec<usize> = calls
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| {
+                    let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
+                    if c.get("bounce").is_some() || !TOGETHER.contains(&name) {
+                        return false;
+                    }
+                    let key = key_of(c);
+                    if seen_keys.contains(&key) || ctx.calls_seen.contains_key(&key) || ctx.repeat_stop {
+                        return false;
+                    }
+                    seen_keys.push(key);
+                    true
+                })
+                .map(|(i, _)| i)
+                .collect();
+            if picked.len() >= 2 {
+                for i in picked {
+                    let r = self.driver.tool(&calls[i], &self.msgs)?;
+                    early.insert(i, r);
+                }
+            }
+        }
+        let (mut ran, mut fresh, mut failed) = (0, 0, 0);
+        for (i, call) in calls.iter().enumerate() {
+            let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
+            let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+            if self.driver.stopped() {
+                self.msgs.push(json!({ "role": "tool", "tool_name": name, "content": "(Not run: Stop was pressed.)" }));
+                continue;
+            }
+            if ctx.repeat_stop {
+                self.msgs.push(tool_message(call, "(Not run: the turn stopped after the same call came three times.)", None));
+                continue;
+            }
+            if name != "use_tools" {
+                if let Some(g) = ctx.groups.as_ref().and_then(|g| g.group_of(&name)) {
+                    ctx.groups.as_mut().unwrap().add(&g);
+                }
+            }
+            let key = key_of(call);
+            let volatile = VOLATILE.contains(&name.as_str());
+            let doing = DOING_TOOLS.contains(&name.as_str()) && !volatile;
+            let again = if volatile { "new" } else { repeat_check(&mut ctx.calls_seen, &key) };
+            let mut ran_it = false;
+            let mut ok: Option<bool> = None;
+            let text: String;
+            if let Some(b) = call.get("bounce").and_then(Value::as_str) {
+                text = b.to_string();
+            } else if again == "stop" {
+                ctx.repeat_stop = true;
+                text = "(Not run: this exact call came three times this turn, so the turn has stopped.)".into();
+            } else if doing && ctx.last_doing.as_ref().is_some_and(|d| d.0 == key) {
+                text = format!("(Not done again: that exact call just ran. Its result: {}) Report that result; don't repeat the call.", js::slice(&ctx.last_doing.as_ref().unwrap().1, 300));
+                ctx.repeat_skips += 1;
+            } else if again == "repeat" {
+                text = guards::repeat_note(&ctx.calls_seen.get(&key).map(|e| e.1.clone()).unwrap_or_default());
+                ctx.repeat_skips += 1;
+            } else {
+                let res = match early.remove(&i) {
+                    Some(r) => r,
+                    None => self.driver.tool(call, &self.msgs)?,
+                };
+                ran += 1;
+                ran_it = true;
+                if let Some(a) = res.action.clone() {
+                    ctx.actions.push(a);
+                }
+                if let Some(s) = res.seen.clone() {
+                    ctx.seen.push(s);
+                }
+                let mut t = res.text.clone();
+                let was = ctx.progress.record(&key, &t);
+                ctx.progress.refusal(&t);
+                if was == "new" {
+                    fresh += 1;
+                }
+                if t.starts_with("Error:") {
+                    failed += 1;
+                }
+                if was == "same" && !volatile {
+                    ctx.repeat_skips += 1;
+                }
+                // trailOf: a short record of the turn's calls for an ending.
+                let bad = t.starts_with("Error:");
+                if !doing && !bad {
+                    ctx.trail.looked += 1;
+                } else {
+                    let say = run_tools::summary(&name, &args).unwrap_or_else(|_| name.clone());
+                    if bad {
+                        ctx.trail.failed.push(say);
+                    } else if !jsre::test(r"said no|Not done", "i", &t) {
+                        ctx.trail.done.push(say);
+                    }
+                }
+                if !res.whole && !res.hinted && bad {
+                    t.push_str(&guards::error_hint(&name, &t));
+                }
+                if doing {
+                    ctx.calls_seen.clear();
+                }
+                if !volatile {
+                    ctx.calls_seen.insert(key.clone(), (1, t.clone()));
+                }
+                if doing {
+                    let failed_now = match res.ok {
+                        Some(o) => !o,
+                        None => t.starts_with("Error:"),
+                    };
+                    if !res.whole {
+                        if failed_now && !ctx.done_this_turn.is_empty() {
+                            let last2: Vec<String> = ctx.done_this_turn[ctx.done_this_turn.len().saturating_sub(2)..].iter().map(|x| js::slice(x, 160)).collect();
+                            t.push_str(&format!(" (Earlier this turn this worked: {}. Tell {who} what really happened: what worked, then what failed.)", last2.join(" / ")));
+                        }
+                        if failed_now {
+                            t = t.replace(&guards::strike_note(&name, &who), "") + &if ctx.alt_tried { guards::alt_route_done(&who) } else { guards::alt_route_nudge(&who) };
+                        }
+                    }
+                    if failed_now && !ctx.alt_tried {
+                        ctx.alt_tried = true;
+                        ctx.groups.as_mut().unwrap().add("documents");
+                    }
+                    if !failed_now && !t.contains("said no") {
+                        ctx.done_this_turn.push(format!("{name}: {t}"));
+                    }
+                    ctx.last_doing = Some((key.clone(), t.clone()));
+                }
+                if name == "use_tools" {
+                    let id = args.get("group").map(|g| js::string(Some(g))).unwrap_or_default().to_lowercase();
+                    ctx.groups.as_mut().unwrap().add(js::trim(&id));
+                }
+                ok = res.ok;
+                text = t;
+            }
+            if !ran_it {
+                ctx.progress.skipped(&key);
+            }
+            let ok = if call.get("bounce").is_some() { Some(false) } else { ok };
+            self.msgs.push(tool_message(call, &text, ok));
+        }
+        if !dropped.is_empty() {
+            self.msgs.push(hidden(&guards::dropped_note(&dropped, guards::MAX_CALLS_PER_REPLY)));
+        }
+        if ctx.repeat_stop {
+            // The third identical call: stop plainly instead of using up the steps.
+            self.driver.event(json!({ "type": "token", "text": format!("\n\n{}", guards::REPEAT_STOP_LINE) }));
+            if !self.effort.careful() {
+                self.driver.event(json!({ "type": "stuck" }));
+            }
+            self.msgs.push(json!({ "role": "assistant", "content": guards::REPEAT_STOP_LINE }));
+            return Ok(Next::Done);
+        }
+        if ctx.repeat_skips >= guards::REPEATS_THEN_ANSWER && !ctx.no_tools {
+            ctx.no_tools = true;
+            self.msgs.push(hidden(guards::ANSWER_NOW_NUDGE));
+            self.driver.event(json!({ "type": "announce", "text": "(I stopped using tools: I kept asking for things I already had. Here's what I have.)" }));
+        }
+        if !ctx.no_tools {
+            let why = ctx.progress.round(ran, fresh, failed);
+            if !why.is_empty() && !ctx.wrapped {
+                ctx.wrapped = true;
+                ctx.no_tools = true;
+                ctx.last_round = true;
+                self.msgs.push(hidden(&guards::wrap_note(why, &who)));
+                self.driver.event(json!({ "type": "announce", "text": guards::loud_line(why) }));
+            }
+        }
+        self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+        Ok(Next::Again)
     }
 
     /// step-thinking.js stepThink, and solo-effort.js soloThink for Effort on one brain.
@@ -565,42 +1244,6 @@ fn pasted_text(text: &str) -> bool {
     }
     out.push_str(rest);
     js_len(out.trim()) >= 3000
-}
-
-/// Could job-steps.js askedSteps find two or more things to do? A question never; otherwise this answers yes whenever
-/// two of its "doing" verbs are in the words, which covers every case Node finds (and a few it doesn't).
-fn may_ask_steps(text: &str) -> bool {
-    const DO: &[&str] = &["add", "put", "remind", "remember", "save", "write", "make", "draw", "paint", "create", "search", "look up", "find", "read", "open", "send", "convert", "email", "set", "fix", "run", "list", "delete", "move", "rename", "copy", "zip", "download", "fetch", "check", "schedule", "edit", "update", "change", "note", "jot", "book", "cancel", "remove"];
-    let t = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if t.is_empty() || js_len(&t) > 1200 || is_question(&t) {
-        return false;
-    }
-    let low = t.to_ascii_lowercase();
-    let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
-    let mut found = 0;
-    for v in DO {
-        let mut from = 0;
-        while let Some(i) = low[from..].find(v) {
-            let at = from + i;
-            if !word(low[..at].chars().next_back()) && !word(low[at + v.len()..].chars().next()) {
-                found += 1;
-            }
-            from = at + v.len();
-        }
-    }
-    found >= 2
-}
-
-/// job-steps.js QUESTION: /^(?:how|why|what|...|should)\b[^.!]*\?\s*$/i
-fn is_question(t: &str) -> bool {
-    const LEAD: &[&str] = &["how", "why", "what", "when", "where", "which", "who", "is", "are", "does", "do you", "can you tell", "could you tell", "should"];
-    let low = t.to_ascii_lowercase();
-    LEAD.iter().any(|w| {
-        low.starts_with(w) && !low[w.len()..].chars().next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') && {
-            let rest = low[w.len()..].trim_end();
-            rest.ends_with('?') && !rest.contains(['.', '!'])
-        }
-    })
 }
 
 /// moot.js nonAnswer: a draft that is a tool step written out as text.
