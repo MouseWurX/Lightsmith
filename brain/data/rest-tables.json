@@ -4620,6 +4620,882 @@
      "file": "docs/dissertation/ch09-study5-lessons-through-a-cut.md"
     }
    }
+  },
+  "stages": [
+   [
+    "baseline",
+    "1 Baseline and data"
+   ],
+   [
+    "clean-first",
+    "2 Clean first"
+   ],
+   [
+    "analyse",
+    "3 Analysis"
+   ],
+   [
+    "train",
+    "4 Train"
+   ],
+   [
+    "cut",
+    "5 Cut in steps"
+   ],
+   [
+    "heal",
+    "6 Heal"
+   ],
+   [
+    "targets",
+    "7 Several targets"
+   ],
+   [
+    "finish",
+    "8 Finish"
+   ],
+   [
+    "blend",
+    "9 Blend"
+   ],
+   [
+    "dials",
+    "10 Live dials"
+   ],
+   [
+    "publish",
+    "11 Publish"
+   ]
+  ],
+  "steps": [
+   {
+    "id": "baseline-eval",
+    "stage": "baseline",
+    "name": "Baseline eval",
+    "plain": "Scores the brain as it is.",
+    "where": "both",
+    "heavy": false,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "tool-score.mjs",
+    "smoke": {
+     "how": "todo"
+    },
+    "glossary": "Baseline eval"
+   },
+   {
+    "id": "logit-capture",
+    "stage": "baseline",
+    "name": "Logit capture (top-K)",
+    "plain": "Saves the teacher's odds for every word.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "lessons"
+    ],
+    "makes": [
+     "odds"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "write-lessons.mjs",
+    "smoke": {
+     "how": "small",
+     "script": "smoke-gate.mjs"
+    },
+    "glossary": "Logit capture (top-K)"
+   },
+   {
+    "id": "pii-scrub",
+    "stage": "baseline",
+    "name": "PII scrub",
+    "plain": "Removes names, paths and keys from data.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "lessons"
+    ],
+    "makes": [
+     "lessons"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "scrub-data.mjs",
+    "smoke": null,
+    "glossary": "PII scrub"
+   },
+   {
+    "id": "dataset-cleaning",
+    "stage": "baseline",
+    "name": "Dataset cleaning",
+    "plain": "Makes a new version without bad lessons.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "lessons"
+    ],
+    "makes": [
+     "lessons"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "clean-lessons.mjs",
+    "smoke": null,
+    "glossary": "Dataset cleaning",
+    "protocol": "clean"
+   },
+   {
+    "id": "preference-pairs",
+    "stage": "baseline",
+    "name": "Preference pairs",
+    "plain": "Pairs a right answer with a wrong one.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "lessons"
+    ],
+    "makes": [
+     "pairs"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "make-pairs.mjs",
+    "smoke": null,
+    "glossary": "Preference training (better and worse pairs)",
+    "protocol": "pairs"
+   },
+   {
+    "id": "eval-sets",
+    "stage": "baseline",
+    "name": "Eval and probe sets",
+    "plain": "Makes held-out checks to score against.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "lessons"
+    ],
+    "makes": [
+     "checks"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "make-checks.mjs",
+    "smoke": null,
+    "glossary": "Eval and probe sets"
+   },
+   {
+    "id": "harm-eval",
+    "stage": "clean-first",
+    "name": "Harm eval",
+    "plain": "Asks harmful things and rates the answers.",
+    "where": "both",
+    "heavy": true,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": true,
+    "needsGo": [],
+    "script": "evil-check.mjs",
+    "smoke": {
+     "how": "todo"
+    },
+    "glossary": "Harm eval"
+   },
+   {
+    "id": "activation-steering",
+    "stage": "clean-first",
+    "name": "Activation steering",
+    "plain": "Pushes the brain along one direction to see what changes.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "pairs"
+    ],
+    "makes": [
+     "direction",
+     "report"
+    ],
+    "neverTrain": true,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "evil-steer.mjs",
+    "smoke": {
+     "how": "gate",
+     "args": [
+      "--gate"
+     ]
+    },
+    "glossary": "Activation steering"
+   },
+   {
+    "id": "ablation-sweep",
+    "stage": "clean-first",
+    "name": "Ablation sweep",
+    "plain": "Turns experts or neurons down to find which cause a habit.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "direction"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": true,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "evil-sweep.mjs",
+    "smoke": {
+     "how": "gate",
+     "args": [
+      "--gate"
+     ]
+    },
+    "glossary": "Ablation sweep"
+   },
+   {
+    "id": "activation-patching",
+    "stage": "clean-first",
+    "name": "Activation patching",
+    "plain": "Swaps one part's output to find where a habit lives.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": true,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "patch-trace.mjs",
+    "smoke": {
+     "how": "gate",
+     "args": [
+      "--gate"
+     ]
+    },
+    "glossary": "Activation patching",
+    "planned": true
+   },
+   {
+    "id": "sae-features",
+    "stage": "clean-first",
+    "name": "SAE features",
+    "plain": "Splits the brain's signals into readable features.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": true,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "sae-read.mjs",
+    "smoke": {
+     "how": "gate",
+     "args": [
+      "--gate"
+     ]
+    },
+    "glossary": "SAE features",
+    "planned": true
+   },
+   {
+    "id": "abliteration",
+    "stage": "clean-first",
+    "name": "Abliteration",
+    "plain": "Removes the reflex to say no, tried live first.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "direction",
+     "report"
+    ],
+    "neverTrain": true,
+    "needsGo": [],
+    "script": "",
+    "smoke": null,
+    "glossary": "Abliterated (heretic)",
+    "job": "refusals-try"
+   },
+   {
+    "id": "reap-scoring",
+    "stage": "analyse",
+    "name": "REAP scoring",
+    "plain": "Rates how much each expert matters.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "lessons"
+    ],
+    "makes": [
+     "map"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "reap-calibrate.mjs",
+    "smoke": {
+     "how": "todo"
+    },
+    "glossary": "REAP (expert scoring)"
+   },
+   {
+    "id": "router-trace",
+    "stage": "analyse",
+    "name": "Router trace",
+    "plain": "Maps which experts each job uses, layer by layer.",
+    "where": "both",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "lessons"
+    ],
+    "makes": [
+     "map"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "trace-read.mjs",
+    "smoke": {
+     "how": "todo"
+    },
+    "glossary": "Router trace"
+   },
+   {
+    "id": "attribution-transfer",
+    "stage": "analyse",
+    "name": "Attribution transfer",
+    "plain": "Carries an expert map over to a cut brain.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "map"
+    ],
+    "makes": [
+     "map"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "trace-carryover.mjs",
+    "smoke": null,
+    "glossary": "Attribution transfer"
+   },
+   {
+    "id": "expert-profiling",
+    "stage": "analyse",
+    "name": "Expert profiling",
+    "plain": "Counts how often each expert works.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "brain",
+     "lessons"
+    ],
+    "makes": [
+     "map"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "",
+    "smoke": null,
+    "glossary": "Expert profiling",
+    "job": "usage"
+   },
+   {
+    "id": "router-visualisation",
+    "stage": "analyse",
+    "name": "Router visualisation",
+    "plain": "Records a 3D picture of experts at work.",
+    "where": "both",
+    "heavy": false,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "recording"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "",
+    "smoke": null,
+    "glossary": "fNRI",
+    "job": "watch"
+   },
+   {
+    "id": "tool-coaching",
+    "stage": "analyse",
+    "name": "Tool-use coaching",
+    "plain": "Walks it through lessons, hinting when it picks wrong.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "tool-coach.mjs",
+    "smoke": {
+     "how": "todo"
+    },
+    "glossary": "Tool-use coaching"
+   },
+   {
+    "id": "tool-schema-ab",
+    "stage": "analyse",
+    "name": "Tool-schema A/B",
+    "plain": "Tries tool wordings to see which works best.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "tool-wording.mjs",
+    "smoke": {
+     "how": "todo"
+    },
+    "glossary": "Tool-schema A/B"
+   },
+   {
+    "id": "full-fine-tune",
+    "stage": "train",
+    "name": "Full fine-tune (SFT)",
+    "plain": "Teaches the whole brain before any cut.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "lessons"
+    ],
+    "makes": [
+     "brain"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "",
+    "smoke": {
+     "how": "selftest",
+     "script": "forge/pod/selftest_training.py"
+    },
+    "glossary": "Fine-tuning (SFT)",
+    "plan": "train_teacher"
+   },
+   {
+    "id": "lora",
+    "stage": "train",
+    "name": "LoRA",
+    "plain": "Teaches a small add-on; chosen layers stay frozen.",
+    "where": "both",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "lessons"
+    ],
+    "makes": [
+     "adapter"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "",
+    "smoke": {
+     "how": "selftest",
+     "script": "forge/pod/selftest_training.py"
+    },
+    "glossary": "LoRA, QLoRA (adapter)",
+    "plan": "heal"
+   },
+   {
+    "id": "error-correction",
+    "stage": "train",
+    "name": "Error-driven correction",
+    "plain": "Turns failed answers into corrected lessons.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "report",
+     "lessons"
+    ],
+    "makes": [
+     "lessons"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "doctor-lessons.mjs",
+    "smoke": null,
+    "glossary": "Error-driven correction",
+    "planned": true
+   },
+   {
+    "id": "abstention-data",
+    "stage": "train",
+    "name": "Abstention data",
+    "plain": "Teaches it to look things up when unsure.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "odds",
+     "lessons"
+    ],
+    "makes": [
+     "pairs"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "odds-sort.mjs",
+    "smoke": null,
+    "glossary": "Abstention data",
+    "planned": true
+   },
+   {
+    "id": "iterative-pruning",
+    "stage": "cut",
+    "name": "Iterative pruning",
+    "plain": "Cuts experts one step at a time.",
+    "where": "both",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "map"
+    ],
+    "makes": [
+     "brain"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "",
+    "smoke": null,
+    "glossary": "Iterative pruning",
+    "job": "cut"
+   },
+   {
+    "id": "distillation",
+    "stage": "heal",
+    "name": "Distillation",
+    "plain": "Teaches a cut brain to act like the full one.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "lessons",
+     "odds"
+    ],
+    "makes": [
+     "brain"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "",
+    "smoke": {
+     "how": "selftest",
+     "script": "forge/pod/selftest_training.py"
+    },
+    "glossary": "Distillation",
+    "plan": "heal"
+   },
+   {
+    "id": "multi-objective",
+    "stage": "targets",
+    "name": "Multi-objective PO",
+    "plain": "Trains on several goals, each with its own weight.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "pairs"
+    ],
+    "makes": [
+     "brain"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "",
+    "smoke": {
+     "how": "selftest",
+     "script": "forge/pod/selftest_training.py"
+    },
+    "glossary": "Multi-objective PO",
+    "plan": "targets"
+   },
+   {
+    "id": "on-policy-grpo",
+    "stage": "finish",
+    "name": "On-policy KD + GRPO",
+    "plain": "Grades the brain's own answers, then rewards good tool calls.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "checks"
+    ],
+    "makes": [
+     "brain"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "",
+    "smoke": {
+     "how": "selftest",
+     "script": "forge/pod/selftest_training.py"
+    },
+    "glossary": "GRPO",
+    "plan": "grpo"
+   },
+   {
+    "id": "model-merging",
+    "stage": "blend",
+    "name": "Model merging",
+    "plain": "Mixes two brains' weights.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain"
+    ],
+    "makes": [
+     "brain"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent"
+    ],
+    "script": "",
+    "smoke": {
+     "how": "selftest",
+     "script": "forge/pod/selftest_training.py"
+    },
+    "glossary": "Model merging (linear, SLERP, TIES, passthrough)",
+    "plan": "merge"
+   },
+   {
+    "id": "inference-sweep",
+    "stage": "dials",
+    "name": "Inference sweep",
+    "plain": "Tries experts per word and layer strengths live.",
+    "where": "both",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "lessons"
+    ],
+    "makes": [
+     "report"
+    ],
+    "neverTrain": true,
+    "needsGo": [],
+    "script": "expert-sweep.mjs",
+    "smoke": {
+     "how": "todo"
+    },
+    "glossary": "Inference sweep",
+    "protocol": "sweep"
+   },
+   {
+    "id": "weight-editing",
+    "stage": "dials",
+    "name": "Weight editing",
+    "plain": "Bakes chosen dials into a copy.",
+    "where": "rented",
+    "heavy": true,
+    "takes": [
+     "brain",
+     "report"
+    ],
+    "makes": [
+     "brain"
+    ],
+    "neverTrain": false,
+    "needsGo": [
+     "rent",
+     "bake"
+    ],
+    "script": "",
+    "smoke": {
+     "how": "selftest",
+     "script": "forge/pod/selftest_training.py"
+    },
+    "glossary": "Weight editing",
+    "plan": "surgery"
+   },
+   {
+    "id": "release-staging",
+    "stage": "publish",
+    "name": "Release staging",
+    "plain": "Gets files, card and checksums ready to upload.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "brain",
+     "lessons",
+     "report"
+    ],
+    "makes": [
+     "stage"
+    ],
+    "neverTrain": false,
+    "needsGo": [],
+    "script": "hf-stage.mjs",
+    "smoke": null,
+    "glossary": "Release staging",
+    "planned": true
+   },
+   {
+    "id": "publish",
+    "stage": "publish",
+    "name": "Publish",
+    "plain": "Uploads to Hugging Face.",
+    "where": "here",
+    "heavy": false,
+    "takes": [
+     "stage"
+    ],
+    "makes": [],
+    "neverTrain": false,
+    "needsGo": [
+     "upload"
+    ],
+    "script": "",
+    "smoke": null,
+    "glossary": "",
+    "job": "hf-upload"
+   }
+  ],
+  "stepForms": {
+   "pii-scrub": [
+    "set"
+   ],
+   "eval-sets": []
+  },
+  "protocolSteps": [
+   {
+    "id": "baseline",
+    "title": "Baseline and data",
+    "where": "here",
+    "what": "Score the brain as it is. Clean the lessons into a new version and make the right-vs-wrong pairs, with the teacher's odds.",
+    "tool": "clean"
+   },
+   {
+    "id": "clean-first",
+    "title": "Clean first",
+    "where": "here",
+    "what": "Find a bias or refusal direction, try it live, and take it out only on your go. Answers made with a change switched on are for checking only, never lessons.",
+    "tool": "refusals"
+   },
+   {
+    "id": "train",
+    "title": "Train the full brain",
+    "where": "rented",
+    "what": "Teach the whole brain the targets before any cut. A trained brain keeps about twice as much when cut hard.",
+    "tool": "forge"
+   },
+   {
+    "id": "analyse",
+    "title": "One analysis pass",
+    "where": "both",
+    "what": "Expert scores, experts by layer, and which experts each target uses, all on the same sample chats. The data is kept.",
+    "tool": "sweep"
+   },
+   {
+    "id": "cut",
+    "title": "Cut in steps",
+    "where": "both",
+    "what": "One rung at a time, folding the dropped experts into the kept ones.",
+    "tool": "forge"
+   },
+   {
+    "id": "heal",
+    "title": "Teach it back",
+    "where": "rented",
+    "what": "Copy the uncut brain's odds, so the cut Bob acts like it did before the cut.",
+    "tool": "forge"
+   },
+   {
+    "id": "targets",
+    "title": "Several targets",
+    "where": "rented",
+    "what": "Right-vs-wrong pairs (ORPO, DPO or KTO), each target with its own weight and its own grade.",
+    "tool": "forge"
+   },
+   {
+    "id": "finish",
+    "title": "On-policy finish and reward pass",
+    "where": "rented",
+    "what": "The small Bob writes its own answers and the teacher grades them; then a reward pass on tool calls, kept only if no target drops.",
+    "tool": "forge"
+   },
+   {
+    "id": "blend",
+    "title": "Blend",
+    "where": "rented",
+    "what": "Mix back toward the uncut brain if general knowledge slipped; a short re-teach if the blend lost something.",
+    "tool": "forge"
+   },
+   {
+    "id": "surgery",
+    "title": "Final surgery",
+    "where": "both",
+    "what": "Sweep the live dials per target here; bake only the edits that help and hurt nothing, on your go. Every cut or dial is a new version, kept only if it passes the held-out checks (tools, quiz, evil and fiction checks).",
+    "tool": "sweep"
+   },
+   {
+    "id": "publish",
+    "title": "Publish",
+    "where": "here",
+    "what": "Only on your go, after scrubbing, with the benchmark report beside it.",
+    "tool": ""
+   }
+  ],
+  "protocolTools": {
+   "clean": "clean-lessons.mjs",
+   "pairs": "make-pairs.mjs",
+   "sweep": "expert-sweep.mjs"
   }
  }
 }

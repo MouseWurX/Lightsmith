@@ -20,6 +20,9 @@ const learn = await load('src/lab-learn.js');
 const guard = await load('src/lab-guard.js');
 const lessons = await load('src/lab-lessons.js');
 const handsSet = await load('src/hands-settings.js');
+const labSteps = await load('src/lab-steps.js');
+const labStepRun = await load('src/lab-step-run.js');
+const labProtocol = await load('src/lab-protocol.js');
 const sortNames = await load('src/sort-names.js');
 const selftools = await load('src/selftools.js');
 const mcp = await load('src/mcp.js');
@@ -75,7 +78,12 @@ const tables = {
     classes: chall.CLASSES,
     learnCards: learn.LEARN_CARDS,
     guard: { demo: guard.PAGE_DEMO, maxTurns: guard.SANDBOX_MAX_TURNS, settings: guard.SETTINGS, styles: guard.STYLES },
-    lessons: { levels: lessons.LEVELS, units: lessons.UNITS, lessons: lessons.LESSONS, chapters: lessons.CHAPTERS }
+    lessons: { levels: lessons.LEVELS, units: lessons.UNITS, lessons: lessons.LESSONS, chapters: lessons.CHAPTERS },
+    stages: labSteps.STAGES,
+    steps: labSteps.STEPS,
+    stepForms: Object.fromEntries(Object.entries(labStepRun.STEP_FORMS).map(([id, f]) => [id, f.needs])),
+    protocolSteps: labProtocol.PROTOCOL_STEPS,
+    protocolTools: labProtocol.PROTOCOL_TOOLS
   }
 };
 fs.mkdirSync(out, { recursive: true });

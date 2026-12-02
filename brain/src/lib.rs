@@ -20,6 +20,7 @@ pub mod home;
 pub mod host;
 pub mod js;
 pub mod lab;
+pub mod lab_pages;
 pub mod models;
 pub mod painter;
 pub mod outside;
@@ -188,6 +189,10 @@ pub const ROUTES: &[Route] = &[
     // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
     // are Node's memory (Rust gives a Bob that has started nothing).
     Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
+    // The Lab's step pages (lab_pages.rs): files only (can switch on now). The Forge is looked for in config.json's
+    // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/protocol", handle: lab_pages::get_protocol },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

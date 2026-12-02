@@ -335,6 +335,14 @@
     ],
     "hands-off": [
       "GET /api/hands"
+    ],
+    "forge": [
+      "GET /api/lab/steps",
+      "GET /api/lab/protocol"
+    ],
+    "forge-missing": [
+      "GET /api/lab/steps",
+      "GET /api/lab/protocol"
     ]
   }
 }
