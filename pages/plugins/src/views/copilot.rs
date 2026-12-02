@@ -1,11 +1,336 @@
-//! Placeholder; being built.
+//! The Star Citizen co-pilot (view "sc-copilot"): spoken callouts from the game's telemetry.
+//!
+//! The game (Windows only) can run a local telemetry server, turned on by a line in its user.cfg. This first pass is
+//! read-only and works from a recorded session:
+//! - `feed`: the readings ([`feed::Telemetry`]), frames, and the [`feed::Replay`] of a recording in JSON lines. The live
+//!   reader for the game's server is not built yet; it waits for a recording to be built against.
+//! - `callouts`: layer 1, rules with cooldowns, hysteresis, a quiet start and de-duplication, on the CPU.
+//! - `speak`: numbers and units in words.
+//! - `user_cfg`: adding and undoing the telemetry lines in the game's user.cfg.
+//!
+//! Everything is off by default. Tests use recorded or made-up frames, never the real game.
+//!
+//! Some ideas (cooldowns, quiet start, de-duplication, speakable numbers, fake telemetry and replay for tests) are
+//! adapted from ShipBit's open-source voice-assistant core, https://github.com/ShipBit/wingman-ai (GPL-3.0). The code
+//! here is our own.
 use crate::spec::PageSpec;
 use lightsmith_shell::{Ctx, Page};
+use lightsmith_ui::tokens::*;
+use lightsmith_ui::widgets::{self, button, badge, setting_row, strong, switch, Kind, Status};
+use egui::{CornerRadius, Frame, Margin, RichText, Stroke, Ui};
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-pub struct CopilotView { spec: PageSpec }
+pub mod callouts;
+pub mod feed;
+pub mod speak;
+pub mod user_cfg;
+
+use callouts::{Callout, Callouts, Rule, Settings};
+use feed::{Feed, Replay, Telemetry};
+
+/// The user.cfg step stays switched off in the page until the setting names are checked against a game build.
+const USER_CFG_READY: bool = false;
+/// Callouts kept in the log.
+const LOG_LINES: usize = 200;
+/// Largest recording read, in bytes (an hour at 20 updates a second is well under this).
+const MAX_RECORDING: u64 = 256 * 1024 * 1024;
+
+/// What the playback thread tells the page.
+#[derive(Debug)]
+pub enum Msg {
+    Loaded { frames: usize, errors: Vec<String> },
+    Update { t: u64, state: Box<Telemetry>, said: Vec<Callout>, quiet: bool },
+    Failed(String),
+    Done { stopped: bool },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Playback { Idle, Loading, Playing, Finished, Stopped, Failed(String) }
+
+/// A replay running on its own thread. Dropping it stops the thread.
+struct Run { stop: Arc<AtomicBool>, rx: Receiver<Msg> }
+
+impl Drop for Run {
+    fn drop(&mut self) { self.stop.store(true, Ordering::Relaxed); }
+}
+
+pub struct CopilotView {
+    spec: PageSpec,
+    rules: Vec<Rule>,
+    settings: Settings,
+    rule_errors: Vec<String>,
+    /// The Callouts switch, shared with the playback thread. Off by default.
+    speak: Arc<AtomicBool>,
+    callouts_on: bool,
+    path: String,
+    run: Option<Run>,
+    playback: Playback,
+    frames: usize,
+    bad_lines: Vec<String>,
+    state: Telemetry,
+    t: u64,
+    quiet: bool,
+    log: VecDeque<Callout>,
+    cfg_path: String,
+    cfg_note: Option<(Status, String)>,
+}
 
 impl CopilotView {
-    pub fn new(spec: PageSpec) -> Self { CopilotView { spec } }
+    pub fn new(spec: PageSpec) -> Self {
+        let (rules, settings, rule_errors) = callouts::load(&spec.data);
+        CopilotView {
+            spec,
+            rules,
+            settings,
+            rule_errors,
+            speak: Arc::new(AtomicBool::new(false)),
+            callouts_on: false,
+            path: String::new(),
+            run: None,
+            playback: Playback::Idle,
+            frames: 0,
+            bad_lines: Vec::new(),
+            state: Telemetry::default(),
+            t: 0,
+            quiet: false,
+            log: VecDeque::new(),
+            cfg_path: String::new(),
+            cfg_note: None,
+        }
+    }
+
+    fn start_replay(&mut self, cx: &Ctx) {
+        let path = PathBuf::from(self.path.trim().trim_matches('"'));
+        let (tx, rx) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let engine = Callouts::new(self.rules.clone(), self.settings);
+        let (speak, halt, wake) = (self.speak.clone(), stop.clone(), cx.waker());
+        std::thread::spawn(move || {
+            let sent = match read_recording(&path) {
+                Ok(text) => {
+                    let mut replay = Replay::parse(&text);
+                    let _ = tx.send(Msg::Loaded { frames: replay.len(), errors: std::mem::take(&mut replay.errors) });
+                    wake();
+                    play(&mut replay, engine, &speak, &halt, &tx, &wake)
+                }
+                Err(e) => tx.send(Msg::Failed(e)).is_ok(),
+            };
+            if sent { wake(); }
+        });
+        self.run = Some(Run { stop, rx });
+        self.playback = Playback::Loading;
+        self.state = Telemetry::default();
+        self.frames = 0;
+        self.bad_lines.clear();
+        self.t = 0;
+        self.quiet = false;
+    }
+
+    /// Takes in what the playback thread sent since the last frame.
+    fn drain(&mut self) {
+        let Some(run) = &self.run else { return };
+        let mut finished = false;
+        loop {
+            match run.rx.try_recv() {
+                Ok(Msg::Loaded { frames, errors }) => {
+                    self.frames = frames;
+                    self.bad_lines = errors;
+                    self.playback = Playback::Playing;
+                }
+                Ok(Msg::Update { t, state, said, quiet }) => {
+                    self.t = t;
+                    self.state = *state;
+                    self.quiet = quiet;
+                    for c in said {
+                        self.log.push_front(c);
+                    }
+                    self.log.truncate(LOG_LINES);
+                }
+                Ok(Msg::Failed(e)) => {
+                    self.playback = Playback::Failed(e);
+                    finished = true;
+                }
+                Ok(Msg::Done { stopped }) => {
+                    self.playback = if stopped { Playback::Stopped } else { Playback::Finished };
+                    finished = true;
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    finished = true;
+                    break;
+                }
+            }
+        }
+        if finished {
+            self.run = None;
+            if matches!(self.playback, Playback::Loading | Playback::Playing) {
+                self.playback = Playback::Stopped;
+            }
+        }
+    }
+
+    fn status_card(&self, ui: &mut Ui) {
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(strong("Live telemetry", SUBTITLE).color(widgets::theme(ui).text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { badge(ui, Status::Off, "Off"); });
+            });
+            ui.add_space(SPACE[1]);
+            body(ui, "Not connected: the game isn't sending telemetry.");
+            muted(ui, "Waiting for a recorded session to build the live reader against. Until then, you can try the callouts with a replay below.");
+            muted(ui, "Live reading is Windows only, because the game runs on Windows. The game's newest test builds (PTU) currently have telemetry switched off.");
+        });
+    }
+
+    fn user_cfg_card(&mut self, ui: &mut Ui) {
+        let ready = USER_CFG_READY && cfg!(windows);
+        card(ui, |ui| {
+            setting_row(ui, "Turn on telemetry in the game's user.cfg",
+                "Adds the telemetry lines with a backup, and Undo takes them out again. Game actions stay off, and the option that opens telemetry to your network is never added. Windows only.",
+                |ui| ui.add_enabled_ui(ready, |ui| {
+                    if button(ui, Kind::Secondary, None, "Undo").clicked() { self.cfg_note = Some(cfg_result(user_cfg::turn_off(Path::new(self.cfg_path.trim())), false)); }
+                    if button(ui, Kind::Primary, None, "Turn on").clicked() { self.cfg_note = Some(cfg_result(user_cfg::turn_on(Path::new(self.cfg_path.trim())), true)); }
+                }));
+            ui.add_enabled_ui(ready, |ui| {
+                pad(ui, |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.cfg_path).hint_text("Path to user.cfg in your game folder (LIVE)").desired_width(f32::INFINITY));
+                });
+            });
+            pad(ui, |ui| {
+                if !cfg!(windows) {
+                    muted(ui, "Not available on this system: the game and its user.cfg are on Windows only.");
+                } else if !USER_CFG_READY {
+                    muted(ui, "Available once the setting names are checked against a game build.");
+                }
+                if let Some((s, note)) = &self.cfg_note { badge(ui, *s, note); }
+            });
+        });
+    }
+
+    fn callouts_card(&mut self, ui: &mut Ui) {
+        let n = self.rules.len();
+        card(ui, |ui| {
+            let changed = setting_row(ui, "Callouts",
+                &format!("Short warnings such as \"Shields front down\" or \"Quantum fuel low\" from {n} rules, each with a cooldown. Nothing is said for the first seconds in a new ship. This version writes them to the log; speaking them aloud comes next."),
+                |ui| switch(ui, &mut self.callouts_on).changed());
+            if changed { self.speak.store(self.callouts_on, Ordering::Relaxed); }
+            if !self.rule_errors.is_empty() {
+                pad(ui, |ui| {
+                    badge(ui, Status::Warn, &format!("{} rules in the plugin's page file were skipped", self.rule_errors.len()));
+                    for e in self.rule_errors.iter().take(5) { muted(ui, e); }
+                });
+            }
+        });
+    }
+
+    fn replay_card(&mut self, ui: &mut Ui, cx: &Ctx) {
+        let running = self.run.is_some();
+        card(ui, |ui| {
+            setting_row(ui, "Replay a recorded session",
+                "Plays a recording (JSON lines, one frame per line) through the callouts at real speed. Works on every system.",
+                |ui| {
+                    if running {
+                        if button(ui, Kind::Secondary, Some("close"), "Stop").clicked() {
+                            if let Some(r) = &self.run { r.stop.store(true, Ordering::Relaxed); }
+                        }
+                    } else if button(ui, Kind::Primary, Some("next"), "Play").clicked() && !self.path.trim().is_empty() {
+                        self.start_replay(cx);
+                    }
+                });
+            pad(ui, |ui| {
+                ui.add_enabled_ui(!running, |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.path).hint_text("Path to a recording (.jsonl)").desired_width(f32::INFINITY));
+                });
+                ui.add_space(SPACE[1]);
+                let at = clock(self.t);
+                match &self.playback {
+                    Playback::Idle => { badge(ui, Status::Off, "No replay"); }
+                    Playback::Loading => { badge(ui, Status::Busy, "Reading the recording"); }
+                    Playback::Playing => { badge(ui, Status::Busy, &format!("Playing, {at} ({} frames)", self.frames)); }
+                    Playback::Finished => { badge(ui, Status::Ok, &format!("Finished at {at} ({} frames)", self.frames)); }
+                    Playback::Stopped => { badge(ui, Status::Off, &format!("Stopped at {at}")); }
+                    Playback::Failed(e) => { badge(ui, Status::Bad, "Couldn't play"); muted(ui, e); }
+                }
+                if self.quiet && running { muted(ui, "Quiet start: callouts begin a few seconds after you take a new ship."); }
+                if !self.bad_lines.is_empty() {
+                    badge(ui, Status::Warn, &format!("{} lines were skipped", self.bad_lines.len()));
+                    for e in self.bad_lines.iter().take(3) { muted(ui, e); }
+                }
+            });
+        });
+    }
+
+    fn readings_card(&self, ui: &mut Ui) {
+        let s = &self.state;
+        card(ui, |ui| {
+            pad(ui, |ui| {
+                ui.label(strong("Readings", SUBTITLE).color(widgets::theme(ui).text));
+                ui.add_space(SPACE[1]);
+                let shields = [("front", s.shield_front), ("rear", s.shield_rear), ("left", s.shield_left), ("right", s.shield_right), ("top", s.shield_top), ("bottom", s.shield_bottom)]
+                    .iter().filter_map(|(n, v)| v.map(|v| format!("{n} {v:.0}"))).collect::<Vec<_>>().join(", ");
+                let rows: [(&str, String); 14] = [
+                    ("Ship", s.ship.clone().unwrap_or_else(none)),
+                    ("Hull", pct(s.hull)),
+                    ("Shields", if shields.is_empty() { none() } else { format!("{shields} (percent)") }),
+                    ("Power", onoff(s.power, "On", "Off")),
+                    ("Warning lights", s.warnings.as_ref().map(|w| if w.is_empty() { "None".into() } else { w.join(", ") }).unwrap_or_else(none)),
+                    ("Speed", s.speed.map(|v| format!("{v:.0} m/s")).unwrap_or_else(none)),
+                    ("Hydrogen fuel", pct(s.hydrogen)),
+                    ("Quantum fuel", pct(s.quantum)),
+                    ("Landing gear", onoff(s.gear_down, "Down", "Up")),
+                    ("Health", pct(s.health)),
+                    ("Oxygen", pct(s.oxygen)),
+                    ("Suit temperature", s.temperature.map(|v| format!("{v:.0} °C")).unwrap_or_else(none)),
+                    ("Weapons", match (s.weapons_armed, s.ammo, s.missiles) {
+                        (None, None, None) => none(),
+                        (a, ammo, m) => [a.map(|a| if a { "armed".to_string() } else { "safe".to_string() }), ammo.map(|v| format!("ammunition {v:.0} %")), m.map(|v| format!("{v:.0} missiles"))]
+                            .into_iter().flatten().collect::<Vec<_>>().join(", "),
+                    }),
+                    ("Countermeasures", match (s.decoys, s.noise) {
+                        (None, None) => none(),
+                        (d, n) => [d.map(|v| format!("{v:.0} decoys")), n.map(|v| format!("{v:.0} noise"))].into_iter().flatten().collect::<Vec<_>>().join(", "),
+                    }),
+                ];
+                let t = widgets::theme(ui);
+                egui::Grid::new("sc-copilot-readings").num_columns(2).spacing([SPACE[4], SPACE[1]]).show(ui, |ui| {
+                    for (k, v) in rows {
+                        ui.label(RichText::new(k).size(SMALL).color(t.muted));
+                        ui.label(RichText::new(v).size(BODY).color(t.text));
+                        ui.end_row();
+                    }
+                });
+            });
+        });
+    }
+
+    fn log_card(&mut self, ui: &mut Ui) {
+        card(ui, |ui| {
+            pad(ui, |ui| {
+                let t = widgets::theme(ui);
+                ui.horizontal(|ui| {
+                    ui.label(strong("Callout log", SUBTITLE).color(t.text));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if !self.log.is_empty() && button(ui, Kind::Ghost, Some("broom"), "Clear").clicked() { self.log.clear(); }
+                    });
+                });
+                ui.add_space(SPACE[1]);
+                if self.log.is_empty() {
+                    muted(ui, if self.callouts_on { "No callouts yet." } else { "No callouts yet. Turn on Callouts above to hear from the rules." });
+                }
+                for c in &self.log {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(clock(c.t)).size(SMALL).color(t.muted).monospace());
+                        ui.label(RichText::new(&c.text).size(BODY).color(t.text));
+                    });
+                }
+            });
+        });
+    }
 }
 
 impl Page for CopilotView {
@@ -13,7 +338,183 @@ impl Page for CopilotView {
     fn title(&self) -> &'static str { self.spec.title }
     fn icon(&self) -> &'static str { self.spec.icon }
     fn removable(&self) -> bool { true }
-    fn show(&mut self, ui: &mut egui::Ui, _cx: &mut Ctx) {
-        lightsmith_ui::widgets::heading(ui, self.spec.title);
+    fn show(&mut self, ui: &mut Ui, cx: &mut Ctx) {
+        self.drain();
+        egui::ScrollArea::vertical().id_salt("sc-copilot").auto_shrink([false, false]).show(ui, |ui| {
+            let t = widgets::theme(ui);
+            ui.add_space(SPACE[3]);
+            ui.label(strong(self.spec.title, TITLE).color(t.text));
+            ui.add_space(SPACE[0]);
+            ui.label(RichText::new("Spoken callouts from Star Citizen's telemetry, worked out on your computer with no model. Read-only: it never presses anything in the game.").size(BODY).color(t.muted));
+            ui.add_space(SPACE[3]);
+            self.status_card(ui);
+            ui.add_space(SPACE[2]);
+            self.callouts_card(ui);
+            ui.add_space(SPACE[2]);
+            self.replay_card(ui, cx);
+            ui.add_space(SPACE[2]);
+            self.readings_card(ui);
+            ui.add_space(SPACE[2]);
+            self.log_card(ui);
+            ui.add_space(SPACE[2]);
+            self.user_cfg_card(ui);
+            ui.add_space(SPACE[3]);
+            ui.label(RichText::new("Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0).").size(CAPTION).color(t.muted));
+            ui.add_space(SPACE[3]);
+        });
+    }
+}
+
+/// Plays a feed through the engine at the pace of its timestamps. Returns false if the page went away.
+pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, stop: &AtomicBool, tx: &Sender<Msg>, wake: &dyn Fn()) -> bool {
+    let start = Instant::now();
+    let mut first: Option<u64> = None;
+    let mut state = Telemetry::default();
+    while let Some(f) = feed.next_frame() {
+        let due = Duration::from_millis(f.t - *first.get_or_insert(f.t));
+        loop {
+            if stop.load(Ordering::Relaxed) {
+                return tx.send(Msg::Done { stopped: true }).is_ok();
+            }
+            let now = start.elapsed();
+            if now >= due { break; }
+            std::thread::sleep((due - now).min(Duration::from_millis(50)));
+        }
+        state.merge(&f.set);
+        let said = engine.step(f.t, &state, speak.load(Ordering::Relaxed));
+        let quiet = engine.quiet(f.t);
+        if tx.send(Msg::Update { t: f.t, state: Box::new(state.clone()), said, quiet }).is_err() {
+            return false;
+        }
+        wake();
+    }
+    tx.send(Msg::Done { stopped: false }).is_ok()
+}
+
+fn read_recording(path: &Path) -> Result<String, String> {
+    if path.as_os_str().is_empty() {
+        return Err("Type the path of a recording first.".into());
+    }
+    let md = std::fs::metadata(path).map_err(|e| format!("The recording couldn't be opened ({e})."))?;
+    if !md.is_file() {
+        return Err("That path isn't a file.".into());
+    }
+    if md.len() > MAX_RECORDING {
+        return Err("The recording is larger than 256 MB.".into());
+    }
+    let bytes = std::fs::read(path).map_err(|e| format!("The recording couldn't be read ({e})."))?;
+    String::from_utf8(bytes).map_err(|_| "The recording isn't plain text (UTF-8).".into())
+}
+
+fn cfg_result(r: Result<bool, String>, on: bool) -> (Status, String) {
+    match (r, on) {
+        (Ok(true), true) => (Status::Ok, "Telemetry lines added. Restart the game to use them.".into()),
+        (Ok(false), true) => (Status::Ok, "The telemetry lines were already there.".into()),
+        (Ok(true), false) => (Status::Ok, "Telemetry lines taken out.".into()),
+        (Ok(false), false) => (Status::Off, "There were no telemetry lines to take out.".into()),
+        (Err(e), _) => (Status::Bad, e),
+    }
+}
+
+/// Minutes and seconds of a session: 72500 -> "1:12".
+fn clock(ms: u64) -> String { format!("{}:{:02}", ms / 60_000, ms / 1000 % 60) }
+
+fn none() -> String { "\u{2014}".to_string() }
+fn pct(v: Option<f64>) -> String { v.map(|v| format!("{v:.0} %")).unwrap_or_else(none) }
+fn onoff(v: Option<bool>, yes: &str, no: &str) -> String { v.map(|b| if b { yes } else { no }.to_string()).unwrap_or_else(none) }
+
+fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
+    let t = widgets::theme(ui);
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_PANEL))
+        .inner_margin(Margin::same(SPACE[1] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            body(ui);
+        });
+}
+
+fn pad(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
+    Frame::new().inner_margin(Margin::symmetric(SPACE[3] as i8, SPACE[1] as i8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        body(ui);
+    });
+}
+
+fn body(ui: &mut Ui, text: &str) {
+    let t = widgets::theme(ui);
+    pad(ui, |ui| { ui.label(RichText::new(text).size(BODY).color(t.text)); });
+}
+
+fn muted(ui: &mut Ui, text: &str) {
+    let t = widgets::theme(ui);
+    ui.label(RichText::new(text).size(SMALL).color(t.muted));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::channel;
+
+    #[test]
+    fn a_replay_plays_through_the_engine_in_order() {
+        let text = [
+            "{\"t\":0,\"ship\":\"Cutlass Black\",\"hull\":100,\"shield_front\":100,\"gear_down\":false}",
+            "{\"t\":5,\"gear_down\":true}",
+            "{\"t\":10,\"hull\":20}",
+            "{\"t\":15,\"shield_front\":0}",
+        ]
+        .join("\n");
+        let mut replay = Replay::parse(&text);
+        let (rules, _, _) = callouts::load(&serde_json::Value::Null);
+        let (tx, rx) = channel();
+        let (speak, stop) = (AtomicBool::new(true), AtomicBool::new(false));
+        assert!(play(&mut replay, Callouts::new(rules, Settings { quiet_ms: 6, dedup_ms: 5_000 }), &speak, &stop, &tx, &|| {}));
+        let mut said = Vec::new();
+        let mut last = None;
+        while let Ok(m) = rx.try_recv() {
+            match m {
+                Msg::Update { said: s, state, .. } => {
+                    said.extend(s.into_iter().map(|c| c.text));
+                    last = Some(state);
+                }
+                Msg::Done { stopped } => assert!(!stopped),
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(said, ["Hull twenty percent", "Shields front down"], "gear went down during the quiet start");
+        let last = last.unwrap();
+        assert_eq!((last.hull, last.shield_front, last.gear_down), (Some(20.0), Some(0.0), Some(true)));
+    }
+
+    #[test]
+    fn a_stopped_replay_says_so() {
+        let mut replay = Replay::parse("{\"t\":0}\n{\"t\":60000}");
+        let (tx, rx) = channel();
+        let stop = AtomicBool::new(true);
+        assert!(play(&mut replay, Callouts::new(vec![], Settings::default()), &AtomicBool::new(false), &stop, &tx, &|| {}));
+        assert!(matches!(rx.try_recv(), Ok(Msg::Done { stopped: true })));
+    }
+
+    #[test]
+    fn clock_reads_minutes_and_seconds() {
+        assert_eq!(clock(0), "0:00");
+        assert_eq!(clock(72_500), "1:12");
+        assert_eq!(clock(3_600_000), "60:00");
+    }
+
+    #[test]
+    fn the_page_is_off_by_default_and_names_nothing_it_shouldnt() {
+        let spec = PageSpec {
+            plugin: "sc".into(), plugin_name: "Star Citizen".into(), id: "sc", title: "Co-pilot", icon: "gamepad",
+            view: "sc-copilot".into(), dir: PathBuf::new(), data: serde_json::Value::Null,
+        };
+        let v = CopilotView::new(spec);
+        assert!(!v.callouts_on && !v.speak.load(Ordering::Relaxed));
+        assert!(v.run.is_none() && v.log.is_empty());
+        assert!((v.id(), v.title(), v.icon(), v.removable()) == ("sc", "Co-pilot", "gamepad", true));
+        // User-visible text in this view must not use the other project's product name.
+        let src = include_str!("copilot.rs");
+        let forbidden = ["Wing", "man"].concat();
+        let shown: Vec<&str> = src.lines().filter(|l| !l.trim_start().starts_with("//")).filter(|l| l.contains(&forbidden)).collect();
+        assert!(shown.is_empty(), "{shown:?}");
     }
 }
