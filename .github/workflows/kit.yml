@@ -14,9 +14,11 @@ on:
         required: false
         default: main
       bob_ref:
-        description: 'Bob commit or branch for the brain program (default: main)'
+        # The brain's starter (app/light/start-core.mjs) and the brain changes it needs are on Bob PR #426's branch,
+        # not on Bob's main yet; switch the default to main once #426 merges.
+        description: 'Bob commit or branch for the brain program'
         required: false
-        default: main
+        default: claude/project-thread-ozgyip
 
 permissions:
   contents: read
