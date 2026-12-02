@@ -56,6 +56,80 @@ pub fn rust_route(ctx: &Ctx, method: &str, path: &str) -> Option<&'static lights
     brain.may_answer().then_some(r)
 }
 
+/// Whether GET /api/events is the Rust agent's (its group is on and the brain may answer now).
+pub fn events_route(ctx: &Ctx, method: &str, path: &str) -> bool {
+    method == "GET" && path == "/api/events" && ctx.rust.iter().any(|g| g == "agent") && ctx.brain.as_ref().is_some_and(|b| b.may_answer())
+}
+
+/// GET /api/events (src/server.js) from the Rust agent: Server-Sent Events, one frame per event as it happens, Bob's
+/// state and the waiting cards first, the beat after 20 seconds of quiet. A thread of the brain's writes the frames;
+/// when the window goes, the body is dropped, the thread sees it and stops, and the bus forgets the listener.
+pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>) -> Response<Body> {
+    if !host_ok(ctx, req) {
+        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
+    }
+    let brain = ctx.brain.as_ref().expect("events_route checked");
+    let (first, rx) = brain.desk().events();
+    let pipe = std::sync::Arc::new(std::sync::Mutex::new(Pipe::default()));
+    let writer = pipe.clone();
+    std::thread::spawn(move || {
+        let mut write = |frame: String| {
+            let mut p = writer.lock().unwrap();
+            if p.gone {
+                return false;
+            }
+            if !frame.is_empty() {
+                p.frames.push_back(Bytes::from(frame));
+                if let Some(w) = p.waker.take() {
+                    w.wake();
+                }
+            }
+            true
+        };
+        lightsmith_brain::agent::live::pump_events(first, rx, std::time::Duration::from_secs(20), &mut write);
+    });
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "text/event-stream")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::CONNECTION, "keep-alive")
+        .body(SseBody(pipe).map_err(|never| match never {}).boxed())
+        .expect("fixed headers")
+}
+
+/// The frames waiting to go out on one events connection.
+#[derive(Default)]
+struct Pipe {
+    frames: std::collections::VecDeque<Bytes>,
+    waker: Option<std::task::Waker>,
+    /// The window went (hyper dropped the body).
+    gone: bool,
+}
+
+/// An events body that never ends by itself.
+struct SseBody(std::sync::Arc<std::sync::Mutex<Pipe>>);
+
+impl hyper::body::Body for SseBody {
+    type Data = Bytes;
+    type Error = std::convert::Infallible;
+    fn poll_frame(self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Result<hyper::body::Frame<Bytes>, Self::Error>>> {
+        let mut p = self.0.lock().unwrap();
+        match p.frames.pop_front() {
+            Some(b) => std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(b)))),
+            None => {
+                p.waker = Some(cx.waker().clone());
+                std::task::Poll::Pending
+            }
+        }
+    }
+}
+
+impl Drop for SseBody {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().gone = true;
+    }
+}
+
 /// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
 /// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
 pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>) -> Response<Body> {

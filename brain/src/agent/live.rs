@@ -84,10 +84,13 @@ impl Link for EngineLink {
     }
 }
 
-/// The events stream (/api/events): every event goes to every window listening.
+/// The events stream (/api/events): every event goes to every window listening. A window that has gone is dropped at
+/// the next event.
 #[derive(Clone, Default)]
 pub struct Bus {
     subs: Arc<Mutex<Vec<Sender<Value>>>>,
+    /// OK cards not answered yet (brain.js waitingCards): a window that opens later gets them (1.5.206).
+    cards: Arc<Mutex<Vec<Value>>>,
 }
 
 impl Bus {
@@ -97,7 +100,73 @@ impl Bus {
         rx
     }
     pub fn send(&self, ev: Value) {
+        match ev["type"].as_str() {
+            Some("approval") => self.cards.lock().unwrap().push(ev.clone()),
+            Some("approval-result") => self.cards.lock().unwrap().retain(|c| c["id"] != ev["id"]),
+            _ => {}
+        }
         self.subs.lock().unwrap().retain(|s| s.send(ev.clone()).is_ok());
+    }
+    /// How many windows are listening.
+    pub fn listeners(&self) -> usize {
+        self.subs.lock().unwrap().len()
+    }
+}
+
+/// An engine that is already running on this computer (bob-core --agent-engine): nothing is loaded or swapped, the
+/// replies come from whatever it holds. The /health rule still applies.
+pub struct FixedLink {
+    pub port: u16,
+    pub wait: Wait,
+}
+
+impl Link for FixedLink {
+    fn ensure(&self, _model: &str, _ctx: Option<u64>, _loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
+        Ok(())
+    }
+    fn port(&self) -> u16 {
+        self.port
+    }
+    fn ctx(&self) -> u64 {
+        crate::engine::args::DEFAULT_CTX
+    }
+    fn wait(&self) -> Wait {
+        self.wait
+    }
+}
+
+/// The 20-second line that tells a window a quiet Bob from a stuck one (server.js, item 214).
+pub const BEAT: &str = "data: {\"type\":\"beat\"}\n\n";
+
+/// GET /api/events, written by whoever holds the connection: the opening lines, then every event as it comes, and the
+/// beat after `beat` of quiet. `write` answers false once the window has gone; then the pump stops and its listener is
+/// dropped from the bus at the next event.
+pub fn pump_events(first: Vec<Value>, rx: Receiver<Value>, beat: Duration, write: &mut dyn FnMut(String) -> bool) {
+    for ev in &first {
+        if !write(sse(ev)) {
+            return;
+        }
+    }
+    let mut last = Instant::now();
+    loop {
+        match rx.recv_timeout(Duration::from_millis(250).min(beat)) {
+            Ok(ev) => {
+                if !write(sse(&ev)) {
+                    return;
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                if last.elapsed() >= beat {
+                    if !write(BEAT.to_string()) {
+                        return;
+                    }
+                    last = Instant::now();
+                } else if !write(String::new()) {
+                    return; // nothing to say: only asks whether the window is still there
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
     }
 }
 
@@ -346,6 +415,56 @@ impl Desk {
 
     pub fn subscribe(&self) -> Receiver<Value> {
         self.inner.bus.subscribe()
+    }
+
+    /// GET /api/events (server.js): Bob's state first, then the OK cards still waiting (marked replay), then the events.
+    pub fn events(&self) -> (Vec<Value>, Receiver<Value>) {
+        let rx = self.inner.bus.subscribe();
+        let mut first = vec![{
+            let mut ev = json!({ "type": "status" });
+            for (k, v) in self.inner.status.lock().unwrap().as_object().cloned().unwrap_or_default() {
+                ev[k] = v;
+            }
+            ev
+        }];
+        for c in self.inner.bus.cards.lock().unwrap().iter() {
+            let mut c = c.clone();
+            c["replay"] = json!(true);
+            first.push(c);
+        }
+        (first, rx)
+    }
+
+    /// How many windows listen to the events.
+    pub fn listeners(&self) -> usize {
+        self.inner.bus.listeners()
+    }
+
+    /// The desk for a home on this computer: Bob's settings read fresh for each job, the engine Lamplight (or the one
+    /// already running that bob-core was pointed at), the real clock.
+    pub fn for_brain(b: &crate::Brain) -> Desk {
+        let (home, machine) = (b.home.clone(), b.machine.clone());
+        let cfg = b.cfg();
+        let link: Arc<dyn Link> = match b.agent_engine {
+            Some(port) => Arc::new(FixedLink { port, wait: Wait::default() }),
+            None => Arc::new(EngineLink { engines: Arc::new(crate::engine::Engines::default()), cfg: cfg.clone(), wait: Wait::default() }),
+        };
+        let zone = cfg.get("timeZone").and_then(Value::as_str).filter(|z| !z.is_empty()).map(str::to_string).unwrap_or_else(|| machine.time_zone.clone());
+        let sessions = home.data_dir.join("sessions");
+        Desk::new(Setup {
+            env: Box::new(move || {
+                let cfg = crate::config::load(&home, &machine);
+                let Some(free) = (machine.free_mem)() else { return unsupported("the free memory on this system (read on Linux only so far)") };
+                let caps = crate::setup::capabilities(&cfg, &machine);
+                let c = |k: &str| caps.get(k) == Some(&Value::Bool(true));
+                let can = super::Can { hearing: c("hearing"), pictures: c("pictures"), video: c("video"), edits: c("edits"), voice: c("voice"), music: c("music"), sfx: c("sfx"), workshop: c("workshop") };
+                Ok(Env { cfg, home: home.clone(), os: super::Os::from_platform(&machine.platform), home_dir: machine.home_dir.display().to_string(), ram_total: machine.total_mem.unwrap_or(0), ram_free: free, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new() })
+            }),
+            link,
+            now: Box::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)),
+            zone,
+            sessions,
+        })
     }
 
     /// POST /api/chat { sessionId, text, effort } (server.js, brain-queue.js enqueue): { jobId, turnId, ahead }.
@@ -669,6 +788,23 @@ impl Desk {
 
 /// brain-words.js MAX_TRACE: steps kept with an answer.
 const MAX_TRACE: usize = 40;
+
+// ---- the routes (group "agent") ------------------------------------------------------------------------------------
+
+/// POST /api/chat (server.js): the message goes in the queue.
+pub fn post_chat(b: &crate::Brain, c: &crate::Call) -> Reply {
+    b.desk().chat(c.body.as_ref().unwrap_or(&Value::Null))
+}
+
+/// POST /api/approve (server.js): an answer on a waiting card.
+pub fn post_approve(b: &crate::Brain, c: &crate::Call) -> Reply {
+    b.desk().approve(c.body.as_ref().unwrap_or(&Value::Null))
+}
+
+/// POST /api/stop (queue-routes.js): the running job stops.
+pub fn post_stop(b: &crate::Brain, _c: &crate::Call) -> Reply {
+    b.desk().stop()
+}
 
 fn text_of(v: &Value) -> String {
     match v {
@@ -1318,6 +1454,31 @@ impl Driver for Live<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn events_go_out_one_by_one_with_the_beat_and_stop_when_the_window_goes() {
+        let bus = Bus::default();
+        let rx = bus.subscribe();
+        bus.send(json!({ "type": "approval", "id": "c1", "text": "Save it?" }));
+        bus.send(json!({ "type": "approval", "id": "c2", "text": "And this?" }));
+        bus.send(json!({ "type": "approval-result", "id": "c1", "allowed": true }));
+        assert_eq!(bus.cards.lock().unwrap().len(), 1, "an answered card leaves the waiting list");
+        let mut got: Vec<String> = Vec::new();
+        let mut write = |f: String| {
+            if !f.is_empty() {
+                got.push(f);
+            }
+            got.len() < 5
+        };
+        pump_events(vec![json!({ "type": "status", "state": "idle" })], rx, Duration::from_millis(30), &mut write);
+        assert_eq!(got[0], "data: {\"type\":\"status\",\"state\":\"idle\"}\n\n");
+        assert_eq!(got[1], sse(&json!({ "type": "approval", "id": "c1", "text": "Save it?" })));
+        assert!(got[4] == BEAT, "a quiet stream gets the beat: {got:?}");
+        assert_eq!(BEAT, "data: {\"type\":\"beat\"}\n\n");
+        // The pump has stopped and dropped its receiver: the bus forgets that window at the next event.
+        bus.send(json!({ "type": "brain" }));
+        assert_eq!(bus.listeners(), 0);
+    }
 
     #[test]
     fn ids_look_like_nodes() {

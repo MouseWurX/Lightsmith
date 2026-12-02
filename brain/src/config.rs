@@ -78,6 +78,9 @@ pub struct Machine {
     /// Files): does this file exist there, and its text. Tests pass a recorded computer's answers.
     pub outside_exists: fn(&Path) -> bool,
     pub outside_read: fn(&Path) -> Option<String>,
+    /// platform.js freeMemNow: the memory free right now, or None where it can't be read here (the agent's "Right now"
+    /// line needs it).
+    pub free_mem: fn() -> Option<u64>,
 }
 
 impl Machine {
@@ -109,6 +112,7 @@ impl Machine {
             disk_free: crate::host::disk_free,
             outside_exists: |p| p.exists(),
             outside_read: |p| std::fs::read_to_string(p).ok(),
+            free_mem: mem_available,
             time_zone: local_zone(&env),
             app_dir: std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default(),
             platform,
@@ -135,6 +139,7 @@ impl Machine {
             disk_free: |_| None,
             outside_exists: |_| false,
             outside_read: |_| None,
+            free_mem: || Some(20 << 30),
         }
     }
 
@@ -193,6 +198,13 @@ fn passwd_name() -> String {
         (f.len() > 2 && f[2] == uid).then(|| f[0].to_string())
     })
     .unwrap_or_default()
+}
+
+/// Linux's MemAvailable (what os.freemem() reads there). Not read on Windows or Mac yet.
+fn mem_available() -> Option<u64> {
+    let t = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let kb: u64 = t.lines().find(|l| l.starts_with("MemAvailable:"))?.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb * 1024)
 }
 
 fn mem_total() -> Option<u64> {
