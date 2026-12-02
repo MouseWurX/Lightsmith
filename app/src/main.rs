@@ -3,6 +3,8 @@
 // lightsmith_shell::Page; adding one is one line in `pages()`.
 //
 //   lightsmith [--port 7777] [--light]
+//   LIGHTSMITH_CUBE=1 shows the brain cube at the top of the rail (off by default; drawn on the CPU, about 9% of one
+//   core while writing and nothing at rest in our cloud test, unproven on home computers as we have yet to test).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use egui::{CentralPanel, CornerRadius, Frame, Margin, Panel, RichText, Sense, Vec2};
 use egui_software_backend::{SoftwareBackend, SoftwareBackendAppConfiguration};
@@ -10,6 +12,7 @@ use lightsmith_shell::{Brain, Ctx, Page, Reply, Slot};
 use lightsmith_ui::icons::icon;
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{badge, Status};
+use bob_quick::cube::Cube;
 use serde_json::Value;
 use std::sync::mpsc::{channel, Receiver};
 
@@ -45,6 +48,8 @@ struct App {
     events: Receiver<Value>,
     online: bool,
     started: bool,
+    cube: Cube,
+    still: bool,
 }
 
 impl App {
@@ -53,18 +58,27 @@ impl App {
         let brain = Brain::new(o.port);
         let c = ctx.clone();
         let (cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        let mut cube = Cube::new();
+        cube.set_on(cube_wanted(std::env::var("LIGHTSMITH_CUBE").ok().as_deref()));
         let (tx, events) = channel();
         let c = ctx.clone();
-        brain.listen(tx, move || c.request_repaint());
-        App { pages: pages(), front: 0, cx, replies, events, online: false, started: false }
+        // One event stream for the pages and the cube (the cube's extra events ride on the same stream).
+        brain.listen_at(cube.events_path(), tx, move || c.request_repaint());
+        App { pages: pages(), front: 0, cx, replies, events, online: false, started: false, cube, still: false }
     }
 
     fn pump(&mut self) {
         while let Ok(ev) = self.events.try_recv() {
             self.online = true;
+            self.cube.on_event(&ev);
             for p in self.pages.iter_mut() { p.on_event(&ev, &mut self.cx); }
         }
         while let Ok(r) = self.replies.try_recv() {
+            if r.page == "app" {
+                // Animation off in the brain's look settings keeps the cube still.
+                if let Ok(v) = &r.result { self.still = v.get("still").and_then(|s| s.as_bool()).unwrap_or(false); }
+                continue;
+            }
             if let Some(p) = self.pages.iter_mut().find(|p| p.id() == r.page) { p.on_reply(r, &mut self.cx); }
         }
     }
@@ -72,6 +86,11 @@ impl App {
     fn rail(&mut self, ui: &mut egui::Ui) {
         let t = lightsmith_ui::theme_of(ui.ctx());
         let mut pick = None;
+        if self.cube.is_on() {
+            let h = (ui.available_width() * 0.8).clamp(120.0, 180.0);
+            ui.allocate_ui(Vec2::new(ui.available_width(), h), |ui| { self.cube.ui(ui, t.accent, self.still); });
+            ui.add_space(SPACE[2]);
+        }
         let mut entry = |ui: &mut egui::Ui, i: usize, p: &dyn Page, front: bool| {
             let fill = if front { t.surface2 } else { egui::Color32::TRANSPARENT };
             let tint = if front { t.text } else { t.muted };
@@ -101,6 +120,7 @@ impl egui_software_backend::App for App {
         if !self.started {
             self.started = true;
             for p in self.pages.iter_mut() { p.start(&mut self.cx); }
+            if self.cube.is_on() { self.cx.spawn("app", "look", |b| b.get("/api/look")); }
         }
         self.pump();
         self.cx.status = None;
@@ -113,6 +133,31 @@ impl egui_software_backend::App for App {
         if let Some(id) = self.cx.go_to.take() {
             if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }
         }
+    }
+}
+
+/// The cube shows only when LIGHTSMITH_CUBE is exactly "1".
+fn cube_wanted(v: Option<&str>) -> bool { v.is_some_and(|v| v.trim() == "1") }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cube_is_off_unless_asked() {
+        assert!(!cube_wanted(None));
+        assert!(!cube_wanted(Some("0")));
+        assert!(!cube_wanted(Some("yes")));
+        assert!(cube_wanted(Some("1")));
+    }
+    #[test]
+    fn every_page_has_a_unique_id_and_a_known_icon() {
+        let ps = pages();
+        let mut ids: Vec<_> = ps.iter().map(|p| p.id()).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), ps.len());
+        let known = lightsmith_ui::icons::all();
+        for p in &ps { assert!(known.iter().any(|(n, _)| *n == p.icon()), "unknown icon {}", p.icon()); }
     }
 }
 

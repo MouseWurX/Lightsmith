@@ -1213,6 +1213,7 @@ dependencies = [
 name = "lightsmith"
 version = "0.1.0"
 dependencies = [
+ "bob-quick",
  "bob-talk",
  "egui",
  "egui_software_backend",
