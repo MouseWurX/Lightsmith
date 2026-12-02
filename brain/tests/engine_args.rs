@@ -102,6 +102,11 @@ fn scrub(v: &mut Value, root: &str, templates: &str, port: u16) {
             if s.contains(root) {
                 *s = s.replace(root, "<ROOT>");
             }
+            // Bob's recording was made on Linux; on Windows the same path is joined with \, as Node there would join
+            // it, so inside a masked path \ and / count as the same.
+            if s.contains("<ROOT>") || s.contains("<TEMPLATES>") {
+                *s = s.replace('\\', "/");
+            }
             if *s == port.to_string() {
                 *s = "<PORT>".into();
             }
