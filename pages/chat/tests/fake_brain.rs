@@ -4,7 +4,7 @@
 // every frame is drawn (headless), so the drawing code runs too. Nothing real is touched.
 //
 // LIGHTSMITH_SHOT_DIR=dir also writes pictures of the page (chat-dark.png, chat-light.png) drawn on the CPU.
-use lightsmith_page_chat::model::{Effort, Item};
+use lightsmith_page_chat::model::{Effort, Item, MenuAct};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -41,11 +41,14 @@ fn start() -> Fake {
     let seen = Arc::new(Mutex::new(Seen::default()));
     let (push, events) = channel::<Value>();
     let events = Arc::new(Mutex::new(events));
+    // The saved chat "main": what the brain keeps, so a reload after a turn shows it with its message ids.
+    let hist: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(history().as_array().unwrap().clone()));
+    let cards = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let (seen2, push2) = (seen.clone(), push.clone());
     std::thread::spawn(move || {
         for s in l.incoming() {
             let Ok(mut s) = s else { continue };
-            let (seen, push, events) = (seen2.clone(), push2.clone(), events.clone());
+            let (seen, push, events, hist, cards) = (seen2.clone(), push2.clone(), events.clone(), hist.clone(), cards.clone());
             std::thread::spawn(move || {
                 let mut r = BufReader::new(s.try_clone().unwrap());
                 let mut first = String::new();
@@ -70,12 +73,17 @@ fn start() -> Fake {
                     ("GET", "/api/chats") => reply(&mut s, 200, &json!({ "chats": [
                         { "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false },
                         { "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true } ] })),
-                    ("GET", "/api/history") => reply(&mut s, 200, &if target.contains("session=main") { history() } else { json!([]) }),
+                    ("GET", "/api/history") => reply(&mut s, 200, &if target.contains("session=main") { Value::Array(hist.lock().unwrap().clone()) } else { json!([]) }),
+                    ("GET", "/api/turn-changes") => reply(&mut s, 200, &json!({ "asks": if target.contains("session=main") { json!(["u-1"]) } else { json!([]) } })),
                     ("GET", "/api/events") => {
                         let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n");
                         let _ = write!(s, "data: {}\n\n", json!({ "type": "status", "state": "idle", "label": "Example 35B" }));
                         let rx = events.lock().unwrap();
                         while let Ok(ev) = rx.recv() { if write!(s, "data: {}\n\n", ev).is_err() { return; } let _ = s.flush(); }
+                    }
+                    ("POST", "/api/transcribe") => {
+                        seen.lock().unwrap().upload_bytes = body.len();
+                        reply(&mut s, 200, &json!({ "text": "What time is it" }));
                     }
                     ("POST", "/api/refs") => {
                         let mut g = seen.lock().unwrap();
@@ -89,12 +97,14 @@ fn start() -> Fake {
                         let sid = v["sessionId"].as_str().unwrap_or("main").to_string();
                         match p {
                             "/api/chat" => {
+                                let card = format!("card-{}", cards.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
                                 reply(&mut s, 200, &json!({ "jobId": "j1", "ahead": 0 }));
+                                if sid == "main" && v.get("redo").is_none() { hist.lock().unwrap().push(json!({ "role": "user", "id": "u-1", "content": v["text"] })); }
                                 for ev in [
                                     json!({ "type": "start", "sessionId": sid, "turnId": "t1" }),
                                     json!({ "type": "token", "sessionId": sid, "turnId": "t1", "text": "I'll check the folder first." }),
                                     json!({ "type": "tool", "sessionId": sid, "turnId": "t1", "name": "list_files", "summary": "Listed 14 files in src" }),
-                                    json!({ "type": "approval", "sessionId": sid, "turnId": "t1", "id": "card-1", "text": "Run cargo build", "command": "cargo build --release", "cwd": "C:/work/app", "allowAll": true }),
+                                    json!({ "type": "approval", "sessionId": sid, "turnId": "t1", "id": card, "text": "Run cargo build", "command": "cargo build --release", "cwd": "C:/work/app", "allowAll": true }),
                                 ] { let _ = push.send(ev); }
                             }
                             "/api/approve" => {
@@ -103,9 +113,36 @@ fn start() -> Fake {
                                     json!({ "type": "approval-result", "id": v["id"], "allowed": v["allow"] == json!(true) }),
                                     json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "The build passes now." }),
                                     json!({ "type": "final", "sessionId": "main", "turnId": "t1", "text": "The build passes now. I added the missing import." }),
-                                    json!({ "type": "done", "sessionId": "main", "turnId": "t1" }),
                                 ] { let _ = push.send(ev); }
+                                hist.lock().unwrap().push(json!({ "role": "assistant", "id": "b-1", "content": "The build passes now. I added the missing import.", "steps": [{ "what": "Listed 14 files in src", "ok": true }] }));
+                                let _ = push.send(json!({ "type": "done", "sessionId": "main", "turnId": "t1" }));
                             }
+                            "/api/chat/redo" => {
+                                let mut h = hist.lock().unwrap();
+                                let at = h.iter().rposition(|m| m["role"] == "user").unwrap();
+                                h.truncate(at + 1);
+                                let edited = v.get("text").is_some();
+                                if edited { h[at]["content"] = v["text"].clone(); h[at]["versions"] = json!([{ "text": "Fix the build" }]); }
+                                let text = h[at]["content"].clone();
+                                drop(h);
+                                reply(&mut s, 200, &json!({ "id": "u-1", "text": text, "edited": edited }));
+                            }
+                            "/api/chat/msg-edit" => {
+                                for m in hist.lock().unwrap().iter_mut() { if m["id"] == v["id"] { m["content"] = v["text"].clone(); m["edited"] = json!(1); } }
+                                reply(&mut s, 200, &json!({ "ok": true }));
+                            }
+                            "/api/chat/msg-delete" => {
+                                hist.lock().unwrap().retain(|m| m["id"] != v["id"]);
+                                reply(&mut s, 200, &json!({ "ok": true }));
+                            }
+                            "/api/speak" => {
+                                // A tenth of a second of silence, 16-bit mono at 22050 Hz.
+                                let wav = lightsmith_page_chat::voice::wav::encode16(22050, &[0.0; 2205]);
+                                let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: audio/wav\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", wav.len());
+                                let _ = s.write_all(&wav);
+                            }
+                            "/api/chat/save-test" => reply(&mut s, 200, &json!({ "ok": true, "count": 3 })),
+                            "/api/turn-undo" => reply(&mut s, 200, &json!({ "text": "Put back 2 files." })),
                             _ => reply(&mut s, 200, &json!({ "ok": true })),
                         }
                     }
@@ -156,13 +193,66 @@ fn the_page_lists_chats_streams_a_reply_answers_a_card_and_attaches_an_image() {
 
     // Allow the card: the reply finishes, the answer shows under the panel and the list refreshes.
     w.page.answer("card-1", "yes", &mut w.cx);
-    w.until("the answer", |p| !p.conv.busy() && p.conv.thinks["t1"].answer().is_some());
-    assert_eq!(w.page.conv.thinks["t1"].answer(), Some("The build passes now. I added the missing import."));
-    let items = w.page.conv.items();
-    assert_eq!(items.last(), Some(&Item::Answer("t1".into())), "{:?}", items);
+    // While it's live, the answer shows under the panel (checked in the model tests); once done, the saved chat
+    // replaces it, with ids.
+    w.until("the answer", |p| !p.conv.busy());
     assert_eq!(w.page.conv.cards["card-1"].answer.as_deref(), Some("Allowed"));
     let approve = fake.seen.lock().unwrap().posts.iter().find(|(p, _)| p == "/api/approve").unwrap().1.clone();
     assert_eq!(approve, json!({ "id": "card-1", "allow": true }));
+
+    // The finished turn is loaded again from the saved chat, with its ids: the menu under it works.
+    w.until("the saved turn", |p| p.conv.meta.values().any(|m| m.id == "b-1"));
+    assert_eq!(w.page.conv.chat.msgs.last().unwrap().text, "The build passes now. I added the missing import.");
+    assert!(matches!(w.page.conv.items().iter().rev().nth(1), Some(Item::Think(_))), "its steps fold above it: {:?}", w.page.conv.items());
+    let last = w.page.conv.chat.msgs.len() - 1;
+    assert_eq!(w.page.conv.latest_answer(), Some(last));
+    assert!(w.page.conv.menu(last, false).contains(&MenuAct::TryAgain));
+    let mine = w.page.conv.chat.msgs.iter().rposition(|m| m.kind == bob_talk::chat::Kind::You).unwrap();
+    assert!(w.page.conv.menu(mine, false).contains(&MenuAct::UndoChanges), "turn-changes is read");
+
+    // Edit your message: taken back, changed, loaded again, then sent again with redo "edit".
+    w.page.editing = Some((mine, "Fix the build and run the tests".into()));
+    let edit = w.page.editing.clone();
+    w.page.redo(edit, Effort::Medium, &mut w.cx);
+    w.until("the resend", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, b)| p == "/api/chat" && b.get("redo").is_some()));
+    let posts = fake.seen.lock().unwrap().posts.clone();
+    assert!(posts.iter().any(|(p, b)| p == "/api/chat/redo" && b == &json!({ "sessionId": "main", "id": "u-1", "text": "Fix the build and run the tests" })));
+    assert!(posts.iter().any(|(p, b)| p == "/api/chat" && b == &json!({ "sessionId": "main", "text": "Fix the build and run the tests", "redo": "edit", "effort": "medium" })));
+    w.until("the card again", |p| p.conv.cards.contains_key("card-2"));
+    w.page.answer("card-2", "yes", &mut w.cx);
+    w.until("the second answer", |p| !p.conv.busy());
+    w.until("the saved turn again", |p| p.conv.meta.values().any(|m| m.versions == vec!["Fix the build".to_string()]));
+
+    // Change a reply's words, save it as a test, undo the turn's changes, then delete it.
+    let last = w.page.conv.chat.msgs.len() - 1;
+    w.page.edit_reply(last, "Edited reply".into(), &mut w.cx);
+    w.until("the edited reply", |p| p.conv.chat.msgs.last().map(|m| m.text == "Edited reply").unwrap_or(false));
+    assert!(w.page.conv.meta[&last].edited);
+    w.page.save_test(last, &mut w.cx);
+    w.until("the saved test", |p| p.note.as_ref().map(|n| n.0.contains("3 saved tests")).unwrap_or(false));
+    let mine = w.page.conv.chat.msgs.iter().rposition(|m| m.kind == bob_talk::chat::Kind::You).unwrap();
+    w.page.undo_changes(mine, &mut w.cx);
+    w.until("the undo", |p| p.note.as_ref().map(|n| n.0 == "Put back 2 files.").unwrap_or(false));
+    let n = w.page.conv.chat.msgs.len();
+    w.page.delete(n - 1, &mut w.cx);
+    w.until("the delete", |p| p.conv.chat.msgs.len() == n - 1);
+
+    // Voice: a reply read aloud (its words go without markdown; the WAV reaches the player, which on a machine with
+    // no sound tools says so), and a recording transcribed and sent.
+    w.page.note = None;
+    w.page.read_aloud("**Done.** The build passes.", &mut w.cx);
+    w.until("the spoken reply", |p| p.reading() || p.note.is_some());
+    let spoken = fake.seen.lock().unwrap().posts.iter().rev().find(|(p, _)| p == "/api/speak").unwrap().1.clone();
+    assert!(spoken["text"].as_str().unwrap().starts_with("Done. "), "{}", spoken);
+    if let Some((e, true)) = &w.page.note { assert!(e.contains("audio player") || e.contains("speaker"), "{}", e); }
+    w.page.stop_reading();
+    let rec = lightsmith_page_chat::voice::wav::encode16(16000, &[0.1; 1600]);
+    w.page.send_recording(rec.clone(), &mut w.cx);
+    w.until("the transcribed message", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, b)| p == "/api/chat" && b["text"] == "What time is it"));
+    assert_eq!(fake.seen.lock().unwrap().upload_bytes, rec.len());
+    w.until("its card", |p| p.conv.cards.contains_key("card-3"));
+    w.page.answer("card-3", "no", &mut w.cx);
+    w.until("its end", |p| !p.conv.busy());
 
     // Stop and a new chat.
     w.page.stop(&mut w.cx);

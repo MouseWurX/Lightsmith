@@ -23,3 +23,8 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # Pictures of the page with no window (tests/shot.rs), drawn by the same CPU renderer as the app.
 egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
 resvg = { version = "0.48", default-features = false }
+
+# Voice (voice.rs): the system's audio devices on Windows and macOS. Linux uses PipeWire, PulseAudio or ALSA's own
+# command-line tools instead, so building needs no ALSA headers.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+cpal = "0.18"

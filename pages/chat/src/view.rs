@@ -1,6 +1,6 @@
 // Draws the chat page from its state (lib.rs, model.rs). Built only from the ui crate's tokens and components: no
 // colour or size of its own, line icons only, no emoji.
-use crate::model::{self, CardKind, CardState, Effort, Item, RowKind, Think};
+use crate::model::{self, CardKind, CardState, Effort, Item, MenuAct, MsgMeta, RowKind, Think};
 use crate::ChatPage;
 use bob_talk::chat::Kind;
 use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke, Ui, Vec2};
@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String) }
+enum Act { Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -53,8 +53,13 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     // A reply being written: the panel's clock and work line move on.
     if p.conv.busy() { ui.ctx().request_repaint_after(Duration::from_millis(500)); }
 
+    p.pump_voice(cx);
+    if p.dictating || p.reading() { ui.ctx().request_repaint_after(Duration::from_millis(100)); }
     for a in acts {
         match a {
+            Act::Dictate => p.dictate(cx),
+            Act::ReadToggle => { p.read_replies = !p.read_replies; if !p.read_replies { p.stop_reading(); } }
+            Act::StopReading => p.stop_reading(),
             Act::Open(id) => p.open_chat(&id, cx),
             Act::New => p.new_chat(cx),
             Act::Send => p.send(cx),
@@ -67,7 +72,31 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
             }
             Act::Drop(i) => { if i < p.attach.len() { p.attach.remove(i); } }
             Act::Toggle(turn) => { if let Some(th) = p.conv.thinks.get_mut(&turn) { th.open = !th.open; } }
+            Act::Menu(i, m) => menu_act(p, i, m, ui.ctx(), cx),
+            Act::EditSave(i) => {
+                let Some((_, text)) = p.editing.clone() else { continue };
+                if text.trim().is_empty() { p.note = Some(("A message can't be empty.".into(), true)); continue; }
+                let yours = p.conv.chat.msgs.get(i).map(|m| m.kind == Kind::You).unwrap_or(false);
+                if yours { let e = p.effort_now(); p.redo(Some((i, text)), e, cx); } else { p.edit_reply(i, text, cx); }
+            }
+            Act::EditCancel => p.editing = None,
+            Act::DeleteYes(i) => p.delete(i, cx),
+            Act::DeleteNo => p.confirm_delete = None,
         }
+    }
+}
+
+fn menu_act(p: &mut ChatPage, i: usize, m: MenuAct, ctx: &egui::Context, cx: &mut Ctx) {
+    let text = p.conv.chat.msgs.get(i).map(|m| m.text.clone()).unwrap_or_default();
+    match m {
+        MenuAct::Copy => { ctx.copy_text(text); p.note = Some(("Copied.".into(), false)); }
+        MenuAct::ReadAloud => p.read_aloud(&text, cx),
+        MenuAct::TryAgain => { let e = p.effort_now(); p.redo(None, e, cx); }
+        MenuAct::TryHarder => p.redo(None, Effort::High, cx),
+        MenuAct::Edit => { p.confirm_delete = None; p.editing = Some((i, text)); }
+        MenuAct::Delete => { p.editing = None; p.confirm_delete = Some(i); }
+        MenuAct::SaveTest => p.save_test(i, cx),
+        MenuAct::UndoChanges => p.undo_changes(i, cx),
     }
 }
 
@@ -152,8 +181,11 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let items = p.conv.items();
     let now = Instant::now();
     let (plain, busy) = (p.plain, p.conv.busy());
-    let ChatPage { conv, md, .. } = p;
-    let model::Conversation { chat, thinks, cards, pics, .. } = conv;
+    let can_speak = p.can_speak();
+    let menus: HashMap<usize, Vec<MenuAct>> = (0..p.conv.chat.msgs.len()).map(|i| (i, p.conv.menu(i, can_speak))).filter(|(_, m)| !m.is_empty()).collect();
+    let latest = p.conv.latest_answer();
+    let ChatPage { conv, md, editing, confirm_delete, .. } = p;
+    let model::Conversation { chat, thinks, cards, pics, meta, .. } = conv;
     ScrollArea::vertical().id_salt("chat-scroll").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let width = ui.available_width().min(820.0);
@@ -166,11 +198,22 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                     Item::Msg(i) => {
                         let m = &chat.msgs[*i];
                         match m.kind {
-                            Kind::You => you(ui, &m.text, pics.get(i).copied().unwrap_or(0)),
-                            Kind::Bob => {
-                                if m.text.trim().is_empty() {
-                                    if busy && *i + 1 == chat.msgs.len() { ui.label(RichText::new("Working").size(SMALL).color(t.muted)); }
-                                } else { markdown(ui, md, &m.text); }
+                            Kind::You | Kind::Bob if editing.as_ref().map(|e| e.0) == Some(*i) => {
+                                if let Some((_, text)) = editing.as_mut() { edit_box(ui, *i, text, m.kind == Kind::You, acts); }
+                            }
+                            Kind::You | Kind::Bob => {
+                                let r = ui.scope(|ui| {
+                                    if m.kind == Kind::You { you(ui, &m.text, pics.get(i).copied().unwrap_or(0)); }
+                                    else if m.text.trim().is_empty() {
+                                        if busy && *i + 1 == chat.msgs.len() { ui.label(RichText::new("Working").size(SMALL).color(t.muted)); }
+                                    } else { markdown(ui, md, &m.text); }
+                                    if let Some(x) = meta.get(i) { history_marks(ui, x, m.kind == Kind::You); }
+                                }).response;
+                                if let Some(list) = menus.get(i) {
+                                    let near = ui.rect_contains_pointer(r.rect.expand2(Vec2::new(0.0, 36.0)));
+                                    let ask = *confirm_delete == Some(*i);
+                                    msg_row(ui, *i, list, near || ask || latest == Some(*i), ask, m.kind == Kind::You, acts);
+                                }
                             }
                             Kind::Step => line(ui, "check", &m.text, t.muted),
                             Kind::Note => line(ui, "thought", &m.text, t.muted),
@@ -184,6 +227,65 @@ fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
         }
         if stick { ui.scroll_to_cursor(Some(Align::BOTTOM)); }
     });
+}
+
+/// "Edited" and the earlier versions of a saved message.
+fn history_marks(ui: &mut Ui, x: &MsgMeta, yours: bool) {
+    let t = theme(ui);
+    if !x.edited && x.versions.is_empty() { return; }
+    ui.with_layout(Layout::top_down(if yours { Align::Max } else { Align::Min }), |ui| {
+        if x.edited { ui.label(RichText::new("Edited").size(CAPTION).color(t.muted)); }
+        if !x.versions.is_empty() {
+            let n = x.versions.len();
+            egui::CollapsingHeader::new(RichText::new(format!("{} earlier version{}", n, if n == 1 { "" } else { "s" })).size(CAPTION).color(t.muted))
+                .id_salt(("versions", &x.id)).show(ui, |ui| {
+                    for (k, v) in x.versions.iter().enumerate().rev() {
+                        ui.label(RichText::new(format!("Version {}", k + 1)).size(CAPTION).color(t.muted));
+                        ui.add(egui::Label::new(RichText::new(v).size(SMALL).color(t.text)).wrap().selectable(true));
+                    }
+                });
+        }
+    });
+}
+
+/// The actions under a message. The row keeps its height, so the chat doesn't move when the pointer comes near.
+fn msg_row(ui: &mut Ui, i: usize, list: &[MenuAct], shown: bool, confirm: bool, yours: bool, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    let layout = if yours { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
+    ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 32.0), layout, |ui| {
+        ui.set_min_height(32.0);
+        if confirm {
+            // In a right-to-left row the first item sits at the right: put the words last there.
+            let words = if yours { "Delete this message and the reply to it?" } else { "Delete this reply?" };
+            if !yours { ui.label(RichText::new(words).size(SMALL).color(t.text)); }
+            if button(ui, Btn::Danger, None, "Delete").clicked() { acts.push(Act::DeleteYes(i)); }
+            if button(ui, Btn::Ghost, None, "Cancel").clicked() { acts.push(Act::DeleteNo); }
+            if yours { ui.label(RichText::new(words).size(SMALL).color(t.text)); }
+            return;
+        }
+        if !shown { return; }
+        ui.spacing_mut().item_spacing.x = SPACE[0];
+        for &m in list {
+            let icon_name = match m { MenuAct::ReadAloud => Some("speaker"), MenuAct::Edit => Some("pen"), MenuAct::UndoChanges => Some("prev"), _ => None };
+            if button(ui, Btn::Ghost, icon_name, m.label()).clicked() { acts.push(Act::Menu(i, m)); }
+        }
+    });
+}
+
+/// Editing a message in place: yours is sent again (what came after it is kept as an earlier version); a reply's
+/// words are only changed.
+fn edit_box(ui: &mut Ui, i: usize, text: &mut String, yours: bool, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.accent)).corner_radius(CornerRadius::same(RADIUS_PANEL))
+        .inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::TextEdit::multiline(text).id_salt(("edit", i)).desired_rows(3).desired_width(f32::INFINITY));
+            ui.horizontal(|ui| {
+                if button(ui, Btn::Primary, None, if yours { "Save and send" } else { "Save" }).clicked() { acts.push(Act::EditSave(i)); }
+                if button(ui, Btn::Ghost, None, "Cancel").clicked() { acts.push(Act::EditCancel); }
+                ui.label(RichText::new(if yours { "The reply and everything after it are replaced. The current version is kept." } else { "Changes the words only. Nothing is sent." }).size(CAPTION).color(t.muted));
+            });
+        });
 }
 
 fn markdown(ui: &mut Ui, md: &mut CommonMarkCache, text: &str) {
@@ -439,12 +541,27 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
             ui.horizontal(|ui| {
                 if button(ui, Btn::Ghost, Some("attach"), "Attach").on_hover_text("Attach PNG, JPEG or WebP images, up to 4 per message and 15 MB each. You can also drop them on the window.").clicked() { acts.push(Act::Attach); }
                 effort_picker(p, ui);
+                if p.can_speak() {
+                    let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply in this chat is read aloud. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply in this chat read aloud with the brain's voice.") };
+                    if button(ui, Btn::Ghost, Some("speaker"), label).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }
+                    if p.reading() && button(ui, Btn::Ghost, Some("close"), "Stop reading").clicked() { acts.push(Act::StopReading); }
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if p.conv.busy() {
                         if button(ui, Btn::Secondary, Some("close"), "Stop").on_hover_text("Stop the reply being written").clicked() { acts.push(Act::Stop); }
                     } else {
                         let can = !p.input.trim().is_empty() && p.uploading == 0;
                         if ui.add_enabled_ui(can, |ui| button(ui, Btn::Primary, None, "Send")).inner.on_hover_text("Enter sends. Shift+Enter starts a new line.").clicked() { acts.push(Act::Send); }
+                    }
+                    if p.can_speak() {
+                        if p.dictating {
+                            if button(ui, Btn::Primary, Some("mic"), "Stop and send").on_hover_text("Stops recording and sends what you said").clicked() { acts.push(Act::Dictate); }
+                            // A small meter: how loud the microphone is now.
+                            let (r, _) = ui.allocate_exact_size(Vec2::new(48.0, 6.0), Sense::hover());
+                            ui.painter().rect_filled(r, CornerRadius::same(3), t.surface2);
+                            let mut lit = r; lit.set_width(r.width() * p.mic_level().clamp(0.0, 1.0));
+                            ui.painter().rect_filled(lit, CornerRadius::same(3), t.accent);
+                        } else if !p.conv.busy() && button(ui, Btn::Ghost, Some("mic"), "Dictate").on_hover_text("Press, speak, then press Stop and send. The brain transcribes it.").clicked() { acts.push(Act::Dictate); }
                     }
                 });
             });
