@@ -244,9 +244,13 @@ impl egui_software_backend::App for App {
         self.pump();
         self.cx.status = None;
         let t = lightsmith_ui::theme_of(ui.ctx());
-        Panel::left("rail").resizable(false).exact_size(208.0)
+        // A page in front that claims the whole window (first-run setup) hides the rail; so does a page elsewhere
+        // that claims it, which is brought to the front.
+        if let Some(i) = self.pages.iter().position(|p| p.full_window()) { self.front = i; }
+        let full = self.pages[self.front].full_window();
+        if !full { Panel::left("rail").resizable(false).exact_size(208.0)
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
-            .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); });
+            .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);

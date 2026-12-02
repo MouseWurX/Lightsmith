@@ -384,6 +384,9 @@ impl Page for SettingsPage {
         }
     }
 
+    /// First-run setup takes the whole window, as the spec's setup does.
+    fn full_window(&self) -> bool { self.setup.is_some() }
+
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
         if self.w.run_setup { self.w.run_setup = false; self.open_setup(cx); }
         if let Some(st) = self.setup.as_mut() {
