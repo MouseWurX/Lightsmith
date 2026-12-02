@@ -73,7 +73,7 @@ fn copy_dir(from: &Path, to: &Path, root: &Path) {
             // to that many bytes without writing them (a sparse file), so model scans and size checks see a real size.
             let to = to.join(real);
             std::fs::copy(e.path(), &to).unwrap();
-            std::fs::OpenOptions::new().write(true).open(&to).unwrap().set_len(size).unwrap();
+            lightsmith_brain::engine::gguf::stretch(&std::fs::OpenOptions::new().write(true).open(&to).unwrap(), size).unwrap();
         } else {
             copy_file(&e.path(), &t, root);
         }

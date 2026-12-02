@@ -25,6 +25,11 @@ fancy-regex = "0.14"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# Why windows-sys: test stand-in model files are tens of gigabytes long but must take no space, which on NTFS needs
+# the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl"] }
+
 [dev-dependencies]
 
 # The engine's life test is its own fake llama-server (see the test), so it runs without libtest.

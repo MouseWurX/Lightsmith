@@ -306,7 +306,26 @@ pub fn write_fixture(path: &Path, kv: &[(String, serde_json::Value)], tensors: &
     }
     let mut f = File::create(path)?;
     f.write_all(&b)?;
-    f.set_len(size.max(b.len() as u64))
+    stretch(&f, size.max(b.len() as u64))
+}
+
+/// Makes a file `size` bytes long without writing them, so a test's stand-in model has a real size on disk listings
+/// but takes no space. Mac and Linux file systems leave the gap unallocated on their own; NTFS allocates it unless the
+/// file is first marked sparse, which would fill a Windows computer with tens of gigabytes.
+pub fn stretch(f: &File, size: u64) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::Ioctl::FSCTL_SET_SPARSE;
+        use windows_sys::Win32::System::IO::DeviceIoControl;
+        let mut got = 0u32;
+        // SAFETY: the handle is the open file's own and stays valid for the call; no buffers are passed.
+        let ok = unsafe { DeviceIoControl(f.as_raw_handle() as _, FSCTL_SET_SPARSE, std::ptr::null(), 0, std::ptr::null_mut(), 0, &mut got, std::ptr::null_mut()) };
+        if ok == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    f.set_len(size)
 }
 
 #[cfg(test)]

@@ -257,6 +257,8 @@ fn stop_child(mut c: Child, grace: Duration) {
 
 /// A llama-server left over from a crash holds the port: its pid file names it, and it is stopped when that process
 /// is really a llama-server (its command line says so).
+// Only Linux can tell a llama-server from its pid here, so elsewhere the early return is the last line.
+#[cfg_attr(not(target_os = "linux"), allow(clippy::needless_return))]
 fn stop_leftover(pid_file: &Path) {
     let Ok(t) = std::fs::read_to_string(pid_file) else { return };
     let _ = std::fs::remove_file(pid_file);
