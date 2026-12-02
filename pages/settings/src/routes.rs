@@ -26,6 +26,8 @@ pub struct Route {
     /// `(from, at)`: the route rebuilds the whole object, so the change is merged onto the current one first.
     pub whole: Option<(String, String)>,
     pub skip: Option<String>,
+    /// The brain applies it at its next start.
+    pub restart: bool,
 }
 
 fn s(v: &Value, k: &str) -> Option<String> { v.get(k).and_then(|x| x.as_str()).map(str::to_string) }
@@ -58,6 +60,7 @@ pub fn resolve(routes: &Value, key: &str) -> Route {
         absent: entry.get("absent").cloned(),
         whole: entry.get("whole").and_then(|w| Some((s(w, "from")?, s(w, "at")?))),
         skip: s(&entry, "skip"),
+        restart: entry.get("restart").and_then(|r| r.as_bool()).unwrap_or(false),
         rest,
     }
 }
@@ -65,11 +68,15 @@ pub fn resolve(routes: &Value, key: &str) -> Route {
 /// The value at a dotted path ("a.b.0.c"); digits index arrays. An empty path is the whole value.
 pub fn dig<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
     if path.is_empty() { return Some(v); }
-    path.split('.').try_fold(v, |cur, p| match cur {
-        Value::Object(m) => m.get(p),
-        Value::Array(a) => p.parse::<usize>().ok().and_then(|i| a.get(i)),
+    // A flat key that itself has dots in it ("llamacpp.port") is matched whole first.
+    if let Some(x) = v.as_object().and_then(|m| m.get(path)) { return Some(x); }
+    let (head, rest) = path.split_once('.').unwrap_or((path, ""));
+    let next = match v {
+        Value::Object(m) => m.get(head),
+        Value::Array(a) => head.parse::<usize>().ok().and_then(|i| a.get(i)),
         _ => None,
-    })
+    }?;
+    dig(next, rest)
 }
 
 fn dig_mut<'a>(v: &'a mut Value, path: &str) -> Option<&'a mut Value> {
@@ -194,6 +201,10 @@ mod tests {
         assert_eq!(r.options_from(&json!({ "list": [{ "id": "a", "name": "Alpha" }, { "id": "b" }] })).unwrap(),
                    vec![("a".into(), "Alpha".into()), ("b".into(), "b".into())]);
         assert_eq!(dig(&json!({ "a": [1, { "b": 2 }] }), "a.1.b"), Some(&json!(2)));
+        assert_eq!(dig(&json!({ "config": { "llamacpp.port": 8091 } }), "config.llamacpp.port"), Some(&json!(8091)));
+        let c = resolve(&shipped(), "llamacpp.port");
+        assert_eq!((c.get.as_str(), c.restart), ("/api/core/config", true));
+        assert_eq!(c.body(&json!(8092), None), json!({ "llamacpp.port": 8092 }));
     }
 
     #[test]
