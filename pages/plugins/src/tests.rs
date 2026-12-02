@@ -277,7 +277,7 @@ fn the_shipped_catalog_matches_its_files() {
         for f in &e.files {
             let b = std::fs::read(root.join(&e.id).join(&f.path)).unwrap();
             assert_eq!((b.len() as u64, store::sha256_hex(&b)), (f.size, f.sha256.clone()), "{}/{} is out of date; run lightsmith-make-catalog", e.id, f.path);
-            assert!(f.url == format!("https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/main/{}/{}", e.id, f.path), "{}", f.url);
+            assert!(f.url == format!("https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/{}/{}", e.id, f.path), "{}", f.url);
         }
         // Each plugin installs and every page file reads.
         let dir = root.join(&e.id);

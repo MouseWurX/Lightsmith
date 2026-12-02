@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 const ORDER: &[&str] = &["games", "adventure", "journey", "star-citizen"];
-const BASE: &str = "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/main";
+const BASE: &str = "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD";
 
 fn files(dir: &Path, rel: &str, out: &mut Vec<String>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir.join(rel)).expect("plugin folder").flatten().collect();
