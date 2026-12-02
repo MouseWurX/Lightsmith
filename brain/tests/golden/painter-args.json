@@ -1,0 +1,1517 @@
+{
+  "paint": {
+    "image-plain": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "--vae",
+          "<ROOT>/models/ae.safetensors",
+          "--llm",
+          "<ROOT>/models/qwen3-4b.gguf",
+          "-p",
+          "A lighthouse at dusk",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--vae",
+        "<ROOT>/models/ae.safetensors",
+        "--llm",
+        "<ROOT>/models/qwen3-4b.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "A lighthouse at dusk",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-everything": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--verbose",
+          "-m",
+          "<ROOT>/models/flux.gguf",
+          "--t5xxl",
+          "<ROOT>/models/t5xxl.gguf",
+          "--clip_l",
+          "<ROOT>/models/clip_l.safetensors",
+          "-p",
+          "A red fox in snow, detailed",
+          "-n",
+          "blurry, low quality",
+          "-W",
+          "1008",
+          "-H",
+          "704",
+          "--steps",
+          "20",
+          "--cfg-scale",
+          "4.5",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--flow-shift",
+          "2.5",
+          "--sampling-method",
+          "euler",
+          "-i",
+          "<ROOT>/in/start.png",
+          "--strength",
+          "0.95",
+          "-r",
+          "<ROOT>/in/ref one.png",
+          "-r",
+          "<ROOT>/in/ref2.png",
+          "-r",
+          "<ROOT>/in/ref3.png",
+          "-r",
+          "<ROOT>/in/ref4.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling",
+          "--clip-on-cpu"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--threads",
+        "4",
+        "-m",
+        "<ROOT>/models/flux.gguf",
+        "--t5xxl",
+        "<ROOT>/models/t5xxl.gguf",
+        "--clip_l",
+        "<ROOT>/models/clip_l.safetensors",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--clip-on-cpu",
+        "--keep-alive",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": true,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "A red fox in snow, detailed",
+        "negative_prompt": "blurry, low quality",
+        "width": 1008,
+        "height": 704,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 20,
+          "guidance": {
+            "txt_cfg": 4.5
+          },
+          "sample_method": "euler",
+          "flow_shift": 2.5
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png",
+        "init_image": "aW4vc3RhcnQucG5n",
+        "strength": 0.95,
+        "ref_images": [
+          "aW4vcmVmIG9uZS5wbmc=",
+          "aW4vcmVmMi5wbmc=",
+          "aW4vcmVmMy5wbmc=",
+          "aW4vcmVmNC5wbmc="
+        ]
+      }
+    },
+    "image-own-negative-tiny-strength": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "Hills",
+          "-n",
+          "text, watermark",
+          "-W",
+          "256",
+          "-H",
+          "2048",
+          "--steps",
+          "6",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "-i",
+          "<ROOT>/in/start.png",
+          "--strength",
+          "0.1",
+          "--vae-tiling",
+          "--offload-to-cpu"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--vae-tiling",
+        "--offload-to-cpu",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--vae-tiling",
+          "--offload-to-cpu"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "Hills",
+        "negative_prompt": "text, watermark",
+        "width": 256,
+        "height": 2048,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 6,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png",
+        "init_image": "aW4vc3RhcnQucG5n",
+        "strength": 0.1
+      }
+    },
+    "image-fit-big": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "--vae",
+          "<ROOT>/models/ae.safetensors",
+          "-p",
+          "A quiet harbour",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--diffusion-fa"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--vae",
+        "<ROOT>/models/ae.safetensors",
+        "--diffusion-fa",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--diffusion-fa"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "big"
+      },
+      "request": {
+        "prompt": "A quiet harbour",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": false
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-fit-small": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "A quiet harbour",
+          "-W",
+          "768",
+          "-H",
+          "768",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling",
+          "--clip-on-cpu"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--clip-on-cpu",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": true,
+        "size": 768,
+        "fit": "small"
+      },
+      "request": {
+        "prompt": "A quiet harbour",
+        "negative_prompt": "",
+        "width": 768,
+        "height": 768,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-fit-small-asked-size": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "A quiet harbour",
+          "-W",
+          "512",
+          "-H",
+          "768",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": 768,
+        "fit": "small"
+      },
+      "request": {
+        "prompt": "A quiet harbour",
+        "negative_prompt": "",
+        "width": 512,
+        "height": 768,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-fit-shared": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "A quiet harbour",
+          "-W",
+          "768",
+          "-H",
+          "768",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": 768,
+        "fit": "shared"
+      },
+      "request": {
+        "prompt": "A quiet harbour",
+        "negative_prompt": "",
+        "width": 768,
+        "height": 768,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-fit-broken": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "A quiet harbour",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "A quiet harbour",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-fit-not-true": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "A quiet harbour",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "A quiet harbour",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-missing-file": {
+      "cli": {
+        "error": "Painter model file is missing: <ROOT>/models/gone.safetensors"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": {
+        "error": "Painter model file is missing: <ROOT>/models/gone.safetensors"
+      },
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      }
+    },
+    "image-no-files": {
+      "cli": {
+        "error": "No painter model files are set in config.json."
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": {
+        "error": "No painter model files are set in config.json."
+      },
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      }
+    },
+    "image-own-server": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "x",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": "<ROOT>/own/sd-server-own",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "x",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-own-server-gone": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "x",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": null,
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "x",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-server-off": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "x",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": null,
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "x",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "image-no-server-beside": {
+      "cli": {
+        "exe": "<ROOT>/models/sd-cli",
+        "args": [
+          "--diffusion-model",
+          "<ROOT>/models/z-image.gguf",
+          "-p",
+          "x",
+          "-W",
+          "1024",
+          "-H",
+          "1024",
+          "--steps",
+          "8",
+          "--cfg-scale",
+          "1",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.png"
+      },
+      "serverExe": null,
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/z-image.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "x",
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 8,
+          "guidance": {
+            "txt_cfg": 1
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "batch_count": 1,
+        "output_format": "png"
+      }
+    },
+    "video-plain": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "-M",
+          "vid_gen",
+          "--diffusion-model",
+          "<ROOT>/models/wan-low.gguf",
+          "--high-noise-diffusion-model",
+          "<ROOT>/models/wan-high.gguf",
+          "--vae",
+          "<ROOT>/models/wan-vae.safetensors",
+          "--t5xxl",
+          "<ROOT>/models/umt5.gguf",
+          "-p",
+          "Waves rolling in",
+          "-W",
+          "832",
+          "-H",
+          "480",
+          "--steps",
+          "10",
+          "--cfg-scale",
+          "3.5",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.webm",
+          "--video-frames",
+          "33",
+          "--flow-shift",
+          "3",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.webm"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/wan-low.gguf",
+        "--high-noise-diffusion-model",
+        "<ROOT>/models/wan-high.gguf",
+        "--vae",
+        "<ROOT>/models/wan-vae.safetensors",
+        "--t5xxl",
+        "<ROOT>/models/umt5.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "Waves rolling in",
+        "negative_prompt": "",
+        "width": 832,
+        "height": 480,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 10,
+          "guidance": {
+            "txt_cfg": 3.5
+          },
+          "flow_shift": 3
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "video_frames": 33,
+        "output_format": "webm"
+      }
+    },
+    "video-everything": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "-M",
+          "vid_gen",
+          "--diffusion-model",
+          "<ROOT>/models/wan-low.gguf",
+          "-p",
+          "A train passing",
+          "-n",
+          "static",
+          "-W",
+          "896",
+          "-H",
+          "496",
+          "--steps",
+          "30",
+          "--cfg-scale",
+          "6",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.avi",
+          "--video-frames",
+          "105",
+          "--fps",
+          "24",
+          "--flow-shift",
+          "5",
+          "--sampling-method",
+          "euler",
+          "-i",
+          "<ROOT>/in/start.png",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling",
+          "--clip-on-cpu"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.avi"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/wan-low.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--clip-on-cpu",
+        "--a",
+        "b c",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": true,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "A train passing",
+        "negative_prompt": "static",
+        "width": 896,
+        "height": 496,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 30,
+          "guidance": {
+            "txt_cfg": 6
+          },
+          "sample_method": "euler",
+          "flow_shift": 5
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "video_frames": 105,
+        "fps": 24,
+        "init_image": "aW4vc3RhcnQucG5n",
+        "output_format": "avi"
+      }
+    },
+    "video-no-flow-shift": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "-M",
+          "vid_gen",
+          "--diffusion-model",
+          "<ROOT>/models/wan-low.gguf",
+          "-p",
+          "Rain",
+          "-W",
+          "832",
+          "-H",
+          "480",
+          "--steps",
+          "10",
+          "--cfg-scale",
+          "3.5",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.webm",
+          "--video-frames",
+          "81",
+          "-M",
+          "vid_gen",
+          "--diffusion-fa"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.webm"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/wan-low.gguf",
+        "--diffusion-fa",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "-M",
+          "vid_gen",
+          "--diffusion-fa"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      },
+      "request": {
+        "prompt": "Rain",
+        "negative_prompt": "",
+        "width": 832,
+        "height": 480,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 10,
+          "guidance": {
+            "txt_cfg": 3.5
+          }
+        },
+        "vae_tiling_params": {
+          "enabled": false
+        },
+        "preview": "none",
+        "video_frames": 81,
+        "output_format": "webm"
+      }
+    },
+    "video-shared": {
+      "cli": {
+        "exe": "<ROOT>/sd/sd-cli",
+        "args": [
+          "-M",
+          "vid_gen",
+          "--diffusion-model",
+          "<ROOT>/models/wan-low.gguf",
+          "-p",
+          "Rain",
+          "-W",
+          "832",
+          "-H",
+          "480",
+          "--steps",
+          "10",
+          "--cfg-scale",
+          "3.5",
+          "-s",
+          "1073741824",
+          "-o",
+          "<ROOT>/pictures/2026-01-02-0a1b2c3d.webm",
+          "--video-frames",
+          "17",
+          "--flow-shift",
+          "3",
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "file": "<ROOT>/pictures/2026-01-02-0a1b2c3d.webm"
+      },
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": [
+        "--diffusion-model",
+        "<ROOT>/models/wan-low.gguf",
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling",
+        "--listen-ip",
+        "127.0.0.1",
+        "--listen-port",
+        "8188"
+      ],
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "shared"
+      },
+      "request": {
+        "prompt": "Rain",
+        "negative_prompt": "",
+        "width": 832,
+        "height": 480,
+        "seed": 1073741824,
+        "sample_params": {
+          "sample_steps": 10,
+          "guidance": {
+            "txt_cfg": 3.5
+          },
+          "flow_shift": 3
+        },
+        "vae_tiling_params": {
+          "enabled": true
+        },
+        "preview": "none",
+        "video_frames": 17,
+        "output_format": "webm"
+      }
+    },
+    "video-none-set": {
+      "serverExe": "<ROOT>/sd/sd-server",
+      "server": {
+        "error": "No video model is set for the painter."
+      },
+      "flags": {
+        "extra": [
+          "--offload-to-cpu",
+          "--diffusion-fa",
+          "--vae-tiling"
+        ],
+        "clipOnCpu": false,
+        "size": null,
+        "fit": "safe"
+      }
+    }
+  },
+  "flags": [
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "safe"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": 768,
+      "fit": "shared"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "shared"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": true,
+      "size": 768,
+      "fit": "small"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "small"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "safe"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "safe"
+    },
+    {
+      "extra": [
+        "--diffusion-fa"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "big"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "roomy"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "roomy"
+    },
+    {
+      "extra": [
+        "--diffusion-fa"
+      ],
+      "clipOnCpu": true,
+      "size": null,
+      "fit": "big"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": 768,
+      "fit": "small"
+    },
+    {
+      "extra": [
+        "--own"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "safe"
+    },
+    {
+      "extra": [
+        "--mine"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "safe"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "safe"
+    },
+    {
+      "extra": [
+        "--offload-to-cpu",
+        "--diffusion-fa",
+        "--vae-tiling"
+      ],
+      "clipOnCpu": false,
+      "size": null,
+      "fit": "safe"
+    }
+  ],
+  "available": [
+    true,
+    false,
+    false,
+    false,
+    false
+  ],
+  "frames": [
+    33,
+    49,
+    17,
+    81,
+    137,
+    33,
+    33
+  ],
+  "outputs": [
+    {
+      "ok": true
+    },
+    {
+      "ok": false,
+      "why": "it isn't a video file"
+    },
+    {
+      "ok": true
+    },
+    {
+      "ok": true
+    },
+    {
+      "ok": false,
+      "why": "it isn't a picture file"
+    },
+    {
+      "ok": true
+    },
+    {
+      "ok": false,
+      "why": "the file is empty"
+    },
+    {
+      "ok": false,
+      "why": "it isn't a video file"
+    }
+  ]
+}

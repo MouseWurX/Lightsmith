@@ -74,7 +74,8 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | lab: jobs | POST /api/lab/* (about 70: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline, protocol, queue, mistakes, recheck, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, mode, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests) |
-| 4 | pictures | POST /api/more-pictures; the picture engine behind the agent's picture tools (painter.js, painter-server.js: sd-server or sd-cli, ComfyUI) and Now running's picture line | not started |
+| 4 | pictures | the picture engine behind the agent's picture tools (painter.rs: sd-server or sd-cli) | cut-over, not wired: sd-cli's and sd-server's command lines, the sd-server request body, the memory-saving flags for each card size (paintFlags), the output name and the made-file check are byte-identical to Node's in 39 cases (tests/painter_args.rs); left: running them (sd-server's start, idle unload, graphics-card headroom, restarts, the /sdcpp/v1 calls and their progress), ComfyUI, Now running's picture line |
+| 4 | pictures: writes | POST /api/more-pictures | not started (settings write and a download) |
 | 4 | bob-net | GET /api/share-brains, /share-brains/links, /share-brains/link-log, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/glance, /bob-net/carry-out, /bob-net/find, /bob-net/pair, /lend/hello, /lend/powers | not started |
 | 4 | bob-net: writes | POST /api/share-brains, /share-brains/wifi, /net-chat/answer, /bob-net/cards, /bob-net/introduce, /bob-net/carry, /bob-net/carry-out, /bob-net/pair, /bob-net/answer, /lend/card, /lend/chat, /api/guest/jobs* (share-jobs.js) | not started (cut-over: other computers, never contacted in tests) |
 | 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} | not started |
@@ -240,6 +241,21 @@ Writes that stay Node's, and what each would take:
   aren't blank, so a set written with Windows line ends counts the same. Lesson sets, score files and the done list
   are read with JSON.parse, so a file that starts with a byte-order mark counts as missing, except the Lessons done
   list, which drops the mark.
+
+## Pictures (painter.rs)
+
+- What Bob's own painter starts is built by `cli_args` (sd-cli, one picture or clip) and `server_args` with
+  `server_exe` (sd-server, the usual route), and what sd-server's /sdcpp/v1/img_gen or vid_gen gets by
+  `request_for`; tests/painter_args.rs checks them, `paint_flags`, `painting_available`, `frames_for` and
+  `check_output` against Bob's own functions (tests/painter/node-painter.mjs runs them with spawn replaced; nothing
+  starts and nothing leaves the computer). The seed, the day and the random id are passed in.
+- "A matched setting failed once" (tuning.js fitBroken) is Node's memory until a restart; here it is an argument.
+- Node behaviour kept: hand-set extraArgs go to sd-cli as written, so a video model with "-M vid_gen" among them
+  gets that pair twice (sd-server's line drops them). A start picture's strength is kept within 0.1 and 0.95, and 0
+  or text that isn't a number means 0.6. Every picture is named after the day and a random id, and sd-cli's result
+  is the newest file in the pictures folder that starts with that name. The small-card fit keeps a clipOnCpu that
+  is set but not true or false as written (only its truth counts). sd-server's submit has a 30-second limit; it is
+  a program's queue, not a brain call, and stays as Node has it.
 
 ## Running it (off by default)
 

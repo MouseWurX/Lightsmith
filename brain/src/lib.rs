@@ -20,6 +20,7 @@ pub mod host;
 pub mod js;
 pub mod lab;
 pub mod models;
+pub mod painter;
 pub mod outside;
 pub mod place;
 pub mod releases;
