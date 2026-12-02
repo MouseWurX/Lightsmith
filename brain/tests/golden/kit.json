@@ -1,0 +1,180 @@
+{
+  "GET /api/adventure/journey/trophies": {
+    "status": 200,
+    "body": {
+      "trophies": [
+        {
+          "id": "t1",
+          "name": "First win",
+          "what": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+          "shape": "gem",
+          "style": "scifi",
+          "story": "s",
+          "when": "2026-11-30"
+        },
+        {
+          "id": "t2",
+          "name": "Second",
+          "what": "",
+          "shape": "cup",
+          "style": "fantasy",
+          "story": "",
+          "when": ""
+        },
+        {
+          "id": "t1",
+          "name": "Duplicate kept",
+          "what": "",
+          "shape": "cup",
+          "style": "fantasy",
+          "story": "",
+          "when": ""
+        }
+      ]
+    }
+  },
+  "GET /api/howtos": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "howtos": [
+        {
+          "id": "h3",
+          "name": "Newest",
+          "steps": [
+            "a",
+            "b",
+            "c"
+          ],
+          "made": 20
+        },
+        {
+          "id": "h1",
+          "name": "Back up",
+          "when": "asked to back up",
+          "steps": [
+            "a",
+            "b",
+            "c"
+          ],
+          "made": 10,
+          "used": 1
+        },
+        {
+          "id": "h2",
+          "name": "Tidy",
+          "when": "",
+          "steps": [
+            "a",
+            "b",
+            "c"
+          ],
+          "made": 30,
+          "lastUsed": 5
+        }
+      ]
+    }
+  },
+  "GET /api/own-kit": {
+    "status": 200,
+    "body": {
+      "tools": [
+        {
+          "name": "thumbs",
+          "what": "Makes thumbnails",
+          "when": "",
+          "example": null,
+          "inputs": {},
+          "reads": [],
+          "writes": [],
+          "internet": false,
+          "downloads": 0,
+          "at": 2,
+          "lastUsed": 0,
+          "bytes": 52,
+          "state": "on",
+          "folder": "<HOME>/home/inn/tools/thumbs"
+        }
+      ],
+      "howtos": [
+        {
+          "id": "h3",
+          "name": "Newest",
+          "steps": [
+            "a",
+            "b",
+            "c"
+          ],
+          "made": 20
+        },
+        {
+          "id": "h1",
+          "name": "Back up",
+          "when": "asked to back up",
+          "steps": [
+            "a",
+            "b",
+            "c"
+          ],
+          "made": 10,
+          "used": 1
+        },
+        {
+          "id": "h2",
+          "name": "Tidy",
+          "when": "",
+          "steps": [
+            "a",
+            "b",
+            "c"
+          ],
+          "made": 30,
+          "lastUsed": 5
+        }
+      ],
+      "maxTools": 30,
+      "maxHowtos": 100,
+      "makerOn": true,
+      "howtosOn": true,
+      "deleted": [
+        {
+          "kind": "howto",
+          "id": "h6",
+          "name": "Shelf two",
+          "what": "",
+          "steps": 3,
+          "deleted": 4102444799999,
+          "goneAt": 4105036799999
+        },
+        {
+          "kind": "tool",
+          "id": "shelved",
+          "name": "shelved",
+          "what": "Old one",
+          "when": "",
+          "example": null,
+          "inputs": {},
+          "reads": [],
+          "writes": [],
+          "internet": false,
+          "downloads": 0,
+          "lastUsed": 0,
+          "bytes": 24,
+          "state": "changed",
+          "deleted": 4102444799997,
+          "goneAt": 4105036799997,
+          "folder": "<HOME>/home/inn/tools/shelved"
+        },
+        {
+          "kind": "howto",
+          "id": "h4",
+          "name": "On the shelf",
+          "what": "rarely",
+          "steps": 4,
+          "deleted": 4102444799995,
+          "goneAt": 4105036799995
+        }
+      ]
+    }
+  }
+}

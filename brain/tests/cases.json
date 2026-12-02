@@ -343,6 +343,16 @@
     "forge-missing": [
       "GET /api/lab/steps",
       "GET /api/lab/protocol"
+    ],
+    "kit": [
+      "GET /api/howtos",
+      "GET /api/own-kit",
+      "GET /api/adventure/journey/trophies"
+    ],
+    "kit-broken": [
+      "GET /api/howtos",
+      "GET /api/own-kit",
+      "GET /api/adventure/journey/trophies"
     ]
   }
 }

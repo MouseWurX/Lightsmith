@@ -16,6 +16,7 @@ pub mod history;
 pub mod config;
 pub mod hands;
 pub mod hash;
+pub mod helpers;
 pub mod home;
 pub mod host;
 pub mod js;
@@ -193,6 +194,11 @@ pub const ROUTES: &[Route] = &[
     // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
     Route { group: "lab-pages", method: "GET", path: "/api/lab/protocol", handle: lab_pages::get_protocol },
+    // Bob's own kit and keepsakes (helpers.rs): files only (can switch on now). Node also clears how-tos and made
+    // tools past their 30 days on the shelf while answering; Rust leaves them out without touching the files.
+    Route { group: "helpers", method: "GET", path: "/api/howtos", handle: helpers::get_howtos },
+    Route { group: "helpers", method: "GET", path: "/api/own-kit", handle: helpers::get_own_kit },
+    Route { group: "helpers", method: "GET", path: "/api/adventure/journey/trophies", handle: helpers::get_trophies },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

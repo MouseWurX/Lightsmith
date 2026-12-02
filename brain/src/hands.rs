@@ -41,6 +41,13 @@ pub fn limit_on(cfg: &Value, k: &str) -> bool {
     settings(cfg)["limits"].get(k) != Some(&Value::Bool(false))
 }
 
+/// handOn: the master switch, this Hand's switch, and the chat page's Hands switch not stopped, on a computer that has it.
+pub fn hand_on(cfg: &Value, id: &str, os: &str) -> bool {
+    let here = tables()["hands"].as_array().unwrap().iter().find(|h| h["id"] == id).is_some_and(|h| h["platforms"].as_array().is_none_or(|p| p.iter().any(|x| x == os)));
+    let h = settings(cfg);
+    here && h["enabled"] == true && h["held"] != true && h[id]["on"] == true
+}
+
 /// handsHere: the Hands this computer has, with their words for it.
 pub fn hands_here(os: &str) -> Value {
     let list: Vec<Value> = tables()["hands"]
@@ -259,8 +266,18 @@ fn or_val(v: Option<&Value>, d: Value) -> Value {
     }
 }
 
-/// selftools.js listTools (the live ones) as Settings shows them (the folder as `folder`).
+/// The live tools Bob made, as Settings shows them.
 pub fn self_tools(cfg: &Value) -> Vec<Value> {
+    list_tools(cfg, false)
+}
+
+/// A tool waits this long on the Recently deleted shelf (selftools.js KEEP_DELETED_MS).
+pub const KEEP_DELETED_MS: f64 = 30.0 * 24.0 * 60.0 * 60_000.0;
+
+/// selftools.js listTools, live ones or the shelf (`deleted`), with the folder as `folder`. Node clears tools past
+/// their 30 days on the shelf first (sweepDeleted); they are left out here without being touched.
+pub fn list_tools(cfg: &Value, deleted: bool) -> Vec<Value> {
+    let now = js::now_ms();
     let approved = js::read_json_strict(&data(cfg, "selftools.json")).filter(Value::is_object).unwrap_or(json!({}));
     let all = approved.as_object().unwrap();
     // A record that is null makes Node's list fail, and Settings shows none.
@@ -270,7 +287,7 @@ pub fn self_tools(cfg: &Value) -> Vec<Value> {
     let tools_dir = Path::new(&s(cfg, "innDir")).join("tools");
     let mut list: Vec<Value> = all
         .iter()
-        .filter(|(_, a)| !truthy(a.get("deleted")))
+        .filter(|(_, a)| truthy(a.get("deleted")) == deleted && !(truthy(a.get("deleted")) && now - js::number(a.get("deleted")) > KEEP_DELETED_MS))
         .map(|(name, a)| {
             let dir = tools_dir.join(name);
             let spec = js::read_json_strict(&dir.join("tool.json")).filter(|v| !v.is_null());
@@ -307,6 +324,10 @@ pub fn self_tools(cfg: &Value) -> Vec<Value> {
             o.insert("lastUsed".into(), or_val(a.get("lastUsed"), json!(0)));
             o.insert("bytes".into(), json!(bytes));
             o.insert("state".into(), json!(state));
+            if truthy(a.get("deleted")) {
+                o.insert("deleted".into(), a["deleted"].clone());
+                o.insert("goneAt".into(), js::num(js::number(a.get("deleted")) + KEEP_DELETED_MS));
+            }
             o.insert("folder".into(), json!(js::ps(&dir)));
             Value::Object(o)
         })

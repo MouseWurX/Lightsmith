@@ -10,6 +10,26 @@
   "af_nova",
   "bf_emma"
  ],
+ "journey": {
+  "trophyShapes": [
+   "cup",
+   "gem",
+   "crown",
+   "skull",
+   "lantern",
+   "map",
+   "hammer",
+   "shield",
+   "star"
+  ],
+  "styleIds": [
+   "fantasy",
+   "scifi",
+   "cyber",
+   "steam"
+  ],
+  "maxTrophies": 500
+ },
  "hands": {
   "hands": [
    {
@@ -246,6 +266,8 @@
   },
   "mcpIdleMin": 5,
   "maxPacks": 20,
+  "maxHowtos": 100,
+  "howtoKeepMs": 2592000000,
   "neverPrograms": {
    "format": "formats a disk",
    "diskpart": "changes disk partitions",

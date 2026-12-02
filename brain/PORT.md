@@ -87,7 +87,8 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | rooms | /api/telegram, /api/discord, /api/rooms/discord, /api/email-account, /api/coding-agents*, /api/claude-door | not started |
 | 4 | memory | /api/memory/text, /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, /api/refs* | not started |
 | 4 | safety | /api/lock, /lock/state, /lock/now, /lock/reset, /lock/spare/*, /api/spares, /api/secrets, /api/phone-access, /phone-access/firewall, /api/apps-door, /api/quarantine*, /api/private-web, /api/no-internet, /api/net-log, /api/trace-log* | not started |
-| 4 | helpers | /api/howtos*, /api/own-kit*, /api/more-tools, /api/prompts, /api/search-backup, /api/harness*, /api/crash*, /api/health, /api/quiet, /api/settings-undo, /api/chat/try, /api/guest, /api/honesty, /api/gpu, /api/downloads | not started |
+| 4 | helpers | GET /api/howtos, /api/own-kit, /api/adventure/journey/trophies (helpers.rs) | ported, parity on 2 kit homes (how-tos live, on the shelf and past their 30 days, made tools live and shelved, trophies cleaned and kept; a null how-to and a trophies file that isn't a list); can switch on now (Node reads these files on each call) |
+| 4 | helpers: more | /api/howtos (POST), /api/own-kit (POST), /api/more-tools, /api/prompts, /api/search-backup, /api/harness*, /api/crash*, /api/health, /api/quiet, /api/settings-undo, /api/chat/try, /api/guest, /api/honesty, /api/gpu, /api/downloads | not started |
 | 4 | files | /api/file, /file/info, /file/peek, /file/doc, /file/pdf, /api/thumb, /api/song, /api/made, /api/home, /api/open, /api/clipboard, /api/save-as, /api/diagram/save, /api/help-bundle, /api/chats/share, /chats/look, /chats/bring-in, /api/open-at, /api/jobs/undo | not started |
 | 4 | app | /api/backup*, /api/update/*, /api/quit, /api/uninstall, /api/watchdog/restart, /api/window-front, /api/window-bar, /api/activity, /api/wake, /api/stop-after, /api/gaming-lock, /api/pick-folder, /api/self-work/copy | not started |
 | 4 | (other worker) | POST /api/settings, /api/models/*, /api/own-models*, /api/catalog-find, /api/catalog-added/*, /api/catalog/latest, /api/engines/*, /api/presets*, /api/setup/answer, the chat writes (/api/chat/*, /api/topics/*, /api/hk/*, /api/pin), offer_setup | the general write routes, ported in parallel |
@@ -267,6 +268,18 @@ Writes that stay Node's, and what each would take:
   JSON.parse, so a byte-order mark makes them empty; the tool packs' list drops the mark. Node's GET also clears made
   tools past their 30 days on the shelf and opens the locked store for the apps' keys (writes); Rust only reads, and
   its answer is the same since the view lists neither.
+
+## Bob's own kit (helpers.rs)
+
+- GET /api/howtos is howtos.js list, GET /api/own-kit is own-kit.js ownKitView (the made tools come from hands.rs
+  `list_tools`, live or on the shelf) and GET /api/adventure/journey/trophies is adventure-journey.js loadTrophies with
+  journey-rules.js cleanTrophy. The keep times, the most kept and the trophy shapes and styles come from Bob's source
+  through rest-tables.mjs.
+- Node behaviour kept: a how-to that is null makes both pages a 500 with the TypeError's words. A shelved how-to
+  without steps does the same on Own kit. How-tos are read with JSON.parse (a byte-order mark empties them); the
+  trophies file drops the mark. A trophy keeps its first copy and its duplicates alike (ids are not made unique).
+- Node's GETs also write: they clear how-tos and made tools past their 30 days on the shelf. Rust leaves those out
+  of the answer without touching the files, so the answer is the same.
 
 ## Pictures (painter.rs)
 
