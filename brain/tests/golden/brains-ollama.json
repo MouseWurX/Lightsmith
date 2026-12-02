@@ -99,13 +99,12 @@
     "status": 200,
     "body": {
       "gpu": null,
-      "freeGB": 60,
+      "spec": "Xeon · 16 GB RAM",
       "vramGB": 12,
       "ramGB": 16,
       "board": null,
       "suggestedPack": "big",
-      "cpu": "Xeon",
-      "spec": "Xeon · 16 GB RAM"
+      "cpu": "Xeon"
     }
   },
   "GET /api/idle": {

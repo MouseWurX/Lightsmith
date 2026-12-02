@@ -179,13 +179,12 @@
     "status": 200,
     "body": {
       "gpu": null,
-      "freeGB": 60,
+      "spec": "Xeon · 16 GB RAM",
       "vramGB": null,
       "ramGB": 16,
       "board": null,
       "suggestedPack": "cpu",
-      "cpu": "Xeon",
-      "spec": "Xeon · 16 GB RAM"
+      "cpu": "Xeon"
     }
   },
   "GET /api/history": {
