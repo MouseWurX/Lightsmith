@@ -207,6 +207,25 @@ impl App {
     }
 }
 
+impl App {
+    /// Plugin pages coming and going (Ctx::add_pages / remove_pages), applied between frames.
+    fn apply_rail_changes(&mut self) {
+        let front_id = self.pages[self.front].id();
+        for id in std::mem::take(&mut self.cx.remove_pages) {
+            self.pages.retain(|p| !(p.removable() && p.id() == id));
+        }
+        let mut added = std::mem::take(&mut self.cx.add_pages);
+        for mut p in added.drain(..) {
+            if self.pages.iter().any(|q| q.id() == p.id()) { continue; }
+            p.start(&mut self.cx);
+            let at = self.pages.iter().position(|q| q.slot() == Slot::Footer).unwrap_or(self.pages.len());
+            self.pages.insert(at, p);
+        }
+        self.front = self.pages.iter().position(|p| p.id() == front_id)
+            .or_else(|| self.pages.iter().position(|p| p.id() == "plugins")).unwrap_or(0);
+    }
+}
+
 impl egui_software_backend::App for App {
     fn on_exit(&mut self, _ctx: &egui::Context) { self.host.stop(); }
 
@@ -225,6 +244,7 @@ impl egui_software_backend::App for App {
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);
+        self.apply_rail_changes();
         if let Some(id) = self.cx.go_to.take() {
             if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }
         }
