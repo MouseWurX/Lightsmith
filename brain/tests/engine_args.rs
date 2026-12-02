@@ -28,7 +28,8 @@ impl Drop for Temp {
 
 fn bob_app() -> Option<PathBuf> {
     let p = std::env::var("BOB_APP").map(PathBuf::from).unwrap_or_else(|_| Path::new(HERE).join("../../bob/app"));
-    p.join("src/llamacpp.js").is_file().then_some(p)
+    // Canonical, so the path Node reports matches the one scrubbed from its answers.
+    p.join("src/llamacpp.js").is_file().then(|| p.canonicalize().unwrap_or(p))
 }
 
 fn free_port() -> u16 {

@@ -87,7 +87,7 @@ fn lay_out(name: &str, root: &Path) -> (PathBuf, PathBuf) {
 
 fn bob_app() -> Option<PathBuf> {
     let p = std::env::var("BOB_APP").map(PathBuf::from).unwrap_or_else(|_| Path::new(HERE).join("../../bob/app"));
-    p.join("src/server.js").is_file().then_some(p)
+    p.join("src/server.js").is_file().then(|| p.canonicalize().unwrap_or(p))
 }
 
 fn free_port() -> u16 {
