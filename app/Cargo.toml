@@ -13,6 +13,9 @@ path = "src/main.rs"
 egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
 egui_software_backend = "=0.0.3"
 serde_json = "1"
+open = "5"
+arboard = { version = "3", default-features = false }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 bob-talk = { path = "../talk" }
 bob-quick = { path = "../quick" }
 lightsmith-shell = { path = "../shell" }
