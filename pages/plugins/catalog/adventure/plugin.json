@@ -1,0 +1,8 @@
+{
+  "id": "adventure",
+  "name": "Adventure",
+  "version": "1.0.0",
+  "permissions": ["brain"],
+  "pages": ["pages/adventure.json"],
+  "description": "A tabletop role-playing game with the assistant as game master. Pick a setting and a character, play cards, roll dice and keep campaigns between sessions."
+}
