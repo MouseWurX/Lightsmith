@@ -1,21 +1,37 @@
-// The plugin host's first piece (off unless BOB_CORE_PLUGINS=1): reading and checking plugin manifests. Nothing is
-// installed, loaded or run here yet. A plugin is a folder <home>/plugins/<id>/ holding plugin.json:
+// The plugin host's manifest and catalog rules, shared by the front door (GET /api/core/plugins, off unless
+// BOB_CORE_PLUGINS=1) and the main window's Plugins page (pages/plugins includes this file as its `rules` module, so
+// both read plugins the same way). Installing and removing is done by the Plugins page (pages/plugins/src/store.rs);
+// nothing here downloads, starts or runs anything.
+//
+// A plugin is a folder <home>/plugins/<id>/ holding plugin.json:
 //
 //   {
 //     "id": "games",                 lower-case letters, digits and '-', 2-32 long, starting with a letter; the
-//                                    folder's own name; never one of Bob's core pieces (RESERVED)
-//     "name": "Games",               what Settings shows, 1-60 characters, no control characters
+//                                    folder's own name; never one of the core pieces (RESERVED)
+//     "name": "Games",               what the Plugins page shows, 1-60 characters, no control characters
 //     "version": "1.0.0",            three whole numbers
-//     "entry": "main.js",            the file that would be started, inside the plugin's folder
+//     "entry": "bin/helper.exe",     optional: a helper program inside the plugin's folder (none = pages only)
 //     "permissions": ["brain"],      what it may touch, from PERMISSIONS; none is fine, unknown or twice is not
-//     "pages": ["games.html"],       pages it adds, inside its folder (may be empty)
-//     "description": "..."           optional, up to 300 characters
+//     "pages": ["pages/games.json"], page files it adds to the rail, inside its folder (may be empty; PageSpec)
+//     "platforms": ["windows"],      optional: where it works, from PLATFORMS (missing = everywhere)
+//     "description": "...",          optional, up to 300 characters
+//     "credits": "..."               optional, up to 300 characters: whose work it builds on
 //   }
 //
 // Any other key is refused, so a typo ("permission") can't quietly hand out less, or more, than it says.
 // Paths are checked as text: relative, '/'-separated, no '..', no drive or stream (':'), no backslashes and no
 // Windows device names, so the same manifest means the same files on Windows, Mac, Linux and Android.
-// Reading is done only when /api/core/plugins is asked, never at start or per request, so plugins cost chat nothing.
+// Reading is done only when asked, never at start or per request, so plugins cost chat nothing.
+//
+// The catalog (catalog.json, fetched by the Plugins page) lists what can be installed:
+//
+//   { "version": 1, "plugins": [ { "id", "name", "version", "description", "permissions", "platforms",
+//       "files": [ { "path": "plugin.json", "url": "https://...", "sha256": "<64 hex>", "size": 1234 } ] } ] }
+//
+// Every file is pinned by size and sha256; plugin.json must be one of the files and must agree with its entry.
+
+// The front door uses the manifest half; the Plugins page uses all of it.
+#![allow(dead_code)]
 
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -29,10 +45,18 @@ pub const PERMISSIONS: &[&str] = &[
 
 /// Ids a plugin can never take: Bob himself, this front door, and the pieces that stay core (owner: Lab, Forge and
 /// Personality are not plugins).
-pub const RESERVED: &[&str] = &["bob", "core", "brain", "settings", "plugins", "lab", "forge", "personality"];
+pub const RESERVED: &[&str] = &["bob", "core", "brain", "settings", "plugins", "lab", "forge", "personality", "chat", "lightsmith"];
+
+/// Where a plugin can say it works.
+pub const PLATFORMS: &[&str] = &["windows", "macos", "linux", "android"];
+
+/// This computer's name in PLATFORMS.
+pub fn this_platform() -> &'static str {
+    if cfg!(target_os = "windows") { "windows" } else if cfg!(target_os = "macos") { "macos" } else if cfg!(target_os = "android") { "android" } else { "linux" }
+}
 
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
-const KEYS: &[&str] = &["id", "name", "version", "entry", "permissions", "pages", "description"];
+const KEYS: &[&str] = &["id", "name", "version", "entry", "permissions", "pages", "platforms", "description", "credits"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
@@ -42,15 +66,17 @@ pub struct Manifest {
     pub entry: String,
     pub permissions: Vec<String>,
     pub pages: Vec<String>,
+    pub platforms: Vec<String>,
     pub description: String,
+    pub credits: String,
 }
 
 impl Manifest {
     pub fn to_json(&self) -> Value {
         json!({
             "id": self.id, "name": self.name, "version": self.version, "entry": self.entry,
-            "permissions": self.permissions, "pages": self.pages, "description": self.description,
-            "installed": false, "running": false
+            "permissions": self.permissions, "pages": self.pages, "platforms": self.platforms,
+            "description": self.description, "credits": self.credits, "installed": true, "running": false
         })
     }
 }
@@ -67,7 +93,7 @@ pub fn valid_id(id: &str) -> Result<(), String> {
         return Err(format!("id \"{}\" may hold only a-z, 0-9 and single '-' between them", clip(id)));
     }
     if RESERVED.contains(&id) {
-        return Err(format!("id \"{id}\" belongs to Bob himself"));
+        return Err(format!("id \"{id}\" belongs to Lightsmith itself"));
     }
     Ok(())
 }
@@ -101,7 +127,7 @@ pub fn valid_inner_path(what: &str, p: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn valid_version(v: &str) -> bool {
+pub fn valid_version(v: &str) -> bool {
     let parts: Vec<&str> = v.split('.').collect();
     parts.len() == 3 && parts.iter().all(|n| !n.is_empty() && n.len() <= 9 && n.bytes().all(|c| c.is_ascii_digit()))
 }
@@ -151,8 +177,14 @@ pub fn parse_manifest(raw: &str, folder: &str) -> Result<Manifest, String> {
     if !valid_version(&version) {
         return Err(format!("version \"{}\" must be three whole numbers, like 1.0.0", clip(&version)));
     }
-    let entry = text(m, "entry")?;
-    valid_inner_path("entry", &entry)?;
+    let entry = match m.get("entry") {
+        None => String::new(),
+        Some(_) => {
+            let e = text(m, "entry")?;
+            valid_inner_path("entry", &e)?;
+            e
+        }
+    };
     let permissions = list(m, "permissions")?;
     for (i, p) in permissions.iter().enumerate() {
         if !PERMISSIONS.contains(&p.as_str()) {
@@ -169,12 +201,136 @@ pub fn parse_manifest(raw: &str, folder: &str) -> Result<Manifest, String> {
     for p in &pages {
         valid_inner_path("page", p)?;
     }
-    let description = match m.get("description") {
-        None => String::new(),
-        Some(Value::String(s)) if s.chars().count() <= 300 => s.clone(),
-        Some(_) => return Err("description must be text of at most 300 characters".into()),
-    };
-    Ok(Manifest { id, name, version, entry, permissions, pages, description })
+    let platforms = if m.contains_key("platforms") { list(m, "platforms")? } else { Vec::new() };
+    for (i, p) in platforms.iter().enumerate() {
+        if !PLATFORMS.contains(&p.as_str()) || platforms[..i].contains(p) {
+            return Err(format!("platform \"{}\" is unknown or listed twice (known: {})", clip(p), PLATFORMS.join(", ")));
+        }
+    }
+    let description = short_text(m, "description")?;
+    let credits = short_text(m, "credits")?;
+    Ok(Manifest { id, name, version, entry, permissions, pages, platforms, description, credits })
+}
+
+fn short_text(m: &Map<String, Value>, key: &str) -> Result<String, String> {
+    match m.get(key) {
+        None => Ok(String::new()),
+        Some(Value::String(s)) if s.chars().count() <= 300 && !s.chars().any(|c| c.is_control() && c != '\n') => Ok(s.clone()),
+        Some(_) => Err(format!("{key} must be text of at most 300 characters")),
+    }
+}
+
+/// Compares two "a.b.c" versions (both already checked).
+pub fn newer(a: &str, b: &str) -> bool {
+    let n = |v: &str| v.split('.').map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    n(a) > n(b)
+}
+
+/// One file of a catalog entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CatalogFile {
+    pub path: String,
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// One installable plugin in the catalog.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CatalogEntry {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub permissions: Vec<String>,
+    pub platforms: Vec<String>,
+    pub files: Vec<CatalogFile>,
+}
+
+impl CatalogEntry {
+    pub fn size(&self) -> u64 { self.files.iter().map(|f| f.size).sum() }
+    pub fn works_here(&self) -> bool { self.platforms.is_empty() || self.platforms.iter().any(|p| p == this_platform()) }
+}
+
+/// Largest single file and whole plugin a catalog may list.
+pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_PLUGIN_BYTES: u64 = 256 * 1024 * 1024;
+
+/// Reads catalog.json. Entries with a problem are left out and reported, so one bad entry hides only itself.
+pub fn parse_catalog(raw: &str) -> Result<(Vec<CatalogEntry>, Vec<String>), String> {
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
+    let v: Value = serde_json::from_str(raw).map_err(|e| format!("the catalog isn't valid JSON ({e})"))?;
+    if v.get("version").and_then(Value::as_u64) != Some(1) {
+        return Err("the catalog's format is newer than this Lightsmith; update Lightsmith to see it".into());
+    }
+    let list = v.get("plugins").and_then(Value::as_array).ok_or("the catalog has no \"plugins\" list")?;
+    let (mut ok, mut bad) = (Vec::new(), Vec::new());
+    for e in list {
+        let id = e.get("id").and_then(Value::as_str).unwrap_or("?").to_string();
+        match catalog_entry(e) {
+            Ok(c) if ok.iter().any(|o: &CatalogEntry| o.id == c.id) => bad.push(format!("{}: listed twice", clip(&id))),
+            Ok(c) => ok.push(c),
+            Err(why) => bad.push(format!("{}: {why}", clip(&id))),
+        }
+    }
+    Ok((ok, bad))
+}
+
+fn catalog_entry(e: &Value) -> Result<CatalogEntry, String> {
+    let m = e.as_object().ok_or("must be an object")?;
+    let id = text(m, "id")?;
+    valid_id(&id)?;
+    let name = text(m, "name")?;
+    if name.trim().is_empty() || name.chars().count() > 60 || name.chars().any(|c| c.is_control()) {
+        return Err("name must be 1 to 60 characters".into());
+    }
+    let version = text(m, "version")?;
+    if !valid_version(&version) {
+        return Err(format!("version \"{}\" must be three whole numbers", clip(&version)));
+    }
+    let description = short_text(m, "description")?;
+    let permissions = if m.contains_key("permissions") { list(m, "permissions")? } else { Vec::new() };
+    if let Some(p) = permissions.iter().find(|p| !PERMISSIONS.contains(&p.as_str())) {
+        return Err(format!("unknown permission \"{}\"", clip(p)));
+    }
+    let platforms = if m.contains_key("platforms") { list(m, "platforms")? } else { Vec::new() };
+    if let Some(p) = platforms.iter().find(|p| !PLATFORMS.contains(&p.as_str())) {
+        return Err(format!("unknown platform \"{}\"", clip(p)));
+    }
+    let raw_files = m.get("files").and_then(Value::as_array).ok_or("\"files\" must be a list")?;
+    if raw_files.is_empty() || raw_files.len() > 500 {
+        return Err("must list 1 to 500 files".into());
+    }
+    let mut files: Vec<CatalogFile> = Vec::new();
+    for f in raw_files {
+        let fm = f.as_object().ok_or("each file must be an object")?;
+        let path = text(fm, "path")?;
+        valid_inner_path("file", &path)?;
+        if files.iter().any(|g| g.path.eq_ignore_ascii_case(&path)) {
+            return Err(format!("file \"{}\" is listed twice", clip(&path)));
+        }
+        let url = text(fm, "url")?;
+        if !(url.starts_with("https://") || url.starts_with("http://127.0.0.1:") || url.starts_with("file:")) {
+            return Err(format!("file \"{}\" must come over https", clip(&path)));
+        }
+        let sha256 = text(fm, "sha256")?.to_ascii_lowercase();
+        if sha256.len() != 64 || !sha256.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err(format!("file \"{}\" needs a sha256 of 64 hex digits", clip(&path)));
+        }
+        let size = fm.get("size").and_then(Value::as_u64).ok_or_else(|| format!("file \"{}\" needs its size", clip(&path)))?;
+        if size > MAX_FILE_BYTES {
+            return Err(format!("file \"{}\" is bigger than 64 MB", clip(&path)));
+        }
+        files.push(CatalogFile { path, url, sha256, size });
+    }
+    if !files.iter().any(|f| f.path == "plugin.json") {
+        return Err("plugin.json is not among its files".into());
+    }
+    let c = CatalogEntry { id, name, version, description, permissions, platforms, files };
+    if c.size() > MAX_PLUGIN_BYTES {
+        return Err("is bigger than 256 MB".into());
+    }
+    Ok(c)
 }
 
 /// One folder's result: its manifest, or why it can't be used.
@@ -300,7 +456,7 @@ mod tests {
 
     #[test]
     fn missing_wrong_and_unknown_keys_are_refused() {
-        for k in ["id", "name", "version", "entry", "permissions", "pages"] {
+        for k in ["id", "name", "version", "permissions", "pages"] {
             let mut v = good();
             v.as_object_mut().unwrap().remove(k);
             assert!(check(&v).unwrap_err().contains("missing"), "{k}");
@@ -332,10 +488,60 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(v["plugins"].as_array().unwrap().len(), 1, "{v}");
         assert_eq!(v["plugins"][0]["id"], "games");
-        assert_eq!(v["plugins"][0]["installed"], false);
+        assert_eq!(v["plugins"][0]["installed"], true);
         let probs: Vec<&str> = v["problems"].as_array().unwrap().iter().map(|p| p["folder"].as_str().unwrap()).collect();
         assert_eq!(probs, vec!["Bad", "empty", "journey"], "{v}");
         assert!(listing(Some(&dir.join("nowhere")))["plugins"].as_array().unwrap().is_empty());
         assert!(!listing(None)["problems"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn entry_is_optional_and_platforms_and_credits_are_checked() {
+        let mut v = good();
+        v.as_object_mut().unwrap().remove("entry");
+        assert_eq!(check(&v).unwrap().entry, "");
+        assert!(check(&with("platforms", json!(["windows"]))).is_ok());
+        for p in [json!(["dos"]), json!(["windows", "windows"]), json!("windows")] {
+            assert!(check(&with("platforms", p.clone())).is_err(), "{p}");
+        }
+        assert_eq!(check(&with("credits", json!("Ideas from ShipBit"))).unwrap().credits, "Ideas from ShipBit");
+        assert!(check(&with("credits", json!("x".repeat(301)))).is_err());
+    }
+
+    fn file(path: &str) -> Value {
+        json!({ "path": path, "url": format!("https://example.invalid/{path}"), "sha256": "a".repeat(64), "size": 10 })
+    }
+    fn entry(id: &str) -> Value {
+        json!({ "id": id, "name": "Games", "version": "1.2.0", "permissions": ["brain"], "files": [file("plugin.json"), file("pages/games.json")] })
+    }
+
+    #[test]
+    fn a_catalog_is_read_and_bad_entries_only_hide_themselves() {
+        let mut bad_hash = entry("bad-hash");
+        bad_hash["files"][0]["sha256"] = json!("xyz");
+        let mut no_manifest = entry("no-manifest");
+        no_manifest["files"] = json!([file("pages/games.json")]);
+        let mut escape = entry("escape");
+        escape["files"] = json!([file("plugin.json"), file("../evil.js")]);
+        let mut plain_http = entry("plain-http");
+        plain_http["files"][0]["url"] = json!("http://example.invalid/plugin.json");
+        let mut huge = entry("huge");
+        huge["files"][0]["size"] = json!(MAX_FILE_BYTES + 1);
+        let cat = json!({ "version": 1, "plugins": [entry("games"), entry("games"), bad_hash, no_manifest, escape, plain_http, huge, entry("lab"), { "id": 3 }] });
+        let (ok, bad) = parse_catalog(&cat.to_string()).unwrap();
+        assert_eq!(ok.len(), 1);
+        assert_eq!(ok[0].id, "games");
+        assert_eq!(ok[0].size(), 20);
+        assert_eq!(bad.len(), 8, "{bad:?}");
+        assert!(parse_catalog(r#"{"version":2,"plugins":[]}"#).unwrap_err().contains("newer"));
+        assert!(parse_catalog("nope").is_err());
+    }
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        assert!(newer("1.10.0", "1.9.9"));
+        assert!(newer("2.0.0", "1.99.99"));
+        assert!(!newer("1.0.0", "1.0.0"));
+        assert!(!newer("0.9.0", "1.0.0"));
     }
 }

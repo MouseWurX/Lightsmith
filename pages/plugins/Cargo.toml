@@ -2,7 +2,7 @@
 name = "lightsmith-page-plugins"
 version = "0.1.0"
 edition = "2021"
-description = "Lightsmith's plugin catalog: browse, install, remove; installed plugins add their own pages"
+description = "Lightsmith's plugin catalog: browse, install, update, remove; installed plugins add their own pages"
 license = "GPL-3.0-only"
 
 [dependencies]
@@ -10,3 +10,11 @@ egui = { version = "=0.34.3", default-features = false, features = ["default_fon
 lightsmith-shell = { path = "../../shell" }
 lightsmith-ui = { path = "../../ui" }
 serde_json = "1"
+# Catalog and plugin downloads come over https. A connect time limit only, never a whole-request one.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# Every downloaded file is checked against the catalog's sha256 before it is used.
+sha2 = "0.10"
+
+[[bin]]
+name = "lightsmith-make-catalog"
+path = "src/bin/make-catalog.rs"

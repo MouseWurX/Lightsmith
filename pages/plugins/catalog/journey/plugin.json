@@ -1,0 +1,8 @@
+{
+  "id": "journey",
+  "name": "Journey",
+  "version": "1.0.0",
+  "permissions": ["brain"],
+  "pages": ["pages/journey.json"],
+  "description": "A tile-map role-playing game. Explore generated lands, towns and dungeons; bosses you beat raise your Adventure characters."
+}
