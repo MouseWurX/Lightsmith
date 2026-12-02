@@ -10,6 +10,8 @@
 //   Record: BOB_APP=<bob>/app LIGHTSMITH_RECORD=1 cargo test --release -p lightsmith-brain --test parity
 // Needs Node 20 or newer on the PATH only when a Bob checkout is used.
 
+#[path = "support/mask.rs"]
+mod mask;
 #[path = "support/bob.rs"]
 mod bob;
 
@@ -191,9 +193,7 @@ fn rust_call(brain: &Brain, method: &str, path: &str, body: Option<Value>) -> Op
 fn scrub(v: &mut Value, root: &str) {
     match v {
         Value::String(s) => {
-            if s.contains(root) {
-                *s = s.replace(root, "<HOME>");
-            }
+            *s = mask::raw(s, root);
         }
         Value::Array(a) => a.iter_mut().for_each(|x| scrub(x, root)),
         Value::Object(o) => o.values_mut().for_each(|x| scrub(x, root)),

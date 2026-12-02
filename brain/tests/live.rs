@@ -27,6 +27,9 @@
 //
 // Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
 
+#[path = "support/mask.rs"]
+mod mask;
+
 use lightsmith_brain::agent::live::{Desk, Link, Setup};
 use lightsmith_brain::agent::stream::Wait;
 use lightsmith_brain::agent::{Can, Env, Os};
@@ -290,7 +293,7 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
 
 /// The temp folder as <HOME>, as it is and as a link writes it (/api/file?path=...).
 fn scrub_text(t: &str, root: &str) -> String {
-    t.replace(root, "<HOME>").replace(&root.replace('/', "%2F"), "<HOME>")
+    mask::json(t, root)
 }
 
 fn scrub(v: &Value, root: &str) -> Value {
@@ -442,7 +445,18 @@ fn short_temp() -> PathBuf {
             }
         }
     }
-    real(&std::env::temp_dir())
+    // Windows: the drive's own top folder (C:\), when it can be written, is as short as /tmp.
+    let t = std::env::temp_dir();
+    if cfg!(windows) {
+        if let Some(top) = t.ancestors().last().map(Path::to_path_buf) {
+            let probe = top.join(format!("ls-probe-{}", std::process::id()));
+            if std::fs::create_dir_all(&probe).is_ok() {
+                let _ = std::fs::remove_dir(&probe);
+                return top;
+            }
+        }
+    }
+    real(&t)
 }
 
 /// A folder with its links resolved, as the brains see it. Windows keeps the plain form (canonicalize adds \\?\\).
