@@ -25,6 +25,7 @@ pub mod releases;
 pub mod settings;
 pub mod setup;
 pub mod speed;
+pub mod voice;
 pub mod engine;
 pub mod status;
 
@@ -169,6 +170,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "speed", method: "GET", path: "/api/pc-check", handle: speed::pc_check },
     Route { group: "speed-log", method: "GET", path: "/api/speed-log", handle: speed::speed_log },
     Route { group: "releases", method: "GET", path: "/api/engines/latest", handle: releases::latest },
+    // Voice (voice.rs): Talk with Bob's switches and the voice samples list. They read files only (can switch on now).
+    Route { group: "voice", method: "GET", path: "/api/talk", handle: voice::get_talk },
+    Route { group: "voice", method: "GET", path: "/api/voice/samples", handle: voice::get_samples },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

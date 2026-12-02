@@ -63,7 +63,29 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | speed | GET /api/speed-test, /api/pc-check | ported, parity on 3 place homes, Check this PC's Windows facts unit-tested; cut-over: running is Node's brain.speedTesting, and Check this PC leaves Node's own engine and painter (by process id) out of the other apps on the card |
 | 4 | speed-log | GET /api/speed-log | ported, parity on 3 place homes; can switch on now (reads speed-log.json) |
 | 4 | releases | GET /api/engines/latest | ported; parity on the answers made before GitHub is asked (no such engine, no build for this computer), the GitHub part unit-tested with a fake; can switch on now |
-| 4 | the rest | Lab, hands, voice, pictures, Bob-Net, ... | not started |
+| 4 | voice | GET /api/talk, /api/voice/samples (voice.rs) | ported, parity on 2 voice homes (Kokoro, Piper and Chatterbox set up, samples saved and shipped, xAI picked with a key; nothing set up) and 5 older homes; can switch on now (Node reads settings, keys.json and the voice files on each call) |
+| 4 | voice: run | POST /api/transcribe, /api/speak, /api/talk/hear, /api/talk/say, /api/voice/sample | cut-over, not wired: what each one starts or sends (whisper-cli, Piper, the Kokoro and Chatterbox worker with its job line, Bob's own ears and their request, Ollama, an OpenAI-style address, xAI's hearing and voice), the words read aloud, the voice per Bob and the words heard are byte-identical to Node's in 33 cases (tests/voice_args.rs); left: running them (the worker kept ten minutes, the ears' start and stop) and raw bodies in `Call` and `Reply` for the recording in and the sound out |
+| 4 | voice: writes | POST /api/talk (talkWithBob, talkCloud, talkCloudVoice, the xAI key), /api/voice/samples/clear | Node's: settings.json and keys.json writes (the other settings writes' port) |
+| 4 | hands | GET /api/hands, /api/hands/schedules | not started |
+| 4 | hands: writes | POST /api/hands/{settings,stop,stop-all,hold,quick,undo,recipes,selftest,pwned,run-recipe,mytools,sandbox,mcp,packs,browser}, POST /api/hands/schedules | not started (cut-over: Hands' running commands, MCP apps, the Windows task) |
+| 4 | lab | GET /api/lab, /api/lab/measures, /learn, /forge, /guard, /brain-scores, /steps, /runs, /pipelines, /protocol, /recipes, /senses, /diffusion, /lessons, /context, /turbo, /teach, /watch, /best, /plus (lab-routes.js and the pages it hands on to) | not started |
+| 4 | lab: jobs | POST /api/lab/* (about 70: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline, protocol, queue, mistakes, recheck, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, mode, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
+| 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
+| 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests) |
+| 4 | pictures | POST /api/more-pictures; the picture engine behind the agent's picture tools (painter.js, painter-server.js: sd-server or sd-cli, ComfyUI) and Now running's picture line | not started |
+| 4 | bob-net | GET /api/share-brains, /share-brains/links, /share-brains/link-log, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/glance, /bob-net/carry-out, /bob-net/find, /bob-net/pair, /lend/hello, /lend/powers | not started |
+| 4 | bob-net: writes | POST /api/share-brains, /share-brains/wifi, /net-chat/answer, /bob-net/cards, /bob-net/introduce, /bob-net/carry, /bob-net/carry-out, /bob-net/pair, /bob-net/answer, /lend/card, /lend/chat, /api/guest/jobs* (share-jobs.js) | not started (cut-over: other computers, never contacted in tests) |
+| 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} | not started |
+| 4 | bob-net: pairing | /api/pair/hello, /pair/ask, /pair/status, /pair/finish (through the door only) | not started |
+| 4 | everyday | /api/everyday/{today,seen,focus,profiles,spending}, /api/checkins, /api/routines, /api/users/switch, /api/digest/now, /api/weekly | not started |
+| 4 | games | /api/games*, /api/adventure* (games.js, adventure.js) | not started |
+| 4 | rooms | /api/telegram, /api/discord, /api/rooms/discord, /api/email-account, /api/coding-agents*, /api/claude-door | not started |
+| 4 | memory | /api/memory/text, /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, /api/refs* | not started |
+| 4 | safety | /api/lock, /lock/state, /lock/now, /lock/reset, /lock/spare/*, /api/spares, /api/secrets, /api/phone-access, /phone-access/firewall, /api/apps-door, /api/quarantine*, /api/private-web, /api/no-internet, /api/net-log, /api/trace-log* | not started |
+| 4 | helpers | /api/howtos*, /api/own-kit*, /api/more-tools, /api/prompts, /api/search-backup, /api/harness*, /api/crash*, /api/health, /api/quiet, /api/settings-undo, /api/chat/try, /api/guest, /api/honesty, /api/gpu, /api/downloads | not started |
+| 4 | files | /api/file, /file/info, /file/peek, /file/doc, /file/pdf, /api/thumb, /api/song, /api/made, /api/home, /api/open, /api/clipboard, /api/save-as, /api/diagram/save, /api/help-bundle, /api/chats/share, /chats/look, /chats/bring-in, /api/open-at, /api/jobs/undo | not started |
+| 4 | app | /api/backup*, /api/update/*, /api/quit, /api/uninstall, /api/watchdog/restart, /api/window-front, /api/window-bar, /api/activity, /api/wake, /api/stop-after, /api/gaming-lock, /api/pick-folder, /api/self-work/copy | not started |
+| 4 | (other worker) | POST /api/settings, /api/models/*, /api/own-models*, /api/catalog-find, /api/catalog-added/*, /api/catalog/latest, /api/engines/*, /api/presets*, /api/setup/answer, the chat writes (/api/chat/*, /api/topics/*, /api/hk/*, /api/pin), offer_setup | the general write routes, ported in parallel |
 
 ## Settings (config.rs, settings.rs)
 
@@ -179,6 +201,26 @@ Writes that stay Node's, and what each would take:
 | POST /api/guppi-cal/stop | stopping the Lab job when it is GUPPI's calibration |
 | POST /api/guppi-cal/forget | deleting pc-profile.json and telling the running engine to reload GUPPI's profile (guppiReload) |
 | POST /api/speed-test | the running engine and agent: freeing the chat brain, waking it, two timed chat requests with the start prompt (first word, whole answer, words a second), the busy checks (turns, the queue) and writing speed-tests.json |
+
+## Voice (voice.rs)
+
+- GET /api/talk and GET /api/voice/samples read settings, keys.json (whether an xAI key is there, never its value),
+  the voice files Get models put in, the workshop's ready.json and Python, the samples made here
+  (<data>/voice-samples) and the samples shipped with Bob: cfg.voiceSamplesDir, else public/voice-samples beside the
+  program (`Machine::app_dir`). Lightsmith's package has to carry Bob's shipped samples there before this group is
+  switched on in the app; the parity homes name their own folder in config.json.
+- What hearing and speaking start or send is built by `hear_plan` and `say_plan` (and `xai_hear`, `xai_say`) and
+  checked against Bob's own functions in tests/voice_args.rs (tests/voice/node-voice.mjs runs them with execFile,
+  spawn and fetch replaced; nothing starts and nothing leaves the computer). The processor count (whisper's `-t`,
+  the ears' threads) and the temporary file names are passed in.
+- Deliberate difference to make when the runners are written: Node gives Bob's own ears 90 seconds in all for one
+  hearing (a brain call); Lightsmith's rule is a connect timeout only, with /health asked before the ears are called
+  lost. whisper-cli's and Piper's 60-second limits are programs, not brain calls, and stay as Node has them.
+- Node behaviour kept: a reply that is only code is read aloud as "(code)" (the code fence becomes those words before
+  the empty check, so "Nothing to say." never comes from it); an unclosed code fence pairs its backticks with the next
+  ones as inline code; links become "a link" only with something after "://". Chatterbox's label says
+  "voices\bob.wav" with a backslash on every system. A sample made here counts as out of date only for Chatterbox,
+  when bob.wav is newer.
 
 ## Running it (off by default)
 

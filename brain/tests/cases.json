@@ -51,7 +51,8 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/talk"
     ],
     "chatty": [
       "GET /api/history",
@@ -127,7 +128,8 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/talk"
     ],
     "broken": [
       "GET /api/settings",
@@ -143,7 +145,8 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/talk"
     ],
     "status-coding": [
       "GET /api/status",
@@ -194,7 +197,8 @@
       "GET /api/models/caps?name=gemma4:e4b",
       "GET /api/settings",
       "GET /api/models",
-      "GET /api/roles"
+      "GET /api/roles",
+      "GET /api/talk"
     ],
     "brains-ollama": [
       "GET /api/presets?session=main",
@@ -209,7 +213,8 @@
       "GET /api/settings",
       "GET /api/models",
       "GET /api/roles",
-      "GET /api/status"
+      "GET /api/status",
+      "GET /api/talk"
     ],
     "place": [
       "GET /api/brain-place",
@@ -258,6 +263,14 @@
       "GET /api/settings",
       "GET /api/brain-place",
       "GET /api/brain-ctx"
+    ],
+    "voice": [
+      "GET /api/talk",
+      "GET /api/voice/samples"
+    ],
+    "voice-bare": [
+      "GET /api/talk",
+      "GET /api/voice/samples"
     ]
   }
 }

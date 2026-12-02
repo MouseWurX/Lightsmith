@@ -1,0 +1,322 @@
+{
+  "GET /api/talk": {
+    "status": 200,
+    "body": {
+      "talkWithBob": true,
+      "talkCloud": "xai",
+      "talkCloudVoice": "rex",
+      "talkKeyFound": true,
+      "talkWay": "xai",
+      "xaiVoices": [
+        [
+          "eve",
+          "Eve"
+        ],
+        [
+          "ara",
+          "Ara"
+        ],
+        [
+          "rex",
+          "Rex"
+        ]
+      ]
+    }
+  },
+  "GET /api/voice/samples": {
+    "status": 200,
+    "body": {
+      "voices": [
+        {
+          "engine": "kokoro",
+          "voice": "am_onyx",
+          "label": "Onyx (US man, deep)",
+          "installed": true,
+          "filesHere": true,
+          "have": "bundled",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "am_michael",
+          "label": "Michael (US man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "am_adam",
+          "label": "Adam (US man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "am_eric",
+          "label": "Eric (US man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "am_liam",
+          "label": "Liam (US man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "am_puck",
+          "label": "Puck (US man, lively)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "am_fenrir",
+          "label": "Fenrir (US man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "am_echo",
+          "label": "Echo (US man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bm_george",
+          "label": "George (British man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bm_lewis",
+          "label": "Lewis (British man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bm_daniel",
+          "label": "Daniel (British man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bm_fable",
+          "label": "Fable (British man)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "af_heart",
+          "label": "Heart (US woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "saved",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "af_bella",
+          "label": "Bella (US woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "af_nicole",
+          "label": "Nicole (US woman, soft)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "af_sarah",
+          "label": "Sarah (US woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "af_sky",
+          "label": "Sky (US woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "af_nova",
+          "label": "Nova (US woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bf_emma",
+          "label": "Emma (British woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bf_isabella",
+          "label": "Isabella (British woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bf_alice",
+          "label": "Alice (British woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "kokoro",
+          "voice": "bf_lily",
+          "label": "Lily (British woman)",
+          "installed": true,
+          "filesHere": true,
+          "have": "make",
+          "official": "",
+          "page": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+          "source": "Kokoro's voice list"
+        },
+        {
+          "engine": "piper",
+          "voice": "ryan-high",
+          "label": "Ryan (US English, high quality)",
+          "installed": true,
+          "filesHere": false,
+          "have": "saved",
+          "official": "https://rhasspy.github.io/piper-samples/samples/en/en_US/ryan/high/speaker_0.mp3",
+          "page": "https://rhasspy.github.io/piper-samples/",
+          "source": "Piper's sample page (rhasspy.github.io)",
+          "catalogId": "piper-ryan-high"
+        },
+        {
+          "engine": "piper",
+          "voice": "alan-medium",
+          "label": "Alan (British English)",
+          "installed": false,
+          "filesHere": false,
+          "have": "bundled",
+          "official": "https://rhasspy.github.io/piper-samples/samples/en/en_GB/alan/medium/speaker_0.mp3",
+          "page": "https://rhasspy.github.io/piper-samples/",
+          "source": "Piper's sample page (rhasspy.github.io)",
+          "catalogId": "piper-alan-medium"
+        },
+        {
+          "engine": "piper",
+          "voice": "lessac-high",
+          "label": "Lessac (US English, high quality)",
+          "installed": false,
+          "filesHere": false,
+          "have": "online",
+          "official": "https://rhasspy.github.io/piper-samples/samples/en/en_US/lessac/high/speaker_0.mp3",
+          "page": "https://rhasspy.github.io/piper-samples/",
+          "source": "Piper's sample page (rhasspy.github.io)",
+          "catalogId": "piper-lessac-high"
+        },
+        {
+          "engine": "chatterbox",
+          "voice": "bob",
+          "label": "Chatterbox (copies voices\\bob.wav)",
+          "installed": false,
+          "filesHere": false,
+          "have": "bundled",
+          "official": "",
+          "page": "",
+          "source": ""
+        }
+      ]
+    }
+  }
+}

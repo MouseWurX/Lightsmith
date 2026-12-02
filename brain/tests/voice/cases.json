@@ -1,0 +1,62 @@
+{
+  "_": "Voice command lines and request bodies (tests/voice_args.rs). <ROOT> is a fixture folder both sides share; files listed are made empty there. Each case's cfg is laid over base. Recordings: tests/golden/voice-args.json.",
+  "files": ["models/ggml-base.en.bin", "models/en_US-ryan-high.onnx", "models/en_US-ryan-high.onnx.json", "models/ryan.json", "piper/piper", "inn/voices/bob.wav", "ears/gemma-4-E4B-it-Q4_0.gguf", "ears/mmproj-gemma-4-E4B-it-Q8_0.gguf", "llama.cpp/llama-server", "own-voice.py"],
+  "base": { "agentDir": "<ROOT>", "innDir": "<ROOT>/inn", "dataDir": "<ROOT>/inn/bob" },
+  "cpus": 6,
+  "hear": [
+    { "name": "whisper-default", "cfg": { "stt": { "provider": "whispercpp", "model": "<ROOT>/models/ggml-base.en.bin" } } },
+    { "name": "whisper-own", "cfg": { "stt": { "provider": "whispercpp", "exe": "<ROOT>/bin/whisper", "preArgs": ["--flash"], "model": "<ROOT>/models/ggml-base.en.bin", "language": "de", "threads": 3, "gpu": true } } },
+    { "name": "whisper-no-model", "cfg": { "stt": { "provider": "whispercpp", "model": "<ROOT>/models/missing.bin" } } },
+    { "name": "whisper-unset", "cfg": {} },
+    { "name": "gaming", "cfg": { "session": "light", "stt": { "provider": "whispercpp", "model": "<ROOT>/models/ggml-base.en.bin" } } },
+    { "name": "ollama", "cfg": { "useOllama": true, "stt": { "provider": "ollama" } } },
+    { "name": "ollama-own", "cfg": { "engine": "ollama", "ollamaUrl": "http://127.0.0.1:9/", "stt": { "provider": "ollama", "model": "hear:small", "audioField": "audio", "cpuOnly": false, "keepAlive": "30s" } } },
+    { "name": "ollama-off", "cfg": { "stt": { "provider": "ollama", "model": "<ROOT>/models/ggml-base.en.bin" } } },
+    { "name": "http", "cfg": { "stt": { "provider": "http", "url": "http://127.0.0.1:9/v1/audio/transcriptions", "model": "whisper-1", "apiKey": "k-test" } } },
+    { "name": "http-env-key", "cfg": { "stt": { "provider": "http", "url": "http://127.0.0.1:9/hear", "apiKeyEnv": "VOICE_TEST_KEY", "language": "fr" } } },
+    { "name": "http-no-url", "cfg": { "stt": { "provider": "http" } } },
+    { "name": "ears", "cfg": { "stt": { "provider": "brainengine" } } },
+    { "name": "ears-own", "cfg": { "llamacpp": { "port": 9100, "preArgs": ["--log-disable"], "exe": "<ROOT>/llama.cpp/llama-server" }, "stt": { "provider": "brainengine", "model": "gemma4-e4b", "language": "es", "threads": 3 } } },
+    { "name": "ears-port", "cfg": { "llamacpp": { "hearPort": 9200 }, "stt": { "provider": "brainengine" } } }
+  ],
+  "say": [
+    { "name": "piper", "text": "Hello **there**, see https://example.com/a?b=1 and `x`.", "cfg": { "tts": { "provider": "piper", "exe": "<ROOT>/piper/piper", "model": "<ROOT>/models/en_US-ryan-high.onnx" } } },
+    { "name": "piper-fast", "text": "Quick.\n\n```js\nlet a = 1;\n```\nDone ~ # >", "cfg": { "tts": { "provider": "piper", "exe": "<ROOT>/piper/piper", "model": "<ROOT>/models/en_US-ryan-high.onnx", "config": "<ROOT>/models/ryan.json", "speed": 1.25, "speaker": 2, "preArgs": ["-q"] } } },
+    { "name": "piper-slow", "text": "Slow   words", "cfg": { "tts": { "provider": "piper", "exe": "<ROOT>/piper/piper", "model": "<ROOT>/models/en_US-ryan-high.onnx", "speed": 0.3, "speaker": 1.5 } } },
+    { "name": "piper-very-fast", "text": "Very fast", "cfg": { "tts": { "provider": "piper", "exe": "<ROOT>/piper/piper", "model": "<ROOT>/models/en_US-ryan-high.onnx", "speed": 3 } } },
+    { "name": "piper-missing", "text": "No voice", "cfg": { "tts": { "provider": "piper", "exe": "<ROOT>/nope/piper", "model": "<ROOT>/models/en_US-ryan-high.onnx" } } },
+    { "name": "nothing-to-say", "text": "```only code```", "cfg": { "tts": { "provider": "piper", "exe": "<ROOT>/piper/piper", "model": "<ROOT>/models/en_US-ryan-high.onnx" } } },
+    { "name": "kokoro", "text": "Hi from Kokoro.", "cfg": { "audio": { "voicePython": { "kokoro": "<ROOT>/py/kokoro" } }, "tts": { "provider": "kokoro", "model": "<ROOT>/models/en_US-ryan-high.onnx", "voices": "<ROOT>/models/ryan.json" } } },
+    { "name": "kokoro-voice", "text": "Another Bob.", "voice": "bf_emma", "cfg": { "audio": { "voicePython": { "kokoro": "<ROOT>/py/kokoro" } }, "tts": { "provider": "kokoro", "model": "<ROOT>/models/en_US-ryan-high.onnx", "voices": "<ROOT>/models/ryan.json", "voice": "am_puck", "speed": 1.1 } } },
+    { "name": "kokoro-bad-voice", "text": "Unknown voice.", "voice": "zz_nobody", "cfg": { "bobModelsDir": "<ROOT>/elsewhere", "audio": { "voicePython": { "kokoro": "<ROOT>/py/kokoro" }, "voiceScript": "<ROOT>/own-voice.py" }, "tts": { "provider": "kokoro", "model": "<ROOT>/models/en_US-ryan-high.onnx", "voices": "<ROOT>/models/ryan.json", "voice": "bm_lewis" } } },
+    { "name": "chatterbox", "text": "Copy my voice.", "cfg": { "audio": { "voicePython": { "chatterbox": "<ROOT>/py/chatter" } }, "tts": { "provider": "chatterbox" } } },
+    { "name": "chatterbox-no-ref", "text": "No reference.", "cfg": { "audio": { "voicePython": { "chatterbox": "<ROOT>/py/chatter" } }, "tts": { "provider": "chatterbox", "ref": "<ROOT>/inn/voices/none.wav" } } }
+  ],
+  "xai": [
+    { "name": "hear", "hear": true, "language": "" },
+    { "name": "hear-de", "hear": true, "language": "de" },
+    { "name": "say", "say": "  Hello from xAI.  ", "voice": "ara", "language": "en" },
+    { "name": "say-bad-voice", "say": "Hi", "voice": "nobody", "language": "" },
+    { "name": "say-empty", "say": "   ", "voice": "eve", "language": "en" }
+  ],
+  "words": [
+    "Plain words.",
+    "Look at `code` and ```\nblock\n``` then http://a.b/c and https://x.y (z).",
+    "Stars **bold** _under_ #head > quote | pipe ~ tilde",
+    "  spaced\t\tout\n\nlines  ",
+    "http:// nothing after, https://",
+    "unclosed ``` fence and ` tick",
+    "naïve café 日本語   end"
+  ],
+  "names": [
+    { "cfg": { "netVoices": true }, "name": "Kitchen" },
+    { "cfg": { "netVoices": true }, "name": "  Garage Bob " },
+    { "cfg": { "netVoices": true, "tts": { "voice": "bm_george" } }, "name": "Attic" },
+    { "cfg": { "netVoices": true, "netVoiceMap": { "Attic": "af_sky" } }, "name": "Attic" },
+    { "cfg": { "netVoices": true, "netVoiceMap": { "Attic": "zz_bad" } }, "name": "Attic" },
+    { "cfg": { "netVoices": false }, "name": "Attic" },
+    { "cfg": { "netVoices": true }, "name": "" },
+    { "cfg": { "netVoices": true }, "name": "Ünïcode Böb" }
+  ],
+  "clean": ["  \"Hello.\"  ", "“Quoted”", "(silence)", "(No Speech)", "'it's'", "  plain  "]
+}

@@ -9693,5 +9693,29 @@
       "labPro": true,
       "labLessons": false
     }
+  },
+  "GET /api/talk": {
+    "status": 200,
+    "body": {
+      "talkWithBob": true,
+      "talkCloud": "xai",
+      "talkCloudVoice": "rex",
+      "talkKeyFound": false,
+      "talkWay": "own",
+      "xaiVoices": [
+        [
+          "eve",
+          "Eve"
+        ],
+        [
+          "ara",
+          "Ara"
+        ],
+        [
+          "rex",
+          "Rex"
+        ]
+      ]
+    }
   }
 }

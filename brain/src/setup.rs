@@ -57,7 +57,7 @@ fn path_dirs(m: &Machine) -> Vec<String> {
     let sep = if m.platform == "win32" { ';' } else { ':' };
     p.split(sep).filter(|d| !d.is_empty()).map(String::from).collect()
 }
-fn venv_python(m: &Machine, dir: &Path) -> PathBuf {
+pub(crate) fn venv_python(m: &Machine, dir: &Path) -> PathBuf {
     if m.os() == "win" {
         dir.join("Scripts").join("python.exe")
     } else {
@@ -67,7 +67,7 @@ fn venv_python(m: &Machine, dir: &Path) -> PathBuf {
 
 // ---------------------------------------------------------------- what is set up (audio.js, tts.js, model3d.js)
 
-fn workshop_dir(cfg: &Value) -> PathBuf {
+pub(crate) fn workshop_dir(cfg: &Value) -> PathBuf {
     agent_dir(cfg).join("audio-workshop")
 }
 fn workshop_marker(cfg: &Value) -> Option<Value> {
@@ -99,7 +99,7 @@ pub fn voices_ready(cfg: &Value, m: &Machine) -> (bool, bool) {
 }
 
 /// tts.js ttsReady.
-fn tts_ready(cfg: &Value, m: &Machine) -> bool {
+pub(crate) fn tts_ready(cfg: &Value, m: &Machine) -> bool {
     let t = &cfg["tts"];
     match s(t, "provider") {
         "kokoro" => voices_ready(cfg, m).0 && exists_str(get(t, "model")) && exists_str(get(t, "voices")),
@@ -556,7 +556,7 @@ pub fn stt_provider(cfg: &Value, m: &Machine) -> String {
 }
 
 /// hearing.js Ears.ready: the brain that hears, its reader file and the engine are all here.
-fn ears_ready(cfg: &Value, m: &Machine, model: &str) -> bool {
+pub(crate) fn ears_ready(cfg: &Value, m: &Machine, model: &str) -> bool {
     let Some(c) = cfg.as_object() else { return false };
     let files = catalog_file_for(c, model);
     let ok = files.is_some_and(|f| {

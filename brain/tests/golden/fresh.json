@@ -9508,6 +9508,30 @@
       "rented": ""
     }
   },
+  "GET /api/talk": {
+    "status": 200,
+    "body": {
+      "talkWithBob": false,
+      "talkCloud": "off",
+      "talkCloudVoice": "eve",
+      "talkKeyFound": false,
+      "talkWay": "own",
+      "xaiVoices": [
+        [
+          "eve",
+          "Eve"
+        ],
+        [
+          "ara",
+          "Ara"
+        ],
+        [
+          "rex",
+          "Rex"
+        ]
+      ]
+    }
+  },
   "GET /api/topics": {
     "status": 200,
     "body": []
