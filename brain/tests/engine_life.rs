@@ -54,12 +54,17 @@ fn fake_server() {
     let load = Duration::from_millis(ms("FAKE_LOAD_MS", 300));
     // A restart can come before the crashed one's port is free again, so try for up to 3 s, as a real server's
     // socket would be ready by then.
+    let mut last = None;
     let listener = (0..60)
-        .find_map(|_| std::net::TcpListener::bind(("127.0.0.1", port)).ok().or_else(|| {
-            std::thread::sleep(Duration::from_millis(50));
-            None
-        }))
-        .expect("port");
+        .find_map(|_| match std::net::TcpListener::bind(("127.0.0.1", port)) {
+            Ok(l) => Some(l),
+            Err(e) => {
+                last = Some(e);
+                std::thread::sleep(Duration::from_millis(50));
+                None
+            }
+        })
+        .unwrap_or_else(|| panic!("port {port} (from {:?}): {last:?}", argv));
     std::thread::spawn(move || {
         for p in (0..=100).step_by(10) {
             eprintln!("load_progress: text_model {p}");
@@ -114,8 +119,19 @@ fn main() {
     std::process::exit(i32::from(failed > 0));
 }
 
+/// A free port below the range a computer hands out for outgoing connections (49152 and up on Windows and Mac,
+/// 32768 and up on Linux). A port taken from that range can be handed again to one of the many /health checks as its
+/// own end, and Windows then refuses the fake engine that port until the check's connection has fully closed.
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    use std::sync::atomic::{AtomicU16, Ordering};
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    let start = 20000 + (std::process::id() % 400) as u16 * 25;
+    loop {
+        let p = start + NEXT.fetch_add(1, Ordering::Relaxed) % 10000;
+        if std::net::TcpListener::bind(("127.0.0.1", p)).is_ok() {
+            return p;
+        }
+    }
 }
 
 struct Home {
