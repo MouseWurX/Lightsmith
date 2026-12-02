@@ -1,0 +1,53 @@
+//! The Lab page itself: the sub-item list, the shared /api/lab view, reply routing and every tool drawing headless.
+mod support;
+use serde_json::json;
+use support::*;
+
+#[test]
+fn reads_the_lab_view_on_start() {
+    let h = Harness::new();
+    assert_eq!(h.brain.calls("GET", "/api/lab").len(), 1);
+    assert_eq!(h.page.lab()["brains"][0]["id"], "qwen-35b");
+}
+
+#[test]
+fn every_tool_opens_and_draws_against_the_fake_brain() {
+    let mut h = Harness::new();
+    let ids: Vec<&str> = h.page.tools().map(|(id, _, _)| id).collect();
+    assert!(ids.contains(&"forge"), "Forge is a Lab sub-item");
+    for id in ids { h.open(id); h.frame(); }
+}
+
+#[test]
+fn tool_ids_and_titles_are_unique_and_plain() {
+    let h = Harness::new();
+    let mut seen = std::collections::HashSet::new();
+    for (id, title, _) in h.page.tools() {
+        assert!(seen.insert(id), "duplicate id {id}");
+        assert!(id.chars().all(|c| c.is_ascii_lowercase() || c == '-'), "id {id}");
+        assert!(title.is_ascii(), "no emoji or symbols in {title}");
+    }
+}
+
+#[test]
+fn lab_events_refresh_the_view() {
+    let mut h = Harness::new();
+    h.brain.clear();
+    h.event(json!({ "type": "lab-run", "id": "r1" }));
+    assert_eq!(h.brain.calls("GET", "/api/lab").len(), 1);
+}
+
+#[test]
+fn an_unreachable_brain_shows_an_error_not_a_panic() {
+    let brain = FakeBrain::start();
+    brain.fail("GET", "/api/lab", 500, "Lab broke");
+    let ctx = egui::Context::default();
+    lightsmith_ui::install(&ctx, lightsmith_ui::tokens::Theme::dark());
+    let (mut cx, rx) = lightsmith_shell::Ctx::new(lightsmith_shell::Brain::new(brain.port), || {});
+    let mut page = lightsmith_page_lab::LabPage::new();
+    use lightsmith_shell::Page;
+    page.start(&mut cx);
+    let r = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+    page.on_reply(r, &mut cx);
+    let _ = ctx.run_ui(Default::default(), |ui| page.show(ui, &mut cx));
+}

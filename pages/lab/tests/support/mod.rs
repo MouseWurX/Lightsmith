@@ -1,0 +1,140 @@
+//! A fake brain for Lab tests: a tiny HTTP server on 127.0.0.1 that answers each route with canned JSON and records
+//! every request, plus a harness that draws the Lab page headless and delivers replies. Never the real computer.
+#![allow(dead_code)]
+use lightsmith_page_lab::LabPage;
+use lightsmith_shell::{Brain, Ctx, Page, Reply};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Debug)]
+pub struct Req { pub method: String, pub path: String, pub body: Value }
+
+#[derive(Clone, Default)]
+pub struct FakeBrain {
+    /// "GET /api/lab" -> answer. A route without an answer gets `{}`; "!" + status text in `fail` gives that error.
+    routes: Arc<Mutex<HashMap<String, (u16, Value)>>>,
+    log: Arc<Mutex<Vec<Req>>>,
+    pub port: u16,
+}
+
+impl FakeBrain {
+    pub fn start() -> Self {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut me = FakeBrain::default();
+        me.port = l.local_addr().unwrap().port();
+        let (routes, log) = (me.routes.clone(), me.log.clone());
+        std::thread::spawn(move || {
+            for s in l.incoming() {
+                let Ok(mut s) = s else { continue };
+                let (routes, log) = (routes.clone(), log.clone());
+                std::thread::spawn(move || {
+                    let mut r = BufReader::new(s.try_clone().unwrap());
+                    let mut line = String::new();
+                    if r.read_line(&mut line).is_err() { return; }
+                    let mut it = line.split_whitespace();
+                    let (method, path) = (it.next().unwrap_or("").to_string(), it.next().unwrap_or("").to_string());
+                    let mut len = 0usize;
+                    loop {
+                        let mut h = String::new();
+                        if r.read_line(&mut h).is_err() || h == "\r\n" || h.is_empty() { break; }
+                        let lower = h.to_ascii_lowercase();
+                        if let Some(v) = lower.strip_prefix("content-length:") { len = v.trim().parse().unwrap_or(0); }
+                    }
+                    let mut buf = vec![0u8; len];
+                    let _ = r.read_exact(&mut buf);
+                    let body = serde_json::from_slice(&buf).unwrap_or(Value::Null);
+                    let bare = path.split('?').next().unwrap_or("").to_string();
+                    log.lock().unwrap().push(Req { method: method.clone(), path: path.clone(), body });
+                    let (code, ans) = routes.lock().unwrap().get(&format!("{} {}", method, bare)).cloned().unwrap_or((200, json!({})));
+                    let text = ans.to_string();
+                    let _ = write!(s, "HTTP/1.1 {} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}", code, text.len(), text);
+                });
+            }
+        });
+        me
+    }
+    /// Answers `method path` (no query) with `v`.
+    pub fn on(&self, method: &str, path: &str, v: Value) -> &Self { self.routes.lock().unwrap().insert(format!("{} {}", method, path), (200, v)); self }
+    /// Answers `method path` with an HTTP error carrying `{ error }`.
+    pub fn fail(&self, method: &str, path: &str, code: u16, error: &str) -> &Self { self.routes.lock().unwrap().insert(format!("{} {}", method, path), (code, json!({ "error": error }))); self }
+    pub fn log(&self) -> Vec<Req> { self.log.lock().unwrap().clone() }
+    pub fn calls(&self, method: &str, path: &str) -> Vec<Req> { self.log().into_iter().filter(|r| r.method == method && r.path.split('?').next() == Some(path)).collect() }
+    pub fn clear(&self) { self.log.lock().unwrap().clear(); }
+}
+
+/// A minimal `/api/lab` view with two brains, one run, and the Lab on.
+pub fn lab_view() -> Value {
+    json!({
+        "on": true, "mode": "pro", "lessons": true, "cardGB": 16, "busy": false,
+        "brains": [ { "id": "qwen-35b", "name": "Qwen3.6 35B-A3B", "family": "qwen", "facts": { "arch": "qwen3moe", "experts": 128, "used": 8, "layers": 40, "sizeGB": 20.1 }, "cuts": [], "fit": "fits" },
+                    { "id": "qwen-4b", "name": "Qwen3.5 4B", "family": "qwen", "facts": { "arch": "qwen3", "layers": 36, "sizeGB": 2.5 }, "cuts": [], "fit": "fits" } ],
+        "runs": [ { "id": "r1", "kind": "make", "name": "Qwen 4B Q4", "state": "done", "stepLabel": "Test", "progress": 1, "notes": ["Made in 4 min."], "steps": [] } ],
+        "recipes": [], "made": [], "types": ["Q4_K_M", "Q5_K_M", "Q8_0"], "lessonSkills": [ { "id": "tools", "label": "Tools" }, { "id": "coding", "label": "Coding" } ],
+        "lessonSets": [], "packs": [ { "id": "quiz", "label": "General knowledge" }, { "id": "code", "label": "Coding" } ], "myPacks": [],
+        "pro": { "gen": { "temperature": 0.6 } }, "scores": {}, "classes": [], "ladders": [], "ladderSteps": [], "queue": { "paused": false, "items": [] },
+        "recheck": { "on": false, "last": null }, "scans": [], "engine": { "found": true }, "hardware": "16 GB card"
+    })
+}
+
+pub struct Harness {
+    pub ctx: egui::Context,
+    pub cx: Ctx,
+    pub rx: Receiver<Reply>,
+    pub page: LabPage,
+    pub brain: FakeBrain,
+}
+
+impl Harness {
+    /// A Lab page wired to a fake brain that already answers `/api/lab` with [`lab_view`].
+    pub fn new() -> Self {
+        let brain = FakeBrain::start();
+        brain.on("GET", "/api/lab", lab_view());
+        let ctx = egui::Context::default();
+        lightsmith_ui::install(&ctx, lightsmith_ui::tokens::Theme::dark());
+        let (mut cx, rx) = Ctx::new(Brain::new(brain.port), || {});
+        let mut page = LabPage::new();
+        page.start(&mut cx);
+        let mut h = Harness { ctx, cx, rx, page, brain };
+        h.settle();
+        h
+    }
+
+    /// Draws one frame of the page.
+    pub fn frame(&mut self) {
+        let (page, cx) = (&mut self.page, &mut self.cx);
+        let _ = self.ctx.run_ui(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1180.0, 780.0))), ..Default::default() }, |ui| {
+            egui::CentralPanel::default().show_inside(ui, |ui| page.show(ui, cx));
+        });
+    }
+
+    /// Delivers replies until no call is in flight (or 5 s pass), drawing a frame after each.
+    pub fn settle(&mut self) {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop {
+            while let Ok(r) = self.rx.try_recv() { self.page.on_reply(r, &mut self.cx); }
+            if self.page.in_flight() == 0 {
+                std::thread::sleep(Duration::from_millis(20));
+                while let Ok(r) = self.rx.try_recv() { self.page.on_reply(r, &mut self.cx); }
+                if self.page.in_flight() == 0 { break; }
+            }
+            if Instant::now() > end { panic!("calls still in flight after 5 s"); }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.frame();
+    }
+
+    /// Opens a tool, draws it, waits for its first calls, and draws again.
+    pub fn open(&mut self, id: &str) {
+        self.page.open(id, &mut self.cx);
+        self.frame(); self.settle(); self.frame();
+        assert_eq!(self.page.front(), id);
+    }
+
+    /// Sends a brain event to the page.
+    pub fn event(&mut self, ev: Value) { self.page.on_event(&ev, &mut self.cx); self.settle(); }
+}
