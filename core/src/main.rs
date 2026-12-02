@@ -198,6 +198,15 @@ mod tests {
     }
 
     #[test]
+    fn rust_groups_are_off_unless_named_and_unknown_ones_are_refused() {
+        assert!(parse(&[], &env(&[])).unwrap().rust.is_empty());
+        assert!(parse(&args("--rust no-such-group"), &env(&[])).is_err());
+        assert!(parse(&[], &env(&[("BOB_CORE_RUST", "no-such-group")])).is_err());
+        let all = parse(&args("--rust all"), &env(&[])).unwrap().rust;
+        assert_eq!(all, lightsmith_brain::groups().iter().map(|g| g.to_string()).collect::<Vec<_>>());
+    }
+
+    #[test]
     fn bad_options_are_refused() {
         for a in ["--listen", "--listen x", "--listen 70000", "--brain 0", "--listen 7000 --brain 7000", "--what"] {
             assert!(parse(&args(a), &env(&[])).is_err(), "{a}");
