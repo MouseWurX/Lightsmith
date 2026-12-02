@@ -1,0 +1,531 @@
+[
+  {
+    "at": "2026-11-01T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.1,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-02T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.199999999999999,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-03T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.3,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-04T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.3999999999999995,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-05T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.5,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-06T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.6,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-07T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.699999999999999,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-08T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.8,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-09T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 6.8999999999999995,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-10T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.0,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-11T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.1,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-12T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.199999999999999,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-13T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.3,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-14T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.3999999999999995,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-15T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.5,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-16T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.6,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-17T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.699999999999999,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-18T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.8,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-19T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 7.8999999999999995,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-20T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 8.0,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-21T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 8.1,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-22T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 8.2,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  },
+  {
+    "at": "2026-11-23T10:00:00.000Z",
+    "version": "1.5.212",
+    "model": "qwen3.6-35b-a3b",
+    "where": "graphics card",
+    "session": "Normal",
+    "engine": "llamacpp",
+    "switches": {
+      "pictureFit": true
+    },
+    "wake": 8.3,
+    "typingS": 5,
+    "first": {
+      "firstWord": 0.9,
+      "full": 4.2,
+      "perSecond": 45.5
+    },
+    "next": {
+      "firstWord": 0.3,
+      "full": 3.1,
+      "perSecond": 46.0
+    }
+  }
+]

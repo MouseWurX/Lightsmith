@@ -9,6 +9,23 @@
     },
     "/api/idle": {
       "/quietForSeconds": "seconds since the last chat in Node, since the first ask in Rust: a clock, not a setting"
+    },
+    "/api/hardware": {
+      "/freeGB": "the disk's free space when the answer was recorded: it changes with every build on the computer that runs the test"
+    },
+    "/api/brain-ctx": {
+      "/brains/0/room/524288/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/0/room/524288/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/0/room/1048576/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/0/room/1048576/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/1/room/524288/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/1/room/524288/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/1/room/1048576/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/1/room/1048576/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/2/room/65536/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/2/room/65536/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/2/room/131072/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
+      "/brains/2/room/131072/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared"
     }
   },
   "homes": {
@@ -193,6 +210,54 @@
       "GET /api/models",
       "GET /api/roles",
       "GET /api/status"
+    ],
+    "place": [
+      "GET /api/brain-place",
+      "GET /api/brain-ctx",
+      "GET /api/guppi-cal",
+      "GET /api/speed-log",
+      "GET /api/speed-test",
+      "GET /api/pc-check",
+      "GET /api/engines/latest?id=nope",
+      "GET /api/engines/latest",
+      "GET /api/engines/latest?id=ffmpeg",
+      "GET /api/engines/latest?id=libreoffice",
+      "GET /api/engines/latest?id=openscad",
+      "GET /api/settings",
+      "GET /api/brain-place",
+      "GET /api/brain-ctx"
+    ],
+    "place-turbo": [
+      "GET /api/brain-place",
+      "GET /api/brain-ctx",
+      "GET /api/guppi-cal",
+      "GET /api/speed-log",
+      "GET /api/speed-test",
+      "GET /api/pc-check",
+      "GET /api/engines/latest?id=nope",
+      "GET /api/engines/latest",
+      "GET /api/engines/latest?id=ffmpeg",
+      "GET /api/engines/latest?id=libreoffice",
+      "GET /api/engines/latest?id=openscad",
+      "GET /api/settings",
+      "GET /api/brain-place",
+      "GET /api/brain-ctx"
+    ],
+    "place-ollama": [
+      "GET /api/brain-place",
+      "GET /api/brain-ctx",
+      "GET /api/guppi-cal",
+      "GET /api/speed-log",
+      "GET /api/speed-test",
+      "GET /api/pc-check",
+      "GET /api/engines/latest?id=nope",
+      "GET /api/engines/latest",
+      "GET /api/engines/latest?id=ffmpeg",
+      "GET /api/engines/latest?id=libreoffice",
+      "GET /api/engines/latest?id=openscad",
+      "GET /api/settings",
+      "GET /api/brain-place",
+      "GET /api/brain-ctx"
     ]
   }
 }

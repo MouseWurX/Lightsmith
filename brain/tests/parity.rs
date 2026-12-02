@@ -316,7 +316,17 @@ fn rust_answers_as_node_does() {
                 m
             }
             None => match std::fs::read_to_string(&golden_file) {
-                Ok(t) => serde_json::from_str(&t).unwrap(),
+                // The pointers in "ignore" are left out of recorded answers too, so one added later needs no new recording.
+                Ok(t) => {
+                    let mut m: BTreeMap<String, Value> = serde_json::from_str(&t).unwrap();
+                    for (c, v) in m.iter_mut() {
+                        let path_only = parse_call(c).1.split('?').next().unwrap().to_string();
+                        if let (Some(list), Some(body)) = (ignore.get(&path_only).and_then(Value::as_object), v.get_mut("body")) {
+                            list.keys().for_each(|ptr| drop_pointer(body, ptr));
+                        }
+                    }
+                    m
+                }
                 Err(_) => {
                     eprintln!("parity: {name}: nothing recorded yet");
                     continue;

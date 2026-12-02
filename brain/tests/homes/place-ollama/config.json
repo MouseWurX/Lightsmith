@@ -1,0 +1,29 @@
+{
+  "host": "127.0.0.1",
+  "port": 7777,
+  "engine": "ollama",
+  "useOllama": true,
+  "llamacpp": {
+    "port": 8091,
+    "ctx": 32768,
+    "args": ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"],
+    "modelArgs": {},
+    "models": { "qwen3-8b-q8": "<ROOT>/home/hand/Qwen3-8B-Q8_0.gguf" }
+  },
+  "models": {
+    "bob": "qwen3:8b",
+    "tinker": "qwen3-8b-q8",
+    "ledger": "",
+    "scout": "",
+    "painter": "",
+    "reviewer": "qwen3.6-35b-a3b"
+  },
+  "readRoots": [],
+  "readOnlyRoots": [],
+  "projects": {},
+  "painter": { "engine": "comfy" },
+  "comfy": { "url": "http://127.0.0.1:8188", "workflowFile": "", "promptNodeId": "", "timeoutSeconds": 300 },
+  "stt": { "provider": "whispercpp" },
+  "remote": { "enabled": false, "passcode": "", "hosts": [], "bindAddress": "0.0.0.0" },
+  "cloud": []
+}

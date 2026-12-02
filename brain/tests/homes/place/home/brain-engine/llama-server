@@ -1,0 +1,24 @@
+#!/bin/sh
+# A stand-in for Lamplight's llama-server: only --help, shaped like the real one (the chat memory types wrapped over
+# two lines, Progressive Memory's key named). Nothing else runs.
+cat <<'HELP'
+----- common params -----
+
+-h,    --help, --usage                  print usage and exit
+-c,    --ctx-size N                     size of the prompt context (default: 4096, 0 = loaded from model)
+-ctk,  --cache-type-k TYPE              KV cache data type for K
+                                        allowed values: f32, f16, bf16, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1,
+                                        q3_0
+                                        (default: f16)
+                                        (env: LLAMA_ARG_CACHE_TYPE_K)
+-ctv,  --cache-type-v TYPE              KV cache data type for V
+                                        allowed values: f32, f16, bf16, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1,
+                                        q3_0
+                                        (default: f16)
+                                        (env: LLAMA_ARG_CACHE_TYPE_V)
+-dt,   --defrag-thold N                 KV cache defragmentation threshold (DEPRECATED)
+       --n-cpu-moe N                    keep the Mixture of Experts weights of the first N layers in the CPU
+       --fit [on|off]                   fit the model to the device memory (default: on)
+
+Lamplight: LLAMA_KV_TIERS="q8_0:8192,q4_0:65536" keeps sharper copies of the newest tokens (Progressive Memory)
+HELP

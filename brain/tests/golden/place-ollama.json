@@ -1,0 +1,1809 @@
+{
+  "GET /api/brain-ctx": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "stretch": true,
+      "canStretch": false,
+      "brains": [
+        {
+          "model": "qwen3:8b",
+          "name": "qwen3:8b",
+          "jobs": [
+            "Brain",
+            "Office"
+          ],
+          "max": null,
+          "choices": [
+            8192,
+            16384,
+            32768
+          ],
+          "room": {},
+          "bobPick": 32768,
+          "picked": 65536,
+          "guide": "Bob couldn't read how much this brain was made for, so the menu only goes up to 32K, which every brain handles."
+        },
+        {
+          "model": "qwen3-8b-q8",
+          "name": "qwen3-8b-q8",
+          "jobs": [
+            "Coding",
+            "Coding session"
+          ],
+          "max": null,
+          "choices": [
+            8192,
+            16384,
+            32768
+          ],
+          "room": {},
+          "bobPick": 32768,
+          "picked": null,
+          "guide": "Bob couldn't read how much this brain was made for, so the menu only goes up to 32K, which every brain handles."
+        },
+        {
+          "model": "qwen3.6-35b-a3b",
+          "name": "Qwen3.6 35B-A3B",
+          "jobs": [
+            "Review",
+            "Deep thinking"
+          ],
+          "max": null,
+          "choices": [
+            8192,
+            16384,
+            32768
+          ],
+          "room": {},
+          "bobPick": 32768,
+          "picked": null,
+          "guide": "Bob couldn't read how much this brain was made for, so the menu only goes up to 32K, which every brain handles."
+        }
+      ]
+    }
+  },
+  "GET /api/brain-place": {
+    "status": 200,
+    "body": {
+      "engine": "ollama",
+      "brains": {
+        "qwen3:8b": {
+          "layers": null,
+          "set": {
+            "mode": "auto"
+          },
+          "memType": "smallest",
+          "memQ3": false,
+          "memTiers": false,
+          "turboMem": "small",
+          "kv32": null,
+          "memEngine": false,
+          "pinned": false,
+          "cal": null
+        },
+        "qwen3-8b-q8": {
+          "layers": null,
+          "set": {
+            "mode": "auto"
+          },
+          "memType": "standard",
+          "memQ3": false,
+          "memTiers": false,
+          "turboMem": "small",
+          "kv32": null,
+          "memEngine": false,
+          "pinned": false,
+          "cal": null
+        },
+        "qwen3.6-35b-a3b": {
+          "layers": null,
+          "set": {
+            "mode": "hand",
+            "cpuMoe": 16
+          },
+          "memType": "standard",
+          "memQ3": false,
+          "memTiers": false,
+          "turboMem": "small",
+          "kv32": null,
+          "memEngine": false,
+          "pinned": false,
+          "cal": {
+            "when": "2026-11-30",
+            "best": {
+              "mode": "hand",
+              "cpuMoe": 16,
+              "tps": 46.3,
+              "autoTps": 41.2,
+              "why": "By hand with 16 was fastest: about 46.3 words a second against 41.2 on Auto."
+            },
+            "rows": [
+              {
+                "id": "auto",
+                "cpuMoe": null,
+                "tps": 41.2,
+                "firstWordS": 0.4
+              },
+              {
+                "id": "m0",
+                "cpuMoe": 0,
+                "failed": "Didn't start: too much for the card this way."
+              },
+              {
+                "id": "m8",
+                "cpuMoe": 8,
+                "tps": 44.9,
+                "firstWordS": 0.5
+              },
+              {
+                "id": "m16",
+                "cpuMoe": 16,
+                "tps": 46.3,
+                "firstWordS": 0.5
+              },
+              {
+                "id": "m24",
+                "cpuMoe": 24,
+                "tps": 43,
+                "firstWordS": 0.5
+              },
+              {
+                "id": "m32",
+                "cpuMoe": 32,
+                "tps": 38.1,
+                "firstWordS": 0.5
+              },
+              {
+                "id": "m40",
+                "cpuMoe": 40,
+                "tps": 30,
+                "firstWordS": 0.5
+              }
+            ],
+            "speed": {
+              "reading": "normal",
+              "cache": true,
+              "turbo": true,
+              "why": "Reading speed Normal with hot experts: wrote 50.3 words a second against 46 on Normal. MTP on: 58.8 words a second against 46, 71% of its guesses kept."
+            },
+            "speedRows": [
+              {
+                "id": "read-normal",
+                "reading": "normal",
+                "turbo": false,
+                "readN": 8123,
+                "readTps": 1450.5,
+                "firstWordS": 5.6,
+                "tps": 46
+              },
+              {
+                "id": "read-faster",
+                "reading": "faster",
+                "turbo": false,
+                "readN": 8123,
+                "readTps": 2210,
+                "firstWordS": 3.7,
+                "tps": 45.1
+              },
+              {
+                "id": "read-fastest",
+                "reading": "fastest",
+                "turbo": false,
+                "readN": 8123,
+                "readTps": 2302.4,
+                "firstWordS": 3.5,
+                "tps": 40.2
+              },
+              {
+                "id": "read-normal-hot",
+                "reading": "normal",
+                "turbo": false,
+                "cache": true,
+                "readN": 8123,
+                "readTps": 1601,
+                "firstWordS": 5.1,
+                "tps": 50.3
+              },
+              {
+                "id": "read-faster-hot",
+                "reading": "faster",
+                "turbo": false,
+                "cache": true,
+                "failed": "Didn't start: too much for the card this way."
+              },
+              {
+                "id": "turbo",
+                "reading": null,
+                "turbo": true,
+                "readN": 8123,
+                "readTps": 1440,
+                "firstWordS": 5.6,
+                "tps": 58.8,
+                "accepted": 71
+              }
+            ]
+          }
+        }
+      },
+      "job": null,
+      "busy": false,
+      "engineHere": false
+    }
+  },
+  "GET /api/engines/latest": {
+    "status": 502,
+    "body": {
+      "error": "No such engine."
+    }
+  },
+  "GET /api/engines/latest?id=ffmpeg": {
+    "status": 502,
+    "body": {
+      "error": "On Linux, install FFmpeg from your software centre (or: sudo apt install ffmpeg), and Bob finds it by himself."
+    }
+  },
+  "GET /api/engines/latest?id=libreoffice": {
+    "status": 502,
+    "body": {
+      "error": "On Linux, install LibreOffice from your software centre (most distros already have it), and Bob finds it by himself."
+    }
+  },
+  "GET /api/engines/latest?id=nope": {
+    "status": 502,
+    "body": {
+      "error": "No such engine."
+    }
+  },
+  "GET /api/engines/latest?id=openscad": {
+    "status": 502,
+    "body": {
+      "error": "OpenSCAD isn't pinned to a checked download for this replicant matrix in this build of Bob yet. Install it from openscad.org yourself and Bob finds it by himself."
+    }
+  },
+  "GET /api/guppi-cal": {
+    "status": 200,
+    "body": {
+      "brains": [],
+      "stale": "",
+      "gpu": "",
+      "run": null
+    }
+  },
+  "GET /api/pc-check": {
+    "status": 200,
+    "body": {
+      "tips": [],
+      "fine": []
+    }
+  },
+  "GET /api/settings": {
+    "status": 200,
+    "body": {
+      "useOllama": true,
+      "timeZone": "UTC",
+      "timeZoneSet": false,
+      "jobHelps": {
+        "steer": false,
+        "softStop": false,
+        "timeLimit": false,
+        "receipt": false,
+        "runTests": false,
+        "askFirst": false,
+        "rememberNo": false,
+        "lookupCache": false,
+        "sources": false,
+        "howSure": false,
+        "fileLinks": false,
+        "minutes": 10,
+        "editor": "vscode"
+      },
+      "apuHoldbackGB": 0.5,
+      "lockSecrets": true,
+      "autostart": false,
+      "tray": true,
+      "lookIcon": false,
+      "ownBar": true,
+      "ownBarNow": false,
+      "chatHeads": {},
+      "netFiles": false,
+      "catalogUpdates": true,
+      "hfGated": false,
+      "hfKeySaved": false,
+      "computerLab": true,
+      "labSaveQuestions": false,
+      "computerLabRoom": {
+        "ok": true,
+        "why": ""
+      },
+      "qwenPresets": {
+        "on": false
+      },
+      "qwenDefaults": {
+        "thinking": {
+          "label": "Thinking it through",
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0,
+          "presence_penalty": 0,
+          "repeat_penalty": 1
+        },
+        "coding": {
+          "label": "Thinking through code",
+          "temperature": 0.6,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0,
+          "presence_penalty": 0,
+          "repeat_penalty": 1
+        },
+        "quick": {
+          "label": "Quick replies (no thinking)",
+          "temperature": 0.7,
+          "top_p": 0.8,
+          "top_k": 20,
+          "min_p": 0,
+          "presence_penalty": 1.5,
+          "repeat_penalty": 1
+        }
+      },
+      "trayHere": false,
+      "setupDone": true,
+      "wantsAsked": false,
+      "look": null,
+      "lookText": "\"Sysop\": Hoodie, headset and glowing glasses. Runs the servers in the back room",
+      "personality": {
+        "wit": 2,
+        "puns": 2,
+        "tangents": 2,
+        "mood": 2,
+        "nerd": 2,
+        "length": 2,
+        "formality": 2,
+        "musing": 2,
+        "tinker": 2,
+        "curiosity": 2,
+        "drive": 2
+      },
+      "lookComments": false,
+      "userName": "Root",
+      "callMe": "",
+      "windowsName": "Root",
+      "engine": "ollama",
+      "workshop": {
+        "enabled": false,
+        "port": 8188,
+        "folder": "<HOME>/home/inn/workshop",
+        "count": 0
+      },
+      "catName": "Patches",
+      "language": "en",
+      "version": {
+        "release": "1.5",
+        "branch": "",
+        "build": 308,
+        "patch": 256,
+        "label": "1.5.256"
+      },
+      "oneBrain": false,
+      "allTools": false,
+      "memoryRecall": false,
+      "memoryBanks": {
+        "banks": [
+          {
+            "name": "",
+            "lines": 0
+          }
+        ],
+        "last": null,
+        "file": "<HOME>/home/inn/bob-memory.md"
+      },
+      "resumeJobs": false,
+      "planFirst": false,
+      "autoSession": true,
+      "gamingLock": false,
+      "sessionBy": "you",
+      "quickOnCpu": false,
+      "chatWhileBusy": true,
+      "mootBeside": false,
+      "netReview": false,
+      "webSearch": false,
+      "naughtyList": false,
+      "quantPicker": false,
+      "howtos": false,
+      "editOwn": false,
+      "quickNotes": false,
+      "quickSeesJob": false,
+      "copyGuess": false,
+      "preloadNext": false,
+      "speedLog": false,
+      "newCardTest": false,
+      "laptopMode": false,
+      "engineNotes": false,
+      "turboEveryday": false,
+      "lockBrainMemory": false,
+      "hotExperts": false,
+      "turbo": true,
+      "smallStepFit": false,
+      "readingSpeed": "normal",
+      "readingSteps": 0,
+      "readingWhy": "",
+      "hotExpertsGB": null,
+      "turboMem": "small",
+      "turboExperts": true,
+      "turboStandins": false,
+      "turboDriveStandins": false,
+      "turboKeepGuesses": false,
+      "turboSink": false,
+      "brainMemType": {
+        "qwen3:8b": "smallest"
+      },
+      "engineTuning": {
+        "mode": "conductor",
+        "brains": {}
+      },
+      "tuningFields": [
+        {
+          "k": "step",
+          "label": "Reading step",
+          "flags": [
+            "-b",
+            "-ub"
+          ],
+          "min": 64,
+          "max": 16384,
+          "int": true,
+          "hint": "words read at once (2048 chat, 4096 long files)"
+        },
+        {
+          "k": "cacheMB",
+          "label": "Copy cache (MB)",
+          "flags": [
+            "--moe-cache-mib"
+          ],
+          "min": 256,
+          "max": 65536,
+          "int": true,
+          "hint": "card memory kept for busy experts"
+        },
+        {
+          "k": "cpuShare",
+          "label": "Processor share",
+          "flags": [
+            "--moe-cache-cpu-share"
+          ],
+          "min": 0,
+          "max": 1,
+          "hint": "0 copies missed experts to the card, 1 works them out on the processor"
+        },
+        {
+          "k": "learn",
+          "label": "Learning cache (every N words)",
+          "env": "LLAMA_MOE_CACHE_LEARN",
+          "min": 1,
+          "max": 4096,
+          "int": true,
+          "hint": "with a processor share above 0"
+        },
+        {
+          "k": "learnMargin",
+          "label": "Learning margin",
+          "env": "LLAMA_MOE_CACHE_LEARN_MARGIN",
+          "min": 1,
+          "max": 16,
+          "hint": "how much busier an expert must be to come in"
+        },
+        {
+          "k": "lookahead",
+          "label": "Look ahead (experts a layer)",
+          "env": "LLAMA_MOE_LOOKAHEAD",
+          "min": 1,
+          "max": 64,
+          "int": true,
+          "hint": "with a processor share of 0"
+        },
+        {
+          "k": "doorbell",
+          "label": "Card and processor at once (1 = on)",
+          "env": "LLAMA_MOE_DOORBELL",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with a processor share above 0; Brain Engine 0042, CUDA cards only"
+        },
+        {
+          "k": "cpuRead",
+          "label": "Processor reads short prompts (up to N words)",
+          "env": "LLAMA_MOE_CACHE_CPU_READ",
+          "min": 33,
+          "max": 16384,
+          "int": true,
+          "hint": "changes answers slightly"
+        },
+        {
+          "k": "lend",
+          "label": "Lend the cache to long reads (over N words)",
+          "env": "LLAMA_MOE_CACHE_LEND",
+          "min": 33,
+          "max": 16384,
+          "int": true,
+          "hint": "below the reading step"
+        },
+        {
+          "k": "draftGate",
+          "label": "Pause guessing below (share kept)",
+          "env": "LLAMA_SPEC_GATE",
+          "min": 0.01,
+          "max": 1,
+          "hint": "for drafting, 0.3 pauses when under 30% of guesses are kept"
+        },
+        {
+          "k": "draftTimeGate",
+          "label": "Guess only while it writes faster (1 = on)",
+          "env": "LLAMA_SPEC_GATE_TIME",
+          "cpuToo": true,
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "times writing with and without guesses; same words; speed gain not yet measured; Brain Engine 0142"
+        },
+        {
+          "k": "pageWarm",
+          "label": "Warm up the brain file after loading (1 = on)",
+          "env": "LLAMA_PAGE_WARM",
+          "cpuToo": true,
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "skipped when RAM is short or experts stay on the drive; speed gain not yet measured; Brain Engine 0141"
+        },
+        {
+          "k": "powerThrottle",
+          "label": "Stop Windows slowing the engine (1 = on)",
+          "env": "LLAMA_POWER_THROTTLING_OFF",
+          "cpuToo": true,
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "Windows only; turns power throttling off for the engine; speed gain not yet measured; Brain Engine 0140"
+        },
+        {
+          "k": "borrow",
+          "label": "Long reads borrow the cache (1 = on)",
+          "env": "LLAMA_MOE_CACHE_BORROW",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with a copy cache; Brain Engine 30 or newer"
+        },
+        {
+          "k": "shelf",
+          "label": "Empty chat memory holds experts (1 = on)",
+          "env": "LLAMA_MOE_CACHE_TAIL",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with a copy cache; Brain Engine 30 or newer"
+        },
+        {
+          "k": "drive",
+          "label": "Read missed experts straight from the drive (1 = on)",
+          "env": "LLAMA_MOE_DRIVE",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with a copy cache, for a brain bigger than RAM; Brain Engine 30 or newer"
+        },
+        {
+          "k": "ramCache",
+          "label": "Keep missed experts in my own RAM (MB)",
+          "env": "LLAMA_MOE_RAM_CACHE_MIB",
+          "min": 0,
+          "max": 262144,
+          "int": true,
+          "hint": "with drive reading on, for a brain bigger than RAM; leave room for the RAM floor; Brain Engine 36 or newer"
+        },
+        {
+          "k": "cacheFill",
+          "label": "Copy cache fills the free card memory (1 = on)",
+          "env": "LLAMA_MOE_CACHE_FILL",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with a copy cache; keeps 512 MB of the card free; Brain Engine 36 or newer"
+        },
+        {
+          "k": "readInPlace",
+          "label": "Long reads use the cached experts in place (0 = off)",
+          "env": "LLAMA_MOE_CACHE_READ_IN_PLACE",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "on unless 0; with a copy cache; frees card working memory and skips copies; Brain Engine 38 or newer"
+        },
+        {
+          "k": "readAhead",
+          "label": "Long reads send the next layer ahead (0 = off)",
+          "env": "LLAMA_MOE_CACHE_READ_AHEAD",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "on unless 0 from Brain Engine 40; with in-place long reads; the next layer's missing experts go up while this one works; not with drive reading; Brain Engine 38 or newer"
+        },
+        {
+          "k": "borrowAllGroups",
+          "label": "Long reads borrow from every part of the cache (1 = on)",
+          "env": "LLAMA_MOE_CACHE_BORROW_ALL_GROUPS",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with Long reads borrow the cache; for brains with mixed expert layouts (Flash-Next); Brain Engine 40 or newer"
+        },
+        {
+          "k": "registerRam",
+          "label": "Lock the brain's experts in RAM for the card (1 = on)",
+          "env": "LLAMA_MOE_REGISTER_RAM",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "on by default on Linux (0 turns it off), off elsewhere; NVIDIA cards; the card copies missed experts from RAM at full speed; keeps 4 GB of RAM free; not with drive reading; Windows usually refuses it; Brain Engine 44 or newer"
+        },
+        {
+          "k": "wddmBudget",
+          "label": "Plan card memory by Windows' budget (1 = on)",
+          "env": "GGML_CUDA_WDDM_BUDGET",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "Windows with an NVIDIA card; counts what Windows has promised other programs, like a game; Brain Engine 38 or newer"
+        },
+        {
+          "k": "driveStandin",
+          "label": "Experts on the drive: use the next best (1 = on)",
+          "env": "LLAMA_MOE_STANDIN",
+          "value": "drive",
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with a copy cache; changes the words; Brain Engine 32 or newer"
+        },
+        {
+          "k": "ramFloor",
+          "label": "Keep RAM free for the computer (MB)",
+          "env": "LLAMA_MOE_RAM_FLOOR_MIB",
+          "min": 0,
+          "max": 65536,
+          "int": true,
+          "hint": "with the drive switches (or on its own from Brain Engine 36); empty is 512, 0 turns the guard off; Brain Engine 32 or newer"
+        },
+        {
+          "k": "hotSave",
+          "label": "Remember the busy experts for next time (1 = on)",
+          "env": "LLAMA_MOE_CACHE_SAVE",
+          "path": true,
+          "min": 0,
+          "max": 1,
+          "int": true,
+          "hint": "with a copy cache; Brain Engine 30 or newer"
+        }
+      ],
+      "onBattery": null,
+      "engineNote": "",
+      "docMeaning": false,
+      "docIndex": null,
+      "chatPresets": false,
+      "chatRedo": true,
+      "docView": false,
+      "parts3d": false,
+      "openscadHere": false,
+      "model3d": false,
+      "model3dHere": false,
+      "promptMenu": false,
+      "mathView": false,
+      "talkOver": false,
+      "talkWithBob": false,
+      "talkCloud": "off",
+      "talkCloudVoice": "eve",
+      "talkKeyFound": false,
+      "talkWay": "own",
+      "xaiVoices": [
+        [
+          "eve",
+          "Eve"
+        ],
+        [
+          "ara",
+          "Ara"
+        ],
+        [
+          "rex",
+          "Rex"
+        ]
+      ],
+      "readDocs": false,
+      "netVoices": false,
+      "netVoiceMap": {},
+      "netBobs": [],
+      "carryIn": false,
+      "phoneGlance": false,
+      "netOverlay": false,
+      "shortcuts": false,
+      "chatFiles": false,
+      "smartNotes": false,
+      "quickNotesFile": "<HOME>/home/inn/quick-notes.md",
+      "docTools": false,
+      "sandboxCode": false,
+      "toolLearning": false,
+      "toolScores": [],
+      "howtoCount": 0,
+      "ownKit": {
+        "tools": 0,
+        "howtos": 0,
+        "deleted": 0
+      },
+      "gamingCard": "auto",
+      "gamingCardNow": null,
+      "pictureNoWait": true,
+      "readyWhileTyping": false,
+      "gamesFirst": false,
+      "pictureFit": false,
+      "downloads": {
+        "concurrent": 1,
+        "resumeOnStart": false,
+        "pieces": 4
+      },
+      "updates": {
+        "autoCheck": false
+      },
+      "engineUpdates": {
+        "auto": true,
+        "lastCheck": "",
+        "lastError": "",
+        "waiting": []
+      },
+      "ollamaKeepAlive": "5m",
+      "brainMode": "wake",
+      "tts": {
+        "provider": "",
+        "voice": "am_onyx",
+        "speed": 1,
+        "windowsVoice": "",
+        "voicesFolder": "<HOME>/home/inn/voices"
+      },
+      "kokoroVoices": [
+        [
+          "am_onyx",
+          "Onyx (US man, deep)"
+        ],
+        [
+          "am_michael",
+          "Michael (US man)"
+        ],
+        [
+          "am_adam",
+          "Adam (US man)"
+        ],
+        [
+          "am_eric",
+          "Eric (US man)"
+        ],
+        [
+          "am_liam",
+          "Liam (US man)"
+        ],
+        [
+          "am_puck",
+          "Puck (US man, lively)"
+        ],
+        [
+          "am_fenrir",
+          "Fenrir (US man)"
+        ],
+        [
+          "am_echo",
+          "Echo (US man)"
+        ],
+        [
+          "bm_george",
+          "George (British man)"
+        ],
+        [
+          "bm_lewis",
+          "Lewis (British man)"
+        ],
+        [
+          "bm_daniel",
+          "Daniel (British man)"
+        ],
+        [
+          "bm_fable",
+          "Fable (British man)"
+        ],
+        [
+          "af_heart",
+          "Heart (US woman)"
+        ],
+        [
+          "af_bella",
+          "Bella (US woman)"
+        ],
+        [
+          "af_nicole",
+          "Nicole (US woman, soft)"
+        ],
+        [
+          "af_sarah",
+          "Sarah (US woman)"
+        ],
+        [
+          "af_sky",
+          "Sky (US woman)"
+        ],
+        [
+          "af_nova",
+          "Nova (US woman)"
+        ],
+        [
+          "bf_emma",
+          "Emma (British woman)"
+        ],
+        [
+          "bf_isabella",
+          "Isabella (British woman)"
+        ],
+        [
+          "bf_alice",
+          "Alice (British woman)"
+        ],
+        [
+          "bf_lily",
+          "Lily (British woman)"
+        ]
+      ],
+      "kokoroDefault": "am_onyx",
+      "session": {
+        "id": "normal",
+        "label": "Normal",
+        "icon": "☕",
+        "what": "Each job uses the brain picked for it in Settings, Brains. Bob swaps brains when a job needs another one."
+      },
+      "sessions": [
+        {
+          "id": "normal",
+          "label": "Normal",
+          "icon": "☕",
+          "what": "Each job uses the brain picked for it in Settings, Brains. Bob swaps brains when a job needs another one."
+        },
+        {
+          "id": "art",
+          "label": "Art",
+          "icon": "🎨",
+          "what": "The graphics card is kept for pictures, video and sound. Bob chats on his small brain on the processor, so he keeps talking while a picture paints.",
+          "brain": "small",
+          "cpu": true,
+          "parallel": true
+        },
+        {
+          "id": "coding",
+          "label": "Coding",
+          "icon": "🛠",
+          "what": "The coding brain does everything, with its full memory for long files. Small side jobs run on the processor.",
+          "brain": "coding"
+        },
+        {
+          "id": "office",
+          "label": "Office",
+          "icon": "📊",
+          "what": "One all-rounder brain for writing, spreadsheets, research and planning. No swaps.",
+          "brain": "office"
+        },
+        {
+          "id": "light",
+          "label": "Gaming",
+          "icon": "🎮",
+          "what": "Keeps the graphics card for your games. Bob chats and listens on the processor with a small brain, which usually starts answering within a few seconds. Pictures and big jobs wait until you switch back. How much of the card he may borrow is set in Settings, Speed & memory (Automatic to start with).",
+          "whatMac": "Keeps memory free for your games. Bob chats and listens on the processor with a small brain, which usually starts answering within a few seconds. Pictures and big jobs wait until you switch back.",
+          "brain": "gaming",
+          "cpu": true,
+          "effortLow": true
+        }
+      ],
+      "sessionBrains": {
+        "small": "",
+        "gaming": "",
+        "coding": "",
+        "office": "",
+        "deep": ""
+      },
+      "activeModels": {},
+      "sessionCtx": {},
+      "brainCtxOn": true,
+      "brainCtxStretch": true,
+      "brainCtx": {
+        "qwen3:8b": 65536,
+        "qwen3.6-35b-a3b": 524288
+      },
+      "speed": {
+        "fit": null,
+        "threads": null,
+        "batch": null,
+        "ubatch": null,
+        "ctx": 32768,
+        "draft": {
+          "enabled": false,
+          "model": "",
+          "max": 16,
+          "min": 1,
+          "ngld": 99
+        },
+        "modelArgs": {},
+        "args": [
+          "-fa",
+          "on",
+          "-ctk",
+          "q8_0",
+          "-ctv",
+          "q8_0"
+        ],
+        "turbo": {},
+        "expertsPerWord": {},
+        "trainer": false,
+        "brainEngine": true,
+        "onBrainEngine": false
+      },
+      "style": {
+        "theme": "mercury",
+        "lamp": "mercury",
+        "lampMoved": true
+      },
+      "painter": "comfy",
+      "platform": "linux",
+      "os": "linux",
+      "features": {
+        "defender": false,
+        "appsHand": true,
+        "wakeTask": false,
+        "gamingCard": true,
+        "updateBob": true,
+        "uninstall": false,
+        "pcCheck": false,
+        "ownEngines": true
+      },
+      "home": "<HOME>/home",
+      "housekeeping": {
+        "enabled": true,
+        "wakeBrain": false,
+        "extraFolders": [],
+        "chats": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "pictures": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "sounds": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "tasks": {
+          "n": 3,
+          "unit": "days",
+          "mode": "ask"
+        },
+        "logs": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "folders": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        }
+      },
+      "hands": {
+        "enabled": false,
+        "held": false,
+        "free": false,
+        "today": false,
+        "files": {
+          "on": false
+        },
+        "sort": {
+          "on": false
+        },
+        "run": {
+          "on": false
+        },
+        "schedules": {
+          "on": false
+        },
+        "apps": {
+          "on": false
+        },
+        "office": {
+          "on": false
+        },
+        "security": {
+          "on": false
+        },
+        "maker": {
+          "on": false
+        },
+        "browser": {
+          "on": false
+        },
+        "mcp": {
+          "on": false
+        },
+        "routines": {
+          "on": false
+        },
+        "packs": {
+          "on": false
+        },
+        "folders": [],
+        "sortRules": [
+          {
+            "id": "music",
+            "label": "Music",
+            "on": true,
+            "exts": [
+              ".mp3",
+              ".flac",
+              ".m4a",
+              ".aac",
+              ".ogg",
+              ".opus",
+              ".wav",
+              ".wma",
+              ".aiff",
+              ".ape",
+              ".wv"
+            ],
+            "when": "",
+            "pattern": "{albumartist}/{album}/{track} {title}",
+            "dest": ""
+          },
+          {
+            "id": "tv",
+            "label": "TV episodes",
+            "on": true,
+            "exts": [
+              ".mp4",
+              ".mkv",
+              ".mov",
+              ".avi",
+              ".webm",
+              ".wmv",
+              ".m4v",
+              ".mpg",
+              ".mpeg",
+              ".ts"
+            ],
+            "when": "episode",
+            "pattern": "{show}/Season {season}/{show} - S{season}E{episode}",
+            "dest": ""
+          },
+          {
+            "id": "films",
+            "label": "Films and other videos",
+            "on": true,
+            "exts": [
+              ".mp4",
+              ".mkv",
+              ".mov",
+              ".avi",
+              ".webm",
+              ".wmv",
+              ".m4v",
+              ".mpg",
+              ".mpeg",
+              ".ts"
+            ],
+            "when": "notEpisode",
+            "pattern": "{title} ({year})/{title} ({year})",
+            "dest": ""
+          },
+          {
+            "id": "photos",
+            "label": "Photos",
+            "on": false,
+            "exts": [
+              ".jpg",
+              ".jpeg",
+              ".png",
+              ".heic",
+              ".heif",
+              ".webp",
+              ".gif",
+              ".tif",
+              ".tiff",
+              ".dng",
+              ".cr2",
+              ".nef",
+              ".arw"
+            ],
+            "when": "",
+            "pattern": "{year}/{year}-{month}/{date} {name}",
+            "dest": ""
+          }
+        ],
+        "readOnlyFolders": [],
+        "limits": {
+          "recycleOnly": true,
+          "secrets": true,
+          "readOnly": true,
+          "commands": true,
+          "sendOut": true,
+          "passwords": true
+        },
+        "timeoutMin": 15,
+        "strictOffline": false,
+        "eyesCheck": true
+      },
+      "houseStyle": {},
+      "projectList": [],
+      "selfWork": {
+        "enabled": false,
+        "helpers": false,
+        "ctx": 524288,
+        "ctxChoices": [
+          524288,
+          1048576
+        ],
+        "model": "qwen3-8b-q8",
+        "picked": "",
+        "missing": "",
+        "brains": [
+          {
+            "id": "qwen3-8b-q8",
+            "name": "qwen3-8b-q8",
+            "here": true,
+            "group": "jobs",
+            "jobs": [
+              "Coding"
+            ]
+          },
+          {
+            "id": "qwen3:8b",
+            "name": "qwen3:8b",
+            "here": true,
+            "group": "jobs",
+            "jobs": [
+              "Brain"
+            ]
+          },
+          {
+            "id": "glm-4.5-air-gguf",
+            "name": "GLM-4.5 Air",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "llama-4-scout-gguf",
+            "name": "Llama 4 Scout 109B-A17B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "gpt-oss-120b-mxfp4",
+            "name": "gpt-oss 120B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3-next-80b-a3b",
+            "name": "Qwen3-Next 80B-A3B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "deepseek-r1-distill-llama-70b",
+            "name": "DeepSeek R1 Distill Llama 70B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "nemotron-3.5-bolt-74b",
+            "name": "Nemotron 3.5 Bolt 74B-A9B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.6-35b-a3b-distill-3.8",
+            "name": "Qwen3.6 35B-A3B Distilled from Qwen 3.8 27B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.6-35b-a3b-turbo",
+            "name": "Qwen3.6 35B-A3B Turbo",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.6-35b-a3b",
+            "name": "Qwen3.6 35B-A3B",
+            "here": false,
+            "group": "get",
+            "jobs": [
+              "Review"
+            ]
+          },
+          {
+            "id": "qwen3.6-35b-a3b-opus-distilled",
+            "name": "Qwen3.6 35B-A3B Opus Reasoning Distilled",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "laguna-xs-2.1",
+            "name": "Laguna XS 2.1 33B-A3B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "deepseek-r1-distill-qwen-32b",
+            "name": "DeepSeek R1 Distill Qwen 32B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "raon-1-mini-preview",
+            "name": "Raon-1 mini preview",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3-coder-30b",
+            "name": "Qwen3 Coder 30B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "nemotron-3.5-lightning",
+            "name": "Nemotron 3.5 Lightning 30B-A3B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "gemma4-31b",
+            "name": "Gemma 4 31B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "glm-4.7-flash",
+            "name": "GLM-4.7 Flash 30B-A3B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "muse-glimmer-30b",
+            "name": "Muse Glimmer 30B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.6-27b-turbo",
+            "name": "Qwen3.6 27B Turbo",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "granite-4.2-30b",
+            "name": "Granite 4.2 30B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.6-27b",
+            "name": "Qwen3.6 27B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.6-35b-a3b-q3",
+            "name": "Qwen3.6 35B-A3B (8 GB card version)",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.8-27b",
+            "name": "Qwen 3.8 27B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "granite-4.1-30b",
+            "name": "Granite 4.1 30B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.8-27b-coding-distilled",
+            "name": "Qwen 3.8 27B Coding Distilled (khazarai)",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "inkling-2-mini",
+            "name": "Inkling 2 Mini",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "gemma4-26b",
+            "name": "Gemma 4 26B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "devstral-small-2",
+            "name": "Devstral Small 2 24B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "mistral-small-3.2-24b",
+            "name": "Mistral Small 3.2 24B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "lfm2.5-24b-a2b",
+            "name": "LFM2.5 24B-A2B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "glm-4.7-flash-reap-23b",
+            "name": "GLM-4.7 Flash REAP 23B-A3B (Cerebras)",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "gpt-oss-20b",
+            "name": "gpt-oss 20B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.6-35b-a3b-coding-reap50",
+            "name": "Qwen3.6 35B-A3B Coding REAP50",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "ministral-3-14b",
+            "name": "Ministral 3 14B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "deepseek-r1-distill-qwen-14b",
+            "name": "DeepSeek R1 Distill Qwen 14B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "hermes-4-14b",
+            "name": "Hermes 4 14B (Nous Research)",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "saluki-27b",
+            "name": "Underdog Saluki 27B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "gemma4-12b",
+            "name": "Gemma 4 12B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.5-9b-turbo",
+            "name": "Qwen3.5 9B Turbo",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.5-9b",
+            "name": "Qwen3.5 9B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "mimo-9b",
+            "name": "MiMo-V2.6 9B (Qwen3.5 9B distill)",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.5-9b-kimi-distilled",
+            "name": "Qwen3.5 9B Kimi K3 Distilled (khazarai)",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "ministral-3-8b",
+            "name": "Ministral 3 8B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "nemotron-3.5-bolt-e4b",
+            "name": "Nemotron 3.5 Bolt E4B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "granite-4.1-8b",
+            "name": "Granite 4.1 8B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "granite-4.2-8b",
+            "name": "Granite 4.2 8B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "gemma4-e4b",
+            "name": "Gemma 4 E4B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "deepseek-r1-0528-qwen3-8b",
+            "name": "DeepSeek R1 0528 Qwen3 8B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "deepseek-r1-distill-llama-8b",
+            "name": "DeepSeek R1 Distill Llama 8B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "deepseek-r1-distill-qwen-7b",
+            "name": "DeepSeek R1 Distill Qwen 7B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen2.5-coder-7b",
+            "name": "Qwen2.5 Coder 7B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.5-4b-turbo",
+            "name": "Qwen3.5 4B Turbo",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "gemma4-e2b",
+            "name": "Gemma 4 E2B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.5-4b",
+            "name": "Qwen3.5 4B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "ministral-3-3b",
+            "name": "Ministral 3 3B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "phi-4-mini",
+            "name": "Phi-4 mini 3.8B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3-4b",
+            "name": "Qwen3 4B Instruct 2507",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "granite-4.2-3b",
+            "name": "Granite 4.2 3B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "granite-4.1-3b",
+            "name": "Granite 4.1 3B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "raon-1-nano",
+            "name": "Raon-1 nano",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.5-2b",
+            "name": "Qwen3.5 2B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "deepseek-r1-distill-qwen-1.5b",
+            "name": "DeepSeek R1 Distill Qwen 1.5B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "lfm3-1.7b",
+            "name": "LFM3 1.7B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          },
+          {
+            "id": "qwen3.5-0.8b",
+            "name": "Qwen3.5 0.8B",
+            "here": false,
+            "group": "get",
+            "jobs": []
+          }
+        ],
+        "maxRepos": 20,
+        "repos": [
+          {
+            "id": "bob",
+            "name": "Bob",
+            "source": "https://github.com/MouseWurX/Bob.git",
+            "own": true,
+            "dir": "<HOME>/home/inn/own-code/bob",
+            "ready": false,
+            "patches": "<HOME>/home/inn/own-code/patches/bob"
+          }
+        ],
+        "bobNet": 0
+      },
+      "defaultProject": "",
+      "saveDir": {
+        "folder": "<HOME>/home/inn/painter",
+        "own": "<HOME>/home/inn/painter",
+        "picked": "",
+        "custom": false,
+        "missing": false
+      },
+      "toolHelp": true,
+      "toolSets": true,
+      "stepThinking": true,
+      "soloEffort": false,
+      "factsFirst": "off",
+      "readFirst": false,
+      "effortSpeed": null,
+      "toolRecord": true,
+      "thinkBubble": true,
+      "statusJokes": true,
+      "patchesSteps": true,
+      "guppiNotes": true,
+      "passcodeLock": {
+        "enabled": false,
+        "passcodeSet": false,
+        "idleMinutes": 0,
+        "encrypt": false,
+        "open": false,
+        "minLength": 4
+      },
+      "textSize": 100,
+      "readableFont": false,
+      "profilesOn": false,
+      "todayCard": false,
+      "todayPlace": "",
+      "focusTimer": false,
+      "receipts": false,
+      "updateTour": false,
+      "tourSeen": "",
+      "trayDot": false,
+      "focusNow": {
+        "on": false
+      },
+      "profiles": {
+        "on": false,
+        "ownerName": "Root",
+        "lockOn": false,
+        "ownerLocked": false,
+        "list": [],
+        "current": "main",
+        "currentPasscode": false,
+        "currentCodeAsked": false,
+        "currentName": "",
+        "guest": false,
+        "max": 8,
+        "minLength": 4
+      },
+      "memorySources": false,
+      "memoryExpiry": false,
+      "memoryWhere": false,
+      "docFresh": false,
+      "docPlaces": false,
+      "notesFolders": [],
+      "weeklyDigest": false,
+      "answerMidJob": true,
+      "stopWords": true,
+      "labPro": false,
+      "labLessons": false
+    }
+  },
+  "GET /api/speed-log": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "brains": [
+        {
+          "model": "gpt-oss-20b",
+          "points": [
+            {
+              "day": "2026-11-19",
+              "engine": "",
+              "avg": 65.1,
+              "n": 2
+            }
+          ],
+          "changes": [],
+          "slower": null
+        },
+        {
+          "model": "qwen3.6-35b-a3b",
+          "points": [
+            {
+              "day": "2026-11-20",
+              "engine": "brain-engine-44b12359",
+              "avg": 46,
+              "n": 12
+            },
+            {
+              "day": "2026-11-21",
+              "engine": "brain-engine-44b12359",
+              "avg": 46.5,
+              "n": 30
+            },
+            {
+              "day": "2026-11-22",
+              "engine": "brain-engine-46b12359",
+              "avg": 36.3,
+              "n": 8
+            },
+            {
+              "day": "2026-11-23",
+              "engine": "brain-engine-46b12359",
+              "avg": 37.5,
+              "n": 4
+            }
+          ],
+          "changes": [
+            {
+              "day": "2026-11-22",
+              "engine": "brain-engine-46b12359"
+            }
+          ],
+          "slower": {
+            "engine": "brain-engine-46b12359",
+            "from": "brain-engine-44b12359",
+            "before": 46.4,
+            "after": 36.7,
+            "day": "2026-11-22"
+          }
+        },
+        {
+          "model": "qwen3-4b",
+          "points": [
+            {
+              "day": "2026-11-21",
+              "engine": "brain-engine-44b12359",
+              "avg": 80.5,
+              "n": 3
+            },
+            {
+              "day": "2026-11-23",
+              "engine": "brain-engine-46b12359",
+              "avg": 82,
+              "n": 5
+            }
+          ],
+          "changes": [
+            {
+              "day": "2026-11-23",
+              "engine": "brain-engine-46b12359"
+            }
+          ],
+          "slower": null
+        }
+      ]
+    }
+  },
+  "GET /api/speed-test": {
+    "status": 200,
+    "body": {
+      "history": "here is a line of it",
+      "running": false
+    }
+  }
+}

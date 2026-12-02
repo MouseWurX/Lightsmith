@@ -366,7 +366,7 @@ fn ollama_on(cfg: &Value) -> bool {
 }
 
 /// One call to Ollama: a connect timeout, and `read` as the most it may take to answer (Node's own limits).
-fn ollama_call(url: &str, method: &str, path: &str, body: Option<&Value>, read: Duration) -> Option<Value> {
+pub(crate) fn ollama_call(url: &str, method: &str, path: &str, body: Option<&Value>, read: Duration) -> Option<Value> {
     let rest = url.strip_prefix("http://")?;
     let host = rest.split('/').next().unwrap_or("");
     let addr = host.to_socket_addrs().ok()?.next()?;
@@ -401,7 +401,7 @@ fn ollama_call(url: &str, method: &str, path: &str, body: Option<&Value>, read: 
     serde_json::from_str(&body).ok()
 }
 
-fn ollama_url(cfg: &Value) -> String {
+pub(crate) fn ollama_url(cfg: &Value) -> String {
     let u = if truthy(get(cfg, "ollamaUrl")) { js::string(get(cfg, "ollamaUrl")) } else { "http://127.0.0.1:11434".into() };
     u.strip_suffix('/').unwrap_or(&u).to_string()
 }

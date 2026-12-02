@@ -1,0 +1,167 @@
+[
+ {
+  "at": 1764500000000,
+  "when": "2026-11-30",
+  "model": "qwen3.6-35b-a3b",
+  "name": "Qwen3.6 35B-A3B",
+  "layers": 40,
+  "ctx": 32768,
+  "rows": [
+   {
+    "id": "auto",
+    "cpuMoe": null,
+    "tps": 41.2,
+    "firstWordS": 0.4
+   },
+   {
+    "id": "m0",
+    "cpuMoe": 0,
+    "failed": "Didn't start: too much for the card this way."
+   },
+   {
+    "id": "m8",
+    "cpuMoe": 8,
+    "tps": 44.9,
+    "firstWordS": 0.5
+   },
+   {
+    "id": "m16",
+    "cpuMoe": 16,
+    "tps": 46.3,
+    "firstWordS": 0.5
+   },
+   {
+    "id": "m24",
+    "cpuMoe": 24,
+    "tps": 43.0,
+    "firstWordS": 0.5
+   },
+   {
+    "id": "m32",
+    "cpuMoe": 32,
+    "tps": 38.1,
+    "firstWordS": 0.5
+   },
+   {
+    "id": "m40",
+    "cpuMoe": 40,
+    "tps": 30.0,
+    "firstWordS": 0.5
+   }
+  ],
+  "best": {
+   "mode": "hand",
+   "cpuMoe": 16,
+   "tps": 46.3,
+   "autoTps": 41.2,
+   "why": "By hand with 16 was fastest: about 46.3 words a second against 41.2 on Auto."
+  },
+  "speedRows": [
+   {
+    "id": "read-normal",
+    "reading": "normal",
+    "turbo": false,
+    "readN": 8123,
+    "readTps": 1450.5,
+    "firstWordS": 5.6,
+    "tps": 46.0
+   },
+   {
+    "id": "read-faster",
+    "reading": "faster",
+    "turbo": false,
+    "readN": 8123,
+    "readTps": 2210.0,
+    "firstWordS": 3.7,
+    "tps": 45.1
+   },
+   {
+    "id": "read-fastest",
+    "reading": "fastest",
+    "turbo": false,
+    "readN": 8123,
+    "readTps": 2302.4,
+    "firstWordS": 3.5,
+    "tps": 40.2
+   },
+   {
+    "id": "read-normal-hot",
+    "reading": "normal",
+    "turbo": false,
+    "cache": true,
+    "readN": 8123,
+    "readTps": 1601.0,
+    "firstWordS": 5.1,
+    "tps": 50.3
+   },
+   {
+    "id": "read-faster-hot",
+    "reading": "faster",
+    "turbo": false,
+    "cache": true,
+    "failed": "Didn't start: too much for the card this way."
+   },
+   {
+    "id": "turbo",
+    "reading": null,
+    "turbo": true,
+    "readN": 8123,
+    "readTps": 1440.0,
+    "firstWordS": 5.6,
+    "tps": 58.8,
+    "accepted": 71
+   }
+  ],
+  "speed": {
+   "reading": "normal",
+   "cache": true,
+   "turbo": true,
+   "why": "Reading speed Normal with hot experts: wrote 50.3 words a second against 46 on Normal. MTP on: 58.8 words a second against 46, 71% of its guesses kept."
+  },
+  "hot": {
+   "profiles": [
+    {
+     "kind": "mixed",
+     "file": "x"
+    }
+   ],
+   "tps": 49.0,
+   "mb": 4096,
+   "on": true,
+   "why": "Hot experts on."
+  }
+ },
+ {
+  "at": 1763000000000,
+  "when": "2026-11-13",
+  "model": "qwen3.6-35b-a3b",
+  "name": "Qwen3.6 35B-A3B",
+  "layers": 40,
+  "ctx": 32768,
+  "rows": [
+   {
+    "id": "auto",
+    "cpuMoe": null,
+    "tps": 40.0,
+    "firstWordS": 0.4
+   },
+   {
+    "id": "m0",
+    "cpuMoe": 0,
+    "failed": "Didn't start: too much for the card this way."
+   },
+   {
+    "id": "m8",
+    "cpuMoe": 8,
+    "tps": 40.5,
+    "firstWordS": 0.5
+   }
+  ],
+  "best": {
+   "mode": "auto",
+   "tps": 40.0,
+   "autoTps": 40.0,
+   "why": "Auto was as fast as anything set by hand."
+  }
+ }
+]

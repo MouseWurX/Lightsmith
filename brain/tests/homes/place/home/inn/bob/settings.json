@@ -1,0 +1,32 @@
+{
+  "setupDone": true,
+  "gpuVramGB": 16,
+  "sessionBrains": { "gaming": "qwen3-4b", "coding": "qwen3-coder-30b", "office": "gone-brain", "deep": "" },
+  "brainPlace": {
+    "qwen3.6-35b-a3b": { "mode": "hand", "cpuMoe": 12 },
+    "gpt-oss-20b": { "mode": "auto", "cpuMoe": 99 },
+    "qwen3-coder-30b": { "mode": "hand", "cpuMoe": 300 },
+    "odd-brain": { "mode": "hand", "cpuMoe": 3 },
+    "old-brain": { "mode": "sideways" }
+  },
+  "brainMemType": {
+    "qwen3.6-35b-a3b": "progressive",
+    "qwen3-coder-30b": "smallest",
+    "gpt-oss-20b": "sharp",
+    "qwen3-8b-q8": "small",
+    "granite4:small-h": "progressive84"
+  },
+  "brainCtxOn": true,
+  "brainCtxStretch": true,
+  "brainCtx": {
+    "qwen3.6-35b-a3b": 524288,
+    "qwen3-8b-q8": 131072,
+    "qwen3-4b": 65536,
+    "gpt-oss-20b": 1048576,
+    "qwen3-coder-30b": 1048576,
+    "granite4:small-h": 262144,
+    "gemma4-e4b": 524288
+  },
+  "speedLog": true,
+  "labEngine": "llamacpp"
+}
