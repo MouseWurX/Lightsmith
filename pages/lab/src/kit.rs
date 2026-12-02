@@ -259,5 +259,13 @@ pub fn json_view(ui: &mut Ui, id: &str, v: &Value) {
 
 fn summary(v: &Value) -> String { match v { Value::Array(a) => format!("{} items", a.len()), Value::Object(m) => format!("{} fields", m.len()), _ => String::new() } }
 
+/// The way to get a model: models live in Settings, Models section. Draws the line and an Open Settings button.
+pub fn get_models(ui: &mut Ui, net: &mut Net, line: &str) {
+    ui.horizontal_wrapped(|ui| {
+        muted(ui, line);
+        if button(ui, Kind::Secondary, None, "Open Settings > Models").clicked() { net.cx.go_to = Some("settings"); }
+    });
+}
+
 /// A body helper: `json!` re-exported so tools read the same.
 pub fn body(v: Value) -> Value { if v.is_null() { json!({}) } else { v } }

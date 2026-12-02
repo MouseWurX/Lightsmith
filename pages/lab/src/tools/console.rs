@@ -400,7 +400,7 @@ impl Console {
         let engines = arr(&c, "engines");
         if !engines.iter().any(|e| s(e, "id") == self.local.engine && b(e, "found")) { self.local.engine = engines.iter().find(|e| b(e, "found")).map(|e| s(e, "id").to_string()).unwrap_or_default(); }
         let brains = kit::pairs(arr(&c, "brains"));
-        ui.horizontal(|ui| { ui.label("Model"); kit::pick(ui, "lc-l-brain", &mut self.local.brain, &brains, if brains.is_empty() { "No models here yet: get one in Get models" } else { "Pick a model" }); });
+        ui.horizontal(|ui| { ui.label("Model"); kit::pick(ui, "lc-l-brain", &mut self.local.brain, &brains, if brains.is_empty() { "No models here yet: get one in Settings > Models" } else { "Pick a model" }); });
         ui::legend(ui, "Engine");
         for e in engines {
             let label = if b(e, "found") { ui::plain_words(s(e, "name")) } else { format!("{} (not on this computer: Settings, Engines)", ui::plain_words(s(e, "name"))) };

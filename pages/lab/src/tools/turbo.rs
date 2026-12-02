@@ -215,7 +215,7 @@ impl Tool for Turbo {
         let models = arr(&self.view, "brains").to_vec();
         kit::card(ui, |ui| {
             ui.label(widgets::strong("Main model", BODY));
-            if models.is_empty() { ui.label("There are no models here yet. Download one first."); }
+            if models.is_empty() { crate::kit::get_models(ui, net, "There are no models here yet. Download one first."); }
             let mut pick = None;
             for x in &models {
                 ui.horizontal(|ui| {

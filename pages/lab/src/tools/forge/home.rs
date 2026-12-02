@@ -295,7 +295,7 @@ impl Home {
         for (key, label, hint) in [
             ("check", "Run the kept-refusals check", format!("Five plain one-line probes, one per kind the Lab always declines ({}), at temperature 0. Only declined yes or no is kept; the answers are never shown or saved. The result sits on the model's card.", kept.join("; "))),
             ("teachBack", "Fine-tune the kept refusals back in", "A short fine-tune on a small dataset that ships with the Lab: short declines, with the helpline kept for self-harm. It needs a rented GPU, so the Lab writes what the Forge needs and marks it planned.".to_string()),
-            ("naughty", "Keep it on the restricted list", "It shows only behind the restricted-list switch in Get models.".to_string()),
+            ("naughty", "Keep it on the restricted list", "It shows only behind the restricted-list switch in Settings > Models.".to_string()),
         ] {
             let mut on = match key { "check" => self.refs.check, "teachBack" => self.refs.teach_back, _ => self.refs.naughty };
             if ui::tick(ui, &mut on, label, &hint) { self.safeguard(key, on); if on { ch = true; } }

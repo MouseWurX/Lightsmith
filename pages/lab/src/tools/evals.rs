@@ -487,7 +487,7 @@ impl Evals {
     fn form(&mut self, ui: &mut Ui, net: &mut Net, lab: &Value, busy: bool) {
         widgets::heading(ui, "Model");
         let brains: Vec<&Value> = arr(lab, "brains").iter().filter(|x| x["facts"].is_object()).collect();
-        if brains.is_empty() { kit::muted(ui, "There are no models here the Lab can run yet. Add one on Bob's Models page first."); }
+        if brains.is_empty() { kit::get_models(ui, net, "There are no models here the Lab can run yet. Download one first."); }
         for x in &brains {
             ui.horizontal_wrapped(|ui| {
                 let label = format!("{}{}", s(x, "name"), if b(x, "madeInLab") { " (made in the Lab)" } else { "" });
