@@ -167,6 +167,16 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     }
     let brain = ctx.brain.as_ref().expect("rust_route checked");
     let reply = (r.handle)(brain, &call);
+    if let (Some(f), Some(text)) = (&reply.file, reply.body.as_str()) {
+        // A file (a chat saved as Markdown or JSON): its own type and headers, as Node's send(res, 200, body, type, extra).
+        let mut b = Response::builder().status(StatusCode::from_u16(reply.status).unwrap_or(StatusCode::OK)).header(header::CONTENT_TYPE, f.content_type.as_str()).header(header::CACHE_CONTROL, "no-store").header("x-content-type-options", "nosniff");
+        for (k, v) in &f.headers {
+            b = b.header(k.as_str(), v.as_str());
+        }
+        if let Ok(resp) = b.body(Full::new(Bytes::from(text.to_string())).map_err(|never| match never {}).boxed()) {
+            return resp;
+        }
+    }
     json(StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR), &reply.body)
 }
 

@@ -10,6 +10,7 @@
 pub mod agent;
 pub mod brains;
 pub mod catalog;
+pub mod chat_writes;
 pub mod chats;
 pub mod core_config;
 pub mod history;
@@ -22,6 +23,7 @@ pub mod models;
 pub mod outside;
 pub mod place;
 pub mod releases;
+pub mod saving;
 pub mod settings;
 pub mod setup;
 pub mod speed;
@@ -66,14 +68,31 @@ impl Call {
 pub struct Reply {
     pub status: u16,
     pub body: Value,
+    /// A file instead of JSON (a chat saved as Markdown): the body is its text, sent with this content type and these
+    /// headers.
+    pub file: Option<Box<FileReply>>,
+}
+
+/// How a file answer goes out: its content type and extra headers (content-disposition).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileReply {
+    pub content_type: String,
+    pub headers: Vec<(String, String)>,
 }
 
 impl Reply {
     pub fn ok(body: Value) -> Self {
-        Reply { status: 200, body }
+        Reply::with(200, body)
+    }
+    pub fn with(status: u16, body: Value) -> Self {
+        Reply { status, body, file: None }
     }
     pub fn err(status: u16, msg: &str) -> Self {
-        Reply { status, body: serde_json::json!({ "error": msg }) }
+        Reply::with(status, serde_json::json!({ "error": msg }))
+    }
+    /// A 200 whose body is a file's text.
+    pub fn file(text: String, content_type: &str, headers: Vec<(String, String)>) -> Self {
+        Reply { status: 200, body: Value::String(text), file: Some(Box::new(FileReply { content_type: content_type.into(), headers })) }
     }
 }
 
@@ -105,7 +124,22 @@ impl Brain {
 
     /// The chat desk for this home (group "agent"), made on first use. Its jobs run on the brain's own threads.
     pub fn desk(&self) -> &agent::live::Desk {
-        self.agent.get_or_init(|| agent::live::Desk::for_brain(self))
+        self.agent.get_or_init(|| {
+            let desk = agent::live::Desk::for_brain(self);
+            // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
+            // runs the chats (the desk exists only with the agent group, a cut-over group).
+            let twin = self.twin();
+            let _ = std::thread::Builder::new().name("fade-sweep".into()).spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                chat_writes::sweep_all(&twin, js::now_ms());
+            });
+            desk
+        })
+    }
+
+    /// The same brain for another thread: the same home, computer and desk.
+    pub fn twin(&self) -> Brain {
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::default(), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -184,6 +218,21 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/queue/move", handle: agent::live::post_queue },
     Route { group: "agent", method: "POST", path: "/api/queue/remove", handle: agent::live::post_queue },
     Route { group: "agent", method: "POST", path: "/api/queue/clear", handle: agent::live::post_queue },
+    // Changes to saved chats, pins and Topics (cut-over: Node holds the chats it opened in memory).
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/msg-edit", handle: chat_writes::msg_edit },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/msg-delete", handle: chat_writes::msg_delete },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/redo", handle: chat_writes::redo },
+    Route { group: "chat-writes", method: "POST", path: "/api/chat/clear", handle: chat_writes::clear },
+    Route { group: "chat-writes", method: "POST", path: "/api/pins", handle: chat_writes::pins },
+    Route { group: "chat-writes", method: "GET", path: "/api/chats/save", handle: chat_writes::save_chat },
+    Route { group: "chat-writes", method: "POST", path: "/api/pin", handle: chat_writes::topics_post },
+    Route { group: "chat-writes", method: "POST", path: "/api/topics/rename", handle: chat_writes::topics_post },
+    Route { group: "chat-writes", method: "POST", path: "/api/topics/edit", handle: chat_writes::topics_post },
+    Route { group: "chat-writes", method: "POST", path: "/api/topics/pin", handle: chat_writes::topics_post },
+    Route { group: "chat-writes", method: "POST", path: "/api/topics/fade", handle: chat_writes::topics_post },
+    Route { group: "chat-writes", method: "POST", path: "/api/topics/merge", handle: chat_writes::topics_post },
+    Route { group: "chat-writes", method: "POST", path: "/api/topics/move", handle: chat_writes::topics_post },
+    Route { group: "chat-writes", method: "POST", path: "/api/topics/accept", handle: chat_writes::topics_post },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

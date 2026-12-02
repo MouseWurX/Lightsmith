@@ -623,6 +623,11 @@ impl Desk {
         (first, rx)
     }
 
+    /// brain.broadcast: one event to every open window (the write routes' msg-edited, rewound, chat-cleared...).
+    pub fn broadcast(&self, ev: Value) {
+        self.inner.bus.send(ev);
+    }
+
     /// How many windows listen to the events.
     pub fn listeners(&self) -> usize {
         self.inner.bus.listeners()
@@ -945,7 +950,7 @@ impl Desk {
             }
             _ => return Reply::err(404, "not found"),
         };
-        Reply { status: if ok { 200 } else { 404 }, body: json!({ "ok": ok }) }
+        Reply::with(if ok { 200 } else { 404 }, json!({ "ok": ok }))
     }
 
     /// brain-queue.js retryJob: an interrupted job carries on from where it stopped; a failed or cancelled one starts
@@ -1031,7 +1036,7 @@ impl Desk {
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
         let ok = tx.is_some_and(|t| t.send((answer, note, items)).is_ok());
-        Reply { status: if ok { 200 } else { 404 }, body: json!({ "ok": true }) }
+        Reply::with(if ok { 200 } else { 404 }, json!({ "ok": true }))
     }
 
     /// POST /api/stop: the running job stops. { stopped }.
@@ -1039,6 +1044,14 @@ impl Desk {
         let mut st = self.inner.st.lock().unwrap();
         let hit = Self::stop_in(&mut st, None);
         Reply::ok(json!({ "stopped": hit }))
+    }
+
+    /// Whether a job of this chat runs now (brain.turns), or sits in the queue in one of `states` (with None: in any
+    /// state but done). redo.js chatBusy asks for waiting and working; compactChat and clearChat for anything not done.
+    pub fn chat_has(&self, session: &str, states: Option<&[&str]>) -> bool {
+        let st = self.inner.st.lock().unwrap();
+        let running = st.running.as_ref().is_some_and(|(id, _)| st.queue.iter().any(|j| &j.id == id && j.session == session));
+        running || st.queue.iter().any(|j| j.session == session && states.map_or(j.state != "done", |s| s.contains(&j.state.as_str())))
     }
 
     /// Whether a job runs or waits.
@@ -1351,40 +1364,8 @@ impl Desk {
     /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat keeps its last
     /// `keep` messages (the older ones go to its older file, chats.rs), pictures stay on the shelf, and the file is
     /// written in one go.
-    fn save(&self, file: &PathBuf, msgs: &mut Vec<Value>, keep: usize, session: &str) {
-        let now = (self.inner.setup.now)();
-        for m in msgs.iter_mut() {
-            if m["role"] != "user" && m["role"] != "assistant" {
-                continue;
-            }
-            if !js::truthy(m.get("id")) {
-                m["id"] = json!(new_msg_id());
-            }
-            if !js::truthy(m.get("at")) {
-                m["at"] = json!(now);
-            }
-        }
-        let dropped = chats::trim(msgs, keep);
-        if !dropped.is_empty() {
-            chats::keep_older(&chats::older_file(&self.inner.setup.sessions, session), &dropped);
-        }
-        let keep: Vec<Value> = msgs
-            .iter()
-            .map(|m| {
-                let mut m = m.clone();
-                if let Some(o) = m.as_object_mut() {
-                    o.remove("images");
-                }
-                m
-            })
-            .collect();
-        if let Some(d) = file.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
-        if std::fs::write(&tmp, serde_json::to_string(&keep).unwrap_or_default()).is_ok() {
-            let _ = std::fs::rename(&tmp, file);
-        }
+    fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, keep: usize, session: &str) {
+        chats::save_session(file, &self.inner.setup.sessions, session, msgs, keep, (self.inner.setup.now)(), new_msg_id);
     }
 }
 

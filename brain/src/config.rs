@@ -6,9 +6,10 @@
 // saved key cleaned, then merged), the one-time moves (stock Qwen in place of Bob's own brains, Hearing you off Ollama,
 // Moondust to the Mercury lamp), onlyBrainEngine, callMe, autostart and the Save folder.
 //
-// Rust never writes here. Where Node writes a one-time fix back at start (settings.json fixed or given its new
+// Reading never writes. Where Node writes a one-time fix back at start (settings.json fixed or given its new
 // defaults, the moves above, Bob-Net's share defaults in config.json, a broken settings.json set aside), the same
-// result is worked out in memory on every read, so the answer is what Node holds after its own start.
+// result is worked out in memory on every read, so the answer is what Node holds after its own start. The write
+// routes change settings.json through `Settings` (saveSettings and replaceSettings), which writes those fixes too.
 //
 // Secrets stay out: every string under a secret field name (SECRET_FIELDS, as src/secret-box.js mapSecrets finds them,
 // in config.json and settings.json alike) is left out of cfg, locked or plain. Keys in inn/bob/keys.json are never
@@ -502,6 +503,13 @@ fn pinokio_roots(m: &Machine) -> Vec<PathBuf> {
 
 /// What loadConfig leaves in memory, worked out fresh (nothing is written).
 pub fn load(home: &Home, m: &Machine) -> Value {
+    load_full(home, m).0
+}
+
+/// loadConfig, and settings.json as Node leaves it on disk once it has started (fixed, given its new defaults and the
+/// one-time moves). Node writes those fixes at start; Lightsmith works them out again from the file on every call,
+/// which gives the same result since each fix is done once (a second pass changes nothing).
+fn load_full(home: &Home, m: &Machine) -> (Value, Map<String, Value>) {
     let mut root = js::read_json(&home.config_file).unwrap_or_else(|| json!({}));
     let cfg = obj(&mut root);
     cfg.insert("configFile".into(), pv(&home.config_file));
@@ -616,28 +624,32 @@ pub fn load(home: &Home, m: &Machine) -> Value {
         _ => json!({}),
     };
     let (mut kept, fixed) = check_settings(&Value::Object(cfg.clone()), &saved, "");
+    let odd_seen = kept.get("defaultsSeen").is_some_and(|v| !v.is_array());
+    let fixed_any = !fixed.is_empty();
     cfg.insert("settingsFixed".into(), Value::Array(fixed.into_iter().map(Value::String).collect()));
     let applied = new_defaults(&mut kept);
+    // Node writes `kept` back only when something was fixed or a new default was applied.
+    let mut disk = if fixed_any || odd_seen || !applied.is_empty() { kept.clone() } else { saved.as_object().cloned().unwrap_or_default() };
     share_defaults(cfg, &applied);
     merge_settings(cfg, &kept, m);
     // 1.5.245: stock Qwen in place of Bob's own brains, once, where Qwen's file is here.
     if applied.iter().any(|a| a == "stock-qwen-brains") {
         let (models, moved) = move_bob_brains(cfg);
         if moved {
-            save_settings(cfg, &json!({ "models": models }), m);
+            save_settings(cfg, &mut disk, &json!({ "models": models }), m);
         }
     }
     // Nov 16 2026: Hearing you moves off Ollama once.
     if applied.iter().any(|a| a == "native-hearing") {
         let gemma = catalog_file_for(cfg, "gemma4-e4b").is_some_and(|f| f.get("gguf").is_some() && f.get("mmproj").is_some());
         if let Some(stt) = native_hearing(cfg, gemma) {
-            save_settings(cfg, &json!({ "stt": stt }), m);
+            save_settings(cfg, &mut disk, &json!({ "stt": stt }), m);
         }
     }
     // Nov 14 2026: Moondust becomes the Mercury lamp once.
     if let Some(moved) = lamp_move(cfg.get("style")) {
         cfg.insert("style".into(), moved.clone());
-        save_settings(cfg, &json!({ "style": moved }), m);
+        save_settings(cfg, &mut disk, &json!({ "style": moved }), m);
     }
     let moved = only_brain_engine(cfg, m, hand_engine.as_ref(), hand_brain_engine.as_ref());
     if !moved.is_empty() {
@@ -655,7 +667,9 @@ pub fn load(home: &Home, m: &Machine) -> Value {
     apply_save_dir(cfg);
     strip_undef(&mut root);
     drop_secrets(&mut root, 0);
-    root
+    let mut d = Value::Object(disk);
+    strip_undef(&mut d);
+    (root, d.as_object().cloned().unwrap_or_default())
 }
 
 /// Every secret field's string left out (secret-box.js mapSecrets walks ten levels deep).
@@ -680,10 +694,82 @@ fn drop_secrets(v: &mut Value, depth: usize) {
     }
 }
 
-/// config.js saveSettings, in memory only: the cleaned change merged into cfg.
-fn save_settings(cfg: &mut Map<String, Value>, patch: &Value, m: &Machine) {
+/// config.js saveSettings during the start: the cleaned change merged into cfg and into the file as it would be saved.
+fn save_settings(cfg: &mut Map<String, Value>, disk: &mut Map<String, Value>, patch: &Value, m: &Machine) {
     let safe = clean(patch, m);
+    deep_merge(disk, &safe);
     deep_merge(cfg, &safe);
+}
+
+/// Bob's settings for a change (the write routes): cfg as Node holds it in memory, and inn/bob/settings.json as saved.
+/// `save` and `replace` are config.js saveSettings and replaceSettings: the change is cleaned (clean), written into
+/// the file whole (two spaces, as writeJsonAtomic(file, saved, 2)) and laid over cfg the same way. cfg keeps the
+/// secrets out (load), so a change never brings one into an answer.
+pub struct Settings {
+    pub cfg: Value,
+    file: PathBuf,
+    disk: Map<String, Value>,
+    m: Machine,
+}
+
+impl Settings {
+    pub fn open(home: &Home, m: &Machine) -> Settings {
+        let (cfg, disk) = load_full(home, m);
+        Settings { cfg, file: home.settings_file(), disk, m: m.clone() }
+    }
+
+    fn cfg_mut(&mut self) -> &mut Map<String, Value> {
+        if !self.cfg.is_object() {
+            self.cfg = json!({});
+        }
+        self.cfg.as_object_mut().unwrap()
+    }
+
+    fn write(&self) -> std::io::Result<()> {
+        let mut v = Value::Object(self.disk.clone());
+        strip_undef(&mut v);
+        crate::saving::save_json(&self.file, &v, 2)
+    }
+
+    /// config.js saveSettings: merged key by key (deepMerge).
+    pub fn save(&mut self, patch: &Value) -> std::io::Result<()> {
+        let safe = clean(patch, &self.m);
+        deep_merge(&mut self.disk, &safe);
+        self.write()?;
+        deep_merge(self.cfg_mut(), &safe);
+        strip_undef(&mut self.cfg);
+        Ok(())
+    }
+
+    /// config.js replaceSettings: each key saved whole, so an emptied box really clears; then applyProjects.
+    pub fn replace(&mut self, patch: &Value) -> std::io::Result<()> {
+        let safe = clean(patch, &self.m);
+        for (k, v) in &safe {
+            if is_undef(v) {
+                self.disk.shift_remove(k);
+            } else {
+                self.disk.insert(k.clone(), v.clone());
+            }
+        }
+        self.write()?;
+        let m = self.m.clone();
+        let cfg = self.cfg_mut();
+        for (k, v) in safe {
+            if is_undef(&v) {
+                cfg.shift_remove(&k);
+            } else {
+                cfg.insert(k, v);
+            }
+        }
+        apply_projects(cfg, &m);
+        strip_undef(&mut self.cfg);
+        Ok(())
+    }
+
+    /// settings.json as it stands after the changes so far.
+    pub fn saved(&self) -> &Map<String, Value> {
+        &self.disk
+    }
 }
 
 /// Whether a key is saved in inn/bob/keys.json (or set in the environment), as secret-box.js keyValue finds one. The

@@ -39,9 +39,8 @@ at once. Node also never re-reads a chat it holds: a chat file written by anothe
 in Rust at once and in Node only after a restart. Guest chats are never written, so only Node shows them.
 /api/chats, /api/topics, /api/search and /api/pins read the files in Node too, so they match Node while it runs.
 
-Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/delete (msg-menu.js), turn undo
-(turn-changes.js), /api/chat/compact, /api/chat/redo, /api/chat/clear, fading in delete mode, the Topics changes
-(/api/topics/*, /api/hk/*, /api/pin), /api/pins POST, and chat export (/api/chats/save, a file download, not JSON).
+The writes to chats are ported in group "chat-writes" (below) and switch on only at the cut-over, since Node would
+not see a change made to a chat it holds in memory.
 
 ## Order and state
 
@@ -63,15 +62,55 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | speed | GET /api/speed-test, /api/pc-check | ported, parity on 3 place homes, Check this PC's Windows facts unit-tested; cut-over: running is Node's brain.speedTesting, and Check this PC leaves Node's own engine and painter (by process id) out of the other apps on the card |
 | 4 | speed-log | GET /api/speed-log | ported, parity on 3 place homes; can switch on now (reads speed-log.json) |
 | 4 | releases | GET /api/engines/latest | ported; parity on the answers made before GitHub is asked (no such engine, no build for this computer), the GitHub part unit-tested with a fake; can switch on now |
+| 5 | chat-writes | POST /api/chat/msg-edit, /api/chat/msg-delete, /api/chat/redo, /api/chat/clear, /api/pins, /api/pin, /api/topics/{rename,edit,pin,fade,merge,move,accept}, GET /api/chats/save (Markdown and JSON); fading in delete mode (the desk's minute timer) | cut-over: 47 calls on the chat-writes home, each write compared with Node by its answer and the files it changed (tests/parity.rs); the sweep unit-tested |
 | 4 | the rest | Lab, hands, voice, pictures, Bob-Net, ... | not started |
+
+## Writes (cut-over groups)
+
+A write is ported with parity on its answer and on the files it leaves: tests/parity.rs takes every file of the home
+copy before and after each call that isn't a GET, on Node's copy and on Rust's, and compares what was made, changed or
+deleted (`files` in the recordings). The temp folder reads <HOME>; a time the call stamped (milliseconds, an ISO time
+or a saved chat's "2026-11-11 09:30", within a day of the call) reads <NOW>, in answers too; a new message id (eight
+random hex digits not in the home already) reads <NEWID>. `ignoreFiles` in cases.json lists the files left out, each
+with its reason: today only the logbook (inn/logbook.md), which no Rust route writes yet. Files are written as Node
+writes them (saving.rs: compact or spaced JSON as JSON.stringify gives it, whole, through a temp file).
+
+Settings writes go through `config::Settings`: settings.json as Node leaves it once started (its one-time fixes worked
+out again from the file, as for reading), the change cleaned (config.js clean) and merged key by key (saveSettings)
+or saved whole (replaceSettings), written with two spaces, and laid over cfg the same way.
+
+**chat-writes** (chat_writes.rs). Lightsmith keeps no chat in memory: a change reads the chat's file, changes it and
+saves it as saveSession does (stamped, trimmed to historyKeep, compact). "Bob is still on this chat" asks the desk
+(`Desk::chat_has`), as redo.js chatBusy, compactChat and clearChat ask brain.turns and the queue. The events (msg-edited,
+rewound, chat-cleared, chat-faded) go out on the desk's stream when the desk is running. Node behaviour kept:
+
+- Saving a chat stamps every message without an id or time, so an edit or delete in a chat gives ids to old messages
+  that had none (random ones, as Node's).
+- Deleting your message takes everything up to your next message with it, tool steps included; deleting Bob's message
+  that also called a tool keeps the call and drops only his words, his media and the edit marks.
+- Topics are saved as { topics, cursors } only: anything else in topics.json goes at the first change. Moving or
+  dropping messages gives every topic a `spans` list, empty or not.
+- housekeeping.json is saved with pins, kept, lastScan, lastAsk and lastRun only, one space.
+- Clear chat "for good" also takes the chat's messages out of every topic and its topic cursor; plain Clear writes the
+  cleared time into sessions-cleared.json.
+- An export's file name drops every character outside A-Z, a-z, 0-9 and " _.,'()-". Node first splits accented
+  letters (NFKD), so "café" keeps its "e" there and loses the letter here; unproven in our lab, as we have yet to test
+  more than ASCII titles. Times in an export are UTC only (another time zone answers 501); PDF answers 501.
+- Fading in delete mode runs once a minute on its own thread while the desk runs (the agent group), skipping a chat
+  Bob is working in, as sweepAll does.
+
+Not ported, so not in ROUTES (Node keeps answering them while it runs): POST /api/chat/compact (Sum up and carry on:
+its summary asks the housekeeping brain), /api/topics/forget and /api/hk/scan, tidy and run (they send files to the
+Recycle Bin or Trash, recycle.js), /api/chat/try, /api/chat/save-test, /api/chats/share, look and bring-in, and the
+`redo` field of POST /api/chat that follows Try again (the agent still refuses it by name).
 
 ## Settings (config.rs, settings.rs)
 
 `Brain::cfg()` is src/config.js loadConfig, ported in `config.rs`: config.json, the folders Bob works out, and
 inn/bob/settings.json laid over it the way Node does at start (readSaved, checkSettings, newDefaults, shareDefaults,
 mergeSettings with every cleaner, the one-time moves to stock Qwen, to Hearing you without Ollama and to the Mercury
-lamp, onlyBrainEngine, callMe, autostart, the Save folder). Rust never writes: where Node writes a one-time fix back
-at start, the same result is worked out in memory on every read. Everything about the computer (system, user name,
+lamp, onlyBrainEngine, callMe, autostart, the Save folder). Reads never write: where Node writes a one-time fix back
+at start, the same result is worked out in memory on every read (the write routes write it with their change). Everything about the computer (system, user name,
 home folder, memory, time zone, environment keys) comes from a `Machine`; tests pass a made-up one.
 
 - Secrets stay out of cfg: every non-empty string under a field named passcode, password, token, key, apiKey,
