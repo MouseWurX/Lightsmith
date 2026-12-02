@@ -58,7 +58,12 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
 | 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are Node's last check in memory (Rust gives the never-checked answer), the rest reads files |
 | 4 | setup | GET /api/engines/check, /api/capabilities | ported, parity-tested; can switch on now (they read files and run `<engine> --help`). Bob has no GET /api/setup routes |
-| 4 | the rest | Lab, GET /api/brain-place, /api/brain-ctx, /api/engines/latest, hands, voice, pictures, Bob-Net, ... | not started |
+| 4 | ctx | GET /api/brain-ctx | ported, parity on 3 place homes; can switch on now (reads the brain files' headers, the engine's --help, Ollama and the `Machine`) |
+| 4 | place | GET /api/brain-place, /api/guppi-cal | ported, parity on 3 place homes; cut-over: job, busy and run are Node's Lab job in memory (Rust gives nothing running) |
+| 4 | speed | GET /api/speed-test, /api/pc-check | ported, parity on 3 place homes, Check this PC's Windows facts unit-tested; cut-over: running is Node's brain.speedTesting, and Check this PC leaves Node's own engine and painter (by process id) out of the other apps on the card |
+| 4 | speed-log | GET /api/speed-log | ported, parity on 3 place homes; can switch on now (reads speed-log.json) |
+| 4 | releases | GET /api/engines/latest | ported; parity on the answers made before GitHub is asked (no such engine, no build for this computer), the GitHub part unit-tested with a fake; can switch on now |
+| 4 | the rest | Lab, hands, voice, pictures, Bob-Net, ... | not started |
 
 ## Settings (config.rs, settings.rs)
 
@@ -134,9 +139,46 @@ Writes that stay Node's, and what each would take:
 | POST /api/setup/answer | the first-run plan: equip choices, settings writes and the downloads they start |
 | POST /api/presets, /api/presets/pick | settings.json presetList writes (clean_preset is ported) and chat-presets.json |
 | POST /api/engines/back, /remove | swapping engine folders with their .previous copy and stopping the running engine |
-| POST /api/brain-place/calibrate, /stop, /use | calibration runs in the Lab and settings writes |
 
-Reads not ported yet: GET /api/brain-place and /api/brain-ctx (GGUF layer placement, chat memory sizing with kvCaps from `--help`, calibration results, the context picker in model-ctx.js), and GET /api/engines/latest (asks the engine's release page live).
+
+## Brain placement, context, GUPPI, speed and engine releases (place.rs, speed.rs, releases.rs)
+
+- What Bob's engine says about a brain is read as llamacpp.js reads it: the brain file found the way resolve() finds
+  it (llamacpp.models, Bob's own copy of a catalogue brain, Ollama's manifest), its GGUF header (layers, the chat
+  memory's numbers per token, what it was made for, whether it can be stretched), and the engine's `--help` for the
+  chat memory types it has (kvCaps: 3-bit, 2-bit, Progressive Memory, Turbo's sharp start), asked once per engine
+  file. With Ollama as the engine, the most a brain was made for comes from Ollama's /api/show. Room for a context is
+  the `Machine`'s memory plus the card (cardGB). Node asks --help once per engine path and keeps Ollama's answer (even
+  "unknown" while Ollama was down) until it restarts; Rust asks again when the engine file changes and asks Ollama on
+  each call.
+- Calibration results are <data>/lab/calibrate/<brain>.json (newest record first), GUPPI's profile
+  <data>/conductor/pc-profile.json, matched against this computer (card, RAM, built-in graphics, Lamplight's build
+  from the marker beside the engine). Speed history is speed-log.json, the speed tests speed-tests.json.
+- Check this PC asks PowerShell (Windows only) and nvidia-smi through `Outside` (src/outside.rs), so tests pass their
+  own answers. GET /api/engines/latest asks GitHub through the same `Outside`, with a connect timeout only (Node allows
+  30 seconds in all); the real one uses curl, since Lightsmith has no TLS library. Where each engine comes from is
+  generated from Bob's engines.js: `node brain/tools/engine-releases.mjs <bob>/app` writes `data/engine-releases.json`.
+- Parity homes place, place-turbo and place-ollama hold brain files with real-shaped headers and no weights (dense and
+  made of experts, hybrid ones that keep a chat memory in only some layers, quants from Q3 to Q8 and MXFP4, sizes up to
+  22 GB as sparse files), written by `node brain/tools/place-fixtures.mjs`, and a stand-in llama-server that only
+  prints --help. The room a context would need is compared; the room this computer has (and so whether it fits) is
+  not, since it is the recording computer's RAM.
+- Check this PC on Windows is unit-tested against Node's own answers for the same facts (memory slower than rated, an
+  old NVIDIA driver, models on a hard drive, other apps on the card, Smart App Control); Rust reads the models drive
+  and program names as Windows does (Node's tests on Linux read them with Linux paths). Unproven in our lab, as we have
+  yet to test, on Windows and Mac.
+
+Writes that stay Node's, and what each would take:
+
+| Route | What it would take |
+|---|---|
+| POST /api/brain-place/calibrate | the Lab's job runner (one job at a time, steps, progress, stop, Gaming waits, asking before unloading a brain in use), a trial engine per try (lab-test.js startServer: --n-cpu-moe placements, reading steps, MTP, the hot-experts copy cache), one fixed question and one long prompt timed from llama-server's timings, the hot-experts trace and its profiles (hot-experts.js), GUPPI's test-results database rows, and writing lab/calibrate/<brain>.json |
+| POST /api/brain-place/use | settings.json writes through the settings cleaners (brainPlace, hotExperts, hotExpertsCopy, readingFor, llamacpp.turbo) from the newest calibration (the reads are ported), then the engine picking them up at the next load |
+| POST /api/brain-place/stop | stopping the Lab job when it is a calibration (the job runner above) |
+| POST /api/guppi-cal/start | GUPPI's calibration job: the same Lab job runner and trial engines, waiting for the card to cool, nvidia-smi health reads (temperature, clocks, free memory), Windows' shared-memory counters for a spill, the RAM floor, three rounds per step, the safe cap and beat-Bob rule, seeding GUPPI's speeds file and writing pc-profile.json |
+| POST /api/guppi-cal/stop | stopping the Lab job when it is GUPPI's calibration |
+| POST /api/guppi-cal/forget | deleting pc-profile.json and telling the running engine to reload GUPPI's profile (guppiReload) |
+| POST /api/speed-test | the running engine and agent: freeing the chat brain, waking it, two timed chat requests with the start prompt (first word, whole answer, words a second), the busy checks (turns, the queue) and writing speed-tests.json |
 
 ## Running it (off by default)
 

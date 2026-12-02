@@ -18,8 +18,12 @@ pub mod home;
 pub mod host;
 pub mod js;
 pub mod models;
+pub mod outside;
+pub mod place;
+pub mod releases;
 pub mod settings;
 pub mod setup;
+pub mod speed;
 pub mod engine;
 pub mod status;
 
@@ -79,16 +83,18 @@ pub struct Brain {
     pub machine: Machine,
     /// Bob's own engine (Lamplight): what runs, and how it is started (engine/). Holds nothing until the cut-over.
     pub engine: engine::Engines,
+    /// Programs and web pages some routes ask (nvidia-smi, GitHub's releases). Tests pass a fake.
+    pub outside: std::sync::Arc<dyn outside::Outside>,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real) }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
-        Brain { home, machine, engine: engine::Engines::default() }
+        Brain { home, machine, engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real) }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -145,6 +151,13 @@ pub const ROUTES: &[Route] = &[
     Route { group: "catalog", method: "GET", path: "/api/catalog/latest", handle: catalog::latest },
     Route { group: "setup", method: "GET", path: "/api/engines/check", handle: setup::engines_check },
     Route { group: "setup", method: "GET", path: "/api/capabilities", handle: setup::get_capabilities },
+    Route { group: "place", method: "GET", path: "/api/brain-place", handle: place::brain_place },
+    Route { group: "place", method: "GET", path: "/api/guppi-cal", handle: place::guppi_cal },
+    Route { group: "ctx", method: "GET", path: "/api/brain-ctx", handle: place::brain_ctx },
+    Route { group: "speed", method: "GET", path: "/api/speed-test", handle: speed::speed_test },
+    Route { group: "speed", method: "GET", path: "/api/pc-check", handle: speed::pc_check },
+    Route { group: "speed-log", method: "GET", path: "/api/speed-log", handle: speed::speed_log },
+    Route { group: "releases", method: "GET", path: "/api/engines/latest", handle: releases::latest },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

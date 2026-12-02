@@ -1,0 +1,19 @@
+{
+ "v": 1,
+ "at": 1764600000000,
+ "pc": { "os": "linux", "cardGB": 12, "ramGB": 9999, "sharedGraphics": false, "be": 46, "gpu": "" },
+ "brains": {
+  "qwen3.6-35b-a3b-q3": {
+   "name": "Qwen3.6 35B-A3B (small)",
+   "when": "2026-12-01",
+   "cap": 2048,
+   "beatsBob": false,
+   "keepBob": true,
+   "why": "GUPPI didn't beat Bob's pick by 5% on a typical job, so Bob's own step stays.",
+   "rows": [
+    { "id": "bob", "step": 0, "cache": false, "readTps": 980.0, "tps": 31.5, "firstWordS": 16.7 },
+    { "id": "s2048", "step": 2048, "cache": true, "readTps": 1012.25, "tps": 31.9, "firstWordS": 16.2, "minFreeMiB": 610 }
+   ]
+  }
+ }
+}

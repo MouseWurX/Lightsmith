@@ -1,0 +1,16 @@
+{
+  "setupDone": true,
+  "gpuVramGB": 8,
+  "oneBrain": true,
+  "turbo": true,
+  "turboMem": "progressive82",
+  "turboSink": true,
+  "sessionBrains": { "coding": "qwen3-8b-q8", "gaming": "gemma4:e4b" },
+  "brainPlace": { "qwen3.6-35b-a3b-q3": { "mode": "auto", "cpuMoe": 20 } },
+  "brainMemType": { "qwen3.6-35b-a3b-q3": "sharp" },
+  "brainCtxOn": false,
+  "brainCtxStretch": false,
+  "brainCtx": { "qwen3.6-35b-a3b-q3": 131072, "qwen3-8b-q8": 524288 },
+  "speedLog": false,
+  "labEngine": "brainengine"
+}

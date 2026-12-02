@@ -1,0 +1,16 @@
+{
+ "schemaVersion": 2,
+ "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+ "layers": [
+  {
+   "mediaType": "application/vnd.ollama.image.model",
+   "digest": "sha256:a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4",
+   "size": 19411369600
+  },
+  {
+   "mediaType": "application/vnd.ollama.image.template",
+   "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+   "size": 1200
+  }
+ ]
+}
