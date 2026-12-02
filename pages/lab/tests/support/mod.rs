@@ -138,3 +138,66 @@ impl Harness {
     /// Sends a brain event to the page.
     pub fn event(&mut self, ev: Value) { self.page.on_event(&ev, &mut self.cx); self.settle(); }
 }
+
+/// One tool on its own, wired to a fake brain, for tests that press its buttons by calling its methods.
+/// `lab` is the `/api/lab` view handed to `show` (defaults to [`lab_view`]).
+pub struct ToolHarness<T: lightsmith_page_lab::kit::Tool> {
+    pub ctx: egui::Context,
+    pub cx: Ctx,
+    pub rx: Receiver<Reply>,
+    pub tool: T,
+    pub pending: std::collections::HashSet<String>,
+    pub lab: Value,
+    pub brain: FakeBrain,
+}
+
+impl<T: lightsmith_page_lab::kit::Tool> ToolHarness<T> {
+    /// Set routes on the returned harness's `brain` before calling `load`.
+    pub fn new(tool: T) -> Self {
+        let brain = FakeBrain::start();
+        let ctx = egui::Context::default();
+        lightsmith_ui::install(&ctx, lightsmith_ui::tokens::Theme::dark());
+        let (cx, rx) = Ctx::new(Brain::new(brain.port), || {});
+        ToolHarness { ctx, cx, rx, tool, pending: Default::default(), lab: lab_view(), brain }
+    }
+    /// Runs `f` with the tool and a `Net` (to call the tool's own methods, as a button press would), then settles.
+    pub fn with<R>(&mut self, f: impl FnOnce(&mut T, &mut lightsmith_page_lab::kit::Net) -> R) -> R {
+        let id = self.tool.id();
+        let mut net = lightsmith_page_lab::kit::Net::new(&mut self.cx, id, &mut self.pending);
+        let r = f(&mut self.tool, &mut net);
+        self.settle();
+        r
+    }
+    pub fn load(&mut self) { self.with(|t, n| t.load(n)); }
+    pub fn event(&mut self, ev: Value) { self.with(|t, n| t.event(&ev, n)); }
+    /// Draws the tool once.
+    pub fn frame(&mut self) {
+        let (tool, cx, pending, lab) = (&mut self.tool, &mut self.cx, &mut self.pending, &self.lab);
+        let id = tool.id();
+        let _ = self.ctx.run_ui(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(980.0, 780.0))), ..Default::default() }, |ui| {
+            let mut net = lightsmith_page_lab::kit::Net::new(cx, id, pending);
+            egui::CentralPanel::default().show_inside(ui, |ui| tool.show(ui, &mut net, lab));
+        });
+    }
+    /// Delivers replies to the tool until none is in flight (or 5 s pass).
+    pub fn settle(&mut self) {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop {
+            while let Ok(r) = self.rx.try_recv() { self.deliver(r); }
+            if self.pending.is_empty() {
+                std::thread::sleep(Duration::from_millis(20));
+                while let Ok(r) = self.rx.try_recv() { self.deliver(r); }
+                if self.pending.is_empty() { break; }
+            }
+            if Instant::now() > end { panic!("calls still in flight after 5 s: {:?}", self.pending); }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    fn deliver(&mut self, r: Reply) {
+        self.pending.remove(&r.tag);
+        let tag = r.tag.split_once(lightsmith_page_lab::kit::SEP).map(|(_, t)| t.to_string()).unwrap_or_default();
+        let id = self.tool.id();
+        let mut net = lightsmith_page_lab::kit::Net::new(&mut self.cx, id, &mut self.pending);
+        self.tool.reply(&tag, r.result, &mut net);
+    }
+}

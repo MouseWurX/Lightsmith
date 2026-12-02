@@ -51,3 +51,9 @@ fn an_unreachable_brain_shows_an_error_not_a_panic() {
     page.on_reply(r, &mut cx);
     let _ = ctx.run_ui(Default::default(), |ui| page.show(ui, &mut cx));
 }
+
+#[test]
+fn tool_harness_drives_one_tool() {
+    let mut h = ToolHarness::new(lightsmith_page_lab::tools::forge::Forge::default());
+    h.load(); h.frame();
+}
