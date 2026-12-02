@@ -1,0 +1,267 @@
+// The engine's life with a fake llama-server: start, the wait on /health, stop, a load that fails, one that is slow,
+// one that never answers, Stop pressed while loading, and starting again after a crash the way Node does (three
+// crashes in ten minutes and it waits). No model is ever run.
+//
+// This test runs without libtest (harness = false in Cargo.toml) so that its own program can be the fake engine:
+// copied in as llama-server and started with FAKE_LLAMA_SERVER=1, it acts as one (fake_server below, after Bob's
+// test/mock-llama-server.js). So `cargo test --test engine_life` needs nothing else built.
+
+use lightsmith_brain::engine::args::Facts;
+use lightsmith_brain::engine::extras::{Caps, Env};
+use lightsmith_brain::engine::gguf::write_fixture;
+use lightsmith_brain::engine::server::{health, Engine, Opts, Setup};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+struct Temp(PathBuf);
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// This program, which acts as the fake engine when FAKE_LLAMA_SERVER is set.
+fn fake() -> PathBuf {
+    std::env::current_exe().unwrap()
+}
+
+// ---------- the fake llama-server ----------
+// The same flags and /health as llama-server, no model. It says it is loading (503) for a while, prints load progress
+// the way Lamplight does, then answers 200. Environment keys script it:
+//   FAKE_LOAD_MS    how long it loads (default 300)
+//   FAKE_SILENT_MS  how long before it listens at all (an engine that gives no answer)
+//   FAKE_FAIL       1: refuses a setting and stops at once, as an engine given a bad flag does
+//   FAKE_CRASH_MS   stops by itself (code 3) this long after it has loaded
+//   FAKE_RECORD     a file it adds its arguments to, one start per line
+fn fake_server() {
+    use std::io::{Read, Write};
+    let ms = |k: &str, d: u64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let arg = |f: &str| argv.iter().position(|a| a == f).and_then(|i| argv.get(i + 1)).cloned().unwrap_or_default();
+    if let Ok(f) = std::env::var("FAKE_RECORD") {
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+            let _ = writeln!(file, "{}", argv.join("\t"));
+        }
+    }
+    if std::env::var("FAKE_FAIL").as_deref() == Ok("1") {
+        eprintln!("error: invalid argument: --bad-flag");
+        std::process::exit(1);
+    }
+    let port: u16 = arg("--port").parse().expect("--port");
+    let start = Instant::now();
+    std::thread::sleep(Duration::from_millis(ms("FAKE_SILENT_MS", 0)));
+    let load = Duration::from_millis(ms("FAKE_LOAD_MS", 300));
+    // A restart can come before the crashed one's port is free again, so try for up to 3 s, as a real server's
+    // socket would be ready by then.
+    let listener = (0..60)
+        .find_map(|_| std::net::TcpListener::bind(("127.0.0.1", port)).ok().or_else(|| {
+            std::thread::sleep(Duration::from_millis(50));
+            None
+        }))
+        .expect("port");
+    std::thread::spawn(move || {
+        for p in (0..=100).step_by(10) {
+            eprintln!("load_progress: text_model {p}");
+            std::thread::sleep(load / 11);
+        }
+    });
+    if let Some(crash) = std::env::var("FAKE_CRASH_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+        std::thread::spawn(move || {
+            std::thread::sleep(load + Duration::from_millis(crash));
+            eprintln!("CUDA error: an illegal memory access was encountered");
+            std::process::exit(3);
+        });
+    }
+    for s in listener.incoming() {
+        let Ok(mut s) = s else { continue };
+        let mut buf = [0u8; 2048];
+        let n = s.read(&mut buf).unwrap_or(0);
+        let req = String::from_utf8_lossy(&buf[..n]);
+        let (code, body) = match req.split_whitespace().nth(1).unwrap_or("") {
+            "/health" if start.elapsed() >= load => ("200 OK", r#"{"status":"ok"}"#),
+            "/health" => ("503 Service Unavailable", r#"{"error":{"code":503,"message":"Loading model"}}"#),
+            _ => ("404 Not Found", "{}"),
+        };
+        let _ = write!(s, "HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+    }
+}
+
+fn main() {
+    if std::env::var_os("FAKE_LLAMA_SERVER").is_some() {
+        return fake_server();
+    }
+    let filter: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+    let tests: &[(&str, fn())] = &[
+        ("starts_waits_through_loading_and_stops_cleanly", starts_waits_through_loading_and_stops_cleanly),
+        ("a_slow_load_is_not_a_failure_while_health_says_loading", a_slow_load_is_not_a_failure_while_health_says_loading),
+        ("an_engine_that_never_answers_fails_after_the_load_timeout", an_engine_that_never_answers_fails_after_the_load_timeout),
+        ("an_engine_that_stops_while_loading_says_why", an_engine_that_stops_while_loading_says_why),
+        ("stop_pressed_while_loading_ends_the_load", stop_pressed_while_loading_ends_the_load),
+        ("after_a_crash_it_starts_again_until_three_crashes_in_ten_minutes", after_a_crash_it_starts_again_until_three_crashes_in_ten_minutes),
+        ("a_crash_while_a_reply_runs_is_left_to_that_reply", a_crash_while_a_reply_runs_is_left_to_that_reply),
+    ];
+    let picked: Vec<_> = tests.iter().filter(|(n, _)| filter.is_empty() || filter.iter().any(|f| n.contains(f.as_str()))).collect();
+    // Each test runs on its own thread at once, as libtest would; each has its own home, port and engine.
+    let runs: Vec<_> = picked.iter().map(|(n, f)| (*n, std::thread::spawn(*f))).collect();
+    let mut failed = 0;
+    for (n, r) in runs {
+        let ok = r.join().is_ok();
+        println!("test {n} ... {}", if ok { "ok" } else { "FAILED" });
+        failed += usize::from(!ok);
+    }
+    println!("\ntest result: {}. {} passed; {failed} failed", if failed == 0 { "ok" } else { "FAILED" }, picked.len() - failed);
+    std::process::exit(i32::from(failed > 0));
+}
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+}
+
+struct Home {
+    _t: Temp,
+    root: PathBuf,
+    cfg: Value,
+    record: PathBuf,
+}
+
+fn home(tag: &str, load_timeout: u64) -> Home {
+    let root = std::env::temp_dir().join(format!("ls-engine-life-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let exe = root.join("home/brain-engine").join(format!("llama-server{}", std::env::consts::EXE_SUFFIX));
+    std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    // A link, not a copy: a copy is open for writing for a moment, and a test on another thread starting its engine
+    // then inherits that open file, so the kernel refuses to run it ("Text file busy").
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(fake(), &exe).unwrap();
+    #[cfg(not(unix))]
+    std::fs::copy(fake(), &exe).unwrap();
+    let gguf = root.join("models/Tiny-Q4_K_M.gguf");
+    write_fixture(&gguf, &[("general.architecture".into(), json!("qwen3")), ("tokenizer.chat_template".into(), json!("x"))], &[], 1 << 20).unwrap();
+    let cfg = json!({
+        "agentDir": root.join("home"), "dataDir": root.join("home/inn/bob"), "innDir": root.join("home/inn"), "gpuVramGB": 16,
+        "llamacpp": { "exe": exe, "port": free_port(), "loadTimeoutSeconds": load_timeout, "models": { "tiny": gguf } }
+    });
+    Home { record: root.join("starts.txt"), _t: Temp(root.clone()), root, cfg }
+}
+
+fn engine(h: &Home, more: &[(&str, &str)]) -> Engine {
+    let facts = Facts { free_ram: 8e9, container_free: f64::INFINITY, total_ram: 16e9, cpus: 8, cpu_model: "Test CPU".into(), arm: false, platform: lightsmith_brain::engine::platform(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: h.root.join("templates") };
+    let mut env: Env = more.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    env.insert("FAKE_RECORD".into(), h.record.to_string_lossy().into());
+    env.insert("FAKE_LLAMA_SERVER".into(), "1".into());
+    let mut s = Setup::new(facts, env);
+    s.poll = Duration::from_millis(25);
+    s.restart_delay = Duration::from_millis(100);
+    s.connect = Duration::from_millis(500);
+    Engine::new(s)
+}
+
+fn starts(h: &Home) -> usize {
+    std::fs::read_to_string(&h.record).map(|t| t.lines().count()).unwrap_or(0)
+}
+
+fn wait_until(what: &str, f: impl Fn() -> bool) {
+    let until = Instant::now() + Duration::from_secs(20);
+    while !f() {
+        assert!(Instant::now() < until, "timed out waiting: {what}");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+
+fn starts_waits_through_loading_and_stops_cleanly() {
+    let h = home("start", 300);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "600")]);
+    let o = Opts { ctx: Some(8192), cpu: false };
+    let secs = e.start(&h.cfg, "tiny", &o).unwrap();
+    assert!(secs >= 0.5, "it waited for the brain to load ({secs} s)");
+    let r = e.report();
+    assert_eq!((r.state.as_str(), r.model.as_deref()), ("ready", Some("tiny")));
+    assert!(r.progress.is_some(), "load progress is read from the engine's own lines");
+    assert!(r.args.windows(2).any(|w| w[0] == "-c" && w[1] == "8192"));
+    assert_eq!(health(r.port, Duration::from_millis(500)), Some(200));
+    assert!(e.is_loaded("tiny", &o));
+    assert!(!e.is_loaded("tiny", &Opts { ctx: Some(4096), cpu: false }), "another chat memory size is another load");
+    let l = e.loaded();
+    assert_eq!((l.len(), l[0].name.as_str(), l[0].ctx, l[0].uses_card), (1, "tiny", 8192, true));
+    let data = h.root.join("home/inn/bob");
+    let line = std::fs::read_to_string(data.join("llama-server-args.txt")).unwrap();
+    assert!(line.contains("--port") && line.contains("Tiny-Q4_K_M.gguf"), "the exact command is kept: {line}");
+    assert_eq!(std::fs::read_to_string(data.join("llama-server.pid")).unwrap(), r.pid.unwrap().to_string());
+    assert!(e.estimate_load(&h.cfg, "tiny") <= 2, "the load time is remembered");
+    e.stop();
+    assert_eq!(e.report().state, "stopped");
+    assert!(e.loaded().is_empty());
+    wait_until("the engine let go of its port", || health(r.port, Duration::from_millis(200)).is_none());
+}
+
+
+fn a_slow_load_is_not_a_failure_while_health_says_loading() {
+    let h = home("slow", 1);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "2500")]);
+    let secs = e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    assert!(secs >= 2.4, "a 2.5 s load with a 1 s load timeout still loads ({secs} s)");
+    e.stop();
+}
+
+
+fn an_engine_that_never_answers_fails_after_the_load_timeout() {
+    let h = home("silent", 1);
+    let e = engine(&h, &[("FAKE_SILENT_MS", "60000")]);
+    let t = Instant::now();
+    let err = e.start(&h.cfg, "tiny", &Opts::default()).unwrap_err();
+    assert!(err.contains("took too long to load"), "{err}");
+    assert!(t.elapsed() < Duration::from_secs(10));
+    assert_eq!(e.report().state, "stopped");
+    assert!(h.root.join("home/inn/bob/llama-server-load-failed.txt").is_file());
+}
+
+
+fn an_engine_that_stops_while_loading_says_why() {
+    let h = home("fail", 300);
+    let e = engine(&h, &[("FAKE_FAIL", "1")]);
+    let err = e.start(&h.cfg, "tiny", &Opts::default()).unwrap_err();
+    assert!(err.contains("llama-server stopped while loading tiny (code 1)"), "{err}");
+    assert!(err.contains("invalid argument"), "its last words are kept: {err}");
+    let saved = std::fs::read_to_string(h.root.join("home/inn/bob/llama-server-load-failed.txt")).unwrap();
+    assert!(saved.contains("invalid argument") && saved.contains("--port"));
+}
+
+
+fn stop_pressed_while_loading_ends_the_load() {
+    let h = home("stopload", 300);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "5000")]);
+    let e2 = e.clone();
+    let cfg = h.cfg.clone();
+    let t = std::thread::spawn(move || e2.start(&cfg, "tiny", &Opts::default()));
+    wait_until("the load started", || e.report().state == "loading");
+    assert!(e.stop_load());
+    assert_eq!(t.join().unwrap().unwrap_err(), "Stopped.");
+    assert_eq!(e.report().state, "stopped");
+}
+
+
+fn after_a_crash_it_starts_again_until_three_crashes_in_ten_minutes() {
+    let h = home("crash", 300);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "100"), ("FAKE_CRASH_MS", "150")]);
+    e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    wait_until("three starts", || starts(&h) >= 3);
+    wait_until("the third crash is counted", || e.report().crashes >= 3);
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(starts(&h), 3, "no fourth start after three crashes in ten minutes");
+    let notes = e.take_notes();
+    assert!(notes.iter().any(|n| n.starts_with("My engine crashed 3 times in 10 minutes running the tiny brain")), "{notes:?}");
+    assert_eq!(e.report().state, "stopped");
+}
+
+
+fn a_crash_while_a_reply_runs_is_left_to_that_reply() {
+    let h = home("busy", 300);
+    let e = engine(&h, &[("FAKE_LOAD_MS", "100"), ("FAKE_CRASH_MS", "100")]);
+    e.start(&h.cfg, "tiny", &Opts::default()).unwrap();
+    e.busy(true);
+    wait_until("the crash is counted", || e.report().crashes >= 1);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(starts(&h), 1);
+}

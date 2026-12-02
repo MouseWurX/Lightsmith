@@ -1,0 +1,6 @@
+{
+  "session": "light",
+  "ollamaKeepAlive": "-1",
+  "sessionBrains": { "gaming": "qwen3-4b-instruct-2507" },
+  "rentals": { "list": [{ "id": "BAD-ID", "service": "openrouter", "model": "x/y" }], "current": "BAD-ID" }
+}

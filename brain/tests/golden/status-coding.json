@@ -1,0 +1,58 @@
+{
+  "GET /api/brain": {
+    "status": 200,
+    "body": {
+      "mode": "always",
+      "holds": false,
+      "bigSession": true,
+      "session": "Coding",
+      "state": "asleep",
+      "models": [],
+      "gb": 0,
+      "ramGB": null,
+      "chatBrain": "coder-big",
+      "sleepAfter": "2½ minutes",
+      "bigGrace": "2 minutes",
+      "wakeSeconds": 13,
+      "engineOk": true,
+      "speed": null,
+      "handoff": {
+        "card": "free",
+        "loading": null,
+        "waiting": 0,
+        "painter": "unavailable",
+        "ready": {}
+      }
+    }
+  },
+  "GET /api/status": {
+    "status": 200,
+    "body": {
+      "state": "idle",
+      "model": null,
+      "detail": "",
+      "busy": false,
+      "session": {
+        "id": "coding",
+        "label": "Coding",
+        "icon": "🛠",
+        "what": "The coding brain does everything, with its full memory for long files. Small side jobs run on the processor.",
+        "brain": "coding"
+      },
+      "waiting": 0,
+      "ollama": true,
+      "engine": "Brain Engine",
+      "loaded": [],
+      "models": {
+        "bob": "qwen3.6-35b-a3b",
+        "tinker": "coder-big",
+        "ledger": "qwen3.6-35b-a3b",
+        "scout": "qwen3.6-35b-a3b",
+        "painter": "qwen3.6-35b-a3b",
+        "reviewer": "qwen3.6-35b-a3b"
+      },
+      "cloud": false,
+      "rented": "Big Qwen on OpenRouter"
+    }
+  }
+}

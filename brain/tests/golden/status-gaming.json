@@ -1,0 +1,61 @@
+{
+  "GET /api/brain": {
+    "status": 200,
+    "body": {
+      "mode": "always",
+      "holds": true,
+      "bigSession": false,
+      "session": "Gaming",
+      "state": "asleep",
+      "models": [],
+      "gb": 0,
+      "ramGB": null,
+      "chatBrain": "qwen3-4b-instruct-2507",
+      "sleepAfter": null,
+      "bigGrace": "2 minutes",
+      "wakeSeconds": 15,
+      "engineOk": false,
+      "speed": null,
+      "handoff": {
+        "card": "free",
+        "loading": null,
+        "waiting": 0,
+        "painter": "unavailable",
+        "ready": {}
+      }
+    }
+  },
+  "GET /api/status": {
+    "status": 200,
+    "body": {
+      "state": "idle",
+      "model": null,
+      "detail": "",
+      "busy": false,
+      "session": {
+        "id": "light",
+        "label": "Gaming",
+        "icon": "🎮",
+        "what": "Keeps the graphics card for your games. Bob chats and listens on the processor with a small brain, which usually starts answering within a few seconds. Pictures and big jobs wait until you switch back. How much of the card he may borrow is set in Settings, Speed & memory (Automatic to start with).",
+        "whatMac": "Keeps memory free for your games. Bob chats and listens on the processor with a small brain, which usually starts answering within a few seconds. Pictures and big jobs wait until you switch back.",
+        "brain": "gaming",
+        "cpu": true,
+        "effortLow": true
+      },
+      "waiting": 0,
+      "ollama": false,
+      "engine": "Ollama",
+      "loaded": [],
+      "models": {
+        "bob": "gemma4:26b",
+        "tinker": "",
+        "ledger": "",
+        "scout": "",
+        "painter": "",
+        "reviewer": ""
+      },
+      "cloud": false,
+      "rented": ""
+    }
+  }
+}

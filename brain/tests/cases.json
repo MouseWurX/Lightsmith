@@ -1,0 +1,82 @@
+{
+  "_": "Parity cases: each home under tests/homes/ is copied twice; Bob's Node brain (BOB_APP) answers the calls on one copy and lightsmith-brain on the other, in order. Calls whose route isn't ported yet are skipped. 'ignore' lists JSON pointers left out of the comparison, each with its reason.",
+  "ignore": {
+    "/api/status": {
+      "/version": "Node's build number; Lightsmith has its own"
+    }
+  },
+  "homes": {
+    "fresh": [
+      "GET /api/history",
+      "GET /api/history?session=main&all=1",
+      "GET /api/chats",
+      "GET /api/settings",
+      "GET /api/status",
+      "GET /api/topics",
+      "GET /api/search?q=cat",
+      "GET /api/pins?session=main",
+      "GET /api/brain"
+    ],
+    "chatty": [
+      "GET /api/history",
+      "GET /api/history?all=1",
+      "GET /api/history?session=main&all=0",
+      "GET /api/history?session=work-1",
+      "GET /api/history?session=wo.rk_-1",
+      "GET /api/history?session=cleared-chat",
+      "GET /api/history?session=cleared-chat&all=1",
+      "GET /api/history?session=phone-a1",
+      "GET /api/history?session=longtitle",
+      "GET /api/history?session=empty",
+      "GET /api/history?session=nope",
+      "GET /api/history?session=",
+      "GET /api/chats",
+      "GET /api/topics",
+      "GET /api/topics/messages?id=t1",
+      "GET /api/topics/messages?id=t2",
+      "GET /api/topics/messages?id=t3",
+      "GET /api/topics/messages?id=missing",
+      "GET /api/topics/messages",
+      "GET /api/search?q=cat",
+      "GET /api/search?q=Starfall",
+      "GET /api/search?q=needle",
+      "GET /api/search?q=STARFALL%20map",
+      "GET /api/search?q=%C3%BCn%C3%AFc%C3%B6d%C3%A9",
+      "GET /api/search?q=%E7%8C%AB",
+      "GET /api/search?q=i%CC%87stanbul",
+      "GET /api/search?q=%CE%BF%CE%B4%CE%BF%CF%82",
+      "GET /api/search?q=undefined",
+      "GET /api/search?q=a",
+      "GET /api/search?q=",
+      "GET /api/search",
+      "GET /api/search?q=lisbon",
+      "GET /api/search?q=tabby+six",
+      "GET /api/search?q=budget",
+      "GET /api/search?q=forgotten",
+      "GET /api/search?q=sent",
+      "GET /api/search?q=lorem",
+      "GET /api/search?q=room",
+      "GET /api/pins?session=main",
+      "GET /api/pins?session=guest-abc",
+      "GET /api/pins",
+      "GET /api/pins?session=work-1",
+      "GET /api/search?q=%F0%9F%90%88",
+      "GET /api/history?session=longtitle&all=1",
+      "GET /api/search?q=word+abc"
+    ],
+    "many": [
+      "GET /api/settings"
+    ],
+    "broken": [
+      "GET /api/settings"
+    ],
+    "status-coding": [
+      "GET /api/status",
+      "GET /api/brain"
+    ],
+    "status-gaming": [
+      "GET /api/status",
+      "GET /api/brain"
+    ]
+  }
+}

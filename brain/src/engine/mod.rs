@@ -1,0 +1,147 @@
+// Bob's own engine, Lamplight (llama-server), run from Rust: which program, the exact command line Node builds
+// (args.rs, with the levers in extras.rs and the brain file's header in gguf.rs), and starting, waiting for, stopping
+// and restarting it (server.rs). Lamplight itself carries over unchanged: the same flags and environment keys.
+//
+// This is a "cut-over" part (PORT.md): while Node runs it owns the engine, so nothing here starts one on its own.
+// The status routes read what this engine holds, which is nothing until the cut-over.
+
+pub mod args;
+pub mod extras;
+pub mod gguf;
+pub mod js;
+pub mod server;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub use args::{Facts, Memory, Profile};
+pub use extras::{Caps, Env};
+pub use server::{Engine, Loaded, Opts, Report, Setup};
+
+/// Reads an environment key (the real process's, or a test's own).
+pub type EnvFn = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+/// The brain's engines and what they need to know about the computer.
+pub struct Engines {
+    pub main: Engine,
+    /// Environment keys the brain sees (cloud keys, PATH).
+    pub env: EnvFn,
+    /// process.platform: linux, win32, darwin.
+    pub platform: String,
+    /// Whether the computer's facts are read when a brain loads (false in tests, which pass their own).
+    pub live: bool,
+    /// Bob's chat templates (src/templates in Bob; shipped beside the program in Lightsmith).
+    pub templates: PathBuf,
+}
+
+/// Node's process.platform for this build.
+pub fn platform() -> String {
+    match std::env::consts::OS {
+        "windows" => "win32".into(),
+        "macos" => "darwin".into(),
+        o => o.into(),
+    }
+}
+
+impl Default for Engines {
+    fn default() -> Self {
+        let templates = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("templates"))).unwrap_or_default();
+        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
+        Engines { main: Engine::new(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform: platform(), live: true, templates }
+    }
+}
+
+impl Engines {
+    /// For tests and tools: nothing is read from the computer; keys come from `env`.
+    pub fn quiet(env: EnvFn, platform: &str, facts: Facts) -> Self {
+        let templates = facts.template_dir.clone();
+        Engines { main: Engine::new(Setup::new(facts, Env::new())), env, platform: platform.into(), live: false, templates }
+    }
+
+    /// Loads a brain on the main engine. With `live`, the computer's facts are read first (memory, processors, the
+    /// engine's --help), as Node reads them while it builds the start.
+    pub fn start(&self, cfg: &serde_json::Value, model: &str, o: &Opts) -> Result<f64, String> {
+        if self.live {
+            let exe = args::exe_path(cfg, &self.platform);
+            let mut s = Setup::new(here(&exe, &self.platform, self.templates.clone()), std::env::vars().collect());
+            s.restart_delay = std::time::Duration::from_millis(1500);
+            self.main.set_setup(s);
+        }
+        self.main.start(cfg, model, o)
+    }
+}
+
+/// The computer's facts now (what Node's os module and the engine's --help say).
+pub fn here(exe: &std::path::Path, platform: &str, template_dir: PathBuf) -> Facts {
+    let help = help_text(exe);
+    let mem = |key: &str| -> f64 {
+        std::fs::read_to_string("/proc/meminfo")
+            .ok()
+            .and_then(|t| t.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_whitespace().nth(1)).and_then(|n| n.parse::<f64>().ok()))
+            .map(|kb| kb * 1024.0)
+            .unwrap_or(0.0)
+    };
+    let cg = |f: &str| std::fs::read_to_string(f).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit())).and_then(|t| t.parse::<f64>().ok());
+    let container_free = if platform == "linux" {
+        let (limit, used) = match cg("/sys/fs/cgroup/memory.max") {
+            Some(l) => (Some(l), cg("/sys/fs/cgroup/memory.current")),
+            None => (cg("/sys/fs/cgroup/memory/memory.limit_in_bytes"), cg("/sys/fs/cgroup/memory/memory.usage_in_bytes")),
+        };
+        match limit {
+            Some(l) if l > 0.0 && l < 2f64.powi(60) => (l - used.unwrap_or(0.0)).max(0.0),
+            _ => f64::INFINITY,
+        }
+    } else {
+        f64::INFINITY
+    };
+    let cpu_model = std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|t| t.lines().find(|l| l.starts_with("model name")).and_then(|l| l.split_once(':')).map(|(_, v)| v.trim().to_string())).unwrap_or_default();
+    Facts {
+        free_ram: mem("MemAvailable:"),
+        container_free,
+        total_ram: mem("MemTotal:"),
+        cpus: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
+        cpu_model,
+        arm: std::env::consts::ARCH.starts_with("arm") || std::env::consts::ARCH == "aarch64",
+        platform: platform.into(),
+        caps: args::kv_caps(exe, help.as_deref(), platform),
+        help,
+        container_limit: None,
+        on_battery: false,
+        template_dir,
+    }
+}
+
+/// The engine's --help, asked once with a 5 second limit; None when it isn't a llama-server or doesn't answer.
+pub fn help_text(exe: &std::path::Path) -> Option<String> {
+    let named = exe.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("llama-server"));
+    if !named || !exe.exists() {
+        return None;
+    }
+    use std::io::Read;
+    let mut c = std::process::Command::new(exe).arg("--help").stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().ok()?;
+    // Both pipes are read while it runs, so a long help text can't fill a pipe and stall it.
+    let read = |p: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut s = Vec::new();
+            if let Some(mut p) = p {
+                let _ = p.read_to_end(&mut s);
+            }
+            String::from_utf8_lossy(&s).into_owned()
+        })
+    };
+    let out = read(c.stdout.take().map(|o| Box::new(o) as Box<dyn Read + Send>));
+    let err = read(c.stderr.take().map(|e| Box::new(e) as Box<dyn Read + Send>));
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        if let Ok(Some(_)) = c.try_wait() {
+            break;
+        }
+        if std::time::Instant::now() > until {
+            let _ = c.kill();
+            let _ = c.wait();
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    Some(format!("{}{}", out.join().unwrap_or_default(), err.join().unwrap_or_default()))
+}

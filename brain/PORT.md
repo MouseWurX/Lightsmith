@@ -1,0 +1,107 @@
+# Porting Bob's brain to Rust
+
+Bob's brain program (MouseWurX/Bob, `app/src`, about 83K lines of Node) moves into `lightsmith-brain` one route group
+at a time. bob-core stays the front door: `--rust history,chats` (or `BOB_CORE_RUST`) answers those groups in Rust,
+and everything else still goes to Node. Off by default. Node leaves when every group is here.
+
+## Rules
+
+- A group is ported only with a parity test: `tests/parity.rs` starts Bob's real brain on one copy of a test home and
+  this crate on another, sends the same calls (`tests/cases.json`) and compares status and JSON. Without a Bob
+  checkout the answers recorded in `tests/golden/` stand in for Node. Record again after changing a case:
+  `BOB_APP=<bob>/app LIGHTSMITH_RECORD=1 cargo test --release -p lightsmith-brain --test parity`.
+- Keep Bob's behaviour and its tested defaults. Lamplight carries over unchanged.
+- Brain calls: a connect timeout only, never a whole-request timeout; check `/health` before calling a server lost;
+  keep the prompt prefix byte-identical to Node's so the server's cache works.
+- Thinking is on only for plan and review steps. Higher Effort means more workflow, never more thinking. No thinking
+  budgets.
+- Rust answers only while the home has no passcode lock and no people's profiles (`Brain::may_answer`).
+- Handlers never read the real computer in tests: homes live under `tests/homes/`, environment keys are passed in.
+
+## While Node still runs
+
+Node keeps its own copy of settings and chats in memory. So, until Node is gone:
+
+- Routes that only read files can be switched on at once (Rust reads the files fresh on each call).
+- Routes that write, or that report what Node is running (the engine, the queue), stay Node's. Their Rust ports are
+  built and parity-tested now, and switch on together when Node leaves (the "cut-over" groups below).
+
+### Chats while Node runs
+
+Node keeps each chat it has opened in memory (brain-chats.js session) and writes `sessions/<id>.json` when a turn
+ends (saveSession, in the turn's finally). Your message goes into memory as the turn starts, and Bob's replies and tool
+steps as they come; none of it reaches the file until the turn is over. So /api/history read from the file is behind
+Node's by the whole running turn (seconds for a quick answer, as long as the job for a long one), and then catches up
+at once. Node also never re-reads a chat it holds: a chat file written by another path while Node holds that chat
+(a phone carrying the same `phone-...` chat again, or a chat brought in under an id that was opened while empty) shows
+in Rust at once and in Node only after a restart. Guest chats are never written, so only Node shows them.
+/api/chats, /api/topics, /api/search and /api/pins read the files in Node too, so they match Node while it runs.
+
+Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/delete (msg-menu.js), turn undo
+(turn-changes.js), /api/chat/compact, /api/chat/redo, /api/chat/clear, fading in delete mode, the Topics changes
+(/api/topics/*, /api/hk/*, /api/pin), /api/pins POST, and chat export (/api/chats/save, a file download, not JSON).
+
+## Order and state
+
+| Step | Group | Routes | State |
+|---|---|---|---|
+| 1 | history | GET /api/history | ported, parity-tested (cut-over: Node answers from memory, the file lags a running turn) |
+| 1 | chats | GET /api/chats, /api/topics, /api/topics/messages, /api/search, /api/pins | ported, parity-tested (can switch on now: Node reads these from the files too) |
+| 1 | settings | GET /api/settings | ported, parity on 3 homes (runtime fields: cut-over; see below) |
+| 1 | status | GET /api/status, /api/brain | cut-over: parity on idle homes (fresh, status-coding, status-gaming); Ollama asked live, picture engine and queue as never started |
+| 2 | engine | Lamplight start/stop, health, model load | cut-over: command line and Lamplight keys match Node on 16 starts and 6 engine picks (tests/engine_args.rs), start/health/stop/crash restart against a fake server (tests/engine_life.rs); beside role, shared graphics, step fit, hot experts and Bob-Net spread not yet ported |
+| 3 | agent | POST /api/chat: the agent loop, tools, Effort workflows | prompt assembly in progress (cut-over) |
+| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 24 requests in 11 recorded turns byte-identical (tests/prompts.rs); unported settings refused by name; tools, approvals, queue and events not started |
+| 4 | the rest | Lab, setup, catalog, hands, voice, pictures, Bob-Net, ... | not started |
+
+## Settings (config.rs, settings.rs)
+
+`Brain::cfg()` is src/config.js loadConfig, ported in `config.rs`: config.json, the folders Bob works out, and
+inn/bob/settings.json laid over it the way Node does at start (readSaved, checkSettings, newDefaults, shareDefaults,
+mergeSettings with every cleaner, the one-time moves to stock Qwen, to Hearing you without Ollama and to the Mercury
+lamp, onlyBrainEngine, callMe, autostart, the Save folder). Rust never writes: where Node writes a one-time fix back
+at start, the same result is worked out in memory on every read. Everything about the computer (system, user name,
+home folder, memory, time zone, environment keys) comes from a `Machine`; tests pass a made-up one.
+
+- Secrets stay out of cfg: every non-empty string under a field named passcode, password, token, key, apiKey,
+  secret, botToken or doorKey (secret-box.js SECRET_FIELDS), in config.json and settings.json alike. keys.json is
+  never read for its values: `config::key_saved` only says whether a key is there (HF_TOKEN, XAI_API_KEY), and a
+  locked one counts as there.
+- Not cleaned yet, passed on as saved: moreTools, presetList and rentals (their cleaners make random ids or parse
+  web addresses). Nothing in GET /api/settings reads them.
+- Not ported: formatCheck, a waiting restore (backup-apply.js), and cfg.catalogFile (a catalogue file named in
+  config.json); the shipped list is `data/catalog.json`.
+- The fixed tables Node builds its answers from (version, labels, voices, sessions, looks, switch lists, defaults)
+  are generated from a Bob checkout into `data/bob-tables.json`, with `data/catalog.json`:
+  `node brain/tools/bob-tables.mjs <bob>/app`. Run it again whenever Bob changes them, then record again.
+
+### Runtime fields
+
+GET /api/settings fields that come from Node's running state. Rust gives what Node gives while idle with nothing
+running; they move to Rust's own state at cut-over.
+
+| Field | Idle answer | Node's source |
+|---|---|---|
+| ownBarNow, trayHere | false | the desktop window (globalThis.bobWindow) |
+| autostart | the Start-up folder shortcut | Electron's login item when Bob runs as the desktop app |
+| readingSteps | by the card only | engine.recentPrompts (Auto looks at the last 3 prompts) |
+| readingWhy | "" | engine.readingWhy |
+| onBattery | null | batteryNow() |
+| docIndex | null | the housekeeper's document index |
+| netBobs, selfWork.bobNet | [], 0 | other Bobs on Bob-Net (brain.lenders) |
+| gamingCardNow | null | engine.currentCard |
+| engineUpdates.waiting | [] | engine updates queued by the engine keeper |
+| memoryBanks.last | null | what the last message recalled |
+| focusNow | { on: false } | a running focus timer |
+| profiles.current and the current* fields | the owner ("main") | the person switched in |
+| passcodeLock.open | false | the vault key held after the passcode is typed |
+| computerLabRoom, openscadHere, platform, os, features, autostart | from `Machine` | the computer itself |
+
+Not ported in the view: looks made on the character screen ("c:" ids) read as the default look's words.
+
+## Running it (off by default)
+
+`LIGHTSMITH_CORE=1` makes the window start Node on a port of its own (BOB_PORT) and bob-core on Bob's usual port in
+front of it, with `--brain-own-port` (Node trusts only its own port as "this computer", so bob-core passes Host,
+Origin and Referer on with Node's port, and Location back). Add groups with `BOB_CORE_RUST`, for example
+`BOB_CORE_RUST=chats`. While it is on, phones and other computers with remote access reach Node on the inner port.

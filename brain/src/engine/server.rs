@@ -1,0 +1,652 @@
+// Running llama-server (Lamplight or llama.cpp): start it with the command line args.rs builds, wait until /health says
+// the brain is in, stop it cleanly, and start it again after a crash the way Bob's src/llamacpp.js does
+// (startEngineNow, stopServer, crashed, isLoaded, idle let-go aside).
+//
+// The wait for a brain: /health is asked with a connect timeout only. While the engine answers that it is still
+// loading (503), the load goes on, however long a big brain takes; only an engine that stops, or one that gives no
+// answer at all for the load timeout (llamacpp.loadTimeoutSeconds, 300 s), fails the load. (Node also stops a load
+// that runs past the load timeout while the engine says it is loading; the port does not, by design.)
+//
+// One engine runs one brain at a time. Every public call takes the lock only briefly; the slow parts (the wait, the
+// stop) run without holding it.
+
+use super::args::{self, Built, Facts, Memory, DEFAULT_CTX};
+use super::extras::Env;
+use super::js::{num, truthy};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+/// engine-care.js: three crashes in ten minutes and the engine is not started again for a while.
+pub const CRASH_LIMIT: usize = 3;
+pub const CRASH_WINDOW: Duration = Duration::from_secs(600);
+const TAIL: usize = 4000;
+const FULL: usize = 256 * 1024;
+
+/// How the engine is set up: the computer's facts, the environment it starts from, and its waits.
+#[derive(Debug, Clone)]
+pub struct Setup {
+    pub facts: Facts,
+    /// The environment llama-server starts from (Bob's own); the keys Bob adds go on top.
+    pub parent_env: Env,
+    /// How often /health is asked while a brain loads.
+    pub poll: Duration,
+    /// How long after a crash it is started again (Node: 1.5 s).
+    pub restart_delay: Duration,
+    /// Connect timeout for /health.
+    pub connect: Duration,
+}
+
+impl Setup {
+    pub fn new(facts: Facts, parent_env: Env) -> Self {
+        Setup { facts, parent_env, poll: Duration::from_millis(500), restart_delay: Duration::from_millis(1500), connect: Duration::from_secs(2) }
+    }
+}
+
+/// One load asked for.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Opts {
+    pub ctx: Option<u64>,
+    pub cpu: bool,
+}
+
+/// What the engine is doing, for status pages.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Report {
+    /// "stopped", "loading", "ready"
+    pub state: String,
+    pub model: Option<String>,
+    pub ctx: Option<u64>,
+    pub cpu: bool,
+    pub port: u16,
+    pub pid: Option<u32>,
+    pub args: Vec<String>,
+    /// Crashes of the current brain in the last ten minutes.
+    pub crashes: usize,
+    /// How far the weights have loaded (0-100), from the engine's own output.
+    pub progress: Option<u8>,
+}
+
+/// One brain in memory, as Node's loaded() lists it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Loaded {
+    pub name: String,
+    pub size: u64,
+    pub ctx: u64,
+    pub uses_card: bool,
+}
+
+impl Loaded {
+    /// Node's shape: { name, own, size, vram, split, usesCard, ctx }. The card's share per process (nvidia-smi) is not
+    /// read here, so vram is 0 and split false, as in Node when nvidia-smi can't say.
+    pub fn json(&self) -> Value {
+        json!({ "name": self.name, "own": false, "size": self.size, "vram": 0, "split": false, "usesCard": self.uses_card, "ctx": self.ctx })
+    }
+}
+
+struct Run {
+    child: Child,
+    gen: u64,
+}
+
+#[derive(Default)]
+struct State {
+    run: Option<Run>,
+    gen: u64,
+    current: Option<String>,
+    opts: Opts,
+    cfg: Value,
+    loaded_ok: bool,
+    starting: bool,
+    port: u16,
+    args: Vec<String>,
+    mem: Memory,
+    crashes: BTreeMap<String, Vec<Instant>>,
+    notes: Vec<String>,
+    load_times: BTreeMap<String, f64>,
+    times_read: bool,
+    progress: Option<u8>,
+    /// Calls running on the engine now (a reply in flight); a crash then is left to the reply to load again.
+    active: u32,
+}
+
+/// The engine: one llama-server and what it holds.
+#[derive(Clone)]
+pub struct Engine {
+    st: Arc<Mutex<State>>,
+    setup: Arc<Mutex<Setup>>,
+    tail: Arc<Mutex<(String, String)>>,
+    stop_load: Arc<AtomicBool>,
+}
+
+fn now_ms() -> u128 {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+}
+
+/// Whether nothing listens on this port of this computer's own address (engine-care.js portFree).
+pub fn port_free(port: u16) -> bool {
+    TcpListener::bind(("127.0.0.1", port)).is_ok()
+}
+
+/// The port to start on: the usual one when it's free, else one of a few spare ones (every third, so the second
+/// server's, the memory search's and hearing's ports beside it stay clear). None: none free.
+pub fn pick_port(base: u16, avoid: &[u16], free: &dyn Fn(u16) -> bool) -> Option<u16> {
+    if free(base) {
+        return Some(base);
+    }
+    (1..=6u16).map(|k| base.saturating_add(7 + k * 3)).find(|p| !avoid.contains(p) && free(*p))
+}
+
+/// GET /health on the engine: Some(status) when it answered, None when nothing answered. Connect timeout only; the
+/// read waits for an answer that has started, with a generous idle limit so a wedged socket can't hold a caller forever.
+pub fn health(port: u16, connect: Duration) -> Option<u16> {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut s = TcpStream::connect_timeout(&addr, connect).ok()?;
+    let _ = s.set_read_timeout(Some(Duration::from_secs(30)));
+    s.write_all(format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes()).ok()?;
+    let mut buf = [0u8; 64];
+    let mut got = Vec::new();
+    while !got.windows(2).any(|w| w == b"\r\n") {
+        let n = s.read(&mut buf).ok()?;
+        if n == 0 {
+            break;
+        }
+        got.extend_from_slice(&buf[..n]);
+    }
+    String::from_utf8_lossy(&got).split_whitespace().nth(1)?.parse().ok()
+}
+
+/// hang-guard.js loadDots: a reader for the engine's load progress ("load_progress: text_model N", or llama.cpp's dots).
+#[derive(Default)]
+pub struct Dots {
+    n: u32,
+    told: i32,
+    started: bool,
+}
+impl Dots {
+    pub fn feed(&mut self, d: &str) -> Option<u8> {
+        if !self.started {
+            self.started = true;
+            self.told = -1;
+        }
+        let mut at: i64 = -1;
+        let key = "load_progress: text_model ";
+        let mut rest = d;
+        while let Some(i) = rest.find(key) {
+            let tail = &rest[i + key.len()..];
+            let digits: String = tail.chars().take_while(|c| c.is_ascii_digit()).collect();
+            let after = tail[digits.len()..].chars().next();
+            if (1..=3).contains(&digits.len()) && after.is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_')) {
+                at = digits.parse::<i64>().unwrap_or(0).min(100);
+            }
+            rest = &tail[digits.len().max(1).min(tail.len())..];
+        }
+        if at >= 0 {
+            self.n = self.n.max(at as u32);
+        } else {
+            let mut got = 0u32;
+            if !d.is_empty() && d.chars().all(|c| c == '.' || c == '\r' || c == '\n') {
+                got = d.chars().filter(|c| *c == '.').count() as u32;
+            } else {
+                let c: Vec<char> = d.chars().collect();
+                let mut i = 0;
+                while i < c.len() {
+                    if c[i] == '.' && (i == 0 || !(c[i - 1].is_alphanumeric() || c[i - 1] == '_' || c[i - 1] == '.')) {
+                        let mut j = i;
+                        while j < c.len() && c[j] == '.' {
+                            j += 1;
+                        }
+                        let next_ok = j >= c.len() || !(c[j].is_alphanumeric() || c[j] == '_');
+                        if j - i >= 5 && next_ok {
+                            got += (j - i) as u32;
+                        }
+                        i = j;
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
+            if got == 0 {
+                return None;
+            }
+            self.n = (self.n + got).min(100);
+        }
+        if self.told < 0 || self.n as i32 - self.told >= 2 || (self.n == 100 && self.told < 100) {
+            self.told = self.n as i32;
+            return Some(self.n as u8);
+        }
+        None
+    }
+}
+
+#[cfg(unix)]
+fn term(pid: u32) {
+    extern "C" {
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
+    // SIGTERM, as Node's child.kill() sends: the engine shuts down cleanly.
+    unsafe {
+        kill(pid as i32, 15);
+    }
+}
+#[cfg(not(unix))]
+fn term(_pid: u32) {}
+
+/// Stops a child: asked politely first (SIGTERM), then made to after `grace`.
+fn stop_child(mut c: Child, grace: Duration) {
+    if matches!(c.try_wait(), Ok(Some(_))) {
+        return;
+    }
+    term(c.id());
+    let until = Instant::now() + grace;
+    while Instant::now() < until {
+        if matches!(c.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let _ = c.kill();
+    let _ = c.wait();
+}
+
+/// A llama-server left over from a crash holds the port: its pid file names it, and it is stopped when that process
+/// is really a llama-server (its command line says so).
+fn stop_leftover(pid_file: &Path) {
+    let Ok(t) = std::fs::read_to_string(pid_file) else { return };
+    let _ = std::fs::remove_file(pid_file);
+    let Ok(pid) = t.trim().parse::<u32>() else { return };
+    if pid == 0 || pid == std::process::id() {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let cmd = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+        if String::from_utf8_lossy(&cmd).to_lowercase().contains("llama-server") {
+            term(pid);
+            std::thread::sleep(Duration::from_millis(800));
+        }
+    }
+}
+
+impl Engine {
+    pub fn new(setup: Setup) -> Self {
+        Engine { st: Arc::new(Mutex::new(State::default())), setup: Arc::new(Mutex::new(setup)), tail: Arc::new(Mutex::new((String::new(), String::new()))), stop_load: Arc::new(AtomicBool::new(false)) }
+    }
+
+    pub fn set_setup(&self, s: Setup) {
+        *self.setup.lock().unwrap() = s;
+    }
+
+    /// What the engine remembers between loads (Node's LlamaCpp fields the builder reads).
+    pub fn memory(&self) -> Memory {
+        self.st.lock().unwrap().mem.clone()
+    }
+    pub fn set_memory(&self, m: Memory) {
+        self.st.lock().unwrap().mem = m;
+    }
+
+    /// One-line notes for the chat, taken once (crash holds and the like).
+    pub fn take_notes(&self) -> Vec<String> {
+        std::mem::take(&mut self.st.lock().unwrap().notes)
+    }
+
+    /// The engine's last words (the end of its output).
+    pub fn last_words(&self) -> String {
+        self.tail.lock().unwrap().0.clone()
+    }
+
+    /// A reply starts or ends on the engine (Node's active count).
+    pub fn busy(&self, on: bool) {
+        let mut s = self.st.lock().unwrap();
+        if on {
+            s.active += 1;
+        } else {
+            s.active = s.active.saturating_sub(1);
+        }
+    }
+
+    /// Stop pressed while a brain loads: the load ends.
+    pub fn stop_load(&self) -> bool {
+        let loading = self.st.lock().unwrap().starting;
+        if loading {
+            self.stop_load.store(true, Ordering::SeqCst);
+        }
+        loading
+    }
+
+    pub fn report(&self) -> Report {
+        let mut s = self.st.lock().unwrap();
+        let alive = match s.run.as_mut() {
+            Some(r) => matches!(r.child.try_wait(), Ok(None)),
+            None => false,
+        };
+        let model = s.current.clone();
+        let crashes = model.as_ref().map(|m| recent(&mut s.crashes, m)).unwrap_or(0);
+        Report {
+            state: if s.starting { "loading" } else if alive && s.loaded_ok { "ready" } else { "stopped" }.into(),
+            model: if alive || s.starting { model } else { None },
+            ctx: s.opts.ctx,
+            cpu: s.opts.cpu,
+            port: s.port,
+            pid: s.run.as_ref().map(|r| r.child.id()),
+            args: s.args.clone(),
+            crashes,
+            progress: s.progress,
+        }
+    }
+
+    /// The brains in memory now (Node's loaded()).
+    pub fn loaded(&self) -> Vec<Loaded> {
+        let mut s = self.st.lock().unwrap();
+        let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
+        let (Some(name), true) = (s.current.clone(), alive) else { return vec![] };
+        let size = args::resolve(&s.cfg, &name).ok().and_then(|f| std::fs::metadata(f.gguf).ok()).map(|m| m.len()).unwrap_or(0);
+        let ctx = s.opts.ctx.filter(|c| *c > 0).or_else(|| Some(num(s.cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64)).unwrap_or(DEFAULT_CTX);
+        vec![Loaded { name, size, ctx, uses_card: !s.opts.cpu }]
+    }
+
+    /// Whether this brain is loaded the way asked and its engine answers /health (isLoaded, 219).
+    pub fn is_loaded(&self, model: &str, o: &Opts) -> bool {
+        let port = {
+            let mut s = self.st.lock().unwrap();
+            let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
+            let same = s.current.as_deref() == Some(model) && (o.ctx.is_none() || s.opts.ctx == o.ctx) && s.opts.cpu == o.cpu && alive;
+            if !same {
+                return false;
+            }
+            s.port
+        };
+        health(port, self.setup.lock().unwrap().connect) == Some(200)
+    }
+
+    /// How long a brain usually takes to load, in seconds (estimateLoad): its last load, else a guess from its size.
+    pub fn estimate_load(&self, cfg: &Value, model: &str) -> u64 {
+        self.read_times(cfg);
+        if let Some(t) = self.st.lock().unwrap().load_times.get(model).filter(|t| **t != 0.0) {
+            return t.round() as u64;
+        }
+        match args::resolve(cfg, model).ok().and_then(|f| std::fs::metadata(f.gguf).ok()) {
+            Some(m) => 5u64.max(((m.len() as f64 / 1e9) * 0.9).round() as u64),
+            None => 15,
+        }
+    }
+
+    fn times_file(cfg: &Value) -> PathBuf {
+        super::extras::data_dir(cfg).join("load-times-llamacpp.json")
+    }
+    fn read_times(&self, cfg: &Value) {
+        let mut s = self.st.lock().unwrap();
+        if s.times_read {
+            return;
+        }
+        s.times_read = true;
+        if let Some(Value::Object(m)) = crate::home::read_json(&Self::times_file(cfg)) {
+            s.load_times = m.into_iter().filter_map(|(k, v)| v.as_f64().map(|f| (k, f))).collect();
+        }
+    }
+
+    /// Loads a brain: the engine is started with its command line and waited for until /health says it is in.
+    /// Returns the seconds it took.
+    pub fn start(&self, cfg: &Value, model: &str, o: &Opts) -> Result<f64, String> {
+        let t0 = Instant::now();
+        let setup = self.setup.lock().unwrap().clone();
+        let exe = args::exe_path(cfg, &setup.facts.platform);
+        let lc = &cfg["llamacpp"];
+        let base = match num(lc.get("port")) {
+            p if p.is_finite() && p > 0.0 && p < 65536.0 => p as u16,
+            _ => 8091,
+        };
+        let mem = self.memory();
+        let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, None, base, &exe, &setup.facts, &mem)?;
+        self.read_times(cfg);
+        self.stop();
+        let data = super::extras::data_dir(cfg);
+        let pid_file = data.join("llama-server.pid");
+        stop_leftover(&pid_file);
+        let port_of = |k: &str, d: u16| match num(lc.get(k)) {
+            p if p.is_finite() && p > 0.0 && p < 65536.0 => p as u16,
+            _ => d,
+        };
+        let avoid = [port_of("besidePort", base.saturating_add(1)), port_of("embedPort", base.saturating_add(2)), port_of("hearPort", base.saturating_add(3))];
+        let port = pick_port(base, &avoid, &port_free).ok_or_else(|| format!("Something else is using port {base} and the spare ones after it, so my engine can't start. Restarting the PC frees them."))?;
+        if let Some(i) = built.args.iter().position(|a| a == "--port") {
+            if i + 1 < built.args.len() {
+                built.args[i + 1] = port.to_string();
+            }
+        }
+        let env = args::start_env(cfg, model, o.ctx, &built, None, &setup.parent_env, &exe, &setup.facts);
+        let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
+        let _ = std::fs::create_dir_all(&data);
+        let _ = std::fs::write(data.join("llama-server-args.txt"), format!("{line}\n"));
+        if let Some(i) = built.args.iter().position(|a| a == "--slot-save-path") {
+            if let Some(d) = built.args.get(i + 1) {
+                let _ = std::fs::create_dir_all(d);
+            }
+        }
+        let mut cmd = Command::new(&exe);
+        cmd.args(&built.args).env_clear().envs(&setup.parent_env).envs(&env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW, as Node's windowsHide
+        }
+        let mut child = cmd.spawn().map_err(|e| format!("Couldn't start llama-server ({e}). Check llamacpp.exe in config.json."))?;
+        let _ = std::fs::write(&pid_file, child.id().to_string());
+        *self.tail.lock().unwrap() = (String::new(), String::new());
+        self.stop_load.store(false, Ordering::SeqCst);
+        let gen = {
+            let mut s = self.st.lock().unwrap();
+            s.gen += 1;
+            s.current = Some(model.to_string());
+            s.opts = o.clone();
+            s.cfg = cfg.clone();
+            s.loaded_ok = false;
+            s.starting = true;
+            s.port = port;
+            s.args = built.args.clone();
+            s.progress = None;
+            s.gen
+        };
+        let dots = Arc::new(Mutex::new(Dots::default()));
+        for out in [child.stdout.take().map(|o| Box::new(o) as Box<dyn Read + Send>), child.stderr.take().map(|e| Box::new(e) as Box<dyn Read + Send>)].into_iter().flatten() {
+            let (tail, st, dots) = (self.tail.clone(), self.st.clone(), dots.clone());
+            std::thread::spawn(move || pump(out, tail, st, dots, gen));
+        }
+        self.st.lock().unwrap().run = Some(Run { child, gen });
+        let wait = setup_wait(lc);
+        let got = self.wait_ready(gen, port, wait, &setup);
+        let mut s = self.st.lock().unwrap();
+        s.starting = false;
+        match got {
+            Ok(()) => {
+                s.loaded_ok = true;
+                let secs = t0.elapsed().as_secs_f64();
+                s.load_times.insert(model.to_string(), secs);
+                let times: serde_json::Map<String, Value> = s.load_times.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
+                let _ = std::fs::write(Self::times_file(cfg), serde_json::to_string_pretty(&Value::Object(times)).unwrap_or_default());
+                drop(s);
+                self.watch(gen);
+                Ok(secs)
+            }
+            Err(e) => {
+                let run = s.run.take();
+                s.current = None;
+                drop(s);
+                if let Some(r) = run {
+                    stop_child(r.child, Duration::from_secs(5));
+                }
+                let full = self.tail.lock().unwrap().1.clone();
+                let ts = now_ms();
+                let _ = std::fs::write(data.join("llama-server-load-failed.txt"), format!("{ts} {model}: {e}\n{line}\n\n{full}"));
+                Err(e)
+            }
+        }
+    }
+
+    fn wait_ready(&self, gen: u64, port: u16, no_answer: Duration, setup: &Setup) -> Result<(), String> {
+        let model = self.st.lock().unwrap().current.clone().unwrap_or_default();
+        let mut quiet_since = Instant::now();
+        loop {
+            if self.stop_load.swap(false, Ordering::SeqCst) {
+                return Err("Stopped.".into());
+            }
+            {
+                let mut s = self.st.lock().unwrap();
+                if s.gen != gen {
+                    return Err("Stopped.".into());
+                }
+                if let Some(r) = s.run.as_mut() {
+                    if let Ok(Some(code)) = r.child.try_wait() {
+                        drop(s);
+                        std::thread::sleep(Duration::from_millis(50)); // let its last words arrive
+                        let tail = self.last_words();
+                        let tail: String = tail.chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect();
+                        return Err(format!("llama-server stopped while loading {model} (code {}). Last output: {tail}", code.code().map(|c| c.to_string()).unwrap_or_else(|| "null".into())));
+                    }
+                }
+            }
+            match health(port, setup.connect) {
+                Some(200) => return Ok(()),
+                Some(_) => quiet_since = Instant::now(), // it answers: still loading
+                None if quiet_since.elapsed() >= no_answer => return Err(format!("{model} took too long to load.")),
+                None => {}
+            }
+            std::thread::sleep(setup.poll);
+        }
+    }
+
+    /// 218: the engine stopping by itself after the brain loaded. Watched from a thread; a crash is counted, and the
+    /// brain is started again after a short wait unless three crashes in ten minutes have used up the budget or a reply
+    /// was running (that reply loads it again itself).
+    fn watch(&self, gen: u64) {
+        let me = self.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(100));
+            let mut s = me.st.lock().unwrap();
+            let Some(r) = s.run.as_mut().filter(|r| r.gen == gen) else { return };
+            let Ok(Some(_)) = r.child.try_wait() else { continue };
+            s.run = None;
+            let model = s.current.clone().unwrap_or_default();
+            let n = {
+                let list = s.crashes.entry(model.clone()).or_default();
+                list.push(Instant::now());
+                recent(&mut s.crashes, &model)
+            };
+            if n >= CRASH_LIMIT {
+                let line = format!("My engine crashed {n} times in 10 minutes running the {model} brain, so I've stopped restarting it for now. I'll try it again in about {} min. A smaller brain or a shorter chat memory usually helps if it keeps happening.", me.crash_wait_mins(&mut s, &model));
+                if !s.notes.contains(&line) {
+                    s.notes.push(line);
+                }
+                if s.notes.len() > 5 {
+                    s.notes.remove(0);
+                }
+                return;
+            }
+            if s.active > 0 {
+                return;
+            }
+            let (cfg, opts) = (s.cfg.clone(), s.opts.clone());
+            drop(s);
+            let delay = me.setup.lock().unwrap().restart_delay;
+            std::thread::sleep(delay);
+            {
+                let mut s = me.st.lock().unwrap();
+                let running = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
+                if running || s.current.as_deref() != Some(model.as_str()) || s.starting || s.gen != gen {
+                    return;
+                }
+            }
+            let _ = me.start(&cfg, &model, &opts);
+            return;
+        });
+    }
+
+    fn crash_wait_mins(&self, s: &mut State, model: &str) -> u64 {
+        let first = s.crashes.get(model).and_then(|l| l.first().copied());
+        let left = first.map(|f| CRASH_WINDOW.saturating_sub(f.elapsed())).unwrap_or_default();
+        (left.as_secs().div_ceil(60)).max(1)
+    }
+
+    /// Stops the engine (stopServer): asked to stop, and made to after five seconds.
+    pub fn stop(&self) {
+        let run = {
+            let mut s = self.st.lock().unwrap();
+            s.current = None;
+            s.loaded_ok = false;
+            s.gen += 1;
+            s.run.take()
+        };
+        if let Some(r) = run {
+            stop_child(r.child, Duration::from_secs(5));
+        }
+    }
+}
+
+fn recent(c: &mut BTreeMap<String, Vec<Instant>>, model: &str) -> usize {
+    let l = c.entry(model.to_string()).or_default();
+    l.retain(|t| t.elapsed() < CRASH_WINDOW);
+    l.len()
+}
+
+fn setup_wait(lc: &Value) -> Duration {
+    let s = num(lc.get("loadTimeoutSeconds"));
+    Duration::from_secs_f64(if truthy(&lc["loadTimeoutSeconds"]) && s.is_finite() && s > 0.0 { s } else { 300.0 })
+}
+
+fn pump(mut out: Box<dyn Read + Send>, tail: Arc<Mutex<(String, String)>>, st: Arc<Mutex<State>>, dots: Arc<Mutex<Dots>>, gen: u64) {
+    let mut buf = [0u8; 8192];
+    while let Ok(n) = out.read(&mut buf) {
+        if n == 0 {
+            return;
+        }
+        let d = String::from_utf8_lossy(&buf[..n]).into_owned();
+        {
+            let mut t = tail.lock().unwrap();
+            t.0.push_str(&d);
+            if t.0.len() > TAIL {
+                let cut = t.0.len() - TAIL;
+                let cut = (cut..t.0.len()).find(|i| t.0.is_char_boundary(*i)).unwrap_or(t.0.len());
+                t.0.drain(..cut);
+            }
+            if t.1.len() < FULL {
+                t.1.push_str(&d);
+            }
+        }
+        let pct = dots.lock().unwrap().feed(&d);
+        if let Some(p) = pct {
+            let mut s = st.lock().unwrap();
+            if s.gen == gen && !s.loaded_ok {
+                s.progress = Some(p);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spare_ports_skip_the_neighbours() {
+        assert_eq!(pick_port(8091, &[], &|_| true), Some(8091));
+        assert_eq!(pick_port(8091, &[8101], &|p| p != 8091), Some(8104));
+        assert_eq!(pick_port(8091, &[], &|_| false), None);
+    }
+
+    #[test]
+    fn load_progress_reads_both_kinds() {
+        let mut d = Dots::default();
+        assert_eq!(d.feed("load_progress: text_model 10"), Some(10));
+        assert_eq!(d.feed("load_progress: text_model 11"), None);
+        assert_eq!(d.feed("load_progress: text_model 50"), Some(50));
+        let mut d = Dots::default();
+        assert_eq!(d.feed("....."), Some(5));
+        assert_eq!(d.feed("model.gguf 1.5 ..."), None);
+    }
+}

@@ -1,0 +1,157 @@
+// The prompt recorder: what Bob's real Node brain sends to its model server, request by request, through a turn.
+//
+//   node brain/tests/prompts/record.mjs <bob app folder> <out folder> [case name ...]
+//
+// For each case in cases.json: a fresh home in a temp folder (config.example.json with the case's settings, a fake
+// model folder), Bob's brain started as parity.rs starts it (BOB_TEST=1, TZ=UTC, a dead Ollama address), with
+// fake-pc.mjs loaded so `new Date()` reads a frozen time, and his own engine pointed at mock-model.mjs, which answers
+// with the case's scripted replies (including tool calls) and logs every request body. The case's messages are sent
+// through POST /api/chat one after another, each waiting for its turn's "done" event. Written to
+// <out>/<case>.json: the case itself, and every request Bob sent, in order, with the temp folder written as <HOME>.
+//
+// Needs Node 20 or newer. Never reads the real computer's settings: the home, config and models are made here.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const [app, outDir, ...only] = process.argv.slice(2);
+if (!app || !outDir) { console.error('usage: record.mjs <bob app folder> <out folder> [case ...]'); process.exit(2); }
+const cases = JSON.parse(fs.readFileSync(path.join(here, 'cases.json'), 'utf8').replace(/\r\n/g, '\n'));
+fs.mkdirSync(outDir, { recursive: true });
+
+const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+// The fake computer's memory (fake-pc.mjs): 32 GiB, 20 GiB of it free.
+const RAM_TOTAL = 32 * 1024 ** 3, RAM_FREE = 20 * 1024 ** 3;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The whole value with every copy of the temp folder written as <HOME> (either slash, and JSON-escaped).
+function scrub(v, root) {
+  if (typeof v === 'string') return v.split(root).join('<HOME>').split(root.replaceAll('\\', '\\\\')).join('<HOME>');
+  if (Array.isArray(v)) return v.map((x) => scrub(x, root));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x, root)]));
+  return v;
+}
+
+// A model in an Ollama-style models folder (as Bob's test/run-llamacpp-test.js makes them): Bob's engine finds the file
+// there and starts the fake server on it.
+function addModel(models, name, hex) {
+  const [n, tag] = name.split(':');
+  const dir = path.join(models, 'manifests', 'registry.ollama.ai', 'library', n);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(path.join(models, 'blobs'), { recursive: true });
+  fs.writeFileSync(path.join(models, 'blobs', `sha256-${hex}`), 'GGUF');
+  fs.writeFileSync(path.join(dir, tag || 'latest'), JSON.stringify({ layers: [{ mediaType: 'application/vnd.ollama.image.model', digest: `sha256:${hex}` }] }));
+}
+
+async function recordCase(name, c) {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ls-prompts-')));
+  try {
+    const models = path.join(tmp, 'models');
+    const brains = [...new Set(Object.values(c.settings?.models || {}).filter(Boolean))];
+    brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`));
+    const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
+    const enginePort = await freePort();
+    const cfg = { ...example, ...(c.settings || {}) };
+    cfg.llamacpp = { ...example.llamacpp, ...(c.settings?.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
+    fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg, null, 2));
+    const home = path.join(tmp, 'home');
+    fs.mkdirSync(path.join(home, 'inn', 'bob'), { recursive: true });
+    for (const [rel, body] of Object.entries(c.files || {})) {
+      const f = path.join(home, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
+    }
+    const log = path.join(tmp, 'requests.jsonl');
+    const clock = path.join(tmp, 'clock');
+    fs.writeFileSync(clock, String(Date.parse(c.clock || cases.clock)));
+    const port = await freePort();
+    const bob = spawn(process.execPath, ['--import', path.join(here, 'fake-pc.mjs'), path.join(app, 'src', 'server.js')], {
+      env: {
+        PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
+        BOB_CONFIG: path.join(tmp, 'config.json'), BOB_AGENT_DIR: home, BOB_OLLAMA_URL: 'http://127.0.0.1:9', BOB_PORT: String(port),
+        LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3)
+      },
+      stdio: ['ignore', 'pipe', process.env.LS_VERBOSE ? 'inherit' : 'ignore']
+    });
+    let said = '';
+    await new Promise((ok, no) => {
+      bob.stdout.on('data', (d) => { said += d; if (said.includes('open for business')) ok(); });
+      bob.on('exit', (code) => no(new Error(`Bob's brain stopped (${code}): ${said.slice(0, 400)}`)));
+    });
+    const base = `http://127.0.0.1:${port}`;
+    const events = [];
+    const stop = new AbortController();
+    (async () => {
+      const res = await fetch(`${base}/api/events`, { signal: stop.signal, headers: { 'x-bob': '1' } });
+      let buf = '';
+      for await (const chunk of res.body) {
+        buf += Buffer.from(chunk).toString();
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const line = buf.slice(0, i).split('\n').find((l) => l.startsWith('data: '));
+          buf = buf.slice(i + 2);
+          if (line) { try { events.push(JSON.parse(line.slice(6))); } catch {} }
+        }
+      }
+    })().catch(() => {});
+    await sleep(200);
+    const turns = [];
+    const session = c.session || 'main';
+    const chatFile = path.join(home, 'inn', 'bob', 'sessions', `${session.replace(/[^a-zA-Z0-9-]/g, '')}.json`);
+    const readChat = () => { try { return JSON.parse(fs.readFileSync(chatFile, 'utf8').replace(/^﻿/, '')); } catch { return []; } };
+    const logged = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } };
+    const chats = [];
+    const firstRequest = [];
+    try {
+      for (const t of c.turns) {
+        chats.push(readChat());
+        firstRequest.push(logged());
+        const r = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bob': '1', origin: base }, body: JSON.stringify({ sessionId: session, ...t }) });
+        const { turnId: id } = await r.json();
+        const deadline = Date.now() + 60000;
+        let mine = [];
+        for (;;) {
+          mine = events.filter((e) => e.turnId === id);
+          if (mine.some((e) => e.type === 'done')) break;
+          if (Date.now() > deadline) throw new Error(`${name}: no "done" for "${t.text}"`);
+          await sleep(50);
+        }
+        const errors = mine.filter((e) => e.type === 'error').map((e) => e.text);
+        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}) });
+        await sleep(300); // the turn's after-work (saving the chat, settling) is done before the next message
+      }
+      chats.push(readChat());
+    } finally {
+      stop.abort();
+      bob.kill();
+      await new Promise((r) => bob.once('exit', r).once('error', r));
+    }
+    // Each body exactly as Node wrote it: parsed here, and checked to write back to the same bytes, so the golden file
+    // can keep it readable and the Rust test can still compare bytes (serde_json writes JSON the way JSON.stringify does).
+    const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').replace(/\r\n/g, '\n').split('\n').filter(Boolean) : [];
+    const requests = lines.map((l, i) => {
+      const { raw } = JSON.parse(l);
+      const body = JSON.parse(raw);
+      if (JSON.stringify(body) !== raw) throw new Error(`${name}: request ${i + 1} doesn't write back to the same bytes`);
+      return { turn: firstRequest.filter((n) => n <= i).length - 1, body };
+    });
+    // The chats keep only what the brain is sent (role, content, tool calls, tool names and ids, hidden), so ids and
+    // times, which change every run, stay out of the golden file.
+    const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step'].includes(k)));
+    const out = scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests }, tmp);
+    fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify(out, null, 2) + '\n');
+    console.log(`${name}: ${requests.length} request(s)`);
+  } finally {
+    await sleep(100);
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+  }
+}
+
+for (const [name, c] of Object.entries(cases.cases)) {
+  if (only.length && !only.includes(name)) continue;
+  await recordCase(name, c);
+}
