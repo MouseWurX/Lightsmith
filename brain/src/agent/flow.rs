@@ -141,6 +141,19 @@ pub trait Driver {
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value>;
     /// One tool call run (brain-tool-runs.js runTool). `msgs` is the job's chat.
     fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran>;
+    /// Before a reply's calls run: two or more that need an OK go on one card first (together.js askTogether).
+    fn together(&mut self, _calls: &[Value]) -> Built<()> {
+        Ok(())
+    }
+    /// A copy took part of the job (brain-hats.js runHat): its step in Tasks, and Bob's status line says so.
+    fn hat_start(&mut self, _task: &str) {}
+    /// The copy handed back (or failed).
+    fn hat_end(&mut self, _ok: bool) {}
+    /// The switches offered on a Set it up card in the last 2 hours (brain-setup-offers.js pendingSwitches; still-off
+    /// is checked by the caller against the settings).
+    fn pending(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// The user's message is going into the chat (Node gives it a time and an id and says "asked").
     fn asked(&mut self, _user: &mut Value) {}
     /// A reply with words in it is in the chat: Node gives it an id and a time and says "said" (the window's bubble).
@@ -475,10 +488,7 @@ impl Turn<'_> {
         ctx.groups = Some(Groups::start(env, &self.text, family)?);
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
-        let mut note_text = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
-        if !env.recalled.is_empty() {
-            note_text = format!("{note_text}\n\n{}", env.recalled);
-        }
+        let base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
         let max_steps = left.map(|l| l.max(2));
         let plan_step = self.solo && phase == Phase::Plan;
         let mut step: isize = 0;
@@ -517,6 +527,16 @@ impl Turn<'_> {
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
             let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
             let mut messages = vec![json!({ "role": "system", "content": steady })];
+            // 1.5.207: one short line while a switch offered on a card waits for its press (said-done.js pendingLine).
+            let mut note_text = base_note.clone();
+            let pending = self.driver.pending();
+            let names: Vec<String> = tools::switches_off(env).into_iter().filter(|s| pending.contains(&s.key)).map(|s| s.name).collect();
+            if !names.is_empty() {
+                note_text = format!("{note_text}\n{}: offered, not on yet (waiting for a press on the card).", names.join("; "));
+            }
+            if !env.recalled.is_empty() {
+                note_text = format!("{note_text}\n\n{}", env.recalled);
+            }
             messages.extend(meanwhile_near(view, &note_text));
             let mut reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false }, false)?;
             // A round with no tools offered runs no calls, even if the brain writes some anyway.
@@ -734,7 +754,8 @@ impl Turn<'_> {
             .collect();
         off.extend(guards::more_switches_off(&self.env.cfg));
         let text = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
-        if let Some((kind, note)) = guards::said_not_done(&text, &ctx.actions, &off, &Default::default()) {
+        let pending: std::collections::HashSet<String> = self.driver.pending().into_iter().collect();
+        if let Some((kind, note)) = guards::said_not_done(&text, &ctx.actions, &off, &pending) {
             let kind = if kind == "switch" { "setting".to_string() } else { kind };
             self.driver.event(json!({ "type": "correction", "text": note, "kind": kind }));
             self.msgs[i]["correction"] = json!(note);
@@ -833,6 +854,8 @@ impl Turn<'_> {
         }
         // The calls past six leave the saved reply too (Node cuts reply.tool_calls); bounce and fixed marks stay on it.
         self.msgs[last]["tool_calls"] = Value::Array(calls.clone());
+        // 1.5.41: two or more OKs in this reply go on one card (together.js askTogether), before anything runs.
+        self.driver.together(&calls)?;
         // Two or more look-ups in one reply run side by side (brain-prompting.js lookTogether): their "tool" lines first.
         let mut early: HashMap<usize, Ran> = HashMap::new();
         {
@@ -1070,7 +1093,10 @@ impl Turn<'_> {
         // brain-hats.js runHat: the copy's line in the chat. (`quiet` when the review brain still has to load: a live
         // turn refuses that load, see live.rs.)
         self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false }, true)?;
+        self.driver.hat_start(task);
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: None, think, coding: false }, true);
+        self.driver.hat_end(reply.is_ok());
+        let reply = reply?;
         if calls_of(&reply).is_some() {
             return unsupported("a review that calls tools (their results aren't in the saved chat to replay)");
         }

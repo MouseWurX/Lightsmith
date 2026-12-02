@@ -52,9 +52,9 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 1 | settings | GET /api/settings | ported, parity on 3 homes (runtime fields: cut-over; see below) |
 | 1 | status | GET /api/status, /api/brain | cut-over: parity on idle homes (fresh, status-coding, status-gaming); Ollama asked live, picture engine and queue as never started |
 | 2 | engine | Lamplight start/stop, health, model load | cut-over: command line and Lamplight keys match Node on 16 starts and 6 engine picks (tests/engine_args.rs), start/health/stop/crash restart against a fake server (tests/engine_life.rs); beside role, shared graphics, step fit, hot experts and Bob-Net spread not yet ported |
-| 3 | agent | POST /api/chat: the agent loop, tools, Effort workflows | prompt assembly in progress (cut-over) |
+| 3 | agent | POST /api/chat, /api/approve, /api/stop, GET /api/events: the agent loop, tools, Effort workflows | cut-over, wired: `--rust agent` sends the three POSTs to the Rust desk and bob-core streams /api/events itself (one frame per event, Bob's state and the waiting cards first, the 20 s beat, a closed window dropped); core/tests/agent.rs runs a turn through the front door against the fake model server |
 | 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 32 requests in 16 recorded cases byte-identical, 3 more Max steps deliberately without thinking (tests/prompts.rs); unported settings refused by name |
-| 3 | agent: live loop | POST /api/chat, /api/approve, /api/stop, /api/events (src/agent/live.rs, stream.rs, run_tools.rs) | cut-over: 12 recordings replayed live with the same requests, turn events and saved chat (tests/live.rs: Low and Medium, a tool, OK cards allowed and refused, Stop on a card and mid-reply, a slow healthy server); High and Max refused at the reviewer; loop guards, most tools, queue events and route wiring left (MAP.md) |
+| 3 | agent: live loop | POST /api/chat, /api/approve, /api/stop, /api/events (src/agent/live.rs, stream.rs, run_tools.rs, file_tools.rs, together.rs) | cut-over: 59 recordings replayed live with the same requests, turn events and saved chat (tests/live.rs: every Effort, the core tools, write_file and edit_file with their diff cards, Allow all, the combined card, reminders, search_files, show_made, offer_setup, Stop on a card and mid-reply, a slow healthy server), with queue.json, the queue events and the status line as Node's; route wiring, Pause, stop words and the Undo record left (MAP.md) |
 | 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
 | 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are Node's last check in memory (Rust gives the never-checked answer), the rest reads files |
 | 4 | setup | GET /api/engines/check, /api/capabilities | ported, parity-tested; can switch on now (they read files and run `<engine> --help`). Bob has no GET /api/setup routes |
@@ -186,6 +186,9 @@ Writes that stay Node's, and what each would take:
 front of it, with `--brain-own-port` (Node trusts only its own port as "this computer", so bob-core passes Host,
 Origin and Referer on with Node's port, and Location back). Add groups with `BOB_CORE_RUST`, for example
 `BOB_CORE_RUST=chats`. While it is on, phones and other computers with remote access reach Node on the inner port.
+With `agent`, the Rust brain starts Lamplight itself; `--agent-engine PORT` (BOB_CORE_AGENT_ENGINE) points it at a
+model server already running on 127.0.0.1 instead (the front-door test uses that with the fake model server). The free
+memory the turn note shows is read on Linux only so far: on Windows and Mac a turn is refused by name.
 
 Known: one live parity run (BOB_APP set, two Node-backed tests at once, first build on a busy machine) failed once and
 didn't repeat in 11 runs, so its message wasn't kept. The likely cause is Node's first walk of the model folders racing

@@ -15,112 +15,112 @@
         {
           "type": "start",
           "text": "What is in my garden folder?",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "1569edab",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "id": "e0011f68",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "list_folder",
           "summary": "list ~/inn/garden",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "list_folder",
           "summary": "list ~/inn/garden",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "garden ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "folder ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "beds ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "folder, ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Plan-2.md ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "seeds.txt.",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "93abe2c8",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "id": "8e194357",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your garden folder has a beds folder, Plan-2.md and seeds.txt.",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
@@ -138,39 +138,183 @@
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 4,
+              "ms": 5,
               "chars": 42,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "93abe2c8",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "id": "8e194357",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "c7bb6221-e88d-4530-9e14-fe5884dfc34f",
+          "turnId": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in my garden folder?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360528,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in my garden folder?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360528,
+              "startedAt": 1773480360533,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in my garden folder?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360528,
+              "startedAt": 1773480360533,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "baf31eff-e70b-4fd8-94ee-e7f2e26e9f5b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is in my garden folder?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360528,
+              "startedAt": 1773480360533,
+              "doneAt": 1773480361276,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "What is in my garden folder?",
-          "at": 1773480360554,
-          "id": "1569edab"
+          "at": 1773480360537,
+          "id": "e0011f68"
         },
         {
           "role": "assistant",
@@ -196,8 +340,8 @@
               }
             }
           ],
-          "id": "f1bb9e69",
-          "at": 1773480361286
+          "id": "b7b557d3",
+          "at": 1773480361274
         },
         {
           "role": "tool",
@@ -216,8 +360,8 @@
         {
           "role": "assistant",
           "content": "Your garden folder has a beds folder, Plan-2.md and seeds.txt.",
-          "id": "93abe2c8",
-          "at": 1773480361239,
+          "id": "8e194357",
+          "at": 1773480361224,
           "steps": [
             {
               "tool": "list_folder",
@@ -231,7 +375,7 @@
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 4,
+              "ms": 5,
               "chars": 42,
               "brain": "Brain (qwen3.6:27b)"
             }

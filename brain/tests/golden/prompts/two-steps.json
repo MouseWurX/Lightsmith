@@ -15,142 +15,142 @@
         {
           "type": "start",
           "text": "Read notes.txt and read plan.md",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "ed134d3c",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "id": "1c1213f2",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read notes.txt",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "notes ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "say: ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "buy ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "milk.",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ab04fb11",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "id": "cbfc621c",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read plan.md",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Notes: ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "buy ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "milk. ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Plan: ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "plant ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tomatoes.",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "a38dca7f",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "id": "fb619182",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Notes: buy milk. Plan: plant the tomatoes.",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
@@ -168,39 +168,195 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 0,
+              "ms": 1,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "a38dca7f",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "id": "fb619182",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "6d22effb-e749-4898-be4c-9eb4abbcdb68",
+          "turnId": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Read notes.txt and read plan.md",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360500,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Read notes.txt and read plan.md",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360500,
+              "startedAt": 1773480360504,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Read notes.txt and read plan.md",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360500,
+              "startedAt": 1773480360504,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "339b1e04-0e6c-412e-b53d-1b0493d7489d",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Read notes.txt and read plan.md",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360500,
+              "startedAt": 1773480360504,
+              "doneAt": 1773480361307,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "Read notes.txt and read plan.md",
-          "at": 1773480360502,
-          "id": "ed134d3c"
+          "at": 1773480360509,
+          "id": "1c1213f2"
         },
         {
           "role": "system",
@@ -221,8 +377,8 @@
               }
             }
           ],
-          "id": "3fad817c",
-          "at": 1773480361319
+          "id": "e4814c18",
+          "at": 1773480361305
         },
         {
           "role": "tool",
@@ -250,8 +406,8 @@
               }
             }
           ],
-          "id": "d2db12fc",
-          "at": 1773480361319
+          "id": "b3cd41d7",
+          "at": 1773480361305
         },
         {
           "role": "tool",
@@ -263,8 +419,8 @@
         {
           "role": "assistant",
           "content": "Notes: buy milk. Plan: plant the tomatoes.",
-          "id": "a38dca7f",
-          "at": 1773480361281,
+          "id": "fb619182",
+          "at": 1773480361267,
           "steps": [
             {
               "tool": "read_file",
@@ -278,7 +434,7 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 0,
+              "ms": 1,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }

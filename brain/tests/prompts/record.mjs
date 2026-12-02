@@ -10,8 +10,10 @@
 // <out>/<case>.json: the case itself, and every request Bob sent, in order, with the temp folder written as <HOME>.
 // Each turn also keeps what the chat window saw and what was saved (the agent loop's parity, tests/live.rs):
 //   events  every event on /api/events that carries this turn's id, in order (ids and times as Node made them);
+//   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over.
-// A turn may answer the OK cards it raises (approve: true or false, with note: the words typed, as ask_user's pick;
+// A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
+// today; with note: the words typed, as ask_user's pick;
 // POST /api/approve) and press Stop when an event of
 // a given type first arrives (stopOn, POST /api/stop; stopDelayMs later, when given).
 //
@@ -33,10 +35,10 @@ const freePort = () => new Promise((ok) => { const s = net.createServer(); s.lis
 // The fake computer's memory (fake-pc.mjs): 32 GiB, 20 GiB of it free.
 const RAM_TOTAL = 32 * 1024 ** 3, RAM_FREE = 20 * 1024 ** 3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
+// The whole value with every copy of the temp folder written as <HOME> (either slash, JSON-escaped, or in a link).
 // The whole value with every copy of the temp folder written as <HOME> (either slash, and JSON-escaped).
 function scrub(v, root) {
-  if (typeof v === 'string') return v.split(root).join('<HOME>').split(root.replaceAll('\\', '\\\\')).join('<HOME>');
+  if (typeof v === 'string') return v.split(root).join('<HOME>').split(root.replaceAll('\\', '\\\\')).join('<HOME>').split(encodeURIComponent(root)).join('<HOME>');
   if (Array.isArray(v)) return v.map((x) => scrub(x, root));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x, root)]));
   return v;
@@ -69,7 +71,8 @@ async function recordCase(name, c) {
     for (const [rel, body] of Object.entries(c.files || {})) {
       const f = path.join(home, ...rel.split('/'));
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      fs.writeFileSync(f, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
+      // <HOME> in a seeded file is the temp folder (a list that names a file by its full path).
+      fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
       const at = new Date(Date.parse(c.clock || cases.clock));
       fs.utimesSync(f, at, at);
@@ -130,7 +133,7 @@ async function recordCase(name, c) {
         for (;;) {
           mine = events.slice(from).filter((e) => e.turnId === id);
           if (t.stopOn && !stopped && mine.some((e) => e.type === t.stopOn)) { stopped = true; if (t.stopDelayMs) await sleep(t.stopDelayMs); await post('/api/stop', {}); }
-          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && typeof t.approve === 'boolean' && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}) }); }
+          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && (typeof t.approve === 'boolean' || typeof t.approve === 'string') && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}) }); }
           if (mine.some((e) => e.type === 'done')) break;
           if (Date.now() > deadline) throw new Error(`${name}: no "done" for "${t.text}"`);
           await sleep(50);
@@ -138,9 +141,11 @@ async function recordCase(name, c) {
         const errors = mine.filter((e) => e.type === 'error').map((e) => e.text);
         await sleep(300); // the turn's after-work (saving the chat, settling) is done before the next message
         mine = events.slice(from).filter((e) => e.turnId === id);
+        // The queue's and the engine's events in the same span (queue, status, brain): they carry no turn id.
+        const others = events.slice(from).filter((e) => e.turnId === undefined);
         let saved = null;
         try { saved = JSON.parse(fs.readFileSync(chatFile, 'utf8').replace(/^\uFEFF/, '')); } catch {}
-        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), events: mine, saved });
+        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), events: mine, others, saved });
       }
       chats.push(readChat());
     } finally {

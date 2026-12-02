@@ -85,16 +85,26 @@ pub struct Brain {
     pub engine: engine::Engines,
     /// Programs and web pages some routes ask (nvidia-smi, GitHub's releases). Tests pass a fake.
     pub outside: std::sync::Arc<dyn outside::Outside>,
+    /// The chat desk (group "agent": the queue, the loop, the cards), made on first use.
+    pub agent: std::sync::Arc<std::sync::OnceLock<agent::live::Desk>>,
+    /// An engine already listening on this port that the agent talks to instead of starting Lamplight itself
+    /// (bob-core --agent-engine; off by default).
+    pub agent_engine: Option<u16>,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real) }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
-        Brain { home, machine, engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real) }
+        Brain { home, machine, engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None }
+    }
+
+    /// The chat desk for this home (group "agent"), made on first use. Its jobs run on the brain's own threads.
+    pub fn desk(&self) -> &agent::live::Desk {
+        self.agent.get_or_init(|| agent::live::Desk::for_brain(self))
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -158,6 +168,11 @@ pub const ROUTES: &[Route] = &[
     Route { group: "speed", method: "GET", path: "/api/pc-check", handle: speed::pc_check },
     Route { group: "speed-log", method: "GET", path: "/api/speed-log", handle: speed::speed_log },
     Route { group: "releases", method: "GET", path: "/api/engines/latest", handle: releases::latest },
+    // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
+    // streaming route over Desk::events, switched on with this group.
+    Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
+    Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },
+    Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

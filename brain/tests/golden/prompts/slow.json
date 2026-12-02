@@ -15,77 +15,238 @@
         {
           "type": "start",
           "text": "What is a good name for a dog?",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "b2d916df",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "id": "13de132a",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Try ",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pickle.",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "9fc3f204",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "id": "991eca81",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Try Pickle.",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "9fc3f204",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "id": "991eca81",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "8b31b602-9b4b-4ec4-8448-0709b3cca3a6",
+          "turnId": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a dog?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360516,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a dog?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360516,
+              "startedAt": 1773480360520,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a dog?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360516,
+              "startedAt": 1773480360520,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a dog?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360516,
+              "startedAt": 1773480360520,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "1c5d26c1-1feb-4951-9950-b2350fdce01b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is a good name for a dog?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360516,
+              "startedAt": 1773480360520,
+              "doneAt": 1773480363698,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "What is a good name for a dog?",
-          "at": 1773480360516,
-          "id": "b2d916df"
+          "at": 1773480360524,
+          "id": "13de132a"
         },
         {
           "role": "assistant",
           "content": "Try Pickle.",
-          "id": "9fc3f204",
-          "at": 1773480363640,
+          "id": "991eca81",
+          "at": 1773480363649,
           "fill": {
             "used": 15,
             "ctx": 32768

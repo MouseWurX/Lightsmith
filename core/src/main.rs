@@ -38,6 +38,9 @@ pub struct Options {
     pub rust: Vec<String>,
     /// The brain listens on its own port and trusts only that one as this computer's (proxy.rs with_own_port).
     pub own_port: bool,
+    /// With the "agent" group on: an engine already listening on this port answers the chat instead of Lamplight
+    /// started by the Rust brain. None by default.
+    pub agent_engine: Option<u16>,
 }
 
 const HELP: &str = "bob-core: Bob's front door (off by default; app/light/README.md)
@@ -47,7 +50,9 @@ const HELP: &str = "bob-core: Bob's front door (off by default; app/light/README
   --plugins       list plugins at /api/core/plugins (BOB_CORE_PLUGINS=1; off by default)
   --rust GROUPS   answer these route groups in Rust, comma-separated, or \"all\" (BOB_CORE_RUST; none by default)
   --brain-own-port  the brain trusts its own port only: pass this computer's Host and Origin on with the brain's port
-                  (BOB_CORE_BRAIN_OWN_PORT=1; off by default; Lightsmith's window sets it when it starts both)";
+                  (BOB_CORE_BRAIN_OWN_PORT=1; off by default; Lightsmith's window sets it when it starts both)
+  --agent-engine PORT  with --rust agent: a model server already on 127.0.0.1:PORT answers the chat, instead of the
+                  Rust brain starting Lamplight (BOB_CORE_AGENT_ENGINE; none by default)";
 
 /// Flags win over environment keys. `env` is passed in so tests never read the real computer's.
 pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Options, String> {
@@ -59,6 +64,7 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Op
         plugins: env("BOB_CORE_PLUGINS").as_deref() == Some("1"),
         rust: vec![],
         own_port: env("BOB_CORE_BRAIN_OWN_PORT").as_deref() == Some("1"),
+        agent_engine: env("BOB_CORE_AGENT_ENGINE").filter(|v| !v.trim().is_empty()).map(|v| port("BOB_CORE_AGENT_ENGINE", &v)).transpose()?,
     };
     let mut rust = env("BOB_CORE_RUST").unwrap_or_default();
     let mut it = args.iter();
@@ -71,6 +77,7 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Op
             "--plugins" => o.plugins = true,
             "--brain-own-port" => o.own_port = true,
             "--rust" => rust = value("--rust")?,
+            "--agent-engine" => o.agent_engine = Some(port("--agent-engine", &value("--agent-engine")?)?),
             "--help" | "-h" => return Err(HELP.into()),
             other => return Err(format!("unknown option \"{other}\"\n{HELP}")),
         }
@@ -139,7 +146,11 @@ async fn serve(opts: Options) -> std::io::Result<()> {
             _ => std::env::var(k).ok(),
         };
         match lightsmith_brain::Home::from_env(&env) {
-            Ok(home) => Some(lightsmith_brain::Brain::new(home)),
+            Ok(home) => {
+                let mut b = lightsmith_brain::Brain::new(home);
+                b.agent_engine = opts.agent_engine;
+                Some(b)
+            }
             Err(e) if !opts.rust.is_empty() => return Err(std::io::Error::other(format!("--rust needs Bob's home: {e}"))),
             Err(_) => None,
         }
@@ -169,6 +180,9 @@ async fn serve(opts: Options) -> std::io::Result<()> {
                         }
                         return Ok((r.handle)(&ctx, &req));
                     }
+                    if routes::events_route(&ctx, req.method().as_str(), req.uri().path()) {
+                        return Ok(routes::events(&ctx, &req));
+                    }
                     if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
                         return Ok(routes::rust_answer(&ctx, r, req).await);
                     }
@@ -193,7 +207,7 @@ mod tests {
 
     #[test]
     fn defaults_are_bobs_port_in_front_and_the_next_behind() {
-        assert_eq!(parse(&[], &env(&[])).unwrap(), Options { listen: 7777, brain: 7778, home: None, plugins: false, rust: vec![], own_port: false });
+        assert_eq!(parse(&[], &env(&[])).unwrap(), Options { listen: 7777, brain: 7778, home: None, plugins: false, rust: vec![], own_port: false, agent_engine: None });
     }
 
     #[test]

@@ -12,9 +12,14 @@
 //   - the chat file saved after each turn.
 // Normalised on both sides, and only these: the turn's id (a random UUID), message and card ids (random; each is
 // numbered by where it first appears, so an id must still match where it recurs, as the asked id does in the
-// turn-changed event and the saved user message), the times messages were stamped with ("at"), and how long each tool
-// step took (steps[].ms). Events without the turn's id (queue, status, brain) aren't compared: they are the queue's and
-// the engine's, not ported here.
+// turn-changed event and the saved user message), the times messages were stamped with ("at") and files were saved
+// (made items' "at"), how long each tool step took (steps[].ms), and new reminders' ids (random; numbered the same
+// way, in the requests too).
+// The events without a turn id are compared too, each kind on its own with repeats in a row taken as one: Node saves the
+// queue on a timer during a job (a step at most once a second), so how many queue events go out, and where they fall
+// among the status lines, depends on timing. The queue events (Tasks: the job waiting, working, handed to a copy, done
+// or stopped; times as 0) and the status line up to the job's "idle" must match; what comes after that idle is the
+// engine keeping Bob light (waking the chat brain again), and the "brain" events, are the engine's and aren't compared.
 //
 // Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
 
@@ -242,6 +247,11 @@ fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
             if e["type"] == "steps" {
                 norm_steps(&mut e["list"]);
             }
+            for it in e.get_mut("items").and_then(Value::as_array_mut).into_iter().flatten() {
+                if it.get("at").is_some() {
+                    it["at"] = json!(0);
+                }
+            }
             e
         })
         .collect()
@@ -263,8 +273,70 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
     s
 }
 
+/// The temp folder as <HOME>, as it is and as a link writes it (/api/file?path=...).
+fn scrub_text(t: &str, root: &str) -> String {
+    t.replace(root, "<HOME>").replace(&root.replace('/', "%2F"), "<HOME>")
+}
+
 fn scrub(v: &Value, root: &str) -> Value {
-    serde_json::from_str(&serde_json::to_string(v).unwrap().replace(root, "<HOME>")).unwrap()
+    serde_json::from_str(&scrub_text(&serde_json::to_string(v).unwrap(), root)).unwrap()
+}
+
+/// New reminders' ids (random in Node and here), numbered by where each first appears on its side.
+fn rands(t: &str, seen: &mut Vec<String>) -> String {
+    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for").unwrap();
+    for c in re.captures_iter(t) {
+        let id = c[1].to_string();
+        if !seen.contains(&id) {
+            seen.push(id);
+        }
+    }
+    let mut out = t.to_string();
+    for (n, id) in seen.iter().enumerate() {
+        out = out.replace(id.as_str(), &format!("<reminder {n}>"));
+    }
+    out
+}
+
+fn rands_v(v: &Value, seen: &mut Vec<String>) -> Value {
+    serde_json::from_str(&rands(&serde_json::to_string(v).unwrap(), seen)).unwrap()
+}
+
+/// The events without a turn id, as compared: queue events (times as 0, ids numbered) and the status line up to the
+/// job's idle, each with repeats in a row taken as one.
+fn norm_others(evs: &[Value], ids: &mut Ids) -> (Vec<Value>, Vec<Value>) {
+    let mut queue: Vec<Value> = Vec::new();
+    let mut status: Vec<Value> = Vec::new();
+    let mut idle = false;
+    for e in evs {
+        if e["type"] == "queue" {
+            let mut e = e.clone();
+            for j in e["jobs"].as_array_mut().into_iter().flatten() {
+                j["id"] = ids.of(&j["id"]);
+                for k in ["at", "startedAt", "doneAt"] {
+                    if j.get(k).is_some() {
+                        j[k] = json!(0);
+                    }
+                }
+                for st in j["steps"].as_array_mut().into_iter().flatten() {
+                    for k in ["at", "doneAt"] {
+                        if st.get(k).is_some() {
+                            st[k] = json!(0);
+                        }
+                    }
+                }
+            }
+            if queue.last() != Some(&e) {
+                queue.push(e);
+            }
+        } else if e["type"] == "status" && !idle {
+            if status.last() != Some(e) {
+                status.push(e.clone());
+            }
+            idle = e["state"] == "idle";
+        }
+    }
+    (queue, status)
 }
 
 /// Where two lists of values first differ.
@@ -279,7 +351,7 @@ fn first_diff(what: &str, want: &[Value], got: &[Value]) -> String {
 
 // ---- one recording -------------------------------------------------------------------------------------------------
 
-fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize), String> {
+fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     let case = read(file);
     let name = case["case"].as_str().unwrap_or("?").to_string();
     // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
@@ -302,7 +374,7 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize), S
     result
 }
 
-fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize), String> {
+fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     let root_s = root.display().to_string();
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
     // Ollama-style models folder, and the case's files.
@@ -326,7 +398,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home_dir.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        std::fs::write(&f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap())).unwrap();
+        std::fs::write(&f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap()).replace("<HOME>", &root.display().to_string())).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
@@ -353,13 +425,15 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let rx = desk.subscribe();
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
-    let (mut n_req, mut n_ev, mut n_saved) = (0, 0, 0);
+    let (mut n_req, mut n_ev, mut n_saved, mut n_others) = (0, 0, 0, 0);
     let refused = REFUSED.iter().find(|(c, _)| *c == name).map(|(_, why)| *why);
+    let (mut want_rands, mut got_rands) = (Vec::new(), Vec::new());
     for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
         let before = m.log.lock().unwrap().len();
         let r = desk.chat(&json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] }));
         let id = r.body["turnId"].as_str().ok_or(format!("{name} turn {i}: {:?}", r))?.to_string();
         let mut got = Vec::new();
+        let mut others = Vec::new();
         let (mut stopped, deadline) = (false, Instant::now() + Duration::from_secs(60));
         loop {
             let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else {
@@ -368,6 +442,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                 }
                 continue;
             };
+            if ev.get("turnId").is_none() {
+                others.push(ev);
+                continue;
+            }
             if ev["turnId"] != id.as_str() {
                 continue;
             }
@@ -380,7 +458,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                 desk.stop();
             }
             if ev["type"] == "approval" && !stopped {
-                if let Some(a) = turn.get("approve").and_then(Value::as_bool) {
+                // true or false, or "all" (Allow all, for the rest of the job) or "today".
+                if let Some(a) = turn.get("approve").filter(|a| a.is_boolean() || a.is_string()) {
                     let mut body = json!({ "id": ev["id"], "allow": a });
                     if let Some(n) = turn.get("note").and_then(Value::as_str) {
                         body["note"] = json!(n);
@@ -392,16 +471,26 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                 break;
             }
         }
+        // The job's end on the Tasks list comes just after "done".
+        let finished = |e: &Value| e["type"] == "queue" && e["jobs"].as_array().is_some_and(|l| l.iter().any(|j| j["id"] == id.as_str() && !["waiting", "working"].contains(&j["state"].as_str().unwrap_or(""))));
+        let until = Instant::now() + Duration::from_secs(5);
+        while !others.iter().any(finished) && Instant::now() < until {
+            if let Ok(ev) = rx.recv_timeout(Duration::from_millis(20)) {
+                if ev.get("turnId").is_none() {
+                    others.push(ev);
+                }
+            }
+        }
         if let Some(why) = refused {
             let err = got.iter().find(|e| e["type"] == "error").and_then(|e| e["text"].as_str()).unwrap_or("");
             if !err.contains(why) {
                 return Err(format!("{name} turn {i}: should be refused naming \"{why}\", got {err:?}"));
             }
-            return Ok((n_req, n_ev, n_saved));
+            return Ok((n_req, n_ev, n_saved, n_others));
         }
         // the requests
-        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| b.replace(&root_s, "<HOME>")).collect();
-        let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| serde_json::to_string(&r["body"]).unwrap()).collect();
+        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| rands(&scrub_text(b, &root_s), &mut got_rands)).collect();
+        let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| rands(&serde_json::to_string(&r["body"]).unwrap(), &mut want_rands)).collect();
         let same = |k: usize| match (want.get(k), sent.get(k)) {
             (Some(w), Some(g)) => w == g || deliberate(case, turn, w, g),
             _ => false,
@@ -416,15 +505,24 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         n_req += sent.len();
         // the events and the saved chat
         let (mut wi, mut gi) = (Ids(Vec::new()), Ids(Vec::new()));
-        let want_ev = norm_events(turn["events"].as_array().map(Vec::as_slice).unwrap_or(&[]), &mut wi);
-        let got_ev = norm_events(&scrub(&Value::Array(got), &root_s).as_array().cloned().unwrap_or_default(), &mut gi);
+        let want_ev = norm_events(rands_v(&turn["events"], &mut want_rands).as_array().map(Vec::as_slice).unwrap_or(&[]), &mut wi);
+        let got_ev = norm_events(&rands_v(&scrub(&Value::Array(got), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
         if want_ev != got_ev {
             return Err(format!("{name} turn {i}: events differ at {}", first_diff("event", &want_ev, &got_ev)));
         }
         n_ev += got_ev.len();
+        let (want_q, want_st) = norm_others(&rands_v(&turn["others"], &mut want_rands).as_array().cloned().unwrap_or_default(), &mut wi);
+        let (got_q, got_st) = norm_others(&rands_v(&scrub(&Value::Array(others), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
+        if want_q != got_q {
+            return Err(format!("{name} turn {i}: queue events differ at {}", first_diff("queue event", &want_q, &got_q)));
+        }
+        if want_st != got_st {
+            return Err(format!("{name} turn {i}: status lines differ at {}", first_diff("status", &want_st, &got_st)));
+        }
+        n_others += got_q.len() + got_st.len();
         let file = home.data_dir.join("sessions").join(format!("{}.json", session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>()));
         let saved: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        let (want_s, got_s) = (norm_saved(&turn["saved"], &mut wi), norm_saved(&scrub(&saved, &root_s), &mut gi));
+        let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&saved, &root_s), &mut got_rands), &mut gi));
         if want_s != got_s {
             let (w, g) = (want_s.as_array().cloned().unwrap_or_default(), got_s.as_array().cloned().unwrap_or_default());
             return Err(format!("{name} turn {i}: saved chat differs at {}", first_diff("message", &w, &g)));
@@ -436,7 +534,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             std::thread::sleep(Duration::from_millis(10));
         }
     }
-    Ok((n_req, n_ev, n_saved))
+    Ok((n_req, n_ev, n_saved, n_others))
 }
 
 #[test]
@@ -447,18 +545,19 @@ fn live_turns_match_node() {
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
     files.sort();
     let mut failed = Vec::new();
-    let (mut req, mut ev, mut saved, mut ran) = (0, 0, 0, 0);
+    let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0);
     for f in &files {
         match run_case(f, &clock) {
-            Ok((a, b, c)) => {
+            Ok((a, b, c, d)) => {
                 req += a;
                 ev += b;
                 saved += c;
+                other += d;
                 ran += 1;
             }
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {saved} saved chats; {} refused by name as not ported yet", ran - REFUSED.len(), files.len(), REFUSED.len());
+    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet", ran - REFUSED.len(), files.len(), REFUSED.len());
     assert!(failed.is_empty(), "{} of {} recordings differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }

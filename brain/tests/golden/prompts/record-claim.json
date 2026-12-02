@@ -15,110 +15,110 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "7bacfb13",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "id": "a82b894b",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'm ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "well. ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I've ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "deleted ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "old ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "files ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "for ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "you.",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "fa91963f",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "id": "cbf06f14",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Nothing was actually done on this replicant matrix in that reply. Bob said he did, but no action ran.",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "All ",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "done.",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "b00f8433",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "id": "3675293e",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "All done.",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
@@ -135,40 +135,184 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "b00f8433",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "id": "3675293e",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "136e073c-ff65-4428-9c02-030f8203aba5",
+          "turnId": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Hello Bob, how are you today?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360519,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Hello Bob, how are you today?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360519,
+              "startedAt": 1773480360523,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Hello Bob, how are you today?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360519,
+              "startedAt": 1773480360523,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "f6c7d08d-ba1d-4df3-97b1-ef44fc20d2a7",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Hello Bob, how are you today?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360519,
+              "startedAt": 1773480360523,
+              "doneAt": 1773480361316,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360490,
-          "id": "7bacfb13"
+          "at": 1773480360528,
+          "id": "a82b894b"
         },
         {
           "role": "assistant",
           "content": "I'm well. I've deleted the old files for you.",
-          "id": "fa91963f",
-          "at": 1773480361115,
+          "id": "cbf06f14",
+          "at": 1773480361173,
           "correction": "Nothing was actually done on this replicant matrix in that reply. Bob said he did, but no action ran.",
           "replaced": true,
           "step": true
@@ -181,8 +325,8 @@
         {
           "role": "assistant",
           "content": "All done.",
-          "id": "b00f8433",
-          "at": 1773480361213,
+          "id": "3675293e",
+          "at": 1773480361275,
           "steps": [
             {
               "tool": "correction",

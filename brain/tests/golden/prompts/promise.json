@@ -15,143 +15,287 @@
         {
           "type": "start",
           "text": "What is on my notice board?",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "05762ebd",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "id": "3aa60281",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Let ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "me ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "check ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "notice ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board.",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "f265512f",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "id": "f1300e83",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'll ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "check ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now.",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ed8e8946",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "id": "55fdbb69",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n(I said I'd do that, but no tool ran, so it isn't done. Ask me again, or try a bigger brain for it.)",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I'll check it now.\n\n(I said I'd do that, but no tool ran, so it isn't done. Ask me again, or try a bigger brain for it.)",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "ed8e8946",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "id": "55fdbb69",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "ddafd905-203f-4fc1-ad9b-36a1ad135ed8",
+          "turnId": "47a95c62-689d-4925-bf73-99aa6845386f",
           "sessionId": "main"
+        }
+      ],
+      "others": [
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "47a95c62-689d-4925-bf73-99aa6845386f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is on my notice board?",
+              "state": "waiting",
+              "status": "queued",
+              "at": 1773480360515,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "47a95c62-689d-4925-bf73-99aa6845386f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is on my notice board?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360515,
+              "startedAt": 1773480360520,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "47a95c62-689d-4925-bf73-99aa6845386f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is on my notice board?",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360515,
+              "startedAt": 1773480360520,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": null
+        },
+        {
+          "type": "status",
+          "state": "loading",
+          "detail": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
+          "model": "qwen3.6:27b",
+          "mode": "load",
+          "from": ""
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "47a95c62-689d-4925-bf73-99aa6845386f",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "What is on my notice board?",
+              "state": "done",
+              "status": "completed",
+              "at": 1773480360515,
+              "startedAt": 1773480360520,
+              "doneAt": 1773480361260,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "idle",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "brain"
+        },
+        {
+          "type": "brain"
         }
       ],
       "saved": [
         {
           "role": "user",
           "content": "What is on my notice board?",
-          "at": 1773480360510,
-          "id": "05762ebd"
+          "at": 1773480360527,
+          "id": "3aa60281"
         },
         {
           "role": "assistant",
           "content": "Let me check your notice board.",
-          "id": "f265512f",
-          "at": 1773480361141,
+          "id": "f1300e83",
+          "at": 1773480361166,
           "step": true
         },
         {
@@ -162,8 +306,8 @@
         {
           "role": "assistant",
           "content": "I'll check it now.\n\n(I said I'd do that, but no tool ran, so it isn't done. Ask me again, or try a bigger brain for it.)",
-          "id": "ed8e8946",
-          "at": 1773480361193,
+          "id": "55fdbb69",
+          "at": 1773480361220,
           "fill": {
             "used": 15,
             "ctx": 32768

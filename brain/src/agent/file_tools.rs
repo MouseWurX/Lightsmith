@@ -1,0 +1,785 @@
+// The documents group's file tools and what goes with them (tools.js write_file, edit_file, search_files; made.js;
+// files.js describe; verify.js afterTool for the two that save): each tool's `check` (the OK card it asks for, with
+// the change it makes as a diff), the run, the backup kept before a file is changed, the check that the save really
+// landed, and the Made by Bob list (made.json) that a saved file goes on.
+//
+// Everything about the computer comes from `Env` and the clock is passed in, so tests run these inside a temp home.
+
+use super::run_tools::{self, Ctx};
+use super::{jsre, unsupported, Built, Env};
+use crate::js;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+/// tools.js BLOCKED_EXT: program and script files Bob doesn't write outside a project.
+const BLOCKED_EXT: &[&str] = &[".exe", ".msi", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".js", ".mjs", ".cjs", ".jse", ".wsf", ".hta", ".scr", ".lnk", ".reg", ".dll", ".com", ".jar", ".sh", ".bash", ".zsh", ".py", ".pyw", ".command", ".desktop", ".app"];
+
+/// What a tool's check asks on its card: the words, and the change as - and + lines when there is one. A check that
+/// gives back plain words has no diff (Node's string need).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Need {
+    pub text: String,
+    pub diff: Option<String>,
+}
+
+impl Need {
+    fn words(t: String) -> Need {
+        Need { text: t, diff: None }
+    }
+}
+
+fn arg<'a>(args: &'a Value, k: &str) -> Option<&'a Value> {
+    args.get(k).filter(|v| !v.is_null())
+}
+
+/// String(x ?? '') as JavaScript writes it.
+fn text_of(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(o) => js::string(Some(o)),
+    }
+}
+
+fn cfg_list(env: &Env, k: &str) -> Vec<PathBuf> {
+    env.cfg.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect()
+}
+
+fn ext_of(file: &Path) -> String {
+    file.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default()
+}
+
+/// hands-settings.js readOnlyRoots with the read-only limit on (its default): Bob's own folders and the read-only
+/// projects, and the Hands' read-only folders.
+fn read_only_roots(env: &Env) -> Vec<PathBuf> {
+    let mut out = cfg_list(env, "readOnlyRoots");
+    out.extend(env.cfg.pointer("/hands/readOnlyFolders").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from));
+    out
+}
+
+/// tools.js projectOf: the project a file is in.
+fn project_of(env: &Env, file: &Path) -> bool {
+    env.cfg.get("projects").and_then(Value::as_object).into_iter().flatten().filter_map(|(_, r)| r.as_str()).any(|r| run_tools::is_inside(Path::new(r), file))
+}
+
+fn inside_any(roots: &[PathBuf], file: &Path) -> bool {
+    roots.iter().any(|r| run_tools::is_inside(r, file))
+}
+
+fn cfg_path(env: &Env, k: &str) -> PathBuf {
+    PathBuf::from(env.cfg.get(k).and_then(Value::as_str).unwrap_or(""))
+}
+
+/// The limits both file tools share, before anything else: secrets, scripts outside a project, read-only folders, and
+/// only inside the folders Bob may read.
+fn may_change(env: &Env, file: &Path, script_msg: &str, outside: &str) -> Built<Result<(), String>> {
+    if run_tools::is_sensitive(env, file)? {
+        return Ok(Err(run_tools::SECRET_MSG.into()));
+    }
+    if BLOCKED_EXT.contains(&ext_of(file).as_str()) && !project_of(env, file) {
+        return Ok(Err(script_msg.into()));
+    }
+    if inside_any(&read_only_roots(env), file) {
+        return Ok(Err(format!("{} is in a read-only project.", file.display())));
+    }
+    if !inside_any(&cfg_list(env, "readRoots"), file) {
+        return Ok(Err(outside.to_string()));
+    }
+    Ok(Ok(()))
+}
+
+fn utf8(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).to_string()
+}
+
+/// tools.js lineChanges: what overwriting a file really changes, as - and + lines between the same start and the same
+/// end, and a count. None when nothing changes.
+pub fn line_changes(before: &str, after: &str) -> Option<(String, String)> {
+    const SHOW: usize = 12;
+    let (before, after) = (before.replace("\r\n", "\n"), after.replace("\r\n", "\n"));
+    let a: Vec<&str> = before.split('\n').collect();
+    let b: Vec<&str> = after.split('\n').collect();
+    if a == b {
+        return None;
+    }
+    let mut top = 0;
+    while top < a.len() && top < b.len() && a[top] == b[top] {
+        top += 1;
+    }
+    let mut end = 0;
+    while end < a.len() - top && end < b.len() - top && a[a.len() - 1 - end] == b[b.len() - 1 - end] {
+        end += 1;
+    }
+    let gone = &a[top..a.len() - end];
+    let added = &b[top..b.len() - end];
+    let clip = |l: &str| if js::len16(l) > 200 { format!("{}…", js::slice(l, 200)) } else { l.to_string() };
+    let mut lines: Vec<String> = gone.iter().take(SHOW).map(|l| format!("- {}", clip(l))).collect();
+    if gone.len() > SHOW {
+        lines.push(format!("- ... {} more", gone.len() - SHOW));
+    }
+    lines.extend(added.iter().take(SHOW).map(|l| format!("+ {}", clip(l))));
+    if added.len() > SHOW {
+        lines.push(format!("+ ... {} more", added.len() - SHOW));
+    }
+    let s = |n: usize| if n == 1 { "" } else { "s" };
+    Some((format!("{} line{} out, {} in, from line {}", gone.len(), s(gone.len()), added.len(), top + 1), format!("@@ line {}\n{}", top + 1, lines.join("\n"))))
+}
+
+/// tools.js editList: the first change and up to 19 more, each as plain text.
+fn edit_list(args: &Value) -> Vec<(String, String)> {
+    let mut list = vec![(text_of(args.get("find")), text_of(args.get("replace")))];
+    if let Some(more) = args.get("more").and_then(Value::as_array) {
+        for e in more {
+            list.push((text_of(e.get("find")), text_of(e.get("replace"))));
+        }
+    }
+    list.truncate(20);
+    list
+}
+
+/// tools.js applyEdits: each change in turn on the text the earlier ones left; the reason when one doesn't fit.
+fn apply_edits(body: &str, edits: &[(String, String)]) -> Result<String, String> {
+    let mut out = body.to_string();
+    for (i, (find, replace)) in edits.iter().enumerate() {
+        let which = if edits.len() > 1 { format!(" (change {} of {}; nothing was changed)", i + 1, edits.len()) } else { String::new() };
+        let count = if find.is_empty() { 0 } else { out.matches(find.as_str()).count() };
+        if count == 0 {
+            return Err(format!("The find text isn't in the file{which}. Read the file again and copy the text exactly."));
+        }
+        if count > 1 {
+            return Err(format!("The find text appears {count} times{which}. Include more surrounding lines so it is unique."));
+        }
+        out = out.replacen(find.as_str(), replace, 1);
+    }
+    Ok(out)
+}
+
+fn resolved(env: &Env, p: Option<&Value>) -> Result<PathBuf, String> {
+    let s = match p {
+        Some(Value::String(s)) => s.as_str(),
+        _ => return Err("A full file path is needed.".into()),
+    };
+    run_tools::resolve_user_path(env, s).map(|f| js::resolve(&f))
+}
+
+/// Byte length of a JS string written as UTF-8 (Buffer.byteLength).
+fn bytes(s: &str) -> usize {
+    s.len()
+}
+
+/// write_file's and edit_file's check (the OK card): Ok(None) when no OK is needed (a new file in the inn), Err(why)
+/// when a hard limit refuses it (Node throws).
+pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, String>> {
+    match name {
+        "write_file" => {
+            let file = match resolved(env, args.get("path")) {
+                Ok(f) => f,
+                Err(e) => return Ok(Err(e)),
+            };
+            let roots = cfg_list(env, "readRoots").iter().map(|r| r.display().to_string()).collect::<Vec<_>>().join("; ");
+            if let Err(e) = may_change(env, &file, "I don't write program or script files that could be run.", &format!("I'm not allowed to write in that folder. Allowed: {roots}"))? {
+                return Ok(Err(e));
+            }
+            let exists = file.exists();
+            let inn = cfg_path(env, "innDir");
+            if run_tools::is_inside(&inn, &file) && !exists && !run_tools::is_inside(&inn.join("own-code"), &file) {
+                return Ok(Ok(None));
+            }
+            let content = text_of(args.get("content"));
+            let head = format!("{} {} ({} bytes)", if exists { "Overwrite" } else { "Create" }, file.display(), bytes(&content));
+            if !exists {
+                return Ok(Ok(Some(Need::words(head))));
+            }
+            let was = match std::fs::metadata(&file) {
+                Ok(m) if m.len() <= 2_000_000 => match std::fs::read(&file) {
+                    Ok(b) => utf8(&b),
+                    Err(_) => return Ok(Ok(Some(Need::words(head)))),
+                },
+                Ok(_) => String::new(),
+                Err(_) => return Ok(Ok(Some(Need::words(head)))),
+            };
+            Ok(Ok(Some(match line_changes(&was, &content) {
+                None => Need { text: format!("{head}: it already holds exactly this"), diff: Some(String::new()) },
+                Some((summary, diff)) => Need { text: format!("{head}: {summary}"), diff: Some(diff) },
+            })))
+        }
+        "edit_file" => {
+            let file = match resolved(env, args.get("path")) {
+                Ok(f) => f,
+                Err(e) => return Ok(Err(e)),
+            };
+            if let Err(e) = may_change(env, &file, "I don't edit program or script files outside a project.", "I'm not allowed to edit files there.")? {
+                return Ok(Err(e));
+            }
+            if !file.exists() {
+                return Ok(Err("That file doesn't exist. Use write_file to create it.".into()));
+            }
+            let edits = edit_list(args);
+            let body = match std::fs::read(&file) {
+                Ok(b) => utf8(&b),
+                Err(_) => return unsupported("edit_file on a file that can't be read (Node's error names the system's code)"),
+            };
+            if let Err(e) = apply_edits(&body, &edits) {
+                return Ok(Err(e));
+            }
+            let clip = |s: &str| if js::len16(s) > 700 { format!("{}\n...", js::slice(s, 700)) } else { s.to_string() };
+            let one = |(f, r): &(String, String)| format!("- {}\n+ {}", clip(f).replace('\n', "\n- "), clip(r).replace('\n', "\n+ "));
+            let text = if edits.len() > 1 { format!("Edit {} ({} changes)", file.display(), edits.len()) } else { format!("Edit {}", file.display()) };
+            Ok(Ok(Some(Need { text, diff: Some(edits.iter().map(one).collect::<Vec<_>>().join("\n\n")) })))
+        }
+        other => unsupported(format!("the {other} tool's check")),
+    }
+}
+
+/// The tools that ask on a card of their own (a `check`), and the group an Allow all covers.
+pub fn approval_group(name: &str) -> Option<&'static str> {
+    match name {
+        "write_file" | "edit_file" => Some("edit"),
+        _ => None,
+    }
+}
+
+pub fn has_check(name: &str) -> bool {
+    matches!(name, "write_file" | "edit_file" | "save_spreadsheet" | "forget_topic")
+}
+
+/// tools.js uniquePath: name-2.ext, name-3.ext ... when the name is taken.
+fn unique_path(p: &Path) -> PathBuf {
+    if !p.exists() {
+        return p.to_path_buf();
+    }
+    let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
+    let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    (2..).map(|i| dir.join(format!("{stem}-{i}{ext}"))).find(|c| !c.exists()).unwrap()
+}
+
+/// tools.js backup: a copy of a file about to change, in inn/bob/backups/<day>/.
+fn backup(c: &Ctx, file: &Path) -> Built<()> {
+    if !file.exists() {
+        return Ok(());
+    }
+    let dir = cfg_path(c.env, "dataDir").join("backups").join(&c.today);
+    let _ = std::fs::create_dir_all(&dir);
+    let name = jsre::replace(r"[:\\/]+", "g", &file.display().to_string(), "_");
+    let n = name.chars().count();
+    let name: String = name.chars().skip(n.saturating_sub(180)).collect();
+    if std::fs::copy(file, unique_path(&dir.join(name))).is_err() {
+        return unsupported("a backup that can't be written (Node's error names the system's code)");
+    }
+    Ok(())
+}
+
+/// Runs write_file or edit_file once its card is answered (or none was needed).
+pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
+    let env = c.env;
+    match name {
+        "write_file" => {
+            let file = match resolved(env, args.get("path")) {
+                Ok(f) => f,
+                Err(e) => return Ok(Err(e)),
+            };
+            backup(c, &file)?;
+            run_tools::save(&file, &text_of(args.get("content")))?;
+            Ok(Ok(format!("Saved {}.", file.display())))
+        }
+        "edit_file" => {
+            let file = match resolved(env, args.get("path")) {
+                Ok(f) => f,
+                Err(e) => return Ok(Err(e)),
+            };
+            let edits = edit_list(args);
+            let body = match std::fs::read(&file) {
+                Ok(b) => utf8(&b),
+                Err(_) => return unsupported("edit_file on a file that went away after its card"),
+            };
+            let out = match apply_edits(&body, &edits) {
+                Ok(o) => o,
+                Err(e) => return Ok(Err(e)),
+            };
+            backup(c, &file)?;
+            run_tools::save(&file, &out)?;
+            Ok(Ok(format!("Edited {}{}. (Backup kept in the inn.)", file.display(), if edits.len() > 1 { format!(" ({} changes)", edits.len()) } else { String::new() })))
+        }
+        "search_files" => search_files(c, args),
+        other => unsupported(format!("running the {other} tool")),
+    }
+}
+
+/// What the file looked like just before an edit (brain-words.js fileBefore), to check the edit against.
+pub fn file_before(args: &Value) -> Option<(PathBuf, String)> {
+    let p = args.get("path").and_then(Value::as_str)?;
+    if !Path::new(p).is_absolute() {
+        return None;
+    }
+    let file = js::resolve(Path::new(p));
+    if std::fs::metadata(&file).ok()?.len() > 8_000_000 {
+        return None;
+    }
+    Some((file.clone(), utf8(&std::fs::read(&file).ok()?)))
+}
+
+/// verify.js afterTool for the two tools that save: the file read back. Some(text) when the check replaces the tool's
+/// answer (it failed); the bool is whether it worked. Retries are refused by name.
+pub fn after_tool(name: &str, args: &Value, text: &str, before: Option<&(PathBuf, String)>) -> Built<(bool, Option<String>)> {
+    let file_in = |src: &str| jsre::first(src, "m", text).and_then(|m| m.get(1).cloned().flatten()).map(|(_, s)| js::trim(&s).to_string()).filter(|s| !s.is_empty());
+    if js::trim(text).is_empty() {
+        return unsupported("a tool that gave back nothing (verify.js tries it once more)");
+    }
+    if text.starts_with("Error:") || jsre::test(r"^The user said no\b", "", text) {
+        return Ok((!text.starts_with("Error:"), None));
+    }
+    match name {
+        "write_file" => {
+            let file = file_in(r"^Saved (.+?)\.?$").unwrap_or_else(|| text_of(args.get("path")));
+            let Ok(body) = std::fs::read(&file) else { return unsupported("a saved file that isn't there after saving (verify.js tries it once more)") };
+            if body != text_of(args.get("content")).as_bytes() {
+                return unsupported("a saved file that doesn't hold what was written (verify.js tries it once more)");
+            }
+            Ok((true, None))
+        }
+        "edit_file" => {
+            let file = file_in(r"^Edited (.+?)\. \(").unwrap_or_else(|| text_of(args.get("path")));
+            let body = match std::fs::read(&file) {
+                Ok(b) => utf8(&b),
+                Err(_) => return Ok((false, Some(format!("Error: the app looked for {file} after the edit, and it isn't there.")))),
+            };
+            let replace = text_of(args.get("replace"));
+            if !replace.is_empty() && !body.contains(&replace) {
+                return Ok((false, Some(format!("Error: the app read {file} back and the new text isn't in it, so the edit didn't land. Read the file and try again."))));
+            }
+            let edits = edit_list(args);
+            if !edits.is_empty() && edits.iter().all(|(f, r)| f == r) {
+                return Ok((false, Some(format!("Error: the edit's new text is the same as its old text, so {file} didn't change. (Checked by the app.) Don't say it was changed."))));
+            }
+            let was = before.filter(|(f, _)| js::resolve(f) == js::resolve(Path::new(&file))).map(|(_, b)| b.clone());
+            if let Some(was) = was {
+                if body == was {
+                    return Ok((false, Some(format!("Error: the app read {file} back and it's the same as before the edit, so nothing changed. (Checked by the app.) Read the file and try again."))));
+                }
+                let mut want = Some(was);
+                for (f, r) in &edits {
+                    want = want.filter(|w| !f.is_empty() && w.split(f.as_str()).count() == 2).map(|w| w.replacen(f.as_str(), r, 1));
+                }
+                if want.is_some_and(|w| w != body) {
+                    return Ok((false, Some(format!("Error: the app read {file} back and it isn't what the edit should have made (something else changed it, or only part landed). (Checked by the app.) Read the file before saying it's done."))));
+                }
+            } else {
+                let left = edits.iter().enumerate().any(|(i, (f, r))| !f.is_empty() && !r.contains(f.as_str()) && !edits.iter().enumerate().any(|(j, o)| j != i && o.1.contains(f.as_str())) && body.contains(f.as_str()));
+                if left {
+                    return Ok((false, Some(format!("Error: the app read {file} back and the old text is still there, so the edit didn't land. Read the file and try again."))));
+                }
+            }
+            Ok((true, None))
+        }
+        _ => Ok((true, None)),
+    }
+}
+
+// ---- search_files ---------------------------------------------------------------------------------------------
+
+const SKIP_DIRS: &[&str] = &[".git", "node_modules", "Binaries", "Intermediate", "Saved", "DerivedDataCache", "build", ".gradle", ".idea", ".vs", "Build", "dist", "out"];
+const TEXT_EXT: &str = r"\.(cpp|h|hpp|c|cs|rs|kt|kts|java|xml|gradle|py|js|mjs|ts|tsx|jsx|html|css|json|md|txt|ini|toml|yaml|yml|uproject|uplugin|build\.cs|target\.cs|sh|ps1|bat|cfg)$";
+
+/// A test on one line of a file.
+type LineTest = Box<dyn Fn(&str) -> bool>;
+
+/// tools.js searchMatcher: /pattern/ (case-blind unless it says otherwise) or plain words, case-blind.
+fn matcher(text: &str) -> Result<LineTest, String> {
+    if let Some(m) = jsre::first(r"^\/(.+)\/([i]?)$", "s", text) {
+        let src = m[1].clone().map(|x| x.1).unwrap_or_default();
+        let flags = m[2].clone().map(|x| x.1).filter(|f| !f.is_empty()).unwrap_or("i".into());
+        let pat = jsre::translate(&src, &flags);
+        let Ok(re) = fancy_regex::Regex::new(&pat) else { return Err("That pattern doesn't work here (not ported: JavaScript's own message).".into()) };
+        return Ok(Box::new(move |s: &str| re.is_match(s).unwrap_or(false)));
+    }
+    let needle = text.to_lowercase();
+    if needle.encode_utf16().count() < 2 {
+        return Err("Give me at least 2 characters to look for.".into());
+    }
+    Ok(Box::new(move |s: &str| s.to_lowercase().contains(&needle)))
+}
+
+fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
+    let env = c.env;
+    let projects: Vec<(String, String)> = env.cfg.get("projects").and_then(Value::as_object).into_iter().flatten().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
+    if !projects.is_empty() {
+        return unsupported("search_files with projects set up (the main project first)");
+    }
+    if arg(args, "project").is_some_and(|p| js::truthy(Some(p))) {
+        return Ok(Err("Unknown project. I know: ".into()));
+    }
+    let folder = arg(args, "folder").filter(|f| js::truthy(Some(f)));
+    let mut roots = Vec::new();
+    if let Some(f) = folder {
+        let dir = match resolved(env, Some(f)) {
+            Ok(d) => d,
+            Err(e) => return Ok(Err(e)),
+        };
+        let readable = run_tools::readable_roots(env)?;
+        if !inside_any(&readable, &dir) {
+            return Ok(Err(format!("I'm not allowed to look in {}. Allowed: {}", dir.display(), readable.iter().map(|r| r.display().to_string()).collect::<Vec<_>>().join("; "))));
+        }
+        if run_tools::is_sensitive(env, &dir)? {
+            return Ok(Err(run_tools::SECRET_MSG.into()));
+        }
+        roots.push(dir);
+    }
+    let text = match args.get("text") {
+        None | Some(Value::Null) => String::new(),
+        Some(v) => text_of(Some(v)),
+    };
+    let matches = match matcher(&text) {
+        Ok(m) => m,
+        Err(e) => return Ok(Err(e)),
+    };
+    let want = arg(args, "files").map(|f| text_of(Some(f))).and_then(|f| run_tools::file_pattern(&f));
+    if roots.is_empty() {
+        return Ok(Err("No projects are set up yet, so there's nothing to search. I'll look in a folder instead: tell me which one, or I'll start with Documents. (For you, Bob: use list_folder and read_file. Projects live under \"projects\" in config.json; there is no switch for them in the app yet.)".into()));
+    }
+    let mut hits: Vec<String> = Vec::new();
+    let mut scanned = 0usize;
+    fn walk(env: &Env, dir: &Path, hits: &mut Vec<String>, scanned: &mut usize, want: &Option<String>, matches: &dyn Fn(&str) -> bool) -> Built<()> {
+        if hits.len() >= 60 || *scanned > 20000 {
+            return Ok(());
+        }
+        let Ok(read) = std::fs::read_dir(dir) else { return Ok(()) };
+        // Node walks in the order the system lists a folder, which no two computers need agree on; sorted here, and a
+        // search whose answer would depend on that order is refused below.
+        let mut entries: Vec<std::fs::DirEntry> = read.flatten().collect();
+        entries.sort_by_key(|e| e.file_name());
+        for e in entries {
+            if hits.len() >= 60 {
+                return Ok(());
+            }
+            let name = e.file_name().to_string_lossy().to_string();
+            let full = dir.join(&name);
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                if !SKIP_DIRS.contains(&name.as_str()) {
+                    walk(env, &full, hits, scanned, want, matches)?;
+                }
+                continue;
+            }
+            let fits = match want {
+                Some(w) => jsre::test(w, "i", &name),
+                None => jsre::test(TEXT_EXT, "i", &name),
+            };
+            if !fits || run_tools::is_sensitive(env, &full)? {
+                continue;
+            }
+            *scanned += 1;
+            let Ok(meta) = std::fs::metadata(&full) else { continue };
+            if meta.len() > 1_000_000 {
+                continue;
+            }
+            let Ok(b) = std::fs::read(&full) else { continue };
+            let body = utf8(&b);
+            if !matches(&body) {
+                continue;
+            }
+            for (i, line) in body.split('\n').enumerate() {
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                if hits.len() < 60 && matches(line) {
+                    hits.push(format!("{}:{}: {}", full.display(), i + 1, js::slice(js::trim(line), 200)));
+                }
+            }
+        }
+        Ok(())
+    }
+    for r in &roots {
+        walk(env, r, &mut hits, &mut scanned, &want, matches.as_ref())?;
+    }
+    if hits.len() >= 60 {
+        return unsupported("search_files up to its 60-match cap (the order a folder is listed in decides which come first)");
+    }
+    let files: std::collections::HashSet<&str> = hits.iter().filter_map(|h| h.rsplitn(3, ':').nth(2)).collect();
+    if files.len() > 1 {
+        return unsupported("search_files with hits in more than one file (Node lists them in the order the system lists each folder)");
+    }
+    Ok(if hits.is_empty() { Ok(format!("No matches in {scanned} files.")) } else { Ok(hits.join("\n")) })
+}
+
+pub fn search_summary(args: &Value) -> String {
+    let t = |k: &str| arg(args, k).filter(|v| js::truthy(Some(v))).map(|v| text_of(Some(v)));
+    let place = t("folder").or_else(|| t("project")).unwrap_or_else(|| "all projects".into());
+    let files = t("files").map(|f| format!(" ({f})")).unwrap_or_default();
+    format!("search {place}{files} for \"{}\"", match args.get("text") {
+        None => "undefined".to_string(),
+        Some(v) => text_of(Some(v)),
+    })
+}
+
+// ---- Made by Bob (made.js, files.js) ---------------------------------------------------------------------------
+
+/// encodeURIComponent.
+pub fn uri_component(s: &str) -> String {
+    let mut o = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            o.push(b as char);
+        } else {
+            o.push_str(&format!("%{b:02X}"));
+        }
+    }
+    o
+}
+
+const OPEN_OK: &[&str] = &[".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".wav", ".mp3", ".ogg", ".flac", ".m4a", ".mp4", ".webm", ".mov", ".mkv", ".avi", ".txt", ".md", ".csv", ".tsv", ".json", ".log", ".pdf", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".rtf", ".glb", ".gltf", ".obj", ".fbx", ".stl", ".psd", ".kra", ".xcf"];
+const PANEL_TEXT: &[&str] = &[".txt", ".md", ".csv", ".tsv", ".json", ".log", ".html", ".htm", ".css", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".c", ".h", ".cpp", ".hpp", ".cs", ".rs", ".java", ".kt", ".kts", ".gradle", ".xml", ".yml", ".yaml", ".ini", ".cfg", ".toml", ".ps1", ".bat", ".cmd", ".sh", ".lua", ".gd", ".sql", ".svg", ".srt", ".vtt", ".scad"];
+
+/// files.js allowedFile.
+fn allowed_file(env: &Env, file: &Path) -> Built<bool> {
+    let mut roots = vec![cfg_path(env, "innDir"), cfg_path(env, "painterDir")];
+    roots.extend(cfg_list(env, "readRoots"));
+    roots.extend(env.cfg.get("projects").and_then(Value::as_object).into_iter().flatten().filter_map(|(_, v)| v.as_str()).map(PathBuf::from));
+    if !inside_any(&roots, file) || run_tools::is_sensitive(env, file)? {
+        return Ok(false);
+    }
+    Ok(js::resolve(file) != js::resolve(&cfg_path(env, "agentDir").join("inn").join("bob").join("settings.json")))
+}
+
+/// files.js describe for an absolute path, with made.js kindOf: what the chat shows for a file. None when it isn't
+/// there or isn't allowed.
+fn describe(env: &Env, p: &str) -> Built<Option<Value>> {
+    if !Path::new(p).is_absolute() {
+        return unsupported("a file named without its full path (files.js resolveMention looks in Bob's output folders)");
+    }
+    let file = js::resolve(Path::new(p));
+    if !allowed_file(env, &file)? {
+        return Ok(None);
+    }
+    let Ok(st) = std::fs::metadata(&file) else { return Ok(None) };
+    let ext = ext_of(&file);
+    let dir = st.is_dir();
+    let kind = if [".png", ".jpg", ".jpeg", ".webp", ".gif"].contains(&ext.as_str()) {
+        "image"
+    } else if [".wav", ".mp3", ".ogg", ".flac", ".m4a"].contains(&ext.as_str()) {
+        "audio"
+    } else if [".mp4", ".webm", ".mov"].contains(&ext.as_str()) {
+        "video"
+    } else if dir {
+        "folder"
+    } else if PANEL_TEXT.contains(&ext.as_str()) || jsre::test(r"\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf)$", "i", &file.display().to_string()) {
+        "document"
+    } else if jsre::test(r"\.(stl|obj|glb)$", "i", &file.display().to_string()) {
+        "model"
+    } else {
+        "file"
+    };
+    let ps = file.display().to_string();
+    Ok(Some(json!({
+        "type": "file",
+        "kind": kind,
+        "name": file.file_name().map(|b| b.to_string_lossy().to_string()).unwrap_or_default(),
+        "path": ps,
+        "url": if dir { String::new() } else { format!("/api/file?path={}", uri_component(&ps)) },
+        "bytes": if dir { 0 } else { st.len() },
+        "canOpen": dir || OPEN_OK.contains(&ext.as_str()),
+    })))
+}
+
+/// JSON.stringify(v, null, spaces).
+pub fn json_spaced(v: &Value, spaces: usize) -> String {
+    fn go(v: &Value, pad: &str, depth: usize, out: &mut String) {
+        let inner = pad.repeat(depth + 1);
+        match v {
+            Value::Array(a) if !a.is_empty() => {
+                out.push_str("[\n");
+                for (i, x) in a.iter().enumerate() {
+                    out.push_str(&inner);
+                    go(x, pad, depth + 1, out);
+                    out.push_str(if i + 1 < a.len() { ",\n" } else { "\n" });
+                }
+                out.push_str(&pad.repeat(depth));
+                out.push(']');
+            }
+            Value::Object(o) if !o.is_empty() => {
+                out.push_str("{\n");
+                for (i, (k, x)) in o.iter().enumerate() {
+                    out.push_str(&inner);
+                    out.push_str(&serde_json::to_string(k).unwrap_or_default());
+                    out.push_str(": ");
+                    go(x, pad, depth + 1, out);
+                    out.push_str(if i + 1 < o.len() { ",\n" } else { "\n" });
+                }
+                out.push_str(&pad.repeat(depth));
+                out.push('}');
+            }
+            other => out.push_str(&serde_json::to_string(other).unwrap_or_default()),
+        }
+    }
+    let mut out = String::new();
+    go(v, &" ".repeat(spaces), 0, &mut out);
+    out
+}
+
+fn made_file(env: &Env) -> PathBuf {
+    cfg_path(env, "dataDir").join("made.json")
+}
+
+fn made_load(env: &Env) -> Vec<Value> {
+    std::fs::read(made_file(env)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_array().cloned()).unwrap_or_default()
+}
+
+/// made.js pathsIn: the paths a tool's answer says it saved (only for the tools that make files).
+pub fn made_paths(name: &str, text: &str) -> Vec<String> {
+    const SAVERS: &[&str] = &["write_file", "edit_file", "save_spreadsheet", "convert_file", "office_make", "office_edit", "strip_metadata"];
+    if !SAVERS.contains(&name) || jsre::test(r"^Error|said no", "i", text) {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = Vec::new();
+    for m in jsre::all(r#"[A-Za-z]:\\[^\n\r"<>|*?]*?\.[A-Za-z0-9]{1,8}(?=$|[\s.,;:)'"]|\.\s)"#, "g", text) {
+        if let Some(Some((_, s))) = m.first() {
+            out.push(s.clone());
+        }
+    }
+    for m in jsre::all(r#"(?:^|\s)(\/[^\s"'<>]+\.[A-Za-z0-9]{1,8})(?=$|[\s.,;:)'"])"#, "g", text) {
+        if let Some(Some((_, s))) = m.get(1) {
+            out.push(s.clone());
+        }
+    }
+    let mut seen = Vec::new();
+    for p in out {
+        let p = jsre::replace(r"[.,;:]+$", "", &p, "");
+        if !seen.contains(&p) {
+            seen.push(p);
+        }
+    }
+    seen.truncate(6);
+    seen
+}
+
+/// made.js Made.add: the file goes on the list (newest first, at most 400) and the chat's card for it comes back.
+pub fn made_add(env: &Env, file: &str, tool: &str, chat: &str, now: i64) -> Built<Option<Value>> {
+    let Some(mut d) = describe(env, file)? else { return Ok(None) };
+    let key = d["path"].as_str().unwrap_or("").to_lowercase();
+    let mut list: Vec<Value> = made_load(env).into_iter().filter(|x| js::resolve(Path::new(x["path"].as_str().unwrap_or(""))).display().to_string().to_lowercase() != key).collect();
+    list.insert(0, json!({ "path": d["path"], "at": now, "tool": js::slice(tool, 40), "chat": js::slice(chat, 80) }));
+    list.truncate(400);
+    let f = made_file(env);
+    if let Some(dir) = f.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = run_tools::save(&f, &json_spaced(&Value::Array(list), 1));
+    d["at"] = json!(now);
+    d["tool"] = json!(js::slice(tool, 40));
+    Ok(Some(d))
+}
+
+const KINDS: &[&str] = &["image", "video", "audio", "document", "model", "folder", "file"];
+
+/// made.js when: how long ago, in words.
+fn when(now: i64, t: i64) -> String {
+    let m = ((now - t) as f64 / 60000.0).round() as i64;
+    if m < 2 {
+        return "just now".into();
+    }
+    if m < 60 {
+        return format!("{m} minutes ago");
+    }
+    let h = (m as f64 / 60.0).round() as i64;
+    if h < 24 {
+        return format!("{h} hour{} ago", if h == 1 { "" } else { "s" });
+    }
+    run_tools::ymd(t)
+}
+
+/// show_made's summary.
+pub fn show_made_summary(args: &Value) -> String {
+    let name = arg(args, "name").filter(|v| js::truthy(Some(v)));
+    if let Some(n) = name {
+        return format!("showing \"{}\"", text_of(Some(n)));
+    }
+    let kind = arg(args, "kind").and_then(Value::as_str).unwrap_or("");
+    match kind {
+        "image" => "showing the latest picture",
+        "video" => "showing the latest clip",
+        "audio" => "showing the latest sound",
+        "document" => "showing the latest document",
+        "model" => "showing the latest 3D model",
+        _ => "showing what I made",
+    }
+    .into()
+}
+
+/// made.js showMadeTool run: what Bob made, newest first; the items go to the chat as a made card.
+pub fn show_made(env: &Env, args: &Value, now: i64) -> Built<(String, Vec<Value>)> {
+    let words: &[(&str, &str)] = &[("picture", "image"), ("pictures", "image"), ("image", "image"), ("images", "image"), ("photo", "image"), ("pic", "image"), ("video", "video"), ("clip", "video"), ("clips", "video"), ("sound", "audio"), ("sounds", "audio"), ("song", "audio"), ("music", "audio"), ("audio", "audio"), ("document", "document"), ("documents", "document"), ("doc", "document"), ("spreadsheet", "document"), ("model", "model"), ("models", "model"), ("3d", "model"), ("stl", "model"), ("part", "model"), ("parts", "model"), ("file", ""), ("files", ""), ("anything", "")];
+    let mut kind = js::trim(&text_of(arg(args, "kind")).to_lowercase()).to_string();
+    if let Some((_, k)) = words.iter().find(|(w, _)| *w == kind) {
+        kind = k.to_string();
+    }
+    if kind == "any" || !KINDS.contains(&kind.as_str()) {
+        kind = String::new();
+    }
+    let count = js::number(arg(args, "count"));
+    let count = if count.is_nan() || count == 0.0 { 1 } else { count.clamp(1.0, 6.0) as usize };
+    let q = text_of(arg(args, "name").filter(|v| js::truthy(Some(v))));
+    // The painter folder's own pictures that the list doesn't know yet.
+    let own = cfg_path(env, "defaultPainterDir");
+    if std::fs::read_dir(&own).is_ok_and(|mut r| r.next().is_some()) {
+        return unsupported("show_made with pictures in Bob's painter folder (the list adds them from the folder)");
+    }
+    let mut rows: Vec<Value> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for x in made_load(env) {
+        let key = js::resolve(Path::new(x["path"].as_str().unwrap_or(""))).display().to_string().to_lowercase();
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        rows.push(x);
+    }
+    rows.sort_by(|a, b| b["at"].as_f64().unwrap_or(0.0).partial_cmp(&a["at"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
+    let mut items = Vec::new();
+    for x in rows {
+        if items.len() >= count {
+            break;
+        }
+        let p = x["path"].as_str().unwrap_or("").to_string();
+        let base = Path::new(&p).file_name().map(|b| b.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if !words.is_empty() && !words.iter().all(|w| base.contains(w.as_str())) {
+            continue;
+        }
+        let Some(mut d) = describe(env, &p)? else { continue };
+        if !kind.is_empty() && d["kind"] != kind.as_str() {
+            continue;
+        }
+        if x.get("song").is_some() {
+            return unsupported("show_made on a song or sound with its title");
+        }
+        d["at"] = x["at"].clone();
+        d["tool"] = json!(x["tool"].as_str().unwrap_or(""));
+        items.push(d);
+    }
+    if items.is_empty() {
+        let what = match kind.as_str() {
+            "" => String::new(),
+            "image" => " (no pictures)".into(),
+            "model" => " (no 3D models)".into(),
+            k => format!(" (no {k}s)"),
+        };
+        let named = if q.is_empty() { String::new() } else { format!(" with \"{q}\" in the name") };
+        return Ok((format!("Nothing like that made yet{what}{named}. Say so plainly."), items));
+    }
+    let list: Vec<String> = items.iter().map(|x| format!("{} ({})", x["name"].as_str().unwrap_or(""), when(now, x["at"].as_i64().unwrap_or(0)))).collect();
+    Ok((format!("Shown to {} in the chat and the side panel: {}. Say in one short line what it is; don't paste paths or links.", super::who(&env.cfg), list.join("; ")), items))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changes_read_like_nodes() {
+        assert_eq!(line_changes("a\nb\n", "a\nb\n"), None);
+        let (s, d) = line_changes("buy milk\nbuy eggs\n", "buy milk\nbuy bread\nbuy eggs\n").unwrap();
+        assert_eq!(s, "0 lines out, 1 in, from line 2");
+        assert_eq!(d, "@@ line 2\n+ buy bread");
+        assert_eq!(apply_edits("a b a", &[("a".into(), "x".into())]).unwrap_err(), "The find text appears 2 times. Include more surrounding lines so it is unique.");
+        assert_eq!(apply_edits("first\nsecond", &[("first".into(), "one".into()), ("second".into(), "two".into())]).unwrap(), "one\ntwo");
+        assert_eq!(uri_component("/tmp/a b.txt"), "%2Ftmp%2Fa%20b.txt");
+        assert_eq!(made_paths("write_file", "Saved /tmp/x/list.txt."), vec!["/tmp/x/list.txt".to_string()]);
+    }
+}
