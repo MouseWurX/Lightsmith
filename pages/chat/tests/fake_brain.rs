@@ -81,6 +81,10 @@ fn start() -> Fake {
                         let rx = events.lock().unwrap();
                         while let Ok(ev) = rx.recv() { if write!(s, "data: {}\n\n", ev).is_err() { return; } let _ = s.flush(); }
                     }
+                    ("POST", "/api/transcribe") => {
+                        seen.lock().unwrap().upload_bytes = body.len();
+                        reply(&mut s, 200, &json!({ "text": "What time is it" }));
+                    }
                     ("POST", "/api/refs") => {
                         let mut g = seen.lock().unwrap();
                         g.upload_bytes = body.len();
@@ -130,6 +134,12 @@ fn start() -> Fake {
                             "/api/chat/msg-delete" => {
                                 hist.lock().unwrap().retain(|m| m["id"] != v["id"]);
                                 reply(&mut s, 200, &json!({ "ok": true }));
+                            }
+                            "/api/speak" => {
+                                // A tenth of a second of silence, 16-bit mono at 22050 Hz.
+                                let wav = lightsmith_page_chat::voice::wav::encode16(22050, &[0.0; 2205]);
+                                let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: audio/wav\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", wav.len());
+                                let _ = s.write_all(&wav);
                             }
                             "/api/chat/save-test" => reply(&mut s, 200, &json!({ "ok": true, "count": 3 })),
                             "/api/turn-undo" => reply(&mut s, 200, &json!({ "text": "Put back 2 files." })),
@@ -226,6 +236,23 @@ fn the_page_lists_chats_streams_a_reply_answers_a_card_and_attaches_an_image() {
     let n = w.page.conv.chat.msgs.len();
     w.page.delete(n - 1, &mut w.cx);
     w.until("the delete", |p| p.conv.chat.msgs.len() == n - 1);
+
+    // Voice: a reply read aloud (its words go without markdown; the WAV reaches the player, which on a machine with
+    // no sound tools says so), and a recording transcribed and sent.
+    w.page.note = None;
+    w.page.read_aloud("**Done.** The build passes.", &mut w.cx);
+    w.until("the spoken reply", |p| p.reading() || p.note.is_some());
+    let spoken = fake.seen.lock().unwrap().posts.iter().rev().find(|(p, _)| p == "/api/speak").unwrap().1.clone();
+    assert!(spoken["text"].as_str().unwrap().starts_with("Done. "), "{}", spoken);
+    if let Some((e, true)) = &w.page.note { assert!(e.contains("audio player") || e.contains("speaker"), "{}", e); }
+    w.page.stop_reading();
+    let rec = lightsmith_page_chat::voice::wav::encode16(16000, &[0.1; 1600]);
+    w.page.send_recording(rec.clone(), &mut w.cx);
+    w.until("the transcribed message", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, b)| p == "/api/chat" && b["text"] == "What time is it"));
+    assert_eq!(fake.seen.lock().unwrap().upload_bytes, rec.len());
+    w.until("its card", |p| p.conv.cards.contains_key("card-3"));
+    w.page.answer("card-3", "no", &mut w.cx);
+    w.until("its end", |p| !p.conv.busy());
 
     // Stop and a new chat.
     w.page.stop(&mut w.cx);

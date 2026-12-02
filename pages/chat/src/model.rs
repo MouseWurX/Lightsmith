@@ -142,6 +142,37 @@ pub fn queued_line(reply: &Value) -> Option<String> {
     match reply.get("ahead").and_then(|a| a.as_u64()) { Some(n) if n > 0 => Some(format!("Queued, {} ahead.", n)), _ => None }
 }
 
+// ---------- Voice ----------
+
+/// The words of a reply as they're read aloud: code blocks are left out (said as "Code omitted."), and markdown
+/// marks, link addresses and list bullets go.
+pub fn speak_text(md: &str) -> String {
+    let mut out = String::new();
+    let mut in_code = false;
+    for line in md.lines() {
+        let l = line.trim();
+        if l.starts_with("```") { if !in_code { out.push_str("Code omitted.\n"); } in_code = !in_code; continue; }
+        if in_code || l.is_empty() { continue; }
+        let l = l.trim_start_matches(['#', '>', ' ']).trim_start_matches("- ").trim_start_matches("* ");
+        // [words](address) says only the words.
+        let mut t = String::new();
+        let mut rest = l;
+        while let Some(a) = rest.find("](") {
+            let Some(b) = rest[a..].find(')') else { break };
+            t.push_str(&rest[..a]);
+            rest = &rest[a + b + 1..];
+        }
+        t.push_str(rest);
+        let t: String = t.chars().filter(|c| !matches!(c, '*' | '_' | '`' | '[' | '|')).collect();
+        out.push_str(t.trim());
+        out.push('\n');
+    }
+    clean(out.trim())
+}
+
+/// The body of POST /api/speak.
+pub fn speak_body(text: &str) -> Value { json!({ "text": speak_text(text) }) }
+
 // ---------- The reasoning panel (one per turn) ----------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -946,6 +977,13 @@ mod tests {
         assert_eq!(c.menu(0, false), vec![MenuAct::Copy], "nothing changes while a reply is written");
         c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t9" }));
         assert!(c.reload, "a finished turn is loaded again for its ids");
+    }
+
+    #[test]
+    fn replies_are_read_without_markdown_or_code() {
+        assert_eq!(speak_text("## Result\n\nThe **build** passes. See [the log](http://x/y).\n\n- `cargo test` ran\n\n```rust\nfn main() {}\n```\nDone."),
+                   "Result\nThe build passes. See the log.\ncargo test ran\nCode omitted.\nDone.");
+        assert_eq!(speak_body("hi")["text"], "hi");
     }
 
     #[test]

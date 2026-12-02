@@ -11,12 +11,14 @@
 //! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it.
 pub mod model;
 mod view;
+pub mod voice;
 
 use egui_commonmark::CommonMarkCache;
 use lightsmith_shell::{Brain, Ctx, Page, Reply, Slot};
 use model::{Attachment, ChatInfo, Conversation, Effort};
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
 
 const ID: &str = "chat";
@@ -41,6 +43,14 @@ pub struct ChatPage {
     pub editing: Option<(usize, String)>,
     /// A message waiting for "Delete" to be confirmed.
     pub confirm_delete: Option<usize>,
+    /// "Read replies aloud": each finished reply in this chat is read with the brain's voice. Off unless turned on.
+    pub read_replies: bool,
+    /// Push-to-talk is recording.
+    pub dictating: bool,
+    player: voice::Player,
+    recorder: voice::Recorder,
+    /// Spoken audio arriving from /api/speak (a WAV, or what went wrong).
+    audio: (Sender<Result<Vec<u8>, String>>, Receiver<Result<Vec<u8>, String>>),
     md: CommonMarkCache,
     stick: bool,
     /// A chat was opened (at start: the most recent one, once the list is in).
@@ -54,7 +64,8 @@ impl ChatPage {
         ChatPage {
             conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
             solo: false, plain: false, attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
-            editing: None, confirm_delete: None, md: CommonMarkCache::default(), stick: true, opened: false,
+            editing: None, confirm_delete: None, read_replies: false, dictating: false, player: voice::Player::new(), recorder: voice::Recorder::new(),
+            audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
         }
     }
 
@@ -72,11 +83,48 @@ impl ChatPage {
         cx.spawn(ID, format!("turn-changes:{}", s2), move |b| b.get(&format!("/api/turn-changes?session={}", enc(&s2))));
     }
 
-    /// Whether replies can be read aloud here (voice playback is available on this system).
-    pub fn can_speak(&self) -> bool { false }
+    /// Whether this system has voice at all (Windows, macOS, Linux). The brain may still have no voice set up; it says so.
+    pub fn can_speak(&self) -> bool { cfg!(any(windows, target_os = "macos", target_os = "linux")) }
 
-    /// Reads text aloud with the brain's voice (/api/speak).
-    pub fn read_aloud(&mut self, _text: &str, _cx: &mut Ctx) {}
+    /// Reads text aloud with the brain's voice (/api/speak). The audio comes back on a worker; `pump_voice` plays it.
+    pub fn read_aloud(&mut self, text: &str, cx: &mut Ctx) {
+        let body = model::speak_body(text);
+        if body["text"].as_str().unwrap_or("").is_empty() { return; }
+        let (tx, base, wake) = (self.audio.0.clone(), cx.brain.base.clone(), cx.waker());
+        std::thread::spawn(move || { let _ = tx.send(speak(&base, &body)); wake(); });
+    }
+
+    pub fn stop_reading(&mut self) { self.player.stop(); while self.audio.1.try_recv().is_ok() {} }
+    pub fn reading(&self) -> bool { self.player.playing() }
+
+    /// Push-to-talk: the first press starts recording, the second stops it and sends what was said as a message.
+    pub fn dictate(&mut self, cx: &mut Ctx) {
+        if !self.dictating {
+            match self.recorder.start() { Ok(()) => { self.stop_reading(); self.dictating = true; self.say("Listening. Press Stop and send when you're done.", false); } Err(e) => self.say(e, true) }
+            return;
+        }
+        self.dictating = false;
+        match self.recorder.stop() {
+            Ok(wav) => self.send_recording(wav, cx),
+            Err(e) => self.say(e, true),
+        }
+    }
+
+    /// Sends a recording to be transcribed; the words are sent as a message.
+    pub fn send_recording(&mut self, wav: Vec<u8>, cx: &mut Ctx) {
+        self.say("Transcribing.", false);
+        cx.spawn(ID, "heard", move |b| transcribe(b, &wav));
+    }
+
+    pub fn mic_level(&self) -> f32 { self.recorder.level() }
+
+    /// Each frame: plays audio that arrived, and finishes a recording that stopped by itself (the 5-minute cap).
+    pub fn pump_voice(&mut self, cx: &mut Ctx) {
+        while let Ok(r) = self.audio.1.try_recv() {
+            match r.and_then(|wav| self.player.play(&wav)) { Ok(()) => {} Err(e) => self.say(e, true) }
+        }
+        if self.dictating && !self.recorder.recording() { self.dictate(cx); }
+    }
 
     fn id_of(&self, i: usize) -> Option<String> { self.conv.meta.get(&i).map(|m| m.id.clone()).filter(|x| !x.is_empty()) }
 
@@ -223,6 +271,28 @@ impl ChatPage {
     }
 }
 
+fn agent() -> ureq::Agent { ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into() }
+
+/// POST /api/speak: the WAV, or the brain's reason there is none (no voice set up).
+fn speak(base: &str, body: &Value) -> Result<Vec<u8>, String> {
+    let mut r = agent().post(&format!("{}/api/speak", base)).header("x-bob", "1").send_json(body)
+        .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
+    let ok = r.status().is_success();
+    let bytes = r.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())?;
+    if ok { return Ok(bytes); }
+    let v: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    Err(v.get("error").and_then(|e| e.as_str()).map(|e| format!("Couldn't read it aloud: {}", model::clean(e))).unwrap_or_else(|| "Couldn't read it aloud.".into()))
+}
+
+/// POST /api/transcribe: a 16 kHz mono WAV in, `{ text }` out.
+fn transcribe(b: &Brain, wav: &[u8]) -> Result<Value, String> {
+    let mut r = agent().post(&format!("{}/api/transcribe", b.base)).header("x-bob", "1").header("content-type", "audio/wav").send(wav)
+        .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
+    let ok = r.status().is_success();
+    let v: Value = serde_json::from_str(&r.body_mut().read_to_string().unwrap_or_default()).unwrap_or(Value::Null);
+    if ok { Ok(v) } else { Err(format!("Couldn't transcribe: {}", v.get("error").and_then(|e| e.as_str()).unwrap_or("the speech service failed."))) }
+}
+
 /// Percent-encodes a query value.
 pub fn enc(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{:02X}", b) }).collect()
@@ -266,6 +336,11 @@ impl Page for ChatPage {
             "status" => self.status_from(ev),
             _ => {}
         }
+        // "Read replies aloud": the answer this chat's turn settled on.
+        if self.read_replies && t == "final" && ev.get("sessionId").and_then(|x| x.as_str()) == Some(self.conv.session()) {
+            let text = ev.get("text").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            self.read_aloud(&text, cx);
+        }
         if self.conv.on_event(ev) { self.stick = true; }
         if t == "done" && ev.get("sessionId").is_some() { self.load_chats(cx); }
         if self.conv.reload && !self.conv.busy() { self.conv.reload = false; self.load_history(cx); }
@@ -307,6 +382,11 @@ impl Page for ChatPage {
                 }
             }
             ("changed", Ok(_)) => { if !self.conv.busy() { self.load_history(cx); } }
+            ("heard", Ok(v)) => {
+                let text = v.get("text").and_then(|t| t.as_str()).unwrap_or("").trim().to_string();
+                if text.is_empty() { self.say("Nothing was heard. Try again, closer to the microphone.", true); }
+                else { self.note = None; self.input = text; self.send(cx); }
+            }
             ("save-test", Ok(v)) => {
                 let n = v.get("count").and_then(|c| c.as_u64()).unwrap_or(0);
                 self.say(format!("Saved as a test. The Lab has {} saved test{}.", n, if n == 1 { "" } else { "s" }), false);

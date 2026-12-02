@@ -70,6 +70,13 @@ fn the_chat_page_against_a_running_brain() {
     w.until("the delete", |p| p.conv.chat.msgs.len() < n);
     println!("menu, Try again, Edit, Delete and Save as a test: ok");
 
+    // Read aloud: the brain answers with a WAV, or says why it can't (no voice set up).
+    w.page.note = None;
+    w.page.read_aloud("Here is a **short** answer.", &mut w.cx);
+    w.until("the voice", |p| p.reading() || p.note.is_some());
+    println!("read aloud: {:?}", w.page.note);
+    w.page.stop_reading();
+
     // A question card, answered with a choice.
     send(&mut w, "please ask me");
     w.until("the question card", |p| p.conv.cards.values().any(|c| c.kind == CardKind::Ask && c.answer.is_none()));

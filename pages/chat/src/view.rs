@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -53,8 +53,13 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     // A reply being written: the panel's clock and work line move on.
     if p.conv.busy() { ui.ctx().request_repaint_after(Duration::from_millis(500)); }
 
+    p.pump_voice(cx);
+    if p.dictating || p.reading() { ui.ctx().request_repaint_after(Duration::from_millis(100)); }
     for a in acts {
         match a {
+            Act::Dictate => p.dictate(cx),
+            Act::ReadToggle => { p.read_replies = !p.read_replies; if !p.read_replies { p.stop_reading(); } }
+            Act::StopReading => p.stop_reading(),
             Act::Open(id) => p.open_chat(&id, cx),
             Act::New => p.new_chat(cx),
             Act::Send => p.send(cx),
@@ -536,12 +541,27 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
             ui.horizontal(|ui| {
                 if button(ui, Btn::Ghost, Some("attach"), "Attach").on_hover_text("Attach PNG, JPEG or WebP images, up to 4 per message and 15 MB each. You can also drop them on the window.").clicked() { acts.push(Act::Attach); }
                 effort_picker(p, ui);
+                if p.can_speak() {
+                    let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply in this chat is read aloud. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply in this chat read aloud with the brain's voice.") };
+                    if button(ui, Btn::Ghost, Some("speaker"), label).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }
+                    if p.reading() && button(ui, Btn::Ghost, Some("close"), "Stop reading").clicked() { acts.push(Act::StopReading); }
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if p.conv.busy() {
                         if button(ui, Btn::Secondary, Some("close"), "Stop").on_hover_text("Stop the reply being written").clicked() { acts.push(Act::Stop); }
                     } else {
                         let can = !p.input.trim().is_empty() && p.uploading == 0;
                         if ui.add_enabled_ui(can, |ui| button(ui, Btn::Primary, None, "Send")).inner.on_hover_text("Enter sends. Shift+Enter starts a new line.").clicked() { acts.push(Act::Send); }
+                    }
+                    if p.can_speak() {
+                        if p.dictating {
+                            if button(ui, Btn::Primary, Some("mic"), "Stop and send").on_hover_text("Stops recording and sends what you said").clicked() { acts.push(Act::Dictate); }
+                            // A small meter: how loud the microphone is now.
+                            let (r, _) = ui.allocate_exact_size(Vec2::new(48.0, 6.0), Sense::hover());
+                            ui.painter().rect_filled(r, CornerRadius::same(3), t.surface2);
+                            let mut lit = r; lit.set_width(r.width() * p.mic_level().clamp(0.0, 1.0));
+                            ui.painter().rect_filled(lit, CornerRadius::same(3), t.accent);
+                        } else if !p.conv.busy() && button(ui, Btn::Ghost, Some("mic"), "Dictate").on_hover_text("Press, speak, then press Stop and send. The brain transcribes it.").clicked() { acts.push(Act::Dictate); }
                     }
                 });
             });
