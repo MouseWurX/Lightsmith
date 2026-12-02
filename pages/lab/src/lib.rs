@@ -29,6 +29,7 @@ pub struct LabPage {
     lab_error: String,
     lab_loading: bool,
     pending_reload: bool,
+    pending_hand: Option<(&'static str, Value)>,
 }
 
 impl Default for LabPage { fn default() -> Self { Self::new() } }
@@ -37,7 +38,7 @@ impl LabPage {
     pub fn new() -> Self { Self::with_tools(tools::all()) }
 
     pub fn with_tools(tools: Vec<Box<dyn Tool>>) -> Self {
-        LabPage { tools, front: 0, loaded: HashSet::new(), pending: HashSet::new(), lab: Value::Null, lab_error: String::new(), lab_loading: false, pending_reload: false }
+        LabPage { tools, front: 0, loaded: HashSet::new(), pending: HashSet::new(), lab: Value::Null, lab_error: String::new(), lab_loading: false, pending_reload: false, pending_hand: None }
     }
 
     /// The tools in list order (for tests and the window's search).
@@ -52,6 +53,16 @@ impl LabPage {
         if let Some(i) = self.tools.iter().position(|t| t.id() == id) { self.front = i; self.ensure_loaded(cx); }
     }
 
+    /// Runs `f` on one tool with a `Net`, as a button press in it would (tests and the window's shortcuts).
+    pub fn with_tool(&mut self, id: &str, cx: &mut Ctx, f: impl FnOnce(&mut dyn Tool, &mut Net)) {
+        let Some(i) = self.tools.iter().position(|t| t.id() == id) else { return };
+        let tid = self.tools[i].id();
+        let mut net = Net::new(cx, tid, &mut self.pending);
+        f(self.tools[i].as_mut(), &mut net);
+        let (reload, open, hand) = (net.reload_lab, net.open, net.handoff.take());
+        self.after(reload, open, hand, cx);
+    }
+
     fn read_lab(&mut self, cx: &mut Ctx) {
         if self.lab_loading { return; }
         self.lab_loading = true;
@@ -64,13 +75,27 @@ impl LabPage {
             let id = tool.id();
             let mut net = Net::new(cx, id, &mut self.pending);
             tool.load(&mut net);
-            let (reload, open) = (net.reload_lab, net.open);
-            self.after(reload, open, cx);
+            let (reload, open, hand) = (net.reload_lab, net.open, net.handoff.take());
+            self.after(reload, open, hand, cx);
         }
     }
 
-    fn after(&mut self, reload: bool, open: Option<&'static str>, cx: &mut Ctx) {
+    fn after(&mut self, reload: bool, open: Option<&'static str>, hand: Option<(&'static str, Value)>, cx: &mut Ctx) {
         if reload { self.read_lab(cx); }
+        if let Some((to, data)) = hand {
+            if let Some(i) = self.tools.iter().position(|t| t.id() == to) {
+                self.front = i;
+                self.ensure_loaded(cx);
+                let lab = self.lab.clone();
+                let tool = &mut self.tools[i];
+                let mut net = Net::new(cx, to, &mut self.pending);
+                tool.receive(data, &mut net, &lab);
+                let (r, o) = (net.reload_lab, net.open);
+                if r { self.read_lab(cx); }
+                if let Some(id) = o { self.open(id, cx); }
+            }
+            return;
+        }
         if let Some(id) = open { self.open(id, cx); }
     }
 
@@ -112,13 +137,13 @@ impl Page for LabPage {
         // Lab jobs report through the brain's event stream; any lab event may change the runs list.
         let kind = ev.get("type").and_then(Value::as_str).unwrap_or("");
         if kind == "quick-connected" || kind.starts_with("lab") { self.read_lab(cx); }
-        let mut reload = false; let mut open = None;
+        let mut reload = false; let mut open = None; let mut hand = None;
         for tool in self.tools.iter_mut() {
             let mut net = Net::new(cx, tool.id(), &mut self.pending);
             tool.event(ev, &mut net);
-            reload |= net.reload_lab; open = open.or(net.open);
+            reload |= net.reload_lab; open = open.or(net.open); hand = hand.or(net.handoff.take());
         }
-        self.after(reload, open, cx);
+        self.after(reload, open, hand, cx);
     }
 
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
@@ -133,8 +158,8 @@ impl Page for LabPage {
         let id = tool.id();
         let mut net = Net::new(cx, id, &mut self.pending);
         tool.reply(tag, r.result, &mut net);
-        let (reload, open) = (net.reload_lab, net.open);
-        self.after(reload, open, cx);
+        let (reload, open, hand) = (net.reload_lab, net.open, net.handoff.take());
+        self.after(reload, open, hand, cx);
     }
 
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
@@ -174,12 +199,14 @@ impl Page for LabPage {
                     let mut net = Net::new(cx, id, &mut self.pending);
                     tool.show(ui, &mut net, &self.lab);
                     let (reload, open) = (net.reload_lab, net.open);
+                    self.pending_hand = net.handoff.take();
                     if reload || open.is_some() { pick = pick.or(open.and_then(|o| self.tools.iter().position(|t| t.id() == o))); }
                     self.pending_reload = reload;
                 });
             });
         });
         if std::mem::take(&mut self.pending_reload) { self.read_lab(cx); }
+        if let Some(h) = self.pending_hand.take() { self.after(false, None, Some(h), cx); return; }
         if let Some(i) = pick { self.front = i; self.ensure_loaded(cx); }
     }
 }

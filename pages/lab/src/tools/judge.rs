@@ -218,7 +218,7 @@ impl Tool for Judge {
             "again" => match settle(r) {
                 Ok(v) => {
                     // Build and Benchmarks fill their own forms; this tool keeps the answer and opens the right one.
-                    match s(&v, "kind") { "make" => net.open = Some("build"), "challenge" => net.open = Some("evals"), _ => {} }
+                    match s(&v, "kind") { "make" => net.hand("build", json!({ "kind": "again", "recipe": v["recipe"], "was": v["was"] })), "challenge" => net.hand("evals", json!({ "kind": "again", "challenge": v["challenge"] })), _ => {} }
                     self.again = v;
                 }
                 Err(e) => self.msg = e,

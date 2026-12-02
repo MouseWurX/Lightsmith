@@ -57,7 +57,7 @@ fn with_net<T: Tool, R>(h: &mut ToolHarness<T>, f: impl FnOnce(&mut T, &mut Net)
     let id = h.tool.id();
     let mut net = Net::new(&mut h.cx, id, &mut h.pending);
     let r = f(&mut h.tool, &mut net);
-    (r, net.open, net.reload_lab)
+    (r, net.open.or(net.handoff.as_ref().map(|(to, _)| *to)), net.reload_lab)
 }
 
 // ---------------- Benchmarks ----------------

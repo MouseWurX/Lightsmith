@@ -42,6 +42,8 @@ pub trait Tool {
     fn load(&mut self, _net: &mut Net) {}
     /// The answer to a call this tool made, by its tag.
     fn reply(&mut self, _tag: &str, _r: Result<Value, String>, _net: &mut Net) {}
+    /// Data another tool handed over with `Net::hand` (Run again, Cut these out). The tool is opened right after.
+    fn receive(&mut self, _data: Value, _net: &mut Net, _lab: &Value) {}
     /// Every brain event, whether or not the tool is showing (job progress arrives here).
     fn event(&mut self, _ev: &Value, _net: &mut Net) {}
     /// Draws the tool. `lab` is the brain's `/api/lab` view (Null until it arrives).
@@ -61,11 +63,13 @@ pub struct Net<'a> {
     pub reload_lab: bool,
     /// Set to show another Lab tool (by id) at the end of the frame.
     pub open: Option<&'static str>,
+    /// Set by `hand`: data for another tool, delivered through its `Tool::receive`, then that tool is opened.
+    pub handoff: Option<(&'static str, Value)>,
 }
 
 impl<'a> Net<'a> {
     pub fn new(cx: &'a mut Ctx, tool: &'static str, pending: &'a mut HashSet<String>) -> Self {
-        Net { cx, tool, pending, reload_lab: false, open: None }
+        Net { cx, tool, pending, reload_lab: false, open: None, handoff: None }
     }
     fn key(&self, tag: &str) -> String { format!("{}{}{}", self.tool, SEP, tag) }
     /// GET `path`; the answer comes to `Tool::reply` with `tag`.
@@ -80,6 +84,8 @@ impl<'a> Net<'a> {
         self.pending.insert(key.clone());
         self.cx.spawn(crate::PAGE_ID, key, move |b| b.post(&path, &body));
     }
+    /// Hands `data` to the tool `to` and opens it (the Lab page delivers it at the end of this call).
+    pub fn hand(&mut self, to: &'static str, data: Value) { self.handoff = Some((to, data)); }
     /// True while a call with this tag is in flight.
     pub fn busy(&self, tag: &str) -> bool { self.pending.contains(&self.key(tag)) }
     /// True while any of this tool's calls is in flight.

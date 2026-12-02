@@ -56,6 +56,8 @@ pub struct Build {
     pub view: Value,
     edited: Option<Instant>,
     copied: bool,
+    /// The recipe a Run again copied from (shows what changed until Done comparing).
+    pub again_was: Value,
 }
 
 impl Default for Build {
@@ -64,7 +66,7 @@ impl Default for Build {
             r: Recipe::default(), job: String::new(), step: "brain".into(), plan: Value::Null, plan_seq: 0, est: Value::Null, est_seq: 0,
             show_recipe: false, msg: String::new(), note: String::new(), ask_unload: vec![], recipes: vec![], device: "here".into(), recipe_id: String::new(),
             applying: String::new(), applied: Value::Null, measures: vec![], picked: vec![], table: Value::Null, saved: String::new(), engine: Value::Null,
-            saves: HashMap::new(), save_tables: HashMap::new(), view: Value::Null, edited: None, copied: false,
+            saves: HashMap::new(), save_tables: HashMap::new(), view: Value::Null, edited: None, copied: false, again_was: Value::Null,
         }
     }
 }
@@ -726,6 +728,32 @@ impl Tool for Build {
     fn group(&self) -> Group { Group::Make }
     fn icon(&self) -> &'static str { "cube" }
 
+    /// From Expert inspection ("Cut these out": `{ kind: "cut", cut: { brain, file, experts } }`) or Pairwise
+    /// evaluation's Run again (`{ kind: "again", recipe, was }`).
+    fn receive(&mut self, data: Value, net: &mut Net, lab: &Value) {
+        self.view = lab.clone();
+        match kit::s(&data, "kind") {
+            "cut" => {
+                let c = &data["cut"];
+                self.set_from(net, kit::s(c, "brain"));
+                self.r.smaller = recipe::Smaller { cut: Some(Cut { how: "file".into(), keep: kit::n(c, "experts") as u32, cover: 0.95, strong: vec![], file: kit::s(c, "file").to_string(), fold: false }), try_stop: true, ..Default::default() };
+                self.job = "cut".into();
+                self.step = "smaller".into();
+                self.replan(net);
+            }
+            "again" => {
+                let mut r = Recipe::from_json(&data["recipe"]);
+                if brain_of(lab, &r.from).is_none() { r.from.clear(); }
+                self.r = r;
+                self.job = "full".into();
+                self.step = "brain".into();
+                self.again_was = data["was"].clone();
+                self.replan(net);
+            }
+            _ => {}
+        }
+    }
+
     fn load(&mut self, net: &mut Net) {
         net.get("measures", "/api/lab/measures");
         net.get("recipes", "/api/lab/recipes");
@@ -786,6 +814,18 @@ impl Tool for Build {
         kit::muted(ui, "Build a new model from one you have: quantize it, prune MoE experts, remove encoders, and evaluate the result.");
         self.engine_row(ui, net, lab);
         if lab.is_null() { kit::muted(ui, "Loading the Lab..."); return; }
+        if !self.again_was.is_null() {
+            let now = self.r.to_json();
+            let ch = crate::tools::judge::recipe_changes(&self.again_was, &now, |id| brain_of(lab, id).map(|b| kit::s(b, "name").to_string()).unwrap_or_else(|| id.to_string()));
+            let mut done = false;
+            kit::card(ui, |ui| {
+                ui.label(widgets::strong(&format!("Copied from {}", kit::s(&self.again_was, "name")), BODY));
+                if ch.is_empty() { kit::muted(ui, "Nothing changed yet. Change one setting, then start, so you know what made the difference."); }
+                else { ui.label(format!("Changed: {}.", ch.join("; "))); if ch.len() > 1 { kit::muted(ui, "More than one change: the result will not show which one made the difference."); } }
+                done = widgets::button(ui, Kind::Ghost, None, "Done comparing").clicked();
+            });
+            if done { self.again_was = Value::Null; }
+        }
         let saved = kit::arr(lab, "recipes");
         if !saved.is_empty() {
             ui.horizontal(|ui| {

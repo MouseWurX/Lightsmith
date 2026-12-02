@@ -357,8 +357,8 @@ impl Tool for Peek {
                 Ok(v) => {
                     let cut = json!({ "brain": self.brain, "file": v["file"], "experts": v["experts"] });
                     net.status(format!("Keep file ready with {} experts per layer. Opening the Model builder.", kit::num_text(&v["experts"])));
-                    self.cut = Some(cut);
-                    net.open = Some("build");
+                    self.cut = Some(cut.clone());
+                    net.hand("build", json!({ "kind": "cut", "cut": cut }));
                 }
                 Err(e) => { self.msg = e; self.read(net); }
             },

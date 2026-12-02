@@ -57,3 +57,18 @@ fn tool_harness_drives_one_tool() {
     let mut h = ToolHarness::new(lightsmith_page_lab::tools::forge::Forge::default());
     h.load(); h.frame();
 }
+
+#[test]
+fn run_again_hands_a_recipe_to_the_builder() {
+    let mut h = Harness::new();
+    h.brain.on("POST", "/api/lab/plus/again", json!({ "kind": "make", "was": { "name": "Old", "from": "qwen-4b" }, "recipe": { "name": "Old 2", "from": "qwen-4b", "template": "", "lessons": { "kind": "none", "file": "", "chunks": 200 }, "smaller": { "sight": false, "hearing": false, "cut": null, "files": ["Q4_K_M"], "measure": false }, "test": { "compare": true } } }));
+    h.open("judge");
+    h.brain.clear();
+    // Run again through the page: the judge tool posts, and its reply hands the recipe to the builder.
+    h.page.with_tool("judge", &mut h.cx, |_, net| net.post("again", "/api/lab/plus/again", json!({ "run": "r1" })));
+    h.settle();
+    assert_eq!(h.page.front(), "build");
+    let plan = h.brain.calls("POST", "/api/lab/plan");
+    assert!(!plan.is_empty(), "the builder replans the copied recipe");
+    assert_eq!(plan.last().unwrap().body["recipe"]["name"], "Old 2");
+}

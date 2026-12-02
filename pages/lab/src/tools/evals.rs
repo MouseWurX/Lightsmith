@@ -269,6 +269,11 @@ impl Tool for Evals {
 
     fn load(&mut self, net: &mut Net) { self.reload(net); }
 
+    /// Pairwise evaluation's Run again: `{ kind: "again", challenge: { from, packs, bench } }`.
+    fn receive(&mut self, data: Value, _net: &mut Net, lab: &Value) {
+        if s(&data, "kind") == "again" { self.apply_again(&data["challenge"], lab); }
+    }
+
     fn reply(&mut self, tag: &str, r: Result<Value, String>, net: &mut Net) {
         if let Some(id) = tag.strip_prefix("log:") {
             match settle(r) { Ok(v) => { self.logs.insert(id.to_string(), v); self.log_msg.remove(id); } Err(e) => { self.log_msg.insert(id.to_string(), e); } }
