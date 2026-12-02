@@ -208,6 +208,7 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
         max_ctx: None,
         meaning_groups: Vec::new(),
         recalled: String::new(),
+        machine: None,
     };
     let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into() };
     let replies = case["replies"].as_array().cloned().unwrap_or_default();
@@ -292,7 +293,7 @@ fn unported_settings_and_groups_are_refused() {
     let _ = std::fs::remove_dir_all(&root);
     let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" } } });
     let (cfg, home) = home_for(&case, &root);
-    let env = |cfg: Value| Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new() };
+    let env = |cfg: Value| Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
     let run = |e: &Env, text: &str| {
         let mut script = Script { replies: &[], next: 0, results: Vec::new() };
         let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };

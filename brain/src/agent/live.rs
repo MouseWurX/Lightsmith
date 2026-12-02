@@ -653,7 +653,7 @@ impl Desk {
                 let caps = crate::setup::capabilities(&cfg, &machine);
                 let c = |k: &str| caps.get(k) == Some(&Value::Bool(true));
                 let can = super::Can { hearing: c("hearing"), pictures: c("pictures"), video: c("video"), edits: c("edits"), voice: c("voice"), music: c("music"), sfx: c("sfx"), workshop: c("workshop") };
-                Ok(Env { cfg, home: home.clone(), os: super::Os::from_platform(&machine.platform), home_dir: machine.home_dir.display().to_string(), ram_total: machine.total_mem.unwrap_or(0), ram_free: free, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new() })
+                Ok(Env { cfg, home: home.clone(), os: super::Os::from_platform(&machine.platform), home_dir: machine.home_dir.display().to_string(), ram_total: machine.total_mem.unwrap_or(0), ram_free: free, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(machine.clone()) })
             }),
             link,
             now: Box::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)),
@@ -1706,9 +1706,12 @@ impl Live<'_> {
         if self.offered.contains(&what) {
             return Ok(Ok(format!("The card for this is already under the chat. Don't call offer_setup again and don't repeat what you said: if you've told {who} about the card, stop here.")));
         }
+        if let Some(n) = super::setup_offer::need(&what) {
+            return self.offer_download(env, n, &who);
+        }
         let hand = what.strip_prefix("hand:");
         if what != "web" && what != "workshop" && hand.is_none() {
-            return unsupported("offer_setup for something to download (the model shop isn't ported)");
+            return unsupported("offer_setup for a setting Bob has no switch for (its list of the settings he can offer)");
         }
         let cfg = &env.cfg;
         let yes = |p: &str| cfg.pointer(p) == Some(&json!(true));
@@ -1740,6 +1743,33 @@ impl Live<'_> {
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
+    }
+
+    /// brain-setup-offers.js offerSetup for a capability (NEEDS): the model shop's plan (setup-offer.js planFor) on
+    /// the card, from its list and the hardware. Nothing downloads until the card is answered (still Node's).
+    fn offer_download(&mut self, env: &Env, n: &super::setup_offer::Need, who: &str) -> Built<Result<String, String>> {
+        let Some(m) = env.machine.as_ref() else { return unsupported("offer_setup for something to download without the computer's readings") };
+        let plan = super::setup_offer::plan_for(n, &crate::models::list(&env.cfg, m), &crate::models::hardware(&env.cfg, m));
+        let s = |k: &str| plan.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        if plan["kind"] == "none" {
+            return Ok(Ok(format!("Not done: this replicant matrix can't {}: {} Tell {who} that in one line and offer to write the prompt instead. Don't call the tool again now.", n.say, s("why"))));
+        }
+        let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
+        self.offered.push(n.key.to_string());
+        let or = |k: &str, d: Value| plan.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or(d);
+        self.emit(json!({
+            "type": "offer-setup", "id": id, "need": n.key, "kind": plan["kind"], "say": n.say, "what": n.what,
+            "items": or("items", json!([])), "size": or("size", json!("")), "sizeGB": or("sizeGB", json!(0)),
+            "freeGB": plan.get("freeGB").cloned().unwrap_or(Value::Null), "short": or("short", json!(0)), "note": or("note", json!("")),
+            "model": or("model", Value::Null), "carryOn": true
+        }));
+        let say = if plan["kind"] == "equip" {
+            format!("{} is already on this replicant matrix but isn't in its slot. A card with a \"Use it\" button is now under this chat.", js::string(plan.pointer("/model/name")))
+        } else {
+            let names: Vec<String> = plan["items"].as_array().into_iter().flatten().map(|i| js::string(js::get(i, "name"))).collect();
+            format!("This replicant matrix can't {} yet: it needs {} ({}, about {}). A card with a \"Set it up\" button is now under this chat.", n.say, n.what, names.join(" and "), s("size"))
+        };
+        Ok(Ok(format!("Nothing made yet. {say} Tell {who} that in one or two short, friendly lines: what's missing, the size, and that one press sets it up and then you carry on with this job by yourself, no need to ask again. It isn't an error, so don't apologise for one, and don't call this tool again now.")))
     }
 }
 
