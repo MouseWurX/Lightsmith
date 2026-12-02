@@ -383,12 +383,97 @@ pub struct Conversation {
     pub reload: bool,
     /// Gaming mode keeps Effort on Low.
     pub gaming: Option<bool>,
+    /// Saved messages' ids, edits and earlier versions (from the history), by message index.
+    pub meta: HashMap<usize, MsgMeta>,
+    /// "Try again, Edit and Delete" (chatRedo, on unless turned off).
+    pub redo_on: bool,
+    /// The last turn gave up (the same call three times): offer to try again on High.
+    pub stuck: bool,
+    /// Your messages whose turn changed files, notes or memory (Undo changes), by message id.
+    pub undo_asks: HashSet<String>,
     seen_cards: HashSet<String>,
+}
+
+/// A saved message's id, whether it was edited, and its earlier versions (oldest first).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MsgMeta { pub id: String, pub edited: bool, pub versions: Vec<String> }
+
+/// What the menu under a message offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuAct { Copy, ReadAloud, TryAgain, TryHarder, Edit, Delete, SaveTest, UndoChanges }
+
+impl MenuAct {
+    pub fn label(self) -> &'static str {
+        match self {
+            MenuAct::Copy => "Copy", MenuAct::ReadAloud => "Read aloud", MenuAct::TryAgain => "Try again",
+            MenuAct::TryHarder => "Try again on High", MenuAct::Edit => "Edit", MenuAct::Delete => "Delete",
+            MenuAct::SaveTest => "Save as a test", MenuAct::UndoChanges => "Undo changes",
+        }
+    }
+}
+
+/// POST /api/chat/redo: Try again (no id, no text: your latest message is answered afresh) or Edit (your message
+/// `id` gets `text` and is sent again). What came after it is kept with it as an earlier version.
+pub fn redo_body(session: &str, id: Option<&str>, text: Option<&str>) -> Value {
+    let mut b = json!({ "sessionId": session });
+    if let Some(i) = id { b["id"] = json!(i); }
+    if let Some(t) = text { b["text"] = json!(t); }
+    b
+}
+
+/// POST /api/chat after a redo: the message is already in the chat, so it isn't added twice.
+pub fn resend_body(session: &str, redo: &Value, effort: Effort) -> Value {
+    let edited = redo.get("edited").and_then(|e| e.as_bool()) == Some(true);
+    json!({ "sessionId": session, "text": s(redo, "text"), "redo": if edited { "edit" } else { "again" }, "effort": effort.key() })
 }
 
 impl Conversation {
     pub fn new(session: &str, think_on: bool) -> Self {
-        Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None, seen_cards: HashSet::new() }
+        Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None,
+                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), seen_cards: HashSet::new() }
+    }
+
+    fn keep_meta(&mut self, m: &Value) {
+        let id = s(m, "id");
+        if id.is_empty() { return; }
+        let versions = m.get("versions").and_then(|v| v.as_array()).map(|a| a.iter().map(|x| clean(s(x, "text"))).collect()).unwrap_or_default();
+        let edited = m.get("edited").map(|e| !e.is_null() && e != &json!(false)).unwrap_or(false);
+        self.meta.insert(self.chat.msgs.len() - 1, MsgMeta { id: id.into(), edited, versions });
+    }
+
+    /// The message index of the answer Try again would replace: the last reply after your last message.
+    pub fn latest_answer(&self) -> Option<usize> {
+        let msgs = &self.chat.msgs;
+        let you = msgs.iter().rposition(|m| m.kind == Kind::You)?;
+        msgs.iter().enumerate().skip(you + 1).filter(|(_, m)| m.kind == Kind::Bob).map(|(i, _)| i).last()
+    }
+
+    /// What the menu under message `i` offers now. Copy always; Read aloud on replies when voice can speak; the
+    /// changes only on saved messages, with "Try again, Edit and Delete" on and no reply being written.
+    pub fn menu(&self, i: usize, can_speak: bool) -> Vec<MenuAct> {
+        let Some(m) = self.chat.msgs.get(i) else { return vec![] };
+        let mut out = vec![];
+        if !matches!(m.kind, Kind::You | Kind::Bob) { return out; }
+        out.push(MenuAct::Copy);
+        if m.kind == Kind::Bob && can_speak { out.push(MenuAct::ReadAloud); }
+        let saved = self.meta.get(&i).map(|x| !x.id.is_empty()).unwrap_or(false);
+        if !saved || self.busy() { return out; }
+        let id = &self.meta[&i].id;
+        match m.kind {
+            Kind::You => {
+                if self.redo_on { out.extend([MenuAct::Edit, MenuAct::Delete]); }
+                if self.undo_asks.contains(id) { out.push(MenuAct::UndoChanges); }
+            }
+            _ => {
+                if self.redo_on && self.latest_answer() == Some(i) {
+                    out.push(MenuAct::TryAgain);
+                    if self.stuck { out.push(MenuAct::TryHarder); }
+                }
+                if self.redo_on { out.extend([MenuAct::Edit, MenuAct::Delete]); }
+                out.push(MenuAct::SaveTest);
+            }
+        }
+        out
     }
 
     pub fn session(&self) -> &str { &self.chat.session }
@@ -402,6 +487,7 @@ impl Conversation {
         self.chat.msgs.clear();
         self.thinks.clear();
         self.pics.clear();
+        self.meta.clear();
         self.reload = false;
         let mut turn = String::from("h0");
         let (mut asked, mut end) = (0u64, 0u64);
@@ -417,6 +503,7 @@ impl Conversation {
                 turn = format!("h{}", k + 1);
                 asked = at; end = 0;
                 self.push(Kind::You, text, &turn);
+                self.keep_meta(m);
                 let n = m.get("pics").and_then(|p| p.as_array()).map(|a| a.len()).unwrap_or(0);
                 if n > 0 { self.pics.insert(self.chat.msgs.len() - 1, n); }
                 continue;
@@ -442,6 +529,7 @@ impl Conversation {
                 t.trace = steps.clone();
             }
             self.push(Kind::Bob, if text.trim().is_empty() { "(Created a file.)" } else { text }, &turn);
+            self.keep_meta(m);
             if !correction.is_empty() { self.push(Kind::Problem, correction, &turn); }
         }
         close(&mut self.thinks, &turn, asked, end);
@@ -501,11 +589,14 @@ impl Conversation {
                 return true;
             }
             "rewound" | "msg-edited" | "edited" => { if self.mine(ev) { self.reload = true; return true; } return false; }
+            "turn-changed" => { if !s(ev, "askId").is_empty() { self.undo_asks.insert(s(ev, "askId").to_string()); return true; } return false; }
+            "stuck" => { if self.mine(ev) { self.stuck = true; return true; } return false; }
             _ => {}
         }
         if self.mine(ev) {
             match t {
                 "start" => {
+                    self.stuck = false;
                     let turn = s(ev, "turnId").to_string();
                     let changed = self.chat.on_event(ev);
                     if changed && self.think_on { self.thinks.insert(turn, Think::live()); }
@@ -547,6 +638,8 @@ impl Conversation {
                 _ => {}
             }
         }
+        // A finished turn is saved with its message ids (Edit, Try again, Delete need them): load it again.
+        if t == "done" && self.mine(ev) { self.reload = true; }
         // The panel takes the steps, drafts and fixes of a turn it holds; the chat model keeps its own record too.
         let (text, chars) = (s(ev, "text").to_string(), ev.get("chars").and_then(|c| c.as_u64()).map(|n| n as usize));
         let summary = if s(ev, "summary").is_empty() { s(ev, "name").to_string() } else { s(ev, "summary").to_string() };
@@ -822,6 +915,46 @@ mod tests {
         assert!(c.reload);
         c.on_event(&json!({ "type": "gaming-lock", "on": true }));
         assert_eq!(c.gaming, Some(true));
+    }
+
+    #[test]
+    fn the_message_menu_offers_what_applies() {
+        let mut c = Conversation::new("main", true);
+        c.load_history(&json!([
+            { "role": "user", "id": "u1", "content": "first" },
+            { "role": "assistant", "id": "b1", "content": "one" },
+            { "role": "user", "id": "u2", "content": "second", "versions": [{ "text": "secnd" }] },
+            { "role": "assistant", "id": "b2", "content": "two", "edited": 1700000000000u64 },
+            { "role": "assistant", "content": "no id" }
+        ]));
+        assert_eq!(c.meta[&2].versions, vec!["secnd"]);
+        assert!(c.meta[&3].edited && !c.meta[&1].edited);
+        assert_eq!(c.latest_answer(), Some(4));
+        assert_eq!(c.menu(4, true), vec![MenuAct::Copy, MenuAct::ReadAloud], "no id: nothing to change");
+        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::Edit, MenuAct::Delete, MenuAct::SaveTest], "not the latest: no Try again");
+        assert_eq!(c.menu(2, true), vec![MenuAct::Copy, MenuAct::Edit, MenuAct::Delete]);
+        c.chat.msgs.pop();
+        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::TryAgain, MenuAct::Edit, MenuAct::Delete, MenuAct::SaveTest]);
+        c.on_event(&json!({ "type": "stuck", "sessionId": "main" }));
+        assert!(c.menu(3, false).contains(&MenuAct::TryHarder));
+        c.on_event(&json!({ "type": "turn-changed", "sessionId": "main", "askId": "u1" }));
+        assert!(c.menu(0, false).contains(&MenuAct::UndoChanges));
+        c.redo_on = false;
+        assert_eq!(c.menu(3, false), vec![MenuAct::Copy, MenuAct::SaveTest]);
+        c.on_event(&json!({ "type": "start", "sessionId": "main", "turnId": "t9" }));
+        assert!(!c.stuck);
+        assert_eq!(c.menu(0, false), vec![MenuAct::Copy], "nothing changes while a reply is written");
+        c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t9" }));
+        assert!(c.reload, "a finished turn is loaded again for its ids");
+    }
+
+    #[test]
+    fn redo_bodies() {
+        assert_eq!(redo_body("main", None, None), json!({ "sessionId": "main" }));
+        assert_eq!(redo_body("main", Some("u2"), Some("fixed")), json!({ "sessionId": "main", "id": "u2", "text": "fixed" }));
+        assert_eq!(resend_body("main", &json!({ "id": "u2", "text": "fixed", "edited": true }), Effort::Medium),
+                   json!({ "sessionId": "main", "text": "fixed", "redo": "edit", "effort": "medium" }));
+        assert_eq!(resend_body("main", &json!({ "text": "hi", "edited": false }), Effort::High)["redo"], "again");
     }
 
     #[test]

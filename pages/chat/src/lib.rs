@@ -37,6 +37,10 @@ pub struct ChatPage {
     pub note: Option<(String, bool)>,
     pub connected: bool,
     pub status: String,
+    /// A message being edited in place: (message index, the words so far).
+    pub editing: Option<(usize, String)>,
+    /// A message waiting for "Delete" to be confirmed.
+    pub confirm_delete: Option<usize>,
     md: CommonMarkCache,
     stick: bool,
     /// A chat was opened (at start: the most recent one, once the list is in).
@@ -50,7 +54,7 @@ impl ChatPage {
         ChatPage {
             conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
             solo: false, plain: false, attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
-            md: CommonMarkCache::default(), stick: true, opened: false,
+            editing: None, confirm_delete: None, md: CommonMarkCache::default(), stick: true, opened: false,
         }
     }
 
@@ -63,7 +67,65 @@ impl ChatPage {
 
     fn load_history(&self, cx: &Ctx) {
         let sid = self.conv.session().to_string();
+        let s2 = sid.clone();
         cx.spawn(ID, format!("history:{}", sid), move |b| b.get(&format!("/api/history?session={}", enc(&sid))));
+        cx.spawn(ID, format!("turn-changes:{}", s2), move |b| b.get(&format!("/api/turn-changes?session={}", enc(&s2))));
+    }
+
+    /// Whether replies can be read aloud here (voice playback is available on this system).
+    pub fn can_speak(&self) -> bool { false }
+
+    /// Reads text aloud with the brain's voice (/api/speak).
+    pub fn read_aloud(&mut self, _text: &str, _cx: &mut Ctx) {}
+
+    fn id_of(&self, i: usize) -> Option<String> { self.conv.meta.get(&i).map(|m| m.id.clone()).filter(|x| !x.is_empty()) }
+
+    /// Try again (`edit` None) or Edit your message `i` with new words, then send it again. The brain takes back what
+    /// came after it and keeps it as an earlier version. The chat is loaded again before the reply starts, so the
+    /// reply lands on the changed chat.
+    pub fn redo(&mut self, edit: Option<(usize, String)>, effort: Effort, cx: &mut Ctx) {
+        if self.conv.busy() { self.say("A reply is still being written here. Wait for it to finish, or stop it first.", false); return; }
+        let sid = self.conv.session().to_string();
+        let body = match &edit {
+            Some((i, text)) => match self.id_of(*i) { Some(id) => model::redo_body(&sid, Some(&id), Some(text.trim())), None => return },
+            None => model::redo_body(&sid, None, None),
+        };
+        self.editing = None;
+        self.stick = true;
+        cx.spawn(ID, format!("redo:{}", effort.key()), move |b| {
+            let r = b.post("/api/chat/redo", &body)?;
+            let history = b.get(&format!("/api/history?session={}", enc(&sid)))?;
+            Ok(json!({ "redo": r, "history": history }))
+        });
+    }
+
+    /// Changes the words of a reply in place (nothing is sent).
+    pub fn edit_reply(&mut self, i: usize, text: String, cx: &mut Ctx) {
+        let Some(id) = self.id_of(i) else { return };
+        self.editing = None;
+        let body = json!({ "sessionId": self.conv.session(), "id": id, "text": text.trim() });
+        cx.spawn(ID, "changed", move |b| b.post("/api/chat/msg-edit", &body));
+    }
+
+    /// Deletes a message: yours with the reply to it, or just a reply.
+    pub fn delete(&mut self, i: usize, cx: &mut Ctx) {
+        self.confirm_delete = None;
+        let Some(id) = self.id_of(i) else { return };
+        let body = json!({ "sessionId": self.conv.session(), "id": id });
+        cx.spawn(ID, "changed", move |b| b.post("/api/chat/msg-delete", &body));
+    }
+
+    pub fn save_test(&mut self, i: usize, cx: &mut Ctx) {
+        let Some(id) = self.id_of(i) else { return };
+        let body = json!({ "sessionId": self.conv.session(), "id": id });
+        cx.spawn(ID, "save-test", move |b| b.post("/api/chat/save-test", &body));
+    }
+
+    /// Puts back the files, notes and memory your message's turn changed.
+    pub fn undo_changes(&mut self, i: usize, cx: &mut Ctx) {
+        let Some(id) = self.id_of(i) else { return };
+        let body = json!({ "sessionId": self.conv.session(), "askId": id });
+        cx.spawn(ID, "undo", move |b| b.post("/api/turn-undo", &body));
     }
 
     /// Opens a saved chat. Not while a reply is being written here: its events belong to this chat.
@@ -71,7 +133,11 @@ impl ChatPage {
         if id == self.conv.session() && self.opened { return; }
         if self.conv.busy() { self.say("A reply is still being written here. Wait for it to finish, or stop it, before you switch chats.", false); return; }
         self.opened = true;
-        self.conv = Conversation::new(id, self.conv.think_on);
+        let (think, redo) = (self.conv.think_on, self.conv.redo_on);
+        self.conv = Conversation::new(id, think);
+        self.conv.redo_on = redo;
+        self.editing = None;
+        self.confirm_delete = None;
         self.note = None;
         self.stick = true;
         self.load_history(cx);
@@ -82,7 +148,11 @@ impl ChatPage {
         if self.conv.busy() { self.say("A reply is still being written here. Wait for it to finish, or stop it, before you start a new chat.", false); return; }
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
         self.opened = true;
-        self.conv = Conversation::new(&model::new_chat_id(now), self.conv.think_on);
+        let (think, redo) = (self.conv.think_on, self.conv.redo_on);
+        self.conv = Conversation::new(&model::new_chat_id(now), think);
+        self.conv.redo_on = redo;
+        self.editing = None;
+        self.confirm_delete = None;
         self.note = None;
         self.stick = true;
         let _ = cx;
@@ -131,6 +201,7 @@ impl ChatPage {
         let think = v.get("thinkBubble").and_then(|x| x.as_bool()) != Some(false);
         self.solo = v.get("soloEffort").and_then(|x| x.as_bool()) == Some(true);
         self.plain = v.get("statusJokes").and_then(|x| x.as_bool()) == Some(false);
+        self.conv.redo_on = v.get("chatRedo").and_then(|x| x.as_bool()) != Some(false);
         if think != self.conv.think_on {
             self.conv.think_on = think;
             if !self.conv.busy() && self.opened { self.load_history(cx); }
@@ -213,9 +284,35 @@ impl Page for ChatPage {
                 }
             }
             (t, Ok(v)) if t.starts_with("history:") => {
-                if &t["history:".len()..] == self.conv.session() && !self.conv.busy() { self.conv.load_history(&v); self.stick = true; }
+                if &t["history:".len()..] == self.conv.session() && !self.conv.busy() {
+                    self.conv.load_history(&v);
+                    self.stick = true;
+                    // Indexes change with a reload: an edit or a delete in progress starts over.
+                    self.editing = None;
+                    self.confirm_delete = None;
+                }
             }
             ("send", Ok(v)) => { if let Some(q) = model::queued_line(&v) { self.say(q, false); } }
+            (t, Ok(v)) if t.starts_with("redo:") => {
+                // The changed chat first, then the message goes again.
+                self.conv.load_history(&v["history"]);
+                self.stick = true;
+                let effort = Effort::from_key(&t["redo:".len()..]).unwrap_or(Effort::Low);
+                let body = model::resend_body(self.conv.session(), &v["redo"], effort);
+                cx.spawn(ID, "send", move |b| b.post("/api/chat", &body));
+            }
+            (t, Ok(v)) if t.starts_with("turn-changes:") => {
+                if &t["turn-changes:".len()..] == self.conv.session() {
+                    self.conv.undo_asks = v.get("asks").and_then(|a| a.as_array()).into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
+                }
+            }
+            ("changed", Ok(_)) => { if !self.conv.busy() { self.load_history(cx); } }
+            ("save-test", Ok(v)) => {
+                let n = v.get("count").and_then(|c| c.as_u64()).unwrap_or(0);
+                self.say(format!("Saved as a test. The Lab has {} saved test{}.", n, if n == 1 { "" } else { "s" }), false);
+            }
+            ("undo", Ok(v)) => { let t = v.get("text").and_then(|x| x.as_str()).unwrap_or("Changes undone.").to_string(); self.say(model::clean(&t), false); self.load_history(cx); }
+            (t, Err(_)) if t.starts_with("turn-changes:") => {}
             (t, res) if t.starts_with("upload:") => {
                 self.uploading = self.uploading.saturating_sub(1);
                 let mut it = t["upload:".len()..].splitn(2, ':');

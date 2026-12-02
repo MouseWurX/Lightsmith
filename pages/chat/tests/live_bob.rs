@@ -6,7 +6,7 @@
 // tool and "look around" with a tool call (a scripted model server does). Skipped when LIGHTSMITH_LIVE_PORT isn't set.
 mod common;
 use common::Window;
-use lightsmith_page_chat::model::{CardKind, Item, RowKind};
+use lightsmith_page_chat::model::{CardKind, Effort, Item, MenuAct, RowKind};
 
 fn send(w: &mut Window, text: &str) {
     w.page.input = text.into();
@@ -18,7 +18,8 @@ fn last_answer(w: &Window) -> String {
     let items = w.page.conv.items();
     match items.iter().rev().find(|i| matches!(i, Item::Answer(_))) {
         Some(Item::Answer(t)) => w.page.conv.thinks[t].answer().unwrap_or("").to_string(),
-        _ => String::new(),
+        // Once done, the saved chat replaces the live turn: the answer is the last reply.
+        _ => w.page.conv.chat.msgs.iter().rev().find(|m| m.kind == bob_talk::chat::Kind::Bob).map(|m| m.text.clone()).unwrap_or_default(),
     }
 }
 
@@ -33,9 +34,41 @@ fn the_chat_page_against_a_running_brain() {
     // A streamed reply, in the reasoning panel while it's written, then whole under it.
     send(&mut w, "hello");
     w.until("the answer", |p| !p.conv.busy());
+    w.until("the saved answer", |p| p.conv.latest_answer().is_some());
     let a = last_answer(&w);
     println!("answer: {:?}", a);
     assert!(a.contains("short answer"), "{:?} {:?}", a, w.page.conv.chat.msgs);
+
+    // Try again, then Edit: the brain keeps the earlier answers as versions of your message.
+    w.until("the saved turn", |p| p.conv.latest_answer().map(|i| p.conv.meta.contains_key(&i)).unwrap_or(false));
+    let i = w.page.conv.latest_answer().unwrap();
+    assert!(w.page.conv.menu(i, false).contains(&MenuAct::TryAgain), "{:?}", w.page.conv.menu(i, false));
+    w.page.redo(None, Effort::Low, &mut w.cx);
+    w.until("the new answer", |p| p.conv.busy());
+    w.until("the new answer to finish", |p| !p.conv.busy());
+    w.until("the version", |p| p.conv.meta.values().any(|m| m.versions.len() == 1));
+    let mine = w.page.conv.chat.msgs.iter().rposition(|m| m.kind == bob_talk::chat::Kind::You).unwrap();
+    w.page.redo(Some((mine, "hello, edited".into())), Effort::Low, &mut w.cx);
+    w.until("the edited send", |p| p.conv.busy());
+    w.until("the edited answer", |p| !p.conv.busy());
+    w.until("two versions", |p| p.conv.meta.values().any(|m| m.versions.len() == 2));
+    assert!(w.page.conv.chat.msgs.iter().any(|m| m.text == "hello, edited"));
+    let last = w.page.conv.latest_answer().unwrap();
+    w.page.edit_reply(last, "A corrected reply.".into(), &mut w.cx);
+    w.until("the corrected reply", |p| p.conv.chat.msgs.iter().any(|m| m.text == "A corrected reply."));
+    let last = w.page.conv.latest_answer().unwrap();
+    assert!(w.page.conv.meta[&last].edited);
+    w.page.save_test(last, &mut w.cx);
+    w.until("the saved test", |p| p.note.as_ref().map(|n| n.0.starts_with("Saved as a test")).unwrap_or(false));
+    if let Ok(dir) = std::env::var("LIGHTSMITH_SHOT_DIR") {
+        w.page.editing = Some((mine, "hello, edited".into()));
+        w.picture(egui::vec2(972.0, 780.0), &std::path::Path::new(&dir).join("chat-edit.png"));
+        w.page.editing = None;
+    }
+    let n = w.page.conv.chat.msgs.len();
+    w.page.delete(last, &mut w.cx);
+    w.until("the delete", |p| p.conv.chat.msgs.len() < n);
+    println!("menu, Try again, Edit, Delete and Save as a test: ok");
 
     // A question card, answered with a choice.
     send(&mut w, "please ask me");
@@ -44,6 +77,7 @@ fn the_chat_page_against_a_running_brain() {
     println!("card: {}", w.page.conv.cards[&id].ev);
     w.page.answer(&id, "pick:Blue", &mut w.cx);
     w.until("the reply after the card", |p| !p.conv.busy());
+    w.until("the saved reply", |p| p.conv.latest_answer().map(|i| p.conv.meta.contains_key(&i)).unwrap_or(false));
     println!("after the card: {:?}", last_answer(&w));
     assert!(last_answer(&w).starts_with("Done."));
 
