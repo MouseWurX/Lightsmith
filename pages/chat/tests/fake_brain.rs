@@ -1,0 +1,210 @@
+// The chat page against a fake brain: a small HTTP server on a free port of 127.0.0.1 that answers the same calls as
+// Bob's brain (/api/settings, /api/chats, /api/history, /api/chat, /api/approve, /api/stop, /api/refs) and plays a
+// scripted reply on /api/events. The page runs as it does in the window: events and replies are pumped into it and
+// every frame is drawn (headless), so the drawing code runs too. Nothing real is touched.
+//
+// LIGHTSMITH_SHOT_DIR=dir also writes pictures of the page (chat-dark.png, chat-light.png) drawn on the CPU.
+use lightsmith_page_chat::model::{Effort, Item};
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex};
+
+mod common;
+use common::Window;
+
+#[derive(Default)]
+struct Seen { posts: Vec<(String, Value)>, upload_bytes: usize, upload_name: String }
+
+fn now_ms() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64 }
+
+struct Fake { port: u16, seen: Arc<Mutex<Seen>>, push: Sender<Value> }
+
+fn reply(s: &mut TcpStream, code: u16, body: &Value) {
+    let b = body.to_string();
+    let _ = write!(s, "HTTP/1.1 {} OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}", code, b.len(), b);
+}
+
+fn history() -> Value {
+    json!([
+        { "role": "user", "content": "Summarise the build log", "at": 1000 },
+        { "role": "assistant", "content": "Reading the log first.", "step": true, "at": 2000 },
+        { "role": "assistant", "content": "The build failed on a **missing import** in `main.rs`.\n\n- Add `use std::io;`\n- Run the build again", "at": 9000,
+          "steps": [{ "what": "Read build.log", "ok": true, "ms": 420, "chars": 5120 }] }
+    ])
+}
+
+fn start() -> Fake {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let seen = Arc::new(Mutex::new(Seen::default()));
+    let (push, events) = channel::<Value>();
+    let events = Arc::new(Mutex::new(events));
+    let (seen2, push2) = (seen.clone(), push.clone());
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else { continue };
+            let (seen, push, events) = (seen2.clone(), push2.clone(), events.clone());
+            std::thread::spawn(move || {
+                let mut r = BufReader::new(s.try_clone().unwrap());
+                let mut first = String::new();
+                if r.read_line(&mut first).is_err() { return; }
+                let mut len = 0usize;
+                let mut bob = false;
+                loop {
+                    let mut h = String::new();
+                    if r.read_line(&mut h).is_err() || h.trim().is_empty() { break; }
+                    let lower = h.to_lowercase();
+                    if let Some(v) = lower.strip_prefix("content-length:") { len = v.trim().parse().unwrap_or(0); }
+                    if lower.starts_with("x-bob: 1") { bob = true; }
+                }
+                let mut body = vec![0u8; len];
+                let _ = r.read_exact(&mut body);
+                let mut parts = first.split_whitespace();
+                let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+                let path = target.split('?').next().unwrap_or("");
+                if method == "POST" && !bob { return reply(&mut s, 403, &json!({ "error": "missing header" })); }
+                match (method, path) {
+                    ("GET", "/api/settings") => reply(&mut s, 200, &json!({ "thinkBubble": true, "soloEffort": true, "statusJokes": true })),
+                    ("GET", "/api/chats") => reply(&mut s, 200, &json!({ "chats": [
+                        { "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false },
+                        { "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true } ] })),
+                    ("GET", "/api/history") => reply(&mut s, 200, &if target.contains("session=main") { history() } else { json!([]) }),
+                    ("GET", "/api/events") => {
+                        let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n");
+                        let _ = write!(s, "data: {}\n\n", json!({ "type": "status", "state": "idle", "label": "Example 35B" }));
+                        let rx = events.lock().unwrap();
+                        while let Ok(ev) = rx.recv() { if write!(s, "data: {}\n\n", ev).is_err() { return; } let _ = s.flush(); }
+                    }
+                    ("POST", "/api/refs") => {
+                        let mut g = seen.lock().unwrap();
+                        g.upload_bytes = body.len();
+                        g.upload_name = target.split("name=").nth(1).unwrap_or("").to_string();
+                        reply(&mut s, 200, &json!({ "id": "0a1b2c3d", "name": "shot", "kind": "chat" }));
+                    }
+                    ("POST", p) => {
+                        let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                        seen.lock().unwrap().posts.push((p.to_string(), v.clone()));
+                        let sid = v["sessionId"].as_str().unwrap_or("main").to_string();
+                        match p {
+                            "/api/chat" => {
+                                reply(&mut s, 200, &json!({ "jobId": "j1", "ahead": 0 }));
+                                for ev in [
+                                    json!({ "type": "start", "sessionId": sid, "turnId": "t1" }),
+                                    json!({ "type": "token", "sessionId": sid, "turnId": "t1", "text": "I'll check the folder first." }),
+                                    json!({ "type": "tool", "sessionId": sid, "turnId": "t1", "name": "list_files", "summary": "Listed 14 files in src" }),
+                                    json!({ "type": "approval", "sessionId": sid, "turnId": "t1", "id": "card-1", "text": "Run cargo build", "command": "cargo build --release", "cwd": "C:/work/app", "allowAll": true }),
+                                ] { let _ = push.send(ev); }
+                            }
+                            "/api/approve" => {
+                                reply(&mut s, 200, &json!({ "ok": true }));
+                                for ev in [
+                                    json!({ "type": "approval-result", "id": v["id"], "allowed": v["allow"] == json!(true) }),
+                                    json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "The build passes now." }),
+                                    json!({ "type": "final", "sessionId": "main", "turnId": "t1", "text": "The build passes now. I added the missing import." }),
+                                    json!({ "type": "done", "sessionId": "main", "turnId": "t1" }),
+                                ] { let _ = push.send(ev); }
+                            }
+                            _ => reply(&mut s, 200, &json!({ "ok": true })),
+                        }
+                    }
+                    _ => reply(&mut s, 404, &json!({ "error": "not found" })),
+                }
+            });
+        }
+    });
+    Fake { port, seen, push }
+}
+
+#[test]
+fn the_page_lists_chats_streams_a_reply_answers_a_card_and_attaches_an_image() {
+    let fake = start();
+    let mut w = Window::new(fake.port);
+
+    // The list comes in, and the most recent chat opens with its saved history.
+    w.until("the chat list", |p| p.chats.len() == 2 && p.conv.session() == "chat-2");
+    assert!(w.page.solo, "settings are read");
+    w.page.open_chat("main", &mut w.cx);
+    w.until("the history", |p| p.conv.chat.msgs.len() == 2);
+    assert!(matches!(w.page.conv.items()[1], Item::Think(_)), "the saved reasoning is folded above the answer");
+    w.until("the brain's status", |p| p.status == "Ready · Example 35B");
+
+    // An image to attach, then a message with it on High.
+    let dir = std::env::temp_dir().join(format!("lightsmith-chat-test-{}", fake.port));
+    std::fs::create_dir_all(&dir).unwrap();
+    let png = dir.join("screen shot.png");
+    std::fs::write(&png, [0x89u8, b'P', b'N', b'G', 1, 2, 3, 4]).unwrap();
+    std::fs::write(dir.join("notes.txt"), "x").unwrap();
+    w.page.attach_paths(vec![png, dir.join("notes.txt")], &mut w.cx);
+    assert!(w.page.note.as_ref().unwrap().0.contains("notes.txt is not a PNG"));
+    w.until("the upload", |p| p.attach.len() == 1);
+    assert_eq!(fake.seen.lock().unwrap().upload_bytes, 8);
+    assert_eq!(fake.seen.lock().unwrap().upload_name, "screen%20shot.png");
+
+    w.page.effort = Effort::High;
+    w.page.input = "Fix the build".into();
+    w.page.send(&mut w.cx);
+    assert!(w.page.attach.is_empty() && w.page.input.is_empty());
+    w.until("the card", |p| p.conv.cards.contains_key("card-1"));
+    let sent = fake.seen.lock().unwrap().posts.iter().find(|(p, _)| p == "/api/chat").unwrap().1.clone();
+    assert_eq!(sent, json!({ "sessionId": "main", "text": "Fix the build", "effort": "high", "refs": ["0a1b2c3d"] }));
+    assert!(w.page.conv.busy());
+    let th = &w.page.conv.thinks["t1"];
+    assert_eq!(th.needs, 1);
+    assert_eq!(th.rows.len(), 3, "draft, step and the wait for approval: {:?}", th.rows);
+
+    // Allow the card: the reply finishes, the answer shows under the panel and the list refreshes.
+    w.page.answer("card-1", "yes", &mut w.cx);
+    w.until("the answer", |p| !p.conv.busy() && p.conv.thinks["t1"].answer().is_some());
+    assert_eq!(w.page.conv.thinks["t1"].answer(), Some("The build passes now. I added the missing import."));
+    let items = w.page.conv.items();
+    assert_eq!(items.last(), Some(&Item::Answer("t1".into())), "{:?}", items);
+    assert_eq!(w.page.conv.cards["card-1"].answer.as_deref(), Some("Allowed"));
+    let approve = fake.seen.lock().unwrap().posts.iter().find(|(p, _)| p == "/api/approve").unwrap().1.clone();
+    assert_eq!(approve, json!({ "id": "card-1", "allow": true }));
+
+    // Stop and a new chat.
+    w.page.stop(&mut w.cx);
+    w.until("stop", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, _)| p == "/api/stop"));
+    w.page.new_chat(&mut w.cx);
+    assert!(w.page.conv.session().starts_with("chat-") && w.page.conv.chat.msgs.is_empty());
+    for _ in 0..3 { w.frame(); }
+
+    // Gaming mode holds Effort on Low.
+    fake.push.send(json!({ "type": "gaming-lock", "on": true })).unwrap();
+    w.until("the gaming lock", |p| p.conv.gaming == Some(true));
+    assert_eq!(w.page.effort_now(), Effort::Low);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_brain_that_is_not_there_is_said_plainly() {
+    // A port with nothing on it.
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let mut w = Window::new(port);
+    w.page.input = "hello".into();
+    w.page.send(&mut w.cx);
+    w.until("the problem line", |p| p.note.as_ref().map(|n| n.1).unwrap_or(false));
+    assert!(w.page.note.as_ref().unwrap().0.contains("Can't reach"), "{:?}", w.page.note);
+    assert!(!w.page.connected);
+}
+
+#[test]
+fn pictures_of_the_page() {
+    let Ok(dir) = std::env::var("LIGHTSMITH_SHOT_DIR") else { return };
+    for light in [false, true] {
+        let fake = start();
+        let mut w = Window::new(fake.port);
+        lightsmith_ui::install(&w.egui, if light { lightsmith_ui::tokens::Theme::light() } else { lightsmith_ui::tokens::Theme::dark() });
+        w.until("the list", |p| p.chats.len() == 2);
+        w.page.open_chat("main", &mut w.cx);
+        w.until("the history", |p| p.conv.chat.msgs.len() == 2);
+        w.page.input = "Fix the build".into();
+        w.page.send(&mut w.cx);
+        w.until("the card", |p| p.conv.cards.contains_key("card-1"));
+        if let Some(th) = w.page.conv.thinks.get_mut("t1") { th.open = true; }
+        w.page.input = "Also check the tests".into();
+        w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
+    }
+}

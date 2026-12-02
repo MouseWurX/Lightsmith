@@ -1,20 +1,408 @@
-//! Lightsmith's settings page and first-run setup, connected to the brain's settings.
-//! For now: the settings screen from lightsmith-ui with the catalog's defaults, not yet read from or saved to the brain.
-use lightsmith_shell::{Ctx, Page, Slot};
-use lightsmith_ui::screens::{catalog, Settings};
+//! Lightsmith's settings page and first-run setup, connected to the brain.
+//!
+//! Every setting in `ui/settings-catalog.json` is read and saved through the brain's API, at the place `routes.json`
+//! names (ROUTES.md). A save is read back from the brain, so what the page shows is what the brain kept. Turning on
+//! anything that sends data off the computer shows the brain's privacy card first. Settings Bob kept in its web page
+//! (`local` in the route map) are kept in Lightsmith's own preferences file.
+//!
+//! On a fresh profile (the brain's `setupDone` is false) the page opens the 8-card setup instead.
+pub mod client;
+pub mod routes;
+pub mod setup;
 
-pub struct SettingsPage { screen: Settings }
+use lightsmith_shell::{Ctx, Page, Reply, Slot};
+use lightsmith_ui::screens::{catalog, Settings, Setup};
+use lightsmith_ui::tokens::*;
+use lightsmith_ui::widgets::{badge, button, Kind, Status};
+use routes::{resolve, Route};
+use serde_json::{json, Map, Value};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+const ID: &str = "settings";
+
+/// Lightsmith's own preferences file: the settings Bob kept in its browser storage.
+#[derive(Debug, Default)]
+pub struct LocalPrefs { pub path: Option<PathBuf>, pub values: Map<String, Value> }
+
+impl LocalPrefs {
+    /// `LIGHTSMITH_PREFS`, or prefs.json in the platform's settings folder.
+    pub fn default_path() -> Option<PathBuf> {
+        if let Some(p) = std::env::var_os("LIGHTSMITH_PREFS") { return Some(p.into()); }
+        let base = if cfg!(windows) { std::env::var_os("APPDATA").map(PathBuf::from) }
+            else if cfg!(target_os = "macos") { std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support")) }
+            else { std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))) };
+        base.map(|b| b.join("Lightsmith").join("prefs.json"))
+    }
+    pub fn open(path: Option<PathBuf>) -> Self {
+        let values = path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str::<Value>(&t.replace('\r', "")).ok())
+            .and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        LocalPrefs { path, values }
+    }
+    pub fn set(&mut self, key: &str, v: Value) -> Result<(), String> {
+        self.values.insert(key.into(), v);
+        let Some(p) = &self.path else { return Ok(()) };
+        if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
+        std::fs::write(p, serde_json::to_string_pretty(&self.values).unwrap_or_default()).map_err(|e| e.to_string())
+    }
+}
+
+/// A brain call the page wants made. The page turns each into a `Ctx::spawn`; the tests look at them directly.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Call {
+    Get { route: String },
+    Save { key: String, route: String, body: Value, privacy_ok: String },
+    Post { tag: String, route: String, body: Value },
+}
+
+/// A privacy card waiting for an answer: the change that asked for it and the brain's cards.
+#[derive(Clone, Debug)]
+pub struct Privacy { pub key: String, pub value: Value, pub cards: Vec<Value> }
+
+/// An object or request edited as JSON (the editors Bob had for personality, house style, presets and the like).
+#[derive(Clone, Debug)]
+pub struct Editor { pub key: String, pub title: String, pub text: String, pub error: String, pub send: Option<String> }
+
+/// Everything between the settings screen and the brain, with no drawing: what to fetch, what an answer means,
+/// what a change sends.
+pub struct Wiring {
+    pub routes: Value,
+    pub screen: Settings,
+    pub local: LocalPrefs,
+    pub privacy: Option<Privacy>,
+    pub editor: Option<Editor>,
+    /// Last answer per GET route.
+    pub answers: HashMap<String, Value>,
+    /// What each save asked for, until the read-back shows whether the brain kept it.
+    pub wanted: HashMap<String, Value>,
+    /// Pages to bring forward (from action rows).
+    pub go_to: Option<&'static str>,
+    /// Set when "Run setup again" is pressed.
+    pub run_setup: bool,
+    /// Action rows that need a second press to confirm (removing the app).
+    pub confirm: Option<String>,
+    keys: Vec<String>,
+    rows: HashMap<String, Value>,
+}
+
+impl Wiring {
+    pub fn new(routes: Value, catalog: Value, local: LocalPrefs) -> Self {
+        let screen = Settings::new(catalog);
+        let keys: Vec<String> = screen.catalog.iter().filter(|r| r["type"] != "merge").filter_map(|r| r["key"].as_str().map(str::to_string)).collect();
+        let rows = screen.catalog.iter().filter_map(|r| Some((r["key"].as_str()?.to_string(), r.clone()))).collect();
+        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, keys, rows };
+        let locals: Vec<(String, Value)> = w.keys.iter().filter(|k| w.route(k).local).filter_map(|k| Some((k.clone(), w.local.values.get(k)?.clone()))).collect();
+        for (k, v) in locals { w.screen.load(&k, v); }
+        w
+    }
+
+    pub fn route(&self, key: &str) -> Route { resolve(&self.routes, key) }
+
+    /// The reads that fill the whole page.
+    pub fn start(&self) -> Vec<Call> { routes::reads(&self.routes, &self.keys).into_iter().map(|route| Call::Get { route }).collect() }
+
+    /// An answer to a GET: every setting, secret flag and option list that lives there.
+    pub fn on_get(&mut self, route: &str, answer: Value) {
+        for k in self.keys.clone() {
+            let r = self.route(&k);
+            if r.local || r.action.is_some() { continue; }
+            if r.get == route && r.write_only.is_none() {
+                if let Some(v) = r.read_from(&answer) {
+                    if let Some(want) = self.wanted.remove(&k) {
+                        let kept = v == want;
+                        self.screen.notes.insert(k.clone(), if kept { (Status::Ok, "Saved.".into()) } else { (Status::Warn, self.screen.notes.get(&k).filter(|n| n.0 == Status::Bad).map(|n| n.1.clone()).unwrap_or_else(|| "Not saved: the brain kept the previous value.".into())) });
+                    }
+                    self.screen.load(&k, v);
+                }
+            }
+            if r.saved_route().as_deref() == Some(route) { if let Some(b) = r.saved_in(&answer) { self.screen.saved.insert(k.clone(), b); } }
+            if r.options.as_ref().and_then(|o| o.get("get")).and_then(|g| g.as_str()) == Some(route) {
+                if let Some(o) = r.options_from(&answer) { self.screen.options.insert(k.clone(), o); }
+            }
+        }
+        self.answers.insert(route.into(), answer);
+    }
+
+    fn save(&mut self, key: &str, v: Value, privacy_ok: &str) -> Option<Call> {
+        let r = self.route(key);
+        if r.local {
+            let note = match self.local.set(key, v) { Ok(()) => (Status::Ok, "Saved.".to_string()), Err(e) => (Status::Bad, format!("Not saved: {}", e)) };
+            self.screen.notes.insert(key.into(), note);
+            return None;
+        }
+        self.screen.notes.insert(key.into(), (Status::Busy, "Saving.".into()));
+        if r.write_only.is_none() { self.wanted.insert(key.into(), v.clone()); }
+        let body = r.body(&v, self.answers.get(&r.get));
+        Some(Call::Save { key: key.into(), route: r.post.clone(), body, privacy_ok: privacy_ok.into() })
+    }
+
+    /// Turns the screen's edits and button presses into calls.
+    pub fn drain(&mut self) -> Vec<Call> {
+        let mut out = Vec::new();
+        for (k, v) in std::mem::take(&mut self.screen.changes) { if let Some(c) = self.save(&k, v, "") { out.push(c); } }
+        for k in std::mem::take(&mut self.screen.actions) { out.extend(self.action(&k)); }
+        out
+    }
+
+    /// An action row was pressed.
+    pub fn action(&mut self, key: &str) -> Vec<Call> {
+        if key == "action.setup" { self.run_setup = true; return vec![]; }
+        let r = self.route(key);
+        let title = self.rows.get(key).and_then(|x| x["label"].as_str()).unwrap_or(key).to_string();
+        let a = r.action.clone().unwrap_or(Value::Null);
+        if let Some(route) = a.get("post").and_then(|p| p.as_str()) {
+            let body = a.get("body").cloned().unwrap_or(json!({}));
+            // A request with blanks to fill (add a device, add a coding agent) opens as a form to edit first.
+            if body.as_object().is_some_and(|o| o.values().any(|v| v.is_object())) {
+                self.editor = Some(Editor { key: key.into(), title, text: serde_json::to_string_pretty(&body).unwrap_or_default(), error: String::new(), send: Some(route.into()) });
+                return vec![];
+            }
+            if key == "action.uninstall" && self.confirm.as_deref() != Some(key) {
+                self.confirm = Some(key.into());
+                self.screen.notes.insert(key.into(), (Status::Warn, "Press again to remove the app. Your models and notes stay.".into()));
+                return vec![];
+            }
+            self.confirm = None;
+            self.screen.notes.insert(key.into(), (Status::Busy, "Working.".into()));
+            return vec![Call::Post { tag: format!("action:{}", key), route: route.into(), body }];
+        }
+        // An object Bob edited in its own panel: edit it here as JSON, read and saved through its route.
+        if self.routes["keys"].get(key).is_some_and(|e| e.get("write").is_some() || e.get("read").is_some()) {
+            let cur = self.answers.get(&r.get).and_then(|a| r.read_from(a)).unwrap_or(json!({}));
+            self.editor = Some(Editor { key: key.into(), title, text: serde_json::to_string_pretty(&cur).unwrap_or_default(), error: String::new(), send: None });
+            return vec![];
+        }
+        if let Some(p) = a.get("goTo").and_then(|g| g.as_str()) {
+            self.go_to = match p { "chat" => Some("chat"), "lab" => Some("lab"), "plugins" => Some("plugins"), _ => None };
+            if self.go_to.is_none() { self.screen.notes.insert(key.into(), (Status::Off, "Not available in Lightsmith yet.".into())); }
+        }
+        vec![]
+    }
+
+    /// Save or Cancel in the JSON editor.
+    pub fn editor_done(&mut self, save: bool) -> Vec<Call> {
+        let Some(mut ed) = self.editor.take() else { return vec![] };
+        if !save { return vec![]; }
+        match serde_json::from_str::<Value>(&ed.text) {
+            Err(e) => { ed.error = format!("Not valid JSON: {}", e); self.editor = Some(ed); vec![] }
+            Ok(v) => match ed.send {
+                Some(route) => { self.screen.notes.insert(ed.key.clone(), (Status::Busy, "Working.".into())); vec![Call::Post { tag: format!("action:{}", ed.key), route, body: v }] }
+                None => self.save(&ed.key, v, "").into_iter().collect(),
+            },
+        }
+    }
+
+    /// The answer to a save: kept, refused, or waiting for a privacy card. Returns the read-back to make.
+    pub fn on_saved(&mut self, key: &str, value: Value, result: Result<(u16, Value), String>) -> Vec<Call> {
+        let r = self.route(key);
+        let back = vec![Call::Get { route: r.saved_route().unwrap_or_else(|| r.get.clone()) }];
+        match result {
+            Err(e) => { self.wanted.remove(key); self.screen.notes.insert(key.into(), (Status::Bad, e)); back }
+            Ok((428, body)) if body.get("privacy").is_some_and(|p| p.is_array()) => {
+                self.wanted.remove(key);
+                self.screen.notes.insert(key.into(), (Status::Warn, "Waiting for your answer on the privacy card.".into()));
+                self.privacy = Some(Privacy { key: key.into(), value, cards: body["privacy"].as_array().cloned().unwrap_or_default() });
+                vec![]
+            }
+            Ok((status, body)) => {
+                if let Some(why) = client::refusal(status, &body) { self.screen.notes.insert(key.into(), (Status::Bad, format!("Not saved: {}", why))); }
+                else if r.write_only.is_some() { self.screen.notes.insert(key.into(), (Status::Ok, "Saved.".into())); }
+                back
+            }
+        }
+    }
+
+    /// The privacy card's answer: turn it on (the same change, confirmed) or cancel (read the real value back).
+    pub fn privacy_done(&mut self, allow: bool) -> Vec<Call> {
+        let Some(p) = self.privacy.take() else { return vec![] };
+        if allow {
+            let ids: Vec<&str> = p.cards.iter().filter_map(|c| c["id"].as_str()).collect();
+            let ok = ids.join(",");
+            self.save(&p.key, p.value, &ok).into_iter().collect()
+        } else {
+            self.screen.notes.insert(p.key.clone(), (Status::Off, "Left off.".into()));
+            vec![Call::Get { route: self.route(&p.key).get }]
+        }
+    }
+
+    pub fn on_action(&mut self, key: &str, result: Result<(u16, Value), String>) -> Vec<Call> {
+        let note = match &result {
+            Err(e) => (Status::Bad, e.clone()),
+            Ok((st, body)) => match client::refusal(*st, body) { Some(w) => (Status::Bad, w), None => (Status::Ok, "Done.".into()) },
+        };
+        self.screen.notes.insert(key.into(), note);
+        let r = self.route(key);
+        if self.answers.contains_key(&r.get) { vec![Call::Get { route: r.get }] } else { vec![] }
+    }
+}
+
+/// The first-run setup and what it needs from the brain.
+#[derive(Default)]
+struct SetupState { screen: Setup, plan: setup::Plan, models: Value, home: String, running: bool, error: String }
+
+pub struct SettingsPage {
+    w: Wiring,
+    setup: Option<SetupState>,
+    pending: usize,
+}
 
 impl SettingsPage {
-    pub fn new() -> Self { SettingsPage { screen: Settings::new(catalog()) } }
+    pub fn new() -> Self { Self::with(routes::shipped(), catalog(), LocalPrefs::open(LocalPrefs::default_path())) }
+    pub fn with(routes: Value, catalog: Value, local: LocalPrefs) -> Self { SettingsPage { w: Wiring::new(routes, catalog, local), setup: None, pending: 0 } }
+
+    fn run(&mut self, calls: Vec<Call>, cx: &mut Ctx) {
+        for c in calls {
+            let base = cx.brain.base.clone();
+            self.pending += 1;
+            match c {
+                Call::Get { route } => cx.spawn(ID, format!("get:{}", route), move |_| wrap(client::call(&base, "GET", &route, None, ""))),
+                Call::Save { key, route, body, privacy_ok } => {
+                    let value = self.w.screen.values.get(&key).cloned().unwrap_or(Value::Null);
+                    let tag = json!({ "save": key, "value": value }).to_string();
+                    cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), &privacy_ok)))
+                }
+                Call::Post { tag, route, body } => cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), ""))),
+            }
+        }
+    }
+
+    fn open_setup(&mut self, cx: &mut Ctx) {
+        self.setup = Some(SetupState { screen: Setup { wait: Some("Checking your hardware.".into()), ..Default::default() }, ..Default::default() });
+        cx.go_to = Some(ID);
+        for (tag, route) in [("setup:hw", "/api/hardware"), ("setup:home", "/api/home")] {
+            let base = cx.brain.base.clone();
+            cx.spawn(ID, tag, move |_| wrap(client::call(&base, "GET", route, None, "")));
+        }
+    }
+
+    fn finish_setup(&mut self, cx: &mut Ctx) {
+        let Some(st) = self.setup.as_mut() else { return };
+        if st.running { return; }
+        st.running = true;
+        let calls = setup::finish_calls(&st.screen, &st.plan, &st.models, &st.home);
+        let base = cx.brain.base.clone();
+        cx.spawn(ID, "setup:done", move |_| {
+            for (route, body, ok) in calls {
+                let (status, v) = client::call(&base, "POST", route, Some(&body), ok)?;
+                if let Some(why) = client::refusal(status, &v) { return Err(why); }
+            }
+            Ok(Value::Null)
+        });
+    }
+
+    fn privacy_card(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
+        let Some(p) = self.w.privacy.clone() else { return };
+        let t = lightsmith_ui::theme_of(ui.ctx());
+        let mut answer = None;
+        egui::Frame::new().fill(t.surface).stroke(egui::Stroke::new(1.0_f32, t.warning)).corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(egui::Margin::same(SPACE[3] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(lightsmith_ui::widgets::strong("This sends data off this computer", SUBTITLE).color(t.text));
+            for c in &p.cards {
+                ui.add_space(SPACE[1]);
+                ui.label(egui::RichText::new(c["name"].as_str().unwrap_or("")).color(t.text));
+                for (h, k) in [("Sends", "sends"), ("To", "to"), ("Who can see it", "sees")] {
+                    if let Some(x) = c[k].as_str() { ui.label(egui::RichText::new(format!("{}: {}", h, x)).size(SMALL).color(t.muted)); }
+                }
+            }
+            ui.add_space(SPACE[2]);
+            ui.horizontal(|ui| {
+                if button(ui, Kind::Primary, None, "Turn on").clicked() { answer = Some(true); }
+                if button(ui, Kind::Ghost, None, "Cancel").clicked() { answer = Some(false); }
+            });
+        });
+        ui.add_space(SPACE[2]);
+        if let Some(a) = answer { let c = self.w.privacy_done(a); self.run(c, cx); }
+    }
+
+    fn editor(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
+        let Some(ed) = self.w.editor.as_mut() else { return };
+        let t = lightsmith_ui::theme_of(ui.ctx());
+        let mut done = None;
+        egui::Frame::new().fill(t.surface).stroke(egui::Stroke::new(1.0_f32, t.border)).corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(egui::Margin::same(SPACE[3] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(lightsmith_ui::widgets::strong(&ed.title, SUBTITLE).color(t.text));
+            ui.label(egui::RichText::new(if ed.send.is_some() { "Fill in the fields, then send." } else { "Edit the values, then save." }).size(SMALL).color(t.muted));
+            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| { ui.add(egui::TextEdit::multiline(&mut ed.text).code_editor().desired_width(f32::INFINITY).desired_rows(10)); });
+            if !ed.error.is_empty() { badge(ui, Status::Bad, &ed.error); }
+            ui.horizontal(|ui| {
+                if button(ui, Kind::Primary, None, if ed.send.is_some() { "Send" } else { "Save" }).clicked() { done = Some(true); }
+                if button(ui, Kind::Ghost, None, "Cancel").clicked() { done = Some(false); }
+            });
+        });
+        ui.add_space(SPACE[2]);
+        if let Some(d) = done { let c = self.w.editor_done(d); self.run(c, cx); }
+    }
 }
+
+fn wrap(r: Result<(u16, Value), String>) -> Result<Value, String> { r.map(|(s, v)| json!({ "status": s, "body": v })) }
+fn unwrap(r: Result<Value, String>) -> Result<(u16, Value), String> { r.map(|v| (v["status"].as_u64().unwrap_or(0) as u16, v["body"].clone())) }
 
 impl Default for SettingsPage { fn default() -> Self { Self::new() } }
 
 impl Page for SettingsPage {
-    fn id(&self) -> &'static str { "settings" }
+    fn id(&self) -> &'static str { ID }
     fn title(&self) -> &'static str { "Settings" }
     fn icon(&self) -> &'static str { "settings" }
     fn slot(&self) -> Slot { Slot::Footer }
-    fn show(&mut self, ui: &mut egui::Ui, _cx: &mut Ctx) { self.screen.show(ui); }
+
+    fn start(&mut self, cx: &mut Ctx) { let c = self.w.start(); self.run(c, cx); }
+
+    fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
+        // The brain came back (a restart): read everything again.
+        if ev["type"] == "quick-connected" && self.pending == 0 && !self.w.answers.is_empty() { let c = self.w.start(); self.run(c, cx); }
+    }
+
+    fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
+        self.pending = self.pending.saturating_sub(1);
+        let res = unwrap(r.result);
+        if let Some(route) = r.tag.strip_prefix("get:") {
+            if let Ok((200, body)) = &res {
+                if route == "/api/settings" && body.get("setupDone") == Some(&json!(false)) && self.setup.is_none() && self.w.answers.get(route).is_none() { self.open_setup(cx); }
+                self.w.on_get(route, body.clone());
+            }
+            return;
+        }
+        if let Some(key) = r.tag.strip_prefix("action:") { let c = self.w.on_action(key, res); self.run(c, cx); return; }
+        if let Ok(tag) = serde_json::from_str::<Value>(&r.tag) {
+            if let Some(key) = tag["save"].as_str() { let c = self.w.on_saved(key, tag["value"].clone(), res); self.run(c, cx); }
+            return;
+        }
+        let Some(st) = self.setup.as_mut() else { return };
+        match (r.tag.as_str(), res) {
+            ("setup:hw", Ok((200, hw))) => {
+                let pack = setup::apply_hardware(&mut st.screen, &hw);
+                st.screen.wait = Some("Loading the model catalog.".into());
+                let base = cx.brain.base.clone();
+                cx.spawn(ID, format!("setup:models:{}", pack), move |_| wrap(client::call(&base, "GET", "/api/models", None, "")));
+            }
+            ("setup:home", Ok((200, h))) => { st.home = h["folder"].as_str().unwrap_or("").to_string(); if st.screen.folder.is_empty() { st.screen.folder = st.home.clone(); } }
+            (tag, Ok((200, models))) if tag.starts_with("setup:models:") => { st.plan = setup::apply_models(&mut st.screen, &models, &tag["setup:models:".len()..]); st.models = models; }
+            ("setup:done", Ok(_)) => { self.setup = None; cx.status = Some("Setup finished. Downloads continue in the background.".into()); let c = self.w.start(); self.run(c, cx); }
+            ("setup:done", Err(e)) => { st.running = false; st.screen.finished = false; st.error = e; }
+            (_, Err(e)) | (_, Ok((_, Value::String(e)))) => { st.screen.wait = Some(format!("The brain did not answer: {}", e)); }
+            _ => {}
+        }
+    }
+
+    /// First-run setup takes the whole window, as the spec's setup does.
+    fn full_window(&self) -> bool { self.setup.is_some() }
+
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
+        if self.w.run_setup { self.w.run_setup = false; self.open_setup(cx); }
+        if let Some(st) = self.setup.as_mut() {
+            if !st.error.is_empty() { badge(ui, Status::Bad, &format!("Setup could not finish: {}", st.error)); }
+            st.screen.show(ui);
+            if st.screen.finished { self.finish_setup(cx); }
+            return;
+        }
+        self.privacy_card(ui, cx);
+        self.editor(ui, cx);
+        self.w.screen.show(ui);
+        let calls = self.w.drain();
+        self.run(calls, cx);
+        if let Some(p) = self.w.go_to.take() { cx.go_to = Some(p); }
+    }
 }
+
+#[cfg(test)]
+mod tests;

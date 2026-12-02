@@ -1,6 +1,6 @@
 // Pictures of Lightsmith's screens with no window, drawn on the CPU like the app itself:
 //   lightsmith-shot OUT_DIR [--light] [--scale 2]
-// It writes components.png, settings.png and setup.png, for review and for the look checks.
+// It writes components.png, settings.png, settings-general.png and setup.png, for review and for the look checks.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use lightsmith_ui::screens;
@@ -40,9 +40,11 @@ fn main() {
     let mut set = screens::Settings::new(screens::catalog());
     set.section = "performance".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| set.show(c)).save_png(out.join("settings.png")).unwrap();
+    set.section = "general".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| set.show(c)).save_png(out.join("settings-general.png")).unwrap();
     let mut setup = screens::Setup::default();
     setup.card = 4;
     setup.hw = screens::Hardware { gpu: "Example GPU".into(), vram_gb: 16.0, ram_gb: 32.0 };
     shot(&mut r, &ctx, Vec2::new(760.0, 560.0), scale, |c| { setup.show(c); }).save_png(out.join("setup.png")).unwrap();
-    println!("Wrote components.png, settings.png and setup.png to {}", out.display());
+    println!("Wrote components.png, settings.png, settings-general.png and setup.png to {}", out.display());
 }

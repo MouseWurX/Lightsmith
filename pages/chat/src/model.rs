@@ -1,0 +1,838 @@
+// The chat page's state, with no drawing, so every part of it is tested on a fake event stream (cargo test).
+//
+// The messages themselves come from bob_talk::chat::Chat, the same model quick view and the terminal use. This file
+// adds what the full page needs on top of it: the chat list, saved history with its reasoning, the reasoning panel
+// for each turn ("Show reasoning", Bob's thinking bubble), the full detail of approval cards, Effort and attachments.
+use bob_talk::chat::{Chat, Kind, Msg};
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
+
+fn s<'a>(v: &'a Value, k: &str) -> &'a str { v.get(k).and_then(|x| x.as_str()).unwrap_or("") }
+
+/// No emoji (the same rule as bob_talk::chat): picture emoji and the marks that build them are left out.
+pub fn clean(t: &str) -> String { t.chars().filter(|c| !matches!(*c as u32, 0x1F000..=0x1FAFF | 0xFE0E | 0xFE0F | 0x200D)).collect() }
+
+// ---------- The chat list (/api/chats) ----------
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChatInfo {
+    pub id: String,
+    pub title: String,
+    pub messages: u64,
+    /// Last change, in ms since 1970.
+    pub touched: u64,
+    pub pinned: bool,
+}
+
+/// `{ chats: [{ id, title, messages, lastTouched, pinned }] }`, pinned first, then newest first (the brain sorts it
+/// so already; this keeps the order if it ever doesn't).
+pub fn parse_chats(v: &Value) -> Vec<ChatInfo> {
+    let mut out: Vec<ChatInfo> = v.get("chats").and_then(|c| c.as_array()).into_iter().flatten().filter_map(|c| {
+        let id = s(c, "id");
+        if id.is_empty() { return None; }
+        let title = clean(s(c, "title").trim());
+        Some(ChatInfo {
+            id: id.into(),
+            title: if title.is_empty() { "Untitled chat".into() } else { title },
+            messages: c.get("messages").and_then(|x| x.as_u64()).unwrap_or(0),
+            touched: c.get("lastTouched").and_then(|x| x.as_u64()).unwrap_or(0),
+            pinned: c.get("pinned").and_then(|x| x.as_bool()).unwrap_or(false),
+        })
+    }).collect();
+    out.sort_by(|a, b| b.pinned.cmp(&a.pinned).then(b.touched.cmp(&a.touched)));
+    out
+}
+
+/// The chats whose title contains every word typed (any case).
+pub fn filter_chats<'a>(list: &'a [ChatInfo], q: &str) -> Vec<&'a ChatInfo> {
+    let words: Vec<String> = q.split_whitespace().map(|w| w.to_lowercase()).collect();
+    list.iter().filter(|c| { let t = c.title.to_lowercase(); words.iter().all(|w| t.contains(w.as_str())) }).collect()
+}
+
+/// "Just now", "5 min ago", "3 h ago", "Yesterday", "4 days ago", "12 weeks ago".
+pub fn ago(now_ms: u64, then_ms: u64) -> String {
+    if then_ms == 0 { return String::new(); }
+    let m = now_ms.saturating_sub(then_ms) / 60_000;
+    match m {
+        0 => "Just now".into(),
+        1..=59 => format!("{} min ago", m),
+        60..=1439 => format!("{} h ago", m / 60),
+        1440..=2879 => "Yesterday".into(),
+        2880..=20159 => format!("{} days ago", m / 1440),
+        20160..=524159 => format!("{} weeks ago", m / 10080),
+        _ => { let y = m / 525600; if y <= 1 { "A year ago".into() } else { format!("{} years ago", y) } }
+    }
+}
+
+/// A new chat's id, as Bob's page makes them ("chat-" and the time in ms).
+pub fn new_chat_id(now_ms: u64) -> String { format!("chat-{}", now_ms) }
+
+// ---------- Effort ----------
+
+/// The four Effort levels. Higher Effort runs more workflow (planning, review), never more thinking.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effort { Low, Medium, High, Max }
+
+impl Effort {
+    pub const ALL: [Effort; 4] = [Effort::Low, Effort::Medium, Effort::High, Effort::Max];
+    /// What the brain takes in /api/chat (Max is still "extreme" there).
+    pub fn key(self) -> &'static str { match self { Effort::Low => "low", Effort::Medium => "medium", Effort::High => "high", Effort::Max => "extreme" } }
+    pub fn from_key(k: &str) -> Option<Effort> { Effort::ALL.into_iter().find(|e| e.key() == k) }
+    pub fn name(self) -> &'static str { match self { Effort::Low => "Low", Effort::Medium => "Medium", Effort::High => "High", Effort::Max => "Max" } }
+    pub fn latin(self) -> &'static str { match self { Effort::Low => "Minimus", Effort::Medium => "Medius", Effort::High => "Magnus", Effort::Max => "Maximus" } }
+    /// "High · Magnus".
+    pub fn label(self) -> String { format!("{} · {}", self.name(), self.latin()) }
+    /// High and Max are still being tuned (the workflow search); they work, and Medium is recommended meanwhile.
+    pub fn tuning(self) -> bool { matches!(self, Effort::High | Effort::Max) }
+    /// One sentence on what the level does. `solo`: "Effort on one model" is on, so the levels change how the default
+    /// model works instead of which models run.
+    pub fn hint(self, solo: bool) -> &'static str {
+        match (self, solo) {
+            (Effort::Low, false) => "Answers directly with the default model. Nothing extra loads.",
+            (Effort::Medium, false) => "A larger model works on the request. No second check.",
+            (Effort::High, false) => "A larger model drafts the answer, then the review model checks it. Slower.",
+            (Effort::Max, false) => "Like High, and for code the review model also checks the research and the plan. Slowest.",
+            (Effort::Low, true) => "Answers directly, without a planning step. Fastest.",
+            (Effort::Medium, true) => "Plans first, then carries out the steps.",
+            (Effort::High, true) => "Plans, carries out the steps, then reviews the work and revises it once.",
+            (Effort::Max, true) => "Plans, checks the plan, does each part on its own, then reviews the whole. Slowest.",
+        }
+    }
+    /// The tooltip: the hint, with the tuning note first where it applies.
+    pub fn tip(self, solo: bool) -> String {
+        if self.tuning() { format!("In tuning: Medium is recommended for now. {}", self.hint(solo)) } else { self.hint(solo).to_string() }
+    }
+}
+
+pub const GAMING_HINT: &str = "Gaming mode keeps the GPU free, so Effort stays on Low.";
+
+// ---------- Attachments ----------
+
+pub const MAX_ATTACH: usize = 4;
+pub const MAX_ATTACH_BYTES: usize = 15_000_000;
+
+/// An image picked for the next message, once the brain has stored it (/api/refs).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Attachment { pub id: String, pub name: String, pub bytes: usize }
+
+/// Whether a file can be attached: PNG, JPEG or WebP, up to 15 MB, up to four per message. The reason when not.
+pub fn check_attach(name: &str, bytes: usize, already: usize) -> Result<(), String> {
+    let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
+    if !["png", "jpg", "jpeg", "webp"].contains(&ext.as_str()) || !name.contains('.') { return Err(format!("{} is not a PNG, JPEG or WebP image.", name)); }
+    if bytes > MAX_ATTACH_BYTES { return Err(format!("{} is larger than 15 MB.", name)); }
+    if already >= MAX_ATTACH { return Err("You can attach up to 4 images per message.".into()); }
+    Ok(())
+}
+
+/// "2.4 MB", "830 KB".
+pub fn size_text(bytes: usize) -> String {
+    if bytes >= 1_000_000 { format!("{:.1} MB", bytes as f64 / 1e6) } else { format!("{} KB", (bytes + 999) / 1000) }
+}
+
+/// The body of POST /api/chat.
+pub fn chat_body(session: &str, text: &str, effort: Effort, attach: &[Attachment]) -> Value {
+    let mut b = json!({ "sessionId": session, "text": text, "effort": effort.key() });
+    if !attach.is_empty() { b["refs"] = json!(attach.iter().map(|a| a.id.clone()).collect::<Vec<_>>()); }
+    b
+}
+
+/// The line under the box after a send: "Queued, 2 ahead." or nothing.
+pub fn queued_line(reply: &Value) -> Option<String> {
+    match reply.get("ahead").and_then(|a| a.as_u64()) { Some(n) if n > 0 => Some(format!("Queued, {} ahead.", n)), _ => None }
+}
+
+// ---------- The reasoning panel (one per turn) ----------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowKind { Step, Draft, Note, Fix, Wait }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub kind: RowKind,
+    pub text: String,
+    /// A Wait row once answered: allowed or not.
+    pub answered: Option<bool>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Think {
+    pub rows: Vec<Row>,
+    /// Shown while the reply is written, then folded with its summary line. False for saved chats.
+    pub live: bool,
+    pub started: Option<Instant>,
+    pub took: Option<Duration>,
+    pub done: bool,
+    /// The answer the brain picked ('final'). Without one, the answer is everything written ('all').
+    pub final_text: Option<String>,
+    pub all: String,
+    /// Cards waiting in this turn, and whether one ever waited.
+    pub needs: u32,
+    pub needed: bool,
+    /// The turn's record of steps ('steps', or `steps` in a saved answer).
+    pub trace: Vec<Value>,
+    /// The panel is open (the person pressed its head).
+    pub open: bool,
+}
+
+/// Lines for the panel head while a reply is written: precise, no jokes. Plain mode uses the first only.
+pub const WORK_LINES: [&str; 6] = ["Working", "Reading the request", "Checking notes and context", "Working through the steps", "Checking the result", "Preparing the answer"];
+pub const WORK_LINE_MS: u128 = 4000;
+
+/// "45s", "2m 10s", "1h 3m".
+pub fn took_text(d: Duration) -> String {
+    let s = d.as_secs_f64().round() as u64;
+    if s < 60 { return format!("{}s", s); }
+    let (m, h) = (s / 60, s / 3600);
+    if h > 0 { format!("{}h {}m", h, m % 60) } else { format!("{}m {}s", m, s % 60) }
+}
+
+impl Think {
+    fn live() -> Self { Think { live: true, started: Some(Instant::now()), ..Default::default() } }
+
+    fn row(&mut self, kind: RowKind, text: &str) { self.rows.push(Row { kind, text: clean(text), answered: None }); }
+
+    fn draft(&mut self, t: &str) {
+        match self.rows.last_mut() { Some(r) if r.kind == RowKind::Draft => r.text.push_str(&clean(t)), _ => self.row(RowKind::Draft, t) }
+    }
+
+    fn undo(&mut self, n: Option<usize>) {
+        let cut = |s: &mut String| { match n { Some(n) => { let keep = s.chars().count().saturating_sub(n); *s = s.chars().take(keep).collect(); } None => s.clear() } };
+        cut(&mut self.all);
+        if let Some(r) = self.rows.last_mut().filter(|r| r.kind == RowKind::Draft) { cut(&mut r.text); }
+    }
+
+    /// Steps are things done (tools, fixes, waits for you), never drafts or notes; the turn's record wins once it's in.
+    pub fn steps(&self) -> usize {
+        if !self.trace.is_empty() { self.trace.len() } else { self.rows.iter().filter(|r| matches!(r.kind, RowKind::Step | RowKind::Fix | RowKind::Wait)).count() }
+    }
+
+    /// The answer to show under the panel, once there is one.
+    pub fn answer(&self) -> Option<&str> {
+        if let Some(f) = &self.final_text { return if f.trim().is_empty() { None } else { Some(f) }; }
+        if self.done && !self.all.trim().is_empty() { Some(self.all.trim()) } else { None }
+    }
+
+    /// The panel's head: while working, a work line (or the wait for you); when done, "Worked for 2m 10s · 7 steps".
+    pub fn head(&self, now: Instant, plain: bool) -> String {
+        if !self.done {
+            if self.needs > 0 { return "Waiting for your approval".into(); }
+            let ms = self.started.map(|t| now.saturating_duration_since(t).as_millis()).unwrap_or(0);
+            let line = if plain { WORK_LINES[0] } else { WORK_LINES[(ms / WORK_LINE_MS) as usize % WORK_LINES.len()] };
+            return match self.started { Some(t) => format!("{} · {}", line, took_text(now.saturating_duration_since(t))), None => line.into() };
+        }
+        let n = self.steps();
+        let many = format!("{} step{}", n, if n == 1 { "" } else { "s" });
+        let head = match (self.took.filter(|d| !d.is_zero()), n) {
+            (Some(d), 0) => format!("Reasoned for {}", took_text(d)),
+            (Some(d), _) => format!("Worked for {} · {}", took_text(d), many),
+            (None, 0) => "Reasoning".into(),
+            (None, _) => format!("Worked through {}", many),
+        };
+        if self.needed { format!("{} · waited for you", head) } else { head }
+    }
+}
+
+/// One step of a turn's record, as a line: "Read the file · 1.2 s · 830 characters back".
+pub fn trace_line(x: &Value) -> String {
+    if x.get("correction").and_then(|c| c.as_bool()) == Some(true) {
+        return format!("Correction: {}", if s(x, "what").is_empty() { "the app's own check" } else { s(x, "what") });
+    }
+    let what = if s(x, "what").is_empty() { s(x, "tool") } else { s(x, "what") };
+    let secs = x.get("ms").and_then(|m| m.as_f64()).unwrap_or(0.0) / 1000.0;
+    let chars = x.get("chars").and_then(|c| c.as_u64()).unwrap_or(0);
+    let ok = x.get("ok").and_then(|o| o.as_bool()).unwrap_or(true);
+    format!("{}{} · {:.1} s · {} characters back{}", if ok { "" } else { "Failed: " }, clean(what), secs, chars,
+            if s(x, "brain").is_empty() { String::new() } else { format!(" · {}", s(x, "brain")) })
+}
+
+// ---------- Approval cards ----------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardKind {
+    /// A question with set answers (ask_user); the pick goes back as the note. Free text too.
+    Ask,
+    /// One action (a command, a change, a tool): Allow, Deny, maybe "Allow the rest of this job" and "Allow here today".
+    Plain,
+    /// File rows to tick (Hands plan): Allow ticked.
+    Rows,
+    /// Several steps for one job, each ticked (and its file rows, if any).
+    Steps,
+    /// Cards this page can't show in full (email sorting): answered in Bob's own window for now.
+    Elsewhere,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tick { pub id: String, pub on: bool, pub blocked: bool }
+
+#[derive(Clone, Debug)]
+pub struct CardState {
+    pub ev: Value,
+    pub kind: CardKind,
+    /// Rows: the file rows. Steps: one entry per step (id = its number) with that step's rows under it.
+    pub ticks: Vec<Tick>,
+    pub step_rows: Vec<Vec<Tick>>,
+    /// The typed answer (Ask, "Something else") or the reason given on Deny.
+    pub text: String,
+    /// What was answered, once it was: "Allowed", "Denied: not now", "Red".
+    pub answer: Option<String>,
+}
+
+fn ticks_of(rows: Option<&Value>) -> Vec<Tick> {
+    rows.and_then(|r| r.as_array()).into_iter().flatten().map(|r| {
+        let blocked = !s(r, "blocked").is_empty();
+        let id = match r.get("id") { Some(Value::String(x)) => x.clone(), Some(v) => v.to_string(), None => String::new() };
+        Tick { id, on: !blocked, blocked }
+    }).collect()
+}
+
+impl CardState {
+    pub fn new(ev: &Value) -> Self {
+        let kind = if ev.pointer("/ask/choices").map(|c| c.is_array()).unwrap_or(false) { CardKind::Ask }
+            else if ev.get("sort").is_some() || ev.get("items").is_some() && ev.get("together").is_none() { CardKind::Elsewhere }
+            else if ev.get("together").map(|t| t.is_array()).unwrap_or(false) { CardKind::Steps }
+            else if ev.get("plan").map(|p| p.is_array()).unwrap_or(false) { CardKind::Rows }
+            else { CardKind::Plain };
+        let ticks = match kind {
+            CardKind::Rows => ticks_of(ev.get("plan")),
+            CardKind::Steps => ev["together"].as_array().into_iter().flatten().map(|it| Tick { id: it.get("n").map(|n| n.to_string()).unwrap_or_default(), on: true, blocked: false }).collect(),
+            _ => vec![],
+        };
+        let step_rows = if kind == CardKind::Steps { ev["together"].as_array().into_iter().flatten().map(|it| ticks_of(it.get("plan"))).collect() } else { vec![] };
+        CardState { ev: ev.clone(), kind, ticks, step_rows, text: String::new(), answer: None }
+    }
+
+    pub fn id(&self) -> &str { s(&self.ev, "id") }
+
+    /// The ticked rows (Rows), or the ticked steps with their ticked rows (Steps). A step whose rows are all unticked
+    /// counts as unticked.
+    pub fn picked_rows(&self) -> Vec<String> { self.ticks.iter().filter(|t| t.on && !t.blocked).map(|t| t.id.clone()).collect() }
+
+    pub fn picked_steps(&self) -> Vec<Value> {
+        self.ticks.iter().enumerate().filter(|(_, t)| t.on).filter_map(|(i, t)| {
+            let n: Value = serde_json::from_str(&t.id).unwrap_or(Value::Null);
+            let rows = self.step_rows.get(i).cloned().unwrap_or_default();
+            if rows.is_empty() { return Some(json!({ "n": n })); }
+            let on: Vec<String> = rows.iter().filter(|r| r.on && !r.blocked).map(|r| r.id.clone()).collect();
+            if on.is_empty() { None } else { Some(json!({ "n": n, "rows": on })) }
+        }).collect()
+    }
+
+    /// Everything ticked (so "Allow all" rather than "Allow ticked").
+    pub fn all_ticked(&self) -> bool {
+        self.ticks.iter().all(|t| t.on || t.blocked) && self.step_rows.iter().flatten().all(|r| r.on || r.blocked)
+    }
+
+    /// The body of POST /api/approve for an answer, and the words the card shows afterwards.
+    /// `how`: "yes", "no", "all" (the rest of this job), "today" (this command here today), or "pick:<choice>".
+    pub fn answer_body(&self, how: &str) -> (Value, String) {
+        let id = self.id();
+        let reason = self.text.trim();
+        if let Some(choice) = how.strip_prefix("pick:") {
+            return (json!({ "id": id, "allow": true, "note": choice }), format!("You chose: {}", choice));
+        }
+        match (how, self.kind) {
+            ("no", _) => {
+                let mut b = json!({ "id": id, "allow": false });
+                if !reason.is_empty() && self.kind != CardKind::Ask { b["note"] = json!(reason); }
+                (b, if reason.is_empty() || self.kind == CardKind::Ask { "Denied".into() } else { format!("Denied: {}", reason) })
+            }
+            ("all", _) => (json!({ "id": id, "allow": "all" }), "Allowed for the rest of this job".into()),
+            ("today", _) => (json!({ "id": id, "allow": "today" }), "Allowed here for today".into()),
+            (_, CardKind::Rows) => {
+                let rows = self.picked_rows();
+                let n = self.ticks.len();
+                (json!({ "id": id, "allow": true, "rows": rows }), format!("Allowed {} of {}", rows.len(), n))
+            }
+            (_, CardKind::Steps) => {
+                let n = self.ticks.len();
+                if self.all_ticked() { return (json!({ "id": id, "allow": true }), format!("Allowed all {}", n)); }
+                let items = self.picked_steps();
+                let k = items.len();
+                (json!({ "id": id, "allow": true, "items": items }), format!("Allowed {} of {}", k, n))
+            }
+            _ => (json!({ "id": id, "allow": true }), "Allowed".into()),
+        }
+    }
+}
+
+// ---------- One conversation ----------
+
+/// What the page draws, in order.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Item {
+    /// A message from the chat model (yours, a card, a problem; and with the panel off, everything).
+    Msg(usize),
+    /// The reasoning panel of a turn.
+    Think(String),
+    /// A turn's answer, under its panel.
+    Answer(String),
+}
+
+pub struct Conversation {
+    pub chat: Chat,
+    pub thinks: HashMap<String, Think>,
+    pub cards: HashMap<String, CardState>,
+    /// "Show reasoning" (thinkBubble): steps and drafts go in the panel; off, they're in the chat as lines.
+    pub think_on: bool,
+    /// Cards from jobs in other chats: (chat, card id, text).
+    pub elsewhere: Vec<(String, String, String)>,
+    /// Images attached to your messages in saved chats: message index to count.
+    pub pics: HashMap<usize, usize>,
+    /// Another window took back or changed a message here (Try again, Edit): load the history again.
+    pub reload: bool,
+    /// Gaming mode keeps Effort on Low.
+    pub gaming: Option<bool>,
+    seen_cards: HashSet<String>,
+}
+
+impl Conversation {
+    pub fn new(session: &str, think_on: bool) -> Self {
+        Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None, seen_cards: HashSet::new() }
+    }
+
+    pub fn session(&self) -> &str { &self.chat.session }
+    pub fn busy(&self) -> bool { self.chat.busy }
+
+    fn push(&mut self, kind: Kind, text: &str, turn: &str) { self.chat.msgs.push(Msg { kind, text: clean(text), turn: turn.into(), card: None }); }
+
+    /// /api/history: [{ role, content, step?, steps?, at?, pics?, correction?, forgotten? }]. Each of your messages
+    /// starts a turn; what was written on the way to an answer goes in that turn's panel.
+    pub fn load_history(&mut self, list: &Value) {
+        self.chat.msgs.clear();
+        self.thinks.clear();
+        self.pics.clear();
+        self.reload = false;
+        let mut turn = String::from("h0");
+        let (mut asked, mut end) = (0u64, 0u64);
+        let close = |thinks: &mut HashMap<String, Think>, turn: &str, asked: u64, end: u64| {
+            if let Some(t) = thinks.get_mut(turn) { if asked > 0 && end > asked { t.took = Some(Duration::from_millis(end - asked)); } }
+        };
+        for (k, m) in list.as_array().into_iter().flatten().enumerate() {
+            if m.get("forgotten").and_then(|x| x.as_bool()) == Some(true) { continue; }
+            let text = s(m, "content");
+            let at = m.get("at").and_then(|x| x.as_u64()).unwrap_or(0);
+            if s(m, "role") == "user" {
+                close(&mut self.thinks, &turn, asked, end);
+                turn = format!("h{}", k + 1);
+                asked = at; end = 0;
+                self.push(Kind::You, text, &turn);
+                let n = m.get("pics").and_then(|p| p.as_array()).map(|a| a.len()).unwrap_or(0);
+                if n > 0 { self.pics.insert(self.chat.msgs.len() - 1, n); }
+                continue;
+            }
+            if s(m, "role") != "assistant" { continue; }
+            end = end.max(at);
+            let correction = s(m, "correction");
+            if m.get("step").and_then(|x| x.as_bool()) == Some(true) {
+                if self.think_on {
+                    let t = self.thinks.entry(turn.clone()).or_insert_with(|| Think { done: true, ..Default::default() });
+                    if !text.trim().is_empty() { t.row(RowKind::Draft, text.trim()); }
+                    if !correction.is_empty() { t.row(RowKind::Fix, correction); }
+                } else if !text.trim().is_empty() { self.push(Kind::Step, text, &turn); }
+                continue;
+            }
+            let media = m.get("media").and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0);
+            if text.trim().is_empty() && media == 0 {
+                if !correction.is_empty() { self.push(Kind::Problem, correction, &turn); }
+                continue;
+            }
+            if let Some(steps) = m.get("steps").and_then(|x| x.as_array()).filter(|a| !a.is_empty()) {
+                let t = self.thinks.entry(turn.clone()).or_insert_with(|| Think { done: true, ..Default::default() });
+                t.trace = steps.clone();
+            }
+            self.push(Kind::Bob, if text.trim().is_empty() { "(Created a file.)" } else { text }, &turn);
+            if !correction.is_empty() { self.push(Kind::Problem, correction, &turn); }
+        }
+        close(&mut self.thinks, &turn, asked, end);
+        // Later events carry new turn ids: none of these old ones are current.
+        self.chat.turn.clear();
+        self.chat.busy = false;
+    }
+
+    /// What you typed: in the chat at once; the reply follows on the stream.
+    pub fn said(&mut self, text: &str, pics: usize) {
+        self.chat.said(text);
+        if pics > 0 { self.pics.insert(self.chat.msgs.len() - 1, pics); }
+    }
+
+    fn mine(&self, ev: &Value) -> bool { ev.get("sessionId").and_then(|x| x.as_str()) == Some(self.chat.session.as_str()) }
+
+    fn live_think(&mut self, ev: &Value) -> Option<&mut Think> {
+        if !self.think_on || !self.mine(ev) { return None; }
+        let turn = ev.get("turnId").and_then(|x| x.as_str()).unwrap_or(self.chat.turn.as_str()).to_string();
+        let turn = if turn.is_empty() { self.chat.turn.clone() } else { turn };
+        self.thinks.get_mut(&turn).filter(|t| t.live)
+    }
+
+    /// One event from /api/events. Returns true when anything on the page changed.
+    pub fn on_event(&mut self, ev: &Value) -> bool {
+        let t = s(ev, "type");
+        match t {
+            "gaming-lock" => { self.gaming = ev.get("on").and_then(|x| x.as_bool()); return true; }
+            "approval" => {
+                let id = s(ev, "id").to_string();
+                // A page that connects is handed the cards still waiting; one already shown isn't added twice.
+                if !id.is_empty() && !self.seen_cards.insert(id.clone()) { return false; }
+                let sid = s(ev, "sessionId");
+                if !sid.is_empty() && sid != self.chat.session {
+                    let text = if s(ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(ev, "text") };
+                    self.elsewhere.push((sid.to_string(), id, clean(text)));
+                    return true;
+                }
+                if !id.is_empty() { self.cards.insert(id.clone(), CardState::new(ev)); }
+                if let Some(th) = self.live_think(ev) {
+                    th.needs += 1; th.needed = true;
+                    let text = if s(ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(ev, "text") };
+                    th.row(RowKind::Wait, &format!("Waiting for your approval: {}", text));
+                }
+                self.chat.on_event(ev);
+                return true;
+            }
+            "approval-result" => {
+                let id = s(ev, "id").to_string();
+                let allowed = ev.get("allowed").and_then(|x| x.as_bool()).unwrap_or(false);
+                self.elsewhere.retain(|e| e.1 != id);
+                if let Some(c) = self.cards.get_mut(&id) { if c.answer.is_none() { c.answer = Some(if allowed { "Allowed".into() } else { "Denied".into() }); } }
+                for th in self.thinks.values_mut().filter(|th| th.live && th.needs > 0) {
+                    if let Some(r) = th.rows.iter_mut().find(|r| r.kind == RowKind::Wait && r.answered.is_none()) { r.answered = Some(allowed); th.needs -= 1; break; }
+                }
+                self.chat.on_event(ev);
+                return true;
+            }
+            "rewound" | "msg-edited" | "edited" => { if self.mine(ev) { self.reload = true; return true; } return false; }
+            _ => {}
+        }
+        if self.mine(ev) {
+            match t {
+                "start" => {
+                    let turn = s(ev, "turnId").to_string();
+                    let changed = self.chat.on_event(ev);
+                    if changed && self.think_on { self.thinks.insert(turn, Think::live()); }
+                    return changed;
+                }
+                "final" => {
+                    let text = s(ev, "text").to_string();
+                    if let Some(th) = self.live_think(ev) { th.final_text = Some(clean(&text)); return true; }
+                    return false;
+                }
+                "steps" => {
+                    let list = ev.get("list").and_then(|l| l.as_array()).cloned().unwrap_or_default();
+                    let turn = self.chat.turn.clone();
+                    if list.is_empty() { return false; }
+                    if let Some(th) = self.thinks.get_mut(&turn) { th.trace = list; return true; }
+                    return false;
+                }
+                "retry-note" => {
+                    let text = s(ev, "text").to_string();
+                    if let Some(th) = self.live_think(ev) { th.row(RowKind::Note, &text); return true; }
+                    let turn = self.chat.turn.clone();
+                    if !text.is_empty() { self.push(Kind::Note, &text, &turn); return true; }
+                    return false;
+                }
+                "hat" => {
+                    if s(ev, "hat") == "reviewer" && ev.get("quiet").and_then(|q| q.as_bool()) == Some(true) { return false; }
+                    let line = if s(ev, "hat") == "reviewer" { "The review model checks the work".to_string() }
+                        else if !s(ev, "label").is_empty() { format!("Switched to the {} model", s(ev, "label")) } else { "Switched model".to_string() };
+                    if let Some(th) = self.live_think(ev) { th.row(RowKind::Note, &line); return true; }
+                    return false;
+                }
+                "image" | "audio" | "video" | "diagram" => {
+                    let what = match t { "image" => "Image", "audio" => "Audio", "video" => "Video", _ => "Diagram" };
+                    let file = if s(ev, "file").is_empty() { s(ev, "url") } else { s(ev, "file") };
+                    let turn = self.chat.turn.clone();
+                    self.push(Kind::Note, &format!("{} created: {}", what, file), &turn);
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        // The panel takes the steps, drafts and fixes of a turn it holds; the chat model keeps its own record too.
+        let (text, chars) = (s(ev, "text").to_string(), ev.get("chars").and_then(|c| c.as_u64()).map(|n| n as usize));
+        let summary = if s(ev, "summary").is_empty() { s(ev, "name").to_string() } else { s(ev, "summary").to_string() };
+        let hidden_tool = s(ev, "summary").starts_with("hat:") || s(ev, "name") == "edit_my_message";
+        let turn_ok = { let tid = s(ev, "turnId"); tid.is_empty() || self.chat.turn.is_empty() || tid == self.chat.turn };
+        if turn_ok {
+            if let Some(th) = self.live_think(ev) {
+                match t {
+                    "token" if th.final_text.is_none() => { th.all.push_str(&clean(&text)); th.draft(&text); }
+                    "token-undo" if th.final_text.is_none() => th.undo(chars),
+                    "tool" if !hidden_tool => th.row(RowKind::Step, &summary),
+                    "correction" => th.row(RowKind::Fix, &text),
+                    "announce" | "busy-note" if !text.is_empty() => th.row(RowKind::Note, &text),
+                    "error" => th.row(RowKind::Fix, if text.is_empty() { "Something went wrong." } else { &text }),
+                    "done" => { th.done = true; th.needs = 0; th.took = th.started.map(|t| t.elapsed()); }
+                    _ => {}
+                }
+            }
+        }
+        self.chat.on_event(ev)
+    }
+
+    /// The order the page draws things in. With the panel on, a live turn's replies, steps and notes are in its panel,
+    /// which sits above its first reply; the answer comes after the turn's last message (cards included).
+    pub fn items(&self) -> Vec<Item> {
+        let msgs = &self.chat.msgs;
+        if !self.think_on && self.thinks.is_empty() { return (0..msgs.len()).map(Item::Msg).collect(); }
+        // Each turn's first and last message that isn't yours (your message carries the turn before it).
+        let mut first: HashMap<&str, usize> = HashMap::new();
+        let mut last: HashMap<&str, usize> = HashMap::new();
+        for (i, m) in msgs.iter().enumerate() {
+            if m.kind == Kind::You { continue; }
+            first.entry(m.turn.as_str()).or_insert(i);
+            last.insert(m.turn.as_str(), i);
+        }
+        let hides = |m: &Msg| self.thinks.get(&m.turn).map(|t| t.live).unwrap_or(false) && matches!(m.kind, Kind::Bob | Kind::Step | Kind::Note);
+        let mut out = vec![];
+        let mut placed: HashSet<&str> = HashSet::new();
+        for (i, m) in msgs.iter().enumerate() {
+            let tn = m.turn.as_str();
+            if first.get(tn) == Some(&i) && self.thinks.contains_key(tn) { out.push(Item::Think(tn.to_string())); placed.insert(tn); }
+            if !hides(m) { out.push(Item::Msg(i)); }
+            if last.get(tn) == Some(&i) {
+                if let Some(th) = self.thinks.get(tn) { if th.live && th.answer().is_some() { out.push(Item::Answer(tn.to_string())); } }
+            }
+        }
+        // A live turn with nothing left in the chat (all of it went in the panel): at the end.
+        let mut rest: Vec<(&String, &Think)> = self.thinks.iter().filter(|(k, t)| t.live && !placed.contains(k.as_str())).collect();
+        rest.sort_by_key(|(_, t)| t.started);
+        for (k, t) in rest {
+            out.push(Item::Think(k.clone()));
+            if t.answer().is_some() { out.push(Item::Answer(k.clone())); }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ev(v: Value) -> Value { v }
+
+    #[test]
+    fn the_chat_list_reads_sorts_and_filters() {
+        let l = parse_chats(&json!({ "chats": [
+            { "id": "a", "title": "Old notes", "messages": 4, "lastTouched": 100, "pinned": false },
+            { "id": "b", "title": "Blender scene", "messages": 9, "lastTouched": 300, "pinned": false },
+            { "id": "c", "title": "", "messages": 1, "lastTouched": 50, "pinned": true },
+            { "title": "no id" } ] }));
+        assert_eq!(l.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["c", "b", "a"]);
+        assert_eq!(l[0].title, "Untitled chat");
+        assert_eq!(filter_chats(&l, "BLENDER sc").len(), 1);
+        assert_eq!(filter_chats(&l, "").len(), 3);
+        assert_eq!(ago(10 * 60_000, 5 * 60_000), "5 min ago");
+        assert_eq!(ago(3 * 86_400_000, 86_400_000), "2 days ago");
+        assert_eq!(ago(5, 0), "");
+        assert_eq!(ago(3 * 365 * 86_400_000, 1), "2 years ago");
+        assert_eq!(new_chat_id(42), "chat-42");
+    }
+
+    #[test]
+    fn effort_names_keys_and_hints() {
+        assert_eq!(Effort::Max.key(), "extreme");
+        assert_eq!(Effort::from_key("extreme"), Some(Effort::Max));
+        assert_eq!(Effort::High.label(), "High · Magnus");
+        assert!(Effort::Max.tip(true).starts_with("In tuning"));
+        assert!(!Effort::Medium.tip(false).contains("tuning"));
+        for e in Effort::ALL { for solo in [false, true] { assert!(!e.hint(solo).to_lowercase().contains("think"), "Effort is workflow, never more thinking"); } }
+    }
+
+    #[test]
+    fn attachments_are_checked_and_sent_as_refs() {
+        assert!(check_attach("a.PNG", 1000, 0).is_ok());
+        assert!(check_attach("a.gif", 1000, 0).unwrap_err().contains("not a PNG"));
+        assert!(check_attach("png", 1000, 0).is_err());
+        assert!(check_attach("a.jpg", 16_000_000, 0).unwrap_err().contains("15 MB"));
+        assert!(check_attach("a.webp", 10, 4).unwrap_err().contains("up to 4"));
+        let a = vec![Attachment { id: "0a1b2c3d".into(), name: "x.png".into(), bytes: 5 }];
+        assert_eq!(chat_body("main", "hi", Effort::Max, &a), json!({ "sessionId": "main", "text": "hi", "effort": "extreme", "refs": ["0a1b2c3d"] }));
+        assert_eq!(chat_body("main", "hi", Effort::Low, &[]), json!({ "sessionId": "main", "text": "hi", "effort": "low" }));
+        assert_eq!(queued_line(&json!({ "ahead": 2 })).as_deref(), Some("Queued, 2 ahead."));
+        assert_eq!(queued_line(&json!({ "ahead": 0 })), None);
+        assert_eq!(size_text(2_400_000), "2.4 MB");
+        assert_eq!(size_text(830_000), "830 KB");
+    }
+
+    fn turn(c: &mut Conversation, evs: Vec<Value>) { for e in evs { c.on_event(&e); } }
+
+    #[test]
+    fn a_reply_with_reasoning_on_goes_in_the_panel_and_the_answer_comes_whole() {
+        let mut c = Conversation::new("main", true);
+        c.said("weather?", 0);
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t1" })),
+            ev(json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "Let me look" })),
+            ev(json!({ "type": "tool", "sessionId": "main", "turnId": "t1", "name": "web_search", "summary": "Searched the web" })),
+            ev(json!({ "type": "tool", "sessionId": "main", "turnId": "t1", "name": "x", "summary": "hat:reviewer" })),
+            ev(json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "Sunny, 20 C." })),
+        ]);
+        let th = &c.thinks["t1"];
+        assert_eq!(th.rows.iter().map(|r| (r.kind, r.text.as_str())).collect::<Vec<_>>(),
+                   vec![(RowKind::Draft, "Let me look"), (RowKind::Step, "Searched the web"), (RowKind::Draft, "Sunny, 20 C.")]);
+        assert_eq!(th.answer(), None, "no answer shown while it's written");
+        assert_eq!(c.items(), vec![Item::Msg(0), Item::Think("t1".into())]);
+        turn(&mut c, vec![
+            ev(json!({ "type": "final", "sessionId": "main", "turnId": "t1", "text": "Sunny, 20 C." })),
+            ev(json!({ "type": "steps", "sessionId": "main", "turnId": "t1", "list": [{ "tool": "web_search", "what": "Searched the web", "ok": true, "ms": 1200, "chars": 830 }] })),
+            ev(json!({ "type": "done", "sessionId": "main", "turnId": "t1" })),
+        ]);
+        let th = &c.thinks["t1"];
+        assert_eq!(th.answer(), Some("Sunny, 20 C."));
+        assert!(th.head(Instant::now(), false).starts_with("Worked for "), "{}", th.head(Instant::now(), false));
+        assert!(th.head(Instant::now(), false).ends_with("· 1 step"));
+        assert_eq!(trace_line(&th.trace[0]), "Searched the web · 1.2 s · 830 characters back");
+        assert_eq!(c.items(), vec![Item::Msg(0), Item::Think("t1".into()), Item::Answer("t1".into())]);
+        assert!(!c.busy());
+    }
+
+    #[test]
+    fn with_reasoning_off_the_reply_streams_in_the_chat() {
+        let mut c = Conversation::new("main", false);
+        c.said("hi", 0);
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t1" })),
+            ev(json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "Hel" })),
+            ev(json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "lo" })),
+        ]);
+        assert_eq!(c.items(), vec![Item::Msg(0), Item::Msg(1)]);
+        assert_eq!(c.chat.msgs[1].text, "Hello");
+        assert!(c.busy());
+    }
+
+    #[test]
+    fn a_turn_stopped_early_answers_with_what_was_written_and_undo_takes_words_back() {
+        let mut c = Conversation::new("main", true);
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t" })),
+            ev(json!({ "type": "token", "sessionId": "main", "turnId": "t", "text": "Partial answer xx" })),
+            ev(json!({ "type": "token-undo", "sessionId": "main", "turnId": "t", "chars": 3 })),
+            ev(json!({ "type": "done", "sessionId": "main", "turnId": "t" })),
+        ]);
+        assert_eq!(c.thinks["t"].answer(), Some("Partial answer"));
+        assert_eq!(c.thinks["t"].rows[0].text, "Partial answer");
+    }
+
+    #[test]
+    fn an_empty_final_shows_no_answer_and_other_chats_dont_touch_this_one() {
+        let mut c = Conversation::new("main", true);
+        assert!(!c.on_event(&json!({ "type": "start", "sessionId": "other", "turnId": "x" })));
+        assert!(c.thinks.is_empty());
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t" })),
+            ev(json!({ "type": "final", "sessionId": "main", "turnId": "t", "text": "  " })),
+            ev(json!({ "type": "done", "sessionId": "main", "turnId": "t" })),
+        ]);
+        assert_eq!(c.thinks["t"].answer(), None);
+        assert_eq!(c.items(), vec![Item::Think("t".into())]);
+    }
+
+    #[test]
+    fn cards_wait_in_the_panel_and_answer_with_the_right_body() {
+        let mut c = Conversation::new("main", true);
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t" })),
+            ev(json!({ "type": "approval", "sessionId": "main", "turnId": "t", "id": "a1", "text": "Run npm test", "command": "npm test", "cwd": "C:/x", "allowAll": true, "today": true })),
+        ]);
+        assert_eq!(c.thinks["t"].head(Instant::now(), false), "Waiting for your approval");
+        assert_eq!(c.items(), vec![Item::Think("t".into()), Item::Msg(1)], "the card stays in the chat");
+        // The same card again (a page reconnecting) isn't added twice.
+        assert!(!c.on_event(&json!({ "type": "approval", "sessionId": "main", "id": "a1", "text": "Run npm test", "replay": true })));
+        let card = c.cards.get_mut("a1").unwrap();
+        assert_eq!(card.kind, CardKind::Plain);
+        assert_eq!(card.answer_body("yes").0, json!({ "id": "a1", "allow": true }));
+        assert_eq!(card.answer_body("all").0, json!({ "id": "a1", "allow": "all" }));
+        assert_eq!(card.answer_body("today").1, "Allowed here for today");
+        card.text = "not now".into();
+        assert_eq!(card.answer_body("no"), (json!({ "id": "a1", "allow": false, "note": "not now" }), "Denied: not now".into()));
+        c.on_event(&json!({ "type": "approval-result", "id": "a1", "allowed": true }));
+        assert_eq!(c.thinks["t"].rows[0].answered, Some(true));
+        assert_eq!(c.cards["a1"].answer.as_deref(), Some("Allowed"));
+        c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t" }));
+        assert!(c.thinks["t"].head(Instant::now(), false).ends_with("waited for you"));
+    }
+
+    #[test]
+    fn question_row_and_step_cards() {
+        let ask = CardState::new(&json!({ "id": "q", "text": "Which?", "ask": { "question": "Which?", "choices": ["Red", "Blue"] } }));
+        assert_eq!(ask.kind, CardKind::Ask);
+        assert_eq!(ask.answer_body("pick:Blue"), (json!({ "id": "q", "allow": true, "note": "Blue" }), "You chose: Blue".into()));
+
+        let mut rows = CardState::new(&json!({ "id": "r", "text": "Move files", "plan": [
+            { "id": "1", "op": "move", "from": "a", "to": "b" }, { "id": 2, "op": "move", "from": "c", "to": "d" },
+            { "id": "3", "op": "delete", "from": "e", "to": "", "blocked": "outside your folders" } ] }));
+        assert_eq!(rows.kind, CardKind::Rows);
+        assert_eq!(rows.picked_rows(), vec!["1", "2"], "blocked rows are never ticked");
+        rows.ticks[0].on = false;
+        assert_eq!(rows.answer_body("yes"), (json!({ "id": "r", "allow": true, "rows": ["2"] }), "Allowed 1 of 3".into()));
+
+        let mut steps = CardState::new(&json!({ "id": "s", "text": "Tidy up", "together": [
+            { "n": 1, "text": "Run the build" }, { "n": 2, "text": "Move files", "plan": [{ "id": "x" }, { "id": "y" }] } ] }));
+        assert_eq!(steps.kind, CardKind::Steps);
+        assert_eq!(steps.answer_body("yes"), (json!({ "id": "s", "allow": true }), "Allowed all 2".into()));
+        steps.step_rows[1][0].on = false;
+        assert_eq!(steps.answer_body("yes").0, json!({ "id": "s", "allow": true, "items": [{ "n": 1 }, { "n": 2, "rows": ["y"] }] }));
+        steps.step_rows[1][1].on = false;
+        assert_eq!(steps.answer_body("yes").0, json!({ "id": "s", "allow": true, "items": [{ "n": 1 }] }), "a step with no rows ticked is left out");
+
+        assert_eq!(CardState::new(&json!({ "id": "m", "text": "Sort mail", "items": [1], "sort": {} })).kind, CardKind::Elsewhere);
+    }
+
+    #[test]
+    fn a_card_from_another_chat_is_listed_until_answered() {
+        let mut c = Conversation::new("main", true);
+        c.on_event(&json!({ "type": "approval", "sessionId": "chat-9", "id": "z", "text": "Delete a file" }));
+        assert_eq!(c.elsewhere, vec![("chat-9".to_string(), "z".to_string(), "Delete a file".to_string())]);
+        assert!(c.cards.is_empty());
+        c.on_event(&json!({ "type": "approval-result", "id": "z", "allowed": false }));
+        assert!(c.elsewhere.is_empty());
+    }
+
+    #[test]
+    fn saved_history_puts_drafts_in_a_folded_panel_above_the_answer() {
+        let mut c = Conversation::new("main", true);
+        c.load_history(&json!([
+            { "role": "user", "content": "Fix the build", "at": 1000, "pics": [{ "id": "p" }] },
+            { "role": "assistant", "content": "Looking at the log", "step": true, "at": 2000 },
+            { "role": "assistant", "content": "", "step": true, "correction": "No file was changed.", "at": 3000 },
+            { "role": "assistant", "content": "Fixed: a missing import.", "at": 131000, "steps": [{ "what": "Read the log", "ok": true, "ms": 50, "chars": 10 }, { "what": "Edited main.rs", "ok": true }] },
+            { "role": "user", "content": "thanks", "at": 140000 },
+            { "role": "assistant", "content": "", "correction": "Nothing was said." },
+            { "role": "user", "content": "old", "forgotten": true }
+        ]));
+        let kinds: Vec<_> = c.chat.msgs.iter().map(|m| (m.kind.clone(), m.text.as_str())).collect();
+        assert_eq!(kinds, vec![(Kind::You, "Fix the build"), (Kind::Bob, "Fixed: a missing import."), (Kind::You, "thanks"), (Kind::Problem, "Nothing was said.")]);
+        assert_eq!(c.pics.get(&0), Some(&1));
+        let th = &c.thinks[&c.chat.msgs[1].turn];
+        assert!(!th.live && th.done);
+        assert_eq!(th.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), vec![RowKind::Draft, RowKind::Fix]);
+        assert_eq!(th.head(Instant::now(), false), "Worked for 2m 10s · 2 steps");
+        assert_eq!(c.items(), vec![Item::Msg(0), Item::Think(c.chat.msgs[1].turn.clone()), Item::Msg(1), Item::Msg(2), Item::Msg(3)]);
+        // Off: drafts are plain lines in the chat.
+        let mut off = Conversation::new("main", false);
+        off.load_history(&json!([{ "role": "user", "content": "a" }, { "role": "assistant", "content": "draft", "step": true }, { "role": "assistant", "content": "b" }]));
+        assert_eq!(off.chat.msgs.iter().map(|m| m.kind.clone()).collect::<Vec<_>>(), vec![Kind::You, Kind::Step, Kind::Bob]);
+    }
+
+    #[test]
+    fn another_window_changing_the_chat_asks_for_a_reload_and_gaming_locks_effort() {
+        let mut c = Conversation::new("main", true);
+        assert!(!c.on_event(&json!({ "type": "rewound", "sessionId": "other" })));
+        assert!(c.on_event(&json!({ "type": "rewound", "sessionId": "main", "id": "m1" })));
+        assert!(c.reload);
+        c.on_event(&json!({ "type": "gaming-lock", "on": true }));
+        assert_eq!(c.gaming, Some(true));
+    }
+
+    #[test]
+    fn the_head_line_turns_while_working_and_plain_mode_keeps_one() {
+        let mut t = Think::live();
+        let start = t.started.unwrap();
+        assert!(t.head(start, false).starts_with("Working · 0s"));
+        assert!(t.head(start + Duration::from_millis(4100), false).starts_with("Reading the request"));
+        assert!(t.head(start + Duration::from_millis(4100), true).starts_with("Working · 4s"));
+        t.done = true; t.took = Some(Duration::from_secs(45));
+        assert_eq!(t.head(start, false), "Reasoned for 45s");
+        assert_eq!(took_text(Duration::from_secs(3780)), "1h 3m");
+    }
+}

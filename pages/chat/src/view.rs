@@ -1,0 +1,471 @@
+// Draws the chat page from its state (lib.rs, model.rs). Built only from the ui crate's tokens and components: no
+// colour or size of its own, line icons only, no emoji.
+use crate::model::{self, CardKind, CardState, Effort, Item, RowKind, Think};
+use crate::ChatPage;
+use bob_talk::chat::Kind;
+use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke, Ui, Vec2};
+use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
+use lightsmith_shell::Ctx;
+use lightsmith_ui::icons::icon;
+use lightsmith_ui::tokens::*;
+use lightsmith_ui::widgets::{badge, button, divider, search, strong, theme, Kind as Btn, Status};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+/// Things pressed this frame, done once drawing is over.
+enum Act { Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String) }
+
+pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
+    let t = theme(ui);
+    let mut acts: Vec<Act> = vec![];
+
+    // Files dropped on the window join the next message.
+    let dropped: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+    if !dropped.is_empty() { p.attach_paths(dropped, cx); }
+
+    egui::Panel::left("chat-list").resizable(false).exact_size(248.0)
+        .frame(Frame::new().inner_margin(Margin { left: 0, right: SPACE[3] as i8, top: 0, bottom: 0 }))
+        .show_inside(ui, |ui| chat_list(p, ui, &mut acts));
+
+    egui::Panel::bottom("composer").resizable(false)
+        .frame(Frame::new().inner_margin(Margin { left: 0, right: 0, top: SPACE[2] as i8, bottom: 0 }))
+        .show_inside(ui, |ui| composer(p, ui, &mut acts));
+
+    egui::CentralPanel::default().frame(Frame::new().fill(t.background)).show_inside(ui, |ui| {
+        header(p, ui);
+        for (sid, _, text) in p.conv.elsewhere.clone() {
+            Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_PANEL))
+                .inner_margin(Margin::symmetric(SPACE[3] as i8, SPACE[2] as i8)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        if let Some(img) = icon(ui.ctx(), "bell", ICON_SMALL, t.accent) { ui.add(img); }
+                        ui.add(egui::Label::new(RichText::new(format!("A job in another chat needs your approval: {}", text)).size(SMALL)).truncate());
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if button(ui, Btn::Secondary, None, "Open that chat").clicked() { acts.push(Act::Open(sid.clone())); }
+                        });
+                    });
+                });
+            ui.add_space(SPACE[1]);
+        }
+        messages(p, ui, &mut acts);
+    });
+
+    // A reply being written: the panel's clock and work line move on.
+    if p.conv.busy() { ui.ctx().request_repaint_after(Duration::from_millis(500)); }
+
+    for a in acts {
+        match a {
+            Act::Open(id) => p.open_chat(&id, cx),
+            Act::New => p.new_chat(cx),
+            Act::Send => p.send(cx),
+            Act::Stop => p.stop(cx),
+            Act::Answer(id, how) => p.answer(&id, &how, cx),
+            Act::Attach => {
+                if let Some(files) = rfd::FileDialog::new().set_title("Attach images").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_files() {
+                    p.attach_paths(files, cx);
+                }
+            }
+            Act::Drop(i) => { if i < p.attach.len() { p.attach.remove(i); } }
+            Act::Toggle(turn) => { if let Some(th) = p.conv.thinks.get_mut(&turn) { th.open = !th.open; } }
+        }
+    }
+}
+
+fn chat_list(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    ui.spacing_mut().item_spacing = Vec2::splat(SPACE[1]);
+    ui.horizontal(|ui| {
+        ui.label(strong("Chats", SUBTITLE).color(t.text));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if button(ui, Btn::Secondary, Some("pen"), "New chat").on_hover_text("Start a new chat").clicked() { acts.push(Act::New); }
+        });
+    });
+    ui.add_space(SPACE[0]);
+    search(ui, &mut p.search, "Search chats");
+    ui.add_space(SPACE[1]);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let current = p.conv.session().to_string();
+    ScrollArea::vertical().id_salt("chat-list-scroll").auto_shrink([false, false]).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let list = model::filter_chats(&p.chats, &p.search);
+        // A new chat isn't saved until its first message: it shows at the top meanwhile.
+        if !p.chats.iter().any(|c| c.id == current) && p.search.trim().is_empty() {
+            row(ui, "New chat", if p.conv.chat.msgs.is_empty() { "Not saved yet" } else { "Saving" }, true, false);
+        }
+        if list.is_empty() && !p.search.trim().is_empty() { ui.label(RichText::new("No chats match.").size(SMALL).color(t.muted)); }
+        for c in list {
+            if row(ui, &c.title, &model::ago(now, c.touched), c.id == current, c.pinned).clicked() { acts.push(Act::Open(c.id.clone())); }
+        }
+    });
+}
+
+fn row(ui: &mut Ui, title: &str, detail: &str, on: bool, pinned: bool) -> egui::Response {
+    let t = theme(ui);
+    let fill = if on { t.surface2 } else { egui::Color32::TRANSPARENT };
+    let r = Frame::new().fill(fill).corner_radius(CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::symmetric(SPACE[2] as i8, SPACE[1] as i8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(RichText::new(title).size(BODY).color(t.text)).truncate().selectable(false));
+            ui.horizontal(|ui| {
+                if pinned { ui.label(RichText::new("Pinned").size(CAPTION).color(t.accent)); }
+                ui.label(RichText::new(detail).size(CAPTION).color(t.muted));
+            });
+        }).response.interact(Sense::click());
+    if r.hovered() && !on { ui.painter().rect_stroke(r.rect, CornerRadius::same(RADIUS_CONTROL), Stroke::new(1.0_f32, t.border), egui::StrokeKind::Inside); }
+    r.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn header(p: &ChatPage, ui: &mut Ui) {
+    let t = theme(ui);
+    let title = p.chats.iter().find(|c| c.id == p.conv.session()).map(|c| c.title.clone()).unwrap_or_else(|| "New chat".into());
+    let (s, w) = if !p.connected { (Status::Warn, "Not connected".to_string()) }
+        else if p.conv.busy() { (Status::Busy, "Working".to_string()) }
+        else if p.status.is_empty() { (Status::Ok, "Ready".to_string()) } else { (Status::Ok, p.status.clone()) };
+    // The badge fills the room it is given: give it just its own width, at the right.
+    let bw = ui.painter().layout_no_wrap(w.clone(), egui::FontId::proportional(CAPTION), t.text).size().x + 40.0;
+    ui.horizontal(|ui| {
+        ui.allocate_ui(Vec2::new((ui.available_width() - bw - SPACE[2]).max(80.0), 32.0), |ui| {
+            ui.add(egui::Label::new(strong(&title, TITLE).color(t.text)).truncate());
+        });
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.allocate_ui(Vec2::new(bw, 24.0), |ui| { badge(ui, s, &w); });
+        });
+    });
+    ui.add_space(SPACE[1]);
+    divider(ui);
+    ui.add_space(SPACE[1]);
+}
+
+fn messages(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    let stick = std::mem::replace(&mut p.stick, false);
+    if p.conv.chat.msgs.is_empty() && p.conv.thinks.is_empty() {
+        ui.add_space(ui.available_height() * 0.3);
+        ui.vertical_centered(|ui| {
+            if let Some(img) = icon(ui.ctx(), "talk", 32.0, t.muted) { ui.add(img); }
+            ui.add_space(SPACE[2]);
+            ui.label(strong("Start a conversation", SUBTITLE).color(t.text));
+            ui.label(RichText::new("Ask a question or describe a task. Attach images, or raise Effort for larger jobs.").size(SMALL).color(t.muted));
+        });
+        return;
+    }
+    let items = p.conv.items();
+    let now = Instant::now();
+    let (plain, busy) = (p.plain, p.conv.busy());
+    let ChatPage { conv, md, .. } = p;
+    let model::Conversation { chat, thinks, cards, pics, .. } = conv;
+    ScrollArea::vertical().id_salt("chat-scroll").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let width = ui.available_width().min(820.0);
+        for (k, it) in items.iter().enumerate() {
+            ui.push_id(k, |ui| {
+                ui.set_max_width(width);
+                match it {
+                    Item::Think(turn) => if let Some(th) = thinks.get(turn) { think_panel(ui, turn, th, now, plain, acts); },
+                    Item::Answer(turn) => if let Some(a) = thinks.get(turn).and_then(|th| th.answer()) { markdown(ui, md, a); },
+                    Item::Msg(i) => {
+                        let m = &chat.msgs[*i];
+                        match m.kind {
+                            Kind::You => you(ui, &m.text, pics.get(i).copied().unwrap_or(0)),
+                            Kind::Bob => {
+                                if m.text.trim().is_empty() {
+                                    if busy && *i + 1 == chat.msgs.len() { ui.label(RichText::new("Working").size(SMALL).color(t.muted)); }
+                                } else { markdown(ui, md, &m.text); }
+                            }
+                            Kind::Step => line(ui, "check", &m.text, t.muted),
+                            Kind::Note => line(ui, "thought", &m.text, t.muted),
+                            Kind::Problem => problem(ui, &m.text),
+                            Kind::Card => if let Some(c) = &m.card { if let Some(st) = cards.get_mut(&c.id) { card(ui, st, acts); } },
+                        }
+                    }
+                }
+            });
+            ui.add_space(SPACE[2]);
+        }
+        if stick { ui.scroll_to_cursor(Some(Align::BOTTOM)); }
+    });
+}
+
+fn markdown(ui: &mut Ui, md: &mut CommonMarkCache, text: &str) {
+    ui.scope(|ui| {
+        ui.style_mut().override_text_style = Some(egui::TextStyle::Body);
+        CommonMarkViewer::new().show(ui, md, text);
+    });
+}
+
+fn you(ui: &mut Ui, text: &str, pics: usize) {
+    let t = theme(ui);
+    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+        Frame::new().fill(t.surface2).corner_radius(CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::symmetric(SPACE[3] as i8, SPACE[2] as i8)).show(ui, |ui| {
+            ui.set_max_width(ui.available_width() * 0.75);
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.add(egui::Label::new(RichText::new(text).size(BODY).color(t.text)).wrap().selectable(true));
+                if pics > 0 {
+                    ui.horizontal(|ui| {
+                        if let Some(img) = icon(ui.ctx(), "image", ICON_SMALL, t.muted) { ui.add(img); }
+                        ui.label(RichText::new(format!("{} image{} attached", pics, if pics == 1 { "" } else { "s" })).size(CAPTION).color(t.muted));
+                    });
+                }
+            });
+        });
+    });
+}
+
+fn line(ui: &mut Ui, icon_name: &str, text: &str, color: egui::Color32) {
+    ui.horizontal_wrapped(|ui| {
+        if let Some(img) = icon(ui.ctx(), icon_name, ICON_SMALL, color) { ui.add(img); }
+        ui.label(RichText::new(text).size(SMALL).color(color));
+    });
+}
+
+fn problem(ui: &mut Ui, text: &str) {
+    let t = theme(ui);
+    Frame::new().stroke(Stroke::new(1.0_f32, t.danger)).corner_radius(CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::symmetric(SPACE[2] as i8, SPACE[1] as i8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        line(ui, "warning", text, t.danger);
+    });
+}
+
+fn think_panel(ui: &mut Ui, turn: &str, th: &Think, now: Instant, plain: bool, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_PANEL))
+        .inner_margin(Margin::symmetric(SPACE[2] as i8, SPACE[1] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let head = ui.horizontal(|ui| {
+                if let Some(img) = icon(ui.ctx(), if th.open { "chevronDown" } else { "chevronRight" }, ICON_SMALL, t.muted) { ui.add(img); }
+                let color = if !th.done && th.needs > 0 { t.accent } else { t.muted };
+                ui.add(egui::Label::new(RichText::new(th.head(now, plain)).size(SMALL).color(color)).selectable(false));
+                if !th.done {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| { ui.add(egui::Spinner::new().size(ICON_SMALL).color(t.accent)); });
+                }
+            }).response.interact(Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(if th.open { "Hide the reasoning" } else { "Show the reasoning, steps and drafts" });
+            if head.clicked() { acts.push(Act::Toggle(turn.to_string())); }
+            if !th.open { return; }
+            ui.add_space(SPACE[0]);
+            divider(ui);
+            if th.rows.is_empty() && th.trace.is_empty() { ui.label(RichText::new("No steps yet.").size(SMALL).color(t.muted)); }
+            for r in &th.rows {
+                let (name, color) = match (r.kind, r.answered) {
+                    (RowKind::Step, _) => ("check", t.success),
+                    (RowKind::Draft, _) => ("pen", t.muted),
+                    (RowKind::Note, _) => ("thought", t.muted),
+                    (RowKind::Fix, _) => ("warning", t.warning),
+                    (RowKind::Wait, None) => ("hand", t.accent),
+                    (RowKind::Wait, Some(true)) => ("check", t.success),
+                    (RowKind::Wait, Some(false)) => ("close", t.danger),
+                };
+                ui.horizontal_top(|ui| {
+                    if let Some(img) = icon(ui.ctx(), name, ICON_SMALL, color) { ui.add(img); }
+                    let text = if r.kind == RowKind::Draft { r.text.trim() } else { r.text.as_str() };
+                    let rt = RichText::new(text).size(SMALL);
+                    ui.add(egui::Label::new(if r.kind == RowKind::Draft { rt.color(t.muted) } else { rt.color(t.text) }).wrap().selectable(true));
+                });
+            }
+            if !th.trace.is_empty() {
+                ui.add_space(SPACE[0]);
+                ui.label(strong("Steps", SMALL).color(t.muted));
+                for (i, x) in th.trace.iter().enumerate() {
+                    ui.label(RichText::new(format!("{}. {}", i + 1, model::trace_line(x))).size(CAPTION).color(t.muted));
+                }
+            }
+        });
+}
+
+fn code_block(ui: &mut Ui, text: &str) {
+    let t = theme(ui);
+    Frame::new().fill(t.surface2).corner_radius(CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::same(SPACE[1] as i8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ScrollArea::vertical().max_height(220.0).auto_shrink([false, true]).show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(text).monospace().color(t.text)).wrap().selectable(true));
+        });
+    });
+}
+
+fn s<'a>(v: &'a serde_json::Value, k: &str) -> &'a str { v.get(k).and_then(|x| x.as_str()).unwrap_or("") }
+
+fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    let id = st.id().to_string();
+    let ev = st.ev.clone();
+    let answered = st.answer.clone();
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, if answered.is_some() { t.border } else { t.accent }))
+        .corner_radius(CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[3] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing = Vec2::splat(SPACE[1]);
+            let (lead, text) = match st.kind {
+                CardKind::Ask => ("Question", ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or(s(&ev, "text")).to_string()),
+                CardKind::Steps => ("Approval needed", format!("{} steps for one job. {}", st.ticks.len(), s(&ev, "text"))),
+                _ => ("Approval needed", s(&ev, "text").to_string()),
+            };
+            ui.horizontal(|ui| {
+                if let Some(img) = icon(ui.ctx(), if st.kind == CardKind::Ask { "help" } else { "lock" }, ICON_SMALL, t.accent) { ui.add(img); }
+                ui.label(strong(lead, SMALL).color(t.muted));
+            });
+            ui.add(egui::Label::new(RichText::new(model::clean(&text)).size(BODY).color(t.text)).wrap());
+
+            // What exactly would happen.
+            if let Some(nt) = ev.get("newTool") {
+                ui.label(RichText::new(format!("New tool: {}", s(nt, "name"))).size(SMALL).color(t.text));
+                if !s(nt, "what").is_empty() { ui.label(RichText::new(s(nt, "what")).size(SMALL).color(t.muted)); }
+                if !s(nt, "code").is_empty() { code_block(ui, s(nt, "code")); }
+            }
+            if let Some(code) = ev.pointer("/mcp/code").and_then(|c| c.as_str()) { code_block(ui, code); }
+            if !s(&ev, "diff").is_empty() { code_block(ui, s(&ev, "diff")); }
+            if !s(&ev, "command").is_empty() && st.kind == CardKind::Plain {
+                if ev.get("pack").is_some() || ev.get("mcp").is_some() {
+                    egui::CollapsingHeader::new(RichText::new("Show details").size(SMALL)).id_salt(("cmd", &id)).show(ui, |ui| code_block(ui, s(&ev, "command")));
+                } else { code_block(ui, s(&ev, "command")); }
+            }
+            for k in ["cwd", "where"] {
+                if !s(&ev, k).is_empty() { ui.label(RichText::new(if k == "cwd" { format!("In {}", s(&ev, k)) } else { s(&ev, k).to_string() }).size(CAPTION).color(t.muted)); }
+            }
+            if ev.get("pack").is_some() { ui.label(RichText::new("From a tool pack made by someone else. Tools from packs always ask.").size(CAPTION).color(t.warning)); }
+            if ev.pointer("/mcp/always").and_then(|a| a.as_bool()) == Some(true) { ui.label(RichText::new("This tool always asks.").size(CAPTION).color(t.warning)); }
+
+            let open = answered.is_none();
+            match st.kind {
+                CardKind::Rows => ui.add_enabled_ui(open, |ui| ticks(ui, &ev["plan"], &mut st.ticks)).inner,
+                CardKind::Steps => ui.add_enabled_ui(open, |ui| {
+                    let list = ev["together"].as_array().cloned().unwrap_or_default();
+                    for (i, it) in list.iter().enumerate() {
+                        let mut on = st.ticks[i].on;
+                        let label = format!("{}. {}", it.get("n").map(|n| n.to_string()).unwrap_or_default(), model::clean(s(it, "text")));
+                        if ui.checkbox(&mut on, RichText::new(label).size(SMALL)).changed() {
+                            st.ticks[i].on = on;
+                            for r in st.step_rows[i].iter_mut().filter(|r| !r.blocked) { r.on = on; }
+                        }
+                        if !s(it, "command").is_empty() { ui.indent(("cmd", i), |ui| code_block(ui, s(it, "command"))); }
+                        if let Some(plan) = it.get("plan").filter(|p| p.is_array()) {
+                            ui.indent(("rows", i), |ui| ticks(ui, plan, &mut st.step_rows[i]));
+                            if !st.step_rows[i].is_empty() { st.ticks[i].on = st.step_rows[i].iter().any(|r| r.on); }
+                        }
+                    }
+                    ui.label(RichText::new("Untick anything you don't want. Anything not on this list still asks on its own.").size(CAPTION).color(t.muted));
+                }).inner,
+                _ => {}
+            }
+
+            ui.add_space(SPACE[0]);
+            if let Some(a) = &answered { line(ui, "check", a, t.muted); return; }
+            match st.kind {
+                CardKind::Ask => {
+                    ui.horizontal_wrapped(|ui| {
+                        for c in ev.pointer("/ask/choices").and_then(|c| c.as_array()).into_iter().flatten().filter_map(|c| c.as_str()) {
+                            if button(ui, Btn::Secondary, None, c).clicked() { acts.push(Act::Answer(id.clone(), format!("pick:{}", c))); }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        let r = ui.add(egui::TextEdit::singleline(&mut st.text).hint_text("Something else").desired_width((ui.available_width() - 90.0).max(120.0)));
+                        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        let typed = st.text.trim().to_string();
+                        if (button(ui, Btn::Primary, None, "Send").clicked() || enter) && !typed.is_empty() { acts.push(Act::Answer(id.clone(), format!("pick:{}", typed))); }
+                    });
+                }
+                CardKind::Elsewhere => {
+                    ui.label(RichText::new("This card has a list to sort. Answer it in the Bob window for now.").size(SMALL).color(t.muted));
+                    if button(ui, Btn::Ghost, None, "Deny").clicked() { acts.push(Act::Answer(id.clone(), "no".into())); }
+                }
+                _ => {
+                    ui.horizontal_wrapped(|ui| {
+                        let yes = match st.kind {
+                            CardKind::Rows => { let n = st.picked_rows().len(); if n == 0 { "Nothing ticked".to_string() } else { format!("Allow ticked ({})", n) } }
+                            CardKind::Steps => if st.all_ticked() { "Allow all".into() } else { let n = st.picked_steps().len(); if n == 0 { "Nothing ticked".into() } else { format!("Allow ticked ({} of {})", n, st.ticks.len()) } },
+                            _ => if s(&ev, "button").is_empty() { if s(&ev, "command").is_empty() { "Allow".into() } else { "Run".into() } } else { s(&ev, "button").to_string() },
+                        };
+                        let can = !yes.starts_with("Nothing");
+                        if ui.add_enabled_ui(can, |ui| button(ui, Btn::Primary, None, &yes)).inner.clicked() { acts.push(Act::Answer(id.clone(), "yes".into())); }
+                        if ev.get("allowAll").and_then(|x| x.as_bool()) == Some(true) && button(ui, Btn::Secondary, None, "Allow the rest of this job").clicked() { acts.push(Act::Answer(id.clone(), "all".into())); }
+                        if ev.get("today").and_then(|x| x.as_bool()) == Some(true) && button(ui, Btn::Secondary, None, "Allow here today").on_hover_text("This exact command, in this folder, runs without asking until midnight").clicked() { acts.push(Act::Answer(id.clone(), "today".into())); }
+                        if button(ui, Btn::Ghost, None, if st.kind == CardKind::Steps { "Deny all" } else { "Deny" }).clicked() { acts.push(Act::Answer(id.clone(), "no".into())); }
+                    });
+                    ui.add(egui::TextEdit::singleline(&mut st.text).hint_text("Reason if you deny (optional)").desired_width(ui.available_width().min(420.0)));
+                }
+            }
+        });
+}
+
+/// File rows to tick: what, from, to; blocked rows greyed with their reason.
+fn ticks(ui: &mut Ui, plan: &serde_json::Value, rows: &mut [model::Tick]) {
+    let t = theme(ui);
+    let ops: HashMap<&str, &str> = [("move", "Move"), ("copy", "Copy"), ("delete", "Delete"), ("rename", "Rename"), ("write", "Write"), ("mkdir", "Create folder")].into();
+    for (i, r) in plan.as_array().into_iter().flatten().enumerate() {
+        let Some(tk) = rows.get_mut(i) else { break };
+        ui.add_enabled_ui(!tk.blocked, |ui| {
+            ui.horizontal_top(|ui| {
+                ui.checkbox(&mut tk.on, "");
+                ui.vertical(|ui| {
+                    let op = s(r, "op");
+                    let what = ops.get(op).copied().unwrap_or(op);
+                    let to = if s(r, "to").is_empty() { String::new() } else { format!(" to {}", s(r, "to")) };
+                    ui.add(egui::Label::new(RichText::new(format!("{} {}{}", what, s(r, "from"), to)).size(SMALL).color(t.text)).wrap());
+                    if !s(r, "note").is_empty() { ui.label(RichText::new(s(r, "note")).size(CAPTION).color(t.muted)); }
+                    if !s(r, "blocked").is_empty() { ui.label(RichText::new(format!("Blocked: {}", s(r, "blocked"))).size(CAPTION).color(t.danger)); }
+                });
+            });
+        });
+    }
+}
+
+fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
+    let t = theme(ui);
+    ui.spacing_mut().item_spacing = Vec2::splat(SPACE[1]);
+    if let Some((text, bad)) = &p.note {
+        line(ui, if *bad { "warning" } else { "bell" }, text, if *bad { t.danger } else { t.muted });
+    }
+    Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_PANEL))
+        .inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            if !p.attach.is_empty() || p.uploading > 0 {
+                ui.horizontal_wrapped(|ui| {
+                    for (i, a) in p.attach.iter().enumerate() {
+                        Frame::new().fill(t.surface2).corner_radius(CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::symmetric(SPACE[1] as i8, 2)).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                if let Some(img) = icon(ui.ctx(), "image", ICON_SMALL, t.muted) { ui.add(img); }
+                                ui.label(RichText::new(format!("{} · {}", a.name, model::size_text(a.bytes))).size(CAPTION).color(t.text));
+                                if let Some(img) = icon(ui.ctx(), "close", ICON_SMALL, t.muted) {
+                                    if ui.add(img.sense(Sense::click())).on_hover_text("Remove").clicked() { acts.push(Act::Drop(i)); }
+                                }
+                            });
+                        });
+                    }
+                    if p.uploading > 0 { ui.label(RichText::new(format!("Uploading {}", p.uploading)).size(CAPTION).color(t.muted)); }
+                });
+            }
+            let r = ui.add(egui::TextEdit::multiline(&mut p.input).id_salt("chat-input").hint_text("Message").desired_rows(2)
+                .desired_width(f32::INFINITY).frame(Frame::NONE).return_key(None));
+            let enter = r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
+            if enter { if p.input.ends_with('\n') { p.input.pop(); } acts.push(Act::Send); r.request_focus(); }
+            ui.horizontal(|ui| {
+                if button(ui, Btn::Ghost, Some("attach"), "Attach").on_hover_text("Attach PNG, JPEG or WebP images, up to 4 per message and 15 MB each. You can also drop them on the window.").clicked() { acts.push(Act::Attach); }
+                effort_picker(p, ui);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if p.conv.busy() {
+                        if button(ui, Btn::Secondary, Some("close"), "Stop").on_hover_text("Stop the reply being written").clicked() { acts.push(Act::Stop); }
+                    } else {
+                        let can = !p.input.trim().is_empty() && p.uploading == 0;
+                        if ui.add_enabled_ui(can, |ui| button(ui, Btn::Primary, None, "Send")).inner.on_hover_text("Enter sends. Shift+Enter starts a new line.").clicked() { acts.push(Act::Send); }
+                    }
+                });
+            });
+        });
+}
+
+fn effort_picker(p: &mut ChatPage, ui: &mut Ui) {
+    let t = theme(ui);
+    let locked = p.conv.gaming == Some(true);
+    let now = p.effort_now();
+    let solo = p.solo;
+    ui.add_enabled_ui(!locked, |ui| {
+        let r = egui::ComboBox::from_id_salt("effort").width(170.0)
+            .selected_text(RichText::new(format!("Effort: {}", now.label())).size(SMALL))
+            .show_ui(ui, |ui| {
+                for e in Effort::ALL {
+                    let text = if e.tuning() { format!("{}  (in tuning)", e.label()) } else { e.label() };
+                    ui.selectable_value(&mut p.effort, e, RichText::new(text).size(SMALL)).on_hover_text(e.tip(solo));
+                }
+            });
+        r.response.on_hover_text(if locked { model::GAMING_HINT.to_string() } else { format!("Effort {}: {}", now.label(), now.tip(solo)) });
+    });
+    let _ = t;
+}

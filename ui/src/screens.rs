@@ -6,6 +6,7 @@ use crate::tokens::*;
 use crate::widgets::*;
 use egui::{CentralPanel, CornerRadius, Frame, Margin, Panel, RichText, ScrollArea, Sense, Stroke, Vec2};
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 
 /// The sections in order, everyday first: (id, label, icon).
 pub const SECTIONS: [(&str, &str, &str); 13] = [
@@ -46,35 +47,110 @@ pub fn sample_catalog() -> Value {
     ]})
 }
 
-/// The settings window. Values start at their defaults; `values` is what the app saves.
+/// The settings window. Values start at their defaults until the app loads real ones with [`Settings::load`]; every
+/// edit is queued in `changes` (and every action button in `actions`) for the app to save.
 pub struct Settings {
+    /// The catalog's settings, plus one row per entry of its `merges` (type "merge", key "merge:<id>").
     pub catalog: Vec<Value>,
     pub values: Map<String, Value>,
     pub section: String,
     pub query: String,
     pub show_advanced: bool,
+    /// Options for selects that the app supplies at run time: key -> (stored value, label).
+    pub options: HashMap<String, Vec<(String, String)>>,
+    /// Secrets the app says are saved (it never sends them back).
+    pub saved: HashMap<String, bool>,
+    /// One line under a row: "Saving", "Saved" or what went wrong.
+    pub notes: HashMap<String, (Status, String)>,
+    /// Edits not yet handed to the app: (key, new value).
+    pub changes: Vec<(String, Value)>,
+    /// Action rows pressed and not yet handled (their keys).
+    pub actions: Vec<String>,
+    /// Text being typed into a field; saved when the field loses focus or Enter is pressed.
+    drafts: HashMap<String, String>,
+}
+
+/// Whether a value counts as "on" for showing the rows that belong to it.
+pub fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(Value::Number(n)) => n.as_f64() != Some(0.0),
+        Some(Value::Array(a)) => !a.is_empty(),
+        Some(Value::Object(o)) => !o.is_empty(),
+        _ => false,
+    }
 }
 
 impl Settings {
     pub fn new(catalog: Value) -> Self {
-        let catalog: Vec<Value> = catalog.get("settings").and_then(|s| s.as_array()).cloned().unwrap_or_default();
-        let values = catalog.iter().filter_map(|s| Some((s.get("key")?.as_str()?.to_string(), s.get("default").cloned().unwrap_or(Value::Null)))).collect();
-        Settings { catalog, values, section: "general".into(), query: String::new(), show_advanced: false }
+        let mut rows: Vec<Value> = catalog.get("settings").and_then(|s| s.as_array()).cloned().unwrap_or_default();
+        let values = rows.iter().filter_map(|s| Some((s.get("key")?.as_str()?.to_string(), s.get("default").cloned().unwrap_or(Value::Null)))).collect();
+        // A merged row sits after the setting it names in "after" (at the end of its section otherwise).
+        for (id, m) in catalog.get("merges").and_then(|m| m.as_object()).into_iter().flatten() {
+            let mut row = m.clone();
+            row["key"] = json!(format!("merge:{}", id));
+            row["type"] = json!("merge");
+            row["advanced"] = json!(false);
+            let at = m.get("after").and_then(|a| a.as_str()).and_then(|a| rows.iter().position(|r| r["key"] == a)).map(|i| i + 1)
+                .or_else(|| rows.iter().rposition(|r| r["section"] == m["section"]).map(|i| i + 1)).unwrap_or(rows.len());
+            rows.insert(at, row);
+        }
+        Settings { catalog: rows, values, section: "general".into(), query: String::new(), show_advanced: false, options: HashMap::new(),
+                   saved: HashMap::new(), notes: HashMap::new(), changes: Vec::new(), actions: Vec::new(), drafts: HashMap::new() }
     }
 
-    /// The settings to show: the section's, or with a search, every match in any section.
+    /// A value read from the app: shown, not saved again.
+    pub fn load(&mut self, key: &str, v: Value) { self.drafts.remove(key); self.values.insert(key.into(), v); }
+
+    /// A change made here: shown at once and queued for saving.
+    pub fn set(&mut self, key: &str, v: Value) {
+        if self.values.get(key) == Some(&v) { return; }
+        self.values.insert(key.into(), v.clone());
+        self.changes.push((key.into(), v));
+    }
+
+    fn row_of(&self, key: &str) -> Option<&Value> { self.catalog.iter().find(|r| r["key"] == key) }
+
+    /// Whether the settings a row belongs to (its `parent`, and theirs) are on.
+    pub fn parents_on(&self, s: &Value) -> bool {
+        let mut p = s.get("parent").and_then(|p| p.as_str()).map(str::to_string);
+        let mut hops = 0;
+        while let Some(k) = p {
+            if !truthy(self.values.get(&k)) || hops > 8 { return false; }
+            p = self.row_of(&k).and_then(|r| r.get("parent")).and_then(|p| p.as_str()).map(str::to_string);
+            hops += 1;
+        }
+        true
+    }
+
+    /// The option of a merged row that matches the current values, if any (otherwise it shows "Custom").
+    pub fn merge_pick(&self, m: &Value) -> Option<usize> {
+        m.get("options")?.as_array()?.iter().position(|o| o.get("set").and_then(|s| s.as_object())
+            .is_some_and(|set| set.iter().all(|(k, v)| self.values.get(k).map(|x| truthy(Some(x)) == truthy(Some(v)) && (x.is_boolean() || x == v)).unwrap_or(false))))
+    }
+
+    /// Picks option `i` of a merged row: every key it names is set.
+    pub fn merge_choose(&mut self, m: &Value, i: usize) {
+        let set: Vec<(String, Value)> = m["options"][i]["set"].as_object().into_iter().flatten().map(|(k, v)| (k.clone(), v.clone())).collect();
+        for (k, v) in set { self.set(&k, v); }
+    }
+
+    /// The settings to show: the section's (those whose parent is on), or with a search, every match in any section.
     pub fn visible(&self) -> Vec<&Value> {
         let q = self.query.trim().to_lowercase();
         self.catalog.iter().filter(|s| {
             let f = |k: &str| s.get(k).and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
-            if q.is_empty() { f("section") == self.section } else { q.split_whitespace().all(|w| f("label").contains(w) || f("description").contains(w) || f("was").contains(w)) }
+            if q.is_empty() { f("section") == self.section && self.parents_on(s) } else { q.split_whitespace().all(|w| f("label").contains(w) || f("description").contains(w) || f("was").contains(w)) }
         }).collect()
     }
 
+    /// Puts a section's settings back to their defaults (secrets, actions and merged rows have none).
     pub fn reset_section(&mut self, section: &str) {
-        for s in self.catalog.iter().filter(|s| s.get("section").and_then(|v| v.as_str()) == Some(section)) {
-            if let (Some(k), Some(d)) = (s.get("key").and_then(|v| v.as_str()), s.get("default")) { self.values.insert(k.into(), d.clone()); }
-        }
+        let back: Vec<(String, Value)> = self.catalog.iter()
+            .filter(|s| s.get("section").and_then(|v| v.as_str()) == Some(section) && !matches!(s["type"].as_str(), Some("secret" | "action" | "merge")))
+            .filter_map(|s| Some((s.get("key")?.as_str()?.to_string(), s.get("default")?.clone()))).collect();
+        for (k, d) in back { self.set(&k, d); }
     }
 
     pub fn show(&mut self, root: &mut egui::Ui) {
@@ -112,7 +188,7 @@ impl Settings {
             ScrollArea::vertical().show(ui, |ui| {
                 if rows.is_empty() { ui.label(RichText::new("No settings match. Try another word.").color(t.muted)); return; }
                 let (main, adv): (Vec<&Value>, Vec<&Value>) = rows.iter().partition(|s| !s.get("advanced").and_then(|a| a.as_bool()).unwrap_or(false));
-                card(ui, |ui| for (i, s) in main.iter().enumerate() { if i > 0 { divider(ui); } self.row(ui, s); });
+                if !main.is_empty() { card(ui, |ui| for (i, s) in main.iter().enumerate() { if i > 0 { divider(ui); } self.row(ui, s); }); }
                 if !adv.is_empty() {
                     ui.add_space(SPACE[3]);
                     let open = self.show_advanced || !self.query.trim().is_empty();
@@ -126,30 +202,75 @@ impl Settings {
     fn row(&mut self, ui: &mut egui::Ui, s: &Value) {
         let g = |k: &str| s.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
         let key = g("key");
-        let mut v = self.values.get(&key).cloned().unwrap_or(Value::Null);
-        let before = v.clone();
-        setting_row(ui, &g("label"), &g("description"), |ui| match g("type").as_str() {
-            "switch" => { let mut b = v.as_bool().unwrap_or(false); if switch(ui, &mut b).changed() { v = json!(b); } }
-            "select" => {
-                let mut cur = match &v { Value::String(x) => x.clone(), Value::Null => String::new(), x => x.to_string() };
-                let opts: Vec<(String, String)> = option_pairs(s);
-                let shown = opts.iter().find(|(v, _)| *v == cur).map(|(_, l)| l.clone()).unwrap_or_else(|| if cur.is_empty() { "Choose".into() } else { sentence(&cur) });
+        let v = self.values.get(&key).cloned().unwrap_or(Value::Null);
+        let mut next: Option<Value> = None;
+        let mut merge_to: Option<usize> = None;
+        let note = self.notes.get(&key).cloned();
+        let desc = match &note { Some((_, n)) if !n.is_empty() => format!("{} {}", g("description"), n), _ => g("description") };
+        setting_row(ui, &g("label"), &desc, |ui| match g("type").as_str() {
+            "switch" => { let mut b = v.as_bool().unwrap_or(false); if switch(ui, &mut b).changed() { next = Some(json!(b)); } }
+            "merge" => {
+                let labels: Vec<String> = s["options"].as_array().into_iter().flatten().map(|o| o["label"].as_str().unwrap_or("").to_string()).collect();
+                let cur = self.merge_pick(s);
+                let shown = cur.map(|i| labels[i].clone()).unwrap_or_else(|| "Custom".into());
+                let mut pick = cur;
                 egui::ComboBox::from_id_salt(&key).selected_text(shown).width(180.0).show_ui(ui, |ui| {
-                    for (v, l) in &opts { ui.selectable_value(&mut cur, v.clone(), l.as_str()); }
+                    for (i, l) in labels.iter().enumerate() { ui.selectable_value(&mut pick, Some(i), l.as_str()); }
                 });
-                let was = match &v { Value::String(x) => x.clone(), Value::Null => String::new(), x => x.to_string() };
-                if cur != was { v = if matches!(before, Value::Number(_)) { cur.parse::<i64>().map(|n| json!(n)).or_else(|_| cur.parse::<f64>().map(|n| json!(n))).unwrap_or(json!(cur)) } else { json!(cur) }; }
+                if pick != cur { merge_to = pick; }
             }
-            "action" => { button(ui, Kind::Secondary, None, &s.get("action").and_then(|a| a.as_str()).unwrap_or("Open").to_string()); }
+            "select" => {
+                let cur = match &v { Value::String(x) => x.clone(), Value::Null => String::new(), x => x.to_string() };
+                let opts: Vec<(String, String)> = self.options.get(&key).cloned().unwrap_or_else(|| option_pairs(s));
+                let shown = opts.iter().find(|(v, _)| *v == cur).map(|(_, l)| l.clone()).unwrap_or_else(|| if cur.is_empty() { "Choose".into() } else { sentence(&cur) });
+                let mut pick = cur.clone();
+                egui::ComboBox::from_id_salt(&key).selected_text(shown).width(180.0).show_ui(ui, |ui| {
+                    for (v, l) in &opts { ui.selectable_value(&mut pick, v.clone(), l.as_str()); }
+                });
+                if pick != cur {
+                    // Keep the app's type: a number stays a number, true/false stays a boolean.
+                    next = Some(match &v {
+                        Value::Number(_) => pick.parse::<i64>().map(|n| json!(n)).or_else(|_| pick.parse::<f64>().map(|n| json!(n))).unwrap_or(json!(pick)),
+                        Value::Bool(_) => pick.parse::<bool>().map(|b| json!(b)).unwrap_or(json!(pick)),
+                        _ => json!(pick),
+                    });
+                }
+            }
+            "multiselect" => {
+                // A set of on/off flags stored as {"id": true, ...}.
+                let opts: Vec<(String, String)> = self.options.get(&key).cloned().unwrap_or_else(|| option_pairs(s));
+                let mut flags = v.as_object().cloned().unwrap_or_default();
+                let on = opts.iter().filter(|(id, _)| flags.get(id).and_then(|x| x.as_bool()).unwrap_or(false)).count();
+                let mut changed = false;
+                egui::ComboBox::from_id_salt(&key).selected_text(format!("{} of {} on", on, opts.len())).width(180.0).show_ui(ui, |ui| {
+                    for (id, l) in &opts {
+                        let mut b = flags.get(id).and_then(|x| x.as_bool()).unwrap_or(false);
+                        if ui.checkbox(&mut b, l.as_str()).changed() { flags.insert(id.clone(), json!(b)); changed = true; }
+                    }
+                });
+                if changed { next = Some(Value::Object(flags)); }
+            }
+            "action" => { if button(ui, Kind::Secondary, None, &s.get("action").and_then(|a| a.as_str()).unwrap_or("Open").to_string()).clicked() { self.actions.push(key.clone()); } }
             ty => {
-                let mut text = match &v { Value::String(x) => x.clone(), Value::Null => String::new(), x => x.to_string() };
-                let hint = if ty == "path" { "Not set" } else { "" };
-                if ui.add(egui::TextEdit::singleline(&mut text).password(ty == "secret").hint_text(hint).desired_width(180.0)).changed() {
-                    v = if ty == "number" { text.parse::<f64>().map(|n| json!(n)).unwrap_or(json!(text)) } else { json!(text) };
+                let current = match &v { Value::String(x) => x.clone(), Value::Null => String::new(), Value::Array(a) => a.iter().filter_map(|x| x.as_str().map(str::to_string).or_else(|| x.get("path").and_then(|p| p.as_str()).map(str::to_string))).collect::<Vec<_>>().join("; "), x => x.to_string() };
+                let secret = ty == "secret";
+                let text = self.drafts.entry(key.clone()).or_insert_with(|| if secret { String::new() } else { current.clone() });
+                let hint = if secret { if self.saved.get(&key) == Some(&true) { "Saved. Type to replace." } else { "Not set" } } else if ty == "path" { "Not set" } else { "" };
+                let r = ui.add(egui::TextEdit::singleline(text).password(secret).hint_text(hint).desired_width(180.0));
+                if r.lost_focus() {
+                    let typed = text.trim().to_string();
+                    if secret { if !typed.is_empty() { next = Some(json!(typed)); text.clear(); } }
+                    else if typed != current {
+                        next = Some(if ty == "list" || s.get("multiple").and_then(|m| m.as_bool()).unwrap_or(false) || v.is_array() {
+                            // A list (folders, sites): typed as "a; b", saved as ["a", "b"].
+                            json!(typed.split(';').map(|x| x.trim()).filter(|x| !x.is_empty()).collect::<Vec<_>>())
+                        } else { match ty { "number" => typed.parse::<i64>().map(|n| json!(n)).or_else(|_| typed.parse::<f64>().map(|n| json!(n))).unwrap_or(json!(typed)), _ => json!(typed) } });
+                    }
                 }
             }
         });
-        if v != before { self.values.insert(key, v); }
+        if let Some(i) = merge_to { self.merge_choose(s, i); }
+        if let Some(nv) = next { if g("type") == "secret" { self.changes.push((key, nv)); } else { self.set(&key, nv); } }
     }
 }
 
@@ -177,12 +298,19 @@ pub struct Hardware { pub gpu: String, pub vram_gb: f32, pub ram_gb: f32 }
 
 /// The first-run setup: 8 cards, one decision each, with a review before anything downloads.
 pub struct Setup { pub card: usize, pub name: String, pub folder: String, pub hw: Hardware, pub model: String, pub model_gb: f32,
-                   pub voice: bool, pub stt: bool, pub vision: bool, pub web: bool, pub finished: bool }
+                   pub voice: bool, pub stt: bool, pub vision: bool, pub web: bool, pub finished: bool,
+                   /// The models offered on card 5: (id, name, download GB). Empty until the app answers.
+                   pub choices: Vec<(String, String, f32)>, pub model_id: String,
+                   /// Download size of each capability, from the model catalog.
+                   pub voice_gb: f32, pub stt_gb: f32, pub vision_gb: f32,
+                   /// Set while the app is still answering (hardware check, model list) or after it failed.
+                   pub wait: Option<String> }
 
 impl Default for Setup {
     fn default() -> Self {
         Setup { card: 1, name: String::new(), folder: String::new(), hw: Hardware::default(), model: String::new(), model_gb: 0.0,
-                voice: false, stt: false, vision: false, web: true, finished: false }
+                voice: false, stt: false, vision: false, web: false, finished: false, choices: Vec::new(), model_id: String::new(),
+                voice_gb: 0.4, stt_gb: 0.5, vision_gb: 0.9, wait: None }
     }
 }
 
@@ -190,14 +318,27 @@ pub const SETUP_CARDS: usize = 8;
 
 impl Setup {
     /// Total download for what is picked, in GB (capabilities have fixed sizes).
-    pub fn total_gb(&self) -> f32 { self.model_gb + if self.voice { 0.4 } else { 0.0 } + if self.stt { 0.5 } else { 0.0 } + if self.vision { 0.9 } else { 0.0 } }
+    pub fn total_gb(&self) -> f32 { self.model_gb + if self.voice { self.voice_gb } else { 0.0 } + if self.stt { self.stt_gb } else { 0.0 } + if self.vision { self.vision_gb } else { 0.0 } }
+
+    /// Picks one of the offered models.
+    pub fn choose(&mut self, id: &str) {
+        if let Some((i, n, gb)) = self.choices.iter().find(|c| c.0 == id).cloned() { self.model_id = i; self.model = n; self.model_gb = gb; }
+    }
 
     pub fn tier(&self) -> &'static str {
         match self.hw.vram_gb { v if v >= 20.0 => "Large models", v if v >= 12.0 => "Medium models", v if v >= 6.0 => "Small models", _ => "Processor only" }
     }
 
     pub fn step(&mut self, s: Step) {
-        match s { Step::Back => self.card = self.card.saturating_sub(1).max(1), Step::Next | Step::Skip => { if self.card == SETUP_CARDS { self.finished = true } else { self.card += 1 } } Step::Stay => {} }
+        // The hardware and model cards wait for the app's answer; the last card needs a model once there are any.
+        let blocked = (self.card == 4 || self.card == 5) && self.wait.is_some();
+        let no_model = self.card == SETUP_CARDS && !self.choices.is_empty() && self.model_id.is_empty();
+        match s {
+            Step::Back => self.card = self.card.saturating_sub(1).max(1),
+            Step::Next | Step::Skip if blocked || no_model => {}
+            Step::Next | Step::Skip => { if self.card == SETUP_CARDS { self.finished = true } else { self.card += 1 } }
+            Step::Stay => {}
+        }
     }
 
     pub fn show(&mut self, root: &mut egui::Ui) -> Step {
@@ -238,13 +379,20 @@ impl Setup {
             2 => { ui.add(egui::TextEdit::singleline(&mut self.name).hint_text("Your name").desired_width(f32::INFINITY)); }
             3 => { ui.add(egui::TextEdit::singleline(&mut self.folder).hint_text("Choose a folder").desired_width(f32::INFINITY));
                    ui.label(RichText::new("Avoid folders synced to cloud storage: models are large and change often.").size(SMALL).color(t.muted)); }
+            4 if self.wait.is_some() => { ui.label(RichText::new(self.wait.clone().unwrap_or_default()).color(t.muted)); }
             4 => { line(ui, "GPU", if self.hw.gpu.is_empty() { "Not detected".into() } else { self.hw.gpu.clone() });
                    line(ui, "VRAM", format!("{:.0} GB", self.hw.vram_gb)); line(ui, "RAM", format!("{:.0} GB", self.hw.ram_gb));
                    ui.add_space(SPACE[1]); ui.horizontal(|ui| { badge(ui, Status::Ok, self.tier()); }); }
             5 => { line(ui, "Model", if self.model.is_empty() { "Choose after the hardware check".into() } else { self.model.clone() });
                    line(ui, "Download", format!("{:.1} GB", self.model_gb));
-                   button(ui, Kind::Ghost, None, "Choose another"); }
-            6 => { for (on, label, gb) in [(&mut self.voice, "Voice", 0.4), (&mut self.stt, "Speech-to-text", 0.5), (&mut self.vision, "Vision", 0.9)] {
+                   if self.choices.len() > 1 {
+                       let mut pick = self.model_id.clone();
+                       egui::ComboBox::from_id_salt("setup-model").selected_text("Choose another").width(240.0).show_ui(ui, |ui| {
+                           for (id, n, gb) in &self.choices { ui.selectable_value(&mut pick, id.clone(), format!("{}  {:.1} GB", n, gb)); }
+                       });
+                       if pick != self.model_id { self.choose(&pick); }
+                   } }
+            6 => { for (on, label, gb) in [(&mut self.voice, "Voice", self.voice_gb), (&mut self.stt, "Speech-to-text", self.stt_gb), (&mut self.vision, "Vision", self.vision_gb)] {
                        ui.horizontal(|ui| { switch(ui, on); ui.label(format!("{}  ", label)); ui.label(RichText::new(format!("{:.1} GB", gb)).color(t.muted)); });
                    } }
             7 => { ui.horizontal(|ui| { switch(ui, &mut self.web); ui.label("Web search"); });

@@ -2,11 +2,24 @@
 name = "lightsmith-page-chat"
 version = "0.1.0"
 edition = "2021"
-description = "Lightsmith's chat page: conversation list, messages, cards, composer"
+description = "Lightsmith's chat page: conversation list, messages, reasoning panel, approval cards, composer"
 license = "GPL-3.0-only"
 
 [dependencies]
 egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+# Markdown in replies: the same viewer quick view uses.
+egui_commonmark = "=0.23.0"
 lightsmith-shell = { path = "../../shell" }
 lightsmith-ui = { path = "../../ui" }
+# The chat model shared with quick view and the terminal.
+bob-talk = { path = "../../talk" }
 serde_json = "1"
+# Image uploads (raw bytes to /api/refs): the same client and rules as bob-talk (connect time limit only).
+ureq = { version = "3", default-features = false }
+# The system's own file picker for Attach. Linux uses the desktop portal (no GTK needed).
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+
+[dev-dependencies]
+# Pictures of the page with no window (tests/shot.rs), drawn by the same CPU renderer as the app.
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
+resvg = { version = "0.48", default-features = false }

@@ -1,0 +1,55 @@
+# Builds and tests Lightsmith on Windows, Mac and Linux, and keeps the programs as run artifacts for 14 days.
+# Runs by hand (Actions > Build > Run workflow) and on pull requests that are ready for review; never for drafts,
+# and it never publishes a release. Every action is pinned to a full commit SHA (the tag is in the comment).
+name: Build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch to build (default: main)'
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+            ext: .exe
+          - os: macos-latest
+            name: mac-arm64
+            ext: ''
+          - os: ubuntu-latest
+            name: linux-x64
+            ext: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+      - name: Test
+        run: cargo test --release --locked --workspace
+      - name: Build
+        run: cargo build --release --locked --workspace --bins
+      - name: Collect programs
+        shell: bash
+        run: |
+          mkdir -p dist
+          for b in lightsmith bob-quick bob-term bob-core; do cp "target/release/$b${{ matrix.ext }}" dist/; done
+          cp LICENSE README.md dist/
+          ls -l dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lightsmith-${{ matrix.name }}
+          path: dist
+          retention-days: 14
