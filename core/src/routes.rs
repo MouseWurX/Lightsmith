@@ -4,6 +4,10 @@
 // test showing the Rust answer equals the Node one; the Node route stays until the switch has been on for everyone.
 // Rows live under /api/core/ only, a prefix the brain never uses (a test reads src/server.js to keep it that way), so a
 // row can't shadow a brain route by accident. A row that takes over a brain route later must say so on purpose.
+//
+// Taking over on purpose: the Rust brain (lightsmith-brain) answers the route groups named in --rust, each ported
+// with a parity test against Node (brain/tests/parity.rs). Off by default. It answers only while the home has no
+// passcode lock and no people's profiles (Brain::may_answer): those doors stay Node's until the lock is ported.
 
 use crate::Body;
 use bytes::Bytes;
@@ -19,6 +23,10 @@ pub struct Ctx {
     pub port: u16,
     pub home: Option<PathBuf>,
     pub plugins: bool,
+    /// Route groups the Rust brain answers (--rust).
+    pub rust: Vec<String>,
+    /// The Rust brain, when any group is on.
+    pub brain: Option<lightsmith_brain::Brain>,
 }
 
 pub struct Route {
@@ -39,6 +47,38 @@ pub fn find(ctx: &Ctx, method: &str, path: &str) -> Option<&'static Route> {
         return None; // the common case: one comparison and on to the brain
     }
     ROUTES.iter().find(|r| r.path == path && r.method == method && (r.on)(ctx))
+}
+
+/// The Rust brain's row for this request, when its group is on and the brain may answer now.
+pub fn rust_route(ctx: &Ctx, method: &str, path: &str) -> Option<&'static lightsmith_brain::Route> {
+    let brain = ctx.brain.as_ref()?;
+    let r = lightsmith_brain::find(&ctx.rust, method, path)?;
+    brain.may_answer().then_some(r)
+}
+
+/// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
+/// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
+pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>) -> Response<Body> {
+    if !host_ok(ctx, &req) {
+        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
+    }
+    let method = req.method().as_str().to_string();
+    if method == "POST" && req.headers().get("x-bob").map(|v| v.as_bytes()) != Some(b"1") {
+        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" }));
+    }
+    let mut call = lightsmith_brain::Call::get(&req.uri().to_string());
+    call.path = req.uri().path().to_string();
+    call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
+    call.method = method;
+    if call.method == "POST" {
+        let Ok(bytes) = req.into_body().collect().await.map(|b| b.to_bytes()) else {
+            return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" }));
+        };
+        call.body = serde_json::from_slice(&bytes).ok();
+    }
+    let brain = ctx.brain.as_ref().expect("rust_route checked");
+    let reply = (r.handle)(brain, &call);
+    json(StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR), &reply.body)
 }
 
 /// The brain's own rule (src/server.js localHosts): only pages on this computer's own address. A web page elsewhere
@@ -74,7 +114,7 @@ mod tests {
     use super::*;
 
     fn ctx(plugins: bool) -> Ctx {
-        Ctx { port: 7777, home: None, plugins }
+        Ctx { port: 7777, home: None, plugins, rust: vec![], brain: None }
     }
 
     #[test]

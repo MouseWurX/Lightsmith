@@ -1,0 +1,15 @@
+{
+  "_": "Parity cases: each home under tests/homes/ is copied twice; Bob's Node brain (BOB_APP) answers the calls on one copy and lightsmith-brain on the other, in order. Calls whose route isn't ported yet are skipped. 'ignore' lists JSON pointers left out of the comparison, each with its reason.",
+  "ignore": {
+    "/api/status": { "/version": "Node's build number; Lightsmith has its own" }
+  },
+  "homes": {
+    "fresh": [
+      "GET /api/history",
+      "GET /api/history?session=main&all=1",
+      "GET /api/chats",
+      "GET /api/settings",
+      "GET /api/status"
+    ]
+  }
+}

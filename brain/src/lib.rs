@@ -1,0 +1,181 @@
+// lightsmith-brain: Bob's brain program (MouseWurX/Bob, app/src, Node) moved to Rust one route group at a time.
+//
+// bob-core (core/) stays the front door. A group listed in its --rust option (BOB_CORE_RUST) is answered from here;
+// every other request still goes to Node, untouched. A group is ported only with a parity test (tests/parity.rs)
+// showing its answers equal Node's on the same home folder. Nothing here is on by default.
+//
+// Handlers are plain functions of (Brain, Call) -> Reply, with no sockets, so they test without a server and the front
+// door stays the only place that speaks HTTP.
+
+pub mod home;
+
+use serde_json::Value;
+
+pub use home::Home;
+
+/// One request, already read: what a handler may look at.
+#[derive(Debug, Clone, Default)]
+pub struct Call {
+    pub method: String,
+    /// The path only, no query (for example "/api/history").
+    pub path: String,
+    /// The query's pairs, decoded, in order.
+    pub query: Vec<(String, String)>,
+    /// The JSON body of a POST, if it had one that parsed.
+    pub body: Option<Value>,
+    /// Whether the request came from this computer's own address (Node's isLocal).
+    pub local: bool,
+}
+
+impl Call {
+    pub fn get(path: &str) -> Self {
+        let (p, q) = path.split_once('?').unwrap_or((path, ""));
+        Call { method: "GET".into(), path: p.into(), query: parse_query(q), body: None, local: true }
+    }
+    pub fn post(path: &str, body: Value) -> Self {
+        Call { method: "POST".into(), path: path.into(), query: vec![], body: Some(body), local: true }
+    }
+    /// The first value for `key`, like URLSearchParams.get.
+    pub fn q(&self, key: &str) -> Option<&str> {
+        self.query.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    }
+}
+
+/// A JSON answer: Node's send(res, status, body).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reply {
+    pub status: u16,
+    pub body: Value,
+}
+
+impl Reply {
+    pub fn ok(body: Value) -> Self {
+        Reply { status: 200, body }
+    }
+    pub fn err(status: u16, msg: &str) -> Self {
+        Reply { status, body: serde_json::json!({ "error": msg }) }
+    }
+}
+
+/// The brain's state shared by every handler. Today: where the home folder is. It grows as groups move over.
+pub struct Brain {
+    pub home: Home,
+}
+
+impl Brain {
+    pub fn new(home: Home) -> Self {
+        Brain { home }
+    }
+
+    /// Bob's settings as Node holds them in memory (cfg): config.json with inn/bob/settings.json applied over it.
+    /// Read fresh on every call, since Node may save a change at any moment. Today a shallow merge; config.rs
+    /// replaces it with the full port of src/config.js loadConfig (checkSettings, newDefaults, mergeSettings), keeping
+    /// this signature.
+    pub fn cfg(&self) -> Value {
+        let mut cfg = home::read_json(&self.home.config_file).unwrap_or_else(|| Value::Object(Default::default()));
+        if let (Some(c), Some(Value::Object(saved))) = (cfg.as_object_mut(), home::read_json(&self.home.settings_file())) {
+            for (k, v) in saved {
+                c.insert(k, v);
+            }
+        }
+        cfg
+    }
+
+    /// Whether Rust may answer now. While a passcode lock or people's profiles are set up, Node's door (its lock
+    /// page, 401s, and each person's own chats) decides, so every request goes to Node. Read fresh each time, since
+    /// Node may change either. settings.json wins over config.json, as mergeSettings does.
+    pub fn may_answer(&self) -> bool {
+        let cfg = self.cfg();
+        let pick = |k: &str| cfg.get(k).cloned().unwrap_or_default();
+        let lock = pick("lock");
+        let locked = lock.get("enabled") == Some(&Value::Bool(true)) && lock.get("wrapped").is_some_and(|w| !w.is_null() && w != &Value::Bool(false) && w != "");
+        let people = pick("profiles").get("list").and_then(Value::as_array).is_some_and(|l| !l.is_empty());
+        !locked && !people
+    }
+}
+
+pub type Handler = fn(&Brain, &Call) -> Reply;
+
+/// One row of the brain's route table.
+pub struct Route {
+    /// The group a person switches on as a whole (--rust history,chats).
+    pub group: &'static str,
+    pub method: &'static str,
+    pub path: &'static str,
+    pub handle: Handler,
+}
+
+/// Every route ported so far. Groups are added by the slices (see PORT.md).
+pub const ROUTES: &[Route] = &[];
+
+/// The groups that exist, for checking --rust.
+pub fn groups() -> Vec<&'static str> {
+    let mut g: Vec<&str> = ROUTES.iter().map(|r| r.group).collect();
+    g.dedup();
+    g.sort();
+    g.dedup();
+    g
+}
+
+/// The row for this request if its group is switched on.
+pub fn find(on: &[String], method: &str, path: &str) -> Option<&'static Route> {
+    ROUTES.iter().find(|r| r.path == path && r.method == method && on.iter().any(|g| g == r.group))
+}
+
+/// Decodes a query string the way URLSearchParams does (+ is a space, %XX bytes, bad escapes kept as they are).
+pub fn parse_query(q: &str) -> Vec<(String, String)> {
+    q.split('&')
+        .filter(|s| !s.is_empty())
+        .map(|pair| {
+            let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+            (decode(k), decode(v))
+        })
+        .collect()
+}
+
+fn decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let hex = |c: u8| (c as char).to_digit(16).map(|d| d as u8);
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'+' => out.push(b' '),
+            b'%' => match (b.get(i + 1).copied().and_then(hex), b.get(i + 2).copied().and_then(hex)) {
+                (Some(h), Some(l)) => {
+                    out.push(h * 16 + l);
+                    i += 2;
+                }
+                _ => out.push(b'%'),
+            },
+            c => out.push(c),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queries_decode_like_urlsearchparams() {
+        let c = Call::get("/api/history?session=a%20b&all=1&x=y+z&bad=%zz&last=%4");
+        assert_eq!(c.path, "/api/history");
+        assert_eq!(c.q("session"), Some("a b"));
+        assert_eq!(c.q("all"), Some("1"));
+        assert_eq!(c.q("x"), Some("y z"));
+        assert_eq!(c.q("bad"), Some("%zz"));
+        assert_eq!(c.q("last"), Some("%4"));
+        assert_eq!(c.q("none"), None);
+    }
+
+    #[test]
+    fn nothing_is_found_unless_its_group_is_on() {
+        for r in ROUTES {
+            assert!(find(&[], r.method, r.path).is_none());
+            assert!(find(&[r.group.to_string()], r.method, r.path).is_some());
+        }
+    }
+}
