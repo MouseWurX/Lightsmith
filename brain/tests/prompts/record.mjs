@@ -15,6 +15,7 @@
 //   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
+// items: the steps ticked on a combined card, as [{ n }];
 // POST /api/approve) and press Stop when an event of
 // a given type first arrives (stopOn, POST /api/stop; stopDelayMs later, when given).
 //
@@ -176,7 +177,7 @@ async function recordCase(name, c) {
           // request is about to go out).
           const seen = (d) => (d.on === 'brain-ready' ? events.slice(from).some((e) => e.type === 'status' && e.state === 'thinking' && e.model) : mine.some((e) => e.type === d.on));
           for (const d of during) if (!d.sent && seen(d)) { d.sent = true; if (d.delayMs) await sleep(d.delayMs); duringReplies.push(await act(d, id)); }
-          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && (typeof t.approve === 'boolean' || typeof t.approve === 'string') && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}) }); }
+          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && (typeof t.approve === 'boolean' || typeof t.approve === 'string') && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}), ...(Array.isArray(t.items) ? { items: t.items } : {}) }); }
           if (mine.some((e) => e.type === 'done')) break;
           if (Date.now() > deadline) throw new Error(`${name}: no "done" for "${t.text}"`);
           await sleep(50);

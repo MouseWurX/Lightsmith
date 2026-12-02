@@ -3347,6 +3347,122 @@
           "content": "Beans and lettuce are easy to plant next."
         }
       ]
+    },
+    "together-some": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n"
+      },
+      "turns": [
+        {
+          "text": "Please save a.txt and change my shopping list.",
+          "effort": "low",
+          "approve": true,
+          "items": [
+            {
+              "n": 1
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "ask_together",
+              "arguments": {
+                "steps": [
+                  {
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/Documents/a.txt",
+                      "content": "alpha\n"
+                    }
+                  },
+                  {
+                    "tool": "edit_file",
+                    "args": {
+                      "path": "~/Documents/shopping.txt",
+                      "find": "buy milk",
+                      "replace": "buy oat milk"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "alpha\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved a.txt. I left your shopping list as it was."
+        }
+      ]
+    },
+    "together-calls-some": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n"
+      },
+      "turns": [
+        {
+          "text": "Please save a.txt and change my shopping list.",
+          "effort": "low",
+          "approve": true,
+          "items": [
+            {
+              "n": "2"
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "alpha\n"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/shopping.txt",
+                "find": "buy milk",
+                "replace": "buy oat milk"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your shopping list says oat milk now. I didn't save a.txt."
+        }
+      ]
     }
   }
 }

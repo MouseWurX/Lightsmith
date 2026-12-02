@@ -27,6 +27,7 @@ const HERE: &str = env!("CARGO_MANIFEST_DIR");
 const LIVE_ONLY: &[(&str, &str)] = &[
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),

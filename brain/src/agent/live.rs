@@ -229,6 +229,10 @@ pub struct Setup {
     pub sessions: PathBuf,
 }
 
+/// What came back from an OK card: the answer, the words typed, and the steps ticked on a combined card (`items`, at
+/// most 200; None when the card was answered whole).
+type Said = (Answer, String, Option<Vec<Value>>);
+
 /// An answer on an OK card (brain-asking.js answerApproval).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
@@ -550,7 +554,7 @@ struct State {
     queue: Vec<Job>,
     running: Option<(String, Arc<AtomicBool>)>,
     /// Each waiting card: its answer (Allow, Deny, "all" or "today"; the words typed on it: ask_user's pick).
-    approvals: HashMap<String, Sender<(Answer, String)>>,
+    approvals: HashMap<String, Sender<Said>>,
     worker: bool,
     /// Each delayed job's timer (stop-words.js delayTimers): a new count makes the old timer do nothing.
     delays: HashMap<String, u64>,
@@ -1022,13 +1026,11 @@ impl Desk {
         if body.get("rows").is_some_and(|v| !v.is_null()) {
             return Reply::err(501, "not ported yet: cards with rows to tick (plans)");
         }
-        // A card with every OK of a job on it (together.js): the steps ticked. Only all or none is ported.
-        if body.get("items").is_some_and(|v| v.is_array()) {
-            return Reply::err(501, "not ported yet: some of the steps on a combined card ticked (items)");
-        }
+        // A card with every OK of a job on it (together.js): the steps ticked.
+        let items = body.get("items").and_then(Value::as_array).map(|a| a.iter().take(200).cloned().collect());
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
-        let ok = tx.is_some_and(|t| t.send((answer, note)).is_ok());
+        let ok = tx.is_some_and(|t| t.send((answer, note, items)).is_ok());
         Reply { status: if ok { 200 } else { 404 }, body: json!({ "ok": true }) }
     }
 
@@ -1224,7 +1226,7 @@ impl Desk {
         let env = (s.env)();
         // saveSession's historyKeep, by the chat brain's context (brain-mode.js chatBrain).
         let keep = env.as_ref().map(|e| chats::history_keep(crate::status::model_for(&e.cfg, "bob").2.unwrap_or(0))).unwrap_or(chats::MAX_HISTORY);
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -1551,7 +1553,9 @@ struct Live<'a> {
     emit: &'a dyn Fn(Value),
     link: &'a dyn Link,
     stop: &'a AtomicBool,
-    register: &'a dyn Fn(&str) -> Receiver<(Answer, String)>,
+    register: &'a dyn Fn(&str) -> Receiver<Said>,
+    /// The steps ticked on the last combined card answered (None when it was answered whole).
+    picks: std::cell::RefCell<Option<Vec<Value>>>,
     forget: &'a dyn Fn(&str),
     now: &'a (dyn Fn() -> i64 + Send + Sync),
     /// "How I got here": one line per tool step.
@@ -1606,7 +1610,10 @@ impl Live<'_> {
         let from = Instant::now();
         let allowed = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, _)) => break v,
+                Ok((v, _, picks)) => {
+                    *self.picks.borrow_mut() = picks;
+                    break v;
+                }
                 Err(RecvTimeoutError::Disconnected) => break Answer::No,
                 Err(RecvTimeoutError::Timeout) => {
                     if self.stop.load(Ordering::SeqCst) {
@@ -1654,7 +1661,7 @@ impl Live<'_> {
         let from = Instant::now();
         let said = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, note)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
+                Ok((v, note, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
                 Err(RecvTimeoutError::Disconnected) => break String::new(),
                 Err(RecvTimeoutError::Timeout) => {
                     if self.stop.load(Ordering::SeqCst) || from.elapsed() > APPROVAL_TIMEOUT {
@@ -1670,10 +1677,11 @@ impl Live<'_> {
     }
 
     /// together.js askOnce: one card with every step on it. Returns how many were allowed.
-    fn ask_once(&mut self, items: &[together::Item]) -> Built<usize> {
+    fn ask_once(&mut self, items: &[together::Item]) -> Built<Vec<usize>> {
         let card = json!({ "text": together::TOGETHER_TEXT, "allowAll": false, "hand": true, "together": items.iter().map(together::Item::card).collect::<Vec<_>>() });
         let answer = self.card(card)?;
-        Ok(self.answers.keep(items, answer.allowed()))
+        let picks = self.picks.borrow_mut().take();
+        Ok(self.answers.keep(items, answer.allowed(), picks.as_deref()))
     }
 
     /// together.js askTogetherTool's run.
@@ -1689,8 +1697,8 @@ impl Live<'_> {
         if items.is_empty() {
             return Ok(Ok("None of those steps needs an OK. Go ahead and do them.".into()));
         }
-        let allowed = self.ask_once(&items)?;
-        Ok(Ok(together::answer_text(&items, allowed)))
+        let ok_ns = self.ask_once(&items)?;
+        Ok(Ok(together::answer_text(&items, &ok_ns)))
     }
 
     /// The made event (made.js): saved files on a card in the chat, kept with the answer (brain-turns.js media).

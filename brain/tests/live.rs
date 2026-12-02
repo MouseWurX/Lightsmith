@@ -628,6 +628,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                     if let Some(n) = turn.get("note").and_then(Value::as_str) {
                         body["note"] = json!(n);
                     }
+                    if let Some(items) = turn.get("items").filter(|v| v.is_array()) {
+                        body["items"] = items.clone();
+                    }
                     desk.approve(&body);
                 }
             }
