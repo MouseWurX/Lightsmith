@@ -332,7 +332,7 @@ impl Build {
 
     fn brain_step(&mut self, ui: &mut Ui, net: &mut Net, lab: &Value) {
         let brains = kit::arr(lab, "brains");
-        if brains.is_empty() { ui.label("There are no models the Lab can work with yet. Download one in Models first (any model that runs on the built-in engine)."); return; }
+        if brains.is_empty() { kit::get_models(ui, net, "There are no models the Lab can work with yet. Download one first (any model that runs on the built-in engine)."); return; }
         widgets::heading(ui, "Which model do you want to start from?");
         let mut pick = None;
         for b in brains {

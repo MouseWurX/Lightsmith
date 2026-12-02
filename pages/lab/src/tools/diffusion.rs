@@ -88,7 +88,8 @@ impl Tool for Diffusion {
         kit::card(ui, |ui| {
             ui.label(widgets::strong("Model", SMALL));
             if brains.is_empty() {
-                kit::muted(ui, "No diffusion models here yet. Get one as a GGUF (search Hugging Face for Dream or LLaDA GGUF), then add it with Add your own model in Models, or with Full-size import.");
+                kit::muted(ui, "No diffusion models here yet. Get one as a GGUF (search Hugging Face for Dream or LLaDA GGUF), then add it with Add your own model in Settings > Models, or with Full-size import.");
+                if button(ui, Kind::Ghost, None, "Open Settings > Models").clicked() { net.cx.go_to = Some("settings"); }
                 if button(ui, Kind::Ghost, None, "Open Full-size import").clicked() { net.open = Some("fullsize"); }
             }
             for b in brains {

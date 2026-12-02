@@ -184,7 +184,7 @@ impl Senses {
         if self.sense == "hearing" {
             let p = &self.sv["pipeline"];
             kit::muted(ui, &format!("The cheap way to hear, good for most people: speech-to-text and text-to-speech turn speech into words and back, with any model. {} {} A real audio projector, below, also hears tone, music and sounds that are not words.",
-                if b(p, "hearing") { "Speech-to-text is set up." } else { "Pick a speech-to-text model in Get models." }, if b(p, "voice") { "Text-to-speech is set up." } else { "A text-to-speech voice is in Get models too." }));
+                if b(p, "hearing") { "Speech-to-text is set up." } else { "Pick a speech-to-text model in Settings > Models." }, if b(p, "voice") { "Text-to-speech is set up." } else { "A text-to-speech voice is in Get models too." }));
         }
         if let Some(m) = self.model(&self.brain) { if b(m, &self.sense) { kit::muted(ui, &format!("{} already has {}. You can still borrow a different projector to compare.", s(m, "name"), if self.sense == "sight" { "vision" } else { "audio" })); } }
         if ui::primary(ui, "Find a match", !self.brain.is_empty() && !net.busy("match")) { self.find(net); }

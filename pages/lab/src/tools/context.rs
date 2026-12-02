@@ -287,7 +287,7 @@ impl Tool for Context {
         kit::card(ui, |ui| {
             ui.label(widgets::strong("Model", BODY));
             if models.is_empty() {
-                ui.label("There are no models here yet. Download one first.");
+                crate::kit::get_models(ui, net, "There are no models here yet. Download one first.");
             }
             let mut pick = None;
             for x in &models {
