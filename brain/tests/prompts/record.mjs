@@ -112,6 +112,7 @@ async function recordCase(name, c) {
       }
     })().catch(() => {});
     await sleep(200);
+    const opened = events.length; // the frames /api/events opens with (Bob's state, waiting cards)
     const turns = [];
     const session = c.session || 'main';
     const chatFile = path.join(home, 'inn', 'bob', 'sessions', `${session.replace(/[^a-zA-Z0-9-]/g, '')}.json`);
@@ -127,7 +128,9 @@ async function recordCase(name, c) {
       for (const t of c.turns) {
         chats.push(readChat());
         firstRequest.push(logged());
-        const from = events.length;
+        // startup: a job queue.json held from an earlier run, which Bob picks up by himself 1.5 s after he starts (as the
+        // first turn, its events count from the first one after the frames the stream opens with).
+        const from = t.startup && !turns.length ? opened : events.length;
         const post = (p, b) => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bob': '1', origin: base }, body: JSON.stringify(b) });
         // What a POST answered: the chat route's JSON, or { status, body } for the Tasks buttons.
         const act = async (a, jobId) => {
@@ -139,7 +142,16 @@ async function recordCase(name, c) {
         // events carry the earlier turn's id. A turn with text sends it first (its answer is kept as reply); one with
         // queue presses that Tasks button on the last job.
         let id, reply;
-        if (t.follow) {
+        if (t.startup) {
+          const deadline = Date.now() + 30000;
+          const taken = new Set(turns.map((x) => x.events[0]?.turnId));
+          for (;;) {
+            id = events.find((e) => e.type === 'start' && !taken.has(e.turnId))?.turnId;
+            if (id) break;
+            if (Date.now() > deadline) throw new Error(`${name}: no job picked up from queue.json`);
+            await sleep(50);
+          }
+        } else if (t.follow) {
           if (typeof t.text === 'string') reply = await act({ chat: t.text });
           else if (t.queue) reply = await act({ queue: t.queue }, lastId);
           id = lastId;

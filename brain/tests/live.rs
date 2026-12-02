@@ -528,7 +528,26 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let before = m.log.lock().unwrap().len();
         // follow: the last job running again (resumed by words, a Tasks button or its own timer), under its own id.
         let mut reply: Option<Value> = None;
-        let id = if turn["follow"] == true {
+        // startup: a job queue.json held from before, which the desk picks up by itself 1.5 s after it starts.
+        let (mut early_got, mut early_others) = (Vec::new(), Vec::new());
+        let id = if turn["startup"] == true {
+            let until = Instant::now() + Duration::from_secs(30);
+            loop {
+                let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else {
+                    if Instant::now() > until {
+                        return Err(format!("{name} turn {i}: no job picked up from queue.json"));
+                    }
+                    continue;
+                };
+                if ev.get("turnId").is_none() {
+                    early_others.push(ev);
+                } else if ev["type"] == "start" {
+                    let t = ev["turnId"].as_str().unwrap_or("").to_string();
+                    early_got.push(ev);
+                    break t;
+                }
+            }
+        } else if turn["follow"] == true {
             if turn.get("text").is_some_and(Value::is_string) {
                 reply = Some(act(&json!({ "chat": turn["text"] }), ""));
             } else if turn.get("queue").is_some() {
@@ -553,8 +572,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         }
         let mut during: Vec<(Value, bool)> = turn.get("during").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().map(|d| (d, false)).collect();
         let mut during_replies: Vec<Value> = Vec::new();
-        let mut got = Vec::new();
-        let mut others = Vec::new();
+        let mut got = early_got;
+        let mut others = early_others;
         let (mut stopped, deadline) = (false, Instant::now() + Duration::from_secs(60));
         if id.is_empty() {
             // A message the app acted on itself: no job ran. What it said comes in a moment.

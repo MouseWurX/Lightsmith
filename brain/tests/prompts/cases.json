@@ -3228,6 +3228,125 @@
           "content": "Bubbles is a good pick for a fish: it is short and cheerful, and it suits a fish of any colour. Finn, Nemo and Goldie are friendly too, and Admiral works if the fish has a big personality."
         }
       ]
+    },
+    "queue-pickup": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n",
+        "inn/bob/queue.json": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "sessionId": "main",
+            "kind": "chat",
+            "text": "Put buying seeds on my board, then tell me what else to plant.",
+            "state": "working",
+            "at": 1773480300000,
+            "startedAt": 1773480301000,
+            "effort": "low",
+            "steps": [],
+            "handoff": {
+              "expect": null,
+              "steps": [],
+              "outputs": [],
+              "actions": [
+                {
+                  "name": "notice_board",
+                  "args": "{\"action\":\"add\",\"item\":\"Buy seeds\"}",
+                  "ok": true,
+                  "text": "Added \"Buy seeds\" to Side quests.",
+                  "at": 1773480302000
+                }
+              ],
+              "current": null
+            }
+          },
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000002",
+            "sessionId": "main",
+            "kind": "chat",
+            "text": "What is a good name for a cat?",
+            "state": "waiting",
+            "at": 1773480330000,
+            "effort": "low",
+            "steps": []
+          }
+        ]
+      },
+      "turns": [
+        {
+          "startup": true
+        },
+        {
+          "text": "Thanks.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Biscuit is a good pick: short and easy to call."
+        },
+        {
+          "content": "You're welcome."
+        }
+      ]
+    },
+    "queue-resume": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "resumeJobs": true
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board\n\n## Main quest\n- [ ] Fix the bike (est. 1 h, 25 XP)\n\n## Side quests\n- [ ] Buy seeds\n",
+        "inn/bob/queue.json": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "sessionId": "main",
+            "kind": "chat",
+            "text": "Put buying seeds on my board, then tell me what else to plant.",
+            "state": "working",
+            "at": 1773480300000,
+            "startedAt": 1773480301000,
+            "effort": "low",
+            "steps": [],
+            "handoff": {
+              "expect": null,
+              "steps": [],
+              "outputs": [],
+              "actions": [
+                {
+                  "name": "notice_board",
+                  "args": "{\"action\":\"add\",\"item\":\"Buy seeds\"}",
+                  "ok": true,
+                  "text": "Added \"Buy seeds\" to Side quests.",
+                  "at": 1773480302000
+                }
+              ],
+              "current": null
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "startup": true
+        }
+      ],
+      "replies": [
+        {
+          "content": "Buying seeds is on your board. Beans and lettuce are easy to plant next."
+        },
+        {
+          "content": "Beans and lettuce are easy to plant next."
+        }
+      ]
     }
   }
 }

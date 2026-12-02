@@ -34,7 +34,9 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("stop-word", "a stop word sent while the job runs stops it"),
     ("delay-word", "a timed wait word pauses the job, which picks itself up when the time is up"),
     ("wrap-word", "a wrap word sent while the job runs: the next step wraps up"),
-    ("effort-mix", "the memory the engine holds the brain with carries over from the last job and its settling"),
+    ("queue-pickup", "a job queue.json held from the last run, which the desk picks up by itself when it starts"),
+    ("queue-resume", "a job cut off by the last run, carried on from its finished step when the desk starts"),
+    ("effort-mix","the memory the engine holds the brain with carries over from the last job and its settling"),
 ];
 
 fn read(p: &Path) -> Value {
