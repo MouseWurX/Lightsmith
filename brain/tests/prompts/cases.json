@@ -1932,6 +1932,623 @@
           "content": "I'll guess a big dog: Rex."
         }
       ]
+    },
+    "write-file": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n"
+      },
+      "turns": [
+        {
+          "text": "Please save my packing list and the shopping list.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/inn/packing.txt",
+                "content": "socks\nboots\n"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/shopping.txt",
+                "content": "buy milk\nbuy bread\nbuy eggs\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved packing.txt in the inn and added bread to your shopping list."
+        }
+      ]
+    },
+    "edit-file": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n",
+        "Documents/notes.md": "# Notes\nfirst\nsecond\n"
+      },
+      "turns": [
+        {
+          "text": "Edit my shopping list and my notes.",
+          "effort": "low",
+          "approve": "all"
+        },
+        {
+          "text": "Now edit the notes file again.",
+          "effort": "low",
+          "approve": false
+        },
+        {
+          "text": "Edit it once more.",
+          "effort": "low",
+          "approve": "today"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/shopping.txt",
+                "find": "buy eggs",
+                "replace": "buy eggs\nbuy jam"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/notes.md",
+                "find": "first",
+                "replace": "one",
+                "more": [
+                  {
+                    "find": "second",
+                    "replace": "two"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/notes.md",
+                "find": "third",
+                "replace": "3"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done: jam is on your shopping list and the notes say one and two."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/notes.md",
+                "find": "one",
+                "replace": "uno"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Fine, I left it as it is."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_e",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/notes.md",
+                "find": "two",
+                "replace": "dos"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Changed two to dos."
+        }
+      ]
+    },
+    "ask-together": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n"
+      },
+      "turns": [
+        {
+          "text": "Please save a.txt and change my shopping list.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "ask_together",
+              "arguments": {
+                "why": "Tidy the files",
+                "steps": [
+                  {
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/Documents/a.txt",
+                      "content": "alpha\n"
+                    },
+                    "say": "Save a.txt"
+                  },
+                  {
+                    "tool": "edit_file",
+                    "args": {
+                      "path": "~/Documents/shopping.txt",
+                      "find": "buy milk",
+                      "replace": "buy oat milk"
+                    }
+                  },
+                  {
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/inn/b.txt",
+                      "content": "beta\n"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "alpha\n"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/shopping.txt",
+                "find": "buy milk",
+                "replace": "buy oat milk"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/c.txt",
+                "content": "gamma\n"
+              }
+            },
+            {
+              "id": "call_e",
+              "name": "edit_file",
+              "arguments": {
+                "path": "~/Documents/shopping.txt",
+                "find": "buy eggs",
+                "replace": "buy duck eggs"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Saved a.txt and c.txt, and your shopping list now says oat milk and duck eggs."
+        }
+      ]
+    },
+    "board-write": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/notice-board.md": "# Notice board, 2026-03-10\nXP today: 5\n\n## Main quest\n- [ ] Fix the bike\n\n## Side quests\n- [ ] Buy seeds\n- [x] Water the tomatoes\n"
+      },
+      "turns": [
+        {
+          "text": "Rewrite my notice board with watering and planting beans.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "notice_board",
+              "arguments": {
+                "action": "write",
+                "content": "Water the tomatoes\nPlant beans\n"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "notice_board",
+              "arguments": {
+                "action": "read"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your board now has planting beans, and I kept fixing the bike and buying seeds."
+        }
+      ]
+    },
+    "reminders": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob/reminders.json": [
+          {
+            "id": "k3x9p2",
+            "at": 1773590400000,
+            "local": "2026-03-15T16:00",
+            "text": "Pick up the parcel"
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "Sort out my reminders please.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "reminders",
+              "arguments": {
+                "action": "add",
+                "time": "2026-03-14 18:00",
+                "text": "Water the tomatoes"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "reminders",
+              "arguments": {
+                "action": "add",
+                "text": "Buy seeds"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "reminders",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "reminders",
+              "arguments": {
+                "action": "cancel",
+                "id": "pick up the parcel"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Set for 18:00 today, and the parcel reminder is cancelled."
+        }
+      ]
+    },
+    "search-files": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/shopping.txt": "buy milk\nbuy eggs\n",
+        "Documents/sub/shop.md": "Milk and bread\n",
+        "Documents/.env": "EGGS=1\n"
+      },
+      "turns": [
+        {
+          "text": "Search my documents for eggs and bread.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "search_files",
+              "arguments": {
+                "folder": "~/Documents",
+                "text": "eggs"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "search_files",
+              "arguments": {
+                "folder": "~/Documents",
+                "text": "/bre.d/",
+                "files": "*.md"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "search_files",
+              "arguments": {
+                "text": "bread"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Eggs are in shopping.txt and bread is in sub/shop.md."
+        }
+      ]
+    },
+    "show-made": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "Documents/report.md": "# Report\n",
+        "inn/bob/made.json": [
+          {
+            "path": "<HOME>/home/Documents/report.md",
+            "at": 1773469560000,
+            "tool": "write_file",
+            "chat": "main"
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "Show me what you made lately.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "show_made",
+              "arguments": {
+                "kind": "document"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "show_made",
+              "arguments": {
+                "kind": "pictures",
+                "name": "cat"
+              }
+            }
+          ]
+        },
+        {
+          "content": "There it is: your report. No pictures yet."
+        }
+      ]
+    },
+    "offer-setup": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Can you look things up online and tidy my files?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "web"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "hand:files"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "web"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "teleport"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Two cards are under the chat: one switches on Web search, the other lets me tidy files."
+        }
+      ]
+    },
+    "remember-saved": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob-memory.md": "# Memory\n- Sam likes green tea (2026-03-01)\n- Sam lives in Leeds (2026-03-02)\n"
+      },
+      "turns": [
+        {
+          "text": "Remember that I like black tea now, and that I have a dog.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam likes black tea"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam likes black tea",
+                "replaces": "Sam likes green tea (2026-03-01)"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "remember",
+              "arguments": {
+                "fact": "Sam has a  dog"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Got it: black tea now, and you have a dog."
+        }
+      ]
     }
   }
 }

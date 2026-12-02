@@ -21,6 +21,16 @@ use std::process::Command;
 
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 
+/// Cases this replay can't rebuild, because their requests hold what the tools really did on the computer, which the
+/// recorded results alone don't give it. tests/live.rs runs each of them whole (the real tools in a temp home as long
+/// as Bob's was) and compares every request byte for byte there.
+const LIVE_ONLY: &[(&str, &str)] = &[
+    ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
+    ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
+];
+
 fn read(p: &Path) -> Value {
     let text = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())).replace("\r\n", "\n");
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
@@ -164,6 +174,9 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
 fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), String> {
     let case = read(file);
     let name = case["case"].as_str().unwrap_or("?").to_string();
+    if LIVE_ONLY.iter().any(|(c, _)| *c == name) {
+        return Ok((0, 0));
+    }
     let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (cfg, home) = home_for(&case, &root);
@@ -240,7 +253,7 @@ fn requests_match_node_byte_for_byte() {
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking)", files.len() - failed.len());
+    eprintln!("prompts: {total} requests in {} cases match Node byte for byte; {differ} differ only where meant to (Max steps without thinking); {} cases only in tests/live.rs", files.len() - failed.len() - LIVE_ONLY.len(), LIVE_ONLY.len());
     if dir.starts_with(std::env::temp_dir()) {
         let _ = std::fs::remove_dir_all(&dir); // a live recording, not the golden files
     }

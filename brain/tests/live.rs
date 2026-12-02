@@ -12,8 +12,9 @@
 //   - the chat file saved after each turn.
 // Normalised on both sides, and only these: the turn's id (a random UUID), message and card ids (random; each is
 // numbered by where it first appears, so an id must still match where it recurs, as the asked id does in the
-// turn-changed event and the saved user message), the times messages were stamped with ("at"), and how long each tool
-// step took (steps[].ms). Events without the turn's id (queue, status, brain) aren't compared: they are the queue's and
+// turn-changed event and the saved user message), the times messages were stamped with ("at") and files were saved
+// (made items' "at"), how long each tool step took (steps[].ms), and new reminders' ids (random; numbered the same
+// way, in the requests too). Events without the turn's id (queue, status, brain) aren't compared: they are the queue's and
 // the engine's, not ported here.
 //
 // Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
@@ -242,6 +243,11 @@ fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
             if e["type"] == "steps" {
                 norm_steps(&mut e["list"]);
             }
+            for it in e.get_mut("items").and_then(Value::as_array_mut).into_iter().flatten() {
+                if it.get("at").is_some() {
+                    it["at"] = json!(0);
+                }
+            }
             e
         })
         .collect()
@@ -263,8 +269,33 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
     s
 }
 
+/// The temp folder as <HOME>, as it is and as a link writes it (/api/file?path=...).
+fn scrub_text(t: &str, root: &str) -> String {
+    t.replace(root, "<HOME>").replace(&root.replace('/', "%2F"), "<HOME>")
+}
+
 fn scrub(v: &Value, root: &str) -> Value {
-    serde_json::from_str(&serde_json::to_string(v).unwrap().replace(root, "<HOME>")).unwrap()
+    serde_json::from_str(&scrub_text(&serde_json::to_string(v).unwrap(), root)).unwrap()
+}
+
+/// New reminders' ids (random in Node and here), numbered by where each first appears on its side.
+fn rands(t: &str, seen: &mut Vec<String>) -> String {
+    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for").unwrap();
+    for c in re.captures_iter(t) {
+        let id = c[1].to_string();
+        if !seen.contains(&id) {
+            seen.push(id);
+        }
+    }
+    let mut out = t.to_string();
+    for (n, id) in seen.iter().enumerate() {
+        out = out.replace(id.as_str(), &format!("<reminder {n}>"));
+    }
+    out
+}
+
+fn rands_v(v: &Value, seen: &mut Vec<String>) -> Value {
+    serde_json::from_str(&rands(&serde_json::to_string(v).unwrap(), seen)).unwrap()
 }
 
 /// Where two lists of values first differ.
@@ -326,7 +357,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home_dir.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        std::fs::write(&f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap())).unwrap();
+        std::fs::write(&f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap()).replace("<HOME>", &root.display().to_string())).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
@@ -355,6 +386,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
     let (mut n_req, mut n_ev, mut n_saved) = (0, 0, 0);
     let refused = REFUSED.iter().find(|(c, _)| *c == name).map(|(_, why)| *why);
+    let (mut want_rands, mut got_rands) = (Vec::new(), Vec::new());
     for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
         let before = m.log.lock().unwrap().len();
         let r = desk.chat(&json!({ "sessionId": session, "text": turn["text"], "effort": turn["effort"] }));
@@ -380,7 +412,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                 desk.stop();
             }
             if ev["type"] == "approval" && !stopped {
-                if let Some(a) = turn.get("approve").and_then(Value::as_bool) {
+                // true or false, or "all" (Allow all, for the rest of the job) or "today".
+                if let Some(a) = turn.get("approve").filter(|a| a.is_boolean() || a.is_string()) {
                     let mut body = json!({ "id": ev["id"], "allow": a });
                     if let Some(n) = turn.get("note").and_then(Value::as_str) {
                         body["note"] = json!(n);
@@ -400,8 +433,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             return Ok((n_req, n_ev, n_saved));
         }
         // the requests
-        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| b.replace(&root_s, "<HOME>")).collect();
-        let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| serde_json::to_string(&r["body"]).unwrap()).collect();
+        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| rands(&scrub_text(b, &root_s), &mut got_rands)).collect();
+        let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| rands(&serde_json::to_string(&r["body"]).unwrap(), &mut want_rands)).collect();
         let same = |k: usize| match (want.get(k), sent.get(k)) {
             (Some(w), Some(g)) => w == g || deliberate(case, turn, w, g),
             _ => false,
@@ -416,15 +449,15 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         n_req += sent.len();
         // the events and the saved chat
         let (mut wi, mut gi) = (Ids(Vec::new()), Ids(Vec::new()));
-        let want_ev = norm_events(turn["events"].as_array().map(Vec::as_slice).unwrap_or(&[]), &mut wi);
-        let got_ev = norm_events(&scrub(&Value::Array(got), &root_s).as_array().cloned().unwrap_or_default(), &mut gi);
+        let want_ev = norm_events(rands_v(&turn["events"], &mut want_rands).as_array().map(Vec::as_slice).unwrap_or(&[]), &mut wi);
+        let got_ev = norm_events(&rands_v(&scrub(&Value::Array(got), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
         if want_ev != got_ev {
             return Err(format!("{name} turn {i}: events differ at {}", first_diff("event", &want_ev, &got_ev)));
         }
         n_ev += got_ev.len();
         let file = home.data_dir.join("sessions").join(format!("{}.json", session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>()));
         let saved: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        let (want_s, got_s) = (norm_saved(&turn["saved"], &mut wi), norm_saved(&scrub(&saved, &root_s), &mut gi));
+        let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&saved, &root_s), &mut got_rands), &mut gi));
         if want_s != got_s {
             let (w, g) = (want_s.as_array().cloned().unwrap_or_default(), got_s.as_array().cloned().unwrap_or_default());
             return Err(format!("{name} turn {i}: saved chat differs at {}", first_diff("message", &w, &g)));
