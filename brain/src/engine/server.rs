@@ -255,6 +255,19 @@ fn stop_child(mut c: Child, grace: Duration) {
     let _ = c.wait();
 }
 
+/// The keys a Windows program needs to start at all, whatever environment it is given: without SystemRoot, Winsock
+/// can't load in the child (error 10106), so llama-server could never listen. Node always passes its whole
+/// environment, so these are always there in Bob. Elsewhere none are needed.
+pub const WINDOWS_KEYS: [&str; 8] = ["SystemRoot", "windir", "SystemDrive", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
+
+/// The WINDOWS_KEYS this computer has, on Windows only (empty elsewhere), read through `get`.
+pub fn system_keys(get: &dyn Fn(&str) -> Option<String>) -> Vec<(String, String)> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    WINDOWS_KEYS.iter().filter_map(|k| get(k).map(|v| (k.to_string(), v))).collect()
+}
+
 /// A llama-server left over from a crash holds the port: its pid file names it, and it is stopped when that process
 /// is really a llama-server (its command line says so).
 // Only Linux can tell a llama-server from its pid here, so elsewhere the early return is the last line.
@@ -441,7 +454,7 @@ impl Engine {
             }
         }
         let mut cmd = Command::new(&exe);
-        cmd.args(&built.args).env_clear().envs(&setup.parent_env).envs(&env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.args(&built.args).env_clear().envs(system_keys(&|k| std::env::var(k).ok())).envs(&setup.parent_env).envs(&env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -641,6 +654,16 @@ fn pump(mut out: Box<dyn Read + Send>, tail: Arc<Mutex<(String, String)>>, st: A
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_windows_engine_always_gets_the_keys_winsock_needs() {
+        let got = system_keys(&|k| (k == "SystemRoot").then(|| "C:\\Windows".to_string()));
+        if cfg!(windows) {
+            assert_eq!(got, vec![("SystemRoot".to_string(), "C:\\Windows".to_string())]);
+        } else {
+            assert!(got.is_empty());
+        }
+    }
+
     use super::*;
 
     #[test]

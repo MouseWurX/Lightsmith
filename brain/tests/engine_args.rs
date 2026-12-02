@@ -225,6 +225,7 @@ fn the_command_line_is_the_one_node_builds() {
                 .arg(&input)
                 .arg(&out)
                 .env_clear()
+                .envs(lightsmith_brain::engine::server::system_keys(&|k| std::env::var(k).ok()))
                 .env("PATH", &path)
                 .status()
                 .expect("node on the PATH (Node 20 or newer)");
