@@ -622,7 +622,9 @@ mod tests {
 
     #[test]
     fn programs_are_found_on_the_path() {
-        let dir = std::env::temp_dir().join(format!("ls-rooms-path-{}", std::process::id()));
+        // A folder relative to the test's own (the crate's): a full Windows folder has a drive's colon, which a Linux
+        // PATH would split.
+        let dir = PathBuf::from(format!("ls-rooms-path-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("codex.cmd"), "x").unwrap();
         std::fs::write(dir.join("claude"), "x").unwrap();

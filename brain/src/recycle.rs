@@ -452,17 +452,18 @@ mod tests {
     fn a_pretend_desktop_trash_gets_the_item_and_its_note() {
         let (root, mut cfg) = home("desk");
         let data = root.join("inn").join("bob");
-        std::fs::write(data.join("a b?.txt"), "1").unwrap();
+        std::fs::write(data.join("a b#.txt"), "1").unwrap();
         cfg["recycleBin"] = json!(true);
         cfg["desktopTrashDir"] = json!(js::ps(&root.join("Trash")));
         let b = brain(&root, Machine::test());
         let base = root.join("Trash");
         std::fs::create_dir_all(base.join("files")).unwrap();
-        std::fs::write(base.join("files").join("a b?.txt"), "taken").unwrap();
-        let went = to_desktop_trash(&base, &[data.join("a b?.txt")], 1_764_700_000_000.0);
-        assert_eq!(went[0].1, base.join("files").join("a b?.2.txt"));
-        let note = std::fs::read_to_string(base.join("info").join("a b?.2.txt.trashinfo")).unwrap();
-        assert!(note.starts_with("[Trash Info]\nPath=/") && note.contains("a%20b%3F.txt\n") && note.ends_with("DeletionDate=2025-12-02T18:26:40\n"), "{note}");
+        std::fs::write(base.join("files").join("a b#.txt"), "taken").unwrap();
+        let went = to_desktop_trash(&base, &[data.join("a b#.txt")], 1_764_700_000_000.0);
+        assert_eq!(went[0].1, base.join("files").join("a b#.2.txt"));
+        let note = std::fs::read_to_string(base.join("info").join("a b#.2.txt.trashinfo")).unwrap();
+        let path_line = format!("[Trash Info]\nPath={}\n", trash_info_path(&js::ps(&data.join("a b#.txt"))));
+        assert!(note.starts_with(&path_line) && note.contains("a%20b%23.txt\n") && note.ends_with("DeletionDate=2025-12-02T18:26:40\n"), "{note}");
         // recycle() itself picks the pretend Trash under a test, since one is named.
         std::fs::write(data.join("c.txt"), "1").unwrap();
         let r = recycle(&b, &cfg, &[data.join("c.txt")], None);
