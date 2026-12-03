@@ -51,6 +51,7 @@ pub mod lab_plans;
 pub mod lab_quiz;
 pub mod lab_packs;
 pub mod lab_peek;
+pub mod lab_steps;
 pub mod lab_challenge;
 pub mod lab_export;
 pub mod lab_ladder;
@@ -432,8 +433,11 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/ask", handle: lab_peek::peek_ask },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/switch", handle: lab_peek::peek_switch },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/usage/start", handle: lab_peek::usage_start },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_steps::step_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_steps::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/run", handle: lab_steps::step_run_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/run", handle: lab_steps::protocol_run },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
     // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
     // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and

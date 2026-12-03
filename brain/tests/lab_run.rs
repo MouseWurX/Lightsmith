@@ -1262,6 +1262,298 @@ fn a_usage_map_stopped() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- the Lab's free steps, the protocol and pipelines
+
+/// The fake Node: runs a Forge script by its file name, scripted by fake.json (nodeHang, nodeFail).
+fn fake_node(dir: &Path) {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let s = script(dir);
+    let on = |key: &str| s[key] == json!(true);
+    let arg = |f: &str| argv.iter().position(|a| a == f).and_then(|i| argv.get(i + 1)).cloned().unwrap_or_default();
+    heartbeat(dir);
+    let name = argv.first().map(|a| Path::new(a).file_name().unwrap().to_string_lossy().into_owned()).unwrap_or_default();
+    note(dir, &format!("node\t{name}\t{}", argv[1..].join("\t")));
+    let cwd = std::env::current_dir().unwrap();
+    note(dir, &format!("node-at\t{}\t{}", cwd.file_name().unwrap().to_string_lossy(), std::env::var("ELECTRON_RUN_AS_NODE").unwrap_or_default()));
+    if on("nodeHang") {
+        println!("working");
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    }
+    let out = PathBuf::from(arg("--out"));
+    if on("nodeFail") {
+        if name == "scrub-data.mjs" {
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::write(out.join("lessons.jsonl"), "{}\n").unwrap();
+        }
+        eprintln!("a name is still there");
+        std::process::exit(4);
+    }
+    match name.as_str() {
+        "scrub-data.mjs" => {
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::copy(Path::new(&arg("--in")).join("lessons.jsonl"), out.join("lessons.jsonl")).unwrap();
+        }
+        "make-checks.mjs" => {
+            std::fs::create_dir_all(out.parent().unwrap()).unwrap();
+            std::fs::write(&out, "{\"q\":\"one\"}\n").unwrap();
+        }
+        "clean-lessons.mjs" => {
+            let from = PathBuf::from(arg("--from"));
+            let made = out.join(from.file_name().unwrap());
+            std::fs::create_dir_all(&made).unwrap();
+            std::fs::copy(from.join("lessons.jsonl"), made.join("lessons.jsonl")).unwrap();
+            std::fs::write(out.join("CHANGES.md"), "- one lesson mended\n").unwrap();
+            std::fs::write(out.join("flagged.jsonl"), "").unwrap();
+        }
+        "make-pairs.mjs" => {
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::write(out.join("pref-info.json"), "{\"pairs\":3,\"marked\":5,\"kind\":\"bob\"}").unwrap();
+        }
+        _ => {
+            eprintln!("no such script");
+            std::process::exit(1);
+        }
+    }
+    println!("done");
+}
+
+/// A test home with a model-lab folder of Forge scripts, the fake Node beside the engines and a lesson set "talk".
+fn steps_home(tag: &str, fake_script: Value) -> Lab {
+    let mut lab = lab_home(tag, fake_script, json!({}));
+    let home = lab.root.join("home");
+    let forge = home.join("model-lab");
+    std::fs::create_dir_all(forge.join("forge")).unwrap();
+    std::fs::write(forge.join("forge").join("forge.mjs"), "").unwrap();
+    for s in ["scrub-data.mjs", "make-checks.mjs", "clean-lessons.mjs", "make-pairs.mjs", "expert-sweep.mjs"] {
+        std::fs::write(forge.join(s), "").unwrap();
+    }
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    std::fs::copy(std::env::current_exe().unwrap(), lab.tools.join(format!("node{ext}"))).unwrap();
+    let talk = lab.lab_dir().join("lessons").join("talk");
+    std::fs::create_dir_all(&talk).unwrap();
+    std::fs::copy(home.join("lessons.jsonl"), talk.join("lessons.jsonl")).unwrap();
+    std::fs::write(talk.join("write.json"), "{\"name\":\"Talk\",\"count\":20,\"done\":true}").unwrap();
+    lab.brain = steps_brain(&lab.root, &lab.tools);
+    lab
+}
+
+fn steps_brain(root: &Path, tools: &Path) -> Brain {
+    let mut b = brain_at(root);
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    b.machine.env.insert("BOB_NODE".into(), tools.join(format!("node{ext}")).to_string_lossy().into_owned());
+    b
+}
+
+impl Lab {
+    fn set_fake(&self, v: Value) {
+        std::fs::write(self.tools.join("fake.json"), v.to_string()).unwrap();
+    }
+    fn proto(&self, f: &str) -> Value {
+        read(&self.lab_dir().join("protocol").join(f))
+    }
+    fn run_of(&self, id: &str) -> Value {
+        read(&self.lab_dir().join("runs").join(id).join("run.json"))
+    }
+    fn nodes(&self) -> Vec<String> {
+        self.log().into_iter().filter(|l| l.starts_with("node\t")).collect()
+    }
+}
+
+fn of_type(t: &'static str) -> impl Fn(&Value) -> bool {
+    move |ev| ev["type"] == t
+}
+
+fn a_step_and_its_stop() {
+    let lab = steps_home("steps", json!({}));
+    let rx = lab.brain.lab.listen();
+    let talk = lab.lab_dir().join("lessons").join("talk");
+    let made = lab.lab_dir().join("lessons").join("talk-scrub");
+    let r = lab.post("/api/lab/step/run", json!({ "id": "pii-scrub", "form": { "set": "talk", "apiKey": "hf_abcdefghijklmnopqrstuvwxyz" } }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    assert_eq!(r.body["started"], true);
+    assert_eq!(r.body["notes"][0], "A new lesson set \"Talk, scrubbed\" is made. Talk itself is only read.");
+    let run = r.body["run"].as_str().unwrap().to_string();
+    assert!(run.starts_with("run-") && run.len() == "run-20261203T101010-abcdef".len(), "{run}");
+    let ev = until(&rx, of_type("lab-step"));
+    assert_eq!(ev.last().unwrap()["state"], "done");
+    assert_eq!(lab.nodes(), vec![format!("node\tscrub-data.mjs\t--in\t{}\t--out\t{}", talk.display(), made.display())]);
+    assert!(lab.log().contains(&"node-at\tmodel-lab\t1".to_string()), "{:?}", lab.log());
+    let w = read(&made.join("write.json"));
+    assert_eq!(w, json!({ "name": "Talk, scrubbed", "count": 20, "done": true, "scrubbedFrom": "talk" }));
+    let job = lab.proto("step-job.json");
+    assert_eq!((job["state"].clone(), job["pid"].clone(), job["message"].clone(), job["run"].clone()), (json!("done"), json!(0), json!("PII scrub is done."), json!(run)));
+    assert!(job["log"].as_str().unwrap().contains("pii-scrub-"));
+    let rec = lab.run_of(&run);
+    assert_eq!(rec["state"], "done");
+    assert_eq!(rec["settings"], json!({ "set": "talk" }), "a key never goes in a record");
+    assert_eq!(rec["inputs"][0]["path"], json!(talk.to_string_lossy()));
+    assert_eq!(rec["outputs"][0]["kind"], "lessons");
+    assert!(rec["outputs"][0]["id"].as_str().unwrap().starts_with("sha256:"));
+    let idx = read(&lab.lab_dir().join("index.json"));
+    assert_eq!(idx["items"][0]["parents"], json!([rec["inputs"][0]["id"]]));
+    assert_eq!(idx["items"][0]["run"], json!(run));
+
+    // A step that hangs: one at a time, then Stop.
+    lab.set_fake(json!({ "nodeHang": true }));
+    let r = lab.post("/api/lab/step/run", json!({ "id": "eval-sets", "form": {} }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let hung = r.body["run"].as_str().unwrap().to_string();
+    let r = lab.post("/api/lab/step/run", json!({ "id": "eval-sets" }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("A step is already running. One at a time.")));
+    assert_eq!(lab.post("/api/lab/step/stop", json!({})).body, json!({ "stopped": true }));
+    let job = lab.proto("step-job.json");
+    assert_eq!((job["state"].clone(), job["pid"].clone(), job["message"].clone()), (json!("stopped"), json!(0), json!("Stopped. Nothing it was making was kept.")));
+    assert_eq!(lab.run_of(&hung)["state"], "stopped");
+    lab.all_stopped();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(lab.proto("step-job.json")["state"], "stopped", "a step stopped by hand stays stopped");
+    assert_eq!(lab.post("/api/lab/step/stop", json!({})).body, json!({ "stopped": false }));
+
+    // A step that fails keeps nothing half-made.
+    lab.set_fake(json!({ "nodeFail": true }));
+    let r = lab.post("/api/lab/step/run", json!({ "id": "pii-scrub", "form": { "set": "talk" } }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let ev = until(&rx, of_type("lab-step"));
+    assert_eq!(ev.last().unwrap()["state"], "failed");
+    let job = lab.proto("step-job.json");
+    assert_eq!(job["message"], "It stopped (exit 4). The last lines of its log say why.");
+    assert!(!lab.lab_dir().join("lessons").join("talk-scrub-2").exists());
+    let log = std::fs::read_to_string(job["log"].as_str().unwrap()).unwrap();
+    assert!(log.contains("a name is still there"), "{log}");
+    assert_eq!(lab.run_of(job["run"].as_str().unwrap())["state"], "failed");
+
+    // The checks: a step that doesn't run here, no set, a form of null.
+    let r = lab.post("/api/lab/step/run", json!({ "id": "distillation" }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("That step doesn't run from here yet.")));
+    let r = lab.post("/api/lab/step/run", json!({ "id": "pii-scrub", "form": { "set": "none" } }));
+    assert_eq!(r.body["error"], "Pick a lesson set.");
+    let r = lab.post("/api/lab/step/run", json!({ "id": "pii-scrub", "form": null }));
+    assert_eq!(r.body["error"], "Cannot read properties of null (reading 'set')");
+    lab.all_stopped();
+}
+
+fn a_step_ends_with_the_brain() {
+    let mut lab = steps_home("steps-gone", json!({ "nodeHang": true }));
+    let r = lab.post("/api/lab/step/run", json!({ "id": "eval-sets" }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let r = lab.post("/api/lab/protocol/run", json!({ "tool": "pairs", "form": { "set": "talk" } }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let until = Instant::now() + Duration::from_secs(20);
+    while lab.nodes().len() < 2 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(lab.nodes().len(), 2);
+    // The brain stops: its Lab goes, and with it both scripts.
+    let old = std::mem::replace(&mut lab.brain, steps_brain(&lab.root, &lab.tools));
+    drop(old);
+    lab.all_stopped();
+}
+
+fn a_protocol_step_and_its_stop() {
+    let lab = steps_home("protocol", json!({}));
+    let rx = lab.brain.lab.listen();
+    let lessons = lab.lab_dir().join("lessons");
+    let r = lab.post("/api/lab/protocol/run", json!({ "tool": "clean", "form": { "set": "talk", "lightWeight": 3 } }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    assert_eq!(r.body["notes"], json!(["A new lesson set \"Talk, cleaned\" is made next to it. Talk itself is only read, never changed."]));
+    let ev = until(&rx, of_type("lab-protocol"));
+    assert_eq!(ev.last().unwrap()["state"], "done");
+    let work = lab.lab_dir().join("protocol").join("clean-work").join("talk");
+    assert_eq!(lab.nodes(), vec![format!("node\tclean-lessons.mjs\t--from\t{}\t--out\t{}\t--light-weight\t0.5", lessons.join("talk").display(), work.display())]);
+    let job = lab.proto("job.json");
+    assert_eq!(job["made"], "talk-clean");
+    assert_eq!(job["message"], "Made \"Talk, cleaned\": 20 lessons. Its change list (CHANGES.md) and the lessons to read by hand (flagged.jsonl) are in its folder.");
+    assert_eq!(read(&lessons.join("talk-clean").join("write.json")), json!({ "name": "Talk, cleaned", "count": 20, "done": true, "cleanedFrom": "talk" }));
+    assert!(lessons.join("talk-clean").join("CHANGES.md").exists());
+    assert!(!work.exists(), "the cleaning's work folder goes");
+    let rec = lab.run_of(job["run"].as_str().unwrap());
+    assert_eq!((rec["step"].clone(), rec["state"].clone()), (json!("dataset-cleaning"), json!("done")));
+    assert_eq!(rec["settings"], json!({ "tool": "clean", "set": "talk", "lightWeight": 3 }));
+    assert_eq!(rec["outputs"][0]["path"], json!(lessons.join("talk-clean").to_string_lossy()));
+
+    let r = lab.post("/api/lab/protocol/run", json!({ "tool": "pairs", "form": { "set": "talk-clean" } }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    until(&rx, of_type("lab-protocol"));
+    let job = lab.proto("job.json");
+    assert_eq!((job["state"].clone(), job["message"].clone()), (json!("done"), json!("3 pairs and 5 marked answers. Pick them on the Forge form under New ways to teach.")));
+    assert_eq!(lab.run_of(job["run"].as_str().unwrap())["outputs"][0]["kind"], "pairs");
+
+    // The sweep's checks: a set without its tool list.
+    let r = lab.post("/api/lab/protocol/run", json!({ "tool": "sweep", "form": { "set": "talk", "url": "http://127.0.0.1:8090/" } }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("This set has no toolsets.json (Bob's prompt and tools for each lesson), so the sweep can't ask the brain anything. Pick a set written by the Lab's lesson writer, or a cleaned copy of one.")));
+    let r = lab.post("/api/lab/protocol/run", json!({ "tool": "nope" }));
+    assert_eq!(r.body["error"], "There's no protocol step by that name.");
+
+    // Stopped by hand: as in Bob, the script's own end comes after and marks it failed (exit null where a signal
+    // ended it).
+    lab.set_fake(json!({ "nodeHang": true }));
+    let r = lab.post("/api/lab/protocol/run", json!({ "tool": "clean", "form": { "set": "talk" } }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let r = lab.post("/api/lab/protocol/run", json!({ "tool": "clean", "form": { "set": "talk" } }));
+    assert_eq!(r.body["error"], "A protocol step is already running. One at a time.");
+    let r = lab.post("/api/lab/step/run", json!({ "id": "eval-sets" }));
+    assert_eq!(r.body["error"], "A protocol step is running. One at a time.");
+    assert_eq!(lab.post("/api/lab/protocol/stop", json!({})).body, json!({ "stopped": true }));
+    let ev = until(&rx, of_type("lab-protocol"));
+    assert_eq!(ev.last().unwrap()["state"], "failed");
+    let job = lab.proto("job.json");
+    let code = if cfg!(windows) { "1" } else { "null" };
+    assert_eq!(job["message"], json!(format!("It stopped (exit {code}). The last lines of its log say why.")));
+    assert_eq!(lab.run_of(job["run"].as_str().unwrap())["state"], "failed");
+    lab.all_stopped();
+}
+
+fn a_pipeline_goes_on() {
+    let lab = steps_home("pipeline", json!({}));
+    let rx = lab.brain.lab.listen();
+    let pipes = lab.lab_dir().join("pipelines");
+    std::fs::create_dir_all(&pipes).unwrap();
+    let p = json!({ "name": "Scrub twice", "slug": "scrub-twice", "steps": [
+        { "id": "pii-scrub", "form": { "set": "talk" } },
+        { "id": "pii-scrub", "form": { "set": "@prev" } },
+        { "id": "eval-sets", "form": {} },
+        { "id": "dataset-cleaning", "form": {} },
+        { "id": "distillation", "form": {} },
+    ] });
+    std::fs::write(pipes.join("scrub-twice.json"), p.to_string()).unwrap();
+    let r = lab.post("/api/lab/pipeline/go", json!({ "slug": "Scrub Twice" }));
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    assert_eq!((r.body["started"].clone(), r.body["message"].clone()), (json!(true), json!("Step 1 of 5, PII scrub, started.")));
+    // The steps that run here hand on, one after another.
+    let done = std::cell::Cell::new(0);
+    until(&rx, |ev| {
+        if ev["type"] == "lab-step" && ev["state"] == "done" {
+            done.set(done.get() + 1);
+        }
+        done.get() == 3
+    });
+    let lessons = lab.lab_dir().join("lessons");
+    assert!(lessons.join("talk-scrub-scrub").join("lessons.jsonl").exists(), "the second scrub took the first one's lessons");
+    let nodes = lab.nodes();
+    assert_eq!(nodes.len(), 3);
+    assert!(nodes[1].contains(&format!("--in\t{}\t", lessons.join("talk-scrub").display())), "{nodes:?}");
+    assert!(nodes[2].starts_with("node\tmake-checks.mjs\t--out\t"));
+    let r = lab.post("/api/lab/pipeline/go", json!({ "slug": "scrub-twice" }));
+    assert_eq!(r.body, json!({ "started": false, "waiting": "page", "message": "Step 4 of 5, Dataset cleaning, starts from its own page. When it's done, press Continue here." }));
+    let mut p2 = p.clone();
+    p2["skipped"] = json!([3]);
+    std::fs::write(pipes.join("scrub-twice.json"), p2.to_string()).unwrap();
+    let r = lab.post("/api/lab/pipeline/go", json!({ "slug": "scrub-twice" }));
+    assert_eq!((r.body["waiting"].clone(), r.body["message"].clone()), (json!("rented"), json!("Step 5 of 5, Distillation, runs on a rented card. Start it from the Forge with your own caps; they start at $0.")));
+    assert!(r.body["draft"].is_object());
+    let r = lab.post("/api/lab/pipeline/go", json!({ "slug": "none" }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("There's no pipeline by that name.")));
+    // A step that takes the lessons before it, when that step made none.
+    std::fs::write(pipes.join("checks-first.json"), json!({ "name": "Checks first", "slug": "checks-first", "steps": [{ "id": "eval-sets", "form": {} }, { "id": "pii-scrub", "form": { "set": "@prev" } }] }).to_string()).unwrap();
+    assert_eq!(lab.post("/api/lab/pipeline/go", json!({ "slug": "checks-first" })).status, 200);
+    until(&rx, of_type("lab-step"));
+    let r = lab.post("/api/lab/pipeline/go", json!({ "slug": "checks-first" }));
+    assert_eq!(r.body, json!({ "started": false, "message": "Step 2 of 2, PII scrub, takes the lessons the step before made, and that step made none." }));
+    lab.all_stopped();
+}
+
 /// The cutters, byte for byte against Bob's.
 fn the_cutters_match_bob() {
     let root = std::env::temp_dir().join(format!("ls-labcut-{}", std::process::id()));
@@ -1366,6 +1658,10 @@ fn main() {
         fake(&stem);
         return;
     }
+    if stem == "node" {
+        fake_node(exe.parent().unwrap());
+        return;
+    }
     let tests: [(&str, fn()); 7] = [
         ("the cutters match Bob's", the_cutters_match_bob),
         ("the checks before a job", the_checks_before_a_job),
@@ -1392,10 +1688,16 @@ fn main() {
         ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
         ("a lesson set exported", a_lesson_set_exported),
     ];
+    let steps: [(&str, fn()); 4] = [
+        ("a step and its stop", a_step_and_its_stop),
+        ("a step ends with the brain", a_step_ends_with_the_brain),
+        ("a protocol step and its stop", a_protocol_step_and_its_stop),
+        ("a pipeline goes on", a_pipeline_goes_on),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }
