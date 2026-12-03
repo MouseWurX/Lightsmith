@@ -1,0 +1,4 @@
+{"pack":"facts","run":1,"group":"science","q":"What is 2+2?","answer":"4","ok":true}
+
+{"pack":"facts","run":1,"q":"Say \"hi\", then stop","answer":"=SUM(A1)\nnext line","ok":false}
+{"pack":"code","run":2,"group":"","q":"-1 or +1?","answer":"@home, yes","ok":"maybe"}

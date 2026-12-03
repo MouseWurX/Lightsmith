@@ -1,0 +1,1 @@
+{"brain":{"name":"Four","sha256":"ab","sizeGB":10.5,"expertsKept":96,"quant":"Q4_K_M","template":"plain-cut","parent":"Base"},"where":{"place":"home","engine":"Brain Engine","settings":"x"},"when":"2026-11-02","scores":{"Lab test (all)":61,"Tools":70},"speed":{"tps":40.2,"prefillTps":900},"7":"seven","memory":{"gb":12}}
