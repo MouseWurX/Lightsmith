@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record")
+    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -101,6 +101,10 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
+        "calculate" => super::calc::summary(args),
+        "compare_files" => super::compare::summary(args),
+        "query_data" => super::data::query_summary(args),
+        "make_chart" => super::data::chart_summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -125,8 +129,69 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
+        "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
+        "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),
+        "query_data" => super::data::query(c.env, args, super::self_help::tool_on(&c.env.cfg, "dataQuery")),
+        "make_chart" => super::data::chart(c.env, args, super::self_help::tool_on(&c.env.cfg, "charts"), c.now),
         other => unsupported(format!("running the {other} tool")),
     }
+}
+
+/// web.js WEB_TOOLS and webOn: the web tools run only while Web search is on.
+pub const WEB_TOOLS: &[&str] = &["web_search", "fetch_page"];
+pub fn web_on(cfg: &Value) -> bool {
+    cfg.get("webSearch") == Some(&Value::Bool(true))
+}
+
+/// more-tools.js SWITCHES: the More tools switch a tool needs.
+pub fn more_switch(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "calculate" => "calculator",
+        "make_password" => "passwords",
+        "read_email" => "email",
+        "manage_email" => "emailTidy",
+        "read_calendar" => "calendar",
+        "watch_page" => "pageWatch",
+        "call_api" => "webApi",
+        "query_data" => "dataQuery",
+        "make_chart" => "charts",
+        "check_spelling" => "spellCheck",
+        "meeting_notes" => "meetingNotes",
+        "compare_files" => "compareFiles",
+        "read_picture_text" => "pictureText",
+        _ => return None,
+    })
+}
+
+/// Why a tool can't be used right now: brain-tool-runs.js runToolNow's `usable` check, for the More tools, Web search
+/// and the Hands. Web search off is the Set it up card's case; a Hand's tool says why in the Hand's words (no
+/// "Error:", as in Node); any other is Node's "can't be used" error.
+pub enum Unusable {
+    Web,
+    Says(String),
+}
+
+pub fn unusable(env: &Env, name: &str) -> Option<Unusable> {
+    let cfg = &env.cfg;
+    let switch_off = more_switch(name).is_some_and(|k| !super::self_help::tool_on(cfg, k));
+    let os = match env.os {
+        super::Os::Win => "win",
+        super::Os::Mac => "mac",
+        super::Os::Linux => "linux",
+    };
+    let hand = crate::hands::hand_of_tool(name);
+    let hand_off = hand.is_some_and(|id| !crate::hands::hand_on(cfg, id, os));
+    let web_off = WEB_TOOLS.contains(&name) && !web_on(cfg);
+    if !(switch_off || hand_off || web_off) {
+        return None;
+    }
+    if web_off {
+        return Some(Unusable::Web);
+    }
+    if let Some(id) = hand {
+        return Some(Unusable::Says(crate::hands::hand_off_why(cfg, id, os)));
+    }
+    Some(Unusable::Says(format!("Error: {name} can't be used on this replicant matrix right now.")))
 }
 
 fn cfg_str(env: &Env, k: &str) -> String {

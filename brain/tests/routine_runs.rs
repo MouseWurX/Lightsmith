@@ -577,8 +577,8 @@ fn the_small_brain_answers_a_brain_step() {
     assert_eq!(run["steps"][1]["tries"], 2);
 }
 
-/// The real tool runner in a routine: the notice board gets its item; a tool the Rust runner hasn't ported fails its
-/// step by name.
+/// The real tool runner in a routine: the notice board gets its item; calculate runs, but a routine sends the tool
+/// table's field (expression) where the tool reads sum, so the step fails as in Node, after its second try.
 #[test]
 fn tool_steps_use_bobs_tool_runner() {
     let h = home("tools", json!({}));
@@ -592,7 +592,101 @@ fn tool_steps_use_bobs_tool_runner() {
     let run = ended_run(&h, &id, r.body["run"]["id"].as_str().unwrap());
     let board = read(h.root.join("home/inn/notice-board.md"));
     assert!(board.contains("Water the plants"), "{board}\n{run}");
-    assert_eq!((run["status"].clone(), run["failedAt"].clone(), run["error"].clone()), (json!("failed"), json!("n3"), json!("not ported yet: running the calculate tool")));
+    assert_eq!((run["status"].clone(), run["failedAt"].clone(), run["error"].clone()), (json!("failed"), json!("n3"), json!("There was no sum to work out.")));
+    assert_eq!(run["steps"].as_array().unwrap().last().unwrap()["tries"], 2, "{run}");
+    let book = read(h.root.join("home").join("inn").join("logbook.md"));
+    assert!(book.contains("calculate: There was no sum to work out."), "{book}");
+}
+
+/// A tool step that can't be used right now answers as Node's runToolNow does: Web search off is the Set it up card's
+/// words (not an error, so the step goes on with them), a Hand that is off says so (also not an error), a More tools
+/// switch that is off is "can't be used", and a tool the Rust runner hasn't ported fails by name.
+#[test]
+fn tool_steps_that_cannot_run_now() {
+    let h = home("unusable", json!({ "moreTools": { "compareFiles": false, "email": true } }));
+    let step = |name: &str, tool: &str, f: Value| {
+        let mut f = f;
+        f["tool"] = json!(tool);
+        let nodes = json!([{ "id": "n1", "kind": "trigger.manual", "f": {} }, { "id": "n2", "kind": "tool", "f": f }]);
+        let id = routine(&h.brain, name, nodes, json!([wire("n1", "then", "n2")]));
+        let r = post(&h.brain, json!({ "runNow": id }));
+        ended_run(&h, &id, r.body["run"]["id"].as_str().unwrap())
+    };
+    let run = step("Web", "web_search", json!({ "query": "weather" }));
+    assert_eq!(run["status"], "done", "{run}");
+    assert_eq!(run["steps"][1]["out"]["text"], "Not on yet: \"Web search\" stays off until Tester presses Switch it on on the card under this chat. Say what it does in one line; you can do it after the press. Don't say it's on.", "{run}");
+    let run = step("Office", "office_read", json!({ "path": "/x.docx" }));
+    assert_eq!(run["status"], "done", "{run}");
+    assert_eq!(run["steps"][1]["out"]["text"], "The \"Office documents and converting\" Hand is off. Tester can turn it on in Settings, Hands.", "{run}");
+    let run = step("Compare", "compare_files", json!({ "a": "/a.txt", "b": "/b.txt" }));
+    assert_eq!((run["status"].clone(), run["error"].clone()), (json!("failed"), json!("compare_files can't be used on this replicant matrix right now.")), "{run}");
+    let run = step("Mail", "read_email", json!({ "days": "1" }));
+    assert_eq!((run["status"].clone(), run["error"].clone()), (json!("failed"), json!("not ported yet: running the read_email tool")), "{run}");
+    let book = read(h.root.join("home").join("inn").join("logbook.md"));
+    assert!(book.contains("offered to switch on web"), "{book}");
+}
+
+/// compare_files through Bob's tool runner (as the agent runs it too): the changes in Node's words, the same file, a
+/// file outside the readable folders, a document (not ported), and the routine's own fields (a and b, which the tool
+/// doesn't read, so it asks for both paths, as in Node).
+#[test]
+fn compare_files_through_the_tool_runner() {
+    use lightsmith_brain::routine_run::call_tool;
+    let h = home("compare", json!({ "moreTools": { "compareFiles": true } }));
+    let drop = h.root.join("drop");
+    let other = h.root.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(h.root.join("config.json"), serde_json::to_string(&json!({ "routinesOut": h.root.join("out"), "readRoots": [drop] })).unwrap()).unwrap();
+    std::fs::write(drop.join("a.txt"), "one\ntwo\n").unwrap();
+    std::fs::write(drop.join("b.txt"), "one\r\n2\r\n").unwrap();
+    std::fs::write(drop.join("c.docx"), "PK").unwrap();
+    std::fs::write(other.join("d.txt"), "x").unwrap();
+    let p = |f: &PathBuf| f.to_string_lossy().to_string();
+    let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("a.txt")), "second": p(&drop.join("b.txt")) }));
+    assert!(ok, "{text}");
+    assert_eq!(text, "1 line changed, 0 added, 0 taken out, in 1 place.\nKey: \"~\" a changed line, with [-old words-] {+new words+}; \"+\" added; \"-\" taken out; plain lines are around the change.\n\n@ first file line 2, second file line 2\n  one\n~ [-two-]{+2+}\n  \n\nSay what changed in plain words, most important first. Don't paste this list back.");
+    let (text, _) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("a.txt")), "second": p(&drop.join("a.txt")) }));
+    assert_eq!(text, "a.txt and a.txt are the same, word for word.");
+    let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("a.txt")), "second": p(&other.join("d.txt")) }));
+    assert_eq!((text, ok), (format!("Error: I'm not allowed to read {}.", p(&other.join("d.txt"))), false));
+    let (text, _) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("c.docx")), "second": p(&drop.join("a.txt")) }));
+    assert_eq!(text, "Error: not ported yet: comparing a .docx file by its words (doc-text.js)");
+    let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "a": p(&drop.join("a.txt")), "b": p(&drop.join("b.txt")) }));
+    assert_eq!((text, ok), ("Error: Give the full path to both files.".to_string(), false));
+    let book = read(h.root.join("home").join("inn").join("logbook.md"));
+    assert!(book.contains("compare: a.txt with b.txt"), "{book}");
+}
+
+/// query_data and make_chart through Bob's tool runner: a look at a CSV, a SELECT checked and then not run (SQL is not
+/// ported), a chart from a table saved in the painter folder, and the routine's own fields (path, which the tools
+/// don't read, so they answer as Node does, without an error).
+#[test]
+fn data_and_charts_through_the_tool_runner() {
+    use lightsmith_brain::routine_run::call_tool;
+    let h = home("data", json!({ "moreTools": { "dataQuery": true, "charts": true } }));
+    let drop = h.root.join("drop");
+    std::fs::write(h.root.join("config.json"), serde_json::to_string(&json!({ "routinesOut": h.root.join("out"), "readRoots": [drop] })).unwrap()).unwrap();
+    let csv = drop.join("sales.csv");
+    std::fs::write(&csv, "Month,Total sales\nJan,\"$1,200\"\nFeb,900\n").unwrap();
+    let p = csv.to_string_lossy().to_string();
+    let (text, ok) = call_tool(&h.brain, "query_data", &json!({ "file": p, "action": "look" }));
+    assert!(ok, "{text}");
+    assert_eq!(text, "CSV with 2 rows. Table: data. Columns (SQL name = heading): month = \"Month\", total_sales = \"Total sales\".\nFirst rows:\nmonth | total_sales\n--- | ---\nJan | 1200\nFeb | 900");
+    let (text, _) = call_tool(&h.brain, "query_data", &json!({ "file": p, "action": "ask", "sql": "delete from data" }));
+    assert_eq!(text, "Error: Only SELECT queries: this tool only reads.");
+    let (text, _) = call_tool(&h.brain, "query_data", &json!({ "file": p, "action": "ask", "sql": "select * from data" }));
+    assert_eq!(text, "Error: not ported yet: SQL on a data file (node:sqlite)");
+    let (text, ok) = call_tool(&h.brain, "query_data", &json!({ "path": p, "sql": "select 1" }));
+    assert_eq!((text.as_str(), ok), ("Give the full path to the file.", true));
+    let (text, ok) = call_tool(&h.brain, "make_chart", &json!({ "table": "a,b\nx,1\ny,2", "title": "Two" }));
+    assert_eq!((text.as_str(), ok), ("Drew the bar chart \"Two\" from 2 rows. It shows in the chat with a Save as card (PNG, SVG or PDF). Say so in one line; don't list the numbers again unless asked.", true));
+    let painted: Vec<PathBuf> = std::fs::read_dir(h.root.join("home").join("inn").join("painter")).unwrap().flatten().map(|e| e.path()).collect();
+    assert_eq!(painted.len(), 1);
+    assert_eq!(read(painted[0].clone()), "%% Two\nxychart-beta\n  title \"Two\"\n  x-axis [\"x\", \"y\"]\n  y-axis \"b\"\n  bar [1, 2]\n");
+    let (text, ok) = call_tool(&h.brain, "make_chart", &json!({ "file": p }));
+    assert!(ok && text.starts_with("Drew the bar chart \"Chart\" from 2 rows."), "{text}");
+    let (text, ok) = call_tool(&h.brain, "make_chart", &json!({ "path": p, "kind": "pie", "title": "T" }));
+    assert_eq!((text.as_str(), ok), ("Give a file or a table of numbers to draw.", true));
 }
 
 /// The groups' background work starts only when asked, and ends with the brain; a run going when the brain stops is
