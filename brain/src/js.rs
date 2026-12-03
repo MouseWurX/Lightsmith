@@ -371,6 +371,19 @@ pub fn real(p: &Path) -> PathBuf {
     }
 }
 
+/// fs.readdirSync's order: libuv's scandir sorts the names byte by byte (strcmp) on Unix; on Windows it keeps the
+/// order the system lists the folder in (unproven in our lab on Windows, as we have yet to test).
+pub fn read_dir(p: &Path) -> std::io::Result<Vec<std::fs::DirEntry>> {
+    #[allow(unused_mut)]
+    let mut list: Vec<std::fs::DirEntry> = std::fs::read_dir(p)?.flatten().collect();
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        list.sort_by(|a, b| a.file_name().as_bytes().cmp(b.file_name().as_bytes()));
+    }
+    Ok(list)
+}
+
 /// fs.existsSync.
 pub fn exists(p: &Path) -> bool {
     p.exists()

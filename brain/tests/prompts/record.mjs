@@ -23,6 +23,9 @@
 // for an event of type waitFor when given, and keeps the files named in look as they are afterwards (looked). With
 // offer, the body's id is the last Set it up card's; with follow, the last job runs again and its "done" is waited for.
 //
+// A case with filesAgeMs: its files are dated that much before the clock (filesAge: one file's own age). A case with programs: small programs in the
+// home that print their out and end with their code ({ out, code }), for run_command.
+//
 // A case with web: the pages a fake web answers with (fake-pc.mjs), so the web tools never reach the internet; every
 // request Bob sent there is kept, in order, as webAsked ([method, address, headers]).
 //
@@ -84,9 +87,18 @@ async function recordCase(name, c) {
       fs.mkdirSync(path.dirname(f), { recursive: true });
       // <HOME> in a seeded file is the temp folder (a list that names a file by its full path).
       fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
-      // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
-      const at = new Date(Date.parse(c.clock || cases.clock));
+      // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day); filesAgeMs
+      // earlier when the case says (files that didn't just arrive, which tidy and sort_files leave alone), and a file
+      // named in the case's filesAge that much earlier instead (list_folder sorted by newest).
+      const at = new Date(Date.parse(c.clock || cases.clock) - ((c.filesAge || {})[rel] ?? (c.filesAgeMs || 0)));
       fs.utimesSync(f, at, at);
+    }
+    // A case's programs (run_command and run_recipe): a small shell script that prints its words and ends with its
+    // code. tests/live.rs writes the same script, or on Windows the stand-in program (tests/support/stand_in.rs).
+    for (const [rel, p] of Object.entries(c.programs || {})) {
+      const f = path.join(home, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, `#!/bin/sh\nprintf '%s' '${String(p.out || '').replaceAll("'", "'\\''")}'\nexit ${Number(p.code || 0)}\n`, { mode: 0o755 });
     }
     const log = path.join(tmp, 'requests.jsonl');
     const webLog = path.join(tmp, 'web.jsonl');
