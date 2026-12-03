@@ -247,8 +247,30 @@ impl Fetch for Curl {
 /// Plain HTTP/1.1 to a server on this computer (http://127.0.0.1:port/...): tests and their fake servers.
 pub struct Plain;
 
+/// A connection to a server on this computer that a cut ends while a read waits. Shutting the socket down from another
+/// thread wakes a waiting read on Linux and Mac but not always on Windows, so each read waits at most a moment and
+/// tries again until data comes or the cut is made. Nothing else limits how long a read may wait.
+struct Wakeful {
+    s: std::net::TcpStream,
+    cut: Arc<Cut>,
+}
+
+impl Read for Wakeful {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        loop {
+            if self.cut.is_cut() {
+                return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "cut"));
+            }
+            match self.s.read(buf) {
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => continue,
+                r => return r,
+            }
+        }
+    }
+}
+
 struct PlainBody {
-    r: BufReader<std::net::TcpStream>,
+    r: BufReader<Wakeful>,
     left: Option<u64>,
 }
 
@@ -288,7 +310,8 @@ impl Fetch for Plain {
         }
         req.push_str("\r\n");
         s.write_all(req.as_bytes()).map_err(|_| "fetch failed".to_string())?;
-        let mut r = BufReader::new(s);
+        let _ = s.set_read_timeout(Some(std::time::Duration::from_millis(250)));
+        let mut r = BufReader::new(Wakeful { s, cut: cut.clone() });
         let (status, headers) = read_head(&mut r)?;
         let left = if method == "HEAD" { Some(0) } else { headers.iter().rev().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse().ok()) };
         Ok(Opened { status, headers, body: Box::new(PlainBody { r, left }) })

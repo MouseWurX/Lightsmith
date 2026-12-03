@@ -248,7 +248,7 @@ fn the_tested_llama_cpp_build_goes_in_and_an_update_keeps_the_old_one() {
     assert_eq!((r.body["phase"].clone(), r.body["steps"].clone()), (json!("finding"), json!(["finding", "downloading", "checking", "unpacking", "done"])), "{}", r.body);
     let l = wait_for(&h.brain, "engine:llamacpp", finished);
     assert_eq!((l["state"].clone(), l["note"].clone()), (json!("done"), json!(format!("{name} ({TESTED})"))), "{l}");
-    let dir = h.root.join("home/llama.cpp");
+    let dir = h.root.join("home").join("llama.cpp");
     assert_eq!(read(&dir.join("llama-server")), "new server");
     assert!(dir.join("libggml.so").exists() && !dir.join("build/bin/llama-server").exists() && !dir.join(format!("{name}.part")).exists());
     #[cfg(unix)]
@@ -302,7 +302,7 @@ fn an_incomplete_update_is_kept_aside_until_its_files_come() {
     // The newest build ("Get newer build"): the processor build, which (here) came without its libraries.
     let newest = json!({ "tag_name": "b12400", "assets": [asset("ggml-org/llama.cpp", "b12400", &pn, &part, Some(format!("sha256:{}", sha256(&part))))] });
     h.gh.pages.lock().unwrap().insert(format!("{LLAMA}?per_page=15"), json!([{ "tag_name": "b12401", "draft": true, "assets": [] }, newest]));
-    let dir = h.root.join("home/llama.cpp");
+    let dir = h.root.join("home").join("llama.cpp");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("llama-server"), "old server").unwrap();
     std::fs::write(dir.join("libggml.so"), "old ggml").unwrap();
@@ -368,7 +368,7 @@ fn damaged_unchecked_and_untrusted_downloads_are_refused() {
     let name = format!("llama-{TESTED}-bin-ubuntu-x64.tar.gz");
     let port = serve(vec![(name.clone(), body.clone())], Arc::new(Knobs::default()));
     let h = home("refused", port);
-    let dir = h.root.join("home/llama.cpp");
+    let dir = h.root.join("home").join("llama.cpp");
     let set = |a: Value| {
         h.gh.pages.lock().unwrap().insert(format!("{LLAMA}/tags/{TESTED}"), json!({ "tag_name": TESTED, "assets": [a] }));
     };
