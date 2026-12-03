@@ -13,7 +13,7 @@
   "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
   "gpu": null,
   "appDir": "/home/user/lightsmith/.claude/worktrees/agent-aa5710ca8e359ceda/target/release/deps",
-  "diskFree": 57103785984,
+  "diskFree": 57103003648,
   "env": {
     "HOME": "/root"
   }

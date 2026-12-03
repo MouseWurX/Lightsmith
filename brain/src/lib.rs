@@ -24,6 +24,7 @@ pub mod host;
 pub mod js;
 pub mod lab;
 pub mod lab_pages;
+pub mod memory;
 pub mod models;
 pub mod painter;
 pub mod outside;
@@ -220,6 +221,9 @@ pub const ROUTES: &[Route] = &[
     // turns are Node's memory (Rust gives what Node gives with no window and no turn logged yet).
     Route { group: "safety-live", method: "GET", path: "/api/private-web", handle: safety::get_private_web },
     Route { group: "safety-live", method: "GET", path: "/api/trace-log", handle: safety::get_trace_log },
+    // Bob's memory file for Settings (memory.rs). Cut-over: a scrambled memory file opens in Node once the passcode was
+    // typed (the key is Node's memory); Rust answers it as Node does while locked.
+    Route { group: "memory", method: "GET", path: "/api/memory/text", handle: memory::get_memory_text },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

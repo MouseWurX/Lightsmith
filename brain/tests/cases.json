@@ -73,7 +73,8 @@
       "GET /api/quarantine",
       "GET /api/no-internet",
       "GET /api/private-web",
-      "GET /api/trace-log"
+      "GET /api/trace-log",
+      "GET /api/memory/text"
     ],
     "chatty": [
       "GET /api/history",
@@ -397,6 +398,12 @@
       "GET /api/no-internet",
       "GET /api/private-web",
       "GET /api/trace-log"
+    ],
+    "memory": [
+      "GET /api/memory/text"
+    ],
+    "memory-sealed": [
+      "GET /api/memory/text"
     ]
   }
 }

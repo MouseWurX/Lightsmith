@@ -3268,6 +3268,13 @@
       "locked": false
     }
   },
+  "GET /api/memory/text": {
+    "status": 200,
+    "body": {
+      "text": "",
+      "locked": false
+    }
+  },
   "GET /api/models": {
     "status": 200,
     "body": {
