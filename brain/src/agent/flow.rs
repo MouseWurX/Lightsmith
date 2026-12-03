@@ -346,6 +346,10 @@ struct Ctx {
     record_checked: bool,
     promise_checked: bool,
     promise_undone_said: bool,
+    /// Read what you were given (ctx.readFirst): Some(named) when the ask hands him something to read.
+    read_first: Option<bool>,
+    read_first_bounced: bool,
+    read_first_nudged: bool,
     hand_off_said: bool,
     fix_offered: bool,
     /// markCant: the "I can't" answer (its place in the chat) and how many tool results there were then.
@@ -396,6 +400,9 @@ impl Ctx {
             record_checked: false,
             promise_checked: false,
             promise_undone_said: false,
+            read_first: None,
+            read_first_bounced: false,
+            read_first_nudged: false,
             hand_off_said: false,
             fix_offered: false,
             cant_at: None,
@@ -424,9 +431,35 @@ impl Ctx {
     }
 }
 
+/// brain-words.js staleHandErrors: a Hand tool's failed result from an earlier turn is sent as a note that it may be
+/// out of date (tool-kinds.js failedResult: `ok` false, or no `ok` and the words start with "Error:").
+pub fn stale_hand_errors(msgs: &[Value], turn_start: usize) -> Vec<Value> {
+    msgs.iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let failed = match m.get("ok") {
+                Some(Value::Bool(b)) => !b,
+                _ => m.get("content").map(|c| match c {
+                    Value::String(s) => s.clone(),
+                    v => crate::js::string(Some(v)),
+                }).unwrap_or_default().starts_with("Error:"),
+            };
+            if i < turn_start && m["role"] == "tool" && m.get("tool_name").and_then(Value::as_str).is_some_and(tools::hand_tool) && failed {
+                let text = crate::js::string(m.get("content"));
+                let text = text.strip_prefix("Error:").map(|t| t.trim_start_matches(crate::js::is_js_space)).unwrap_or(&text);
+                let mut out = m.clone();
+                out["content"] = json!(format!("(An earlier try failed: {}. That may be out of date, because Bob's Hands can be fixed or switched on since. To do it now, call the tool again; don't repeat this.)", crate::js::slice(text, 193)));
+                out
+            } else {
+                m.clone()
+            }
+        })
+        .collect()
+}
+
 /// tool-kinds.js volatile looks: their answer changes between calls, so they are never repeats (brain-words.js isLook).
 const VOLATILE: &[&str] = &["app_look", "list_schedules", "make_password", "read_email", "tool_record", "read_calendar"];
-/// brain-words.js DOING_TOOLS (the Hand tools are off on every home this port runs).
+/// brain-words.js DOING_TOOLS (with HAND_TOOLS, the tools whose failure asks for one other route).
 const DOING_TOOLS: &[&str] = &["write_file", "edit_file", "save_spreadsheet"];
 /// loop-help.js LOOK_TOGETHER: read-only looks that don't wait on anyone and aren't volatile.
 const TOGETHER: &[&str] = &["list_folder", "read_file", "git_look", "code_map", "search_files", "find_in_documents", "bob_help", "show_made", "web_search", "fetch_page"];
@@ -706,6 +739,11 @@ impl Turn<'_> {
             self.msgs.push(hidden(&words::FACTS_RECALL_NOTE.replace("{{WHO}}", &who)));
             self.driver.event(json!({ "type": "announce", "text": FACTS_ANNOUNCE }));
         }
+        // Read what you were given (facts-first.js, off unless switched on): a file or folder named in the ask is read
+        // before he answers or asks; "my documents" without a path means he looks in his readable folders first.
+        if !again && !ctx.no_tools && facts::read_first_on(&env.cfg) {
+            ctx.read_first = facts::read_first_ask(&self.text);
+        }
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
@@ -751,9 +789,6 @@ impl Turn<'_> {
             ctx.retrying = false;
             let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
-            if self.msgs[self.view_from..turn_start].iter().any(|m| m["role"] == "tool" && m.get("tool_name").and_then(Value::as_str).is_some_and(tools::hand_tool)) {
-                return unsupported("an older Hand tool result in the chat (brain-words.js staleHandErrors)");
-            }
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
             let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
@@ -762,7 +797,8 @@ impl Turn<'_> {
             let memory = loaded_ctx.unwrap_or_else(|| chat_ctx(&env.cfg)) as usize;
             let fixed = (js_len(&steady) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
             self.fit_memory(turn_start, memory, fixed)?;
-            let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
+            // brain-words.js staleHandErrors: a Hand tool's failed result from an earlier turn goes as "may be out of date".
+            let mut view: Vec<Value> = stale_hand_errors(&self.msgs, turn_start).split_off(self.view_from);
             let track = if ctx.last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who) };
             if !track.is_empty() {
                 view.push(json!({ "role": "system", "content": track }));
@@ -811,6 +847,20 @@ impl Turn<'_> {
             let has_calls = calls_of(&self.msgs[self.msgs.len() - 1]).is_some();
             if has_calls {
                 self.mend_calls(ctx, &tools)?;
+                // Read what you were given: a question card before he has looked goes back once, with where to look.
+                if let Some(named) = ctx.read_first {
+                    let last = self.msgs.len() - 1;
+                    if !ctx.read_first_bounced && !facts::looked_local(&self.msgs[turn_start..]) {
+                        if let Some(calls) = self.msgs[last]["tool_calls"].as_array_mut() {
+                            for c in calls.iter_mut() {
+                                if c.pointer("/function/name").and_then(Value::as_str) == Some("ask_user") && c.get("bounce").is_none() {
+                                    c["bounce"] = json!(facts::read_first_bounce(named));
+                                    ctx.read_first_bounced = true;
+                                }
+                            }
+                        }
+                    }
+                }
             }
             let last = self.msgs.len() - 1;
             if !js::trim(self.msgs[last]["content"].as_str().unwrap_or("")).is_empty() {
@@ -959,6 +1009,22 @@ impl Turn<'_> {
             if let Some(i) = *ri {
                 self.msgs[i]["content"] = json!(format!("{text}{}", guards::PROMISE_UNDONE_LINE));
             }
+        }
+        // Read what you were given: an answer (or a question back) before he looked at the file or folder: one more go.
+        if let Some(named) = ctx.read_first.filter(|_| !empty && !ctx.read_first_nudged && !ctx.no_tools && nudge_ok && !facts::looked_local(&self.msgs[turn_start..])) {
+            ctx.read_first_nudged = true;
+            for n in ["read_file", "list_folder", "search_files", "office_read"] {
+                if let Some(g) = ctx.groups.as_ref().and_then(|g| g.group_of(n)) {
+                    ctx.groups.as_mut().unwrap().add(&g);
+                }
+            }
+            if ctx.cant_at.is_none() {
+                ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+            }
+            self.msgs.push(hidden(&facts::read_first_nudge(named, &who)));
+            ctx.retrying = true;
+            self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            return Ok(Next::Again);
         }
         // Facts first: an answer to a question of fact with no look-up behind it: one more go to search, then answer again.
         if !empty && ctx.facts && self.facts.as_ref().is_some_and(|f| !f.nudged) && !ctx.no_tools && phase != Phase::Plan && nudge_ok && !facts::looked_up_web(&self.msgs[turn_start..]) {
@@ -1224,7 +1290,7 @@ impl Turn<'_> {
             }
             let key = key_of(call);
             let volatile = VOLATILE.contains(&name.as_str());
-            let doing = DOING_TOOLS.contains(&name.as_str()) && !volatile;
+            let doing = (DOING_TOOLS.contains(&name.as_str()) || tools::hand_tool(&name)) && !volatile;
             let again = if volatile { "new" } else { repeat_check(&mut ctx.calls_seen, &key) };
             let mut ran_it = false;
             let mut ok: Option<bool> = None;
@@ -1312,7 +1378,13 @@ impl Turn<'_> {
                     }
                     if failed_now && !ctx.alt_tried {
                         ctx.alt_tried = true;
-                        ctx.groups.as_mut().unwrap().add("documents");
+                        // The other routes need their tools: the switched-on Hands' groups, then documents (a group
+                        // this home doesn't have is skipped by add).
+                        let g = ctx.groups.as_mut().unwrap();
+                        for h in tools::hand_ids() {
+                            g.add(&h);
+                        }
+                        g.add("documents");
                     }
                     if !failed_now && !t.contains("said no") {
                         ctx.done_this_turn.push(format!("{name}: {t}"));

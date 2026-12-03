@@ -394,13 +394,13 @@ fn scrub(v: &Value, root: &str) -> Value {
     serde_json::from_str(&scrub_text(&serde_json::to_string(v).unwrap(), root)).unwrap()
 }
 
-/// New reminders' ids, new topics' ids as the housekeeping brain is shown them ("<id>: <project> > <name>" in its
+/// A file job's undo id (hands-files.js applyFiles, the first 8 hex digits of a random id), new reminders' ids, new topics' ids as the housekeeping brain is shown them ("<id>: <project> > <name>" in its
 /// list of topics) and a chart's file name ending (diagram.js saveDiagram's random 6 hex digits), random in Node and
 /// here, numbered by where each first appears on its side.
 fn rands(t: &str, seen: &mut Vec<String>) -> String {
-    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd").unwrap();
+    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd|Undo id: ([0-9a-f]{8})").unwrap();
     for c in re.captures_iter(t) {
-        let id = c.get(1).or(c.get(2)).or(c.get(3)).map(|m| m.as_str().to_string()).unwrap_or_default();
+        let id = c.get(1).or(c.get(2)).or(c.get(3)).or(c.get(4)).map(|m| m.as_str().to_string()).unwrap_or_default();
         if !seen.contains(&id) {
             seen.push(id);
         }
@@ -603,7 +603,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
     // Ollama-style models folder, and the case's files.
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
-    for (k, v) in case.get("settings").and_then(Value::as_object).into_iter().flatten() {
+    // <HOME> in the settings (a folder ticked for Hands) is the temp folder, as record.mjs writes it.
+    let settings: Value = serde_json::from_str(&serde_json::to_string(case.get("settings").unwrap_or(&json!({}))).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap();
+    for (k, v) in settings.as_object().into_iter().flatten() {
         cfg[k.as_str()] = v.clone();
     }
     let models = root.join("models");
@@ -831,6 +833,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                     if let Some(items) = turn.get("items").filter(|v| v.is_array()) {
                         body["items"] = items.clone();
                     }
+                    if let Some(rows) = turn.get("rows").filter(|v| v.is_array()) {
+                        body["rows"] = rows.clone();
+                    }
                     desk.approve(&body);
                 }
             }
@@ -889,8 +894,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
             n_saved += 1;
         }
-        // rustRefuses: the turn runs into something the Rust agent refuses by name (a Set it up card switched on Hands,
-        // which the agent doesn't run yet). Its answer, events and files are compared above; the job's requests are not.
+        // rustRefuses: the turn runs into something the Rust agent refuses by name (a Set it up card that switched on
+        // something the agent doesn't run yet). Its answer, events and files are compared above; the job's requests are not.
         if let Some(why) = turn.get("rustRefuses").and_then(Value::as_str) {
             let err = got.iter().find(|e| e["type"] == "error").and_then(|e| e["text"].as_str()).unwrap_or("");
             if !err.contains(why) {

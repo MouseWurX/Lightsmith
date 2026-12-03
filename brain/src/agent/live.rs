@@ -13,7 +13,7 @@
 use super::flow::{self, Clock, Driver, Ran};
 use super::guards;
 use super::run_tools::{self, KEEPS_FOR_LATER, OUTSIDE_CARD_NOTE};
-use super::{chats, file_tools, handoff, jsre, stop_words, together, tools, turn_changes};
+use super::{chats, file_tools, handoff, hands_files, jsre, stop_words, together, tools, turn_changes};
 use super::stream::{self, Fail, Wait};
 use super::{unsupported, Built, Env};
 use crate::{js, Reply};
@@ -283,7 +283,8 @@ fn add_offer(list: &Mutex<Vec<Offer>>, o: Offer) {
 
 /// What came back from an OK card: the answer, the words typed, and the steps ticked on a combined card (`items`, at
 /// most 200; None when the card was answered whole).
-type Said = (Answer, String, Option<Vec<Value>>);
+/// An answer on a card: yes or no, the words typed, the steps ticked on a combined card, the rows ticked on a plan.
+type Said = (Answer, String, Option<Vec<Value>>, Option<Vec<String>>);
 
 /// An answer on an OK card (brain-asking.js answerApproval).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1356,14 +1357,13 @@ impl Desk {
             a if js::truthy(a) => Answer::Yes,
             _ => Answer::No,
         };
-        if body.get("rows").is_some_and(|v| !v.is_null()) {
-            return Reply::err(501, "not ported yet: cards with rows to tick (plans)");
-        }
+        // A plan's rows ticked (the Files Hand): ids as text.
+        let rows = body.get("rows").and_then(Value::as_array).map(|a| a.iter().take(1000).map(|x| js::string(Some(x))).collect());
         // A card with every OK of a job on it (together.js): the steps ticked.
         let items = body.get("items").and_then(Value::as_array).map(|a| a.iter().take(200).cloned().collect());
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
-        let ok = tx.is_some_and(|t| t.send((answer, note, items)).is_ok());
+        let ok = tx.is_some_and(|t| t.send((answer, note, items, rows)).is_ok());
         Reply::json(if ok { 200 } else { 404 }, json!({ "ok": true }))
     }
 
@@ -1589,7 +1589,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, quiet: false, free_searches: Default::default() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, rows: Default::default(), quiet: false, free_searches: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -2071,6 +2071,8 @@ struct Live<'a> {
     register: &'a dyn Fn(&str) -> Receiver<Said>,
     /// The steps ticked on the last combined card answered (None when it was answered whole).
     picks: std::cell::RefCell<Option<Vec<Value>>>,
+    /// The rows ticked on the last plan card (out.picked): None for all of them.
+    rows: std::cell::RefCell<Option<Vec<String>>>,
     /// Facts first's quiet step: its tokens are not shown.
     quiet: bool,
     /// web-search.js FREE_PER_ANSWER: the free-page searches of this run of the loop (ctx.freeSearches).
@@ -2133,8 +2135,9 @@ impl Live<'_> {
         let from = Instant::now();
         let allowed = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, _, picks)) => {
+                Ok((v, _, picks, rows)) => {
                     *self.picks.borrow_mut() = picks;
+                    *self.rows.borrow_mut() = rows;
                     break v;
                 }
                 Err(RecvTimeoutError::Disconnected) => break Answer::No,
@@ -2151,6 +2154,18 @@ impl Live<'_> {
             }
         };
         (self.forget)(&id);
+        // A plan's rows: only unblocked ones count; allowed with none ticked is a no.
+        if let Some(plan) = card["plan"].as_array() {
+            let ok: Vec<&str> = plan.iter().filter(|r| r["blocked"].as_str().is_none_or(str::is_empty)).filter_map(|r| r["id"].as_str()).collect();
+            let picked = self.rows.borrow_mut().take().map(|p| p.into_iter().filter(|x| ok.contains(&x.as_str())).collect::<Vec<_>>());
+            let none = allowed.allowed() && picked.as_ref().is_some_and(Vec::is_empty);
+            *self.rows.borrow_mut() = picked;
+            if none {
+                self.emit(json!({ "type": "approval-result", "id": id, "allowed": false }));
+                self.desk.set_state("thinking", "", None, None);
+                return Ok(Answer::No);
+            }
+        }
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
         self.desk.set_state("thinking", "", None, None);
         Ok(allowed)
@@ -2184,7 +2199,7 @@ impl Live<'_> {
         let from = Instant::now();
         let said = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, note, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
+                Ok((v, note, _, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
                 Err(RecvTimeoutError::Disconnected) => break String::new(),
                 Err(RecvTimeoutError::Timeout) => {
                     if self.stop.load(Ordering::SeqCst) || from.elapsed() > APPROVAL_TIMEOUT {
@@ -2653,9 +2668,68 @@ impl Live<'_> {
             }
             Ok(Ran { text: text.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() })
         };
-        // The tool's own card (its check), or the card anything that keeps something shows after outside text.
-        let checked = file_tools::has_check(&name);
         let after_outside = self.outside_read;
+        // The Files Hand (hands.js file_hands, undo_files): its own check (the plan with its rows, or the Undo card),
+        // then the job with the rows ticked.
+        let mut hand_plan: Option<hands_files::Plan> = None;
+        let mut made_copies: Vec<String> = Vec::new();
+        if hands_files::is_files_tool(&name) {
+            let Some(m) = env.machine.clone() else { return unsupported("the Files Hand without the computer's readings") };
+            let refused = |why: String| {
+                // folder-offer.js: a folder that isn't ticked puts up an "Add it?" card, and the error says so.
+                if jsre::test(r"^(?:I can only (?:work with files|save) in:|No folders are ticked for the Files Hand)", "", &why) {
+                    return unsupported("the card that offers to tick a refused folder (folder-offer.js)");
+                }
+                Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() })
+            };
+            let mut need = if name == "file_hands" {
+                if let Some(why) = hands_files::files_off(&env) {
+                    return refused(why);
+                }
+                match hands_files::plan_files(&env, &m, &args, (self.now)())? {
+                    Err(why) => return refused(why),
+                    Ok(plan) if plan.rows.is_empty() => return refused("There is nothing to do there (no files match).".into()),
+                    Ok(plan) => {
+                        let c = plan.card();
+                        hand_plan = Some(plan);
+                        c
+                    }
+                }
+            } else {
+                match hands_files::undo_check(&env, &args)? {
+                    Err(why) => return refused(why),
+                    Ok(c) => c,
+                }
+            };
+            if after_outside {
+                need["text"] = json!(format!("{}{OUTSIDE_CARD_NOTE}", need["text"].as_str().unwrap_or("")));
+            }
+            *self.rows.borrow_mut() = None;
+            let all = self.answers.all.iter().any(|a| a == hands_files::GROUP) && !after_outside;
+            if !all {
+                if self.answers.any() {
+                    return unsupported("a Files Hand step after a combined card (together.js takeEarlier with its rows)");
+                }
+                let mut card = json!({ "text": need["text"] });
+                if let Some(d) = need.get("diff") {
+                    card["diff"] = d.clone();
+                }
+                card["allowAll"] = json!(true);
+                if let Some(p) = need.get("plan") {
+                    card["plan"] = p.clone();
+                    card["hand"] = json!(true);
+                }
+                let answer = self.card(card)?;
+                if !answer.allowed() {
+                    return declined(self, SAID_NO);
+                }
+                if answer == Answer::All {
+                    self.answers.all.push(hands_files::GROUP.to_string());
+                }
+            }
+        }
+        // The tool's own card (its check), or the card anything that keeps something shows after outside text.
+        let checked = file_tools::has_check(&name) && !hands_files::is_files_tool(&name);
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
             let mut need = if checked {
                 match file_tools::check(&env, &name, &args)? {
@@ -2734,6 +2808,23 @@ impl Live<'_> {
             "offer_setup" => self.offer_setup(&env, &args)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
+            "file_hands" => match (hands_files::files_off(&env), hand_plan.take(), env.machine.as_ref()) {
+                (Some(why), _, _) => Err(why),
+                (None, Some(plan), Some(m)) => {
+                    let picked = self.rows.borrow_mut().take();
+                    let id = new_uuid()[..8].to_string();
+                    let done = hands_files::apply_files(&env, m, &plan, picked.as_deref(), &id, (self.now)())?;
+                    let (text, ev, made) = hands_files::run_result(&plan, &done);
+                    catch(ev);
+                    made_copies = made;
+                    Ok(text)
+                }
+                _ => return unsupported("file_hands with no plan"),
+            },
+            "undo_files" => match env.machine.as_ref() {
+                Some(m) => hands_files::undo_run(&env, m, &args, (self.now)())?,
+                None => return unsupported("the Files Hand without the computer's readings"),
+            },
             _ => run_tools::run(&ctx, &name, &args)?,
         };
         for ev in caught.take() {
@@ -2744,7 +2835,10 @@ impl Live<'_> {
             Err(m) => format!("Error: {m}"),
         };
         // verify.js afterTool: a saved file is read back.
-        let (ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;
+        let (mut ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;
+        if name == "file_hands" && !text.starts_with("Error:") {
+            ok_checked = hands_files::after(&text);
+        }
         if let Some(t) = replaced {
             text = t;
         }
@@ -2777,7 +2871,14 @@ impl Live<'_> {
         // Files the tool saved: on the Made by Bob list, and a card in the chat.
         if ok {
             let mut items = Vec::new();
-            for p in file_tools::made_paths(&name, &text) {
+            let mut paths: Vec<String> = Vec::new();
+            for p in made_copies.into_iter().chain(file_tools::made_paths(&name, &text)) {
+                if !paths.contains(&p) {
+                    paths.push(p);
+                }
+            }
+            paths.truncate(6);
+            for p in paths {
                 if let Some(it) = file_tools::made_add(&env, &p, &name, &self.session, (self.now)())? {
                     items.push(it);
                 }

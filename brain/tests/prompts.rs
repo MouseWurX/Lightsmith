@@ -42,6 +42,9 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
     ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
     ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
+    ("hands-move", "the folder ticked for the Files Hand is the temp home, and the plan card's rows come from the drive"),
+    ("hands-copy-rows", "the folder ticked for the Files Hand is the temp home, and the plan card's rows come from the drive"),
+    ("hands-recycle", "the folder ticked for the Files Hand is the temp home, and the plan card's rows come from the drive"),
 ];
 
 fn read(p: &Path) -> Value {
@@ -311,7 +314,18 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(web.clone()), "Hello Bob"), Ok(1));
     let mut read_first = web;
     read_first["readFirst"] = Value::Bool(true);
-    assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
+    // Read what you were given is ported: a turn with it on is built.
+    assert_eq!(run(&env(read_first), "Hello Bob"), Ok(1));
+    // The Files Hand is ported; any other Hand on, or Work without asking, is refused by name.
+    let mut files = cfg.clone();
+    files["hands"] = serde_json::json!({ "enabled": true, "files": { "on": true } });
+    assert_eq!(run(&env(files.clone()), "Hello Bob"), Ok(1));
+    let mut sort = files.clone();
+    sort["hands"]["sort"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(sort), "Hello Bob"), Err("not ported yet: a Hand other than Files (its tools and its line in the prompt)".into()));
+    let mut free = files;
+    free["hands"]["free"] = Value::Bool(true);
+    assert!(run(&env(free), "Hello Bob").unwrap_err().contains("Work without asking"));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));

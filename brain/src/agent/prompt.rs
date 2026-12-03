@@ -145,15 +145,17 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     let who = who(cfg);
     let mut prompt = prompt;
     let fill = |s: &str| s.replace("{{WHO}}", &who).replace("{{PC}}", env.os.computer_word());
-    // The Hands line only when a Hand group is added, or for hats (Hands are all off here).
-    if desk.is_none() {
-        prompt += &fill(words::HANDS_REAL_LINE_HAT);
+    // The Hands line only when a Hand group is added, or for hats.
+    let hand_ids: Vec<String> = crate::hands::hands_here(os_key(env.os)).as_array().into_iter().flatten().filter_map(|h| h["id"].as_str().map(str::to_string)).collect();
+    let hands_line = desk.is_none_or(|g| hand_ids.iter().any(|h| g.has(h)));
+    if hands_line {
+        prompt += &hands_prompt(env, desk.is_none());
     }
     if let Some(groups) = desk {
-        let pc = if cfg.get("userName").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) { words::REAL_PC_HANDS_OFF } else { words::REAL_PC_HANDS_OFF_NO_NAME };
-        prompt += &fill(pc);
+        prompt += &real_pc_prompt(env);
         prompt += &groups.toolbox_prompt();
     }
+    let _ = fill;
     // web.js webPrompt (a line while Web search is off) and linkPrompt (a line while it is on).
     if super::run_tools::web_on(cfg) {
         prompt += &format!("\n\n{}", words::LINK_PROMPT);
@@ -184,7 +186,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     // Switches Bob may offer that are off (setup-offer.js switchesOff), less Web search, which has its own line.
     if desk_on && tools::offer_needed(env) {
         let off = tools::switches_off(env);
-        let names: Vec<String> = off.iter().filter(|k| k.key != "web").map(|k| k.name.clone()).collect();
+        let names: Vec<String> = off.iter().filter(|k| k.key != "web" && !(hands_line && k.key.starts_with("hand:"))).map(|k| k.name.clone()).collect();
         let hand_names: Vec<&str> = names.iter().filter_map(|n| n.strip_prefix("Let Bob use Hands, ")).collect();
         let mut off_names: Vec<String> = names.iter().filter(|n| !n.starts_with("Let Bob use Hands, ")).cloned().collect();
         if !hand_names.is_empty() {
@@ -203,6 +205,74 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         return Ok(format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", ")));
     }
     Ok(prompt)
+}
+
+fn os_key(os: super::Os) -> &'static str {
+    match os {
+        super::Os::Win => "win",
+        super::Os::Mac => "mac",
+        super::Os::Linux => "linux",
+    }
+}
+
+/// brain-words.js realPcPrompt with the Apps Hand off (an Apps Hand that is on is refused by check_settings).
+pub fn real_pc_prompt(env: &Env) -> String {
+    let who = who(&env.cfg);
+    let why = crate::hands::hand_off_why(&env.cfg, "apps", os_key(env.os));
+    format!("\n\nYou live on {who}'s real {}; the apps, windows and files are real, not a simulation (only your Idle Process workspace is make-believe). Never call the PC simulated or virtual. Driving apps (open, click, type in them) needs the Apps hand, which is off: {why} If asked to drive, say that and offer to start as soon as it's on.", env.os.computer_word())
+}
+
+/// hands.js handsPrompt: which Hands Bob has right now, the rules they follow, and why the others are off. `hat`: a
+/// copy of Bob, told only what it can act on. Only the Files Hand's own line is ported (check_settings refuses the
+/// others and "Work without asking").
+pub fn hands_prompt(env: &Env, hat: bool) -> String {
+    let cfg = &env.cfg;
+    let os = os_key(env.os);
+    let who = who(cfg);
+    let big = match cfg.get("userName").and_then(Value::as_str) {
+        Some(s) if !s.is_empty() => s.to_string(),
+        _ => "The user".to_string(),
+    };
+    let hs = crate::hands::settings(cfg);
+    let all: Vec<(String, String)> = crate::hands::hands_here(os).as_array().into_iter().flatten().map(|h| (h["id"].as_str().unwrap_or("").to_string(), h["label"].as_str().unwrap_or("").to_string())).collect();
+    let on: Vec<&(String, String)> = all.iter().filter(|(id, _)| crate::hands::hand_on(cfg, id, os)).collect();
+    let off: Vec<&(String, String)> = all.iter().filter(|(id, _)| !crate::hands::hand_on(cfg, id, os)).collect();
+    let plain = |id: &str| hs["held"] != true && hs[id]["on"] != true;
+    let plain_ids: Vec<&str> = off.iter().map(|(id, _)| id.as_str()).filter(|id| plain(id)).collect();
+    let mut why: Vec<String> = Vec::new();
+    for (id, _) in off.iter().filter(|(id, _)| !plain(id)) {
+        let w = crate::hands::hand_off_why(cfg, id, os);
+        if !why.contains(&w) {
+            why.push(w);
+        }
+    }
+    if plain_ids.len() == 1 {
+        why.push(crate::hands::hand_off_why(cfg, plain_ids[0], os));
+    } else if !plain_ids.is_empty() {
+        why.push(if hs["enabled"] == true { format!("{big} can turn them on in Settings, Hands.") } else { format!("Hands are off in Settings. {big} can turn on \"Let Bob use Hands\" and the Hand they want in Settings, Hands.") });
+    }
+    let off_line = if !off.is_empty() && !hat {
+        format!("\n\nHands that are off right now (you have no tool for them): {}. {} If asked for one of these, call offer_setup with hand:<its id> ({}): the app shows a card that switches it on with one press, and the job carries on after. Say in one line that it's off; don't refuse without a reason or make one up.", off.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join("; "), why.join(" "), off.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(", "))
+    } else {
+        String::new()
+    };
+    let real_line = format!("\n\nNever say you did something on {who}'s {} (opened, typed, clicked, moved, ran) unless a tool result in this turn says it was done. Hands act on it for real. When a Hand tool fails, tell {who} the error it gave you, in plain words, and never blame a simulation or a virtual OS. If an earlier try in this chat failed, call the tool again instead of repeating that result: you may have been updated since.", env.os.computer_word());
+    if on.is_empty() {
+        return format!("{real_line}{off_line}");
+    }
+    let labels = on.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join("; ");
+    let ask_line = format!(" Every action shows a card and waits for a click, so describe the plan briefly and call the tool; don't ask in words first.{} If {who} says no, don't try another way round.", if hat { "" } else { " When a job needs two or more OKs, call ask_together first." });
+    if hat {
+        return format!("\n\nHands {who} switched on: {labels}.{ask_line}{real_line}");
+    }
+    let files = if crate::hands::hand_on(cfg, "files", os) {
+        let m = env.machine.clone().unwrap_or_else(crate::Machine::test);
+        let roots = crate::hands::hands_roots(&crate::hands::Cx { cfg, m: &m, config_file: env.home.config_file.clone() });
+        format!(" Files: only in {}. To undo a file job, call undo_files; it keeps the record, so don't answer from memory.", if roots.is_empty() { "(no folders ticked yet)".to_string() } else { roots.join("; ") })
+    } else {
+        String::new()
+    };
+    format!("\n\nHands {who} switched on: {labels}.{files}{ask_line}{real_line}{off_line}")
 }
 
 /// /\b<phrase>\b/ on one line (ASCII word edges, as JS).
