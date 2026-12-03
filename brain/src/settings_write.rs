@@ -614,11 +614,20 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         s.save(&json!({ "updates": { "autoCheck": is_true(get(&b["updates"], "autoCheck")) } }))?;
         put(&mut out, "updates", Out::Value(get(&s.cfg, "updates").cloned().unwrap_or(Value::Null)));
     }
-    // engine-keeper.js: turned on, Node's keeper checks for newer engine builds at once (engineKeeper.tick); Lightsmith
-    // asks for a newer build from Settings, Engines (GET /api/engines/latest).
+    // engine-keeper.js: turned on, the keeper checks for newer engine builds at once (engineKeeper.tick), when it runs
+    // here (group "engine-keeper"); the answer is its view, given without waiting for that check.
     if js_obj(b, "engineUpdates") {
+        let was = crate::engine_keeper::keeper_on(&s.cfg);
         s.save(&json!({ "engineUpdates": { "auto": get(&b["engineUpdates"], "auto") != Some(&Value::Bool(false)) } }))?;
-        put(&mut out, "engineUpdates", Out::View);
+        match brain.engine_keeper.get() {
+            Some(k) => {
+                if !was && crate::engine_keeper::keeper_on(&s.cfg) {
+                    crate::engine_keeper::turned_on(brain);
+                }
+                put(&mut out, "engineUpdates", Out::Value(k.view()));
+            }
+            None => put(&mut out, "engineUpdates", Out::View),
+        }
     }
     // ModelShop.pumpDownloads: a second download may start now; Lightsmith's downloads read it as they go.
     if js_obj(b, "downloads") {

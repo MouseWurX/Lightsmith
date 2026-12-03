@@ -124,6 +124,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 5 | chat-writes | POST /api/chat/msg-edit, /api/chat/msg-delete, /api/chat/redo, /api/chat/clear, /api/pins, /api/pin, /api/topics/{rename,edit,pin,fade,merge,move,accept}; fading in delete mode (the desk's minute timer) | cut-over: 47 calls on the chat-writes home, each write compared with Node by its answer and the files it changed (tests/parity.rs); the sweep unit-tested |
 | 5 | settings-writes | POST /api/settings, /api/settings-undo | cut-over: 109 calls on the settings-writes home and 10 on settings-undo, each answer and the files it changed compared with Node (below) |
 | 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer; engine installs and updates (engine:<id>, @newest, @missing) in tests/engine_installs.rs against a fake GitHub on this computer (below) |
+| 5 | engine-keeper | no routes of its own: the engine keeper's thread, its view in GET /api/settings and the check when POST /api/settings switches it on (engine_keeper.rs) | cut-over, off by default (a background group: bob-core accepts it in --rust, Brain::start_groups starts it). 6 tests in tests/engine_keeper.rs with a fake outside; see The engine keeper below |
 | 5 | engine-writes | POST /api/engines/back, /api/engines/remove (engine_install.rs) | cut-over (Node's engine holds the files of the build it runs, and Node's engine paths are worked out at start): 17 calls on the engines home compared with Node by answer and files (Go back over a kept build, twice, with engine-blocked.json written and cleared; Remove of a whole engine, its .previous and .incomplete copies; engines that share a folder, have no kept build, aren't here or don't exist) |
 | 5 | tidy | POST /api/topics/forget (chat-writes) and GET /api/topics/forget-preview (chats); GET /api/hk, POST /api/hk/scan, /api/hk/tidy, /api/hk/run; POST /api/chat/compact (agent) | cut-over: 23 calls on the forget and tidy homes compared with Node by answer and files, the logbook's lines included (tests/parity.rs); "Tidy up now" and "Sum up and carry on" replayed against Node's recordings with the fake model server (tests/live.rs: requests, queue and housekeeping events, the files they leave); recycle.rs, the logbook and Tasks tidies, the rounds in Tasks and the idle round every five minutes unit-tested |
 | 6 | write inventory | every other POST outside Lab, hands, voice, pictures and Bob-Net (listed by area under "Write routes still Node's") | not started |
@@ -608,10 +609,52 @@ Differences from Node, and Node's ways kept:
 - Node works out its engine paths (llamacpp.exe) once at start, so after Remove of Brain Engine its GET /api/models
   still says brainsNow "brainengine" until Bob restarts (the answer says restart: true); Rust reads the folders again
   on each call. The engines home asks GET /api/models before that Remove.
-- Not ported: the engine keeper (Node's daily check for engine updates and its install when Bob is idle, withBob);
-  LibreOffice's and OpenSCAD's installers and the set-ups after a download (501, above). Windows' trial run and CUDA
-  runtime are unit-tested only: unproven in our lab, as we have yet to test, on Windows and Mac.
+- The engine keeper is its own group (below). Not ported (501, above), with what each still needs:
+  - LibreOffice's installer (Windows only): msiexec wants `TARGETDIR="<folder>"` passed exactly as written, and
+    runner.rs quotes each argument the standard way, which msiexec refuses for a folder with a space (Node hit the
+    same and passes the line verbatim); the runner needs a verbatim argument line on Windows first.
+  - OpenSCAD's installer (only Windows has a pinned download): Node unpacks the zip with its own unzip (zip.js), and
+    Lightsmith has none; the download itself needs grab to accept files.openscad.org (and TDF's archive for
+    LibreOffice) besides GitHub and Hugging Face.
+  - The set-ups after a download (audio.js setupWorkshop and setupVoice for the audio workshop, Kokoro and
+    Chatterbox; model3d.js setupModel3d): uv runs that take minutes and report as they go, a Python found on the
+    computer or Bob's own one (`uv python install`, NuGet's on Windows), ACE-Step's zip and the ready.json marker.
+    These need a streaming process runner through Outside (so tests can fake uv) before they can be ported.
+  Windows' trial run and CUDA runtime are unit-tested only: unproven in our lab, as we have yet to test, on Windows
+  and Mac.
 
+
+## The engine keeper (engine_keeper.rs)
+
+engine-keeper.js EngineKeeper, run when bob-core names the background group "engine-keeper" (it has no routes; groups()
+lists it so --rust accepts it). One thread (loops.rs): withBob after 5 seconds, the first look 2 minutes after start
+(always a check), then a look every hour, every 10 minutes while an update waits, with a check when the last one is 23
+hours old. Brain::stop ends it at once.
+
+- Candidates are llama.cpp and Brain Engine where Bob has his own copy: a build for this computer, its own folder, the
+  program in it and a marker with a version. llama.cpp moves only up to the tested build (b<number> compared), with
+  no question to GitHub; Brain Engine goes with Bob: when its marker differs from the build this Bob names
+  (package.json bob.brainEngine, now in data/engine-releases.json with the tested llama.cpp build), GitHub is asked
+  once, through releases.rs latest_engine, and the named build comes at start whatever the switch says. Where Bob
+  names no Brain Engine build (a Mac, arm64 Linux), the daily check follows GitHub's newest. A build Bob went back
+  from (engine-blocked.json) or one Windows stopped (engine-blocks.json) is left alone.
+- An update waits while Bob works (a job runs or waits on the desk), while a download runs, or while a brain is loaded
+  on the engine Bob's brains use; it says so once. Then it goes on the Downloads list as `engine:<id>` through the
+  shop (shop.rs, engine_install.rs), and the keeper follows that entry and says when it is done or failed, with the
+  plain note when Engine update notes is on. Bob's words go to the logbook ("settings") and to every open window as
+  an announce event.
+- engine-updates.json keeps lastCheck and lastError as Node writes them (two-space JSON). GET /api/settings shows the
+  keeper's own view (with the updates waiting) while it runs here, and the file's otherwise; POST /api/settings that
+  switches it on checks at once on another thread and answers without waiting, as Node does.
+
+Differences and not ported:
+
+- Node's "the Lab is busy" is not asked: the Lab's jobs are not ported. Node counts a chat turn as busy; the Rust desk
+  counts a job running or waiting. A brain is loaded when the status engine or the desk's engine holds one; the
+  routines' second engine (beside the main one) is not counted.
+- The real outside (GitHub, the shop) is not exercised by the tests, which would reach the internet through the shop's
+  install; it is built from the parts tests/engine_installs.rs covers. Unproven in our lab, as we have yet to test,
+  on a real home.
 
 ## Brain placement, context, GUPPI, speed and engine releases (place.rs, speed.rs, releases.rs)
 

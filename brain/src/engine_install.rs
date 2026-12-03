@@ -159,6 +159,19 @@ fn read_blocks(cfg: &Value) -> serde_json::Map<String, Value> {
     std::fs::read_to_string(blocks_file(cfg)).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
 }
 
+/// app-control.js wasBlocked: whether the trial before a swap found that Windows stops this build.
+pub fn was_blocked(cfg: &Value, id: &str, version: &str, print: &str) -> bool {
+    let all = read_blocks(cfg);
+    let Some(b) = all.get(id).filter(|b| truthy(Some(b))) else { return false };
+    let bp = b.get("print").filter(|p| truthy(Some(p)));
+    if !print.is_empty() {
+        if let Some(bp) = bp {
+            return js::string(Some(bp)) == print;
+        }
+    }
+    !version.is_empty() && b.get("version").and_then(Value::as_str) == Some(version)
+}
+
 fn note_blocked(cfg: &Value, id: &str, mark: &Value, why: &str) {
     let mut all = read_blocks(cfg);
     let field = |k: &str| if truthy(get(mark, k)) { mark[k].clone() } else { json!("") };
