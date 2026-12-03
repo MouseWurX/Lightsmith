@@ -945,6 +945,11 @@ fn share_defaults(cfg: &mut Map<String, Value>, applied: &[String]) {
 
 /// config.js mergeSettings: deepMerge(cfg, clean(patch)), then applyProjects.
 pub fn merge_settings(cfg: &mut Map<String, Value>, patch: &Map<String, Value>, m: &Machine) {
+    // clean() throws on rented brains cleanRentals can't read (a null rental, null limits); loadConfig catches it and
+    // applies none of settings.json ("settings.json couldn't be applied ...; using the defaults").
+    if patch.get("rentals").is_some_and(|r| truthy(Some(r)) && crate::rent::clean_throws(r)) {
+        return;
+    }
     let safe = clean(&Value::Object(patch.clone()), m);
     deep_merge(cfg, &safe);
     apply_projects(cfg, m);

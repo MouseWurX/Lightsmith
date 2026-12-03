@@ -21,6 +21,7 @@ pub mod config;
 pub mod days;
 pub mod everyday;
 pub mod files;
+pub mod forge;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -28,6 +29,8 @@ pub mod hk_brain;
 pub mod housekeeping;
 pub mod helpers;
 pub mod refs;
+pub mod routines;
+pub mod rent;
 pub mod rooms;
 pub mod safety;
 pub mod home;
@@ -39,6 +42,7 @@ pub mod model_writes;
 pub mod lab;
 pub mod lab_gguf;
 pub mod lab_jobs;
+pub mod lab_library;
 pub mod lab_pages;
 pub mod lab_writes;
 pub mod lab_view;
@@ -63,6 +67,7 @@ pub mod painter_run;
 pub mod runner;
 pub mod wave;
 pub mod engine;
+pub mod engine_install;
 pub mod status;
 pub mod zone;
 pub mod storybook;
@@ -203,18 +208,25 @@ pub struct Brain {
     pub box_cache: std::sync::Arc<secret_box::BoxCache>,
     /// The kept voice workers (Kokoro, Chatterbox), stopped after ten quiet minutes.
     pub voices: std::sync::Arc<voice_run::Workers>,
+    /// brain.lastActivity (milliseconds since 1970): when this brain started, then the last POST but quitting. The chat
+    /// desk keeps its own for the end of a turn and the queue; GET /api/idle counts from the later of the two.
+    pub last_activity: std::sync::Arc<std::sync::atomic::AtomicI64>,
+}
+
+fn now_ms() -> i64 {
+    js::now_ms() as i64
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()) }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()) }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -226,7 +238,7 @@ impl Brain {
     /// The model shop's downloads: the list read once as Node reads it at start, then held while this brain runs.
     pub fn shop(&self) -> &shop::Shop {
         self.shop.get_or_init(|| {
-            let shop = shop::Shop::new(self.home.clone(), self.machine.clone(), self.fetch.clone(), self.agent.clone());
+            let shop = shop::Shop::new(self.home.clone(), self.machine.clone(), self.fetch.clone(), self.outside.clone(), self.agent.clone());
             // server.js: anything finished while Bob was closed goes into its slots.
             shop.apply_equip();
             shop
@@ -256,14 +268,24 @@ impl Brain {
     /// round. Only the desk keeps it (it exists once the agent group runs).
     pub fn activity(&self, method: &str, path: &str) {
         if method == "POST" && path != "/api/quit" {
+            self.last_activity.store(now_ms(), std::sync::atomic::Ordering::SeqCst);
             if let Some(d) = self.agent.get() {
                 d.touch();
             }
         }
     }
 
+    /// Stops Bob's own engine wherever this brain runs one (the status engine and the chat desk's), as server.js's
+    /// brain.engine.stopServer before an engine's folder changes.
+    pub fn stop_engines(&self) {
+        self.engine.main.stop();
+        if let Some(d) = self.agent.get() {
+            d.link().stop();
+        }
+    }
+
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -329,6 +351,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "speed", method: "GET", path: "/api/pc-check", handle: speed::pc_check },
     Route { group: "speed-log", method: "GET", path: "/api/speed-log", handle: speed::speed_log },
     Route { group: "releases", method: "GET", path: "/api/engines/latest", handle: releases::latest },
+    // Go back and Remove on Settings, Engines (engine_install.rs), cut-over: Node's engine holds the files of the build
+    // it runs, and it is stopped first.
+    Route { group: "engine-writes", method: "POST", path: "/api/engines/back", handle: engine_install::post_back_or_remove },
+    Route { group: "engine-writes", method: "POST", path: "/api/engines/remove", handle: engine_install::post_back_or_remove },
     // Voice (voice.rs): Talk with Bob's switches and the voice samples list. They read files only (can switch on now).
     Route { group: "voice", method: "GET", path: "/api/talk", handle: voice::get_talk },
     Route { group: "voice", method: "GET", path: "/api/voice/samples", handle: voice::get_samples },
@@ -384,6 +410,30 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
+    // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
+    // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
+    // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and
+    // stopping a run and looking up Hugging Face stay Node's.
+    Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
+    Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
+    // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
+    // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
+    // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the
+    // price ask a service's model list only with that service's key.
+    Route { group: "rent", method: "GET", path: "/api/rent", handle: rent::get_rent },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/settings", handle: rent::post_settings },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/add", handle: rent::post_add },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/find", handle: rent::post_find },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/price", handle: rent::post_price },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/edit", handle: rent::post_edit },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/remove", handle: rent::post_remove },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/stop", handle: rent::post_stop },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/stop-leftover", handle: rent::post_stop_leftover },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/check", handle: rent::post_check },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/answer", handle: rent::post_answer },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/forget", handle: rent::post_forget },
     // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
     // context, speed and fNRI pages read files only (can switch on now). The Lab page, Give it eyes, Teach it, Best
     // answers and More ways also show Node's run list, job, queue and full-size download (cut-over: Rust gives Node's
@@ -436,6 +486,11 @@ pub const ROUTES: &[Route] = &[
     // Everyday helpers (everyday.rs). "everyday" reads files only (can switch on now): the today card (its weather asks
     // open-meteo.com through `Outside`), the people with none set up, the spending sheet when there is none yet,
     // check-ins and the weekly stats. "everyday-live" is cut-over: a running focus timer is Node's memory.
+    // The Routines Hand's editor and Settings row (routines.rs). Cut-over: GET reads the routine files but also deletes
+    // run records past the newest 50, as Node does, and Node keeps the runs going in memory; the writes are Node's
+    // until it leaves. Running a routine is not ported (501).
+    Route { group: "routines", method: "GET", path: "/api/routines", handle: routines::get_routines },
+    Route { group: "routines", method: "POST", path: "/api/routines", handle: routines::post_routines },
     Route { group: "everyday", method: "GET", path: "/api/everyday/today", handle: everyday::get_today },
     Route { group: "everyday", method: "GET", path: "/api/everyday/profiles", handle: everyday::get_profiles },
     Route { group: "everyday", method: "GET", path: "/api/everyday/spending", handle: everyday::get_spending },

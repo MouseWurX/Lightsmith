@@ -8,7 +8,7 @@
       "/scannedAt": "when Node last walked the model folders (it walks them at every start); Rust reads the scan Node wrote"
     },
     "/api/idle": {
-      "/quietForSeconds": "seconds since the last chat in Node, since the first ask in Rust: a clock, not a setting"
+      "/quietForSeconds": "seconds since each brain's own start or last POST (server.js quietFor): a clock, not a setting"
     },
     "/api/hardware": {
       "/freeGB": "the disk's free space when the answer was recorded: it changes with every build on the computer that runs the test"
@@ -60,6 +60,11 @@
     },
     "/api/adventure/export/camp-two": {
       "/made": "when the campaign file was made: a clock"
+    },
+    "/api/lab/forge": {
+      "/keepFiles/0/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
+      "/keepFiles/1/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
+      "/keepFiles/2/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder"
     }
   },
   "masks": {
@@ -1061,6 +1066,162 @@
       "GET /api/lab/runs?after=use",
       "GET /api/settings?after=use",
       "GET /api/lab?after=writes"
+    ],
+    "engines": [
+      "POST /api/engines/back {\"id\":\"nope\"}",
+      "POST /api/engines/back {}",
+      "POST /api/engines/back {\"id\":\"uv\"}",
+      "POST /api/engines/back {\"id\":\"brainengine\"}",
+      "POST /api/engines/back {\"id\":\"openscad\"}",
+      "POST /api/engines/back {\"id\":\"llamacpp\"}",
+      "POST /api/engines/back {\"id\":\"llamacpp\",\"again\":1}",
+      "POST /api/engines/back {\"id\":\"llamacpp\",\"again\":2}",
+      "POST /api/engines/remove {\"id\":\"ffmpeg\"}",
+      "POST /api/engines/remove {\"id\":\"libreoffice\"}",
+      "POST /api/engines/remove {\"id\":\"kokoro\"}",
+      "POST /api/engines/remove {\"id\":\"nope\"}",
+      "POST /api/engines/remove {\"id\":\"whispercpp\"}",
+      "POST /api/engines/remove {\"id\":\"sdcpp\"}",
+      "GET /api/models",
+      "POST /api/engines/remove {\"id\":\"brainengine\"}",
+      "POST /api/engines/remove {\"id\":\"brainengine\",\"again\":1}"
+    ],
+    "routines": [
+      "GET /api/routines",
+      "GET /api/routines?brief=1",
+      "GET /api/routines?id=daily",
+      "GET /api/routines?id=daily&run=aaaaaaaa-1111-4111-8111-111111111111",
+      "GET /api/routines?id=daily&run=nope",
+      "GET /api/routines?id=nope",
+      "GET /api/routines?id=ugly",
+      "GET /api/routines?id=broken",
+      "POST /api/routines {}",
+      "POST /api/routines {\"save\":{\"bobRoutine\":1,\"id\":\"daily\",\"name\":\"Daily notes\",\"what\":\"Writes a note each time.\",\"nodes\":[{\"id\":\"n1\",\"kind\":\"trigger.manual\",\"x\":80,\"y\":120,\"f\":{}},{\"id\":\"n2\",\"kind\":\"text\",\"x\":300,\"y\":120,\"f\":{\"text\":\"Ran on {{n1.at}}\"}},{\"id\":\"n3\",\"kind\":\"out.file\",\"x\":520,\"y\":120,\"f\":{\"name\":\"notes.md\",\"text\":\"{{n2.text}}\",\"add\":true}},{\"id\":\"n4\",\"kind\":\"note\",\"x\":80,\"y\":300,\"f\":{\"text\":\"A note for me\"}}],\"wires\":[{\"from\":\"n1\",\"out\":\"then\",\"to\":\"n2\"},{\"from\":\"n2\",\"out\":\"then\",\"to\":\"n3\"}]}}",
+      "POST /api/routines {\"approve\":\"daily\",\"hash\":\"wrong\"}",
+      "POST /api/routines {\"approve\":\"daily\",\"hash\":\"5e5374f7ea\"}",
+      "POST /api/routines {\"id\":\"daily\",\"on\":false}",
+      "POST /api/routines {\"id\":\"daily\",\"on\":true}",
+      "POST /api/routines {\"id\":\"broken\",\"on\":true}",
+      "POST /api/routines {\"approve\":\"broken\",\"hash\":\"x\"}",
+      "POST /api/routines {\"id\":\"nope\",\"on\":false}",
+      "POST /api/routines {\"rollback\":\"daily\",\"version\":2}",
+      "POST /api/routines {\"rollback\":\"daily\",\"version\":9}",
+      "POST /api/routines {\"rollback\":\"daily\",\"version\":\"1.4\"}",
+      "POST /api/routines {\"stop\":\"daily\"}",
+      "POST /api/routines {\"remove\":\"changed\"}",
+      "POST /api/routines {\"remove\":\"nope\"}",
+      "POST /api/routines {\"save\":{\"id\":\"bad id\"}}",
+      "POST /api/routines {\"save\":{\"id\":\"fresh\",\"name\":\"  A fresh one  \",\"nodes\":[{\"id\":\"n1\",\"kind\":\"trigger.manual\"}]}}",
+      "GET /api/routines?again=1"
+    ],
+    "forge-tab": [
+      "GET /api/lab/forge",
+      "POST /api/lab/forge/card {\"id\":\"ready\"}",
+      "POST /api/lab/forge/card {\"id\":\"Zero\"}",
+      "POST /api/lab/forge/card {\"id\":\"text rungs\"}",
+      "POST /api/lab/forge/card {\"id\":\"nope\"}",
+      "POST /api/lab/forge/card {}",
+      "POST /api/lab/forge/allow {\"on\":\"yes\"}",
+      "POST /api/lab/forge/allow {\"on\":true}",
+      "POST /api/lab/forge/card {\"id\":\"ready\",\"again\":1}",
+      "POST /api/lab/forge/plan {}",
+      "POST /api/lab/forge/plan {\"form\":null}",
+      "POST /api/lab/forge/plan {\"form\":{\"base\":\"nope\"}}",
+      "POST /api/lab/forge/plan {\"form\":{\"base\":\"bench-bobert\",\"run\":\"My Run!\",\"rungs\":[{\"name\":\"Small one!\",\"keep\":300},{\"name\":\"c\",\"how\":\"cover\",\"keep\":2,\"nickname\":\"Cee\"},{\"how\":\"file\",\"keepFile\":\"zzz\"},{\"keep\":\"x\"},{\"name\":\"fifth\"}],\"brain\":{\"pick\":\"forge:Riker\"},\"lessonSets\":[\"mixed\",\"plain\",\"nope\"],\"lessonParts\":{\"mixed\":{\"offCategories\":[\"Tools\"],\"offThinking\":[],\"pathName\":\"Careful one!\"}},\"lessons\":[{\"kind\":\"hf\",\"repo\":\"a/b\",\"file\":\"x.jsonl\",\"revision\":\"main\",\"license\":\"MIT!\"},{\"kind\":\"local\",\"value\":\"/data/l.txt\"},{\"kind\":\"link\",\"value\":\"https://e.example/x.jsonl\"},null,{\"kind\":\"hf\",\"unchecked\":true},{\"kind\":\"local\",\"value\":\"/data/dir\"}],\"strong\":[\"coding\",\"nope\",\"2\"],\"quants\":[\"Q8_0\",\"bad\"],\"heal\":{\"experts\":\"full\",\"epochs\":2,\"hours\":1,\"learn\":\"both\",\"thinking_weight\":9,\"odds_cover\":\"both\"},\"teach\":{\"thinking\":50,\"voice\":20,\"answers\":30,\"tools\":10,\"coding\":\"40\"},\"thinking\":{\"paths\":[{\"name\":\"Concise\",\"share\":40},{\"name\":\"Thorough\",\"share\":40},{\"name\":\"Unknown\",\"share\":20}],\"own\":\"my\\nway\",\"ownShare\":10,\"personality\":{\"mood\":{\"cheerful\":50,\"grumpy\":50},\"alignment\":{\"good\":100}},\"mode\":\"blend\"},\"ways\":{\"pref\":\"dpo\",\"pairs\":\"kto-only\",\"onpolicy\":20,\"grpo\":true,\"grpoHours\":9,\"targets\":[{\"name\":\"t1\",\"jobs\":\"chat, web\",\"weight\":2},{\"name\":\"t2\",\"jobs\":\"web\",\"weight\":1},{\"name\":\"\",\"jobs\":\"\"},{\"name\":\"x\"},{\"name\":\"w\",\"jobs\":\"a\",\"weight\":9}],\"surgery\":\"[{\\\"layer\\\":1,\\\"expert\\\":\\\"shared\\\",\\\"scale\\\":\\\"0.5\\\"},{\\\"layer\\\":2,\\\"head\\\":3,\\\"neuron\\\":4,\\\"scale\\\":1}]\"},\"hours_max\":100,\"dollars_max\":50,\"note\":\"line1\\nline2\"}}",
+      "POST /api/lab/forge/plan {\"form\":{\"rungs\":[{\"keep\":10}],\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"local\",\"value\":\"/x/brain.GGUF\"}},\"teach\":{\"thinking\":10},\"ways\":{\"pref\":\"orpo\",\"pairs\":\"nope\",\"onpolicy\":60,\"surgery\":\"null\"},\"hours_max\":1,\"dollars_max\":1}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"local\",\"value\":\"  /x/full brain  \"}},\"rungs\":[{\"how\":\"cover\",\"keep\":500}],\"base\":\"bench-bobert\",\"ways\":{\"pref\":\"orpo\",\"pairs\":\"p-set\",\"surgery\":\"{\\\"edits\\\":[{\\\"layer\\\":1,\\\"expert\\\":2,\\\"scale\\\":0.5},{\\\"layer\\\":-1,\\\"expert\\\":1,\\\"scale\\\":1}]}\"}}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"link\",\"value\":\"https://x.example/m\"}},\"rungs\":[{\"how\":\"cover\"}],\"ways\":{\"surgery\":\"{\\\"edits\\\":5}\",\"targets\":[{\"name\":\"123\",\"jobs\":\"a\",\"weight\":1},{\"name\":\"abc\",\"jobs\":\"b\",\"weight\":\"2\"},{\"name\":\"abc\",\"jobs\":\"c\",\"weight\":3}]}}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"link\",\"value\":\"http://x.example/m\"}},\"rungs\":[{\"keep\":8}],\"lessons\":[{\"kind\":\"link\",\"value\":\"https://a.example/1\"},{\"kind\":\"link\",\"value\":\"https://a.example/2\"},{\"kind\":\"link\",\"value\":\"https://a.example/3\"},{\"kind\":\"link\",\"value\":\"https://a.example/4\"},{\"kind\":\"link\",\"value\":\"https://a.example/5\"}]}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"hf\",\"repo\":\"https://huggingface.co/datasets/a/b\"}},\"rungs\":[{\"keep\":8}]}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"hf\",\"repo\":\"owner/model\",\"moe\":false}},\"rungs\":[{\"keep\":8,\"nickname\":\"N!\"}]}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":[\"forge:Riker\"]}}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\"}}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"other\"},\"thinking\":{\"paths\":[{\"name\":\"Concise\",\"share\":10}],\"mode\":\"switch\",\"personality\":{\"rules\":{\"book\":0}}}}}",
+      "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":\"text\"}}}",
+      "POST /api/lab/forge/plan {\"form\":{\"rungs\":[null]}}",
+      "POST /api/lab/forge/plan {\"form\":{\"strong\":[\"x\"],\"base\":\"zeta\"}}",
+      "POST /api/lab/forge/plan {\"form\":{\"lessonSets\":[\"mixed\"],\"lessonParts\":{\"mixed\":{\"offCategories\":[\"coding\",\"chat\",\"tools\",\"maths\",\"2024\",\"chat-stuff\"]}}}}",
+      "POST /api/lab/forge/save {\"form\":{\"base\":\"bench-bobert\",\"run\":\"My Run!\",\"rungs\":[{\"name\":\"Small one!\",\"keep\":300},{\"name\":\"c\",\"how\":\"cover\",\"keep\":2,\"nickname\":\"Cee\"},{\"how\":\"file\",\"keepFile\":\"zzz\"},{\"keep\":\"x\"},{\"name\":\"fifth\"}],\"brain\":{\"pick\":\"forge:Riker\"},\"lessonSets\":[\"mixed\",\"plain\",\"nope\"],\"lessonParts\":{\"mixed\":{\"offCategories\":[\"Tools\"],\"offThinking\":[],\"pathName\":\"Careful one!\"}},\"lessons\":[{\"kind\":\"hf\",\"repo\":\"a/b\",\"file\":\"x.jsonl\",\"revision\":\"main\",\"license\":\"MIT!\"},{\"kind\":\"local\",\"value\":\"/data/l.txt\"},{\"kind\":\"link\",\"value\":\"https://e.example/x.jsonl\"},null,{\"kind\":\"hf\",\"unchecked\":true},{\"kind\":\"local\",\"value\":\"/data/dir\"}],\"strong\":[\"coding\",\"nope\",\"2\"],\"quants\":[\"Q8_0\",\"bad\"],\"heal\":{\"experts\":\"full\",\"epochs\":2,\"hours\":1,\"learn\":\"both\",\"thinking_weight\":9,\"odds_cover\":\"both\"},\"teach\":{\"thinking\":50,\"voice\":20,\"answers\":30,\"tools\":10,\"coding\":\"40\"},\"thinking\":{\"paths\":[{\"name\":\"Concise\",\"share\":40},{\"name\":\"Thorough\",\"share\":40},{\"name\":\"Unknown\",\"share\":20}],\"own\":\"my\\nway\",\"ownShare\":10,\"personality\":{\"mood\":{\"cheerful\":50,\"grumpy\":50},\"alignment\":{\"good\":100}},\"mode\":\"blend\"},\"ways\":{\"pref\":\"dpo\",\"pairs\":\"kto-only\",\"onpolicy\":20,\"grpo\":true,\"grpoHours\":9,\"targets\":[{\"name\":\"t1\",\"jobs\":\"chat, web\",\"weight\":2},{\"name\":\"t2\",\"jobs\":\"web\",\"weight\":1},{\"name\":\"\",\"jobs\":\"\"},{\"name\":\"x\"},{\"name\":\"w\",\"jobs\":\"a\",\"weight\":9}],\"surgery\":\"[{\\\"layer\\\":1,\\\"expert\\\":\\\"shared\\\",\\\"scale\\\":\\\"0.5\\\"},{\\\"layer\\\":2,\\\"head\\\":3,\\\"neuron\\\":4,\\\"scale\\\":1}]\"},\"hours_max\":100,\"dollars_max\":50,\"note\":\"line1\\nline2\"}}",
+      "POST /api/lab/forge/save {\"form\":{\"base\":\"bench-bobert\",\"run\":\"Saved Run\",\"rungs\":[{\"name\":\"s1\",\"how\":\"cover\",\"keep\":64}],\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"hf\",\"repo\":\"Qwen/Qwen3-30B-A3B\",\"revision\":\"v2\",\"license\":\"apache-2.0\",\"moe\":true}},\"quants\":[\"Q4_K_M\",\"Q6_K\"],\"ways\":{\"pref\":\"kto\",\"pairs\":\"kto-only\"},\"hours_max\":72,\"dollars_max\":100}}",
+      "POST /api/lab/forge/card {\"id\":\"saved-run\"}",
+      "GET /api/lab/forge?after=save"
+    ],
+    "forge-tab-odd": [
+      "GET /api/lab/forge",
+      "POST /api/lab/forge/plan {}",
+      "POST /api/lab/forge/card {\"id\":\"x\"}",
+      "POST /api/lab/forge/card {\"id\":\"p\"}",
+      "POST /api/lab/forge/card {\"id\":\"q\"}"
+    ],
+    "forge-tab-empty": [
+      "GET /api/lab/forge",
+      "POST /api/lab/forge/card {\"id\":\"eyes\"}",
+      "POST /api/lab/forge/plan {\"form\":{\"rungs\":[{\"keep\":4}],\"brain\":{\"pick\":\"forge:\"}}}"
+    ],
+    "rent": [
+      "GET /api/rent",
+      "POST /api/rent/settings {\"enabled\":{\"together\":true,\"vast\":true,\"gemini\":\"x\",\"zzz\":true},\"warned\":{\"vast\":true,\"together\":false},\"caps\":{\"month\":\"abc\",\"minutes\":2000},\"current\":\"nope\",\"2\":1}",
+      "POST!rent-machine /api/rent/settings {\"enabled\":{\"together\":true,\"vast\":true}}",
+      "POST!rent-answer,rent-machine /api/rent/settings {\"enabled\":{\"together\":true,\"vast\":true,\"gemini\":\"x\",\"zzz\":true},\"warned\":{\"vast\":true,\"together\":false},\"caps\":{\"month\":\"abc\",\"minutes\":2000},\"current\":\"nope\",\"2\":1}",
+      "POST /api/rent/settings {\"enabled\":{\"together\":true,\"runpod\":false},\"caps\":{\"month\":20}}",
+      "POST /api/rent/settings {\"current\":\"gemini01\"}",
+      "POST /api/rent/settings {\"caps\":[5]}",
+      "POST /api/rent/settings {}",
+      "POST /api/rent/add {\"service\":\"other\",\"model\":\"x\"}",
+      "POST /api/rent/add {\"service\":\"runpod\",\"model\":\"bare-file.gguf\"}",
+      "POST /api/rent/add {\"service\":\"nope\",\"model\":\"x\"}",
+      "POST /api/rent/add {\"service\":\"vast\",\"model\":\"Owner/Repo\",\"card\":\"24\",\"cards\":8,\"use\":false,\"name\":\"Cheap card\"}",
+      "POST /api/rent/add {\"service\":\"together\",\"model\":\"deepseek/v3\",\"id\":\"chosen1\"}",
+      "POST /api/rent/remove {\"id\":\"gemini01\"}",
+      "POST /api/rent/add {\"service\":\"openrouter\",\"model\":\"a/b\"}",
+      "POST /api/rent/find {\"service\":\"runpod\"}",
+      "POST /api/rent/find {\"service\":\"lambda\"}",
+      "POST /api/rent/find {\"service\":\"openrouter\",\"hf\":\"Qwen/Qwen3\"}",
+      "POST /api/rent/find {\"service\":\"other\",\"address\":\"http://192.0.2.1/v1\",\"name\":\"model\"}",
+      "POST /api/rent/find {\"service\":\"other\"}",
+      "POST /api/rent/price {\"id\":\"nope\"}",
+      "POST /api/rent/price {\"id\":\"orouter1\",\"perHour\":3}",
+      "POST /api/rent/price {\"id\":\"other001\"}",
+      "POST /api/rent/edit {\"id\":\"nope\"}",
+      "POST /api/rent/edit {\"id\":\"rpmach01\",\"model\":\"\"}",
+      "POST /api/rent/edit {\"id\":\"rpmach01\",\"model\":\"loose.gguf\"}",
+      "POST /api/rent/edit {\"id\":\"rpmach01\",\"name\":\"Renamed\",\"card\":\"48\",\"cards\":1,\"perHour\":3,\"service\":\"vast\",\"more\":1}",
+      "POST /api/rent/remove {\"id\":\"nope\"}",
+      "POST /api/rent/remove {\"id\":\"other001\"}",
+      "POST /api/rent/stop {\"why\":\"a test\"}",
+      "POST /api/rent/stop-leftover {\"id\":\"x\"}",
+      "POST /api/rent/check {}",
+      "POST /api/rent/answer {\"id\":\"abc\",\"yes\":true}",
+      "POST /api/rent/forget {}",
+      "GET /api/rent?after=1"
+    ],
+    "rent-odd": [
+      "GET /api/rent",
+      "POST /api/rent/settings {\"current\":\"single1\",\"enabled\":{\"lambda\":true}}",
+      "POST!rent-answer /api/rent/settings {\"current\":\"single1\",\"enabled\":{\"lambda\":true}}",
+      "POST /api/rent/add {\"service\":\"lambda-machine\",\"model\":\"a/b\",\"card\":\"__proto__\"}",
+      "POST /api/rent/edit {\"id\":\"single1\",\"perHour\":-1,\"inPerM\":null}",
+      "POST /api/rent/find {\"service\":\"lambda\",\"name\":\"m\"}",
+      "GET /api/rent?after=1"
+    ],
+    "rent-null-list": [
+      "GET /api/rent",
+      "POST /api/rent/settings {\"caps\":{\"month\":1}}",
+      "POST /api/rent/answer {\"id\":\"x\"}"
+    ],
+    "rent-null-caps": [
+      "GET /api/rent",
+      "POST /api/rent/forget {}"
+    ],
+    "rent-null-row": [
+      "GET /api/rent",
+      "POST /api/rent/settings {\"caps\":{\"month\":1}}"
+    ],
+    "rent-box": [
+      "GET /api/rent",
+      "POST /api/rent/find {\"service\":\"other\",\"keyEnv\":\"RENT_ONE_KEY\",\"address\":\"http://192.0.2.1/v1\",\"hf\":\"a/b\"}",
+      "POST /api/rent/remove {\"id\":\"boxed02\"}",
+      "GET /api/rent?after=1"
     ]
   },
   "ignoreFiles": {}

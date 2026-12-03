@@ -75,6 +75,11 @@ pub(crate) fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Re
             need.push("cloud-helpers");
         }
     }
+    privacy_stop(need, &ok)
+}
+
+/// The rest of privacyGate: the services still to confirm, each with its privacy card (428), or None to go ahead.
+pub(crate) fn privacy_stop(mut need: Vec<&str>, ok: &[&str]) -> Option<Reply> {
     need.retain(|id| !ok.contains(id));
     if need.is_empty() {
         return None;

@@ -1377,10 +1377,14 @@ pub fn get_caps(b: &Brain, c: &Call) -> Reply {
 }
 
 /// GET /api/idle. Nothing runs in Rust before the cut-over: no turn, no queue, no download, no brain loaded. Quiet
-/// time counts from the first time this was asked (Node counts from the last chat or wake).
+/// time is server.js's quietFor: seconds since brain.lastActivity (this brain's start, then the last POST but
+/// quitting), or since the chat desk's last activity (a turn's end, the queue) when that is later.
 pub fn get_idle(b: &Brain, _c: &Call) -> Reply {
-    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    let quiet = js::round(START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64());
+    let mut last = b.last_activity.load(std::sync::atomic::Ordering::SeqCst);
+    if let Some(d) = b.agent.get() {
+        last = last.max(d.last_activity());
+    }
+    let quiet = js::round((js::now_ms() - last as f64) / 1000.0);
     let cfg = b.cfg();
     let mut o = json!({ "idle": quiet >= 120.0, "busy": false, "waiting": 0, "downloading": false, "quietForSeconds": js::num(quiet), "loaded": [] });
     if let Some(e) = cfg.get("engine") {
@@ -1431,5 +1435,27 @@ mod tests {
         assert_eq!(pack_for(&packs, 16.0, false, false, 16.0).unwrap()["id"], "big");
         assert_eq!(pack_for(&packs, 8.0, true, false, 16.0).unwrap()["id"], "shared");
         assert_eq!(pack_for(&packs, 0.0, false, true, 8.0).unwrap()["id"], "pi8");
+    }
+
+    /// Quiet time counts from the brain's start, then from the last POST but quitting (server.js quietFor); two
+    /// minutes of it make Bob idle.
+    #[test]
+    fn quiet_time_counts_from_the_last_activity() {
+        let root = std::env::temp_dir().join(format!("ls-idle-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let b = Brain::with_machine(crate::Home::new(root.join("config.json"), Some(root.clone()), &Value::Null), crate::Machine::test());
+        let idle = || get_idle(&b, &Call::get("/api/idle")).body;
+        assert_eq!((idle()["quietForSeconds"].clone(), idle()["idle"].clone()), (json!(0), json!(false)));
+        let ago = |s: i64| b.last_activity.store(js::now_ms() as i64 - s * 1000, std::sync::atomic::Ordering::SeqCst);
+        ago(300);
+        assert_eq!((idle()["quietForSeconds"].clone(), idle()["idle"].clone()), (json!(300), json!(true)));
+        b.activity("GET", "/api/status");
+        b.activity("POST", "/api/quit");
+        assert_eq!(idle()["quietForSeconds"], json!(300));
+        b.activity("POST", "/api/settings");
+        assert_eq!((idle()["quietForSeconds"].clone(), idle()["idle"].clone()), (json!(0), json!(false)));
+        ago(119);
+        assert_eq!(idle()["idle"], json!(false));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

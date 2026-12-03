@@ -1,0 +1,20 @@
+{
+ "run": "zero",
+ "rungs": [
+  {
+   "name": "x"
+  }
+ ],
+ "hours_max": 0,
+ "dollars_max": 0,
+ "teacher_model": "bobs/Nope/model",
+ "hf_lessons": [
+  {
+   "repo": "a/b"
+  }
+ ],
+ "senses": {
+  "eyes": true
+ },
+ "teacher_url": "https://x.example"
+}

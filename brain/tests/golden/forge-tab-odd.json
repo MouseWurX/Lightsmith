@@ -1,0 +1,51 @@
+{
+  "GET /api/lab/forge": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'category')"
+    }
+  },
+  "POST /api/lab/forge/card {\"id\":\"p\"}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'hours')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {\"id\":\"q\"}": {
+    "status": 200,
+    "body": {
+      "id": "q",
+      "brains": [
+        {
+          "nickname": "",
+          "hours": "2"
+        }
+      ],
+      "quants": "",
+      "cards": [],
+      "hours": 1,
+      "dollars": 1,
+      "volume": 0,
+      "problems": [
+        "The Forge isn't next to this copy of Bob.",
+        "There's no RUNPOD_API_KEY for the rental service. Settings > Rented brains says how to add it; it stays in your environment, never in Bob's files."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {\"id\":\"x\"}": {
+    "status": 400,
+    "body": {
+      "error": "That plan isn't saved."
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {}": {
+    "status": 400,
+    "body": {
+      "error": "The Forge isn't next to this copy of Bob. It lives in the model-lab folder of Bob's source."
+    },
+    "files": {}
+  }
+}

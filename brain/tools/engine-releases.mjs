@@ -1,7 +1,7 @@
 // Writes brain/data/engine-releases.json: where each of Bob's engines is fetched from (src/engines.js ENGINES as each
 // kind of computer sees it, through engineFor), for GET /api/engines/latest (src/releases.rs): the GitHub project,
 // the pinned release when there is one, the build patterns for a graphics card and for the rest, and why there is no
-// build for that computer. Patterns are kept as their JavaScript source (with an (?i) prefix for the i flag), which
+// build for that computer, and what installing it needs (src/engine_install.rs). Patterns are kept as their JavaScript source (with an (?i) prefix for the i flag), which
 // the Rust regex crate reads the same way for these. Run it again whenever Bob changes the list:
 //   node brain/tools/engine-releases.mjs <bob>/app
 import fs from 'node:fs';
@@ -24,7 +24,12 @@ for (const [key, [os_, arch]] of Object.entries(computers)) {
     const e = en.engineFor(e0, os_, arch);
     return {
       id: e.id, name: e.name, repo: e.repo || '', tag: e.tag || '', tested: e.tested || null, unavailable: e.unavailable || '',
-      dir: e.dir, exe: e.exe, nvidia: (e.nvidia || []).map(pat), other: (e.other || []).map(pat)
+      dir: e.dir, exe: e.exe, nvidia: (e.nvidia || []).map(pat), other: (e.other || []).map(pat),
+      // For installing (src/engine_install.rs): the pinned checksum, whether only a pinned release may come, the
+      // engine it goes on top of, the other names of its program, and whether Bob's own installer or a set-up step
+      // after the download (neither ported yet) would run.
+      sha256: e.sha256 || '', needsPin: e.needsPin === true, base: e.base || '', aka: e.aka || [], labOnly: e.labOnly === true,
+      install: Boolean(e.install), anyOS: e.anyOS === true, after: Boolean(e.after)
     };
   });
 }

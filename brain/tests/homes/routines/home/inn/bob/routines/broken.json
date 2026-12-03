@@ -1,0 +1,118 @@
+{
+ "bobRoutine": 1,
+ "id": "broken",
+ "name": "broken one",
+ "nodes": [
+  {
+   "id": "n1",
+   "kind": "trigger.time",
+   "f": {
+    "type": "once",
+    "at": "25:00"
+   }
+  },
+  {
+   "id": "n2",
+   "kind": "tool",
+   "f": {
+    "tool": "run_command"
+   }
+  },
+  {
+   "id": "n3",
+   "kind": "forEach",
+   "f": {
+    "list": "not a wire"
+   }
+  },
+  {
+   "id": "n4",
+   "kind": "text",
+   "f": {
+    "text": "{{n3.item}} {{n9.text}} {{n2.nope}}"
+   }
+  },
+  {
+   "id": "n5",
+   "kind": "wait",
+   "f": {
+    "seconds": 99999
+   }
+  },
+  {
+   "id": "n6",
+   "kind": "out.file",
+   "f": {
+    "name": "a/b.md"
+   }
+  },
+  {
+   "id": "n7",
+   "kind": "todo",
+   "f": {
+    "was": "Slack",
+    "why": "Bob has no Slack"
+   }
+  },
+  {
+   "id": "n8",
+   "kind": "trigger.page",
+   "f": {
+    "url": "ftp://x"
+   }
+  },
+  {
+   "id": "n9",
+   "kind": "mystery"
+  },
+  {
+   "id": "n1",
+   "kind": "stop",
+   "f": {
+    "failed": true
+   }
+  }
+ ],
+ "wires": [
+  {
+   "from": "n1",
+   "out": "then",
+   "to": "n2"
+  },
+  {
+   "from": "n2",
+   "out": "then",
+   "to": "n3"
+  },
+  {
+   "from": "n2",
+   "out": "then",
+   "to": "n4"
+  },
+  {
+   "from": "n3",
+   "out": "each",
+   "to": "n5"
+  },
+  {
+   "from": "n5",
+   "out": "then",
+   "to": "n3"
+  },
+  {
+   "from": "n4",
+   "out": "sideways",
+   "to": "n8"
+  },
+  {
+   "from": "n6",
+   "out": "then",
+   "to": "gone"
+  },
+  {
+   "from": "n5",
+   "out": "then",
+   "to": "n5"
+  }
+ ]
+}

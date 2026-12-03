@@ -18,7 +18,15 @@
     "other": [
      "bin-win-vulkan-x64\\.zip$",
      "bin-win-cpu-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "brainengine",
@@ -32,7 +40,15 @@
     "nvidia": [],
     "other": [
      "^brain-engine-.*-win-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "llamacpp",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "sdcpp",
@@ -49,7 +65,17 @@
     "other": [
      "bin-win-vulkan-x64\\.zip$",
      "bin-win-avx2-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [
+     "sd.exe"
+    ],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "whispercpp",
@@ -65,7 +91,15 @@
      "^whisper-bin-x64\\.zip$",
      "^whisper-blas-bin-x64\\.zip$",
      "^whisper-(?:cublas-(\\d+)[\\d.]*-bin|bin-win-cuda-(\\d+)[\\d.]*)-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "piper",
@@ -79,7 +113,15 @@
     "nvidia": [],
     "other": [
      "^piper_windows_amd64\\.zip$"
-    ]
+    ],
+    "sha256": "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "audio",
@@ -93,7 +135,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "model3d",
@@ -107,7 +157,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "kokoro",
@@ -121,7 +179,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "chatterbox",
@@ -135,7 +201,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "uv",
@@ -149,7 +223,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "ffmpeg",
@@ -163,7 +245,15 @@
     "nvidia": [],
     "other": [
      "^ffmpeg-[\\d.]+-essentials_build\\.zip$"
-    ]
+    ],
+    "sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
+    "needsPin": true,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "libreoffice",
@@ -175,7 +265,15 @@
     "dir": "libreoffice",
     "exe": "soffice.exe",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "openscad",
@@ -187,7 +285,15 @@
     "dir": "openscad",
     "exe": "openscad.exe",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": true,
+    "after": false
    }
   ],
   "mac-arm64": [
@@ -203,7 +309,15 @@
     "nvidia": [],
     "other": [
      "bin-macos-arm64\\.(?:zip|tar\\.gz)$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "brainengine",
@@ -217,7 +331,15 @@
     "nvidia": [],
     "other": [
      "^brain-engine-.*-win-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "llamacpp",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "sdcpp",
@@ -232,7 +354,17 @@
     "other": [
      "(?i)bin-Darwin-macOS-[\\d.]+-arm64\\.(?:zip|tar\\.gz)$",
      "(?i)-bin-(?:darwin|macos)[^/]*-arm64\\.(?:zip|tar\\.gz)$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [
+     "sd"
+    ],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "whispercpp",
@@ -248,7 +380,15 @@
      "^whisper-bin-x64\\.zip$",
      "^whisper-blas-bin-x64\\.zip$",
      "^whisper-(?:cublas-(\\d+)[\\d.]*-bin|bin-win-cuda-(\\d+)[\\d.]*)-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "piper",
@@ -262,7 +402,15 @@
     "nvidia": [],
     "other": [
      "^piper_windows_amd64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "audio",
@@ -276,7 +424,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "model3d",
@@ -290,7 +446,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "kokoro",
@@ -304,7 +468,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "chatterbox",
@@ -318,7 +490,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "uv",
@@ -332,7 +512,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "ffmpeg",
@@ -346,7 +534,15 @@
     "nvidia": [],
     "other": [
      "^ffmpeg-[\\d.]+-essentials_build\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": true,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "libreoffice",
@@ -358,7 +554,15 @@
     "dir": "libreoffice",
     "exe": "soffice",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "openscad",
@@ -370,7 +574,15 @@
     "dir": "openscad",
     "exe": "openscad",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": true,
+    "after": false
    }
   ],
   "mac-x64": [
@@ -386,7 +598,15 @@
     "nvidia": [],
     "other": [
      "bin-macos-arm64\\.(?:zip|tar\\.gz)$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "brainengine",
@@ -400,7 +620,15 @@
     "nvidia": [],
     "other": [
      "^brain-engine-.*-win-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "llamacpp",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "sdcpp",
@@ -415,7 +643,17 @@
     "other": [
      "(?i)bin-Darwin-macOS-[\\d.]+-arm64\\.(?:zip|tar\\.gz)$",
      "(?i)-bin-(?:darwin|macos)[^/]*-arm64\\.(?:zip|tar\\.gz)$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [
+     "sd"
+    ],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "whispercpp",
@@ -431,7 +669,15 @@
      "^whisper-bin-x64\\.zip$",
      "^whisper-blas-bin-x64\\.zip$",
      "^whisper-(?:cublas-(\\d+)[\\d.]*-bin|bin-win-cuda-(\\d+)[\\d.]*)-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "piper",
@@ -445,7 +691,15 @@
     "nvidia": [],
     "other": [
      "^piper_windows_amd64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "audio",
@@ -459,7 +713,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "model3d",
@@ -473,7 +735,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "kokoro",
@@ -487,7 +757,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "chatterbox",
@@ -501,7 +779,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "uv",
@@ -515,7 +801,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-apple-darwin\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "ffmpeg",
@@ -529,7 +823,15 @@
     "nvidia": [],
     "other": [
      "^ffmpeg-[\\d.]+-essentials_build\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": true,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "libreoffice",
@@ -541,7 +843,15 @@
     "dir": "libreoffice",
     "exe": "soffice",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "openscad",
@@ -553,7 +863,15 @@
     "dir": "openscad",
     "exe": "openscad",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": true,
+    "after": false
    }
   ],
   "linux-x64": [
@@ -572,7 +890,15 @@
     "other": [
      "bin-ubuntu-vulkan-x64\\.(?:zip|tar\\.gz)$",
      "bin-ubuntu-x64\\.(?:zip|tar\\.gz)$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "brainengine",
@@ -586,7 +912,15 @@
     "nvidia": [],
     "other": [
      "^brain-engine-.*-linux-x64\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "llamacpp",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "sdcpp",
@@ -603,7 +937,17 @@
     "other": [
      "(?i)bin-Linux-Ubuntu-[\\d.]+-x86_64-vulkan\\.(?:zip|tar\\.gz)$",
      "(?i)bin-Linux-Ubuntu-[\\d.]+-x86_64\\.(?:zip|tar\\.gz)$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [
+     "sd"
+    ],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "whispercpp",
@@ -617,7 +961,15 @@
     "nvidia": [],
     "other": [
      "^whisper-bin-ubuntu-x64\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "piper",
@@ -631,7 +983,15 @@
     "nvidia": [],
     "other": [
      "^piper_linux_x86_64\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "audio",
@@ -645,7 +1005,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "model3d",
@@ -659,7 +1027,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "kokoro",
@@ -673,7 +1049,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "chatterbox",
@@ -687,7 +1071,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "uv",
@@ -701,7 +1093,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "ffmpeg",
@@ -715,7 +1115,15 @@
     "nvidia": [],
     "other": [
      "^ffmpeg-[\\d.]+-essentials_build\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": true,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "libreoffice",
@@ -727,7 +1135,15 @@
     "dir": "libreoffice",
     "exe": "soffice",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "openscad",
@@ -739,7 +1155,15 @@
     "dir": "openscad",
     "exe": "openscad",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": true,
+    "after": false
    }
   ],
   "linux-arm64": [
@@ -755,7 +1179,15 @@
     "nvidia": [],
     "other": [
      "bin-ubuntu-arm64\\.(?:zip|tar\\.gz)$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "brainengine",
@@ -769,7 +1201,15 @@
     "nvidia": [],
     "other": [
      "^brain-engine-.*-win-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "llamacpp",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "sdcpp",
@@ -784,7 +1224,17 @@
     "other": [
      "bin-win-vulkan-x64\\.zip$",
      "bin-win-avx2-x64\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [
+     "sd"
+    ],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "whispercpp",
@@ -798,7 +1248,15 @@
     "nvidia": [],
     "other": [
      "^whisper-bin-ubuntu-arm64\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "piper",
@@ -812,7 +1270,15 @@
     "nvidia": [],
     "other": [
      "^piper_linux_aarch64\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "audio",
@@ -826,7 +1292,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "model3d",
@@ -840,7 +1314,15 @@
     "nvidia": [],
     "other": [
      "^uv-x86_64-pc-windows-msvc\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "kokoro",
@@ -854,7 +1336,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "chatterbox",
@@ -868,7 +1358,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": true
    },
    {
     "id": "uv",
@@ -882,7 +1380,15 @@
     "nvidia": [],
     "other": [
      "^uv-aarch64-unknown-linux-gnu\\.tar\\.gz$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "ffmpeg",
@@ -896,7 +1402,15 @@
     "nvidia": [],
     "other": [
      "^ffmpeg-[\\d.]+-essentials_build\\.zip$"
-    ]
+    ],
+    "sha256": "",
+    "needsPin": true,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": false,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "libreoffice",
@@ -908,7 +1422,15 @@
     "dir": "libreoffice",
     "exe": "soffice",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": false,
+    "after": false
    },
    {
     "id": "openscad",
@@ -920,7 +1442,15 @@
     "dir": "openscad",
     "exe": "openscad",
     "nvidia": [],
-    "other": []
+    "other": [],
+    "sha256": "",
+    "needsPin": false,
+    "base": "",
+    "aka": [],
+    "labOnly": false,
+    "install": true,
+    "anyOS": true,
+    "after": false
    }
   ]
  }
