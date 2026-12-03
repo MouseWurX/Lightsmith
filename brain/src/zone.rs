@@ -38,6 +38,19 @@ pub fn use_system_zones() {
     let _ = SYSTEM.set(zone_dir());
 }
 
+/// Whether Intl would take the zone name: Some(true or false) when the system's zone folder is in use, None when
+/// there is none to ask (tests, Windows), where every zone counts as UTC anyway.
+pub fn known(zone: &str) -> Option<bool> {
+    if zone.is_empty() {
+        return Some(false);
+    }
+    if is_utc(zone) {
+        return Some(true);
+    }
+    let dir = SYSTEM.get().and_then(|d| d.as_deref())?;
+    Some(offset_ms(zone, 0, Some(dir)).is_some())
+}
+
 /// Local milliseconds (UTC plus the zone's offset; UTC when the zone can't be read).
 pub fn local_ms(zone: &str, utc_ms: i64) -> i64 {
     utc_ms + offset_ms(zone, utc_ms, SYSTEM.get().and_then(|d| d.as_deref())).unwrap_or(0)
