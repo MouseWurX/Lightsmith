@@ -609,7 +609,7 @@ struct Window(u128, u128);
 /// stamped (milliseconds since 1970, or an ISO time, within a day of the call) as <NOW>.
 fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
     // A path after the folder reads with / as on Linux (mask.rs): in a JSON file Windows' \ is written \\.
-    let mut t = if json { mask::json(text, root) } else { mask::raw(&text.replace(&root.replace('\\', "\\\\"), "<HOME>"), root) };
+    let mut t = if json { mask::json(text, root) } else { mask::text(text, root) };
     let near = |ms: u128| ms + 86_400_000 >= w.0 && ms <= w.1 + 86_400_000;
     static MS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let ms = MS.get_or_init(|| regex::Regex::new(r"\b1[0-9]{12}(\.[0-9]+)?\b").unwrap());

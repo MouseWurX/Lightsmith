@@ -32,6 +32,32 @@ pub fn json(t: &str, root: &str) -> String {
     out
 }
 
+/// In text that may hold JSON (an answer's string that is itself JSON, like a Lab plan): the folder raw or JSON-escaped
+/// as <HOME>, then each path after it read with / as on Linux, as JSON writes it (\\) when it starts that way, else
+/// as plain text writes it. Only a Windows folder (one with \) needs this; any other text is left to `raw`, so what
+/// was recorded on Linux reads the same.
+pub fn text(t: &str, root: &str) -> String {
+    if !root.contains('\\') {
+        return raw(t, root);
+    }
+    let escaped = serde_json::to_string(root).unwrap();
+    let escaped = &escaped[1..escaped.len() - 1];
+    let t = t.replace(escaped, "<HOME>").replace(root, "<HOME>");
+    let mut out = String::with_capacity(t.len());
+    let mut rest = t.as_str();
+    while let Some(i) = rest.find("<HOME>") {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = rest[6..].find("<HOME>").map(|j| j + 6).unwrap_or(rest.len());
+        let json = rest[6..].starts_with("\\\\");
+        let piece = after_home(&rest[..end], json);
+        out.push_str(&piece);
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Each path that starts at <HOME>: \ (\\ in JSON text, %5C in a link) becomes /, up to the first character that
 /// can't be in one of the tests' paths.
 fn after_home(t: &str, json: bool) -> String {
@@ -70,4 +96,8 @@ fn a_windows_folder_reads_as_the_linux_recording() {
     assert_eq!(json(&body, root), r#"{"p":"<HOME>/home/a b.md","t":"saved <HOME>/x.txt\nnext"}"#);
     assert_eq!(json("/api/file?path=C%3A%5CTemp%5Cls-1%5Chome%5Ca.png", root), "/api/file?path=<HOME>%2Fhome%2Fa.png");
     assert_eq!(json("/tmp/x/home/a and /tmp/x%2Fb", "/tmp/x"), "<HOME>/home/a and <HOME>%2Fb");
+    let plan = serde_json::to_string(&serde_json::json!({ "dir": r"C:\Temp\ls-1\home\a", "n": "x" })).unwrap();
+    assert_eq!(text(&plan, root), r#"{"dir":"<HOME>/home/a","n":"x"}"#);
+    assert_eq!(text(r"saved C:\Temp\ls-1\x.txt", root), "saved <HOME>/x.txt");
+    assert_eq!(text("/tmp/x/a.txt\\n", "/tmp/x"), raw("/tmp/x/a.txt\\n", "/tmp/x")); // a Linux folder: as before
 }
