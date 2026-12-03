@@ -29,6 +29,14 @@ const mcp = await load('src/mcp.js');
 const toolpacks = await load('src/toolpacks.js');
 const howtos = await load('src/howtos.js');
 const journeyRules = await load('public/journey-rules.js');
+const quarantine = await load('src/quarantine.js');
+const noInternet = await load('src/no-internet.js');
+const lock = await load('src/lock.js');
+const traceLog = await load('src/trace-log.js');
+const clan = await load('src/clan.js');
+// clan.js keeps its last list of names (GENERAL) to itself: read from its source text.
+const clanSrc = fs.readFileSync(path.join(app, 'src', 'clan.js'), 'utf8');
+const clanGeneral = eval(clanSrc.slice(clanSrc.indexOf('const GENERAL = ') + 16, clanSrc.indexOf('];', clanSrc.indexOf('const GENERAL = ')) + 1));
 
 // usageOptions with no lesson sets: the sets go in just before its last entry (A file or folder of my own).
 const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'rest-tables-'));
@@ -75,6 +83,15 @@ const tables = {
     sendPrograms,
     sendText: pats(sendText),
     nfkd
+  },
+  clan: { founders: clan.FOUNDERS, retired: clan.RETIRED, modelNames: clan.MODEL_NAMES, pool: clan.POOL, byJob: clan.BY_JOB, general: clanGeneral },
+  safety: {
+    quarantineTriggers: Object.values(quarantine.TRIGGERS).map((t) => t.label),
+    noInternetStops: noInternet.STOPS,
+    noInternetKeeps: noInternet.KEEPS,
+    lockMinLen: lock.MIN_LEN,
+    lockMaxIdle: lock.MAX_IDLE,
+    traceSizes: traceLog.SIZES_MB.map((mb) => ({ mb, label: traceLog.sizeLabel(mb) }))
   },
   lab: {
     recipes: recipes.RECIPES.map(({ id, title, for: f, help, later, measureOnly, tiny }) => ({ id, title, for: f, help, later: Boolean(later), measureOnly: Boolean(measureOnly), tiny: Boolean(tiny) })),

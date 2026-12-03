@@ -18,6 +18,7 @@ pub mod hands;
 pub mod hash;
 pub mod helpers;
 pub mod refs;
+pub mod safety;
 pub mod home;
 pub mod host;
 pub mod js;
@@ -207,6 +208,17 @@ pub const ROUTES: &[Route] = &[
     // The reference shelf (refs.rs): files only (can switch on now). Node also writes a size it had to read from a
     // picture into refs.json while answering; Rust reads it again each time, so the answer is the same.
     Route { group: "refs", method: "GET", path: "/api/refs", handle: refs::get_refs },
+    // The safety pages (safety.rs): files only (can switch on now). Rust answers only while the passcode lock is off,
+    // so the lock reads give Node's answer for a lock that is off. Node's GET /api/quarantine also writes a new
+    // reviewer's name to the clan roll; Rust works out the same name and writes nothing.
+    Route { group: "safety", method: "GET", path: "/api/lock/state", handle: safety::get_lock_state },
+    Route { group: "safety", method: "GET", path: "/api/lock", handle: safety::get_lock },
+    Route { group: "safety", method: "GET", path: "/api/quarantine", handle: safety::get_quarantine },
+    Route { group: "safety", method: "GET", path: "/api/no-internet", handle: safety::get_no_internet },
+    // Cut-over: Private web's desktop and browser are the desktop window's (Electron), the monitoring log's recent
+    // turns are Node's memory (Rust gives what Node gives with no window and no turn logged yet).
+    Route { group: "safety-live", method: "GET", path: "/api/private-web", handle: safety::get_private_web },
+    Route { group: "safety-live", method: "GET", path: "/api/trace-log", handle: safety::get_trace_log },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

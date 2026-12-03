@@ -87,7 +87,9 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | rooms | /api/telegram, /api/discord, /api/rooms/discord, /api/email-account, /api/coding-agents*, /api/claude-door | not started |
 | 4 | refs | GET /api/refs (refs.rs) | ported, parity on 3 homes (PNG, JPEG upright, on its side and upside down with the EXIF note little- and big-endian, WebP of all three kinds, words, a cut-off file, a missing file, sizes kept in refs.json, a name with a leading slash, an empty name; a null entry and a name that isn't text, both 500 as in Node); can switch on now (Node reads the shelf on each call) |
 | 4 | memory | /api/memory/text, /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, POST /api/refs* | not started (GET /api/fade needs the chat history Node holds; /api/amnesia counts what Bob made in memory) |
-| 4 | safety | /api/lock, /lock/state, /lock/now, /lock/reset, /lock/spare/*, /api/spares, /api/secrets, /api/phone-access, /phone-access/firewall, /api/apps-door, /api/quarantine*, /api/private-web, /api/no-internet, /api/net-log, /api/trace-log* | not started |
+| 4 | safety | GET /api/lock/state, /api/lock, /api/quarantine, /api/no-internet (safety.rs) | ported, parity on 2 safety homes (a lock switched off with a passcode, the idle time past a day and encryption ticked; quarantine on with someone in it and more history than shown, a retired reviewer name on the clan roll; allowed sites of every shape; nothing set, a quarantine file of the wrong shapes and a reviewer with no name) and the fresh home; can switch on now (Node reads these files and settings on each call) |
+| 4 | safety-live | GET /api/private-web, /api/trace-log (safety.rs) | ported, parity on the same 3 homes (log files rolled, live, kept and others beside them); cut-over: Private web's desktop and browser are the desktop window's (Electron), the monitoring log's recent turns are Node's memory (Rust gives what Node gives with no window and nothing logged yet) |
+| 4 | safety: more | POST /api/lock, /lock/now, /lock/reset, /lock/spare/*, /api/spares, /api/secrets, /api/phone-access, /phone-access/firewall, /api/apps-door, /api/quarantine/*, POST /api/private-web, /api/no-internet, /api/trace-log, GET /api/trace-log/text, /api/net-log | not started: the writes; GET /api/lock/reset and /api/spares are Node's spare keys and other Bobs in memory, /api/secrets is the locked box (the system's key keeper), /api/phone-access asks the network and the firewall, /api/apps-door needs the door's key from config.json (a secret Rust leaves out of cfg) and the Tailscale addresses, /api/trace-log/text is plain text (raw bodies), /api/net-log is Node's memory |
 | 4 | helpers | GET /api/howtos, /api/own-kit, /api/adventure/journey/trophies (helpers.rs) | ported, parity on 2 kit homes (how-tos live, on the shelf and past their 30 days, made tools live and shelved, trophies cleaned and kept; a null how-to and a trophies file that isn't a list); can switch on now (Node reads these files on each call) |
 | 4 | prompts | GET /api/prompts, /api/honesty (helpers.rs) | ported, parity on 2 homes (saved prompts cleaned, named from their words, ids kept, repeated or made; honesty scores before and after ten answers, corrections over the answers, kinds of every shape; nothing saved); cut-over: canPick is whether Bob's own window has the file picker (Electron, Node's memory), and Node reads honesty.json once and keeps it in memory |
 | 4 | helpers: more | POST /api/howtos, /api/own-kit, /api/prompts; /api/more-tools, /api/search-backup, /api/harness*, /api/crash*, /api/health, /api/quiet, /api/settings-undo, /api/chat/try, /api/guest, /api/gpu, /api/downloads | not started (GET /api/more-tools needs the locked store; /api/quiet and /api/harness need the computer's own time zone) |
@@ -297,6 +299,20 @@ Writes that stay Node's, and what each would take:
   when the picture says otherwise. A null entry, or one whose file isn't text, makes the whole shelf a 500 with
   Node's words. Node also writes a size it had to read into refs.json and makes the references folder while
   answering; Rust only reads, so it reads the picture again next time and answers the same.
+
+## Safety pages (safety.rs)
+
+- GET /api/lock and /api/lock/state are lock.js lockView and server.js's own answer; Rust answers only while the lock is
+  off (`Brain::may_answer`), so open is false and here 0. GET /api/quarantine is quarantine.js quarantineView with
+  clan.js copyName for the reviewer, GET /api/no-internet noInternetView, GET /api/private-web privateWebView and GET
+  /api/trace-log traceLogView. The fixed lists (the triggers, what No internet stops and keeps, the log sizes, the clan's
+  names) come from Bob's source through rest-tables.mjs; clan.js's last list of names is read from its text.
+- Node behaviour kept: GET /api/quarantine names a new reviewer the first time and writes the name to the clan roll
+  (inn/bob/clan.json) while answering; Rust works out the same name from the roll and writes nothing, so it gives the
+  same name on every call. A reviewer on the roll with no name leaves reviewer out of the answer. A roll without a list
+  of copies makes the page a 500 with Node's TypeError. A lock switched off still says passcodeSet when a passcode is
+  kept, and an idle time written as text counts ("2000.5" is a day at most, 1440). A Private web route keeps the case
+  it was typed in ("SOCKS5h://...") and loses one trailing slash. Log files are counted by their names.
 
 ## Pictures (painter.rs)
 

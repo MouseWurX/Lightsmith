@@ -67,7 +67,13 @@
       "GET /api/lab/learn",
       "GET /api/lab/guard",
       "GET /api/lab/lessons",
-      "GET /api/hands"
+      "GET /api/hands",
+      "GET /api/lock/state",
+      "GET /api/lock",
+      "GET /api/quarantine",
+      "GET /api/no-internet",
+      "GET /api/private-web",
+      "GET /api/trace-log"
     ],
     "chatty": [
       "GET /api/history",
@@ -373,6 +379,22 @@
     ],
     "refs-nofile": [
       "GET /api/refs"
+    ],
+    "safety": [
+      "GET /api/lock/state",
+      "GET /api/lock",
+      "GET /api/quarantine",
+      "GET /api/no-internet",
+      "GET /api/private-web",
+      "GET /api/trace-log"
+    ],
+    "safety-bare": [
+      "GET /api/lock/state",
+      "GET /api/lock",
+      "GET /api/quarantine",
+      "GET /api/no-internet",
+      "GET /api/private-web",
+      "GET /api/trace-log"
     ]
   }
 }

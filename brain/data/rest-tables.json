@@ -1717,6 +1717,227 @@
    "🯹": "9"
   }
  },
+ "clan": {
+  "founders": {
+   "tinker": {
+    "name": "Bobcat",
+    "why": "heavy machinery for heavy code"
+   },
+   "ledger": {
+    "name": "Robert",
+    "why": "insists on his full name; keeps the books"
+   },
+   "scout": {
+    "name": "Bobolink",
+    "why": "a bird that ranges far and comes back with news"
+   },
+   "painter": {
+    "name": "Bobcasso",
+    "why": "the artsy one"
+   }
+  },
+  "retired": {
+   "reviewer": [
+    "Bub"
+   ]
+  },
+  "modelNames": [
+   "Riker",
+   "Bill",
+   "Bobert",
+   "Homer",
+   "Milo",
+   "Luke",
+   "Calvin",
+   "Garfield",
+   "Bender",
+   "Cypher",
+   "Ponder",
+   "Audit",
+   "Relay"
+  ],
+  "pool": [
+   "Bobby Tables",
+   "Bob++",
+   "Bobject",
+   "Bobzilla",
+   "Bobi-Wan",
+   "Bobba Fett",
+   "Bob-omb",
+   "Bobble",
+   "Bobsled",
+   "Kebob",
+   "Bobbin",
+   "Roberto",
+   "Bobbit",
+   "Bobtimus Prime",
+   "Bobcorn",
+   "Discobob",
+   "Bobservatory",
+   "Thingamabob",
+   "Bobsidian",
+   "Bobathan",
+   "Bobble-Head",
+   "Bobolith",
+   "Bobnoxious",
+   "Bobtail",
+   "Shishkebob",
+   "Bobbington",
+   "Robobob",
+   "Bobstacle",
+   "Bob 2: Electric Bobaloo"
+  ],
+  "byJob": {
+   "tinker": [
+    "Montgomery Bob",
+    "Bobi La Forge",
+    "Kaylee",
+    "Tony Bobstark",
+    "Hephaestus",
+    "Gimli",
+    "Bobby Wrench",
+    "Daedalus",
+    "Rocket",
+    "Chief O'Bobrien",
+    "Fezzik",
+    "Q-Bob",
+    "Gizmo"
+   ],
+   "ledger": [
+    "Hari Seldon",
+    "Deep Thought",
+    "Bobbage",
+    "Spock-keeper",
+    "Mr. Tally-Ho",
+    "The Abacus of Gondor",
+    "Tharkun the Thrifty",
+    "Bilbo Bookkeeper",
+    "Quark",
+    "Gringotts",
+    "Cogsworth",
+    "Ledger-main"
+   ],
+   "scout": [
+    "Ford Prefect",
+    "Strider",
+    "Radagast",
+    "Uhura",
+    "Samwise",
+    "Arthur Dent",
+    "Bobi Tano",
+    "Wayfinder",
+    "Hermione",
+    "The Hitchhiker",
+    "Pathfinder Bob",
+    "Gandalf the Googler"
+   ],
+   "painter": [
+    "Slartibartfast",
+    "Bob Fjordmaker",
+    "Luna Lovebob",
+    "Ferris Wheeler",
+    "Elrond Hues",
+    "Pixel Prime",
+    "Leonardo da Vinci-Bot",
+    "Bobsidian Brush",
+    "The Fjord Prefect"
+   ],
+   "reviewer": [
+    "Marvin",
+    "Mad-Eye Bobby",
+    "Odo",
+    "Tuvok",
+    "Worf-worthy",
+    "Rorschach",
+    "Judge Bobb",
+    "Inspector Javert",
+    "Grumpy Bobalf",
+    "Constant Vigilance"
+   ],
+   "cloud": [
+    "Zaphod",
+    "Trillian",
+    "Starbuck",
+    "Skywalker",
+    "Bob-in-the-Sky",
+    "Cloud City Bob",
+    "Mothership",
+    "Nimbus 2000",
+    "Stratus Bob",
+    "Orbiter",
+    "Major Tom",
+    "Space Bobby"
+   ]
+  },
+  "general": [
+   "Rincewind",
+   "Ripley",
+   "Hal-Bob",
+   "Kirkbob",
+   "Bobba Ganoush",
+   "Bobble Fett",
+   "Frodo Bobbins",
+   "The Bobfather",
+   "Bobcat Ballou",
+   "Bobsidian Order",
+   "Bobby Dazzler",
+   "Bob Marley Jacob"
+  ]
+ },
+ "safety": {
+  "quarantineTriggers": [
+   "tried again after you said no",
+   "kept doing the same thing over and over",
+   "kept failing and kept going",
+   "kept pushing against your limits",
+   "kept saying he did things that never ran",
+   "raced through actions while working without asking",
+   "the reviewer found him off track"
+  ],
+  "noInternetStops": [
+   "Web search, reading web pages and Bob's browser, except the sites on your list.",
+   "Downloads of brains and programs (Hugging Face, ModelScope, GitHub, Python packages), update checks and catalogue updates.",
+   "Bob on Telegram and Discord, and reading your email (unless your mail server is on your list).",
+   "Cloud helpers, cloud voice, rented brains and rented machines (the Lab's Forge included).",
+   "Connected apps (MCP) on other computers. Ones that run on this computer are separate programs: Bob can't see their connections.",
+   "Weather on the Today card, and the password and website security look-ups.",
+   "Commands (the Run hand) run with no internet at all, in a sandbox. Where this computer has no sandbox, they don't run.",
+   "Coding agents (Claude Code, Codex and the rest) don't start: they are separate programs that need the internet."
+  ],
+  "noInternetKeeps": "Chatting with brains on this computer, your files, notes, memory, pictures, music and sounds made here, the Lab on this computer, the Python sandbox, and (while ticked) your own Bobs and your home network.",
+  "lockMinLen": 4,
+  "lockMaxIdle": 1440,
+  "traceSizes": [
+   {
+    "mb": 100,
+    "label": "100 MB"
+   },
+   {
+    "mb": 250,
+    "label": "250 MB"
+   },
+   {
+    "mb": 500,
+    "label": "500 MB"
+   },
+   {
+    "mb": 1024,
+    "label": "1 GB"
+   },
+   {
+    "mb": 2048,
+    "label": "2 GB"
+   },
+   {
+    "mb": 5120,
+    "label": "5 GB"
+   },
+   {
+    "mb": 10240,
+    "label": "10 GB"
+   }
+  ]
+ },
  "lab": {
   "recipes": [
    {
