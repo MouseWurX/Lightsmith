@@ -48,6 +48,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("sort-files", "the folder ticked for Sort and rename is the temp home, and the plan card's rows come from the drive"),
     ("hands-tidy-many", "the folder ticked for the Files Hand is the temp home, and the plan card's rows come from the drive"),
     ("hands-gaps", "the folder ticked for the Files Hand is the temp home, and the plan card's rows come from the drive"),
+    ("hands-zip", "the folder ticked for the Files Hand is the temp home, and the plan card's rows come from the drive"),
     ("run-command", "the programs run in the temp home, and the on-track note cuts a result at a length that counts the real home folder"),
 ];
 

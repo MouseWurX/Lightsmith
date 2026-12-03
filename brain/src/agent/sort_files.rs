@@ -822,7 +822,7 @@ pub fn plan_sort(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Built
     let mut counts: Vec<(String, usize)> = Vec::new();
     let mut taken: HashSet<String> = HashSet::new();
     let (mut more, mut fine) = (0usize, 0usize);
-    let row = |rows: &mut Vec<Row>, op: &str, from: &str, to: &str, note: &str, blocked: &str| rows.push(Row { id: (rows.len() + 1).to_string(), op: op.into(), from: from.into(), to: to.into(), note: note.into(), blocked: blocked.into(), ro: false });
+    let row = |rows: &mut Vec<Row>, op: &str, from: &str, to: &str, note: &str, blocked: &str| rows.push(Row { id: (rows.len() + 1).to_string(), op: op.into(), from: from.into(), to: to.into(), note: note.into(), blocked: blocked.into(), ..Default::default() });
     let clash = |taken: &mut HashSet<String>, to: &str, from: &str| -> String {
         let key = to.to_lowercase();
         if taken.contains(&key) {

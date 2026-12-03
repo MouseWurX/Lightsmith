@@ -5611,6 +5611,142 @@
           "content": "The delete can't come back; plan.txt can be changed again."
         }
       ]
+    },
+    "hands-zip": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "files": {
+            "on": true
+          },
+          "folders": [
+            "<HOME>/home/Downloads"
+          ]
+        }
+      },
+      "files": {
+        "Downloads/trip/day1.txt": "We walked along the river all morning and found a small cafe by the bridge.\n",
+        "Downloads/trip/day2.txt": "rain\n",
+        "Downloads/trip/.env": "API_KEY=made-up-key\n",
+        "Downloads/list.txt": "socks\nmap\n",
+        "Downloads/other/far.txt": "far\n"
+      },
+      "turns": [
+        {
+          "text": "Please put my trip folder and my shopping list into one zip.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Please make a backup zip of the trip folder.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Please open up the big zip you made first.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Please zip my shopping list with the far file together.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Undo the last file job, please.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "file_hands",
+              "arguments": {
+                "action": "zip",
+                "paths": [
+                  "<HOME>/home/Downloads/trip",
+                  "<HOME>/home/Downloads/list.txt"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Zipped."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "file_hands",
+              "arguments": {
+                "action": "zip",
+                "paths": [
+                  "<HOME>/home/Downloads/trip"
+                ],
+                "to": "<HOME>/home/Downloads/Trip backup"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Made the backup."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "file_hands",
+              "arguments": {
+                "action": "unzip",
+                "paths": [
+                  "<HOME>/home/Downloads/Downloads.zip"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Unzipped."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "file_hands",
+              "arguments": {
+                "action": "zip",
+                "paths": [
+                  "<HOME>/home/Downloads/list.txt",
+                  "<HOME>/home/Downloads/other/far.txt"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "They are in different folders."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_e",
+              "name": "undo_files",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "The unzipped folder went to the trash."
+        }
+      ]
     }
   }
 }
