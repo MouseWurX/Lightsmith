@@ -632,6 +632,63 @@ fn bench_line(b: &Value) -> String {
     format!("Benchmarked{day}: {}.", parts.join(", "))
 }
 
+/// own-models.js inspectOwn: what the file says about itself (name, size, how big, its card), or why it can't be
+/// added.
+pub(crate) fn inspect_own(file: &str) -> Result<Value, String> {
+    let p: String = file.chars().filter(|c| !matches!(*c as u32, 0..=0x1f)).collect();
+    let p = js::trim(&p).to_string();
+    if p.is_empty() || !js::is_abs(&p) || !p.to_lowercase().ends_with(".gguf") {
+        return Err("That isn't a .gguf file.".into());
+    }
+    let md = std::fs::metadata(&p).map_err(|_| "Bob can't find that file.".to_string())?;
+    if !md.is_file() {
+        return Err("That isn't a file.".into());
+    }
+    let i = gguf::info(Path::new(&p)).ok_or("That file isn't a GGUF brain Bob can read (it may be damaged, or not a model).")?;
+    let params = params_of(&i.name, &p);
+    let card = read_card(&p);
+    let stem = Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let or_s = |a: String, b: String| if a.is_empty() { b } else { a };
+    let card_name = card.as_ref().map(|c| st(c, "name").to_string()).unwrap_or_default();
+    let name = or_s(card_name, or_s(clean_name(Some(&json!(i.name))), stem));
+    let card_params = card.as_ref().and_then(|c| c.get("params")).filter(|v| truthy(Some(v))).cloned();
+    let mut out = json!({
+        "file": p, "name": name, "arch": i.arch, "params": card_params.unwrap_or_else(|| params.map_or(Value::Null, js::num)),
+        "sizeGB": js::num(js::round(md.len() as f64 / 1e9 * 10.0) / 10.0), "ctxTrain": i.ctx_train.filter(|c| *c > 0),
+    });
+    if let Some(c) = &card {
+        let bench = &c["benchmark"];
+        let benchmarked = if truthy(bench.get("date")) { bench["date"].clone() } else { json!(if truthy(Some(bench)) { "yes" } else { "" }) };
+        out["card"] = json!({ "family": c["family"], "jobs": c["jobs"], "madeByBob": c["madeByBob"], "benchmarked": benchmarked });
+        let mm = st(c, "mmproj");
+        if !mm.is_empty() && std::fs::metadata(mm).is_ok_and(|m| m.is_file()) {
+            out["mmproj"] = json!(mm);
+        }
+    }
+    Ok(out)
+}
+
+/// own-models.js ownId: own-<the name in small letters>, with -2, -3 ... when taken.
+pub(crate) fn own_id(name: &str, list: &[Value]) -> String {
+    let low = if name.is_empty() { "brain".to_string() } else { name.to_lowercase() };
+    let mut dashed = String::new();
+    for c in low.chars() {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            dashed.push(c);
+        } else if !dashed.ends_with('-') {
+            dashed.push('-');
+        }
+    }
+    let cut: String = dashed.trim_matches('-').chars().take(30).collect();
+    let base = format!("own-{}", if cut.is_empty() { "brain" } else { &cut });
+    let (mut id, mut n) = (base.clone(), 2);
+    while list.iter().any(|o| st(o, "id") == id) {
+        id = format!("{base}-{n}");
+        n += 1;
+    }
+    id
+}
+
 /// paramsOf: how big a brain is from its header name or file name ("35B" -> 35).
 fn params_of(info_name: &str, file: &str) -> Option<f64> {
     let label = [info_name.to_string(), base_name(file)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ").to_lowercase();

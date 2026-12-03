@@ -4110,6 +4110,20 @@
     },
     "files": {}
   },
+  "POST /api/lab/full/look {}": {
+    "status": 403,
+    "body": {
+      "error": "The Computer Science Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/full/stop {}": {
+    "status": 403,
+    "body": {
+      "error": "The Computer Science Lab is off."
+    },
+    "files": {}
+  },
   "POST /api/lab/guard/chat {\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}": {
     "status": 403,
     "body": {

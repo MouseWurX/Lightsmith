@@ -198,7 +198,7 @@ pub fn parse_source(input: &str) -> Result<Option<Value>, String> {
 }
 
 /// hfFileUrl.
-fn hf_file_url(s: &Value) -> String {
+pub(crate) fn hf_file_url(s: &Value) -> String {
     let rev = js::string_or_empty(s.get("revision"));
     let file = js::string_or_empty(s.get("file"));
     format!("https://huggingface.co/{}/resolve/{}/{}", js::string(s.get("repo")), encode_uri_component(if rev.is_empty() { "main" } else { &rev }), file.split('/').map(encode_uri_component).collect::<Vec<_>>().join("/"))
@@ -209,7 +209,7 @@ fn host_of(url: &str) -> String {
 }
 
 /// sourceWords.
-fn source_words(s: &Value) -> String {
+pub(crate) fn source_words(s: &Value) -> String {
     match s["kind"].as_str() {
         Some("file") => format!("your file {}", crate::lab_plans::basename(&js::string(s.get("path")))),
         Some("hf") => {
@@ -223,7 +223,7 @@ fn source_words(s: &Value) -> String {
 // ---------------------------------------------------------------- fetching (getFile, peekReader, downloadReader)
 
 /// getFile: one GET, the key only to huggingface.co itself, redirects followed by hand (five at most, https only).
-fn get_file(b: &Brain, url: &str, token: &str, headers: &[(String, String)], cut: &std::sync::Arc<Cut>) -> Result<Opened, String> {
+pub(crate) fn get_file(b: &Brain, url: &str, token: &str, headers: &[(String, String)], cut: &std::sync::Arc<Cut>) -> Result<Opened, String> {
     let mut u = url.to_string();
     for _ in 0..5 {
         let mut h = headers.to_vec();
@@ -251,7 +251,7 @@ fn get_file(b: &Brain, url: &str, token: &str, headers: &[(String, String)], cut
 }
 
 /// totalOf: the whole size from Content-Range, else Content-Length.
-fn total_of(res: &Opened) -> f64 {
+pub(crate) fn total_of(res: &Opened) -> f64 {
     if let Some(n) = res.header("content-range").and_then(|cr| cr.rsplit('/').next()).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())).and_then(|n| n.parse::<f64>().ok()) {
         return n;
     }
