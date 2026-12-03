@@ -826,7 +826,7 @@ fn scad_pin_for(pins: &Value, key: &str) -> Option<Value> {
 }
 
 /// installOpenscad: the pinned official download for this computer, checked against its sha256. Windows: the zip,
-/// unpacked by Bob's own unzip into his openscad folder. Linux: the AppImage, kept as it is and marked runnable.
+/// unpacked by Bob's own unzip into a side folder that then becomes his openscad folder. Linux: the AppImage, kept as it is and marked runnable.
 fn install_openscad(job: &Job) -> Res<(String, String)> {
     let os = job.m.os();
     let key = match os {
@@ -850,11 +850,19 @@ fn install_openscad(job: &Job) -> Res<(String, String)> {
     set_pub(job, |p| p["phase"] = json!("unpacking"));
     (job.tick)();
     rm(&folder).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     if js::ps(&file).to_ascii_lowercase().ends_with(".zip") {
-        // As Node's: unzip wants a folder that isn't there yet, and this one was just made (see PORT.md).
-        crate::zip::unzip(&file, &folder)?;
+        // A deliberate difference from Node (see PORT.md): Bob's unzip wants a folder that isn't there yet, and Node
+        // makes this one first, so its install always fails. Unpacked into a side folder, then moved into place, as
+        // grab does.
+        let side = plus(&folder, ".unzip");
+        let _ = rm(&side);
+        crate::zip::unzip(&file, &side)?;
+        if std::fs::rename(&side, &folder).is_err() {
+            copy_tree(&side, &folder, true).map_err(|e| e.to_string())?;
+            let _ = rm(&side);
+        }
     } else {
+        std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
         let to = folder.join(file.file_name().unwrap_or_default());
         std::fs::rename(&file, &to).map_err(|e| e.to_string())?;
         #[cfg(unix)]

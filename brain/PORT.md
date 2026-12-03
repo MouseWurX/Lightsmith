@@ -622,8 +622,9 @@ PINS and OWN_PYTHON, model3d/sources.json and addons-pins.json); the shop holds 
 
 - OpenSCAD (installOpenscad): only the pinned download for this computer (scadPinFor: files.openscad.org, a sha256),
   through grab with OpenSCAD's own host list (the first and the final host both checked), into
-  agentDir/openscad-download, then a zip unpacked by Bob's own unzip, an AppImage moved in and made runnable, the
-  program found as Bob's own (findOpenscad) and bob-openscad.json written.
+  agentDir/openscad-download, then a zip unpacked by Bob's own unzip into `openscad.unzip` and moved into place as
+  agentDir/openscad (a deliberate difference, below), an AppImage moved in and made runnable, the program found as
+  Bob's own (findOpenscad) and bob-openscad.json written.
 - LibreOffice (installLibreOffice, Windows): only the pinned installer from The Document Foundation's archive
   (downloadarchive. or download.documentfoundation.org), checked, then `%SystemRoot%\System32\msiexec.exe` with the
   line `/a "<msi>" /qn TARGETDIR="<folder>"` passed exactly as written (`Outside::start_line`, runner.rs start_line:
@@ -649,16 +650,13 @@ PINS and OWN_PYTHON, model3d/sources.json and addons-pins.json); the shop holds 
   its folder and environment): Kokoro with Bob's own Python from `uv python install`, Chatterbox after it; the audio
   workshop with ACE-Step's zip, a retry after Smart App Control and its plain words when it blocks twice; Windows'
   NuGet Python (and a damaged one refused); the 3D workshop through to ready.json, and a gated model; OpenSCAD's pin,
-  host and redirect checks; LibreOffice's exact msiexec line, its failure words and an off-site pin; a .zip engine on
+  host and redirect checks and its install; LibreOffice's exact msiexec line, its failure words and an off-site pin; a .zip engine on
   Linux unpacked by Bob's own unzip. runner.rs tests stream with a real program (this test binary again): its lines,
   code, tail and a stop. Unproven in our lab, as we have yet to test, with the real uv, msiexec and downloads, and on
   Windows and Mac.
 
 Node's ways kept (quirks):
 
-- OpenSCAD on Windows never gets in, in Node or here: installOpenscad makes agentDir/openscad and then asks zip.js
-  unzip to unpack into it, and unzip refuses a folder that is already there ("<folder> already exists."). The checked
-  download stays in openscad-download. A fix belongs in Bob first (unzip into a side folder, as grab does).
 - After a failed step, what Node leaves stays: the download folders, ACE-Step's or TRELLIS.2's zip and temp folder when
   their project isn't in it, a .part file.
 - Node puts the Python it found into its live settings (cfg.audio.systemPython) for the rest of its run; here it lives
@@ -669,6 +667,12 @@ Node's ways kept (quirks):
 
 Differences:
 
+- OpenSCAD on Windows gets in here, on purpose. In Node it never does: installOpenscad makes agentDir/openscad and then
+  asks zip.js unzip to unpack into it, and unzip refuses a folder that is already there ("<folder> already exists."),
+  leaving the checked download in openscad-download. Bob takes security fixes only, so Lightsmith fixes it itself, the
+  way grab does: the old folder is removed, the zip unpacked into `<folder>.unzip`, and that folder renamed into place
+  (copied in when a rename is refused). The AppImage path (Linux) is Node's. tests/engine_setups.rs checks the install
+  succeeds, is marked and replaces an older folder.
 - ACE-Step's and TRELLIS.2's code downloads have a 15-minute limit in Node; here a connect timeout, the two-minute
   quiet guard ("The download stopped coming...") and Pause or Cancel, with the file streamed to disk instead of held
   in memory. Their redirects are followed by hand as grab's are.
