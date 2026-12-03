@@ -338,6 +338,26 @@
       "minPasscode": 8
     }
   },
+  "GET /api/bob-net/carry-out": {
+    "status": 200,
+    "body": {
+      "bobs": [],
+      "carryIn": false
+    }
+  },
+  "GET /api/bob-net/glance": {
+    "status": 409,
+    "body": {
+      "error": "This Bob isn't sharing how he's doing. On that replicant matrix: Settings, Bob-Net, Share status with my phone.",
+      "off": true
+    }
+  },
+  "GET /api/bob-net/pair": {
+    "status": 200,
+    "body": {
+      "pairing": {}
+    }
+  },
   "GET /api/brain": {
     "status": 200,
     "body": {
@@ -5222,6 +5242,13 @@
       "brain": "",
       "recordings": [],
       "live": null
+    }
+  },
+  "GET /api/lend/powers": {
+    "status": 200,
+    "body": {
+      "powers": null,
+      "to": ""
     }
   },
   "GET /api/lock": {
@@ -14623,6 +14650,52 @@
       "stopWords": true,
       "labPro": false,
       "labLessons": false
+    }
+  },
+  "GET /api/share-brains": {
+    "status": 200,
+    "body": {
+      "lend": false,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "off",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": "auto",
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": false,
+      "mode": "more",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "gaming",
+        "bobs": [],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [],
+      "introductions": []
+    }
+  },
+  "GET /api/share-brains/link-log": {
+    "status": 200,
+    "body": {
+      "text": "",
+      "live": false
     }
   },
   "GET /api/status": {

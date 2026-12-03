@@ -1,0 +1,128 @@
+{
+  "GET /api/bob-net/carry-out": {
+    "status": 200,
+    "body": {
+      "bobs": [],
+      "carryIn": true
+    }
+  },
+  "GET /api/bob-net/glance": {
+    "status": 409,
+    "body": {
+      "error": "This Bob isn't sharing how he's doing. On that replicant matrix: Settings, Bob-Net, Share status with my phone.",
+      "off": true
+    }
+  },
+  "GET /api/bob-net/pair": {
+    "status": 200,
+    "body": {
+      "pairing": {}
+    }
+  },
+  "GET /api/lend/powers": {
+    "status": 200,
+    "body": {
+      "powers": null,
+      "to": ""
+    }
+  },
+  "GET /api/share-brains": {
+    "status": 200,
+    "body": {
+      "lend": true,
+      "takeJobs": false,
+      "passAlong": true,
+      "lendCard": false,
+      "lendFreesOwn": false,
+      "lendChecks": true,
+      "cardsEverywhere": false,
+      "spread": "big",
+      "homeNet": false,
+      "scut": true,
+      "scutMbps": "auto",
+      "scutSeal": true,
+      "wifiWas": true,
+      "linkDebug": true,
+      "mode": "bigger",
+      "doorOpen": false,
+      "borrow": {
+        "on": true,
+        "jobs": true,
+        "checks": false,
+        "when": "busy",
+        "bobs": [],
+        "pick": {
+          "rules": [
+            "fastest",
+            "leastBusy"
+          ],
+          "homeOnly": true,
+          "computersOnly": false,
+          "maxQueue": 3,
+          "first": {
+            "music": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "web": "100.64.0.2:7777"
+          }
+        }
+      },
+      "lenders": [],
+      "introductions": []
+    }
+  },
+  "GET /api/share-brains/link-log": {
+    "status": 200,
+    "body": {
+      "text": "older one\nolder two\n10:00:01 borrowed card: 3 s: 12 messages\n10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=-3": {
+    "status": 200,
+    "body": {
+      "text": "10:00:07 lent card: closed é",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=0": {
+    "status": 200,
+    "body": {
+      "text": "older one\nolder two\n10:00:01 borrowed card: 3 s: 12 messages\n10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=0x2": {
+    "status": 200,
+    "body": {
+      "text": "10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=2": {
+    "status": 200,
+    "body": {
+      "text": "10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=2.9": {
+    "status": 200,
+    "body": {
+      "text": "10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=9999": {
+    "status": 200,
+    "body": {
+      "text": "older one\nolder two\n10:00:01 borrowed card: 3 s: 12 messages\n10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
+      "live": true
+    }
+  },
+  "GET /api/share-brains/link-log?lines=abc": {
+    "status": 200,
+    "body": {
+      "text": "older one\nolder two\n10:00:01 borrowed card: 3 s: 12 messages\n10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
+      "live": true
+    }
+  }
+}

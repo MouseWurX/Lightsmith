@@ -78,6 +78,12 @@
   },
   "homes": {
     "fresh": [
+      "GET /api/share-brains",
+      "GET /api/share-brains/link-log",
+      "GET /api/bob-net/carry-out",
+      "GET /api/lend/powers",
+      "GET /api/bob-net/pair",
+      "GET /api/bob-net/glance",
       "GET /api/history",
       "GET /api/history?session=main&all=1",
       "GET /api/chats",
@@ -1099,6 +1105,34 @@
       "POST /api/rent/find {\"service\":\"other\",\"keyEnv\":\"RENT_ONE_KEY\",\"address\":\"http://192.0.2.1/v1\",\"hf\":\"a/b\"}",
       "POST /api/rent/remove {\"id\":\"boxed02\"}",
       "GET /api/rent?after=1"
+    ],
+    "bob-net": [
+      "GET /api/share-brains",
+      "GET /api/share-brains/link-log",
+      "GET /api/share-brains/link-log?lines=2",
+      "GET /api/share-brains/link-log?lines=0",
+      "GET /api/share-brains/link-log?lines=-3",
+      "GET /api/share-brains/link-log?lines=abc",
+      "GET /api/share-brains/link-log?lines=2.9",
+      "GET /api/share-brains/link-log?lines=9999",
+      "GET /api/share-brains/link-log?lines=0x2",
+      "GET /api/bob-net/carry-out",
+      "GET /api/lend/powers",
+      "GET /api/bob-net/pair",
+      "GET /api/bob-net/glance"
+    ],
+    "bob-net-odd": [
+      "GET /api/share-brains",
+      "GET /api/share-brains/link-log?lines=1",
+      "GET /api/bob-net/carry-out",
+      "GET /api/bob-net/pair"
+    ],
+    "bob-net-bobs": [
+      "GET /api/bob-net/carry-out",
+      "GET /api/share-brains/link-log",
+      "GET /api/lend/powers",
+      "GET /api/bob-net/pair",
+      "GET /api/bob-net/glance"
     ]
   },
   "ignoreFiles": {}

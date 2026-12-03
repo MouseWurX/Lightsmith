@@ -1,0 +1,72 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ },
+ "share": {
+  "lend": true,
+  "takeJobs": "yes",
+  "passAlong": true,
+  "lendCard": false,
+  "lendChecks": true,
+  "cardsEverywhere": 1,
+  "spread": "big",
+  "homeNet": false,
+  "scut": true,
+  "scutMbps": 300,
+  "scutSeal": 0,
+  "linkDebug": true,
+  "wifiWas": {
+   "adapter": "Wi-Fi card",
+   "setting": "Preferred band",
+   "value": "Auto"
+  },
+  "borrow": {
+   "on": true,
+   "jobs": true,
+   "checks": false,
+   "when": "busy",
+   "bobs": [],
+   "pick": {
+    "rules": [
+     "fastest",
+     "nope",
+     "fastest",
+     "leastBusy",
+     7
+    ],
+    "homeOnly": true,
+    "maxQueue": "3",
+    "first": {
+     "web": "100.64.0.2:7777",
+     "think": 5,
+     "music": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "zzz": "a"
+    }
+   }
+  }
+ }
+}

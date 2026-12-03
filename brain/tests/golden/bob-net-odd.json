@@ -1,0 +1,61 @@
+{
+  "GET /api/bob-net/carry-out": {
+    "status": 200,
+    "body": {
+      "bobs": [],
+      "carryIn": false
+    }
+  },
+  "GET /api/bob-net/pair": {
+    "status": 200,
+    "body": {
+      "pairing": {}
+    }
+  },
+  "GET /api/share-brains": {
+    "status": 200,
+    "body": {
+      "lend": false,
+      "takeJobs": false,
+      "passAlong": false,
+      "lendCard": true,
+      "lendFreesOwn": false,
+      "lendChecks": false,
+      "cardsEverywhere": false,
+      "spread": "toobig",
+      "homeNet": true,
+      "scut": false,
+      "scutMbps": "auto",
+      "scutSeal": true,
+      "wifiWas": false,
+      "linkDebug": false,
+      "mode": "bigger",
+      "doorOpen": false,
+      "borrow": {
+        "on": false,
+        "jobs": false,
+        "checks": false,
+        "when": "gaming",
+        "bobs": [],
+        "pick": {
+          "rules": [
+            "leastBusy"
+          ],
+          "homeOnly": false,
+          "computersOnly": false,
+          "maxQueue": 0,
+          "first": {}
+        }
+      },
+      "lenders": [],
+      "introductions": []
+    }
+  },
+  "GET /api/share-brains/link-log?lines=1": {
+    "status": 200,
+    "body": {
+      "text": "only line",
+      "live": false
+    }
+  }
+}

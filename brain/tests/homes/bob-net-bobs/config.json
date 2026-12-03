@@ -1,0 +1,66 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0",
+  "homeNet": false,
+  "homeNetChosen": true
+ },
+ "share": {
+  "borrow": {
+   "on": true,
+   "bobs": [
+    {
+     "name": "Tower",
+     "address": "100.70.1.2:7777",
+     "passcode": "made-up-123"
+    },
+    {
+     "address": "HTTP://Laptop.tail0000.ts.net/"
+    },
+    {
+     "name": "Bad port",
+     "address": "100.70.1.3:0"
+    },
+    {
+     "name": "Outside",
+     "address": "8.8.4.4:7777"
+    },
+    {
+     "name": "Home but off",
+     "address": "192.168.0.20:7777"
+    },
+    {
+     "name": "No address"
+    },
+    5,
+    {
+     "name": "Numbered",
+     "address": 1007012
+    }
+   ]
+  }
+ }
+}

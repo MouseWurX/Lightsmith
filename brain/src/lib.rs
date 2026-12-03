@@ -9,6 +9,7 @@
 
 pub mod agent;
 pub mod app;
+pub mod bob_net;
 pub mod brains;
 pub mod catalog;
 pub mod chat_export;
@@ -375,6 +376,15 @@ pub const ROUTES: &[Route] = &[
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/allow", handle: forge::post_allow },
+    // Bob-Net's reads (bob_net.rs). "bob-net" answers from files (can switch on now); "bob-net-live" is cut-over: the
+    // other Bobs' hellos, introductions, pairings and a lent card are Node's memory, and Rust holds none (501 where the
+    // answer needs another Bob or this computer's networks).
+    Route { group: "bob-net", method: "GET", path: "/api/share-brains/link-log", handle: bob_net::get_link_log },
+    Route { group: "bob-net", method: "GET", path: "/api/bob-net/carry-out", handle: bob_net::get_carry_out },
+    Route { group: "bob-net-live", method: "GET", path: "/api/share-brains", handle: bob_net::get_share_brains },
+    Route { group: "bob-net-live", method: "GET", path: "/api/lend/powers", handle: bob_net::get_lend_powers },
+    Route { group: "bob-net-live", method: "GET", path: "/api/bob-net/pair", handle: bob_net::get_pair },
+    Route { group: "bob-net-live", method: "GET", path: "/api/bob-net/glance", handle: bob_net::get_glance },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
     // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
     // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the

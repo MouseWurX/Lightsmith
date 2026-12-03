@@ -1,0 +1,44 @@
+{
+  "GET /api/bob-net/carry-out": {
+    "status": 200,
+    "body": {
+      "bobs": [
+        {
+          "name": "Tower",
+          "address": "100.70.1.2:7777"
+        },
+        {
+          "address": "HTTP://Laptop.tail0000.ts.net/"
+        }
+      ],
+      "carryIn": false
+    }
+  },
+  "GET /api/bob-net/glance": {
+    "status": 409,
+    "body": {
+      "error": "This Bob isn't sharing how he's doing. On that replicant matrix: Settings, Bob-Net, Share status with my phone.",
+      "off": true
+    }
+  },
+  "GET /api/bob-net/pair": {
+    "status": 200,
+    "body": {
+      "pairing": {}
+    }
+  },
+  "GET /api/lend/powers": {
+    "status": 200,
+    "body": {
+      "powers": null,
+      "to": ""
+    }
+  },
+  "GET /api/share-brains/link-log": {
+    "status": 200,
+    "body": {
+      "text": "",
+      "live": false
+    }
+  }
+}

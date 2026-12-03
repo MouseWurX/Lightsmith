@@ -91,7 +91,9 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | rent-writes | POST /api/rent/{settings,add,find,price,edit,remove,stop,stop-leftover,check,answer,forget} (rent.rs) | ported, parity on the same homes (each privacy card before a service goes on, adds refused and made with and without the slot, Find it and Check the price without a key or at a plain address, edits refused and made, removing the slotted rental); off by default (cut-over group). Find it and Check the price ask the service's model list through `Outside` only with that service's key (unit-tested with a fake; tests never reach a service). Rust starts and stops no machine: Stop answers with nothing stopped, Stop on a leftover answers 404, Look again answers 501 when a machine service is on with its key (Node asks the service), and the Hire it card is always too old (the cards are made in an agent turn on Node) |
 | 4 | pictures | the picture engine behind the agent's picture tools (painter.rs, painter_run.rs: sd-server or sd-cli) | cut-over, not wired: sd-cli's and sd-server's command lines, the sd-server request body, the memory-saving flags for each card size (paintFlags), the output name and the made-file check are byte-identical to Node's in 39 cases (tests/painter_args.rs); sd-cli run once and sd-server started and waited for until its model is ready (painter_run.rs, fakes in unit tests); left: the routes that use them, sd-server's idle unload, graphics-card headroom, restarts, a leftover sd-server after a crash, the img_gen and vid_gen calls and their progress, ComfyUI, Now running's picture line |
 | 4 | pictures: writes | POST /api/more-pictures | not started (settings write and a download) |
-| 4 | bob-net | GET /api/share-brains, /share-brains/links, /share-brains/link-log, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/glance, /bob-net/carry-out, /bob-net/find, /bob-net/pair, /lend/hello, /lend/powers | not started |
+| 4 | bob-net | GET /api/share-brains/link-log, /api/bob-net/carry-out (bob_net.rs) | ported, parity on 3 Bob-Net homes (the link log and its older part with a byte-order mark, CRLF and blank lines, every kind of line count; Bobs at Tailscale addresses and names, a bad port, outside and home addresses with Home network access switched off, no address, a number, an entry that isn't a Bob) and the fresh home; can switch on now (files only). A home address while Home network access is on answers 501: this computer's own networks decide it (os.networkInterfaces, never read) |
+| 4 | bob-net-live | GET /api/share-brains, /api/lend/powers, /api/bob-net/pair, /api/bob-net/glance (bob_net.rs) | ported, parity on the same homes (every switch of Settings' Bob-Net page with odd values, Bigger Bobs, SCUT chosen and not, Calibrate Wi-Fi's saved setting whole and half, a job pick with repeats, unknown rules, a text maxQueue and long first picks); cut-over: the other Bobs' hellos, introductions, pairings and the lent card are Node's memory, so Rust answers as a Node that has done none of them; 501 for Settings' page while Bobs are listed, the lent card's powers while Lend my GPU is on, and the glance while Share status with my phone is on |
+| 4 | bob-net: more | GET /api/share-brains/links, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/find, /lend/hello | not started: each asks other Bobs, the network, Tailscale or the engine |
 | 4 | bob-net: writes | POST /api/share-brains, /share-brains/wifi, /net-chat/answer, /bob-net/cards, /bob-net/introduce, /bob-net/carry, /bob-net/carry-out, /bob-net/pair, /bob-net/answer, /lend/card, /lend/chat, /api/guest/jobs* (share-jobs.js) | not started (cut-over: other computers, never contacted in tests) |
 | 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} | not started |
 | 4 | bob-net: pairing | /api/pair/hello, /pair/ask, /pair/status, /pair/finish (through the door only) | not started |
@@ -628,6 +630,23 @@ Writes that stay Node's, and what each would take:
   /keepFiles/N/id out of the comparison.
 - The forge-tab-odd home's forge-live.json names a log file that is missing. A log given as a number would make Node
   read that file descriptor and hang, which no test should do.
+
+## Bob-Net (bob_net.rs)
+
+Ported from server.js, share-brains.js (shareView, cleanAddress, cleanHomeAddress, Lenders.bobs), job-pick.js
+(cleanJobPick), link-log.js (tailLinkLog), carry.js, glance.js and bob-net-pair.js (outgoingView).
+
+- Node's quirks kept: Home network access reads as on unless it was switched off by a choice (homeNetOn: homeNet false
+  and homeNetChosen true). The link log's line count goes through `Number(...) || 120` twice and `slice(-n)`, so 0 and
+  words read 120, a fraction is cut down, below 1 reads 1 and above 500 reads 500. The Bobs a chat can be carried to
+  keep their addresses as saved (not cleaned), and drop the name key when it has none. A list of Bobs that isn't a
+  list, or an empty entry in it, fails in Node (TypeError); Rust answers 501 there.
+- The phone door's passcode (doorOpen) is read from config.json and opened with the locked box, as Lightsmith's
+  settings leave secrets out. Parity homes keep the door shut, as an open door makes Node listen on this computer's
+  networks; doorOpen with a passcode is unproven in our lab, as we have yet to test it against Node.
+- Cut-over (bob-net-live): Rust never says hello to another Bob, introduces, pairs or lends a card, so its lenders and
+  introductions lists are empty, its pairings {} and its lent card's powers null. Where Node's answer would come from
+  those (Bobs listed, Lend my GPU on) or from the engine (the glance with Share status with my phone on), it answers 501.
 
 ## Rented brains (rent.rs)
 
