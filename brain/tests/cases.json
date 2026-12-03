@@ -644,7 +644,32 @@
       "GET /api/lab/teach",
       "GET /api/lab/watch",
       "GET /api/lab/best",
-      "GET /api/lab/plus"
+      "GET /api/lab/plus",
+      "POST /api/lab/learn/tokens {\"text\":\"Hi\"}",
+      "POST /api/lab/guard/chat {\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}"
+    ],
+    "lab-library": [
+      "POST /api/lab/learn/tokens {\"text\":\"Hi\"}",
+      "POST /api/lab/learn/nope {}",
+      "POST /api/lab/learn/ {}",
+      "POST /api/lab/guard/chat {}",
+      "POST /api/lab/guard/chat {\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}",
+      "POST /api/lab/library/add {}",
+      "POST /api/lab/library/add {\"from\":\"  \\\"\\\"  \"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/missing.jsonl\"}",
+      "POST /api/lab/library/add {\"from\":\"C:\\\\lessons\\\\set.jsonl\"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/set.csv\"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/empty.json\"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/broken.json\"}",
+      "POST /api/lab/library/add {\"from\":\"not a set at all\"}",
+      "POST /api/lab/library/add {\"from\":\"https://example.com/x.jsonl\"}",
+      "POST /api/lab/library/add {\"from\":\"\\\"<HOME>/home/import/chats.jsonl\\\"\",\"name\":\"\"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/chats.jsonl\",\"name\":\"Chats\\tOne!\"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/chats.jsonl\",\"name\":\"Chats one\"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/sub/rows.json\",\"name\":5}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/data.json\",\"name\":\"A very long name that goes on and on past sixty letters so it is cut short\"}",
+      "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/crlf.JSONL\"}",
+      "GET /api/lab?after=library"
     ],
     "hands": [
       "GET /api/hands"
