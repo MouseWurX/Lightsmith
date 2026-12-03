@@ -19,6 +19,7 @@ pub mod hash;
 pub mod home;
 pub mod host;
 pub mod js;
+pub mod maestro;
 pub mod model_writes;
 pub mod models;
 pub mod outside;
@@ -29,6 +30,7 @@ pub mod settings;
 pub mod settings_undo;
 pub mod settings_write;
 pub mod setup;
+pub mod shop;
 pub mod speed;
 pub mod engine;
 pub mod status;
@@ -115,19 +117,28 @@ pub struct Brain {
     /// An engine already listening on this port that the agent talks to instead of starting Lamplight itself
     /// (bob-core --agent-engine; off by default).
     pub agent_engine: Option<u16>,
+    /// How the model shop's downloads reach the web (curl; tests pass a fake server).
+    pub fetch: std::sync::Arc<dyn outside::Fetch>,
+    /// The model shop's download list and running downloads (group "model-writes"), made on first use.
+    pub shop: std::sync::Arc<std::sync::OnceLock<shop::Shop>>,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
-        Brain { home, machine, engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None }
+        Brain { home, machine, engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default() }
     }
 
     /// The chat desk for this home (group "agent"), made on first use. Its jobs run on the brain's own threads.
+    /// The model shop's downloads: the list read once as Node reads it at start, then held while this brain runs.
+    pub fn shop(&self) -> &shop::Shop {
+        self.shop.get_or_init(|| shop::Shop::new(self.home.clone(), self.machine.clone(), self.fetch.clone(), self.agent.clone()))
+    }
+
     pub fn desk(&self) -> &agent::live::Desk {
         self.agent.get_or_init(|| {
             let desk = agent::live::Desk::for_brain(self);
@@ -144,7 +155,7 @@ impl Brain {
 
     /// The same brain for another thread: the same home, computer and desk.
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::default(), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::default(), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with

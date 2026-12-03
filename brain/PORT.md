@@ -160,14 +160,36 @@ Node's words for a set of them as the unit test's answers).
 **model-writes** (model_writes.rs): POST /api/models/role, /use, /cancel, /pause, /resume, /move, /remove, /clear,
 /download, and POST /api/presets, /api/presets/pick, /api/catalog/latest (Check now: the newest brain list read from
 GitHub through `Outside` with a connect timeout only, checked as catalog-update.js checks it and kept in
-catalog-latest.json; unit-tested with a fake, never in parity). 49 calls on the model-writes home (a copy of "brains") compare
-the answer, settings.json, downloads.json and chat-presets.json after each. Node behaviour kept:
+catalog-latest.json; unit-tested with a fake, never in parity). 52 calls on the model-writes home (a copy of "brains") compare
+the answer, settings.json, downloads.json and chat-presets.json after each. Real downloads (shop.rs) are tested in
+tests/downloads.rs against a fake Hugging Face on this computer (one stream, pieces, a server that ignores ranges,
+Pause and Resume from the kept .part, Cancel, a damaged file, a hiccup and its retry), never the internet: Node only
+downloads over https from Hugging Face, ModelScope and GitHub, so it can't be pointed at the fake. Node behaviour kept:
 
 - downloads.json is Node's list as loadDownloads leaves it at start: an unfinished download is paused ("Bob was
   closed while this was downloading"), finished ones older than a week are dropped, and the first change writes all
-  of that back, one space. Nothing runs in Rust, so Pause works only on one waiting its turn, and Resume, a new
-  download or a move while one waits answer 501 (Node would start it). Cancel deletes the half-done .part file and
-  its pieces note, as dropParts does.
+  of that back, one space. From then on the list is the shop's, held while this brain runs (Node's this.dl), and
+  GET /api/models shows the running downloads' progress from it. Cancel deletes the half-done .part file and its
+  pieces note, as dropParts does.
+- A download runs as ModelShop.startDownload does: up to two at once (downloads.concurrent), each file asked for its
+  size and checksum first (HEAD, following same-site redirects; Hugging Face's file list when they disagree with the
+  pin), the disk checked (1.05 times the size), then fetched in one stream (resumed with a Range from the .part,
+  re-hashed first; started again when the server ignores the range) or in 4 or 8 pieces at once for a file from
+  256 MB (downloads.pieces, on at 4 by default; a pieces note beside the .part keeps how far each got), checked
+  against its pinned size and sha256 and moved into place, then noted in brain-files.json and model-scan.json. A
+  network hiccup is tried again after about 15 seconds and a minute; a damaged file, a broken link or a full disk is
+  not. Two minutes with nothing coming stops it (hang-guard.js quietGuard); there is no whole-request timeout, and
+  the HEAD and file-list asks have a connect timeout only (Node allows each 30 seconds).
+- The answer to Download is the first download's progress as Node gives it: phase "links" and its file count,
+  since Node looks the links up before its first wait.
+- Not ported, answered 501 before anything is added: an engine (engines.js installEngine), a pull through Ollama
+  (Ollama as the engine), a brain that needs a Hugging Face account (its key is in the locked secrets), ACE-Step's
+  checkpoints, the equip plan (equip) and a chat job waiting for its download (thenJob). Resume answers 501 for one
+  of these. One already queued when the shop starts stays queued; an equip plan Node left (equip-plan.json) is not
+  applied when a download ends.
+- Maestro's models are asked over plain HTTP on this computer only (maestro.url in config.json; settings.json never
+  keeps it) while Maestro is switched on, with a connect timeout and a five-second wait for each read (Node allows
+  five seconds in all); a Maestro pick is checked against them. Chatterbox is picked once the voice workshop has it.
 - A video pick saves maestro.video '' before it checks the model, so a refused pick still changes settings.json.
 - A brain picked for a job notes its file for Bob's engine (llamacpp.models) and answers needsEngine "llamacpp" when
   that engine isn't the one in use; Bob never switches engines by himself.
@@ -197,7 +219,7 @@ are left to their own port (/api/lab/*, /api/hands/*, /api/speak, /api/talk*, /a
 | Harness switches | /api/harness, /api/harness/clear, /api/harness/show, /api/quiet, /api/weekly, /api/guest, /api/crash/report | harness.js records, clearing Settings undo's list, quiet hours, the weekly report, guest chats, crash reports |
 | Settings and this computer | /api/everyday/spending, /api/everyday/seen, /api/everyday/focus, /api/everyday/profiles, /api/users/switch, /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/backup, /api/backup/save, /api/backup/now, /api/backup/restore, /api/backup/pick, /api/backup/browse, /api/backup/restart, /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/clipboard, /api/open, /api/home, /api/file/info, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
 | The app itself | /api/window-front, /api/window-bar, /api/watchdog/restart, /api/update/start, /api/update/restart, /api/uninstall, /api/quit | the Lightsmith shell (window, updates, quitting), not the brain |
-| Brains and engines | /api/models/scan, /api/models/download (a real one), /api/models/resume, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/engines/back, /api/engines/remove, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | the download manager, the signed list fetch, Hugging Face search, engine folders, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
+| Brains and engines | /api/models/scan, /api/models/download of an engine, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/engines/back, /api/engines/remove, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | engine installs, Hugging Face search, engine folders, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
 | Games | /api/adventure/*, /api/games/* | the adventure and word games with their saved stories |
 
 ## Settings (config.rs, settings.rs)
@@ -256,7 +278,7 @@ Looks made on the character screen ("c:" ids) are worded as public/avatars.js wo
 - The engine table is generated from Bob's engines.js for each computer: `node brain/tools/engine-tables.mjs <bob>/app`
   writes `data/engines.json`. Run it again when Bob's engines change.
 - /api/hardware takes processor, graphics card, memory and free disk from the `Machine`; tests pass made-up values.
-- Not ported yet: Maestro's own model list (read as empty), Bob-Net rooms in roles (empty), keys kept in the Windows
+- Not ported yet: Bob-Net rooms in roles (empty), keys kept in the Windows
   registry, Windows integrated-graphics reserved memory, free disk on Windows (null). Unproven in our lab, as we have
   yet to test, on Windows and Mac.
 - Found while porting: status.rs `cloud` does not count keys saved in keys.json, so GET /api/status says cloud false
@@ -266,8 +288,7 @@ Writes that stay Node's, and what each would take:
 
 | Route | What it would take |
 |---|---|
-| POST /api/models/download (a real one), /resume, /move while one waits its turn | the download manager: queue and retries, resume from pieces, Hugging Face sign-in, sha256 checks, the engine installs it starts, the equip plan (b.equip) and a waiting chat job (b.thenJob). The checks before a download and the rest of the list changes are ported (model-writes) |
-| POST /api/models/role and /use for Maestro or Chatterbox | asking Maestro what it has, and the voice workshop's check |
+| POST /api/models/download of an engine, a pull through Ollama, a brain behind a Hugging Face account, with equip or thenJob | engines.js installEngine (unpacking, stopping llama-server), Ollama's /api/pull stream, reading HF_TOKEN from the locked secrets (signedFetch), the equip plan (planEquip, applyEquip and server.js equipHook) and waitForDownload on the chat queue. Model downloads themselves are ported (shop.rs) |
 | POST /api/models/scan | the folder walk (ported, in memory) plus writing model-scan.json and telling the running engine |
 | POST /api/setup/answer | the first-run plan: equip choices, settings writes and the downloads they start |
 | POST /api/engines/back, /remove | swapping engine folders with their .previous copy and stopping the running engine |

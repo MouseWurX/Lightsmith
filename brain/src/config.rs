@@ -354,14 +354,14 @@ fn unique(list: Vec<Value>) -> Vec<Value> {
 
 /// A value that JavaScript holds as undefined: deepMerge writes it over what was there, so the key is gone after.
 pub const UNDEF: &str = "\u{0}undefined\u{0}";
-fn undef() -> Value {
+pub(crate) fn undef() -> Value {
     sv(UNDEF)
 }
-fn is_undef(v: &Value) -> bool {
+pub(crate) fn is_undef(v: &Value) -> bool {
     v.as_str() == Some(UNDEF)
 }
 /// Takes every undefined out of a tree.
-fn strip_undef(v: &mut Value) {
+pub(crate) fn strip_undef(v: &mut Value) {
     match v {
         Value::Object(o) => {
             let gone: Vec<String> = o.iter().filter(|(_, x)| is_undef(x)).map(|(k, _)| k.clone()).collect();
