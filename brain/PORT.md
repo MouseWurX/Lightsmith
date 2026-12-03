@@ -85,7 +85,8 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | everyday | /api/everyday/{today,seen,focus,profiles,spending}, /api/checkins, /api/routines, /api/users/switch, /api/digest/now, /api/weekly | not started |
 | 4 | games | /api/games*, /api/adventure* (games.js, adventure.js) | not started |
 | 4 | rooms | /api/telegram, /api/discord, /api/rooms/discord, /api/email-account, /api/coding-agents*, /api/claude-door | not started |
-| 4 | memory | /api/memory/text, /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, /api/refs* | not started |
+| 4 | refs | GET /api/refs (refs.rs) | ported, parity on 3 homes (PNG, JPEG upright, on its side and upside down with the EXIF note little- and big-endian, WebP of all three kinds, words, a cut-off file, a missing file, sizes kept in refs.json, a name with a leading slash, an empty name; a null entry and a name that isn't text, both 500 as in Node); can switch on now (Node reads the shelf on each call) |
+| 4 | memory | /api/memory/text, /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, POST /api/refs* | not started (GET /api/fade needs the chat history Node holds; /api/amnesia counts what Bob made in memory) |
 | 4 | safety | /api/lock, /lock/state, /lock/now, /lock/reset, /lock/spare/*, /api/spares, /api/secrets, /api/phone-access, /phone-access/firewall, /api/apps-door, /api/quarantine*, /api/private-web, /api/no-internet, /api/net-log, /api/trace-log* | not started |
 | 4 | helpers | GET /api/howtos, /api/own-kit, /api/adventure/journey/trophies (helpers.rs) | ported, parity on 2 kit homes (how-tos live, on the shelf and past their 30 days, made tools live and shelved, trophies cleaned and kept; a null how-to and a trophies file that isn't a list); can switch on now (Node reads these files on each call) |
 | 4 | prompts | GET /api/prompts, /api/honesty (helpers.rs) | ported, parity on 2 homes (saved prompts cleaned, named from their words, ids kept, repeated or made; honesty scores before and after ten answers, corrections over the answers, kinds of every shape; nothing saved); cut-over: canPick is whether Bob's own window has the file picker (Electron, Node's memory), and Node reads honesty.json once and keeps it in memory |
@@ -286,6 +287,16 @@ Writes that stay Node's, and what each would take:
   two random characters on every read (it is only written when the list changes), so the id changes from one look to
   the next. A text kinds record counts each of its characters as a kind, and the most frequent kind names only the
   ten Bob knows ("was corrected" for the rest).
+
+## The reference shelf (refs.rs)
+
+- GET /api/refs is refs.js RefShelf list, each entry with info and its address. `image_info` is imageinfo.js: the
+  size and turn from a PNG's header, a JPEG's markers and its EXIF orientation (width and height swapped for turns
+  5 to 8), and the three WebP kinds, read from the file's first 256 KB; anything it can't read is 0 by 0, upright.
+- Node behaviour kept: an entry with a width and a turn keeps them as written (and no height when it has none), even
+  when the picture says otherwise. A null entry, or one whose file isn't text, makes the whole shelf a 500 with
+  Node's words. Node also writes a size it had to read into refs.json and makes the references folder while
+  answering; Rust only reads, so it reads the picture again next time and answers the same.
 
 ## Pictures (painter.rs)
 

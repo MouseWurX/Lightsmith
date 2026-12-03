@@ -17,6 +17,7 @@ pub mod config;
 pub mod hands;
 pub mod hash;
 pub mod helpers;
+pub mod refs;
 pub mod home;
 pub mod host;
 pub mod js;
@@ -203,6 +204,9 @@ pub const ROUTES: &[Route] = &[
     // Node's memory), and Node reads honesty.json once and keeps it.
     Route { group: "prompts", method: "GET", path: "/api/prompts", handle: helpers::get_prompts },
     Route { group: "prompts", method: "GET", path: "/api/honesty", handle: helpers::get_honesty },
+    // The reference shelf (refs.rs): files only (can switch on now). Node also writes a size it had to read from a
+    // picture into refs.json while answering; Rust reads it again each time, so the answer is the same.
+    Route { group: "refs", method: "GET", path: "/api/refs", handle: refs::get_refs },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

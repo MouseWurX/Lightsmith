@@ -364,6 +364,15 @@
     "prompts-none": [
       "GET /api/prompts",
       "GET /api/honesty"
+    ],
+    "refs": [
+      "GET /api/refs"
+    ],
+    "refs-broken": [
+      "GET /api/refs"
+    ],
+    "refs-nofile": [
+      "GET /api/refs"
     ]
   }
 }
