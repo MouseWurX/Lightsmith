@@ -311,6 +311,31 @@ fn fake(role: &str) {
             std::fs::copy(rest[0], rest[1]).unwrap();
             println!("quantize: done");
         }
+        // The diffusion runner: its screen cleared before each frame, the block filling in, then the answer.
+        "llama-diffusion-cli" => {
+            let clear = "\u{1b}[2J\u{1b}[H";
+            let of: usize = arg("--diffusion-steps").parse().unwrap_or(0);
+            let reply = s["reply"].as_str().unwrap_or("").to_string();
+            let mut o = std::io::stdout();
+            let _ = writeln!(o, "loading the brain");
+            for i in 1..=4usize {
+                let shown: String = reply.chars().take(reply.chars().count() * i / 4).collect();
+                let _ = write!(o, "{clear}diffusion step: {}/{of} [{}] {}%\n {shown}\n", of * i / 4, "=".repeat(i), i * 25);
+                let _ = o.flush();
+                if on("diffusionHang") && i == 2 {
+                    loop {
+                        std::thread::sleep(Duration::from_secs(1));
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(30));
+            }
+            if on("diffusionFail") {
+                eprintln!("diffusion: reading the brain");
+                eprintln!("error: out of memory");
+                std::process::exit(1);
+            }
+            let _ = write!(o, "{clear}\n {reply}\n");
+        }
         _ => fake_server(&dir, &argv, &s),
     }
 }
@@ -2323,6 +2348,84 @@ fn the_context_ladder_and_the_forgetting_chat() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- Diffusion brains (lab_diffusion.rs)
+
+/// The diffusion runner's last word, once it has one (the events until then).
+fn diffusion_ended(rx: &Receiver<Value>) -> Value {
+    let evs = until(rx, |e| e["type"] == "lab-diffusion" && e["now"]["state"] != "running");
+    evs.last().unwrap()["now"].clone()
+}
+
+fn a_diffusion_brain_fills_its_block_in() {
+    let lab = lab_home("diffusion", json!({ "reply": "The sky is blue." }), json!({}));
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    std::fs::copy(std::env::current_exe().unwrap(), lab.tools.join(format!("llama-diffusion-cli{ext}"))).unwrap();
+    let dream = lab.root.join("home/own/llada.gguf");
+    write_gguf_file(&dream, &[k("general.architecture", W::Str("llada".into()))], &[]);
+    let mut cfg = read(&lab.root.join("config.json"));
+    cfg["ownModels"].as_array_mut().unwrap().push(json!({ "id": "own-llada", "name": "Blocks", "gguf": dream.to_string_lossy() }));
+    std::fs::write(lab.root.join("config.json"), cfg.to_string()).unwrap();
+    let view = || lightsmith_brain::lab_pages::get_diffusion(&lab.brain, &Call::get("/api/lab/diffusion")).body;
+    let v = view();
+    assert_eq!((v["tool"].clone(), v["brains"][0]["id"].clone(), v["now"].clone()), (json!(true), json!("own-llada"), Value::Null), "{v}");
+    let rx = lab.brain.lab.listen();
+
+    // The checks, in Node's order.
+    for (body, e) in [
+        (json!({}), "Pick one of the diffusion brains."),
+        (json!({ "brain": "own-moe", "prompt": "hi" }), "Pick one of the diffusion brains."),
+        (json!({ "brain": "own-llada", "prompt": "  " }), "Type something to ask."),
+    ] {
+        let r = lab.post("/api/lab/diffusion/try", body);
+        assert_eq!((r.status, r.body["error"].as_str()), (400, Some(e)), "{}", r.body);
+    }
+
+    // Asked: the block fills in, frame by frame, and the last frame is the answer.
+    let r = lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": " Why is the sky blue? ", "steps": "32", "length": 128 }));
+    assert_eq!(
+        r.body["started"],
+        json!({ "brain": "Blocks", "prompt": "Why is the sky blue?", "step": 0, "of": 32, "text": "", "state": "running", "error": "", "seconds": 0 }),
+        "{}",
+        r.body
+    );
+    let now = diffusion_ended(&rx);
+    assert_eq!((now["state"].clone(), now["text"].clone(), now["step"].clone(), now["of"].clone()), (json!("done"), json!("The sky is blue."), json!(32), json!(32)), "{now}");
+    assert_eq!(view()["now"], now);
+    let runs: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-diffusion-cli\t")).collect();
+    let want = ["-m", &dream.to_string_lossy(), "-p", "Why is the sky blue?", "-ub", "384", "-b", "384", "-c", "384", "--diffusion-steps", "32", "--temp", "0", "--seed", "1", "--diffusion-visual", "--diffusion-block-length", "32"].join("\t");
+    assert_eq!(runs, [format!("llama-diffusion-cli\t{want}")]);
+
+    // One at a time; Stop ends it, keeping what it had written.
+    std::fs::write(lab.tools.join("fake.json"), json!({ "reply": "The sky is blue.", "diffusionHang": true }).to_string()).unwrap();
+    let r = lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": "Again?" }));
+    assert_eq!(r.body["started"]["of"], 64, "{}", r.body);
+    // Frames within 0.7 s of the last word sent aren't sent (Node's throttle); the page's view has them.
+    let end = Instant::now() + Duration::from_secs(60);
+    while view()["now"]["text"] != "The sky" {
+        assert!(Instant::now() < end, "{}", view());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(view()["now"]["step"], 32);
+    let r = lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": "Again?" }));
+    assert_eq!(r.body["error"], "A diffusion brain is already writing. Wait for it, or stop it.");
+    let r = lab.post("/api/lab/diffusion/stop", json!({}));
+    assert_eq!(r.body, json!({ "stopped": true }));
+    let now = diffusion_ended(&rx);
+    assert_eq!((now["state"].clone(), now["error"].clone(), now["text"].clone()), (json!("stopped"), json!("You stopped it."), json!("The sky")), "{now}");
+    assert_eq!(lab.post("/api/lab/diffusion/stop", json!({})).body, json!({ "stopped": false }));
+
+    // A runner that fails: its last words.
+    std::fs::write(lab.tools.join("fake.json"), json!({ "reply": "The sky is blue.", "diffusionFail": true }).to_string()).unwrap();
+    lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": "Once more" }));
+    let now = diffusion_ended(&rx);
+    assert_eq!((now["state"].clone(), now["error"].clone()), (json!("failed"), json!("The diffusion runner stopped (error: out of memory).")), "{now}");
+
+    // Not from the phone.
+    let phone = (lightsmith_brain::lab_diffusion::post)(&lab.brain, &Call { local: false, ..Call::post("/api/lab/diffusion/try", json!({})) });
+    assert_eq!((phone.status, phone.body["error"].clone()), (403, json!("Diffusion brains run on this replicant matrix itself, not from the phone.")));
+    lab.all_stopped();
+}
+
 // ---------------------------------------------------------------- MTP (lab_turbo.rs)
 
 fn mtp_tried_with_a_draft() {
@@ -2365,7 +2468,7 @@ fn mtp_tried_with_a_draft() {
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator"].contains(&stem.as_str()) {
+    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "llama-diffusion-cli"].contains(&stem.as_str()) {
         fake(&stem);
         return;
     }
@@ -2416,11 +2519,12 @@ fn main() {
         ("a protocol step and its stop", a_protocol_step_and_its_stop),
         ("a pipeline goes on", a_pipeline_goes_on),
     ];
-    let senses: [(&str, fn()); 4] = [
+    let senses: [(&str, fn()); 5] = [
         ("eyes attached, tried and measured", eyes_attached_tried_and_measured),
         ("eyes from Hugging Face, and forgotten", eyes_from_hugging_face_and_forgotten),
         ("MTP tried with a draft", mtp_tried_with_a_draft),
         ("the context ladder and the forgetting chat", the_context_ladder_and_the_forgetting_chat),
+        ("a diffusion brain fills its block in", a_diffusion_brain_fills_its_block_in),
     ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];

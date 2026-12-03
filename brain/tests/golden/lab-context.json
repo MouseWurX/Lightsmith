@@ -189,6 +189,26 @@
       "forgetWindow": 2048
     }
   },
+  "GET /api/lab/diffusion": {
+    "status": 200,
+    "body": {
+      "tool": false,
+      "toolWhy": "the diffusion brain runner (llama-diffusion-cli) isn't here. It comes with Brain Engine (Settings > Engines), from its next build. The official llama.cpp download doesn't have it.",
+      "brains": [],
+      "steps": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "lengths": [
+        128,
+        256,
+        512
+      ],
+      "now": null
+    }
+  },
   "POST /api/lab/context/nope {}": {
     "status": 404,
     "body": {
@@ -421,6 +441,20 @@
     "status": 400,
     "body": {
       "error": "Pick a brain."
+    },
+    "files": {}
+  },
+  "POST /api/lab/diffusion/stop {}": {
+    "status": 200,
+    "body": {
+      "stopped": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/diffusion/try {\"brain\":\"own-ctx\",\"prompt\":\"hi\"}": {
+    "status": 400,
+    "body": {
+      "error": "the diffusion brain runner (llama-diffusion-cli) isn't here. It comes with Brain Engine (Settings > Engines), from its next build. The official llama.cpp download doesn't have it."
     },
     "files": {}
   }

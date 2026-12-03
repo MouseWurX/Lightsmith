@@ -645,7 +645,9 @@
       "POST /api/lab/turbo/plan {}",
       "POST /api/lab/turbo/use {\"brain\":\"x\"}",
       "POST /api/lab/context/plan {}",
-      "POST /api/lab/context/use {\"brain\":\"x\"}"
+      "POST /api/lab/context/use {\"brain\":\"x\"}",
+      "POST /api/lab/diffusion/try {}",
+      "POST /api/lab/diffusion/stop {}"
     ],
     "lab-library": [
       "POST /api/lab/learn/tokens {\"text\":\"Hi\"}",
@@ -1356,7 +1358,10 @@
       "POST /api/lab/context/use {\"brain\":\"own-wide\"}",
       "POST /api/lab/context/use {\"brain\":\"own-plain\"}",
       "POST /api/lab/context/nope {}",
-      "GET /api/lab/context?after=1"
+      "GET /api/lab/context?after=1",
+      "POST /api/lab/diffusion/try {\"brain\":\"own-ctx\",\"prompt\":\"hi\"}",
+      "POST /api/lab/diffusion/stop {}",
+      "GET /api/lab/diffusion"
     ]
   },
   "ignoreFiles": {}
