@@ -141,6 +141,8 @@ pub trait Driver {
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value>;
     /// One tool call run (brain-tool-runs.js runTool). `msgs` is the job's chat.
     fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran>;
+    /// The tool groups the turn has just before a call runs (ctx.loaded: use_tools says what it adds against them).
+    fn groups_now(&mut self, _loaded: &[String]) {}
     /// Before a reply's calls run: two or more that need an OK go on one card first (together.js askTogether).
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
@@ -846,6 +848,7 @@ impl Turn<'_> {
             .into_iter()
             .map(|s| {
                 let r#where = match s.key.as_str() {
+                    _ if s.held => "the \u{270b} Hands switch on the chat page",
                     "web" => "Settings, How Bob works",
                     "workshop" => "Settings, Other apps",
                     _ => "Settings, Hands",
@@ -918,12 +921,10 @@ impl Turn<'_> {
     fn mend_calls(&mut self, ctx: &mut Ctx, offered: &[Value]) -> Built<()> {
         let last = self.msgs.len() - 1;
         let groups = ctx.groups.clone().expect("groups are set");
-        let open = groups.missing();
+        // Node mends against brain.tools' own schemas: use_tools's enum there is still its "{{GROUP_IDS}}" marker, so
+        // a group in other capitals goes through as written (use_tools lowercases it itself).
         let schema = |n: &str| -> Option<Value> {
-            if n == "use_tools" {
-                return Some(json!({ "parameters": { "type": "object", "properties": { "group": { "type": "string", "enum": open } }, "required": ["group"] } }));
-            }
-            tools::raw_schema(n).map(|s| s["function"].clone())
+            tools::schema_for(self.env, n).ok().flatten().map(|s| s["function"].clone())
         };
         let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
         guards::fix_calls(&mut calls, &schema, &mut ctx.bounced).map_err(super::Unsupported)?;
@@ -980,6 +981,7 @@ impl Turn<'_> {
                 .collect();
             if picked.len() >= 2 {
                 for i in picked {
+                    self.driver.groups_now(&ctx.groups.as_ref().map(|g| g.loaded.clone()).unwrap_or_default());
                     let r = self.driver.tool(&calls[i], &self.msgs)?;
                     early.insert(i, r);
                 }
@@ -1030,7 +1032,10 @@ impl Turn<'_> {
             } else {
                 let res = match early.remove(&i) {
                     Some(r) => r,
-                    None => self.driver.tool(call, &self.msgs)?,
+                    None => {
+                        self.driver.groups_now(&ctx.groups.as_ref().map(|g| g.loaded.clone()).unwrap_or_default());
+                        self.driver.tool(call, &self.msgs)?
+                    }
                 };
                 ran += 1;
                 ran_it = true;

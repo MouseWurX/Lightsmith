@@ -13,6 +13,7 @@
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
 //   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
+// <HOME> in a scripted reply (a tool call naming a file by its full path) is the temp folder too.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
 // items: the steps ticked on a combined card, as [{ n }];
@@ -90,7 +91,7 @@ async function recordCase(name, c) {
       env: {
         PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
         BOB_CONFIG: path.join(tmp, 'config.json'), BOB_AGENT_DIR: home, BOB_OLLAMA_URL: 'http://127.0.0.1:9', BOB_PORT: String(port),
-        LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
+        LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1)), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
         ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {})
       },
       stdio: ['ignore', 'pipe', process.env.LS_VERBOSE ? 'inherit' : 'ignore']
