@@ -32,6 +32,18 @@ pub trait Outside: Send + Sync {
     fn start(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>, _input: &[u8], _timeout: Duration) -> Result<crate::runner::Ran, String> {
         Err(format!("spawn {exe} ENOENT"))
     }
+    /// Runs a program that takes minutes and reports as it goes (uv, Bob's Python for the workshops: audio.js run,
+    /// model3d.js runProg), each piece of its output handed to `on_text` as it comes (runner.rs stream). No time limit:
+    /// `run.cut` stops it. Err is Node's words when it couldn't start; a fake that doesn't say otherwise has no such
+    /// programs.
+    fn stream(&self, exe: &str, _args: &[String], _run: &crate::runner::StreamRun, _on_text: &mut dyn FnMut(&str)) -> Result<crate::runner::Streamed, String> {
+        Err(format!("spawn {exe} ENOENT"))
+    }
+    /// Runs a program with its argument line passed exactly as written (Windows' msiexec; runner.rs start_line), to its
+    /// end or `timeout`.
+    fn start_line(&self, exe: &str, _line: &str, _env: &BTreeMap<String, String>, _timeout: Duration) -> Result<crate::runner::Ran, String> {
+        Err(format!("spawn {exe} ENOENT"))
+    }
     /// Starts a program to keep (the voice worker, sd-server).
     fn keep(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         Err(format!("spawn {exe} ENOENT"))
@@ -61,6 +73,14 @@ impl Outside for Real {
 
     fn keep(&self, exe: &str, args: &[String], env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         crate::runner::keep(exe, args, env)
+    }
+
+    fn stream(&self, exe: &str, args: &[String], run: &crate::runner::StreamRun, on_text: &mut dyn FnMut(&str)) -> Result<crate::runner::Streamed, String> {
+        crate::runner::stream(exe, args, run, on_text)
+    }
+
+    fn start_line(&self, exe: &str, line: &str, env: &BTreeMap<String, String>, timeout: Duration) -> Result<crate::runner::Ran, String> {
+        crate::runner::start_line(exe, line, env, timeout)
     }
 
     fn get(&self, url: &str, headers: &[(String, String)]) -> Result<WebReply, String> {

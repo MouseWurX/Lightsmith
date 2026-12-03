@@ -15,10 +15,9 @@
 // through `Outside::start`. Downloads have a connect timeout and the two-minute quiet guard (hang-guard.js
 // quietGuard), never a whole-request timeout. Pause and Cancel cut the request.
 //
-// Not ported (the shop answers 501 by name before anything is added): engines Bob installs his own way (LibreOffice,
-// OpenSCAD) and the Python workshops set up after their download (audio tools, Kokoro, Chatterbox, the 3D workshop).
-// Deliberate difference: on Linux without the unzip program, Node unpacks a .zip with its own reader (zip.js);
-// Lightsmith has none yet and says so.
+// Engines Bob installs his own way (installOpenscad, installLibreOffice) are below; the Python workshops set up after
+// their download (audio tools, Kokoro, Chatterbox, the 3D workshop) are workshop.rs. On Linux without the unzip
+// program, a .zip is unpacked by Bob's own unzip (zip.rs), as Node's zip.js does.
 
 use crate::config::Machine;
 use crate::js::{self, get, truthy};
@@ -45,6 +44,8 @@ pub struct Job<'a> {
     pub tick: &'a (dyn Fn() + Sync),
     /// Whether the graphics card is NVIDIA's (the CUDA builds).
     pub nvidia: bool,
+    /// The pinned downloads the installers and set-ups use (releases::setup_pins, Bob's own; tests pass their own).
+    pub pins: &'a Value,
 }
 
 /// Where a job stopped: Node's error message.
@@ -528,34 +529,41 @@ fn set_pub(job: &Job, f: impl FnOnce(&mut Value)) {
 /// grab: one release file downloaded into `folder`, checked against its sha256, and unpacked there (or, with unpack
 /// false, kept as a file, whose path comes back).
 pub fn grab(job: &Job, asset: &Value, folder: &Path, unpack: bool) -> Res<Option<PathBuf>> {
+    grab_from(job, asset, folder, unpack, &host_allowed)
+}
+
+/// fetch with redirect 'follow': up to 20 redirects followed by hand, each one asked with a connect timeout and no
+/// whole-request timeout. The answer and the address it came from (res.url).
+pub fn open_follow(fetch: &dyn Fetch, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Res<(crate::outside::Opened, String)> {
+    let mut u = url.to_string();
+    for _ in 0..=20 {
+        let r = fetch.open("GET", &u, headers, cut)?;
+        let loc = if [301, 302, 303, 307, 308].contains(&r.status) { r.header("location").map(str::to_string) } else { None };
+        match loc {
+            Some(l) => u = shop::resolve_url(&u, &l),
+            None => return Ok((r, u)),
+        }
+    }
+    Err("fetch failed".into())
+}
+
+/// grab with its own list of trusted hosts (grab's `allowed`): OpenSCAD's, The Document Foundation's archive, and
+/// Bob's own releases for the 3D add-ons. The first address and the one the download ends at are both checked.
+pub fn grab_from(job: &Job, asset: &Value, folder: &Path, unpack: bool, allowed: &dyn Fn(&str) -> bool) -> Res<Option<PathBuf>> {
     let url = s(asset, "browser_download_url");
     let name = js::string(get(asset, "name"));
-    if !host_allowed(&url) {
+    if !allowed(&url) {
         return Err("That download isn't from where it should be. Stopped.".into());
     }
     let zip = folder.join(format!("{name}.part"));
     let cut = shop::child_cut(job.cut);
     let q = Quiet::new(cut.clone(), shop::QUIET);
     let headers = vec![("user-agent".to_string(), "Bob".to_string())];
-    // fetch with redirect 'follow': up to 20 redirects, then the address it came from is checked.
-    let mut u = url.clone();
-    let mut res = None;
-    for _ in 0..=20 {
-        let r = job.fetch.open("GET", &u, &headers, &cut)?;
-        let loc = if [301, 302, 303, 307, 308].contains(&r.status) { r.header("location").map(str::to_string) } else { None };
-        match loc {
-            Some(l) => u = shop::resolve_url(&u, &l),
-            None => {
-                res = Some(r);
-                break;
-            }
-        }
-    }
-    let mut res = res.ok_or("fetch failed")?;
+    let (mut res, u) = open_follow(job.fetch, &url, &headers, &cut)?;
     if !(200..300).contains(&res.status) {
         return Err(format!("Download failed ({}).", res.status));
     }
-    if !host_allowed(&u) {
+    if !allowed(&u) {
         return Err("The download was redirected somewhere I don't trust. Stopped.".into());
     }
     let mut hash = crate::hash::Sha256::default();
@@ -623,9 +631,15 @@ pub fn grab(job: &Job, asset: &Value, folder: &Path, unpack: bool) -> Res<Option
     (job.tick)();
     let os = job.m.os();
     let (prog, args) = unpack_command(&name, &zip, folder, os);
+    // Linux without the unzip program: Bob's own unzip (zip.rs) into a side folder, then the files are moved in.
     if prog == "unzip" && job.m.on_path("unzip").is_none() {
+        let tmp = plus(folder, ".unzip");
+        let _ = rm(&tmp);
+        crate::zip::unzip(&zip, &tmp)?;
+        copy_tree(&tmp, folder, true).map_err(|e| e.to_string())?;
+        let _ = rm(&tmp);
         let _ = rm(&zip);
-        return Err(format!("Couldn't unpack {name}: the unzip program isn't on this computer, and Lightsmith has no unzip of its own yet. Install unzip (sudo apt install unzip), then Try again."));
+        return Ok(None);
     }
     let env = job.m.env.clone().into_iter().collect();
     let ran = job.outside.start(&prog, &args, &env, &[], Duration::from_secs(300));
@@ -703,7 +717,11 @@ pub fn install_engine(job: &Job, id: &str, newest: bool) -> Res<(String, String)
         return Err(format!("{name} can't be fetched on this replicant matrix. Install it yourself and Bob finds it."));
     }
     if e["install"] == true {
-        return Err(format!("not ported yet: {name}'s own installer"));
+        return match id {
+            "libreoffice" => install_libreoffice(job),
+            "openscad" => install_openscad(job),
+            _ => Err("No such engine.".into()),
+        };
     }
     if !s(&e, "base").is_empty() {
         return install_overlay(job, &e);
@@ -763,6 +781,9 @@ pub fn install_engine(job: &Job, id: &str, newest: bool) -> Res<(String, String)
     if crate::setup::engine_exe(job.cfg, job.m, &e).is_none() {
         return Err(format!("{name} unpacked, but {} isn't in it. The release layout may have changed.", s(&e, "exe")));
     }
+    if e["after"] == true {
+        crate::workshop::after(job, id)?;
+    }
     // Older stable-diffusion.cpp builds call the program sd.exe.
     let (sd_cli, sd_old) = (folder.join(exe_name("sd-cli", os)), folder.join(exe_name("sd", os)));
     if id == "sdcpp" && !sd_cli.exists() && sd_old.exists() {
@@ -773,6 +794,135 @@ pub fn install_engine(job: &Job, id: &str, newest: bool) -> Res<(String, String)
         clear_engine_blocked(job.cfg);
     }
     Ok((tag, asset_name))
+}
+
+// ---------------------------------------------------------------- Bob's own installers (OpenSCAD, LibreOffice)
+
+/// OPENSCAD_HOSTS: OpenSCAD comes only from its own file server.
+pub fn openscad_allowed(u: &str) -> bool {
+    shop::url_parts(u).is_some_and(|(scheme, host, _)| scheme == "https" && shop::host_name(&host) == "files.openscad.org")
+}
+
+/// TDF_HOSTS: LibreOffice comes from The Document Foundation's own archive, not GitHub.
+pub fn tdf_allowed(u: &str) -> bool {
+    shop::url_parts(u).is_some_and(|(scheme, host, _)| scheme == "https" && matches!(shop::host_name(&host).as_str(), "downloadarchive.documentfoundation.org" | "download.documentfoundation.org"))
+}
+
+fn is_sha(v: &str) -> bool {
+    v.len() == 64 && v.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// path.basename(new URL(u).pathname): the file name, as the address writes it.
+fn url_file(u: &str) -> String {
+    shop::url_parts(u).map(|(_, _, p)| p.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").to_string()).unwrap_or_default()
+}
+
+const SCAD_SELF: &str = "Install it from openscad.org yourself and Bob finds it by himself.";
+
+/// scadPinFor: this computer's pinned OpenSCAD download, when its host and checksum are right.
+fn scad_pin_for(pins: &Value, key: &str) -> Option<Value> {
+    let p = pins["openscad"].get(key).filter(|p| truthy(Some(p)))?;
+    (openscad_allowed(&s(p, "url")) && is_sha(&s(p, "sha256"))).then(|| p.clone())
+}
+
+/// installOpenscad: the pinned official download for this computer, checked against its sha256. Windows: the zip,
+/// unpacked by Bob's own unzip into his openscad folder. Linux: the AppImage, kept as it is and marked runnable.
+fn install_openscad(job: &Job) -> Res<(String, String)> {
+    let os = job.m.os();
+    let key = match os {
+        "win" => "win-x64",
+        "linux" if job.m.arch == "arm64" => "linux-arm64",
+        "linux" => "linux-x64",
+        _ => "",
+    };
+    let pin = (!key.is_empty()).then(|| scad_pin_for(job.pins, key)).flatten().ok_or_else(|| format!("OpenSCAD isn't pinned to a checked download for this replicant matrix in this build of Bob yet, so I won't download it. {SCAD_SELF}"))?;
+    let folder = agent_dir(job.cfg).join("openscad");
+    let tmp = agent_dir(job.cfg).join("openscad-download");
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let bytes = if truthy(get(&pin, "bytes")) { pin["bytes"].clone() } else { json!(0) };
+    set_pub(job, |p| {
+        p["total"] = bytes.clone();
+        p["done"] = json!(0);
+    });
+    let url = s(&pin, "url");
+    let asset_name = url_file(&url);
+    let file = grab_from(job, &json!({ "name": asset_name, "browser_download_url": url, "size": pin["bytes"], "pinnedSha256": pin["sha256"] }), &tmp, false, &openscad_allowed)?.ok_or("fetch failed")?;
+    set_pub(job, |p| p["phase"] = json!("unpacking"));
+    (job.tick)();
+    rm(&folder).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    if js::ps(&file).to_ascii_lowercase().ends_with(".zip") {
+        // As Node's: unzip wants a folder that isn't there yet, and this one was just made (see PORT.md).
+        crate::zip::unzip(&file, &folder)?;
+    } else {
+        let to = folder.join(file.file_name().unwrap_or_default());
+        std::fs::rename(&file, &to).map_err(|e| e.to_string())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+        }
+    }
+    let _ = rm(&tmp);
+    if !crate::setup::openscad_is_own(job.cfg, job.m) {
+        return Err(format!("OpenSCAD unpacked, but its program isn't where I expected. {SCAD_SELF}"));
+    }
+    let version = js::string(get(job.pins["openscad"].get(key).unwrap_or(&Value::Null), "version"));
+    let _ = std::fs::write(folder.join("bob-openscad.json"), crate::saving::spaced(&json!({ "version": version, "asset": asset_name, "at": now_iso() }), 2));
+    Ok((version, asset_name))
+}
+
+/// msiexecArgs as Node passes them, verbatim: quotes round the values only (msiexec refuses a whole quoted
+/// "TARGETDIR=C:\Some Folder" with 1639).
+pub fn msiexec_line(msi: &Path, folder: &Path) -> String {
+    format!("/a \"{}\" /qn TARGETDIR=\"{}\"", js::ps(msi), js::ps(folder))
+}
+
+/// installLibreOffice: the official installer (pinned version and sha256) from TDF's archive, unpacked into Bob's
+/// folder with msiexec /a (an "administrative image": files only, no install, no admin rights, no Start menu entries).
+fn install_libreoffice(job: &Job) -> Res<(String, String)> {
+    let pin = job.pins.get("office").filter(|p| p.is_object()).cloned().unwrap_or_else(|| json!({}));
+    if !truthy(get(&pin, "version")) || !tdf_allowed(&s(&pin, "url")) || !is_sha(&s(&pin, "sha256")) {
+        return Err("LibreOffice isn't pinned to a checked version in this build of Bob yet, so I won't download it. You can install it yourself from libreoffice.org (or use OpenOffice): I find either by myself.".into());
+    }
+    let folder = agent_dir(job.cfg).join("libreoffice");
+    let tmp = agent_dir(job.cfg).join("libreoffice-download");
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let bytes = if truthy(get(&pin, "bytes")) { pin["bytes"].clone() } else { json!(0) };
+    set_pub(job, |p| {
+        p["total"] = bytes.clone();
+        p["done"] = json!(0);
+    });
+    let url = s(&pin, "url");
+    let asset_name = url_file(&url);
+    let msi = grab_from(job, &json!({ "name": asset_name, "browser_download_url": url, "size": pin["bytes"], "pinnedSha256": pin["sha256"] }), &tmp, false, &tdf_allowed)?.ok_or("fetch failed")?;
+    set_pub(job, |p| p["phase"] = json!("unpacking"));
+    (job.tick)();
+    rm(&folder).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let sys = job.m.env("SystemRoot").filter(|v| !v.is_empty()).unwrap_or("C:\\Windows");
+    let exe = js::ps(&Path::new(sys).join("System32").join("msiexec.exe"));
+    let line = msiexec_line(&msi, &folder);
+    let env = job.m.env.clone();
+    // execFile's err.code: the exit code, or the error's code when it couldn't start; its message when it was stopped.
+    let failed = match job.outside.start_line(&exe, &line, &env, Duration::from_secs(20 * 60)) {
+        Err(words) => Some(words.rsplit(' ').next().unwrap_or("").to_string()),
+        Ok(r) => match r.code {
+            Some(0) => None,
+            Some(c) => Some(c.to_string()),
+            None => Some(format!("Command failed: {exe} {line}\n")),
+        },
+    };
+    if let Some(code) = failed {
+        return Err(format!("Windows couldn't unpack LibreOffice ({code}). You can install it from libreoffice.org instead: I find it by myself."));
+    }
+    let _ = rm(&tmp);
+    if !crate::setup::find_office(job.cfg, job.m).is_some_and(|o| o.where_ == "own") {
+        return Err("LibreOffice unpacked, but soffice.exe isn't where I expected. You can install it from libreoffice.org instead: I find it by myself.".into());
+    }
+    let version = s(&pin, "version");
+    let _ = std::fs::write(folder.join("bob-libreoffice.json"), crate::saving::spaced(&json!({ "version": pin["version"], "asset": asset_name, "at": now_iso() }), 2));
+    Ok((version, asset_name))
 }
 
 /// installOverlay: Brain Engine, a few files on top of llama.cpp's tested build, put together in a side folder that

@@ -1613,6 +1613,7 @@ version = "0.1.0"
 dependencies = [
  "fancy-regex",
  "libc",
+ "miniz_oxide 0.8.9",
  "regex",
  "serde_json",
  "windows-sys 0.59.0",

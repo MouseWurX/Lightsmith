@@ -76,6 +76,8 @@ pub mod runner;
 pub mod wave;
 pub mod engine;
 pub mod engine_install;
+pub mod workshop;
+pub mod zip;
 pub mod status;
 pub mod zone;
 pub mod storybook;

@@ -43,6 +43,12 @@ pub fn tested_llama() -> String {
     js::string(table().get("testedLlama"))
 }
 
+/// What Bob's installers and set-ups download, pinned (engine-releases.json "setups"): LibreOffice, OpenSCAD per
+/// computer, the audio workshop's packages and Bob's own Python, the 3D workshop's packages, commit and add-ons.
+pub fn setup_pins() -> Value {
+    table()["setups"].clone()
+}
+
 /// The engine as this computer sees it, or None when Bob has no engine by that id.
 pub fn engine_for(m: &Machine, id: &str) -> Option<Value> {
     table()["computers"][computer_key(m)].as_array()?.iter().find(|e| e["id"] == id).cloned()
