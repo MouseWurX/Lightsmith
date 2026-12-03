@@ -106,6 +106,18 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "query_data" => super::data::query_summary(args),
         "make_chart" => super::data::chart_summary(args),
         "use_tools" => super::tools::use_tools_summary(args.get("group")),
+        // tools.js: `search: ${query}${when ? ` (past ${when})` : ''}` and `read page: ${url}...`.
+        "web_search" => format!("search: {}{}", tpl(args.get("query")), if js::truthy(args.get("when")) { format!(" (past {})", tpl(args.get("when"))) } else { String::new() }),
+        "fetch_page" => {
+            let tail = if js::truthy(args.get("find")) {
+                format!(" (looking for {})", tpl(args.get("find")))
+            } else if js::number(args.get("part")) > 1.0 {
+                format!(" (part {})", tpl(args.get("part")))
+            } else {
+                String::new()
+            };
+            format!("read page: {}{tail}", tpl(args.get("url")))
+        }
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }

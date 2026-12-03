@@ -684,6 +684,9 @@ struct State {
     delays: HashMap<String, u64>,
 }
 
+/// The desk's way to the web and the web state its tools share.
+type WebWay = (Arc<dyn crate::outside::Fetch>, Arc<Mutex<super::web::State>>);
+
 struct Inner {
     setup: Setup,
     bus: Bus,
@@ -700,6 +703,9 @@ struct Inner {
     downloads: Mutex<Option<Arc<dyn Downloads>>>,
     /// brain.lastActivity: the last message, turn end, session switch or click (any POST), for the idle round.
     last_activity: std::sync::atomic::AtomicI64,
+    /// The way to the web for fetch_page and web_search, and the state the web tools keep (web-search.js pacing, the
+    /// sites that blocked a job), when the app put them there.
+    web: Mutex<Option<WebWay>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -711,7 +717,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -782,6 +788,12 @@ impl Desk {
     /// Lets the queue see the model shop's downloads (shop.rs).
     pub fn set_downloads(&self, d: Arc<dyn Downloads>) {
         *self.inner.downloads.lock().unwrap() = Some(d);
+    }
+
+    /// The way to the web for the chat's web tools, and the state they keep (the brain's shared state in the app, as
+    /// Node keeps it at module level; a fresh one in a test, as a fresh Node has).
+    pub fn set_web(&self, fetch: Arc<dyn crate::outside::Fetch>, state: Arc<Mutex<super::web::State>>) {
+        *self.inner.web.lock().unwrap() = Some((fetch, state));
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -919,7 +931,7 @@ impl Desk {
         let sessions = home.data_dir.join("sessions");
         // Undo records older than a week go (server.js pruneTurns at start).
         turn_changes::prune(&home.data_dir, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
-        Desk::new(Setup {
+        let desk = Desk::new(Setup {
             env: Box::new(move || {
                 let cfg = crate::config::load(&home, &machine);
                 let Some(free) = (machine.free_mem)() else { return unsupported("the free memory on this system (it could not be read)") };
@@ -932,7 +944,9 @@ impl Desk {
             now: Box::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)),
             zone,
             sessions,
-        })
+        });
+        desk.set_web(b.fetch.clone(), super::web::shared_state());
+        desk
     }
 
     /// POST /api/chat { sessionId, text, effort } (server.js, brain-queue.js enqueue): { jobId, turnId, ahead }.
@@ -1553,7 +1567,7 @@ impl Desk {
         let env = (s.env)();
         // saveSession's historyKeep, by the chat brain's context (brain-mode.js chatBrain).
         let keep = env.as_ref().map(|e| chats::history_keep(crate::status::model_for(&e.cfg, "bob").2.unwrap_or(0))).unwrap_or(chats::MAX_HISTORY);
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), quiet: false, free_searches: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -2029,6 +2043,10 @@ struct Live<'a> {
     register: &'a dyn Fn(&str) -> Receiver<Said>,
     /// The steps ticked on the last combined card answered (None when it was answered whole).
     picks: std::cell::RefCell<Option<Vec<Value>>>,
+    /// Facts first's quiet step: its tokens are not shown.
+    quiet: bool,
+    /// web-search.js FREE_PER_ANSWER: the free-page searches of this run of the loop (ctx.freeSearches).
+    free_searches: Arc<std::sync::atomic::AtomicU32>,
     forget: &'a dyn Fn(&str),
     now: &'a (dyn Fn() -> i64 + Send + Sync),
     /// "How I got here": one line per tool step.
@@ -2310,6 +2328,14 @@ impl Driver for Live<'_> {
         self.stop.load(Ordering::SeqCst)
     }
 
+    fn quiet(&mut self, on: bool) {
+        self.quiet = on;
+    }
+
+    fn new_run(&mut self) {
+        self.free_searches = Default::default();
+    }
+
     fn stop_after(&self) -> bool {
         self.desk.stop_after_of(&self.job)
     }
@@ -2426,7 +2452,12 @@ impl Driver for Live<'_> {
         let tools_on = !offered.is_empty();
         let mut content = String::new();
         let mut held: Option<bool> = None;
-        let emit = self.emit;
+        let quiet = self.quiet;
+        let emit = |ev: Value| {
+            if !quiet {
+                (self.emit)(ev)
+            }
+        };
         let mut on = |d: &str| {
             content.push_str(d);
             if !tools_on {
@@ -2534,6 +2565,30 @@ impl Driver for Live<'_> {
 }
 
 impl Live<'_> {
+    /// fetch_page and web_search through the desk's way to the web, with Stop cutting a request under way.
+    fn web(&self, env: &Env, name: &str, args: &Value) -> Built<Result<String, String>> {
+        let Some((fetch, state)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported(format!("running the {name} tool without a way to the web")) };
+        let cut = crate::outside::Cut::new();
+        let mut w = super::web::Web::real(fetch, cut.clone(), &self.job, Some(self.free_searches.clone()));
+        w.state = state;
+        let stop: &AtomicBool = self.stop;
+        let done = AtomicBool::new(false);
+        std::thread::scope(|sc| {
+            sc.spawn(|| {
+                while !done.load(Ordering::SeqCst) {
+                    if stop.load(Ordering::SeqCst) {
+                        cut.cut();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            });
+            let r = super::web::run(&w, &env.cfg, name, args);
+            done.store(true, Ordering::SeqCst);
+            r
+        })
+    }
+
     /// brain-tool-runs.js runToolNow: one tool call run, inside the turn's change record.
     fn tool_now(&mut self, call: &Value) -> Built<Ran> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -2636,6 +2691,7 @@ impl Live<'_> {
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
+            "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
             _ => run_tools::run(&ctx, &name, &args)?,
         };
         for ev in caught.take() {
@@ -2669,7 +2725,13 @@ impl Live<'_> {
             hinted = true;
         }
         let ms = started.elapsed().as_millis() as u64;
-        self.trace.push(json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": ms, "chars": js::len16(&text), "brain": js::slice(&brain_label(&self.model), 80) }));
+        // traceStep's brain: the model on the status line (brain.state.model), none before any brain was loaded.
+        let mut step = json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": ms, "chars": js::len16(&text) });
+        let shown = self.desk.inner.status.lock().unwrap()["model"].as_str().unwrap_or("").to_string();
+        if !shown.is_empty() {
+            step["brain"] = json!(js::slice(&brain_label(&shown), 80));
+        }
+        self.trace.push(step);
         // Files the tool saved: on the Made by Bob list, and a card in the chat.
         if ok {
             let mut items = Vec::new();

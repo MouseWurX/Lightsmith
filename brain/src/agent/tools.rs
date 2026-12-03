@@ -609,10 +609,11 @@ pub fn look_only(name: &str) -> bool {
     !name.is_empty() && !BOTH.contains(&name) && !name.split('_').any(|w| CHANGES.contains(&w))
 }
 
-/// The reviewer copy's tools (brain-hats.js wearHat): it reads, never changes. Web tools only with Web search on.
-pub fn reviewer_tools(env: &Env) -> Built<Vec<Value>> {
-    if on(&env.cfg, "/webSearch") {
-        return unsupported("the reviewer copy's web tools (Web search on)");
+/// The reviewer copy's tools (brain-hats.js wearHat): it reads, never changes. The web tools only for his own review
+/// with Effort on one brain (`solo`), and only with Web search on; the moot's reviewer never gets them.
+pub fn reviewer_tools(env: &Env, solo: bool) -> Built<Vec<Value>> {
+    if solo && on(&env.cfg, "/webSearch") {
+        return tool_schemas(env, &["list_folder", "read_file", "search_files", "web_search", "fetch_page"]);
     }
     tool_schemas(env, &["list_folder", "read_file", "search_files"])
 }

@@ -30,7 +30,11 @@
 // "settings-changed"), and the files it names (`look`) as they are afterwards, are compared (new ids, and times
 // stamped from the computer's clock, normalised).
 //
-// Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
+// A recording with web pages (`web`, the fake web fake-pc.mjs gave Node) gets the same pages through a fake Fetch, and
+// every request the web tools sent there (method, address, headers) must equal Node's (webAsked).
+//
+// Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake, and
+// nothing reaches the internet.
 
 #[path = "support/mask.rs"]
 mod mask;
@@ -199,6 +203,36 @@ fn serve(mut s: TcpStream, log: &Mutex<Vec<String>>, next: &AtomicUsize, replies
 /// The engine as the recordings had it: nothing loaded at the start, each load said with the engine port's own
 /// estimate (engine::Engine::estimate_load) for the stand-in brain file. A brain counts as loaded as llamacpp.js
 /// isLoaded counts it: the same brain, with the memory asked for when one is.
+/// The recording's web pages (fake-pc.mjs's fake web): each address answers its page (a list answers in turn, the
+/// last one again after that), anything else a 404. Every request is logged as [method, address, headers sorted].
+struct FakeWeb {
+    pages: Value,
+    used: Mutex<std::collections::HashMap<String, usize>>,
+    asked: Mutex<Vec<Value>>,
+}
+
+impl lightsmith_brain::outside::Fetch for FakeWeb {
+    fn open(&self, method: &str, url: &str, headers: &[(String, String)], _cut: &Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        let mut h: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_lowercase(), v.clone())).collect();
+        h.sort();
+        self.asked.lock().unwrap().push(json!([method, url, h.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>()]));
+        let mut page = self.pages.get(url).cloned();
+        if let Some(Value::Array(list)) = &page {
+            let mut used = self.used.lock().unwrap();
+            let i = used.entry(url.to_string()).or_insert(0);
+            page = list.get((*i).min(list.len().saturating_sub(1))).cloned();
+            *i += 1;
+        }
+        let page = page.unwrap_or_else(|| json!({ "status": 404, "headers": { "content-type": "text/plain" }, "body": "no such fake page" }));
+        if let Some(t) = page.get("throw") {
+            return Err(t.as_str().unwrap_or("").to_string());
+        }
+        let headers = page["headers"].as_object().map(|o| o.iter().map(|(k, v)| (k.to_lowercase(), v.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
+        let body = page["body"].as_str().unwrap_or("").as_bytes().to_vec();
+        Ok(lightsmith_brain::outside::Opened { status: page.get("status").and_then(Value::as_u64).unwrap_or(200) as u16, headers, body: Box::new(std::io::Cursor::new(body)) })
+    }
+}
+
 struct FakeLink {
     port: u16,
     secs: u64,
@@ -600,6 +634,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         sessions: home.data_dir.join("sessions"),
     });
     let rx = desk.subscribe();
+    let web = Arc::new(FakeWeb { pages: case.get("web").cloned().unwrap_or(json!({})), used: Mutex::new(Default::default()), asked: Mutex::new(Vec::new()) });
+    if case.get("web").is_some() {
+        desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
+    }
     // The routes a `post` turn sends, on a Brain whose desk is this one.
     let brain = Brain::with_machine(home.clone(), machine.clone());
     let _ = brain.agent.set(desk.clone());
@@ -908,6 +946,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let until = Instant::now() + Duration::from_secs(5);
         while desk.busy() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    // What the web tools asked the fake web, in order.
+    if let Some(want) = case.get("webAsked") {
+        let got = Value::Array(web.asked.lock().unwrap().clone());
+        if &got != want {
+            return Err(format!("{name}: the web was asked differently\n  want {want}\n  got  {got}"));
         }
     }
     Ok((n_req, n_ev, n_saved, n_others))
