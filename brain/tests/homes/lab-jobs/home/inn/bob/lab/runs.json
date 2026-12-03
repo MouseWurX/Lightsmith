@@ -1,0 +1,11 @@
+[
+ {"id": "lab-ch1", "kind": "challenge", "name": "Quiz Day: One", "state": "done", "at": 1762000000000, "report": {"settings": "temperature 0"}},
+ {"id": "lab-ch2", "kind": "challenge", "name": "No log", "state": "done", "at": 1762000001000},
+ {"id": "lab-ch3", "kind": "challenge", "name": "Broken log", "state": "running", "at": 1762000002000},
+ {"id": "lab-mk1", "kind": "make", "name": "A make run", "state": "done", "at": 1762000003000},
+ {"id": "lab-mk2", "name": "Small Mine", "slug": "small-mine", "from": "own-mine", "fromName": "Mine", "state": "done", "at": 1762000004000, "sizeGB": 1.5, "report": {"made": {"score": 61}, "from": {"score": 70}, "sizeGB": 1.5}, "files": {"gguf": "<ROOT>/home/models/bob/lab/small.gguf", "mmproj": null}},
+ {"id": "lab-mx1", "kind": "mix", "name": "Blend", "slug": "blend", "from": "nope", "fromName": "Mine and Twin", "license": "MIT", "state": "done", "at": 1762000005000, "sizeGB": 2, "report": {"made": {"score": 50}, "sizeGB": 2}, "files": {"gguf": "<ROOT>/home/models/bob/lab/small.gguf", "mmproj": "<ROOT>/home/own/mine.bin"}},
+ {"id": "lab-rf1", "kind": "refusals", "name": "Plain", "slug": "plain", "from": "own-twin", "fromName": "Twin", "naughty": false, "state": "done", "at": 1762000006000, "report": {"made": {"score": 40}, "sizeGB": 1, "refusals": {"kept": {"declined": 3, "of": 4}, "teachBack": "planned"}}, "files": {"gguf": "<ROOT>/home/models/bob/lab/small.gguf"}},
+ {"id": "lab-nf1", "name": "No files", "slug": "no-files", "state": "done", "report": {"made": {"score": 1}}},
+ {"id": "lab-un1", "name": "Unfinished", "slug": "unfinished", "state": "failed", "report": {"made": {"score": 1}}}
+]

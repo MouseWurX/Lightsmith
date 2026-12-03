@@ -36,6 +36,8 @@ const traceLog = await load('src/trace-log.js');
 const clan = await load('src/clan.js');
 const llamaTools = await load('src/llama-tools.js');
 const labDiffusion = await load('src/lab-diffusion.js');
+// The Lab's POST jobs: the method templates (recipes, Compare's template names).
+const labTemplates = await load('public/lab-templates.js');
 // The big Lab page and the Playground pages (GET /api/lab, /senses, /context, /turbo, /teach, /watch, /best, /plus).
 const labMeasure = await load('src/lab-measure.js');
 const labSkills = await load('src/lab-skills.js');
@@ -144,7 +146,8 @@ const tables = {
     steps: labSteps.STEPS,
     stepForms: Object.fromEntries(Object.entries(labStepRun.STEP_FORMS).map(([id, f]) => [id, f.needs])),
     protocolSteps: labProtocol.PROTOCOL_STEPS,
-    protocolTools: labProtocol.PROTOCOL_TOOLS
+    protocolTools: labProtocol.PROTOCOL_TOOLS,
+    templates: labTemplates.TEMPLATES.map(({ template, title }) => ({ template, title }))
   },
   labView: {
     runningTypes: labMeasure.RUNNING_TYPES,

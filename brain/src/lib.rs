@@ -38,6 +38,7 @@ pub mod maestro;
 pub mod model_writes;
 pub mod lab;
 pub mod lab_gguf;
+pub mod lab_jobs;
 pub mod lab_pages;
 pub mod lab_writes;
 pub mod lab_view;
@@ -363,6 +364,26 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/recheck", handle: lab_writes::recheck },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/pipeline/save", handle: lab_writes::pipeline_save },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/pipeline/skip", handle: lab_writes::pipeline_skip },
+    // The Lab's POST jobs that read and write only the Lab's files (lab_jobs.rs): saving a recipe, Save, Compare, the
+    // Lab's engine pick, the Forge's start switch, your own packs and a Challenges run's log.
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/recipe", handle: lab_jobs::recipe },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/save", handle: lab_jobs::save },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/compare", handle: lab_jobs::compare },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/engine", handle: lab_jobs::engine },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/forge/allow", handle: lab_jobs::forge_allow },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/import", handle: lab_jobs::mypack_import },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/delete", handle: lab_jobs::mypack_delete },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/challenge/log", handle: lab_jobs::challenge_log },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/set", handle: lab_jobs::set_view },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/set/remove", handle: lab_jobs::set_remove },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/ladder/delete", handle: lab_jobs::ladder_delete },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/use", handle: lab_jobs::use_run },
+    // Stopping the Lab's jobs (lab_jobs.rs), cut-over: the Lab's job and Peek inside's engine are Node's memory, and a
+    // running step is a program Node started (stopping one answers 501 by name).
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/stop", handle: lab_jobs::stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
     // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
     // context, speed and fNRI pages read files only (can switch on now). The Lab page, Give it eyes, Teach it, Best
     // answers and More ways also show Node's run list, job, queue and full-size download (cut-over: Rust gives Node's

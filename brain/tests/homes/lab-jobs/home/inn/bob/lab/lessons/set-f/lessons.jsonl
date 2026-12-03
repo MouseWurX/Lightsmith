@@ -1,0 +1,6 @@
+{"idea":"k1","job":"Wood","kind":"notes","think":true,"source":{"name":"b-notes.txt","at":3},"messages":[{"role":"system","content":"You are Bob."},{"role":"user","content":"How do I plane a board without tearing the grain? I keep getting rough patches on the oak top and I want it smooth before oiling it this weekend."},{"role":"assistant","content":"","tool_calls":[{"function":{"name":"read_file"}},{"function":{}}]},{"role":"tool","content":"Notes: plane with the grain."},{"role":"assistant","content":"Plane with the grain, take thin shavings, and keep the iron sharp.","reasoning_content":"The user wants a smooth oak top."}]}
+{"idea":"k2","job":"Metal","kind":"steps","source":{"name":"a-shop.md"},"messages":[{"role":"user","content":"Weld or bolt?"},{"role":"assistant","content":"Bolt it, Oak is fine."}]}
+{"idea":"k3","job":"Wood","kind":"notes","messages":[{"role":"user","content":"Which glue for oak?"},{"role":"assistant","content":"PVA wood glue."}]}
+{"job":"Wood","messages":"text"}
+0
+{"idea":5,"job":"Metal","source":{"name":"b-notes.txt"},"messages":[{"role":"user","content":"Rust on steel?"}]}

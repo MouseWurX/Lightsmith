@@ -624,6 +624,17 @@ fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
         let at = (((days * 24 + n(4)) * 60 + n(5)) * 60 + n(6)) as u128 * 1000;
         if near(at) { "<NOW>".to_string() } else { c[0].to_string() }
     }).into_owned();
+    // A file name's time stamp to the second (the Lab's saved results and Compare: "2026-12-03-09-30-15"), then a bare
+    // day ("2026-12-03", the foot of a saved Lab result), each read as the start of that second or day.
+    static STAMP: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let stamp = STAMP.get_or_init(|| regex::Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})-(\d{2})-(\d{2}))?\b").unwrap());
+    t = stamp.replace_all(&t, |c: &regex::Captures| {
+        let n = |i: usize| c.get(i).and_then(|m| m.as_str().parse::<i64>().ok()).unwrap_or(0);
+        let days = days_from_civil(n(1), n(2), n(3));
+        let at = (((days * 24 + n(4)) * 60 + n(5)) * 60 + n(6)) as u128 * 1000;
+        // A bare day is near when the call fell on it (or a day either side).
+        if near(at) || (c.get(4).is_none() && near(at + 86_399_999)) { "<NOW>".to_string() } else { c[0].to_string() }
+    }).into_owned();
     // A message stamped with a new id (chats.js newMsgId: eight random hex digits); ids the home came with stay.
     static ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let id = ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"([0-9a-f]{8})""#).unwrap());
@@ -702,11 +713,11 @@ fn changes(before: &BTreeMap<String, Vec<u8>>, after: &BTreeMap<String, Vec<u8>>
 }
 
 /// A file's path with its dates as <DATE>: Bob's trash folder is named by the day (trash/2026-12-03/...), a "before"
-/// copy by the minute ("main (before forgetting 2026-12-03-09-30).json") and the logbook's old lines by the day they
-/// end, so a recording compares on any later day.
+/// copy by the minute ("main (before forgetting 2026-12-03-09-30).json"), a saved Lab result by the second, and the
+/// logbook's old lines by the day they end, so a recording compares on any later day.
 fn dated(p: &str) -> String {
     static DATE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    DATE.get_or_init(|| regex::Regex::new(r"\b\d{4}-\d{2}-\d{2}(-\d{2}-\d{2})?\b").unwrap()).replace_all(p, "<DATE>").into_owned()
+    DATE.get_or_init(|| regex::Regex::new(r"\b\d{4}-\d{2}-\d{2}(-\d{2}-\d{2}(-\d{2})?)?\b").unwrap()).replace_all(p, "<DATE>").into_owned()
 }
 
 /// An answer is compared with the times the call stamped (and the new message ids) masked as in `masked`.

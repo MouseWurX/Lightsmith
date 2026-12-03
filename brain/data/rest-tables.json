@@ -7945,7 +7945,37 @@
    "clean": "clean-lessons.mjs",
    "pairs": "make-pairs.mjs",
    "sweep": "expert-sweep.mjs"
-  }
+  },
+  "templates": [
+   {
+    "template": "lab-local-cut",
+    "title": "Lab local cut"
+   },
+   {
+    "template": "plain-cut",
+    "title": "Plain cut"
+   },
+   {
+    "template": "coverage-cut-heal",
+    "title": "Coverage cut and heal"
+   },
+   {
+    "template": "train-teacher",
+    "title": "Train the teacher"
+   },
+   {
+    "template": "outside-traces",
+    "title": "Learn from outside traces"
+   },
+   {
+    "template": "merge-experts",
+    "title": "Merge experts"
+   },
+   {
+    "template": "layer-width-cut",
+    "title": "Layer or width cut"
+   }
+  ]
  },
  "labView": {
   "runningTypes": [

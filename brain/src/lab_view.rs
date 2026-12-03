@@ -105,7 +105,7 @@ fn engine_name_of(cfg: &Value, dir: &Path) -> &'static str {
 }
 
 /// lab.js engineView: the Lab's engine pick, and the engine and build its own server will run.
-fn engine_view(cfg: &Value, m: &Machine) -> Value {
+pub(crate) fn engine_view(cfg: &Value, m: &Machine) -> Value {
     let server = tool(cfg, m, "llama-server");
     let dir = server.path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut version = json!("");
@@ -218,7 +218,7 @@ fn room(m: &Machine) -> Value {
 }
 
 /// hardwareLine: the card and the memory, for the foot of a saved result.
-fn hardware_line(cfg: &Value, m: &Machine) -> String {
+pub(crate) fn hardware_line(cfg: &Value, m: &Machine) -> String {
     let card = card_gb(cfg);
     let c = if card != 0.0 { format!("{} GB graphics card, ", js::num_text(card)) } else { String::new() };
     format!("{c}{} GB RAM", js::num_text(js::round(total_mem(m) / GIB)))

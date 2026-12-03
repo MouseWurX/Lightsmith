@@ -1,0 +1,51 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "ownModels": [
+  {
+   "id": "own-mine",
+   "name": "Mine",
+   "gguf": "<ROOT>/home/own/mine.gguf"
+  },
+  {
+   "id": "own-gone",
+   "name": "Gone",
+   "gguf": "<ROOT>/home/own/gone.gguf"
+  },
+  {
+   "id": "own-notgguf",
+   "name": "Not one",
+   "gguf": "<ROOT>/home/own/mine.bin"
+  },
+  {
+   "id": "own-twin",
+   "name": "Twin",
+   "gguf": "<ROOT>/home/models/bob/lab/small.gguf"
+  }
+ ],
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ }
+}
