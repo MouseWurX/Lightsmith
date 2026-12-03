@@ -13,7 +13,7 @@
   "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
   "gpu": null,
   "appDir": "/home/user/lightsmith/target/release/deps",
-  "diskFree": 56387211264,
+  "diskFree": 55966294016,
   "env": {
     "HOME": "/root"
   }
