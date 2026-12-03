@@ -87,6 +87,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | lab-writes: file jobs | POST /api/lab/recipe, /save, /compare, /engine, /forge/allow, /mypack/import, /mypack/delete, /challenge/log, /set, /set/remove, /ladder/delete, /use (lab_jobs.rs) | ported, parity on the lab-jobs home (74 answers: recipes cleaned every way and saved over one of the same name, Save as Markdown, CSV, JSON and a picture, Compare of two and three records with and without a saved copy, the engine pick, the Forge switch, packs with every kind of check and every problem, a Challenges log read and saved, the lesson viewer's search, filters and pages, lessons taken out by key and by file, ladders deleted, Use in Bob for a plain, a mixed and a refusals-out brain); off by default (group "lab-writes", cut-over: /challenge/log and /use read the run list Node holds in memory). See "The Lab's file jobs" below for the Node behaviour kept and what answers 501 |
 | 4 | lab-jobs: stopping | POST /api/lab/stop, /peek/stop, /step/stop, /protocol/stop (lab_jobs.rs) | ported with nothing running, parity on the lab-jobs home; cut-over (group "lab-jobs"): the Lab's job and Peek inside's engine are Node's memory, and a running step or protocol step answers 501 by name (stopping it means ending a program Node started) |
 | 4 | lab-jobs: the job runner | POST /api/lab/start, /api/lab/stop (lab_run.rs, lab_cut.rs, lab_quiz.rs) | ported, tested with fake engines (tests/lab_run.rs: a make job from start to its measurement records, Stop while a program runs, a program that fails, a server only on the processor and one that never starts, the checks before a job, Try it first, a coverage cut folded) and the cutters byte for byte against Bob's (cut, fold at F16 and BF16, a reader without sight or hearing, the busiest experts); cut-over (group "lab-jobs"): the run list and the one job are held in memory as Node holds them. See "The Lab's job runner" below |
+| 4 | lab-jobs: Challenges and the ladder | POST /api/lab/challenge, /ladder, /ladder/ask (lab_packs.rs, lab_challenge.rs, lab_ladder.rs) | ported, tested with fake engines (tests/lab_run.rs: the checks before a challenge, a run of many packs with an own pack, the guard with an own refusal lesson and llama-bench, a wobble run and a stopped one, a ladder with its perplexity and its question, a ladder stopped and its checks); cut-over (group "lab-jobs"). See "Challenges and the ladder" below |
 | 4 | lab-plans | POST /api/lab/plan, /estimate, /write/plan, /build/plan, /ladder/plan, /step/check, /protocol/check (lab_plans.rs) | ported, parity on 2 plan homes (lab-plans: brains made of experts at full size and as running files, one that groups its experts, dense ones, a reader that sees and hears and one that only sees, a file that isn't a brain, lesson sets of several skills and one, a set the sweep can score and sets it can't, a Forge with some of its scripts, a Lab brain whose name is taken, past runs and rented runs measured; lab-plans-bare: no engine, no Forge); off by default (group "lab-plans", cut-over: the estimate reads the run list Node holds in memory). See "The Lab's plans" below |
 | 4 | lab-plans: usage | POST /api/lab/usage, /peek (group "lab-plans"), /recipes/apply, /peek/keep (group "lab-writes") (lab_usage.rs) | ported, parity on 2 usage homes and the bare plans home (lab-usage: a brain made of experts with a saved usage map of three things, a full-size one whose router has a bias and a note of experts switched off, tallies with no brain, a null brain, no things and a byte-order mark, a dense brain, a file that isn't a brain, an engine whose build reports its experts through the library beside it; lab-usage-old: an engine build that doesn't, a switch note of another version; lab-plans-bare: no engine, no lesson sets); off by default (cut-over: Peek inside's live switch reads what Node learned from its last question). See "The usage map read back" below |
 | 4 | lab-plans: home ways, guard practice | POST /api/lab/home/plan (group "lab-plans"), /guard/save (group "lab-writes") (lab_home.rs, lab_guard.rs) | ported, parity on the lab-home home (relatives of one full-size brain to mix and stack, brains that differ in kind, height, vocabulary and in keeping one setting per layer, a big one, a running file, a file that isn't a brain, a Lab brain whose name is taken and a file already there; every way to mix, ranges to stack of every shape, the refusal habit with every switch; lessons saved with and without a system line, settings and styles) and on lab-plans-bare (no engine); off by default (cut-over with the Lab's other plans and writes). See "The home ways and guard practice" below |
@@ -748,6 +749,37 @@ here counts, serves or switches. Node behaviour kept:
   (engine Brain Engine) when there is no compare step; the measure record's settings line is Node's fixed text.
 - Lesson files of unusual shapes (a null lesson, messages that are not a list) fail with the words V8 would give;
   that wording is unproven in our lab, as we have yet to test it against Node for every shape.
+
+## Challenges and the ladder (lab_packs.rs, lab_challenge.rs, lab_ladder.rs)
+
+- POST /api/lab/challenge is lab-challenge.js start and go: the brain's server once, then each ticked pack (the 6 core
+  packs, the 28 extra ones and own packs) as many times as `repeats` says, seeds counting up from the asked one. The
+  pack tables, patterns, guard asks, facts sets, stop words, own-pack checks, bench and wobble settings are generated
+  from Bob's source into data/lab-run-tables.json (tools/lab-run-tables.mjs); the checks that are functions in Node
+  are written by hand in lab_packs.rs, by pack and place. Each answer goes to challenge-log.jsonl (q and answer cut to
+  4000 UTF-16 units), progress is broadcast at most every 2 seconds, Straight facts' lesson sets are written once,
+  llama-bench runs after the server is stopped (`-p 512 -n 128 -r 3 -o json -fitt 1024`), and the scoreboard is merged
+  only for a ranked run, the wobble beside it only for a wobble run.
+- POST /api/lab/ladder is lab-ladder-jobs.js: planLadder (shared with /ladder/plan), tune.txt and score.txt, one
+  imatrix (20 chunks), then each size: llama-quantize with the imatrix, llama-perplexity when the engine has it
+  (`--fit on`, again with `-ngl 0`), and the Lab test; ladder.json keeps the rungs and files and the report holds the
+  table and what was seen. POST /api/lab/ladder/ask starts a server per size (4,096 of room), asks the one question
+  (300 tokens) and keeps each answer with a whole `<think>...</think>` taken out. /ladder/delete answers "This ladder
+  is still running. Stop it first." while a ladder job names that ladder.
+- Divergences, on purpose:
+  - No sandbox: code, finish and fixbug are always skipped with Node's words for a missing sandbox, and the quiz says
+    codeChecked false. Node runs them when its sandbox holds.
+  - Thinking is off for every pack question (no budget). Node turns it on when the run asks; a run asked with thinking
+    on is still counted as ranked here.
+  - Streamed answers with a connect timeout and the /health check, not Node's 180 seconds per question. The odds
+    packs read logprobs from the stream's chunks.
+  - The server is stopped before lab-done is sent; Node stops it in a finally after.
+  - An own-pack pattern that doesn't compile counts as a miss; Node throws there.
+- Node behaviour kept: Stop during the brain's fingerprint leaves sha '' and the job still ends done (Node's catch);
+  the private packs' last answer carries over between items; a ladder question's job never marks its step failed and
+  its lab-done carries no error. Not kept: ownRefusalAsks reads SETTINGS by name, and Node's quirk there (a setting
+  named like an Object method) is not copied. Errand files with number-like names come in sorted order in Node
+  (Object.keys) and in written order here; whether any errand uses one is unproven in our lab, as we have yet to test.
 
 ## Hands (hands.rs)
 
