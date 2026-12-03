@@ -1,0 +1,46 @@
+{
+  "name": "Alpha",
+  "slug": "alpha",
+  "steps": [
+    {
+      "id": "baseline-eval",
+      "form": {}
+    },
+    {
+      "id": "logit-capture",
+      "form": {
+        "set": "a"
+      }
+    },
+    {
+      "id": "harm-eval",
+      "form": {}
+    },
+    {
+      "id": "full-fine-tune",
+      "form": {}
+    },
+    {
+      "id": "pii-scrub",
+      "form": {}
+    },
+    {
+      "id": "distillation",
+      "form": {}
+    },
+    {
+      "id": "bogus-step",
+      "form": {}
+    },
+    {
+      "id": "lora",
+      "form": {}
+    }
+  ],
+  "notes": "first",
+  "skipped": [
+    4
+  ],
+  "made": "2026-11-01T10:00:00.000Z",
+  "changed": "2026-11-05T10:00:00.000Z"
+}

@@ -347,11 +347,13 @@
     ],
     "forge": [
       "GET /api/lab/steps",
-      "GET /api/lab/protocol"
+      "GET /api/lab/protocol",
+      "GET /api/lab/pipelines"
     ],
     "forge-missing": [
       "GET /api/lab/steps",
-      "GET /api/lab/protocol"
+      "GET /api/lab/protocol",
+      "GET /api/lab/pipelines"
     ],
     "kit": [
       "GET /api/howtos",

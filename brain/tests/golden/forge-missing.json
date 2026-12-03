@@ -1,4 +1,63 @@
 {
+  "GET /api/lab/pipelines": {
+    "status": 200,
+    "body": {
+      "pipelines": [],
+      "protocol": {
+        "name": "The whole protocol",
+        "steps": [
+          {
+            "id": "abliteration",
+            "form": {}
+          },
+          {
+            "id": "expert-profiling",
+            "form": {}
+          },
+          {
+            "id": "router-visualisation",
+            "form": {}
+          },
+          {
+            "id": "full-fine-tune",
+            "form": {}
+          },
+          {
+            "id": "lora",
+            "form": {}
+          },
+          {
+            "id": "iterative-pruning",
+            "form": {}
+          },
+          {
+            "id": "distillation",
+            "form": {}
+          },
+          {
+            "id": "multi-objective",
+            "form": {}
+          },
+          {
+            "id": "on-policy-grpo",
+            "form": {}
+          },
+          {
+            "id": "model-merging",
+            "form": {}
+          },
+          {
+            "id": "weight-editing",
+            "form": {}
+          },
+          {
+            "id": "publish",
+            "form": {}
+          }
+        ]
+      }
+    }
+  },
   "GET /api/lab/protocol": {
     "status": 200,
     "body": {

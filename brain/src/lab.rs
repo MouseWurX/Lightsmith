@@ -362,12 +362,17 @@ pub fn get_brain_scores(b: &Brain, _c: &Call) -> Reply {
 
 /// listRuns: <lab>/runs/run-*/run.json, newest start first, at most 200.
 pub fn list_runs(cfg: &Value) -> Vec<Value> {
+    list_runs_upto(cfg, 200)
+}
+
+/// listRuns with its limit. lab-runs.js reads each record with a byte-order mark dropped.
+pub fn list_runs_upto(cfg: &Value, limit: usize) -> Vec<Value> {
     let dir = lab_dir(cfg).join("runs");
-    let mut runs: Vec<Value> = dir_entries(&dir).into_iter().filter(|(n, _)| n.starts_with("run-")).filter_map(|(n, _)| read_json(&dir.join(&n).join("run.json"))).filter(|r| truthy(Some(r))).collect();
+    let mut runs: Vec<Value> = dir_entries(&dir).into_iter().filter(|(n, _)| n.starts_with("run-")).filter_map(|(n, _)| js::read_json(&dir.join(&n).join("run.json"))).filter(|r| truthy(Some(r))).collect();
     // String(b.started).localeCompare(String(a.started)): newest first. Stable, as Array.prototype.sort is. Node
     // compares with the locale's collation, here by code point: the same for the ISO times a run is stamped with.
     runs.sort_by_key(|r| std::cmp::Reverse(js_string_of(r.get("started"))));
-    runs.truncate(200);
+    runs.truncate(limit);
     runs
 }
 

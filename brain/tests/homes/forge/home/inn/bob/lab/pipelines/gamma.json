@@ -1,0 +1,23 @@
+﻿{
+  "name": "Gamma",
+  "slug": "gamma",
+  "steps": [
+    {
+      "id": "pii-scrub",
+      "form": {}
+    },
+    {
+      "id": "dataset-cleaning",
+      "form": {}
+    },
+    {
+      "id": "eval-sets",
+      "form": {}
+    }
+  ],
+  "skipped": [
+    2
+  ],
+  "notes": "",
+  "changed": "2026-11-04T10:00:00.000Z"
+}

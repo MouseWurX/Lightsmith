@@ -1,0 +1,8 @@
+{
+  "id": "run-g0",
+  "pipeline": "gamma",
+  "pipelineStep": 0,
+  "step": "pii-scrub",
+  "state": "done",
+  "started": "2026-11-04T11:00:00.000Z"
+}

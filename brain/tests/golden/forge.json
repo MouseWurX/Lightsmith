@@ -1,4 +1,465 @@
 {
+  "GET /api/lab/pipelines": {
+    "status": 200,
+    "body": {
+      "pipelines": [
+        {
+          "name": "Beta",
+          "slug": "beta",
+          "steps": [
+            {
+              "id": "pii-scrub",
+              "form": {}
+            }
+          ],
+          "notes": "",
+          "made": "2026-11-06T10:00:00.000Z",
+          "changed": "2026-11-06T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": 0,
+            "running": false,
+            "done": false,
+            "cost": 0,
+            "state": "not started"
+          },
+          "chart": [],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            }
+          ]
+        },
+        {
+          "name": "Alpha",
+          "slug": "alpha",
+          "steps": [
+            {
+              "id": "baseline-eval",
+              "form": {}
+            },
+            {
+              "id": "logit-capture",
+              "form": {
+                "set": "a"
+              }
+            },
+            {
+              "id": "harm-eval",
+              "form": {}
+            },
+            {
+              "id": "full-fine-tune",
+              "form": {}
+            },
+            {
+              "id": "pii-scrub",
+              "form": {}
+            },
+            {
+              "id": "distillation",
+              "form": {}
+            },
+            {
+              "id": "bogus-step",
+              "form": {}
+            },
+            {
+              "id": "lora",
+              "form": {}
+            }
+          ],
+          "notes": "first",
+          "skipped": [
+            4
+          ],
+          "made": "2026-11-01T10:00:00.000Z",
+          "changed": "2026-11-05T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "baseline-eval",
+                "name": "Baseline eval",
+                "on": "here",
+                "state": "done",
+                "run": "run-a1",
+                "outputs": [
+                  {
+                    "kind": "report",
+                    "path": "/x/report.md",
+                    "name": "report"
+                  }
+                ],
+                "scores": {
+                  "acc": 0.5,
+                  "speed": "x"
+                },
+                "cost": 1.234
+              },
+              {
+                "i": 1,
+                "id": "logit-capture",
+                "name": "Logit capture (top-K)",
+                "on": "rented",
+                "state": "running",
+                "run": "run-a2",
+                "outputs": [],
+                "scores": {
+                  "acc": 0.7,
+                  "loss": 2
+                },
+                "cost": 2.5
+              },
+              {
+                "i": 2,
+                "id": "harm-eval",
+                "name": "Harm eval",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 3,
+                "id": "full-fine-tune",
+                "name": "Full fine-tune (SFT)",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 4,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "skipped",
+                "run": "run-a4",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 5,
+                "id": "distillation",
+                "name": "Distillation",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 6,
+                "id": "bogus-step",
+                "name": "bogus-step",
+                "on": "here",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 7,
+                "id": "lora",
+                "name": "LoRA",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": 1,
+            "running": true,
+            "done": false,
+            "cost": 3.73,
+            "state": "running"
+          },
+          "chart": [
+            {
+              "score": "acc",
+              "points": [
+                {
+                  "i": 0,
+                  "name": "Baseline eval",
+                  "v": 0.5
+                },
+                {
+                  "i": 1,
+                  "name": "Logit capture (top-K)",
+                  "v": 0.7
+                }
+              ]
+            },
+            {
+              "score": "loss",
+              "points": [
+                {
+                  "i": 1,
+                  "name": "Logit capture (top-K)",
+                  "v": 2
+                }
+              ]
+            }
+          ],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            },
+            {
+              "on": "rented",
+              "steps": [
+                1,
+                2,
+                3
+              ],
+              "draft": {
+                "run": "alpha-2",
+                "steps": [
+                  "logit-capture",
+                  "harm-eval",
+                  "full-fine-tune"
+                ],
+                "plan_keys": [
+                  "train_teacher"
+                ],
+                "hours_max": 0,
+                "dollars_max": 0,
+                "note": "Caps start at 0. Nothing rents until you type them and press Start in the Forge."
+              }
+            },
+            {
+              "on": "here",
+              "steps": [
+                4
+              ],
+              "draft": null
+            },
+            {
+              "on": "rented",
+              "steps": [
+                5,
+                7
+              ],
+              "draft": {
+                "run": "alpha-6",
+                "steps": [
+                  "distillation",
+                  "lora"
+                ],
+                "plan_keys": [
+                  "heal"
+                ],
+                "hours_max": 0,
+                "dollars_max": 0,
+                "note": "Caps start at 0. Nothing rents until you type them and press Start in the Forge."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gamma",
+          "slug": "gamma",
+          "steps": [
+            {
+              "id": "pii-scrub",
+              "form": {}
+            },
+            {
+              "id": "dataset-cleaning",
+              "form": {}
+            },
+            {
+              "id": "eval-sets",
+              "form": {}
+            }
+          ],
+          "skipped": [
+            2
+          ],
+          "notes": "",
+          "changed": "2026-11-04T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "done",
+                "run": "run-g0",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 1,
+                "id": "dataset-cleaning",
+                "name": "Dataset cleaning",
+                "on": "here",
+                "state": "done",
+                "run": "run-g1",
+                "outputs": [],
+                "scores": {
+                  "kept": 120
+                },
+                "cost": null
+              },
+              {
+                "i": 2,
+                "id": "eval-sets",
+                "name": "Eval and probe sets",
+                "on": "here",
+                "state": "skipped",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": -1,
+            "running": false,
+            "done": true,
+            "cost": 0,
+            "state": "done"
+          },
+          "chart": [
+            {
+              "score": "kept",
+              "points": [
+                {
+                  "i": 1,
+                  "name": "Dataset cleaning",
+                  "v": 120
+                }
+              ]
+            }
+          ],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            },
+            {
+              "on": "here",
+              "steps": [
+                1
+              ],
+              "draft": null
+            },
+            {
+              "on": "here",
+              "steps": [
+                2
+              ],
+              "draft": null
+            }
+          ]
+        }
+      ],
+      "protocol": {
+        "name": "The whole protocol",
+        "steps": [
+          {
+            "id": "baseline-eval",
+            "form": {}
+          },
+          {
+            "id": "pii-scrub",
+            "form": {}
+          },
+          {
+            "id": "dataset-cleaning",
+            "form": {}
+          },
+          {
+            "id": "preference-pairs",
+            "form": {}
+          },
+          {
+            "id": "abliteration",
+            "form": {}
+          },
+          {
+            "id": "expert-profiling",
+            "form": {}
+          },
+          {
+            "id": "router-visualisation",
+            "form": {}
+          },
+          {
+            "id": "full-fine-tune",
+            "form": {}
+          },
+          {
+            "id": "lora",
+            "form": {}
+          },
+          {
+            "id": "iterative-pruning",
+            "form": {}
+          },
+          {
+            "id": "distillation",
+            "form": {}
+          },
+          {
+            "id": "multi-objective",
+            "form": {}
+          },
+          {
+            "id": "on-policy-grpo",
+            "form": {}
+          },
+          {
+            "id": "model-merging",
+            "form": {}
+          },
+          {
+            "id": "weight-editing",
+            "form": {}
+          },
+          {
+            "id": "publish",
+            "form": {}
+          }
+        ]
+      }
+    }
+  },
   "GET /api/lab/protocol": {
     "status": 200,
     "body": {

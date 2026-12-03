@@ -196,6 +196,7 @@ pub const ROUTES: &[Route] = &[
     // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
     Route { group: "lab-pages", method: "GET", path: "/api/lab/protocol", handle: lab_pages::get_protocol },
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/pipelines", handle: lab_pages::get_pipelines },
     // Bob's own kit and keepsakes (helpers.rs): files only (can switch on now). Node also clears how-tos and made
     // tools past their 30 days on the shelf while answering; Rust leaves them out without touching the files.
     Route { group: "helpers", method: "GET", path: "/api/howtos", handle: helpers::get_howtos },

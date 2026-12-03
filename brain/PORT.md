@@ -71,8 +71,8 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | hands: writes | POST /api/hands/{settings,stop,stop-all,hold,quick,undo,recipes,selftest,pwned,run-recipe,mytools,sandbox,mcp,packs,browser}, POST /api/hands/schedules | not started (cut-over: Hands' running commands, MCP apps, the Windows task) |
 | 4 | lab | GET /api/lab/recipes, /api/lab/measures, /api/lab/brain-scores, /api/lab/runs (lab.rs) | ported, parity on 2 Lab homes (lesson sets of every kind, Challenges scores old and new, measurements, step runs; the Lab off) and 5 older homes; can switch on now (Node reads these files on each call) |
 | 4 | lab-live | GET /api/lab/learn, /api/lab/guard, /api/lab/lessons | ported, parity on the same 7 homes; cut-over: ready, why, wake, busy, brain and ctx are Node's engine in memory (learnBrain); Rust gives Node's answer with no brain loaded |
-| 4 | lab-pages | GET /api/lab/steps, /api/lab/protocol (lab_pages.rs) | ported, parity on 2 Forge homes (the Forge found with its scripts, lesson sets cleaned or not, a step job, a protocol job with its log, pairs and sweeps; the Forge named but missing); can switch on now (Node reads these files on each call) |
-| 4 | lab: more reads | GET /api/lab, /api/lab/forge, /pipelines, /senses, /diffusion, /console, /console/choices, /context, /turbo, /teach, /watch, /best, /plus (lab-routes.js and the pages it hands on to) | not started: most need the Lab's GGUF reader (lab-gguf.js readGguf and brainFacts: every tensor's size, experts, layers, the guesser layers), the Lab's tools found (labEngineDirs) and its run list, which Node loads at start and keeps in memory |
+| 4 | lab-pages | GET /api/lab/steps, /api/lab/protocol, /api/lab/pipelines (lab_pages.rs) | ported, parity on 2 Forge homes (the Forge found with its scripts, lesson sets cleaned or not, a step job, a protocol job with its log, pairs and sweeps; the Forge named but missing; saved pipelines running, done and not started, with runs older and newer, skipped steps, a step name Bob doesn't know, rented steps packed into blocks, score charts, costs, a pipeline and a run written with a byte-order mark, files that aren't pipelines); can switch on now (Node reads these files on each call) |
+| 4 | lab: more reads | GET /api/lab, /api/lab/forge, /senses, /diffusion, /console, /console/choices, /context, /turbo, /teach, /watch, /best, /plus (lab-routes.js and the pages it hands on to) | not started: most need the Lab's GGUF reader (lab-gguf.js readGguf and brainFacts: every tensor's size, experts, layers, the guesser layers), the Lab's tools found (labEngineDirs) and its run list, which Node loads at start and keeps in memory |
 | 4 | lab: jobs | POST /api/lab/* (about 70: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline, protocol, queue, mistakes, recheck, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, mode, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests). GET /api/rent is cut-over: the running machines, the leftovers found at start, the Hire it approval and the cached ledger are Node's memory; it also needs the key lookup Node does (environment, ~/.config/bob/env on Mac and Linux, the Windows registry, the sealed key store) and the month's start in the computer's own time zone, which `Machine` does not carry yet |
@@ -251,6 +251,15 @@ Writes that stay Node's, and what each would take:
   aren't blank, so a set written with Windows line ends counts the same. Lesson sets, score files and the done list
   are read with JSON.parse, so a file that starts with a byte-order mark counts as missing, except the Lessons done
   list, which drops the mark.
+
+- GET /api/lab/pipelines is lab-step-run.js pipelinesView with lab-pipelines.js (listPipelines, pipelineProgress,
+  pipelineScores, packBlocks, blockDraft, protocolPipeline). Node behaviour kept: a step whose name Bob doesn't know is
+  left out of the blocks, so the rented steps on either side of it are packed into one rental. A run counts for a step
+  only when its place in the pipeline is a whole number (a place written as "2" never counts) and it ran that very
+  step. A skipped step stays skipped unless its latest run is done, and a cost that isn't a number counts as 0. Run
+  records and pipelines are read with a byte-order mark dropped (lab-runs.js and lab-pipelines.js do; GET
+  /api/lab/runs now does the same). The whole protocol lists the steps the Forge has scripts for, so a home whose only
+  Forge sits in Bob's source differs (see above); the parity homes name their Forge.
 
 ## Hands (hands.rs)
 
