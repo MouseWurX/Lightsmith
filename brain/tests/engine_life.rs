@@ -32,7 +32,7 @@ fn fake() -> PathBuf {
 //   FAKE_LOAD_MS    how long it loads (default 300)
 //   FAKE_SILENT_MS  how long before it listens at all (an engine that gives no answer)
 //   FAKE_FAIL       1: refuses a setting and stops at once, as an engine given a bad flag does
-//   FAKE_CRASH_MS   stops by itself (code 3) this long after it has loaded
+//   FAKE_CRASH_MS   stops by itself (code 3) this long after /health first said it had loaded
 //   FAKE_RECORD     a file it adds its arguments to, one start per line
 fn fake_server() {
     use std::io::{Read, Write};
@@ -49,7 +49,6 @@ fn fake_server() {
         std::process::exit(1);
     }
     let port: u16 = arg("--port").parse().expect("--port");
-    let start = Instant::now();
     std::thread::sleep(Duration::from_millis(ms("FAKE_SILENT_MS", 0)));
     let load = Duration::from_millis(ms("FAKE_LOAD_MS", 300));
     // A restart can come before the crashed one's port is free again, so try for up to 3 s, as a real server's
@@ -65,6 +64,12 @@ fn fake_server() {
             }
         })
         .unwrap_or_else(|| panic!("port {port} (from {:?}): {last:?}", argv));
+    // The load is timed from when it listens, as a real server only loads once it is up; starting a program and its
+    // first socket can take a while on Windows, which must not eat into the load.
+    let start = Instant::now();
+    // Set once /health has said 200: a crash is timed from then, so it always comes after the brain saw it loaded,
+    // however slowly the brain's checks reach it.
+    let healthy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     std::thread::spawn(move || {
         for p in (0..=100).step_by(10) {
             eprintln!("load_progress: text_model {p}");
@@ -72,8 +77,12 @@ fn fake_server() {
         }
     });
     if let Some(crash) = std::env::var("FAKE_CRASH_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+        let healthy = healthy.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(load + Duration::from_millis(crash));
+            while !healthy.load(std::sync::atomic::Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            std::thread::sleep(Duration::from_millis(crash));
             eprintln!("CUDA error: an illegal memory access was encountered");
             std::process::exit(3);
         });
@@ -84,7 +93,10 @@ fn fake_server() {
         let n = s.read(&mut buf).unwrap_or(0);
         let req = String::from_utf8_lossy(&buf[..n]);
         let (code, body) = match req.split_whitespace().nth(1).unwrap_or("") {
-            "/health" if start.elapsed() >= load => ("200 OK", r#"{"status":"ok"}"#),
+            "/health" if start.elapsed() >= load => {
+                healthy.store(true, std::sync::atomic::Ordering::SeqCst);
+                ("200 OK", r#"{"status":"ok"}"#)
+            }
             "/health" => ("503 Service Unavailable", r#"{"error":{"code":503,"message":"Loading model"}}"#),
             _ => ("404 Not Found", "{}"),
         };
