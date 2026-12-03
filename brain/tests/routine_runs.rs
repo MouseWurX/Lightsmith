@@ -12,7 +12,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 struct Home_ {
@@ -81,10 +81,14 @@ fn read(p: PathBuf) -> String {
     std::fs::read_to_string(p).unwrap_or_default().replace("\r\n", "\n")
 }
 
+/// How long a wait may take before the test fails: only a bound for a run that never comes, never a pace, so a
+/// busy computer (every test of the workspace at once) still passes.
+const PATIENCE: Duration = Duration::from_secs(120);
+
 fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
     let t0 = Instant::now();
     while !f() {
-        assert!(t0.elapsed() < Duration::from_secs(20), "waited too long for {what}");
+        assert!(t0.elapsed() < PATIENCE, "waited too long for {what}");
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -182,6 +186,8 @@ struct Fake {
     brain: Mutex<Vec<Result<String, String>>>,
     asked: Mutex<Vec<String>>,
     outs: Mutex<Vec<String>>,
+    /// Told each time something goes out, so a test waits for that and not for a set time.
+    out_said: Condvar,
     clock: AtomicI64,
     real_waits: AtomicBool,
 }
@@ -207,6 +213,7 @@ impl RunDeps for Fake {
     }
     fn write_out(&self, name: &str, text: &str, _add: bool) -> Result<String, String> {
         self.outs.lock().unwrap().push(format!("{name}={text}"));
+        self.out_said.notify_all();
         Ok(format!("/out/{name}"))
     }
     fn made(&self, _p: &str) -> Result<(), String> {
@@ -217,6 +224,7 @@ impl RunDeps for Fake {
     }
     fn tap(&self, t: &str) -> Result<(), String> {
         self.outs.lock().unwrap().push(format!("tap={t}"));
+        self.out_said.notify_all();
         Ok(())
     }
     fn chat(&self, _t: &str) -> Result<(), String> {
@@ -233,6 +241,15 @@ impl RunDeps for Fake {
     }
     fn tool_limit_ms(&self) -> Option<u64> {
         Some(60_000)
+    }
+}
+
+impl Fake {
+    /// What went out, once there are `n` of them: woken by each one as it goes out.
+    fn wait_outs(&self, n: usize) -> Vec<String> {
+        let (outs, waited) = self.out_said.wait_timeout_while(self.outs.lock().unwrap(), PATIENCE, |o| o.len() < n).unwrap();
+        assert!(!waited.timed_out(), "waited too long for {n} things to go out; there are {:?}", *outs);
+        outs.clone()
     }
 }
 
@@ -426,16 +443,21 @@ fn the_minute_look_starts_routines() {
     std::fs::write(drop.join("skip.txt.part"), "n").unwrap();
     clock.fetch_add(601_000, Ordering::SeqCst);
     assert_eq!(runner.tick(), 3);
-    wait_for("the runs", || fake.outs.lock().unwrap().len() == 3);
-    let mut outs = fake.outs.lock().unwrap().clone();
+    let mut outs = fake.wait_outs(3);
     outs.sort();
     assert_eq!(outs[0], "tap=at 12/3/2026, 2:15:01\u{202F}PM");
     assert_eq!(outs[1], "tap=new.txt");
     assert_eq!(outs[2], "tap=toString.txt");
     let st: Value = serde_json::from_str(&read(state_file.clone())).unwrap();
     assert_eq!(st[&tid]["nextDue"], json!(1_796_306_700_000i64 + 601_000 + 600_000));
-    // Nothing more until the next file or time.
-    wait_for("the runs to end", || !runner.running(&tid) && !runner.running(&fid));
+    // Nothing more until the next file or time. A run has ended once its line is in the logbook; the folder's second
+    // run waits behind its first, so the routine is not running for a moment between them.
+    let book = h.root.join("home").join("inn").join("logbook.md");
+    wait_for("the runs to end", || {
+        let b = read(book.clone());
+        b.matches("\"Every ten\" ran").count() == 1 && b.matches("\"New files\" ran").count() == 2 && !runner.running(&tid) && !runner.running(&fid)
+    });
+    assert_eq!(fake.outs.lock().unwrap().len(), 3);
     assert_eq!(runner.tick(), 0);
     // toString.txt started its run above; only a name that is itself such a word is skipped (the next test).
     std::fs::write(h.root.join("home/inn/bob/settings.json"), r#"{ "hands": { "enabled": true, "routines": { "on": true } }, "quietHours": { "on": true, "from": "00:00", "to": "00:00" } }"#).unwrap();
