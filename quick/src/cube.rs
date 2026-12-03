@@ -3,14 +3,14 @@
 // every layer a floor; it builds itself as a brain loads (Dissolve, or Vase then fill), comes apart as it's let go
 // (Drain or Erode), and lights up with the experts he really uses, word by word, as he writes.
 //
-// The owner's picks (Dec 2 2026): the cube hangs in a lantern cage squared to it (bars along the cube's own edges, a
-// small roof with a ring and a chain, a small foot). The lantern sways gently while Bob thinks and hangs still with
+// The owner's picks (Dec 2 2026): the cube itself is the lantern, hung by a ring on its top from a chain, with no cage,
+// roof or foot, and lit experts are see-through glass. The lantern sways gently while Bob thinks and hangs still with
 // animation off. Live experts are strictly real time (cube/logic.rs Lights): lit at full strength on the first frame
 // after the engine uses one, dark on the next frame that shows a newer word without it; softening is only in how a lit
 // block looks (shading, a halo), never in timing. Real blocks: a lit top and two shaded sides.
 //
 // Cheap on the processor (quick view draws with no graphics card, and the brain has the graphics card's memory): the
-// cube is one picture, put together by hand (Comp). The resting cube and the cage's front are drawn once, only redrawn
+// cube is one picture, put together by hand (Comp). The resting cube and the ring are drawn once, only redrawn
 // when they change (a new brain, a load in or out, a resize), with only the faces that can be seen. Every lit block
 // has the same shape, so it is drawn once per colour, halo included, and copied into place for each lit expert. A new
 // word costs a copy of the resting cube, a few hundred small copies and one picture handed to the window, which draws
@@ -33,7 +33,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const C30: f32 = 0.866_025_4;
-const M: f32 = 0.06; // the cage's margin round the cube
+const LIT_GLASS: f32 = 0.4; // how solid a lit expert is: below 1 so the ones behind it show through
 const GREY: (u8, u8, u8) = (0x8a, 0x8f, 0x98);
 const BAR: (u8, u8, u8) = (0x7a, 0x85, 0x8b);
 const CHAIN: (u8, u8, u8) = (0x5a, 0x64, 0x6a);
@@ -167,7 +167,7 @@ impl Cube {
         let base = rect.intersect(ui.clip_rect());
         // the chain, from the top of the space to the lantern's ring wherever it has swung to
         let mut chain = Mesh::default();
-        let ring_top = g.p(0.5, 0.5, 1.0 + M + 0.45) - vec2(0.0, 0.18 * g.s);
+        let ring_top = g.p(0.5, 0.5, 1.0) - vec2(0.0, 0.18 * g.s);
         if ring_top.y > g.hang.y + 1.0 { seg(&mut chain, g.hang, ring_top + vec2(dx, 0.0), 3.0 * g.k(), rgb(CHAIN), aa); }
         let layers: [Arc<Mesh>; 3] = [Arc::new(glow), Arc::new(back), Arc::new(chain)];
         for (k, m) in layers.into_iter().enumerate() {
@@ -238,21 +238,9 @@ impl Cube {
         }
     }
 
-    // The resting cube and the back of the cage: rebuilt only when it changes.
+    // The resting cube: rebuilt only when it changes.
     fn build_back(&self, g: &Geo, accent: Color32, one: bool, aa: f32) -> Mesh {
         let mut m = Mesh::default();
-        let (lo, hi) = (-M, 1.0 + M);
-        let k = g.k();
-        // back bars, faint (seen through the cube)
-        for t in [0.25, 0.5, 0.75] {
-            let q = lo + (hi - lo) * t;
-            seg(&mut m, g.p(lo, q, lo), g.p(lo, q, hi), 1.0 * k, with_alpha(rgb(BAR), 0.18), aa);
-            seg(&mut m, g.p(q, lo, lo), g.p(q, lo, hi), 1.0 * k, with_alpha(rgb(BAR), 0.18), aa);
-        }
-        // the foot: a short point under the floor
-        let foot = g.p(0.5, 0.5, lo - 0.3);
-        poly(&mut m, &[g.p(hi, lo, lo), g.p(hi, hi, lo), foot], Color32::from_rgb(0x34, 0x3c, 0x41), Some(rgb(BAR)), aa);
-        poly(&mut m, &[g.p(hi, hi, lo), g.p(lo, hi, lo), foot], Color32::from_rgb(0x3c, 0x45, 0x4a), Some(rgb(BAR)), aa);
         let (Some(lay), true) = (&self.st.layout, self.st.reveal > 0.0) else { return m };
         let order = if self.st.reveal < 1.0 { self.st.order() } else { None };
         let vis = logic::visible(lay, order, self.st.reveal, self.st.wave_on());
@@ -318,24 +306,13 @@ impl Cube {
     }
 }
 
-// The front of the cage: bars, corner posts, the roof and the ring (the chain is drawn each frame, as it swings).
+// The ring the lantern hangs from, on the middle of the cube's top (the chain is drawn each frame, as it swings).
+// No cage, roof or foot (owner, Dec 2 2026): the cube itself is the lantern.
 fn build_front(g: &Geo, aa: f32) -> Mesh {
     let mut m = Mesh::default();
-    let (lo, hi) = (-M, 1.0 + M);
     let k = g.k();
     let bar = rgb(BAR);
-    for t in [0.25, 0.5, 0.75] {
-        let q = lo + (hi - lo) * t;
-        seg(&mut m, g.p(hi, q, lo), g.p(hi, q, hi), 1.4 * k, with_alpha(bar, 0.75), aa);
-        seg(&mut m, g.p(q, hi, lo), g.p(q, hi, hi), 1.4 * k, with_alpha(bar, 0.75), aa);
-    }
-    for (a, b) in [((hi, hi), (hi, hi)), ((hi, lo), (hi, lo)), ((lo, hi), (lo, hi))] { seg(&mut m, g.p(a.0, a.1, lo), g.p(b.0, b.1, hi), 3.0 * k, bar, aa); }
-    seg(&mut m, g.p(hi, lo, lo), g.p(hi, hi, lo), 3.5 * k, bar, aa);
-    seg(&mut m, g.p(lo, hi, lo), g.p(hi, hi, lo), 3.5 * k, bar, aa);
-    let top = [g.p(lo, lo, hi), g.p(hi, lo, hi), g.p(hi, hi, hi), g.p(lo, hi, hi)];
-    let apex = g.p(0.5, 0.5, hi + 0.45);
-    for i in 0..4 { seg(&mut m, top[i], top[(i + 1) % 4], 3.5 * k, bar, aa); }
-    for t in top { seg(&mut m, t, apex, 2.5 * k, bar, aa); }
+    let apex = g.p(0.5, 0.5, 1.0);
     let r = 0.09 * g.s;
     let ring = pos2(apex.x, apex.y - r);
     let n = 24;
@@ -354,7 +331,7 @@ impl Geo {
     fn new(r: Rect) -> Geo {
         let s = (r.width() / 2.3).min(r.height() / 2.55).max(4.0);
         let free = (r.height() - 2.31 * s).max(0.0);
-        let oy = r.top() + free * 0.6 + 1.19 * s; // the spare room goes to the chain, a little under the foot
+        let oy = r.top() + free * 0.6 + 1.19 * s; // the spare room goes to the chain
         Geo { s, ox: r.center().x, oy, hang: pos2(r.center().x, r.top()) }
     }
     fn p(&self, u: f32, v: f32, w: f32) -> Pos2 { pos2(self.ox + self.s * C30 * (u - v), self.oy + self.s * 0.5 * (u + v) - self.s * w) }
@@ -524,9 +501,10 @@ impl Comp {
         if halo { soft(&mut m, &top, 1.75, with_alpha(col, 0.32)); }
         {
             let [top, vs, us] = *block;
-            quad(&mut m, &us, shade(col, 0.6)); // the sides are a few pixels tall: no soft edge needed
-            quad(&mut m, &vs, shade(col, 0.8));
-            poly(&mut m, &top, col.lerp_to_gamma(Color32::WHITE, 0.3), None, 1.0 / ppp);
+            // see-through glass (owner, Dec 2 2026): lit experts deeper in show through the nearer ones
+            quad(&mut m, &us, with_alpha(shade(col, 0.6), LIT_GLASS)); // the sides are a few pixels tall: no soft edge needed
+            quad(&mut m, &vs, with_alpha(shade(col, 0.8), LIT_GLASS));
+            poly(&mut m, &top, with_alpha(col.lerp_to_gamma(Color32::WHITE, 0.3), LIT_GLASS + 0.1), None, 1.0 / ppp);
         }
         let b = bounds(&m);
         let min = pos2((b.min.x * ppp).floor() / ppp, (b.min.y * ppp).floor() / ppp);
