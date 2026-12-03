@@ -38,6 +38,8 @@ pub mod maestro;
 pub mod model_writes;
 pub mod lab;
 pub mod lab_gguf;
+pub mod lab_guard;
+pub mod lab_home;
 pub mod lab_jobs;
 pub mod lab_pages;
 pub mod lab_plans;
@@ -402,7 +404,12 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-plans", method: "POST", path: "/api/lab/usage", handle: lab_usage::usage },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/peek", handle: lab_usage::peek },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/recipes/apply", handle: lab_usage::recipes_apply },
-    Route { group: "lab-writes", method: "POST", path: "/api/lab/peek/keep", handle: lab_usage::peek_keep },    // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/peek/keep", handle: lab_usage::peek_keep },
+    // The Forge's home ways planned here (lab_home.rs: mix, stack, take out the refusal habit; the making stays with
+    // Node) and Guard rails practice's Save as lesson (lab_guard.rs), which appends to the person's own lesson set.
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/home/plan", handle: lab_home::home_plan },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/guard/save", handle: lab_guard::guard_save },
+    // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
     // context, speed and fNRI pages read files only (can switch on now). The Lab page, Give it eyes, Teach it, Best
     // answers and More ways also show Node's run list, job, queue and full-size download (cut-over: Rust gives Node's
     // answer right after a start, with nothing running).

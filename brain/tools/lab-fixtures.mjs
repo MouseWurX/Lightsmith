@@ -128,4 +128,25 @@ put('lab-usage', 'own/small-experts-f16.gguf', MOE_SMALL_FULL, 8000000000);
 put('lab-usage', 'own/dense-q4.gguf', DENSE, 2497281120);
 put('lab-usage-old', 'own/switch-f16.gguf', SWITCH, 60000000000);
 put('lab-usage-old', 'own/dense-q4.gguf', DENSE, 2497281120);
+
+// The home ways' home (lab-home): relatives of one full-size brain to mix and stack, and brains that differ from it in
+// kind, in height, in vocabulary, and in keeping one setting per layer.
+const denseKv = (blocks, extra = []) => [
+  ['general.architecture', T.STRING, 'qwen3'], ['general.name', T.STRING, 'Dense F16'], ['general.file_type', T.U32, 1],
+  ['qwen3.block_count', T.U32, blocks], ['qwen3.embedding_length', T.U32, 1024], ...extra
+];
+const denseTensors = (blocks, vocab = 151936) => [['token_embd.weight', [1024, vocab], 1], ...layers(blocks, [['attn_q.weight', [1024, 1024], 1], ['ffn_up.weight', [1024, 4096], 1]]), ['output_norm.weight', [1024], 0]];
+const RELATIVE = gguf(denseKv(4), denseTensors(4));
+const TALLER = gguf(denseKv(6), denseTensors(6));
+const VOCAB = gguf(denseKv(4), denseTensors(4, 32000));
+const PER_LAYER = gguf(denseKv(4, [['qwen3.feed_forward_length', T.ARRAY, [T.U32, [4096, 4096, 2048, 2048]]], ['tokenizer.ggml.scores', T.ARRAY, [T.U32, [1, 2, 3, 4]]]]), denseTensors(4));
+put('lab-home', 'own/dense-a-f16.gguf', RELATIVE, 3000000000);
+put('lab-home', 'own/dense-b-f16.gguf', RELATIVE, 3000000000);
+put('lab-home', 'own/dense-parent-f16.gguf', RELATIVE, 3000000000);
+put('lab-home', 'own/taller-f16.gguf', TALLER, 4500000000);
+put('lab-home', 'own/vocab-f16.gguf', VOCAB, 2500000000);
+put('lab-home', 'own/per-layer-f16.gguf', PER_LAYER, 3000000000);
+put('lab-home', 'own/tiny-full.gguf', FULL, 70000000);
+put('lab-home', 'own/dense-big-f16.gguf', DENSE_FULL, 12000000000);
+put('lab-home', 'own/dense-q4.gguf', DENSE, 2497281120);
 console.log('wrote the Lab homes\' brain files');

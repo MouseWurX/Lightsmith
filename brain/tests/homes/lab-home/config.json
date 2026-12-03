@@ -1,0 +1,82 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ },
+ "labEngine": "brainengine",
+ "ownModels": [
+  {
+   "id": "own-a",
+   "name": "Dense A",
+   "gguf": "<ROOT>/home/own/dense-a-f16.gguf"
+  },
+  {
+   "id": "own-b",
+   "name": "Dense B",
+   "gguf": "<ROOT>/home/own/dense-b-f16.gguf"
+  },
+  {
+   "id": "own-p",
+   "name": "Dense Parent",
+   "gguf": "<ROOT>/home/own/dense-parent-f16.gguf"
+  },
+  {
+   "id": "own-taller",
+   "name": "Taller",
+   "gguf": "<ROOT>/home/own/taller-f16.gguf"
+  },
+  {
+   "id": "own-vocab",
+   "name": "Other Vocabulary",
+   "gguf": "<ROOT>/home/own/vocab-f16.gguf"
+  },
+  {
+   "id": "own-per-layer",
+   "name": "Per Layer",
+   "gguf": "<ROOT>/home/own/per-layer-f16.gguf"
+  },
+  {
+   "id": "own-other",
+   "name": "Tiny Full",
+   "gguf": "<ROOT>/home/own/tiny-full.gguf"
+  },
+  {
+   "id": "own-big",
+   "name": "Dense Big",
+   "gguf": "<ROOT>/home/own/dense-big-f16.gguf"
+  },
+  {
+   "id": "own-q4",
+   "name": "Dense Q4",
+   "gguf": "<ROOT>/home/own/dense-q4.gguf"
+  },
+  {
+   "id": "own-broken",
+   "name": "Broken",
+   "gguf": "<ROOT>/home/own/broken.gguf"
+  }
+ ]
+}
