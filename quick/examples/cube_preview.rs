@@ -138,6 +138,25 @@ fn main() {
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
         eprintln!("{}: {:.1}% of one core (60 words a second, 30 frames a second)", name, ms / (secs * 1000.0) * 100.0);
     }
+    // What a slow turn would cost (not built): turning changes the view, so every frame the whole cube is drawn again
+    // instead of copied. Stood in for by a strip 1 point taller or shorter each frame, which forces the same full
+    // redraw (resting cube, lit blocks, window picture). At rest and while words stream, in quick view's layout.
+    for (name, k) in [("at rest", 0usize), ("words streaming", 1usize)] {
+        let t0 = Instant::now();
+        for i in 0..n {
+            if k == 1 { sc.step(t); }
+            let tt = t;
+            let c = &mut sc.cubes[k];
+            let strip = if i % 2 == 0 { 280.0 } else { 279.0 };
+            run(&ctx, &mut r, &mut buf, w, h, t, &mut |ui| {
+                egui::Panel::top("cube").exact_size(strip).show_inside(ui, |ui| { c.ui_at(ui, ACCENT, true, tt); });
+                egui::CentralPanel::default().show_inside(ui, |ui| { for i in 0..12 { ui.label(format!("A line of the chat, number {}, that stays where it is while the cube lights up.", i)); } });
+            });
+            t += 1.0 / 60.0;
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        eprintln!("a turning frame, {}: {:.2} ms, so {:.1}% of one core at 10 frames a second, {:.1}% at 30", name, ms, ms, ms * 3.0);
+    }
     // and at rest: no frames are asked for at all; one redraw of the same picture costs
     let t0 = Instant::now();
     let c = &mut sc.cubes[0];
