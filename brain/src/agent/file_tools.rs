@@ -240,7 +240,7 @@ pub fn approval_group(name: &str) -> Option<&'static str> {
 }
 
 pub fn has_check(name: &str) -> bool {
-    matches!(name, "write_file" | "edit_file" | "save_spreadsheet" | "forget_topic" | "file_hands" | "undo_files")
+    matches!(name, "write_file" | "edit_file" | "save_spreadsheet" | "forget_topic" | "file_hands" | "undo_files" | "sort_files" | "run_command" | "run_recipe")
 }
 
 /// tools.js uniquePath: name-2.ext, name-3.ext ... when the name is taken.

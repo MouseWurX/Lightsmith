@@ -13,7 +13,7 @@
 use super::flow::{self, Clock, Driver, Ran};
 use super::guards;
 use super::run_tools::{self, KEEPS_FOR_LATER, OUTSIDE_CARD_NOTE};
-use super::{chats, file_tools, handoff, hands_files, jsre, stop_words, together, tools, turn_changes};
+use super::{chats, file_tools, handoff, hands_files, hands_run, jsre, stop_words, together, tools, turn_changes};
 use super::stream::{self, Fail, Wait};
 use super::{unsupported, Built, Env};
 use crate::{js, Reply};
@@ -709,6 +709,8 @@ struct Inner {
     web: Mutex<Option<WebWay>>,
     /// The keys the backup search services use (secret-box.js keyValue); none until the brain hands them over.
     web_keys: Mutex<Option<super::web::KeyFn>>,
+    /// Item 12, "Allow this here for today": one exact command in one folder, until the end of the day (brain.todayOk).
+    today_ok: Mutex<std::collections::HashMap<String, i64>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -720,7 +722,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), today_ok: Mutex::new(std::collections::HashMap::new()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -2665,6 +2667,17 @@ impl Live<'_> {
                         c
                     }
                 }
+            } else if name == "sort_files" {
+                if let Some(why) = super::sort_files::sort_off(&env) {
+                    return refused(why);
+                }
+                match super::sort_files::check(&env, &m, &args, (self.now)())? {
+                    Err(why) => return refused(why),
+                    Ok((plan, c)) => {
+                        hand_plan = Some(plan);
+                        c
+                    }
+                }
             } else {
                 match hands_files::undo_check(&env, &args)? {
                     Err(why) => return refused(why),
@@ -2698,8 +2711,53 @@ impl Live<'_> {
                 }
             }
         }
+        // The Run Hand (hands.js run_command, run_recipe): its card with the exact command line, Allow all for the
+        // same program in the same folder, and "Allow this here for today".
+        if hands_run::is_run_tool(&name) {
+            let Some(m) = env.machine.clone() else { return unsupported("the Run Hand without the computer's readings") };
+            let need = match hands_run::check(&env, &m, &name, &args) {
+                Err(why) => return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() }),
+                Ok(n) => n,
+            };
+            if let Some(mut need) = need {
+                if after_outside {
+                    need["text"] = json!(format!("{}{OUTSIDE_CARD_NOTE}", need["text"].as_str().unwrap_or("")));
+                }
+                if !after_outside && free_on(&env.cfg) {
+                    return unsupported("\"Work without asking\" (the auto-approved line instead of a card)");
+                }
+                let group = hands_run::approval_group(&name, &args);
+                let key = hands_run::today_key(need["command"].as_str().unwrap_or(""), need["cwd"].as_str().unwrap_or(""));
+                let today = hands_run::today_on(&env.cfg);
+                let until = self.desk.inner.today_ok.lock().unwrap().get(&key).copied().unwrap_or(0);
+                if !after_outside && today && until > (self.now)() {
+                    self.emit(json!({ "type": "allowed-earlier", "text": format!("{} (allowed here for today)", need["text"].as_str().unwrap_or("")) }));
+                } else if !(self.answers.all.contains(&group) && !after_outside) {
+                    if self.answers.any() {
+                        return unsupported("a Run Hand step after a combined card (together.js takeEarlier)");
+                    }
+                    let mut card = json!({ "text": need["text"], "allowAll": true, "command": need["command"], "cwd": need["cwd"] });
+                    if today {
+                        card["today"] = json!(true);
+                    }
+                    card["hand"] = json!(true);
+                    let answer = self.card(card)?;
+                    if !answer.allowed() {
+                        return declined(self, SAID_NO);
+                    }
+                    match answer {
+                        Answer::All => self.answers.all.push(group),
+                        Answer::Today => {
+                            let end = hands_run::end_of_day(&m, (self.now)());
+                            self.desk.inner.today_ok.lock().unwrap().insert(key, end);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
-        let checked = file_tools::has_check(&name) && !hands_files::is_files_tool(&name);
+        let checked = file_tools::has_check(&name) && !hands_files::is_files_tool(&name) && !hands_run::is_run_tool(&name);
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
             let mut need = if checked {
                 match file_tools::check(&env, &name, &args)? {
@@ -2790,6 +2848,36 @@ impl Live<'_> {
                 }
                 _ => return unsupported("file_hands with no plan"),
             },
+            "sort_files" => match (super::sort_files::sort_off(&env), hand_plan.take(), env.machine.as_ref()) {
+                (Some(why), _, _) => Err(why),
+                (None, Some(plan), Some(m)) => {
+                    let picked = self.rows.borrow_mut().take();
+                    let id = new_uuid()[..8].to_string();
+                    let done = hands_files::apply_files(&env, m, &plan, picked.as_deref(), &id, (self.now)())?;
+                    let (text, ev) = super::sort_files::run_result(&plan, &done);
+                    catch(ev);
+                    Ok(text)
+                }
+                _ => return unsupported("sort_files with no plan"),
+            },
+            "run_command" | "run_recipe" => match env.machine.as_ref() {
+                None => return unsupported("the Run Hand without the computer's readings"),
+                Some(_) if hands_run::run_off(&env).is_some() => Err(hands_run::run_off(&env).unwrap_or_default()),
+                Some(_) if name == "run_recipe" && args.get("action") == Some(&json!("list")) => Ok(hands_run::recipe_list(&env)),
+                Some(m) => {
+                    // run_command checks the call again (runCheck), then runApproved checks the command once more.
+                    let again = if name == "run_command" { hands_run::run_check(&env, m, &args).err() } else { None };
+                    match (again, hands_run::command_of(&env, &name, &args)) {
+                        (Some(why), _) => Err(why),
+                        (None, None) => return unsupported("run_recipe for a recipe that went while its card waited"),
+                        (None, Some(a)) => {
+                            let id = new_uuid()[..8].to_string();
+                            let stop: &AtomicBool = self.stop;
+                            hands_run::run_approved(&env, m, &a, &id, (self.now)(), &mut |ev| self.emit(ev), &|| stop.load(Ordering::SeqCst))?
+                        }
+                    }
+                }
+            },
             "undo_files" => match env.machine.as_ref() {
                 Some(m) => hands_files::undo_run(&env, m, &args, (self.now)())?,
                 None => return unsupported("the Files Hand without the computer's readings"),
@@ -2805,21 +2893,35 @@ impl Live<'_> {
         };
         // verify.js afterTool: a saved file is read back.
         let (mut ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;
-        if name == "file_hands" && !text.starts_with("Error:") {
+        if (name == "file_hands" || name == "sort_files") && !text.starts_with("Error:") {
             ok_checked = hands_files::after(&text);
         }
         if let Some(t) = replaced {
             text = t;
         }
+        let mut stopped_run = false;
+        let mut run_why: Option<String> = None;
+        if hands_run::is_run_tool(&name) && !text.starts_with("Error:") && !(name == "run_recipe" && args.get("action") == Some(&json!("list"))) {
+            let v = hands_run::after(&name, &args, &text);
+            ok_checked = v.ok;
+            stopped_run = v.stopped;
+            run_why = v.why;
+            if let Some(t) = v.text {
+                text = t;
+            }
+        }
         let ok = ok_checked && !text.starts_with("Error:");
-        let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
+        let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.") || stopped_run;
         // Items 186-188: the turn's results in full, for the answer's checks.
         let seen = (!text.starts_with("Error:")).then(|| js::slice(&text, 100_000));
         if run_tools::is_outside(&name) && !text.starts_with("Error:") {
             text = run_tools::mark_outside(&name, &text);
             self.outside_read = true;
         }
-        let action = guards::Action::new(&name, &args, ok || declined_now, &text);
+        let mut action = guards::Action::new(&name, &args, ok || declined_now, &text);
+        if run_why.is_some() {
+            action.why = run_why;
+        }
         self.ledger.action(&name, &args, ok || declined_now, &text, (self.now)());
         if changes_things {
             self.desk.save_queue_now();

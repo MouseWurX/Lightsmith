@@ -119,6 +119,8 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("read page: {}{tail}", tpl(args.get("url")))
         }
         "file_hands" | "undo_files" => super::hands_files::summary(name, args),
+        "sort_files" => super::sort_files::summary(args),
+        "run_command" | "run_recipe" => super::hands_run::summary(name, args),
         "find_in_documents" => super::my_docs::summary(args),
         "read_calendar" => super::calendar::summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
@@ -284,9 +286,6 @@ pub(crate) fn resolve_user_path(env: &Env, p: &str) -> Result<PathBuf, String> {
 
 fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if arg(args, "line").is_some_and(|l| js::number(Some(l)) > 0.0) {
-        return unsupported("read_file around a line (code-map.js linesAround)");
-    }
     let p = args.get("path").and_then(Value::as_str);
     let roots = readable_roots(env)?;
     let bare = p.is_some_and(|p| !js::trim(p).is_empty() && !p.contains(['/', '\\']) && !js::trim(p).starts_with('~'));
@@ -350,6 +349,10 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     }
     // A Rich Text file with the switch off is read as it is, codes and all (Node's isDoc check skips rtf).
     let text = String::from_utf8_lossy(&buf).to_string();
+    // Nov 11: straight to an error's file:line (code-map.js).
+    if let Some(l) = arg(args, "line").filter(|l| js::number(Some(l)) > 0.0) {
+        return Ok(Ok(lines_around(&text, js::number(Some(l)), 30)));
+    }
     Ok(Ok(super::web::piece_of(&text, part, find, MAX_READ, again)))
 }
 
@@ -402,23 +405,53 @@ fn locale_key(name: &str) -> Option<(Vec<u32>, Vec<u8>)> {
     Some((primary, tertiary))
 }
 
+/// code-map.js linesAround: the lines around one line, numbered, the line itself marked with >.
+pub(crate) fn lines_around(text: &str, line: f64, around: usize) -> String {
+    let text = text.replace("\r\n", "\n");
+    let all: Vec<&str> = text.split('\n').collect();
+    // Math.floor(Number(line)) || 1, at least 1 and at most the number of lines.
+    let f = line.floor();
+    let n = (if f.is_nan() || f == 0.0 { 1.0 } else { f }).max(1.0).min(all.len() as f64) as usize;
+    let from = n.saturating_sub(around).max(1);
+    let to = all.len().min(n + around);
+    let w = to.to_string().len();
+    let body: Vec<String> = all[from - 1..to].iter().enumerate().map(|(i, l)| format!("{:>w$}{} {l}", from + i, if from + i == n { '>' } else { '|' })).collect();
+    format!("(Lines {from} to {to} of {}; line {n} is marked >. For more, call read_file with another line.)\n{}", all.len(), body.join("\n"))
+}
+
 struct Row {
     name: String,
     folder: bool,
     size: u64,
-    at: i64,
+    /// mtimeMs, with its fraction (newest compares it).
+    at: f64,
 }
 
-/// tools.js listRows with the default order (by name).
-fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
-    let mut keyed = Vec::new();
-    for r in rows {
-        let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
-        keyed.push((k, r));
-    }
-    keyed.sort_by(|a, b| a.0.cmp(&b.0));
-    let (folders, files): (Vec<_>, Vec<_>) = keyed.into_iter().map(|(_, r)| r).partition(|r| r.folder);
-    let all: Vec<Row> = folders.into_iter().chain(files).collect();
+/// tools.js listRows: folders by name, then files in the order asked (newest and biggest are stable sorts, so ties
+/// keep the order fs.readdirSync gave); with newest or biggest the files come first.
+fn list_rows(rows: Vec<Row>, max: usize, sort: &str) -> Built<String> {
+    let by_name = sort != "newest" && sort != "biggest";
+    let (folders, mut files): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|r| r.folder);
+    let named = |list: Vec<Row>| -> Built<Vec<Row>> {
+        let mut keyed = Vec::new();
+        for r in list {
+            let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
+            keyed.push((k, r));
+        }
+        keyed.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(keyed.into_iter().map(|(_, r)| r).collect())
+    };
+    let folders = named(folders)?;
+    let all: Vec<Row> = if by_name {
+        folders.into_iter().chain(named(files)?).collect()
+    } else {
+        if sort == "newest" {
+            files.sort_by(|a, b| b.at.partial_cmp(&a.at).unwrap_or(std::cmp::Ordering::Equal));
+        } else {
+            files.sort_by_key(|r| std::cmp::Reverse(r.size));
+        }
+        files.into_iter().chain(folders).collect()
+    };
     let shown: Vec<String> = all
         .iter()
         .take(max)
@@ -427,7 +460,7 @@ fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
                 format!("[folder] {}", r.name)
             } else {
                 let size = if r.size >= 1_000_000 { format!("{:.1} MB", r.size as f64 / 1e6) } else { format!("{} KB", (r.size as f64 / 1024.0).round()) };
-                let day = if r.at != 0 { format!(", {}", ymd(r.at)) } else { String::new() };
+                let day = if r.at != 0.0 { format!(", {}", ymd(r.at.floor() as i64)) } else { String::new() };
                 format!("{} ({size}{day})", r.name)
             }
         })
@@ -455,9 +488,7 @@ pub fn ymd(ms: i64) -> String {
 
 fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if arg(args, "sort").and_then(Value::as_str).is_some_and(|s| s == "newest" || s == "biggest") {
-        return unsupported("list_folder sorted by newest or biggest (ties keep the folder's own order)");
-    }
+    let sort = arg(args, "sort").and_then(Value::as_str).unwrap_or("name").to_string();
     let dir = match args.get("path").and_then(Value::as_str).ok_or_else(|| "A full file path is needed.".to_string()).and_then(|p| resolve_user_path(env, p)) {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
@@ -471,9 +502,9 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         return Ok(Err(SECRET_MSG.into()));
     }
     let want = arg(args, "only").map(|o| tpl(Some(o))).and_then(|o| file_pattern(&o));
-    let Ok(read) = std::fs::read_dir(&dir) else { return unsupported("list_folder on a folder that isn't there or can't be read (Node's error names the system's code)") };
+    let Ok(read) = js::read_dir(&dir) else { return unsupported("list_folder on a folder that isn't there or can't be read (Node's error names the system's code)") };
     let mut rows = Vec::new();
-    for e in read.flatten() {
+    for e in read {
         let name = e.file_name().to_string_lossy().to_string();
         let folder = e.file_type().is_ok_and(|t| t.is_dir());
         if is_sensitive(env, &dir.join(&name))? {
@@ -485,10 +516,10 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             }
         }
         let st = std::fs::metadata(dir.join(&name)).ok();
-        let at = st.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
+        let at = st.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0);
         rows.push(Row { size: if folder { 0 } else { st.as_ref().map(|m| m.len()).unwrap_or(0) }, name, folder, at });
     }
-    Ok(Ok(list_rows(rows, LIST_MAX)?))
+    Ok(Ok(list_rows(rows, LIST_MAX, &sort)?))
 }
 
 /// The notice board's item words (tools.js itemOf).

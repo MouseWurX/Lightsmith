@@ -272,7 +272,15 @@ pub fn hands_prompt(env: &Env, hat: bool) -> String {
     } else {
         String::new()
     };
-    format!("\n\nHands {who} switched on: {labels}.{files}{ask_line}{real_line}{off_line}")
+    let sort = if crate::hands::hand_on(cfg, "sort", os) {
+        let m = env.machine.clone().unwrap_or_else(crate::Machine::test);
+        let roots = crate::hands::hands_roots(&crate::hands::Cx { cfg, m: &m, config_file: env.home.config_file.clone() });
+        let rules: Vec<String> = crate::hands::settings(cfg)["sortRules"].as_array().into_iter().flatten().filter(|r| crate::js::truthy(r.get("on")) && crate::js::truthy(r.get("pattern"))).map(|r| crate::js::string(r.get("label"))).collect();
+        format!(" Sort and rename: sort_files works in {} with {who}'s rules from Settings ({}); only they change them.", if roots.is_empty() { "(no folders ticked yet)".to_string() } else { roots.join("; ") }, if rules.is_empty() { "none on".to_string() } else { rules.join(", ") })
+    } else {
+        String::new()
+    };
+    format!("\n\nHands {who} switched on: {labels}.{files}{sort}{ask_line}{real_line}{off_line}")
 }
 
 /// /\b<phrase>\b/ on one line (ASCII word edges, as JS).

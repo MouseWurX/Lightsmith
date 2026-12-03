@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 /// The tools this module runs.
 pub fn is_files_tool(name: &str) -> bool {
-    matches!(name, "file_hands" | "undo_files")
+    matches!(name, "file_hands" | "undo_files" | "sort_files")
 }
 
 /// The OK card's group (Allow all covers the rest of the job's file jobs).
@@ -57,6 +57,10 @@ fn cfg_s(env: &Env, k: &str) -> String {
 }
 
 /// path.extname as Node's posix rules give it (the last dot of the last part, not a leading one).
+pub(crate) fn extname_of(p: &str) -> String {
+    extname(p)
+}
+
 fn extname(p: &str) -> String {
     let base = p.rsplit(['/', '\\']).next().unwrap_or("");
     let lead = base.len() - base.trim_start_matches('.').len();
@@ -106,7 +110,7 @@ fn short_path(env: &Env, m: &crate::Machine, p: &str, must_exist: bool) -> Strin
 }
 
 /// hands-files.js guardPath: a plain reason when Bob may not touch this path with the Files Hand.
-fn guard(env: &Env, m: &crate::Machine, p: Option<&Value>, must_exist: bool, what: &str) -> Result<PathBuf, String> {
+pub(crate) fn guard(env: &Env, m: &crate::Machine, p: Option<&Value>, must_exist: bool, what: &str) -> Result<PathBuf, String> {
     let Some(Value::String(p)) = p.filter(|v| js::truthy(Some(v))) else { return Err("A full path is needed.".into()) };
     let p = short_path(env, m, p, must_exist);
     if !js::is_abs(&p) && !jsre::test(r"^[a-zA-Z]:[\\/]", "", &p) {
@@ -198,7 +202,7 @@ fn plural(n: usize) -> &'static str {
 }
 
 /// One row of a plan: what happens to one file.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Row {
     pub id: String,
     pub op: String,
@@ -206,14 +210,22 @@ pub struct Row {
     pub to: String,
     pub note: String,
     pub blocked: String,
+    /// read_only and writable: whether the row makes the file read-only (not on the card).
+    pub ro: bool,
 }
 
-/// A planned file job (planFiles).
-#[derive(Debug, Clone)]
+/// A planned file job (planFiles, or sort-library.js planSort).
+#[derive(Debug, Clone, Default)]
 pub struct Plan {
     pub action: String,
     pub label: String,
     pub rows: Vec<Row>,
+    /// Sort and rename: folders a move leaves empty are removed, up to (not including) these.
+    pub prune: Vec<String>,
+    /// Sort and rename: files left for the next card, files already named right, and a folder too big to look at whole.
+    pub more: usize,
+    pub fine: usize,
+    pub cut: bool,
 }
 
 impl Plan {
@@ -241,7 +253,7 @@ impl Rows {
         if self.rows.len() >= MAX_ROWS {
             return Err(format!("That is more than {MAX_ROWS} files in one go. Please split it up."));
         }
-        self.rows.push(Row { id: (self.rows.len() + 1).to_string(), op: op.into(), from: from.into(), to: to.into(), note: note.into(), blocked: blocked.into() });
+        self.rows.push(Row { id: (self.rows.len() + 1).to_string(), op: op.into(), from: from.into(), to: to.into(), note: note.into(), blocked: blocked.into(), ro: false });
         Ok(())
     }
     /// target: a name already used, on the drive or by an earlier row.
@@ -277,7 +289,6 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
         if !super::self_help::tool_on(&env.cfg, k) {
             return Ok(Err(format!("That's off: \"{action}\" needs its switch in Settings, How Bob works, \u{1F9F0} More tools. Nothing was done; say so in one line. Never use another file action to fake it.")));
         }
-        return unsupported(format!("the Files Hand's {action} action"));
     }
     let acts = file_actions(env);
     if !acts.contains(&action) {
@@ -318,7 +329,7 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
                 tryr!(rows.push(&action, &js::ps(&src), &js::ps(&to), note, &blocked));
             }
             let n = from.len();
-            Ok(Ok(Plan { label: format!("{} {n} item{} to {}", if action == "move" { "Move" } else { "Copy" }, plural(n), js::ps(&dest)), action, rows: rows.rows }))
+            Ok(Ok(Plan { label: format!("{} {n} item{} to {}", if action == "move" { "Move" } else { "Copy" }, plural(n), js::ps(&dest)), action, rows: rows.rows, ..Default::default() }))
         }
         "rename" => {
             let from = list_arg(args.get("paths"));
@@ -382,7 +393,7 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
                 tryr!(rows.push("move", &js::ps(&src), &to_s, "", &blocked));
             }
             let k = from.len();
-            Ok(Ok(Plan { label: format!("Rename {k} item{}", plural(k)), action, rows: rows.rows }))
+            Ok(Ok(Plan { label: format!("Rename {k} item{}", plural(k)), action, rows: rows.rows, ..Default::default() }))
         }
         "tidy" => {
             let first = list_arg(args.get("paths")).into_iter().next().map(Value::String);
@@ -393,9 +404,9 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
             }
             let recent = now - 2 * 60_000;
             let c = cx(env, m);
-            let mut files = 0;
-            if let Ok(list) = std::fs::read_dir(&dir) {
-                for e in list.flatten() {
+            // The rows go in the order fs.readdirSync lists the folder (js::read_dir).
+            if let Ok(list) = js::read_dir(&dir) {
+                for e in list {
                     if !e.file_type().is_ok_and(|t| t.is_file()) {
                         continue;
                     }
@@ -412,10 +423,6 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
                     if mtime > recent {
                         continue;
                     }
-                    files += 1;
-                    if files > 1 {
-                        return unsupported("tidy with more than one file to sort (the order the system lists the folder in decides the rows' order)");
-                    }
                     let to = dir.join(kind).join(&name);
                     let kind_dir = dir.join(kind);
                     if !kind_dir.is_dir() && kind_dir.exists() {
@@ -427,7 +434,7 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
                 }
             }
             let k = rows.rows.len();
-            Ok(Ok(Plan { label: format!("Tidy {} into folders by kind ({k} file{})", js::ps(&dir), plural(k)), action, rows: rows.rows }))
+            Ok(Ok(Plan { label: format!("Tidy {} into folders by kind ({k} file{})", js::ps(&dir), plural(k)), action, rows: rows.rows, ..Default::default() }))
         }
         "recycle" => {
             let from = list_arg(args.get("paths"));
@@ -445,9 +452,71 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
                 tryr!(rows.push("recycle", &js::ps(&src), "Recycle Bin", &note, secret_note(&src)));
             }
             let k = from.len();
-            Ok(Ok(Plan { label: format!("Put {k} item{} in the Recycle Bin", plural(k)), action, rows: rows.rows }))
+            Ok(Ok(Plan { label: format!("Put {k} item{} in the Recycle Bin", plural(k)), action, rows: rows.rows, ..Default::default() }))
         }
-        "delete" if hands::limit_on(&env.cfg, "recycleOnly") => Ok(Err("Deleting for good is off (\"Recycle Bin only\" is on in Settings, Hands). Use recycle instead: it goes to the Recycle Bin.".into())),
+        // Nov 30 gap fixes (tool-gaps.js). A new folder, one item per path.
+        "make_folder" => {
+            let mut dirs: Vec<String> = Vec::new();
+            for d in list_arg(args.get("paths")).into_iter().chain(list_arg(args.get("to"))) {
+                if !dirs.contains(&d) {
+                    dirs.push(d);
+                }
+            }
+            if dirs.is_empty() {
+                return Ok(Err("Which folder? Give its full path.".into()));
+            }
+            for d in &dirs {
+                let dir = tryr!(guard(env, m, Some(&json!(d)), false, "That folder"));
+                let ps = js::ps(&dir);
+                if bad_name(&base_of(&dir)) {
+                    tryr!(rows.push("mkdir", &ps, &ps, "", "That isn't a name Windows allows."));
+                    continue;
+                }
+                let blocked = if dir.exists() { if dir.is_dir() { "That folder is already there." } else { "A file with that name is already there." }.to_string() } else { rows.target(&dir) };
+                tryr!(rows.push("mkdir", &ps, &ps, "new folder", &blocked));
+            }
+            let label = if dirs.len() == 1 { format!("Make the folder {}", js::ps(&js::resolve(Path::new(&dirs[0])))) } else { format!("Make {} folders", dirs.len()) };
+            Ok(Ok(Plan { label, action, rows: rows.rows, ..Default::default() }))
+        }
+        // Read-only on or off, files only. Undo puts the old setting back.
+        "read_only" | "writable" => {
+            let from = list_arg(args.get("paths"));
+            if from.is_empty() {
+                return Ok(Err("Which files? Give their full paths.".into()));
+            }
+            let ro = action == "read_only";
+            for f in &from {
+                let src = tryr!(guard(env, m, Some(&json!(f)), true, "that"));
+                tryr!(rows.push("mode", &js::ps(&src), if ro { "Read-only" } else { "Can be changed" }, "", if src.is_dir() { "Only files, not folders." } else { "" }));
+                if let Some(r) = rows.rows.last_mut() {
+                    r.ro = ro;
+                }
+            }
+            let k = from.len();
+            Ok(Ok(Plan { label: format!("Make {k} file{} {}", plural(k), if ro { "read-only" } else { "changeable again" }), action, rows: rows.rows, ..Default::default() }))
+        }
+        // delete for good: only when the user switched off the "Recycle Bin only" hard limit.
+        "delete" => {
+            if hands::limit_on(&env.cfg, "recycleOnly") {
+                return Ok(Err("Deleting for good is off (\"Recycle Bin only\" is on in Settings, Hands). Use recycle instead: it goes to the Recycle Bin.".into()));
+            }
+            let from = list_arg(args.get("paths"));
+            if from.is_empty() {
+                return Ok(Err("Which files? Give their full paths.".into()));
+            }
+            let r = roots(env, m);
+            for f in &from {
+                let src = tryr!(guard(env, m, Some(&json!(f)), true, "that"));
+                if r.iter().any(|x| js::resolve(Path::new(x)) == src) {
+                    tryr!(rows.push("delete", &js::ps(&src), "Gone for good", "", "That is one of your ticked folders itself; I only delete things inside it."));
+                    continue;
+                }
+                let note = format!("{}, can't be undone", if src.is_dir() { "folder".to_string() } else { mb(size_of(&src)) });
+                tryr!(rows.push("delete", &js::ps(&src), "Gone for good", &note, secret_note(&src)));
+            }
+            let k = from.len();
+            Ok(Ok(Plan { label: format!("Delete {k} item{} for good (no Recycle Bin, no undo)", plural(k)), action, rows: rows.rows, ..Default::default() }))
+        }
         other => unsupported(format!("the Files Hand's {other} action")),
     }
 }
@@ -505,6 +574,36 @@ fn recycle(env: &Env, m: &crate::Machine, file: &Path, roots: &[String], day: &s
     to_trash(env, &js::resolve(file), day).map(Some)
 }
 
+/// fs.statSync(p).mode & 0o777. On Windows libuv reports 0o666, or 0o444 for a read-only file (unproven in our lab on
+/// Windows, as we have yet to test).
+fn mode_of(p: &Path) -> std::io::Result<u32> {
+    let meta = std::fs::metadata(p)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        Ok(meta.permissions().mode() & 0o777)
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(if meta.permissions().readonly() { 0o444 } else { 0o666 })
+    }
+}
+
+/// fs.chmodSync. On Windows only the owner's write bit counts: without it the file is read-only.
+fn chmod(p: &Path, mode: u32) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode))
+    }
+    #[cfg(not(unix))]
+    {
+        let mut perm = std::fs::metadata(p)?.permissions();
+        perm.set_readonly(mode & 0o200 == 0);
+        std::fs::set_permissions(p, perm)
+    }
+}
+
 fn sys<T>(r: std::io::Result<T>) -> Built<T> {
     r.or_else(|_| unsupported("a file job step the system refused (Node's error names the system's code)"))
 }
@@ -554,12 +653,15 @@ fn load_journal(env: &Env) -> Vec<Value> {
     std::fs::read_to_string(journal_file(env)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.as_array().cloned()).unwrap_or_default()
 }
 
-/// JSON.stringify(list, null, 1).
-fn save_journal(env: &Env, list: &[Value]) -> Built<()> {
-    let keep = &list[list.len().saturating_sub(50)..];
-    let _ = std::fs::create_dir_all(cfg_s(env, "dataDir"));
+/// JSON.stringify(v, null, 1) written to a file.
+pub(crate) fn write_json_one(file: &Path, v: &Value) -> std::io::Result<()> {
+    std::fs::write(file, json_one(v))
+}
+
+/// JSON.stringify(v, null, 1).
+pub(crate) fn json_one(v: &Value) -> String {
     // Two spaces a level from serde_json, one as Node's: a JSON text has no raw line breaks inside its strings.
-    let two = serde_json::to_string_pretty(&Value::Array(keep.to_vec())).expect("json");
+    let two = serde_json::to_string_pretty(v).expect("json");
     let one: Vec<String> = two
         .split('\n')
         .map(|l| {
@@ -567,7 +669,13 @@ fn save_journal(env: &Env, list: &[Value]) -> Built<()> {
             format!("{}{}", " ".repeat(lead / 2), &l[lead..])
         })
         .collect();
-    sys(std::fs::write(journal_file(env), one.join("\n")))
+    one.join("\n")
+}
+
+fn save_journal(env: &Env, list: &[Value]) -> Built<()> {
+    let keep = &list[list.len().saturating_sub(50)..];
+    let _ = std::fs::create_dir_all(cfg_s(env, "dataDir"));
+    sys(write_json_one(&journal_file(env), &Value::Array(keep.to_vec())))
 }
 
 /// hands-files.js applyFiles: the ticked rows (every unblocked one when `picked` is None), each checked again first.
@@ -609,6 +717,31 @@ pub fn apply_files(env: &Env, m: &crate::Machine, plan: &Plan, picked: Option<&[
                 };
             }
             match r.op.as_str() {
+                "mkdir" => {
+                    let dir = g!(r.to, false);
+                    if dir.exists() {
+                        return Ok(Err("Something with that name is there now.".into()));
+                    }
+                    mkdirs(&dir, &mut steps, &mut made)?;
+                }
+                "mode" => {
+                    let src = g!(r.from, true);
+                    let was = sys(mode_of(&src))?;
+                    // On Windows this is the file's read-only box.
+                    sys(chmod(&src, if r.ro { was & !0o222 } else { was | 0o200 }))?;
+                    steps.push(json!({ "op": "mode", "path": js::ps(&src), "was": was }));
+                }
+                "delete" => {
+                    if hands::limit_on(&env.cfg, "recycleOnly") {
+                        return Ok(Err("\"Recycle Bin only\" is on again, so nothing was deleted.".into()));
+                    }
+                    let src = g!(r.from, true);
+                    if src.is_dir() && secrets_inside(env, m, &src) > 0 {
+                        return Ok(Err("That folder now holds secret files.".into()));
+                    }
+                    sys(if src.is_dir() { std::fs::remove_dir_all(&src) } else { std::fs::remove_file(&src) })?;
+                    steps.push(json!({ "op": "deleted", "from": js::ps(&src) }));
+                }
                 "recycle" => {
                     let src = g!(r.from, true);
                     if src.is_dir() && secrets_inside(env, m, &src) > 0 {
@@ -649,6 +782,34 @@ pub fn apply_files(env: &Env, m: &crate::Machine, plan: &Plan, picked: Option<&[
         match res? {
             Ok(()) => done.push(r.clone()),
             Err(why) => failed.push((r.clone(), why)),
+        }
+    }
+    // Sort and rename (plan.prune): folders a move left empty are removed, up to (not including) the sorted folder.
+    if !plan.prune.is_empty() && !done.is_empty() {
+        let tops: Vec<String> = plan.prune.iter().map(|r| js::ps(&js::resolve(Path::new(r)))).collect();
+        let mut dirs: Vec<String> = Vec::new();
+        for r in &done {
+            let d = js::ps(Path::new(&r.from).parent().unwrap_or(Path::new("")));
+            if !dirs.contains(&d) {
+                dirs.push(d);
+            }
+        }
+        // Longest first, as Array.prototype.sort leaves ties in their order.
+        dirs.sort_by_key(|d| std::cmp::Reverse(js::len16(d)));
+        let mut gone: Vec<String> = Vec::new();
+        for d0 in dirs {
+            let mut d = d0;
+            while tops.iter().any(|t| hands::is_inside(m, t, &d) && *t != js::ps(&js::resolve(Path::new(&d)))) && !gone.contains(&d) {
+                if !std::fs::read_dir(&d).is_ok_and(|mut l| l.next().is_none()) {
+                    break;
+                }
+                if std::fs::remove_dir(&d).is_err() {
+                    break;
+                }
+                gone.push(d.clone());
+                steps.push(json!({ "op": "rmdir", "path": d }));
+                d = js::ps(Path::new(&d).parent().unwrap_or(Path::new("")));
+            }
         }
     }
     let job = if steps.is_empty() {
@@ -738,6 +899,11 @@ fn undo_preview(job: &Value) -> Built<Vec<(String, bool)>> {
                 }
             }
             "mkdir" => rows.push((format!("Remove the new folder if it's still empty: {}", s(st, "path")), false)),
+            "deleted" => rows.push((format!("{} was deleted for good", s(st, "from")), true)),
+            "mode" => {
+                let p = s(st, "path");
+                rows.push(if Path::new(&p).exists() { (format!("Put the read-only setting back: {p}"), false) } else { (format!("{p} isn't there any more"), true) });
+            }
             "rmdir" => {}
             other => return unsupported(format!("undoing a file job with a {other} step")),
         }
@@ -811,6 +977,14 @@ pub fn undo_run(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Built<
                 }
             }
             "rmdir" => sys(std::fs::create_dir_all(s(st, "path")))?,
+            "deleted" => failed.push(format!("{} was deleted for good, so it can't come back.", s(st, "from"))),
+            "mode" => {
+                let p = PathBuf::from(s(st, "path"));
+                if !p.exists() {
+                    return unsupported("undoing a read-only change on a file that isn't there (Node's error names the system's code)");
+                }
+                sys(chmod(&p, st["was"].as_u64().unwrap_or(0o644) as u32))?;
+            }
             "mkdir" => {
                 let _ = std::fs::remove_dir(s(st, "path"));
             }

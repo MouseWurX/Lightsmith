@@ -828,7 +828,7 @@ fn tidy_part(v: &str) -> String {
 }
 
 /// fillPattern.
-fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>> {
+pub(crate) fn fill_pattern(pattern: &str, info: &Map<String, Value>) -> Option<Vec<String>> {
     let tokens = tables()["tokens"].as_object().unwrap();
     let fallback = |k: &str| match k {
         "artist" | "albumartist" => "Unknown artist",

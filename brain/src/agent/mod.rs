@@ -23,6 +23,7 @@ pub mod guards;
 pub mod chats;
 pub mod handoff;
 pub mod hands_files;
+pub mod hands_run;
 pub mod hats;
 pub mod jsre;
 pub mod live;
@@ -33,6 +34,7 @@ pub mod request;
 pub mod run_tools;
 pub mod self_help;
 pub mod setup_offer;
+pub mod sort_files;
 pub mod stop_words;
 pub mod stream;
 pub mod together;
@@ -179,10 +181,10 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// The first Hand switched on other than Files (the only Hand whose tools and prompt line are ported).
+/// The first Hand switched on other than Files, Sort and rename, and Run (the Hands whose tools and prompt lines are ported).
 fn hands_other_on(cfg: &Value) -> Option<String> {
     let h = cfg.get("hands")?;
-    ["sort", "run", "schedules", "apps", "office", "security", "maker", "browser", "mcp", "routines", "packs"].iter().find(|id| h.pointer(&format!("/{id}/on")) == Some(&Value::Bool(true))).map(|s| s.to_string())
+    ["schedules", "apps", "office", "security", "maker", "browser", "mcp", "routines", "packs"].iter().find(|id| h.pointer(&format!("/{id}/on")) == Some(&Value::Bool(true))).map(|s| s.to_string())
 }
 
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
@@ -209,7 +211,7 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
         (set("/rentals"), "rented brains"),
-        (on("/hands/enabled") && hands_other_on(cfg).is_some(), "a Hand other than Files (its tools and its line in the prompt)"),
+        (on("/hands/enabled") && hands_other_on(cfg).is_some(), "a Hand other than Files, Sort and rename, and Run (its tools and its line in the prompt)"),
         (on("/hands/enabled") && on("/hands/free"), "Work without asking (hands.js handsPrompt's line and the auto-approved steps)"),
         (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/planFirst"), "Plan before big jobs"),

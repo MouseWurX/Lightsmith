@@ -5028,6 +5028,589 @@
           "content": "I couldn't read your calendar for that day."
         }
       ]
+    },
+    "sort-files": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "sort": {
+            "on": true
+          },
+          "folders": [
+            "<HOME>/home/Downloads"
+          ]
+        }
+      },
+      "filesAgeMs": 86400000,
+      "files": {
+        "Downloads/Lights Band/Night Album/03 Night Song.mp3": "not really sound\n",
+        "Downloads/tagged.mp3": "ID3\u0003\u0000\u0000\u0000\u0000\u0000JTIT2\u0000\u0000\u0000\b\u0000\u0000\u0000MorningTPE1\u0000\u0000\u0000\t\u0000\u0000\u0000Sun CrewTALB\u0000\u0000\u0000\f\u0000\u0000\u0000First LightTRCK\u0000\u0000\u0000\u0005\u0000\u0000\u00002/10not really sound\n",
+        "Downloads/Some.Show.S01E02.1080p.WEB-DL.mkv": "not really video\n",
+        "Downloads/Some.Show.S01E02.1080p.WEB-DL.en.srt": "1\n00:00:01,000 --> 00:00:02,000\nHello\n",
+        "Downloads/The.Film.2019.1080p.mp4": "not really video\n",
+        "Downloads/old/01 - Alone.flac": "not really sound\n",
+        "Downloads/readme.txt": "read me\n"
+      },
+      "turns": [
+        {
+          "text": "Sort my Downloads folder into my library names.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Undo that please.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "sort_files",
+              "arguments": {
+                "folder": "<HOME>/home/Downloads"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Sorted your Downloads."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "undo_files",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "Everything is back where it was."
+        }
+      ]
+    },
+    "run-command": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "run": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "Projects/app/readme.txt": "an app\n",
+        "inn/bob/hands-recipes.json": [
+          {
+            "name": "Build everything for real",
+            "cmd": "<HOME>/home/Projects/app/build",
+            "args": [],
+            "cwd": "<HOME>/home/Projects/app",
+            "saved": 1
+          }
+        ]
+      },
+      "programs": {
+        "Projects/app/build": {
+          "out": "building...\ndone\n",
+          "code": 0
+        },
+        "Projects/app/check": {
+          "out": "1 check failed\n",
+          "code": 3
+        }
+      },
+      "turns": [
+        {
+          "text": "Build my app in Projects/app and run its checks.",
+          "effort": "low",
+          "approve": "all"
+        },
+        {
+          "text": "Try a few more things there.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "What recipes do I have? Run the build one.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "<HOME>/home/Projects/app/build",
+                "args": [
+                  "--fast"
+                ],
+                "cwd": "<HOME>/home/Projects/app",
+                "why": "build the app"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "<HOME>/home/Projects/app/build",
+                "args": [
+                  "--out",
+                  "dist/app.bin"
+                ],
+                "cwd": "<HOME>/home/Projects/app"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "<HOME>/home/Projects/app/check",
+                "args": [],
+                "cwd": "<HOME>/home/Projects/app",
+                "why": "run the checks"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Built it; one check failed."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "echo",
+                "args": [
+                  "hi",
+                  ">",
+                  "x.txt"
+                ],
+                "cwd": "<HOME>/home/Projects/app"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_e",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "sudo",
+                "args": [
+                  "ls"
+                ],
+                "cwd": "<HOME>/home/Projects/app"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_f",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "<HOME>/home/Projects/app/missing",
+                "args": [],
+                "cwd": "<HOME>/home/Projects/app"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_g",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "ls",
+                "args": [],
+                "cwd": "<HOME>/home/Nowhere"
+              }
+            }
+          ]
+        },
+        {
+          "content": "None of those worked."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_h",
+              "name": "run_recipe",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_i",
+              "name": "run_recipe",
+              "arguments": {
+                "action": "run",
+                "name": "build everything for real"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_j",
+              "name": "run_recipe",
+              "arguments": {
+                "action": "run",
+                "name": "Deploy"
+              }
+            }
+          ]
+        },
+        {
+          "content": "You have one recipe, and it ran."
+        }
+      ]
+    },
+    "list-sorted": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/shed/notes.txt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "inn/shed/b-tie.txt": "same size\n",
+        "inn/shed/a-tie.txt": "same size\n",
+        "inn/shed/Zeta.txt": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "inn/shed/old.log": "zzzzzzzzzzzzzzzzzzzz",
+        "inn/shed/tools/hammer.txt": "hammer\n",
+        "inn/shed/steps.txt": "step 1\nstep 2\nstep 3\nstep 4\nstep 5\nstep 6\nstep 7\nstep 8\nstep 9\nstep 10\nstep 11\nstep 12\nstep 13\nstep 14\nstep 15\nstep 16\nstep 17\nstep 18\nstep 19\nstep 20\nstep 21\nstep 22\nstep 23\nstep 24\nstep 25\nstep 26\nstep 27\nstep 28\nstep 29\nstep 30\nstep 31\nstep 32\nstep 33\nstep 34\nstep 35\nstep 36\nstep 37\nstep 38\nstep 39\nstep 40\nstep 41\nstep 42\nstep 43\nstep 44\nstep 45\n",
+        "inn/shed/crlf.txt": "one\r\ntwo\r\nthree\r\n"
+      },
+      "filesAge": {
+        "inn/shed/old.log": 259200000,
+        "inn/shed/Zeta.txt": 86400000,
+        "inn/shed/notes.txt": 3600000
+      },
+      "turns": [
+        {
+          "text": "What is newest and biggest in my shed folder?",
+          "effort": "low"
+        },
+        {
+          "text": "Show me line 40 of steps.txt, line 2 of crlf.txt, and line 400 of steps.txt.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/shed",
+                "sort": "newest"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/shed",
+                "sort": "biggest"
+              }
+            },
+            {
+              "id": "call_c",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/inn/shed",
+                "sort": "biggest",
+                "only": "*.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The newest are the two tie files; notes.txt is the biggest."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/shed/steps.txt",
+                "line": 40
+              }
+            },
+            {
+              "id": "call_e",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/shed/crlf.txt",
+                "line": "2"
+              }
+            },
+            {
+              "id": "call_f",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/inn/shed/steps.txt",
+                "line": 400.7
+              }
+            }
+          ]
+        },
+        {
+          "content": "Line 40 says step 40."
+        }
+      ]
+    },
+    "hands-tidy-many": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "files": {
+            "on": true
+          },
+          "folders": [
+            "<HOME>/home/Downloads"
+          ]
+        }
+      },
+      "files": {
+        "Downloads/zebra.jpg": "not really a picture\n",
+        "Downloads/apple.png": "not really a picture either\n",
+        "Downloads/Music": "a file in the way\n",
+        "Downloads/song.mp3": "not really a song\n",
+        "Downloads/notes.txt": "some notes\n",
+        "Downloads/Big file.pdf": "not really a pdf\n",
+        "Downloads/fresh.txt": "just arrived\n",
+        "Downloads/movie.mp4.part": "half a film\n",
+        "Downloads/odd.xyz": "no kind\n",
+        "Downloads/Documents/older.txt": "already sorted\n"
+      },
+      "filesAgeMs": 86400000,
+      "filesAge": {
+        "Downloads/fresh.txt": 0
+      },
+      "turns": [
+        {
+          "text": "Tidy my Downloads folder.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Undo that tidy.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "file_hands",
+              "arguments": {
+                "action": "tidy",
+                "paths": [
+                  "<HOME>/home/Downloads"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your Downloads are tidy."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "undo_files",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "Everything is back where it was."
+        }
+      ]
+    },
+    "hands-gaps": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "makeFolders": true,
+          "readOnlyFiles": true
+        },
+        "hands": {
+          "enabled": true,
+          "files": {
+            "on": true
+          },
+          "folders": [
+            "<HOME>/home/Downloads"
+          ],
+          "limits": {
+            "recycleOnly": false
+          }
+        }
+      },
+      "files": {
+        "Downloads/plan.txt": "the plan\n",
+        "Downloads/junk.log": "junk lines\n",
+        "Downloads/old/a.txt": "old a\n",
+        "Downloads/Work/keep.txt": "keep\n"
+      },
+      "turns": [
+        {
+          "text": "Make folders Projects and Work in Downloads, and make plan.txt read-only.",
+          "effort": "low",
+          "approve": "all"
+        },
+        {
+          "text": "Delete junk.log and the old folder for good.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Undo the delete, then undo the read-only change, then make plan.txt changeable.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "file_hands",
+              "arguments": {
+                "action": "make_folder",
+                "paths": [
+                  "<HOME>/home/Downloads/Projects",
+                  "<HOME>/home/Downloads/Work",
+                  "<HOME>/home/Downloads/aux"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "file_hands",
+              "arguments": {
+                "action": "read_only",
+                "paths": [
+                  "<HOME>/home/Downloads/plan.txt",
+                  "<HOME>/home/Downloads/Work"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Made Projects, and plan.txt is read-only."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "file_hands",
+              "arguments": {
+                "action": "delete",
+                "paths": [
+                  "<HOME>/home/Downloads/junk.log",
+                  "<HOME>/home/Downloads/old",
+                  "<HOME>/home/Downloads"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Deleted for good."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "undo_files",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_e",
+              "name": "undo_files",
+              "arguments": {
+                "id": ""
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_f",
+              "name": "file_hands",
+              "arguments": {
+                "action": "writable",
+                "paths": [
+                  "<HOME>/home/Downloads/plan.txt"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "The delete can't come back; plan.txt can be changed again."
+        }
+      ]
     }
   }
 }
