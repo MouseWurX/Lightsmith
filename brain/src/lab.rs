@@ -278,7 +278,7 @@ fn or_null(v: Option<&Value>) -> Value {
 }
 
 /// classOf: the size class of a brain from its billions of weights.
-fn class_of(v: Option<&Value>) -> String {
+pub(crate) fn class_of(v: Option<&Value>) -> String {
     let n = js::number(v);
     if n.is_nan() || n <= 0.0 {
         return String::new();
@@ -404,20 +404,18 @@ pub fn get_runs(b: &Brain, c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- Learn, Guard rails and Lessons (lab-learn.js, lab-guard.js, lab-lessons.js)
 
-/// learnBrain as Node answers with no brain loaded: Bob's own engine is needed, then a loaded brain.
-fn learn_idle(cfg: &Value) -> Value {
-    if s(cfg, "engine") != "llamacpp" {
-        return json!({ "ready": false, "why": "These experiments need my own engine, Brain Engine. Get it in Settings, Engines, and I can show you." });
-    }
-    json!({ "ready": false, "why": "No brain is loaded right now. Say anything to me in the chat, and come back.", "wake": true })
+/// learnBrain as the pages show it (lab_learn.rs): the brain Rust's own engine holds, so Node's answer with no brain
+/// loaded until the chat desk runs here.
+fn learn_live(b: &Brain, cfg: &Value) -> Value {
+    crate::lab_learn::learn_fields(b, cfg)
 }
 
 /// GET /api/lab/learn.
 pub fn get_learn(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
-    let l = learn_idle(&cfg);
+    let l = learn_live(b, &cfg);
     Reply::ok(json!({
-        "on": lab_on(&cfg), "ready": false, "why": l["why"], "wake": l["wake"] == true, "busy": false, "brain": "", "ctx": 0,
+        "on": lab_on(&cfg), "ready": l["ready"], "why": l["why"], "wake": l["wake"], "busy": l["busy"], "brain": l["brain"], "ctx": l["ctx"],
         "cards": t()["learnCards"],
     }))
 }
@@ -425,10 +423,10 @@ pub fn get_learn(b: &Brain, _c: &Call) -> Reply {
 /// GET /api/lab/guard.
 pub fn get_guard(b: &Brain, c: &Call) -> Reply {
     let cfg = b.cfg();
-    let l = learn_idle(&cfg);
+    let l = learn_live(b, &cfg);
     let g = &t()["guard"];
     Reply::ok(json!({
-        "on": lab_on(&cfg), "ready": false, "why": l["why"], "brain": "", "demo": g["demo"], "maxTurns": g["maxTurns"],
+        "on": lab_on(&cfg), "ready": l["ready"], "why": l["why"], "brain": l["brain"], "demo": g["demo"], "maxTurns": g["maxTurns"],
         "canSave": c.local, "settings": g["settings"], "styles": g["styles"],
     }))
 }
@@ -454,17 +452,17 @@ pub fn read_progress(cfg: &Value) -> Value {
 /// GET /api/lab/lessons.
 pub fn get_lessons(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
-    let l = learn_idle(&cfg);
+    let l = learn_live(b, &cfg);
     let x = &t()["lessons"];
     let mut o = json!({
         "on": lab_on(&cfg) && cfg.get("labLessons") == Some(&json!(true)),
         "levels": x["levels"], "units": x["units"], "lessons": x["lessons"], "chapters": x["chapters"],
     });
     o["done"] = read_progress(&cfg)["done"].clone();
-    o["ready"] = json!(false);
+    o["ready"] = l["ready"].clone();
     o["why"] = l["why"].clone();
-    o["wake"] = json!(l["wake"] == true);
-    o["brain"] = json!("");
+    o["wake"] = l["wake"].clone();
+    o["brain"] = l["brain"].clone();
     Reply::ok(o)
 }
 

@@ -40,6 +40,11 @@ pub mod lab;
 pub mod lab_cut;
 pub mod lab_gguf;
 pub mod lab_guard;
+pub mod lab_hf;
+pub mod lab_learn;
+pub mod lab_library;
+pub mod lab_library_add;
+pub mod lab_play;
 pub mod lab_home;
 pub mod lab_home_run;
 pub mod lab_survey;
@@ -420,6 +425,11 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/run", handle: lab_steps::step_run_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/run", handle: lab_steps::protocol_run },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
+    // The Learn tab's experiments and Guard rails practice's sandbox turn on the brain Rust's own engine holds
+    // (lab_learn.rs), and the lesson library's Add a set (lab_library_add.rs).
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/library/add", handle: lab_library_add::library_add },
     // The Lab's plans (lab_plans.rs): what a job would do and what stands in its way, from the brain files, the lesson
     // sets and the Forge. Cut-over (group "lab-plans"): the estimate reads the run list Node holds in memory, and the
     // plans go with the jobs they plan.

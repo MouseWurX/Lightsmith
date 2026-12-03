@@ -122,7 +122,7 @@ fn host_name(host: &str) -> String {
 }
 
 /// new URL(loc, base).href for the redirects a download meets: absolute, scheme-relative, from the root, or relative.
-fn resolve_url(base: &str, loc: &str) -> String {
+pub(crate) fn resolve_url(base: &str, loc: &str) -> String {
     if url_parts(loc).is_some() {
         return loc.to_string();
     }
