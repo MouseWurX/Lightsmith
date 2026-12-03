@@ -23,12 +23,14 @@
 // then a `cube: Cube` (Cube::from_env()) in App, events fed with `self.cube.on_event(&ev)` where it drains self.rx,
 // `self.cube.ui(ui, ACCENT, still)` in the space it should fill, and its stream opened at `cube.events_path()`
 // (bob_talk::net::Bob::listen_at) instead of /api/events, which still carries every chat event.
+// `from_env` also keeps the cube's hand-turning settings in a small file of its own (`saved_path`).
 pub mod logic;
 
 use egui::epaint::{Mesh, WHITE_UV};
 use egui::{pos2, vec2, Color32, Pos2, Rect, Sense, Shape, Ui, UiBuilder};
 use logic::{Layout, LoadStyle, State, UnloadStyle, View, SKILL_LOOKS};
 use serde_json::Value;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -60,11 +62,62 @@ pub struct Cube {
     pub stats: Stats,
     // Turning and zooming by hand (off by default; BOB_QUICK_CUBE_TURN=1 or the menu turns it on): drag left and
     // right to turn it, up and down to tip it toward or away, the mouse wheel to zoom; "Reset fNRI Orientation" in
-    // its menu (a click on the cube opens it) puts both back. The caller may save
-    // `view` (View::to_array) and `zoom` and set them again on the next run.
+    // its menu (a click on the cube opens it) puts both back. With a settings file (`from_env` or `with_saved`), the
+    // option, the view and the zoom are kept there and set again on the next run; the view and zoom only while the
+    // option is on, and Reset saves them back to the start.
     pub turnable: bool,
     pub view: View,
     pub zoom: f32,
+    saved: Option<PathBuf>,
+    saved_as: Option<([u32; 10], bool)>, // what the file holds now, so it is written only when something changed
+}
+
+// The cube's settings file: quick-cube.json in BOB_QUICK_CUBE_FILE if set, else the computer's settings folder
+// (Windows %APPDATA%\Lightsmith, Mac ~/Library/Application Support/Lightsmith, Linux $XDG_CONFIG_HOME/lightsmith or
+// ~/.config/lightsmith). The keys are passed in (`env`), so tests never read the real computer's.
+pub fn saved_path(env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    let get = |k: &str| env(k).filter(|v| !v.trim().is_empty()).map(PathBuf::from);
+    if let Some(f) = get("BOB_QUICK_CUBE_FILE") { return Some(f); }
+    let dir = if cfg!(windows) {
+        get("APPDATA")?.join("Lightsmith")
+    } else if cfg!(target_os = "macos") {
+        get("HOME")?.join("Library").join("Application Support").join("Lightsmith")
+    } else {
+        get("XDG_CONFIG_HOME").or_else(|| get("HOME").map(|h| h.join(".config")))?.join("lightsmith")
+    };
+    Some(dir.join("quick-cube.json"))
+}
+
+// What the settings file holds. Anything missing or broken reads as the start (option off, default view, zoom 1).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Saved { pub turnable: bool, pub view: View, pub zoom: f32 }
+impl Default for Saved { fn default() -> Self { Saved { turnable: false, view: View::default(), zoom: 1.0 } } }
+impl Saved {
+    pub fn from_json(v: &Value) -> Saved {
+        let view = v.get("view").and_then(Value::as_array)
+            .and_then(|a| a.iter().map(|x| x.as_f64().map(|f| f as f32)).collect::<Option<Vec<f32>>>())
+            .map(|a| View::from_array(&a)).unwrap_or_default();
+        // from_array squares the view up again, which can move the start view by a hair; snap it back, so Reset
+        // stays greyed out after a run that ended at the start
+        let d = View::default().to_array();
+        let view = if view.to_array().iter().zip(d).all(|(a, b)| (a - b).abs() < 1e-5) { View::default() } else { view };
+        let zoom = v.get("zoom").and_then(Value::as_f64).map(|z| z as f32).filter(|z| z.is_finite()).map_or(1.0, |z| z.clamp(ZOOM_MIN, ZOOM_MAX));
+        Saved { turnable: v.get("turnable").and_then(Value::as_bool).unwrap_or(false), view, zoom }
+    }
+    pub fn to_json(&self) -> Value {
+        serde_json::json!({ "turnable": self.turnable, "view": self.view.to_array(), "zoom": self.zoom })
+    }
+    pub fn read(path: &Path) -> Saved {
+        std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok())
+            .map(|v| Saved::from_json(&v)).unwrap_or_default()
+    }
+    // Written beside the file and then moved into place, so a crash never leaves half a file.
+    pub fn write(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(d) = path.parent().filter(|d| !d.as_os_str().is_empty()) { std::fs::create_dir_all(d)?; }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(&self.to_json()).unwrap_or_default())?;
+        std::fs::rename(&tmp, path)
+    }
 }
 
 // How much the last frames cost, for the preview and measurements.
@@ -80,14 +133,23 @@ impl Cube {
     // Off: draws nothing and asks for no stream. `from_env` or `set_on` turns it on.
     pub fn new() -> Self {
         Cube { st: State::new(), on: false, t0: Instant::now(), one_colour: false, halo: true, lines: 0.5, sway_amp: 0.0, sway_t: 0.0, last: 0.0, lit_gen: 0, ticker: None, lit_t: f64::NEG_INFINITY, next_in: None,
-            back: None, comp: Comp::default(), lit: None, stats: Stats::default(), turnable: false, view: View::default(), zoom: 1.0 }
+            back: None, comp: Comp::default(), lit: None, stats: Stats::default(), turnable: false, view: View::default(), zoom: 1.0, saved: None, saved_as: None }
+    }
+    // Keeps the hand-turning option, the view and the zoom in `path` (read now, written as they change).
+    pub fn with_saved(mut self, path: PathBuf) -> Self {
+        let s = Saved::read(&path);
+        self.turnable |= s.turnable;
+        if self.turnable { self.view = s.view; self.zoom = s.zoom; }
+        self.saved_as = Some((self.view_bits(), self.turnable));
+        self.saved = Some(path);
+        self
     }
     // On when BOB_QUICK_CUBE=1 (off by default, like everything new).
     pub fn from_env() -> Self {
         let mut c = Self::new();
         c.on = std::env::var("BOB_QUICK_CUBE").is_ok_and(|v| v.trim() == "1");
         c.turnable = std::env::var("BOB_QUICK_CUBE_TURN").is_ok_and(|v| v.trim() == "1");
-        c
+        match saved_path(&|k| std::env::var(k).ok()) { Some(p) => c.with_saved(p), None => c }
     }
     pub fn set_on(&mut self, on: bool) { self.on = on; }
     pub fn is_on(&self) -> bool { self.on }
@@ -116,6 +178,7 @@ impl Cube {
         if !self.on || rect.width() < 24.0 || rect.height() < 24.0 { return resp; }
         if self.turnable { self.handle(ui, &resp); }
         egui::Popup::menu(&resp).at_pointer_fixed().show(|ui| self.menu(ui)); // a click on the cube opens its menu
+        if !resp.dragged() { self.save(); } // a turn is saved once the drag ends
         self.stats.frames += 1;
         self.st.still = still;
         self.st.tick(now);
@@ -223,6 +286,16 @@ impl Cube {
     fn view_bits(&self) -> [u32; 10] {
         let a = self.view.to_array();
         [a[0].to_bits(), a[1].to_bits(), a[2].to_bits(), a[3].to_bits(), a[4].to_bits(), a[5].to_bits(), a[6].to_bits(), a[7].to_bits(), a[8].to_bits(), self.zoom.to_bits()]
+    }
+
+    // Writes the settings file when the option, the view or the zoom changed since it was last written.
+    fn save(&mut self) {
+        let Some(path) = &self.saved else { return };
+        let now = (self.view_bits(), self.turnable);
+        if self.saved_as == Some(now) { return; }
+        self.saved_as = Some(now);
+        let s = Saved { turnable: self.turnable, view: self.view, zoom: self.zoom };
+        let _ = s.write(path);
     }
 
     fn menu(&mut self, ui: &mut Ui) {
@@ -698,5 +771,94 @@ mod tests {
         assert_eq!(c.stats.lit_builds, l + 1);
         assert!(c.stats.lit_verts > 0);
         assert_eq!(c.st.lights.lit().len(), 3);
+    }
+
+    // A settings file of its own in the system's temp folder, so the real computer's is never read or written. The
+    // folder is removed when the test ends, passed or failed.
+    struct TempFile(PathBuf);
+    impl TempFile {
+        fn new(tag: &str) -> TempFile {
+            let d = std::env::temp_dir().join(format!("lightsmith-cube-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            TempFile(d.join("settings").join("quick-cube.json"))
+        }
+    }
+    impl Drop for TempFile { fn drop(&mut self) { let _ = std::fs::remove_dir_all(self.0.parent().unwrap().parent().unwrap()); } }
+    fn turned_cube(c: &mut Cube, ctx: &egui::Context) {
+        c.set_on(true);
+        frame(c, ctx, 1.0, true);
+        c.view = View::default().dragged(40.0, -15.0);
+        c.zoom = 1.7;
+        frame(c, ctx, 1.1, true);
+    }
+
+    #[test]
+    fn the_view_and_zoom_come_back_on_the_next_run() {
+        let t = TempFile::new("back");
+        let f = t.0.clone();
+        let ctx = egui::Context::default();
+        let mut c = Cube::new().with_saved(f.clone());
+        assert!(!c.turnable && !f.exists(), "off by default, and nothing is written until something changes");
+        c.turnable = true;
+        turned_cube(&mut c, &ctx);
+        let v = c.view;
+        let again = Cube::new().with_saved(f.clone());
+        assert!(again.turnable);
+        assert_eq!(again.view.to_array(), v.to_array());
+        assert_eq!(again.zoom, 1.7);
+    }
+
+    #[test]
+    fn with_the_option_off_the_saved_view_is_not_used() {
+        let t = TempFile::new("off");
+        let f = t.0.clone();
+        Saved { turnable: false, view: View::default().dragged(30.0, 0.0), zoom: 2.0 }.write(&f).unwrap();
+        let c = Cube::new().with_saved(f.clone());
+        assert!(!c.turnable);
+        assert_eq!((c.view, c.zoom), (View::default(), 1.0));
+    }
+
+    #[test]
+    fn reset_puts_the_saved_values_back_to_the_start() {
+        let t = TempFile::new("reset");
+        let f = t.0.clone();
+        let ctx = egui::Context::default();
+        let mut c = Cube::new().with_saved(f.clone());
+        c.turnable = true;
+        turned_cube(&mut c, &ctx);
+        assert_ne!(Saved::read(&f).view, View::default());
+        // what the menu's Reset fNRI Orientation does, then the frame that saves it
+        c.view = View::default();
+        c.zoom = 1.0;
+        frame(&mut c, &ctx, 1.2, true);
+        let s = Saved::read(&f);
+        assert_eq!((s.turnable, s.view, s.zoom), (true, View::default(), 1.0));
+        let again = Cube::new().with_saved(f.clone());
+        assert_eq!((again.view, again.zoom), (View::default(), 1.0));
+    }
+
+    #[test]
+    fn a_broken_or_odd_file_reads_as_the_start() {
+        let t = TempFile::new("broken");
+        let f = t.0.clone();
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, "not json").unwrap();
+        assert_eq!(Saved::read(&f), Saved::default());
+        std::fs::write(&f, r#"{ "turnable": true, "view": [1, 2], "zoom": 40 }"#).unwrap();
+        let s = Saved::read(&f);
+        assert_eq!((s.turnable, s.view, s.zoom), (true, View::default(), ZOOM_MAX));
+        std::fs::write(&f, "\u{feff}{ \"turnable\": true, \"zoom\": 0.1 }").unwrap();
+        assert_eq!(Saved::read(&f).zoom, ZOOM_MIN);
+        assert_eq!(Saved::read(&f.with_file_name("missing.json")), Saved::default());
+    }
+
+    #[test]
+    fn the_settings_path_comes_from_the_keys_given() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| move |k: &str| pairs.iter().find(|p| p.0 == k).map(|p| p.1.to_string());
+        assert_eq!(saved_path(&env(&[("BOB_QUICK_CUBE_FILE", "x/c.json"), ("HOME", "h"), ("APPDATA", "a")])), Some(PathBuf::from("x/c.json")));
+        assert_eq!(saved_path(&env(&[])), None);
+        let p = saved_path(&env(&[("HOME", "h"), ("APPDATA", "a"), ("XDG_CONFIG_HOME", "")])).unwrap();
+        assert!(p.ends_with(Path::new("Lightsmith").join("quick-cube.json")) || p.ends_with(Path::new("lightsmith").join("quick-cube.json")));
+        assert!(p.starts_with(if cfg!(windows) { "a" } else { "h" }));
     }
 }
