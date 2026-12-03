@@ -1,0 +1,427 @@
+{
+  "GET /api/lab/context": {
+    "status": 200,
+    "body": {
+      "brains": [
+        {
+          "id": "own-ctx",
+          "name": "Ctx",
+          "max": 40960,
+          "perToken": 512,
+          "memLayers": 4,
+          "layers": 4,
+          "fileBytes": 1416,
+          "sizeGB": 0,
+          "bobStretch": true,
+          "stretchMost": 131072
+        },
+        {
+          "id": "own-plain",
+          "name": "Plain",
+          "max": null,
+          "perToken": 512,
+          "memLayers": 4,
+          "layers": 4,
+          "fileBytes": 1320,
+          "sizeGB": 0,
+          "bobStretch": false,
+          "stretchMost": null
+        },
+        {
+          "id": "own-flat",
+          "name": "Flat",
+          "max": 8192,
+          "perToken": 0,
+          "memLayers": 0,
+          "layers": 0,
+          "fileBytes": 628,
+          "sizeGB": 0,
+          "bobStretch": false,
+          "stretchMost": null
+        },
+        {
+          "id": "own-wide",
+          "name": "Wide",
+          "max": 131072,
+          "perToken": 1048576,
+          "memLayers": 64,
+          "layers": 64,
+          "fileBytes": 956,
+          "sizeGB": 0,
+          "bobStretch": false,
+          "stretchMost": null
+        }
+      ],
+      "cardBytes": 8589934592,
+      "ramBytes": 16868655104,
+      "squeeze": [
+        {
+          "id": "full",
+          "label": "Full",
+          "type": "f16",
+          "bytes": 2,
+          "hint": "Every number kept whole. The most memory, the sharpest recall."
+        },
+        {
+          "id": "half",
+          "label": "Half",
+          "type": "q8_0",
+          "bytes": 1.0625,
+          "hint": "What Bob uses. About half the memory, and in practice no worse."
+        },
+        {
+          "id": "quarter",
+          "label": "Quarter",
+          "type": "q4_0",
+          "bytes": 0.5625,
+          "hint": "About a quarter of the memory. Long chats fit, but recall of small details can slip."
+        }
+      ],
+      "lengths": [
+        1024,
+        4096,
+        16384,
+        32768,
+        65536,
+        131072
+      ],
+      "stretch": [
+        1,
+        2,
+        4
+      ],
+      "runs": [],
+      "forgetWindow": 2048
+    }
+  },
+  "GET /api/lab/context?after=1": {
+    "status": 200,
+    "body": {
+      "brains": [
+        {
+          "id": "own-ctx",
+          "name": "Ctx",
+          "max": 40960,
+          "perToken": 512,
+          "memLayers": 4,
+          "layers": 4,
+          "fileBytes": 1416,
+          "sizeGB": 0,
+          "bobStretch": true,
+          "stretchMost": 131072
+        },
+        {
+          "id": "own-plain",
+          "name": "Plain",
+          "max": null,
+          "perToken": 512,
+          "memLayers": 4,
+          "layers": 4,
+          "fileBytes": 1320,
+          "sizeGB": 0,
+          "bobStretch": false,
+          "stretchMost": null
+        },
+        {
+          "id": "own-flat",
+          "name": "Flat",
+          "max": 8192,
+          "perToken": 0,
+          "memLayers": 0,
+          "layers": 0,
+          "fileBytes": 628,
+          "sizeGB": 0,
+          "bobStretch": false,
+          "stretchMost": null
+        },
+        {
+          "id": "own-wide",
+          "name": "Wide",
+          "max": 131072,
+          "perToken": 1048576,
+          "memLayers": 64,
+          "layers": 64,
+          "fileBytes": 956,
+          "sizeGB": 0,
+          "bobStretch": false,
+          "stretchMost": null
+        }
+      ],
+      "cardBytes": 8589934592,
+      "ramBytes": 16868655104,
+      "squeeze": [
+        {
+          "id": "full",
+          "label": "Full",
+          "type": "f16",
+          "bytes": 2,
+          "hint": "Every number kept whole. The most memory, the sharpest recall."
+        },
+        {
+          "id": "half",
+          "label": "Half",
+          "type": "q8_0",
+          "bytes": 1.0625,
+          "hint": "What Bob uses. About half the memory, and in practice no worse."
+        },
+        {
+          "id": "quarter",
+          "label": "Quarter",
+          "type": "q4_0",
+          "bytes": 0.5625,
+          "hint": "About a quarter of the memory. Long chats fit, but recall of small details can slip."
+        }
+      ],
+      "lengths": [
+        1024,
+        4096,
+        16384,
+        32768,
+        65536,
+        131072
+      ],
+      "stretch": [
+        1,
+        2,
+        4
+      ],
+      "runs": [],
+      "forgetWindow": 2048
+    }
+  },
+  "POST /api/lab/context/nope {}": {
+    "status": 404,
+    "body": {
+      "error": "no"
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {\"brain\":\"own-ctx\",\"sizes\":999,\"stretch\":\"4\",\"squeeze\":5}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Tick at least one size this brain can read.",
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "Stretched 4x: Ctx's positions are spread out so it can read up to 160K. Stretching trades a little sharpness everywhere for reach; compare the needle results with a plain run.",
+        "About 1 minute on a fast card; much longer if it spills into RAM."
+      ],
+      "sizes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {\"brain\":\"own-ctx\",\"sizes\":[1024,\"65536\",4096],\"stretch\":2,\"squeeze\":\"quarter\",\"forget\":true}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "Stretched 2x: Ctx's positions are spread out so it can read up to 80K. Stretching trades a little sharpness everywhere for reach; compare the needle results with a plain run.",
+        "About 1 minute on a fast card; much longer if it spills into RAM."
+      ],
+      "sizes": [
+        1024,
+        4096,
+        65536
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {\"brain\":\"own-ctx\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "About 1 minute on a fast card; much longer if it spills into RAM."
+      ],
+      "sizes": [
+        1024,
+        4096,
+        16384,
+        32768
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {\"brain\":\"own-flat\",\"stretch\":4}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "Stretched 4x: Flat's positions are spread out so it can read up to 32K. Stretching trades a little sharpness everywhere for reach; compare the needle results with a plain run.",
+        "About 1 minute on a fast card; much longer if it spills into RAM."
+      ],
+      "sizes": [
+        1024,
+        4096,
+        16384,
+        32768
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {\"brain\":\"own-plain\",\"sizes\":[131072,32768],\"forget\":\"yes\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "Bob couldn't read the longest text Plain was made for, so the ladder stops at 32K unless you stretch it.",
+        "About 1 minute on a fast card; much longer if it spills into RAM."
+      ],
+      "sizes": [
+        32768
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {\"brain\":\"own-wide\",\"sizes\":[1024],\"squeeze\":\"quarter\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "About 1 minute on a fast card; much longer if it spills into RAM."
+      ],
+      "sizes": [
+        1024
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {\"brain\":\"own-wide\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "128K won't fit next to Wide on this replicant matrix (it holds about 16K). Untick the biggest sizes or pick a smaller cache.",
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "About 3 minutes on a fast card; much longer if it spills into RAM."
+      ],
+      "sizes": [
+        1024,
+        4096,
+        16384,
+        32768,
+        65536,
+        131072
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/plan {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick a brain."
+      ],
+      "notes": [],
+      "sizes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/start {\"brain\":\"own-ctx\"}": {
+    "status": 400,
+    "body": {
+      "error": "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/start {}": {
+    "status": 400,
+    "body": {
+      "error": "Pick a brain."
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-ctx\",\"ctx\":100}": {
+    "status": 400,
+    "body": {
+      "error": "Ctx needs at least 8K to be useful, and that doesn't fit here."
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-ctx\",\"ctx\":20000}": {
+    "status": 200,
+    "body": {
+      "ctx": 16384,
+      "label": "16K",
+      "line": "Ctx now keeps 16K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 16384\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true\n}"
+    }
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-ctx\",\"ctx\":600000}": {
+    "status": 200,
+    "body": {
+      "ctx": 131072,
+      "label": "128K",
+      "line": "Ctx now keeps 128K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\", and Long memory is on for it. It applies the next time it loads."
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 131072,\n    \"own-plain\": 262144\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true,\n  \"brainCtxStretch\": true\n}"
+    }
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-ctx\"}": {
+    "status": 200,
+    "body": {
+      "ctx": 32768,
+      "label": "32K",
+      "line": "Ctx now keeps 32K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 32768\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true\n}"
+    }
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-flat\"}": {
+    "status": 400,
+    "body": {
+      "error": "Flat needs at least 8K to be useful, and that doesn't fit here."
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-plain\",\"ctx\":\"600000\"}": {
+    "status": 200,
+    "body": {
+      "ctx": 262144,
+      "label": "256K",
+      "line": "Plain now keeps 256K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"brainCtx\": {\n    \"other\": 8192,\n    \"own-ctx\": 32768,\n    \"own-plain\": 262144\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"brainCtxOn\": true\n}"
+    }
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-plain\"}": {
+    "status": 200,
+    "body": {
+      "ctx": 262144,
+      "label": "256K",
+      "line": "Plain now keeps 256K in mind. It's in Settings, How Bob works, Brains, \"Context size per brain\". It applies the next time it loads."
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/use {\"brain\":\"own-wide\"}": {
+    "status": 400,
+    "body": {
+      "error": "Wide needs at least 8K to be useful, and that doesn't fit here."
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/use {}": {
+    "status": 400,
+    "body": {
+      "error": "Pick a brain."
+    },
+    "files": {}
+  }
+}

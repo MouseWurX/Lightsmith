@@ -38,6 +38,7 @@ pub fn pages_post(b: &Brain, c: &Call) -> Reply {
     let (page, what) = rest.split_once('/').unwrap_or((rest, ""));
     let r = match page {
         "turbo" => crate::lab_turbo::post(b, what, &bd, c.local),
+        "context" => crate::lab_context::post(b, what, &bd, c.local),
         _ => None,
     };
     match r {
