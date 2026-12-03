@@ -206,7 +206,7 @@ fn starts_waits_through_loading_and_stops_cleanly() {
     assert!(secs >= 0.5, "it waited for the brain to load ({secs} s)");
     let r = e.report();
     assert_eq!((r.state.as_str(), r.model.as_deref()), ("ready", Some("tiny")));
-    assert!(r.progress.is_some(), "load progress is read from the engine's own lines");
+    assert!(r.progress.is_some(), "load progress is read from the engine's own lines; the engine said: {:?}", e.last_words());
     assert!(r.args.windows(2).any(|w| w[0] == "-c" && w[1] == "8192"));
     assert_eq!(health(r.port, Duration::from_millis(500)), Some(200));
     assert!(e.is_loaded("tiny", &o));
