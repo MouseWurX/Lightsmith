@@ -3,7 +3,7 @@
 // takes on this processor. Made-up picks (128 experts, 48 floors, 8 a word), nothing read from the computer.
 //
 //   cargo run --release --example cube_preview -- out.ppm
-use bob_quick::cube::Cube;
+use bob_quick::cube::{logic::View, Cube};
 use egui::{pos2, vec2, Color32, Rect};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use serde_json::{json, Value};
@@ -88,6 +88,29 @@ fn main() {
     for p in &buf { ppm.extend_from_slice(&p[..3]); }
     std::fs::write(&path, ppm).expect("write the picture");
     eprintln!("wrote {}", path);
+    // The same three, turned by hand (drag to turn, the wheel to zoom): a little round, over the top, from below.
+    let views = [View::default().dragged(60.0, 0.0), View::default().dragged(110.0, 40.0), View::default().dragged(30.0, 150.0)];
+    for (c, v) in sc.cubes.iter_mut().zip(views) { c.view = v; }
+    sc.cubes[2].zoom = 0.8;
+    let tt = t;
+    let cubes = &mut sc.cubes;
+    run(&ctx, &mut r, &mut buf, w, h, t, &mut |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show_inside(ui, |ui| {
+            for (k, c) in cubes.iter_mut().enumerate() {
+                let cell = Rect::from_min_size(pos2(k as f32 * 320.0, 0.0), vec2(320.0, h as f32));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(cell.shrink(16.0)), |ui| {
+                    ui.vertical_centered(|ui| ui.label(egui::RichText::new(["Turned a little", "Turned and tipped", "From below, zoomed out"][k]).color(Color32::from_rgb(200, 210, 214))));
+                    c.ui_at(ui, ACCENT, true, tt);
+                });
+            }
+        });
+    });
+    let turned = path.replace(".ppm", "-turned.ppm");
+    let mut ppm = format!("P6\n{} {}\n255\n", w, h).into_bytes();
+    for p in &buf { ppm.extend_from_slice(&p[..3]); }
+    std::fs::write(&turned, ppm).expect("write the picture");
+    eprintln!("wrote {}", turned);
+    for c in sc.cubes.iter_mut() { c.view = View::default(); c.zoom = 1.0; }
     for (k, c) in sc.cubes.iter().enumerate() { eprintln!("cube {}: {:?} reveal {:.3} pct {}", k, c.stats, c.st.reveal, c.st.load_pct); }
 
     // How long a frame takes in quick view's own window size, while words stream at 60 a second and the lantern sways.

@@ -181,6 +181,58 @@ pub fn load_order(order: Order, w: usize, d: usize, floors: usize, seed: u32) ->
     rank
 }
 
+// How the cube is turned (the owner's ask, Dec 2 2026: click and drag the cube to turn it freely, in all three axes,
+// and it stays where it is left; double-click puts it back). A rotation, as its three rows: the screen's right, its
+// up and the direction toward the viewer, each in the cube's own axes (x across, z across, then floors up). Drawn
+// only when it changes, so a turned cube costs nothing more at rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct View { pub m: [[f32; 3]; 3] }
+const R2: f32 = std::f32::consts::FRAC_1_SQRT_2;
+const R6: f32 = 0.408_248_3; // 1 / sqrt 6
+const R3: f32 = 0.577_350_3; // 1 / sqrt 3
+// the usual view: from above the +x, +z corner, every axis the same length on screen
+impl Default for View { fn default() -> Self { View { m: [[R2, -R2, 0.0], [-R6, -R6, 2.0 * R6], [R3, R3, R3]] } } }
+impl View {
+    // Which x side, z side and floor side (top +1, bottom -1) face the viewer.
+    pub fn sides(&self) -> (i32, i32, i32) {
+        let t = self.m[2];
+        let s = |v: f32| if v >= 0.0 { 1 } else { -1 };
+        (s(t[0]), s(t[1]), s(t[2]))
+    }
+    // Turned by a drag of (dx, dy) points: left and right turns it round its own upright (like a turntable), up and
+    // down tips it toward or away round the screen's level. Together they reach every way round.
+    pub fn dragged(self, dx: f32, dy: f32) -> View {
+        let k = std::f32::consts::TAU / 400.0; // a full turn for every 400 points
+        let [mut r, mut u, mut t] = self.m;
+        let turn = |a: [f32; 3], b: [f32; 3], th: f32| -> ([f32; 3], [f32; 3]) {
+            let (sn, c) = th.sin_cos();
+            ([c * a[0] + sn * b[0], c * a[1] + sn * b[1], c * a[2] + sn * b[2]], [c * b[0] - sn * a[0], c * b[1] - sn * a[1], c * b[2] - sn * a[2]])
+        };
+        let (sn, c) = (-dx * k).sin_cos(); // the near side moves right with the pointer
+        let spin = |a: [f32; 3]| [c * a[0] + sn * a[1], c * a[1] - sn * a[0], a[2]];
+        (r, u, t) = (spin(r), spin(u), spin(t));
+        (u, t) = turn(u, t, -dy * k); // and down with it
+        View { m: orthonormal([r, u, t]) }
+    }
+    pub fn to_array(&self) -> [f32; 9] { let m = self.m; [m[0][0], m[0][1], m[0][2], m[1][0], m[1][1], m[1][2], m[2][0], m[2][1], m[2][2]] }
+    // A saved view, or the usual one if it isn't a proper rotation.
+    pub fn from_array(a: &[f32]) -> View {
+        if a.len() != 9 || a.iter().any(|v| !v.is_finite()) { return View::default(); }
+        let m = orthonormal([[a[0], a[1], a[2]], [a[3], a[4], a[5]], [a[6], a[7], a[8]]]);
+        if m.iter().flatten().any(|v| !v.is_finite()) { View::default() } else { View { m } }
+    }
+}
+// Small rounding errors add up over many drags: straighten the rows again (right, then up, then toward = up x right).
+fn orthonormal([r, u, _]: [[f32; 3]; 3]) -> [[f32; 3]; 3] {
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let norm = |a: [f32; 3]| { let l = dot(a, a).sqrt(); [a[0] / l, a[1] / l, a[2] / l] };
+    let r = norm(r);
+    let d = dot(u, r);
+    let u = norm([u[0] - d * r[0], u[1] - d * r[1], u[2] - d * r[2]]);
+    let t = [u[1] * r[2] - u[2] * r[1], u[2] * r[0] - u[0] * r[2], u[0] * r[1] - u[1] * r[0]];
+    [r, u, t]
+}
+
 // One block to draw: floor f, cell i, and how strongly it shines as the water's surface (0 = not at all).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vis { pub f: u16, pub i: u32, pub wave: f32, pub faces: u8 } // faces: 1 top, 2 the +z side, 4 the +x side (only those not hidden by a block next to it)
@@ -188,8 +240,13 @@ pub struct Vis { pub f: u16, pub i: u32, pub wave: f32, pub faces: u8 } // faces
 // The blocks that can be seen from the lantern's one viewpoint (above, from the +x, +z side): a block shows when it
 // is in, and the block above it or in front of it on either side is not. At rest that is only the three near faces
 // of the cube; while it fills, the water's surface too. Far to near, so later ones paint over earlier ones.
-pub fn visible(lay: &Layout, order: Option<&[f32]>, reveal: f32, wave_on: bool) -> Vec<Vis> {
+pub fn visible(lay: &Layout, order: Option<&[f32]>, reveal: f32, wave_on: bool) -> Vec<Vis> { visible_from(lay, order, reveal, wave_on, (1, 1, 1)) }
+
+// The same from a turned view: `sides` says which x side, z side and floor side face the viewer (+1 or -1,
+// View::sides); faces bits 1, 2 and 4 then mean those sides. Far to near along each axis, so the painter's order holds.
+pub fn visible_from(lay: &Layout, order: Option<&[f32]>, reveal: f32, wave_on: bool, sides: (i32, i32, i32)) -> Vec<Vis> {
     let (w, d, fl) = (lay.w, lay.d, lay.floors());
+    let (sx, sz, sf) = sides;
     let per = w * d;
     let shown = |f: usize, i: usize| -> bool {
         if !lay.solid(i) { return false; }
@@ -201,7 +258,12 @@ pub fn visible(lay: &Layout, order: Option<&[f32]>, reveal: f32, wave_on: bool) 
         for i in 0..per {
             if !shown(f, i) { continue; }
             let (x, z) = (i % w, i / w);
-            let faces = (if f + 1 >= fl || !shown(f + 1, i) { 1 } else { 0 }) | (if z + 1 >= d || !shown(f, i + w) { 2 } else { 0 }) | (if x + 1 >= w || !shown(f, i + 1) { 4 } else { 0 });
+            let z_edge = if sz > 0 { z + 1 >= d } else { z == 0 };
+            let x_edge = if sx > 0 { x + 1 >= w } else { x == 0 };
+            let z_next = if sz > 0 { i + w } else { i.wrapping_sub(w) };
+            let x_next = if sx > 0 { i + 1 } else { i.wrapping_sub(1) };
+            let f_out = if sf > 0 { f + 1 >= fl || !shown(f + 1, i) } else { f == 0 || !shown(f - 1, i) };
+            let faces = (if f_out { 1 } else { 0 }) | (if z_edge || !shown(f, z_next) { 2 } else { 0 }) | (if x_edge || !shown(f, x_next) { 4 } else { 0 });
             let mut wave = 0.0;
             if wave_on && reveal < 1.0 {
                 if let Some(o) = order { let dd = reveal - o[f * per + i]; if (0.0..=WAVE).contains(&dd) { wave = 1.0 - dd / WAVE; } }
@@ -209,8 +271,9 @@ pub fn visible(lay: &Layout, order: Option<&[f32]>, reveal: f32, wave_on: bool) 
             if faces != 0 || wave > 0.0 { out.push(Vis { f: f as u16, i: i as u32, wave, faces: if wave > 0.0 { faces | 1 } else { faces } }); }
         }
     }
-    let key = |v: &Vis| ((v.i as usize % w) as f32 + 0.5) / w as f32 + ((v.i as usize / w) as f32 + 0.5) / d as f32 + (v.f as f32 + 0.5) / fl as f32;
-    out.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal));
+    // a block can hide another only if it is no farther along any axis, so any order rising along all three is safe
+    let key = |v: &Vis| sx as i64 * (v.i as usize % w) as i64 + sz as i64 * (v.i as usize / w) as i64 + sf as i64 * v.f as i64;
+    out.sort_by_key(key);
     out
 }
 
@@ -792,6 +855,50 @@ mod tests {
         let shining = v.iter().filter(|x| x.wave > 0.0).count();
         assert!(inside_tops > 50, "the water's surface: {} tops", inside_tops);
         assert!(shining > 20, "{} shining", shining);
+    }
+
+    #[test]
+    fn a_turned_view_shows_the_sides_that_face_it() {
+        let v = View::default();
+        assert_eq!(v.sides(), (1, 1, 1), "the usual view: the +x and +z sides and the tops");
+        let back = View::from_array(&v.to_array());
+        assert!(back.m.iter().flatten().zip(v.m.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-6), "the usual view is already straight");
+        let half = v.dragged(200.0, 0.0); // half a turn round its own upright: the far sides, still from above
+        assert_eq!(half.sides(), (-1, -1, 1));
+        let over = v.dragged(0.0, 200.0); // half a turn over the top
+        assert_eq!(over.sides().2, -1, "turned over, the bottoms face the viewer");
+        let tipped = v.dragged(0.0, 50.0);
+        assert!((tipped.m[0][0] - v.m[0][0]).abs() < 1e-5, "up and down keeps the screen's level");
+        let a = View::default().dragged(10.0, 0.0);
+        let near = [0.5f32, 0.5, 0.0];
+        assert!(a.m[0].iter().zip(near).map(|(x, y)| x * y).sum::<f32>() > 0.0, "dragged right, the near corner moves right");
+        // a long drag stays a proper rotation, and saves and loads
+        let mut w = v;
+        for i in 0..5000 { w = w.dragged((i % 7) as f32, (i % 5) as f32 - 2.0); }
+        let m = w.m;
+        for (a, b) in [(0, 1), (0, 2), (1, 2)] { assert!((0..3).map(|k| m[a][k] * m[b][k]).sum::<f32>().abs() < 1e-4); }
+        assert_eq!(View::from_array(&w.to_array()).sides(), w.sides());
+        assert_eq!(View::from_array(&[f32::NAN; 9]), View::default());
+        assert_eq!(View::from_array(&[1.0, 2.0]), View::default());
+    }
+
+    #[test]
+    fn from_the_far_side_the_far_faces_show_and_the_order_runs_the_other_way() {
+        let l = Layout::of(64, 4);
+        let near = visible_from(&l, None, 1.0, false, (1, 1, 1));
+        let far = visible_from(&l, None, 1.0, false, (-1, -1, 1));
+        assert_eq!(near.len(), far.len(), "the same number of blocks show from either corner");
+        // from the far corner, cell 0 (the corner nearest it) shows all three faces on the top floor
+        assert_eq!(far.iter().find(|x| x.f == 3 && x.i == 0).unwrap().faces, 7);
+        assert_eq!(near.iter().find(|x| x.f == 3 && x.i == 0).unwrap().faces, 1);
+        // far to near: the last block drawn is the corner nearest the viewer, on the top floor
+        assert_eq!((far.last().unwrap().f, far.last().unwrap().i), (3, 0));
+        assert_eq!((near.last().unwrap().f, near.last().unwrap().i), (3, 63));
+        // from below, the bottom floor shows its bottoms and is drawn last
+        let under = visible_from(&l, None, 1.0, false, (1, 1, -1));
+        assert_eq!(under.len(), near.len());
+        assert_eq!((under.last().unwrap().f, under.last().unwrap().i), (0, 63));
+        assert_eq!(under.iter().find(|x| x.f == 0 && x.i == 27).unwrap().faces, 1, "a bottom in the middle shows only itself");
     }
 
     #[test]
