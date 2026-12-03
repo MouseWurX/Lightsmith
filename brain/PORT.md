@@ -123,7 +123,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | app: more | POST /api/backup*, /api/update/check, /api/update/{start,cancel,...}, /api/quit, /api/uninstall, /api/watchdog/restart, /api/window-front, /api/window-bar, /api/wake, /api/stop-after, /api/gaming-lock, /api/pick-folder, /api/self-work/copy | not started: the backup POSTs write zips and restores; /api/update/check asks GitHub and compares with Bob's own version; /api/uninstall, the window routes and the folder picker are Bob's own window (Electron); the rest write or stop Bob |
 | 5 | chat-writes | POST /api/chat/msg-edit, /api/chat/msg-delete, /api/chat/redo, /api/chat/clear, /api/pins, /api/pin, /api/topics/{rename,edit,pin,fade,merge,move,accept}; fading in delete mode (the desk's minute timer) | cut-over: 47 calls on the chat-writes home, each write compared with Node by its answer and the files it changed (tests/parity.rs); the sweep unit-tested |
 | 5 | settings-writes | POST /api/settings, /api/settings-undo | cut-over: 109 calls on the settings-writes home and 10 on settings-undo, each answer and the files it changed compared with Node (below) |
-| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer; engine installs and updates (engine:<id>, @newest, @missing) in tests/engine_installs.rs against a fake GitHub on this computer (below) |
+| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer; engine installs and updates (engine:<id>, @newest, @missing) in tests/engine_installs.rs against a fake GitHub on this computer, Bob's own installers and the set-ups after a download in tests/engine_setups.rs (below) |
 | 5 | engine-keeper | no routes of its own: the engine keeper's thread, its view in GET /api/settings and the check when POST /api/settings switches it on (engine_keeper.rs) | cut-over, off by default (a background group: bob-core accepts it in --rust, Brain::start_groups starts it). 6 tests in tests/engine_keeper.rs with a fake outside; see The engine keeper below |
 | 5 | engine-writes | POST /api/engines/back, /api/engines/remove (engine_install.rs) | cut-over (Node's engine holds the files of the build it runs, and Node's engine paths are worked out at start): 17 calls on the engines home compared with Node by answer and files (Go back over a kept build, twice, with engine-blocked.json written and cleared; Remove of a whole engine, its .previous and .incomplete copies; engines that share a folder, have no kept build, aren't here or don't exist) |
 | 5 | tidy | POST /api/topics/forget (chat-writes) and GET /api/topics/forget-preview (chats); GET /api/hk, POST /api/hk/scan, /api/hk/tidy, /api/hk/run; POST /api/chat/compact (agent) | cut-over: 23 calls on the forget and tidy homes compared with Node by answer and files, the logbook's lines included (tests/parity.rs); "Tidy up now" and "Sum up and carry on" replayed against Node's recordings with the fake model server (tests/live.rs: requests, queue and housekeeping events, the files they leave); recycle.rs, the logbook and Tasks tidies, the rounds in Tasks and the idle round every five minutes unit-tested |
@@ -263,9 +263,8 @@ downloads over https from Hugging Face, ModelScope and GitHub, so it can't be po
   phase, Ollama's error line as "Ollama: <words>", ten quiet minutes as the stop. Ollama not answering: Bob's own
   files when the brain has them, else Node's plain reason. The answer to Download says "starting" (Node asks Ollama
   for its list before its first wait). Tested against a fake Ollama on this computer (tests/downloads.rs).
-- Not ported, answered 501 before anything is added (and before an equip plan is kept): an engine that is set up by
-  its own installer (LibreOffice, OpenSCAD) or after its download (the audio workshop, Kokoro, Chatterbox, the 3D
-  workshop: engines.js afterEngineInstall), a brain that needs a Hugging Face account
+- Not ported, answered 501 before anything is added (and before an equip plan is kept): a brain that needs a Hugging
+  Face account
   (its key is in the locked secrets), ACE-Step's checkpoints, and a brain that comes only through Ollama while Ollama
   isn't the engine (Node puts it on the list and it fails there). Resume answers 501 for one of these. One already
   queued when the shop starts stays queued.
@@ -380,8 +379,8 @@ ask me again."), plans the slots, puts the downloads on the list and the job wai
 answering { ok, done: "download", names, size }; a download the shop refuses answers ok: false with its reason, as
 Node's catch does. "Not now" and "switched on <key> (your click)" go in the logbook. Tested in tests/downloads.rs
 (a card added to the desk, downloads from the fake Hugging Face) and live.rs's unit tests (the job waiting, then
-interrupted). Not ported (501 by name, before the card is taken): a card whose download includes an engine that
-is still answered 501 (above); other engines go on the list as Node puts them there. The
+interrupted). Not ported (501 by name, before the card is taken): a card whose download includes a brain that is
+still answered 501 (above); engines go on the list as Node puts them there. The
 folder card (offerFolder) is never shown by the Rust agent.
 
 ### Write routes still Node's (inventory)
@@ -469,8 +468,8 @@ Writes that stay Node's, and what each would take:
 
 | Route | What it would take |
 |---|---|
-| POST /api/models/download of a brain behind a Hugging Face account, or of LibreOffice, OpenSCAD, the audio workshop, Kokoro, Chatterbox or the 3D workshop | reading HF_TOKEN from the locked secrets (signedFetch); the engines' own installers (engines.js e.install) and afterEngineInstall (uv, Python packages, voice models). Model downloads, Ollama pulls, the other engines, the equip plan and thenJob are ported (shop.rs, engine_install.rs, live.rs) |
-| POST /api/setup/answer with one of those engines to download | as above (the rest of the card is ported in group "agent") |
+| POST /api/models/download of a brain behind a Hugging Face account | reading HF_TOKEN from the locked secrets (signedFetch). Model downloads, Ollama pulls, every engine (with Bob's own installers and the set-ups after a download), the equip plan and thenJob are ported (shop.rs, engine_install.rs, workshop.rs, live.rs) |
+| POST /api/setup/answer with such a brain to download | as above (the rest of the card is ported in group "agent") |
 
 POST /api/models/move and /remove change the download list (moveDownload, removeDownload), not model files.
 
@@ -601,27 +600,83 @@ Differences from Node, and Node's ways kept:
 - GitHub's API is asked through `Outside` with a connect timeout only (Node allows 30 seconds in all), and the archive
   is streamed with a connect timeout and the two-minute quiet guard, never a whole-request timeout.
 - Redirects are followed by hand (up to 20), with the final host checked as Node checks it.
-- On Linux, a .zip needs the computer's unzip, as in Node; Lightsmith has no unzip of its own, and says so when unzip
-  is missing.
+- On Linux, a .zip is unpacked with the computer's unzip; without it, with Bob's own unzip (zip.rs, a port of zip.js:
+  stored and deflate entries, unsafe names, links and zip bombs refused with Node's words) into `<folder>.unzip`,
+  then copied in, as in Node.
 - Folders are read in name order (Node takes the system's order), and tar runs without a working folder of its own
   (it is given the target with -C, as in Node).
 - @missing with no version noted keeps Node's note "<archive> (null)".
 - Node works out its engine paths (llamacpp.exe) once at start, so after Remove of Brain Engine its GET /api/models
   still says brainsNow "brainengine" until Bob restarts (the answer says restart: true); Rust reads the folders again
   on each call. The engines home asks GET /api/models before that Remove.
-- The engine keeper is its own group (below). Not ported (501, above), with what each still needs:
-  - LibreOffice's installer (Windows only): msiexec wants `TARGETDIR="<folder>"` passed exactly as written, and
-    runner.rs quotes each argument the standard way, which msiexec refuses for a folder with a space (Node hit the
-    same and passes the line verbatim); the runner needs a verbatim argument line on Windows first.
-  - OpenSCAD's installer (only Windows has a pinned download): Node unpacks the zip with its own unzip (zip.js), and
-    Lightsmith has none; the download itself needs grab to accept files.openscad.org (and TDF's archive for
-    LibreOffice) besides GitHub and Hugging Face.
-  - The set-ups after a download (audio.js setupWorkshop and setupVoice for the audio workshop, Kokoro and
-    Chatterbox; model3d.js setupModel3d): uv runs that take minutes and report as they go, a Python found on the
-    computer or Bob's own one (`uv python install`, NuGet's on Windows), ACE-Step's zip and the ready.json marker.
-    These need a streaming process runner through Outside (so tests can fake uv) before they can be ported.
+- The engine keeper is its own group (below).
   Windows' trial run and CUDA runtime are unit-tested only: unproven in our lab, as we have yet to test, on Windows
   and Mac.
+
+### Bob's own installers and the set-ups after a download (engine_install.rs, workshop.rs, zip.rs)
+
+In the same cut-over group ("model-writes"), so off by default. What they download is pinned in
+data/engine-releases.json "setups" (tools/engine-releases.mjs, from office-pins.json, openscad-pins.json, audio.js
+PINS and OWN_PYTHON, model3d/sources.json and addons-pins.json); the shop holds a copy that tests replace
+(`Shop::use_pins`, as Node's tests pass `pins`).
+
+- OpenSCAD (installOpenscad): only the pinned download for this computer (scadPinFor: files.openscad.org, a sha256),
+  through grab with OpenSCAD's own host list (the first and the final host both checked), into
+  agentDir/openscad-download, then a zip unpacked by Bob's own unzip, an AppImage moved in and made runnable, the
+  program found as Bob's own (findOpenscad) and bob-openscad.json written.
+- LibreOffice (installLibreOffice, Windows): only the pinned installer from The Document Foundation's archive
+  (downloadarchive. or download.documentfoundation.org), checked, then `%SystemRoot%\System32\msiexec.exe` with the
+  line `/a "<msi>" /qn TARGETDIR="<folder>"` passed exactly as written (`Outside::start_line`, runner.rs start_line:
+  CommandExt::raw_arg behind cfg(windows); elsewhere it answers ENOTSUP), 20 minutes at most, as Node's execFile with
+  windowsVerbatimArguments. msiexec /a makes an administrative image: files only, no install and no admin rights, so
+  there is no UAC prompt and nothing to say about one (Node says nothing either). Failing, Node's words with the exit
+  code ("Windows couldn't unpack LibreOffice (1639)...").
+- The set-ups after uv is in (engines.js `after`, run after the program check and before the marker, as in Node):
+  audio.js setupWorkshop (ACE-Step 1.5's zip from codeload.github.com at its pinned commit, `uv sync` in it, the sound
+  effects' Python, PyTorch and AudioLDM 2), setupVoice for Kokoro and Chatterbox (with the overrides file), and
+  model3d.js setupModel3d (Python 3.12 checked with --version, PyTorch, the add-on wheels through grab with
+  addonAllowed, `--no-deps`, the runtime packages, TRELLIS.2's zip, the weights through Bob's runner with HF_TOKEN
+  from the environment, GATED words, ready.json with two spaces). findSystemPython and getOwnPython as Node's: the
+  saved Python, Bob's own, the usual places (asked through `Machine::outside_exists`), `py -3.12`/`-3.11`, uv's
+  Pythons under APPDATA, Program Files; else `uv python install` (Mac, Linux) or NuGet's signed package checked and
+  unpacked by Bob's own unzip (Windows). uvEnv, the progress lines shown as `detail`, the phases (`setup` added) and the
+  one retry after Smart App Control's 0xc0e90002 are Node's; explainSetupError turns that code into plain words.
+- uv and Python run through `Outside::stream` (runner.rs stream): output from both streams handed over piece by piece
+  as it comes, split into trimmed lines per piece (a line cut between two pieces counts as two, as in Node), the last
+  3000 characters kept (4000 for the 3D workshop) and the last 400 (500) shown on failure, no time limit, Pause and
+  Cancel stopping the program ("Stopped."). Bob's environment with the step's keys on top.
+- Tested in tests/engine_setups.rs against fake servers and a fake uv, Python, runner and msiexec (each run kept with
+  its folder and environment): Kokoro with Bob's own Python from `uv python install`, Chatterbox after it; the audio
+  workshop with ACE-Step's zip, a retry after Smart App Control and its plain words when it blocks twice; Windows'
+  NuGet Python (and a damaged one refused); the 3D workshop through to ready.json, and a gated model; OpenSCAD's pin,
+  host and redirect checks; LibreOffice's exact msiexec line, its failure words and an off-site pin; a .zip engine on
+  Linux unpacked by Bob's own unzip. runner.rs tests stream with a real program (this test binary again): its lines,
+  code, tail and a stop. Unproven in our lab, as we have yet to test, with the real uv, msiexec and downloads, and on
+  Windows and Mac.
+
+Node's ways kept (quirks):
+
+- OpenSCAD on Windows never gets in, in Node or here: installOpenscad makes agentDir/openscad and then asks zip.js
+  unzip to unpack into it, and unzip refuses a folder that is already there ("<folder> already exists."). The checked
+  download stays in openscad-download. A fix belongs in Bob first (unzip into a side folder, as grab does).
+- After a failed step, what Node leaves stays: the download folders, ACE-Step's or TRELLIS.2's zip and temp folder when
+  their project isn't in it, a .part file.
+- Node puts the Python it found into its live settings (cfg.audio.systemPython) for the rest of its run; here it lives
+  for the set-up only, and later reads come from ready.json's `python`, which is the same Python once a step is marked.
+- ready.json is extended as Node extends it: what was there stays, `at` keeps its place; a ready.json that isn't an
+  object is started afresh (Node would fail on a null one).
+- An error naming Python or Smart App Control is not tried again (the shop's hopeless list).
+
+Differences:
+
+- ACE-Step's and TRELLIS.2's code downloads have a 15-minute limit in Node; here a connect timeout, the two-minute
+  quiet guard ("The download stopped coming...") and Pause or Cancel, with the file streamed to disk instead of held
+  in memory. Their redirects are followed by hand as grab's are.
+- Node's audio.js run leaves uv's standard input open; here it is closed after the (empty) input.
+- The answer to Download is the download's progress as startDownload left it, kept when the shop starts it, as
+  Node's `pub` is (before this, a download over in a few milliseconds could answer its finished line instead).
+- findSystemPython on Windows skips uv's Pythons when APPDATA is not set (Node would look in a folder relative to its
+  working folder).
 
 
 ## The engine keeper (engine_keeper.rs)

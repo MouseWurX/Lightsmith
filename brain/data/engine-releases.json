@@ -1459,5 +1459,171 @@
     "after": false
    }
   ]
+ },
+ "setups": {
+  "office": {
+   "version": "26.8.2.2",
+   "url": "https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.2.2/win/x86_64/LibreOffice_26.8.2.2_Win_x86-64.msi",
+   "sha256": "ff4b911403b67ee9e6249f820f9782c44bb32c94fdaa45b0da53a8e419e5307a",
+   "bytes": 375934976,
+   "checkedAgainstTdf": true
+  },
+  "openscad": {
+   "win-x64": {
+    "version": "2021.01",
+    "url": "https://files.openscad.org/OpenSCAD-2021.01-x86-64.zip",
+    "sha256": "fb0caabf5bbc89f8f2f80c10b79ae64d697aaff6efd58b2756f5d6270edb7ba7",
+    "bytes": 21884613
+   },
+   "linux-x64": null,
+   "linux-arm64": null
+  },
+  "audio": {
+   "pins": {
+    "ACE_STEP_15_COMMIT": "ca1e85fe9430179831e6bc6be790c332190a3866",
+    "TORCH": "2.7.1",
+    "TORCHAUDIO": "2.7.1",
+    "KOKORO_ONNX": "0.6.1",
+    "SOUNDFILE": "0.13.1",
+    "CHATTERBOX": "0.1.7"
+   },
+   "ownPython": {
+    "version": "3.12.10",
+    "url": "https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg",
+    "sha256": "0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8",
+    "bytes": 14515433
+   }
+  },
+  "model3d": {
+   "torch": "2.7.1",
+   "torchvision": "0.22.1",
+   "xformers": "0.0.31.post1",
+   "cudaIndex": "https://download.pytorch.org/whl/cu128",
+   "trellis": "75fbf0183001ed9876c8dbb35de6b68552ee08bd",
+   "weightsGB": 16.6,
+   "addons": {
+    "release": "model3d-addons-16",
+    "win-x64": [
+     {
+      "name": "utils3d-0.0.2-py3-none-any.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/utils3d-0.0.2-py3-none-any.whl",
+      "sha256": "be0f5a729f9ba23ebb9bd80349b1769044335d44ae483fa4e74e2943ca0dbd68",
+      "bytes": 88960
+     },
+     {
+      "name": "cumesh-0.0.1-cp312-cp312-win_amd64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/cumesh-0.0.1-cp312-cp312-win_amd64.whl",
+      "sha256": "9f51384214123ad50ee2809d6dc4eebbd2de80152706d07ac1aa36ea4e83bf06",
+      "bytes": 5588369
+     },
+     {
+      "name": "flex_gemm-1.0.0-cp312-cp312-win_amd64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/flex_gemm-1.0.0-cp312-cp312-win_amd64.whl",
+      "sha256": "83ddd4626ef5681c62bcc1d1e07f453be793af774c6b3919b1f22370c2066ffb",
+      "bytes": 503936
+     },
+     {
+      "name": "nvdiffrast-0.4.0-cp312-cp312-win_amd64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/nvdiffrast-0.4.0-cp312-cp312-win_amd64.whl",
+      "sha256": "2ac982291b86170d5f88eb22564a65c5547ea0ed75dc283ca2654062258c4998",
+      "bytes": 2382639
+     },
+     {
+      "name": "nvdiffrec_render-0.0.0-cp312-cp312-win_amd64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/nvdiffrec_render-0.0.0-cp312-cp312-win_amd64.whl",
+      "sha256": "ebaebd8b89bb99974d79c796f6d9aaeb1b51b58dacf64d85eee2cbf3e9dafd8b",
+      "bytes": 1139610
+     },
+     {
+      "name": "o_voxel-0.0.1-cp312-cp312-win_amd64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/o_voxel-0.0.1-cp312-cp312-win_amd64.whl",
+      "sha256": "ccc65d0cd1d70b14d4219203da44415c3bbf1e4257a83f731779a088e7fbc243",
+      "bytes": 283232
+     }
+    ],
+    "linux-x64": [
+     {
+      "name": "utils3d-0.0.2-py3-none-any.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/utils3d-0.0.2-py3-none-any.whl",
+      "sha256": "be0f5a729f9ba23ebb9bd80349b1769044335d44ae483fa4e74e2943ca0dbd68",
+      "bytes": 88960
+     },
+     {
+      "name": "cumesh-0.0.1-cp312-cp312-linux_x86_64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/cumesh-0.0.1-cp312-cp312-linux_x86_64.whl",
+      "sha256": "67b338db01b6e9be2d31463f54371f2c500d95e31f4c67f013b0397079a9d318",
+      "bytes": 17941140
+     },
+     {
+      "name": "flex_gemm-1.0.0-cp312-cp312-linux_x86_64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/flex_gemm-1.0.0-cp312-cp312-linux_x86_64.whl",
+      "sha256": "4c76b3dafdf32d9a2c28b1f0fe4af3662e41abf0fcc489f0833a3d5aed98250d",
+      "bytes": 3439821
+     },
+     {
+      "name": "nvdiffrast-0.4.0-cp312-cp312-linux_x86_64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/nvdiffrast-0.4.0-cp312-cp312-linux_x86_64.whl",
+      "sha256": "fd02bccdd71ad119f3257737fd31145dda0a4e1a0d92b7643b7c71cbaeaeab22",
+      "bytes": 17462065
+     },
+     {
+      "name": "nvdiffrec_render-0.0.0-cp312-cp312-linux_x86_64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/nvdiffrec_render-0.0.0-cp312-cp312-linux_x86_64.whl",
+      "sha256": "ffebbea9c92f3facecb27407420565436d46cece04d5a70a291f1babb213d9ca",
+      "bytes": 4440627
+     },
+     {
+      "name": "o_voxel-0.0.1-cp312-cp312-linux_x86_64.whl",
+      "url": "https://github.com/MouseWurX/Bob/releases/download/model3d-addons-16/o_voxel-0.0.1-cp312-cp312-linux_x86_64.whl",
+      "sha256": "25ddf8b96110a0b7dd27fe132e93ea2ccb952d9bb4dc95145d17b3a17a7d6fa9",
+      "bytes": 17796778
+     }
+    ]
+   },
+   "runtime": {
+    "win": [
+     "numpy<2.3",
+     "pillow",
+     "opencv-python-headless",
+     "imageio",
+     "imageio-ffmpeg",
+     "trimesh",
+     "easydict",
+     "tqdm",
+     "plyfile",
+     "zstandard",
+     "safetensors",
+     "huggingface_hub>=0.34,<1",
+     "transformers>=4.56,<5",
+     "kornia",
+     "timm",
+     "einops",
+     "scipy",
+     "scikit-image",
+     "triton-windows>=3.3,<3.4"
+    ],
+    "linux": [
+     "numpy<2.3",
+     "pillow",
+     "opencv-python-headless",
+     "imageio",
+     "imageio-ffmpeg",
+     "trimesh",
+     "easydict",
+     "tqdm",
+     "plyfile",
+     "zstandard",
+     "safetensors",
+     "huggingface_hub>=0.34,<1",
+     "transformers>=4.56,<5",
+     "kornia",
+     "timm",
+     "einops",
+     "scipy",
+     "scikit-image",
+     "triton>=3.3,<3.4"
+    ]
+   }
+  }
  }
 }

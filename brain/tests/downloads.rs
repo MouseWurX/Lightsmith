@@ -340,7 +340,7 @@ fn what_is_not_ported_answers_before_anything_is_added() {
     let body = bytes(1000);
     let port = serve(files_for(&body), Arc::new(Knobs::default()));
     let h = home("refused", &body, None, json!({}), port, None);
-    let r = call(&h.brain, "/api/models/download", json!({ "ids": ["added-tiny-brain", "engine:kokoro"], "equip": { "added-tiny-brain": ["bob"] } }));
+    let r = call(&h.brain, "/api/models/download", json!({ "ids": ["added-tiny-brain", "ace-step-music"], "equip": { "added-tiny-brain": ["bob"] } }));
     assert_eq!(r.status, 501, "{}", r.body);
     assert!(!h.root.join("home/inn/bob/downloads.json").exists());
     assert!(!h.root.join("home/inn/bob/equip-plan.json").exists(), "the plan is kept only once the download can start");
@@ -405,8 +405,8 @@ fn set_it_up_cards_download_and_fill_slots() {
     assert_eq!(r.body, json!({ "ok": true, "done": "equip" }));
     assert_eq!(settings_of(&h.root)["models"]["reviewer"], "added-tiny-brain");
     assert!(logbook(&h.root).contains(" | setup | put added-tiny-brain in its slot (your click)\n"));
-    // An engine this port can't set up yet (Kokoro's Python workshop): the card stays for Not now.
-    desk.add_offer(card("c3", json!({ "kind": "download", "ids": ["engine:kokoro", "added-tiny-brain"], "items": items, "sizeGB": 1, "size": "1.0 GB" })));
+    // A download this port can't make yet (ACE-Step's checkpoints): the card stays for Not now.
+    desk.add_offer(card("c3", json!({ "kind": "download", "ids": ["ace-step-music", "added-tiny-brain"], "items": items, "sizeGB": 1, "size": "1.0 GB" })));
     assert_eq!(call(&h.brain, "/api/setup/answer", json!({ "id": "c3", "yes": true })).status, 501);
     assert_eq!(call(&h.brain, "/api/setup/answer", json!({ "id": "c3", "yes": false })).body, json!({ "ok": true, "done": "none" }));
     // Too big for the disk: 2 GB to spare is asked for.

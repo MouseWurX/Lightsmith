@@ -35,5 +35,22 @@ for (const [key, [os_, arch]] of Object.entries(computers)) {
     };
   });
 }
+// What the installers and the set-ups after a download need (src/engine_install.rs, src/workshop.rs): LibreOffice's
+// and OpenSCAD's pinned downloads (null where a computer has none), the audio workshop's pinned packages and Bob's own
+// Python, and the 3D workshop's pinned PyTorch, TRELLIS.2 commit, weights size, add-on wheels and runtime packages.
+const audio = await import(pathToFileURL(path.join(app, 'src', 'audio.js')).href);
+const m3d = await import(pathToFileURL(path.join(app, 'src', 'model3d.js')).href);
+const addons = m3d.addonPins();
+table.setups = {
+  office: en.officePins().libreoffice || null,
+  openscad: Object.fromEntries(['win-x64', 'linux-x64', 'linux-arm64'].map((k) => [k, en.scadPinFor(k) || null])),
+  audio: { pins: audio.PINS, ownPython: audio.OWN_PYTHON },
+  model3d: {
+    torch: m3d.SOURCES.torch || '', torchvision: m3d.SOURCES.torchvision || '', xformers: m3d.SOURCES.xformers || '', cudaIndex: m3d.SOURCES.cudaIndex || '',
+    trellis: m3d.SOURCES.code?.trellis2?.commit || '', weightsGB: m3d.WEIGHTS_GB,
+    addons: { release: addons.release || '', 'win-x64': addons['win-x64'] || [], 'linux-x64': addons['linux-x64'] || [] },
+    runtime: { win: m3d.runtimePackages('win'), linux: m3d.runtimePackages('linux') }
+  }
+};
 fs.writeFileSync(out, JSON.stringify(table, null, 1) + '\n');
 console.log(`wrote ${out}`);
