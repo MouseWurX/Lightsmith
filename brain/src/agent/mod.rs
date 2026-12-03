@@ -15,6 +15,7 @@ pub mod bigint;
 pub mod calc;
 pub mod compare;
 pub mod data;
+pub mod facts;
 pub mod file_tools;
 pub mod flow;
 pub mod guards;
@@ -187,7 +188,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/brainCtxOn"), "a chat memory size picked for a brain"),
         (set("/sessionCtx"), "a chat memory size picked for a session"),
         (set("/sessionBrains"), "session brains (Deep thinking, Quick, Gaming)"),
-        (on("/webSearch"), "Web search"),
         (on("/allTools"), "Send all tools"),
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
@@ -202,6 +202,7 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/hands/enabled"), "Hands"),
         (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/planFirst"), "Plan before big jobs"),
+        (on("/readFirst"), "Read what you were given (facts-first.js readFirst)"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/receipts"), "Receipt tracker"),
@@ -233,7 +234,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
         (set("/llamacpp/templates"), "a chat template picked by hand"),
         (set("/stepCap"), "a test step cap"),
-        (set("/factsFirst"), "Facts first set by hand"),
         (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
         (set("/hands/held"), "the Hands kill switch"),
         (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),

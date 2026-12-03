@@ -60,7 +60,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 1 | status | GET /api/status, /api/brain | cut-over: parity on idle homes (fresh, status-coding, status-gaming); Ollama asked live, picture engine and queue as never started |
 | 2 | engine | Lamplight start/stop, health, model load | cut-over: command line and Lamplight keys match Node on 16 starts and 6 engine picks (tests/engine_args.rs), start/health/stop/crash restart against a fake server (tests/engine_life.rs); beside role, shared graphics, step fit, hot experts and Bob-Net spread not yet ported |
 | 3 | agent | POST /api/chat, /api/approve, /api/stop, GET /api/events: the agent loop, tools, Effort workflows | cut-over, wired: `--rust agent` sends the three POSTs to the Rust desk and bob-core streams /api/events itself (one frame per event, Bob's state and the waiting cards first, the 20 s beat, a closed window dropped); core/tests/agent.rs runs a turn through the front door against the fake model server |
-| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 170 requests in 60 recorded cases byte-identical, 7 more Max steps deliberately without thinking, 17 cases replayed only live (tests/prompts.rs); unported settings refused by name |
+| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home and Web search (the link opened first, Facts first): 170 requests in 60 recorded cases byte-identical, 7 web cases more, 7 more Max steps deliberately without thinking, 17 cases replayed only live (tests/prompts.rs); unported settings refused by name |
 | 3 | agent: live loop | POST /api/chat, /api/approve, /api/stop, /api/events, GET /api/queue and POST /api/queue/{cancel,retry,pause,resume,move,remove,clear}, GET /api/turn-changes, POST /api/turn-undo, POST /api/setup/answer (src/agent/live.rs, stream.rs, run_tools.rs, file_tools.rs, together.rs, stop_words.rs, handoff.rs, turn_changes.rs, chats.rs, self_help.rs) | cut-over: 78 recordings replayed live with the same requests, turn events, saved chat, older file and Undo records (tests/live.rs: every Effort and a mix of them in one chat, the core tools, write_file and edit_file with their diff cards, Allow all, the combined card with some steps ticked, reminders, search_files, show_made, offer_setup for a setting and for something to download, bob_help, Stop on a card and mid-reply, Pause and Resume, stop, wait and wrap words, Undo, history trimming, jobs picked up from the last run, a slow healthy server, Sum up and carry on, Tidy up now, a Set it up card answered), with queue.json, the queue events, the status line and the wake after a job as Node's; left: park for Gaming, mid-job messages and the rest in MAP.md |
 | 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time: quietForSeconds counts from each brain's own start or last POST, unit-tested); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
 | 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are the last check this brain made while it runs (Check now, POST /api/catalog/latest in model-writes); before one, the never-checked answer. Node's daily check stays Node's |
@@ -600,7 +600,7 @@ its card to the routine's own event list, which nobody reads; the port keeps nei
 |---|---|
 | calculate | ported (calc.js: exact fractions of big whole numbers, bigint.rs; the parser, functions, units, Node's number text); unit-tested against answers from Bob's calc.js. On unless switched off |
 | compare_files | ported (compare-files.js: Myers' difference walked as Bob walks it, word changes, readRoots and the secret files); unit-tested against Bob's compareText. Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files (doc-text.js) answer Unsupported |
-| query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite) |
+| query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite; why SQL stays unported is under Tools below) |
 | make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. In a chat its diagram event goes out as Node sends it and is kept with the answer (media) and in the ledger (recorded turn make-chart). Node's quirk kept: asked to "draw" a chart, the answer still gets "Bob didn't make a picture you asked for", as a diagram doesn't count as a picture |
 | fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link (doc-text.js) answers Unsupported; Private web's own route fails closed as in Node outside the desktop app |
 | web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services with a key answer Unsupported |
@@ -633,8 +633,39 @@ blocking (the person path), though nothing can be handed over without the deskto
 20-second limit on a look-up (connect timeout only, and Stop); the address parser is WHATWG's for http and https, with
 a host in other scripts sent as written (no xn-- form), unproven in our lab, as we have yet to test against curl; a
 character code naming half a surrogate pair becomes U+FFFD. In a routine there is no job and no answer, so the blocked
-sites are kept under "no-job" and there is no cap on free-page searches, as in Node's callTool. The chat still refuses
-Web search (check_settings): the link prefetch and Facts first around it are not ported.
+sites are kept under "no-job" and there is no cap on free-page searches, as in Node's callTool.
+
+In the chat (agent/flow.rs, live.rs, facts.rs), Web search is ported with what Bob's loop does around it: the prompt's
+link line (linkPrompt) in place of the "Web search is OFF" line; a link in the message opened by the app first
+(1.5.60: findLinks, its first link only; 1.5.65: "that page" opens the newest link of the last four messages), shown
+as a normal fetch_page step and put in the chat as a call with no id; part 1 of a page so opened answered "already
+open above" when the brain asks again (1.5.207); the same page and part again in one run answered "Not read again"
+(#48); after "I can't" with a link about, the link opened and one more go (LINK_NUDGE); and Facts first
+(facts-first.js, off by default: factsFirst 'high' for High and Max, 'all' for every level): the quiet step that
+writes down what he remembers (its tokens not shown, the reply kept out of the chat, CHECK_NOTE hidden after it), the
+send-back when an answer has no look-up behind it, and the app's "not checked" line when no source was read; his own
+review at High and Max with Effort on one brain checks the sources too and gets the web tools (brain-hats.js). The
+desk's web tools run through the brain's Fetch with a connect timeout only, Stop cutting a request under way, and the
+web state Node keeps at module level (pacing, robots.txt, the sites that blocked a job) shared with the routines.
+Recorded with a fake web (tests/prompts/fake-pc.mjs answers every request to another host from the case's pages,
+`web` in cases.json, and logs them as webAsked): web-search, web-link, web-link-again, web-link-earlier, facts-first,
+facts-unchecked and web-high, replayed in tests/live.rs (requests, events, saved chats and every request to the web)
+and tests/prompts.rs. links and Facts first's checks are compared with Node's own functions on 57 messages
+(tests/golden/facts.json from tests/prompts/gen-facts.mjs). Node's quirks kept: a bare address is a link only with
+one of web.js's 33 endings (lights.example/guide is not, so the brain opens it itself); every web result counts as a
+source read for Facts first (the outside-text marks put in front of it hide "No results" from webSourceRead's
+pattern), so "not checked" only shows when no web tool ran or one failed with an error; a trace step names the brain
+on the status line (none before the first brain loads). "Read what you were given" (readFirst) is refused by name.
+
+SQL (query_data's SELECT and SQLite files, make_chart's SQL) stays Unsupported by name. Node runs it on node:sqlite,
+which ships inside Node; the Rust way is rusqlite with its `bundled` feature, which builds SQLite's C source with the
+target's C compiler. Tried here (rusqlite 0.32, bundled): the Linux build and clippy pass, but neither cross target
+the kit checks builds. x86_64-pc-windows-gnu fails in libsqlite3-sys's build script with `failed to find tool
+"x86_64-w64-mingw32-gcc"`, and with CC=clang and --target=x86_64-w64-mingw32 with `'stdio.h' file not found` (no
+MinGW headers here). aarch64-apple-darwin fails with `cc: error: unrecognized command-line option '-arch'` (and
+`-mmacosx-version-min=11.0`), and with CC=clang with `'bits/libc-header-start.h' file not found` (no macOS SDK). So the
+dependency isn't added: a kit that can build both (a MinGW cross compiler and a macOS SDK, or a pure-Rust SQLite) is
+needed first.
 
 Node's quirks kept (a routine's tool box sends only the table's fields, which for some tools are not the names the
 tool reads):
