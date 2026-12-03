@@ -844,6 +844,8 @@ fn features(os: &str) -> Value {
 /// config.js isInside, on real paths (a path not there yet keeps its parent's real path).
 fn real(p: &Path) -> PathBuf {
     if let Ok(r) = std::fs::canonicalize(p) {
+        #[cfg(windows)]
+        let r = crate::js::real(&r);
         return r;
     }
     match (p.parent(), p.file_name()) {

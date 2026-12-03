@@ -482,7 +482,9 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut stem = format!("ls-live-{}-{n}-{name}", std::process::id());
     if let Some(len) = case.get("homeLen").and_then(Value::as_u64).map(|n| n as usize) {
-        let room = len.saturating_sub(tmp.display().to_string().len() + 1);
+        // The joined path's length: a top folder like C:\ already ends with its separator.
+        let t = tmp.display().to_string();
+        let room = len.saturating_sub(t.len() + usize::from(!t.ends_with(std::path::MAIN_SEPARATOR)));
         let short = format!("{:x}-{n:x}", std::process::id());
         if room >= short.len() {
             stem = format!("{short}{}", "x".repeat(room - short.len()));

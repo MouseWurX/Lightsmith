@@ -95,6 +95,8 @@ pub fn read_only_roots(cfg: &Value) -> Vec<String> {
 fn norm(m: &Machine, p: &Path) -> String {
     fn real(p: &Path) -> PathBuf {
         if let Ok(r) = std::fs::canonicalize(p) {
+        #[cfg(windows)]
+        let r = crate::js::real(&r);
             return r;
         }
         match (p.parent(), p.file_name()) {
