@@ -37,12 +37,15 @@ pub mod logbook;
 pub mod maestro;
 pub mod model_writes;
 pub mod lab;
+pub mod lab_cut;
 pub mod lab_gguf;
 pub mod lab_guard;
 pub mod lab_home;
 pub mod lab_jobs;
 pub mod lab_pages;
 pub mod lab_plans;
+pub mod lab_quiz;
+pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
 pub mod lab_view;
@@ -207,18 +210,20 @@ pub struct Brain {
     pub box_cache: std::sync::Arc<secret_box::BoxCache>,
     /// The kept voice workers (Kokoro, Chatterbox), stopped after ten quiet minutes.
     pub voices: std::sync::Arc<voice_run::Workers>,
+    /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
+    pub lab: lab_run::Lab,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), lab: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), lab: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -267,7 +272,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), lab: self.lab.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -384,7 +389,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/use", handle: lab_jobs::use_run },
     // Stopping the Lab's jobs (lab_jobs.rs), cut-over: the Lab's job and Peek inside's engine are Node's memory, and a
     // running step is a program Node started (stopping one answers 501 by name).
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/stop", handle: lab_jobs::stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/start", handle: lab_run::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/stop", handle: lab_run::stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },

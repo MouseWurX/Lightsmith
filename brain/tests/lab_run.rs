@@ -1,0 +1,763 @@
+// The Lab's job runner (lab_run.rs) with fake engines: a make job from start to its measurement records, Stop pressed
+// while a program runs, a program that fails, a server that only starts on the processor or not at all, the checks
+// before a job starts, Try it first and the coverage cut with folding. And the cutters themselves (cut, fold, a
+// reader without sight or hearing, the busiest experts from a count file) byte for byte against Bob's own.
+//
+// This test runs without libtest (harness = false in Cargo.toml) so that its own program can be every engine: copied
+// into a test home as llama-server, llama-imatrix and llama-quantize, it acts as the one its file is named after
+// (fake_* below), scripted by fake.json beside it. No model is ever run, and nothing reaches the internet.
+//
+// Every fake writes a heartbeat file while it runs and ends by itself when its test home is gone, so a test can tell
+// that every program a job started has stopped, and none outlives a failed test.
+//
+// The cutters are compared live with Bob (tests/lab/node-cut.mjs) when BOB_APP names his app folder; without it the
+// answers recorded last time (tests/golden/lab-cut.json) stand in.
+//   Record: BOB_APP=<bob>/app LIGHTSMITH_RECORD=1 cargo test --release -p lightsmith-brain --test lab_run
+
+#[path = "support/bob.rs"]
+mod bob;
+
+use lightsmith_brain::lab_cut::{self, Cut, Signal};
+use lightsmith_brain::lab_gguf::{header_bytes, TensorSpec, W};
+use lightsmith_brain::{find, Brain, Call, Home, Machine, Reply, ROUTES};
+use serde_json::{json, Value};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
+
+const HERE: &str = env!("CARGO_MANIFEST_DIR");
+
+// ---------------------------------------------------------------- GGUF fixtures with real numbers in them
+
+/// A tensor and its bytes.
+struct T {
+    name: String,
+    dims: Vec<u64>,
+    kind: u32,
+    data: Vec<u8>,
+}
+
+/// A small, steady stream of numbers between -1 and 1.
+fn numbers(seed: u32, n: usize) -> Vec<f32> {
+    let mut x = seed.wrapping_mul(2654435761).wrapping_add(12345);
+    (0..n)
+        .map(|_| {
+            x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+            ((x >> 8) as f32 / (1u32 << 24) as f32) * 2.0 - 1.0
+        })
+        .collect()
+}
+
+fn f16_bits(v: f32) -> u16 {
+    let x = v.to_bits();
+    let sign = ((x >> 16) & 0x8000) as u16;
+    let e = ((x >> 23) & 0xff) as i32 - 127 + 15;
+    let m = x & 0x7fffff;
+    if e <= 0 {
+        return sign;
+    }
+    sign | ((e as u16) << 10) | ((m >> 13) as u16)
+}
+
+fn floats(kind: u32, v: &[f32]) -> Vec<u8> {
+    let mut b = vec![];
+    for x in v {
+        match kind {
+            0 => b.extend(x.to_le_bytes()),
+            1 => b.extend(f16_bits(*x).to_le_bytes()),
+            _ => b.extend(((x.to_bits() >> 16) as u16).to_le_bytes()),
+        }
+    }
+    b
+}
+
+fn t(name: &str, dims: &[u64], kind: u32, seed: u32) -> T {
+    let n = dims.iter().product::<u64>() as usize;
+    T { name: name.into(), dims: dims.to_vec(), kind, data: floats(kind, &numbers(seed, n)) }
+}
+
+/// A GGUF file: the header, padded to 32, then each tensor's bytes at 32-byte places.
+fn write_gguf_file(path: &Path, kv: &[(String, W)], tensors: &[T]) {
+    let mut off = 0u64;
+    let specs: Vec<TensorSpec> = tensors
+        .iter()
+        .map(|x| {
+            let s = TensorSpec { name: x.name.clone(), dims: x.dims.clone(), kind: x.kind, offset: off };
+            off = (off + x.data.len() as u64).div_ceil(32) * 32;
+            s
+        })
+        .collect();
+    let mut b = header_bytes(kv, &specs);
+    b.resize(b.len().div_ceil(32) * 32, 0);
+    let start = b.len();
+    for (x, s) in tensors.iter().zip(&specs) {
+        b.resize(start + s.offset as usize, 0);
+        b.extend(&x.data);
+    }
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    std::fs::write(path, b).unwrap();
+}
+
+fn k(s: &str, w: W) -> (String, W) {
+    (s.to_string(), w)
+}
+
+const E: u64 = 4;
+const H: u64 = 8;
+const I: u64 = 4;
+const LAYERS: u64 = 2;
+
+/// A brain made of experts: 2 layers of 4 experts, 2 used for every word, its expert parts stored as `kind`
+/// (1 F16, 30 BF16), its file type `ft` (1 F16, 32 BF16).
+fn moe_brain(path: &Path, kind: u32, ft: u32) {
+    let kv = vec![
+        k("general.architecture", W::Str("qwen3moe".into())),
+        k("general.name", W::Str("Test Experts".into())),
+        k("general.file_type", W::U32(ft)),
+        k("qwen3moe.block_count", W::U32(LAYERS as u32)),
+        k("qwen3moe.embedding_length", W::U32(H as u32)),
+        k("qwen3moe.expert_count", W::U32(E as u32)),
+        k("qwen3moe.expert_used_count", W::U32(2)),
+        k("qwen3moe.expert_feed_forward_length", W::U32(I as u32)),
+    ];
+    let mut ts = vec![t("token_embd.weight", &[H, 16], 0, 1)];
+    for li in 0..LAYERS as u32 {
+        let s = 10 * (li + 1);
+        ts.push(t(&format!("blk.{li}.attn_norm.weight"), &[H], 0, s));
+        ts.push(t(&format!("blk.{li}.ffn_gate_inp.weight"), &[H, E], 0, s + 1));
+        ts.push(t(&format!("blk.{li}.ffn_gate_exps.weight"), &[H, I, E], kind, s + 2));
+        ts.push(t(&format!("blk.{li}.ffn_up_exps.weight"), &[H, I, E], kind, s + 3));
+        ts.push(t(&format!("blk.{li}.ffn_down_exps.weight"), &[I, H, E], kind, s + 4));
+    }
+    ts.push(t("output_norm.weight", &[H], 0, 99));
+    write_gguf_file(path, &kv, &ts);
+}
+
+/// A picture and sound reader with both senses.
+fn reader(path: &Path) {
+    let kv = vec![k("general.architecture", W::Str("clip".into())), k("clip.has_vision_encoder", W::Bool(true)), k("clip.has_audio_encoder", W::Bool(true))];
+    let ts = vec![t("v.blk.0.attn.weight", &[4, 4], 0, 3), t("mm.0.weight", &[4, 4], 0, 4), t("a.blk.0.attn.weight", &[4, 4], 0, 5), t("mm.a.mlp.0.weight", &[4, 4], 0, 6)];
+    write_gguf_file(path, &kv, &ts);
+}
+
+/// What llama-imatrix writes for the Lab: one count per expert for each layer. A lesson file's name moves the busiest
+/// expert, so each skill uses its own.
+fn counts_file(path: &Path, lessons: &str) {
+    let salt = Path::new(lessons).file_name().map(|n| n.to_string_lossy().bytes().map(u64::from).sum::<u64>()).unwrap_or(0);
+    let mut ts = vec![];
+    for li in 0..LAYERS {
+        let row: Vec<f32> = (0..E).map(|e| if e == (li + salt) % E { 100.0 } else { 1.0 + e as f32 }).collect();
+        ts.push(T { name: format!("blk.{li}.ffn_gate_exps.weight.counts"), dims: vec![E], kind: 0, data: floats(0, &row) });
+    }
+    write_gguf_file(path, &[k("general.type", W::Str("imatrix".into()))], &ts);
+}
+
+// ---------------------------------------------------------------- the fake engines
+
+fn script(dir: &Path) -> Value {
+    std::fs::read_to_string(dir.join("fake.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({}))
+}
+
+fn note(dir: &Path, line: &str) {
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("fake.log")) {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+/// The heartbeat: a count written every 30 ms while this program runs. The program ends by itself when its test home
+/// is gone (a test that failed or ended without stopping it) or after five minutes.
+fn heartbeat(dir: &Path) {
+    let beats = dir.join("beats");
+    let _ = std::fs::create_dir_all(&beats);
+    let me = beats.join(std::process::id().to_string());
+    let home = dir.to_path_buf();
+    std::thread::spawn(move || {
+        let began = Instant::now();
+        let mut n = 0u64;
+        loop {
+            n += 1;
+            let _ = std::fs::write(&me, n.to_string());
+            if !home.join("fake.json").exists() || began.elapsed() > Duration::from_secs(300) {
+                std::process::exit(9);
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    });
+}
+
+fn fake(role: &str) {
+    let exe = std::env::current_exe().unwrap();
+    let dir = exe.parent().unwrap().to_path_buf();
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let s = script(&dir);
+    let on = |key: &str| s[key] == json!(true);
+    let arg = |f: &str| argv.iter().position(|a| a == f).and_then(|i| argv.get(i + 1)).cloned().unwrap_or_default();
+    heartbeat(&dir);
+    note(&dir, &format!("{role}\t{}", argv.join("\t")));
+    match role {
+        "llama-imatrix" => {
+            if on("imatrixHang") {
+                println!("computing over the lessons");
+                loop {
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+            }
+            if on("imatrixFailFit") && argv.iter().any(|a| a == "--fit") {
+                eprintln!("ggml: not enough memory on the card");
+                std::process::exit(1);
+            }
+            counts_file(Path::new(&arg("-o")), &arg("-f"));
+            println!("imatrix: saved");
+        }
+        "llama-quantize" => {
+            if on("quantizeFail") {
+                eprintln!("llama_model_quantize: reading the file");
+                eprintln!("error: first");
+                eprintln!("error: second");
+                std::process::exit(2);
+            }
+            let rest: Vec<&String> = if argv.first().map(String::as_str) == Some("--imatrix") { argv[2..].iter().collect() } else { argv.iter().collect() };
+            std::fs::copy(rest[0], rest[1]).unwrap();
+            println!("quantize: done");
+        }
+        _ => fake_server(&dir, &argv, &s),
+    }
+}
+
+fn fake_server(dir: &Path, argv: &[String], s: &Value) {
+    let arg = |f: &str| argv.iter().position(|a| a == f).and_then(|i| argv.get(i + 1)).cloned().unwrap_or_default();
+    let fit = argv.iter().any(|a| a == "--fit");
+    if s["serverFailAll"] == json!(true) || (s["serverFailFit"] == json!(true) && fit) {
+        eprintln!("load: reading the brain");
+        eprintln!("error: one");
+        eprintln!("error: two");
+        eprintln!("error: three");
+        std::process::exit(1);
+    }
+    let port: u16 = arg("--port").parse().expect("--port");
+    let listener = std::net::TcpListener::bind(("127.0.0.1", port)).expect("port");
+    let masked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let be = s["brainEngine"] == json!(true);
+    for conn in listener.incoming() {
+        let Ok(mut c) = conn else { continue };
+        let (dir, s, masked) = (dir.to_path_buf(), s.clone(), masked.clone());
+        std::thread::spawn(move || {
+            let mut got = vec![];
+            let mut buf = [0u8; 8192];
+            let (head, body) = loop {
+                let n = c.read(&mut buf).unwrap_or(0);
+                if n == 0 {
+                    return;
+                }
+                got.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&got).into_owned();
+                if let Some((h, b)) = text.split_once("\r\n\r\n") {
+                    let len = h.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+                    if b.len() >= len {
+                        break (h.to_string(), b.to_string());
+                    }
+                }
+            };
+            let mut first = head.split_whitespace();
+            let (method, path) = (first.next().unwrap_or("").to_string(), first.next().unwrap_or("").to_string());
+            let answer = |c: &mut std::net::TcpStream, status: &str, body: &str| {
+                let _ = c.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
+            };
+            match (method.as_str(), path.as_str()) {
+                ("GET", "/health") => answer(&mut c, "200 OK", "{\"status\":\"ok\"}"),
+                ("GET", "/expert-mask") if be => answer(&mut c, "200 OK", "{\"keep\":null}"),
+                ("POST", "/expert-mask") if be => {
+                    note(&dir, &format!("mask\t{body}"));
+                    let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    masked.store(!v["keep"].is_null(), std::sync::atomic::Ordering::SeqCst);
+                    answer(&mut c, "200 OK", "{\"ok\":true}")
+                }
+                ("POST", "/v1/chat/completions") => {
+                    let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
+                    if s["chatHang"] == json!(true) {
+                        let _ = c.write_all(b"data: {\"choices\":[{\"delta\":{\"content\":\"Thinking\"}}]}\n\n");
+                        loop {
+                            std::thread::sleep(Duration::from_secs(1));
+                        }
+                    }
+                    let key = if masked.load(std::sync::atomic::Ordering::SeqCst) { "maskedReply" } else { "reply" };
+                    let reply = s[key].as_str().unwrap_or("I am not sure.");
+                    let ev = |v: Value| format!("data: {v}\n\n");
+                    let mut out = ev(json!({ "choices": [{ "delta": { "content": reply } }] }));
+                    out += &ev(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "timings": { "predicted_per_second": 20.0, "prompt_per_second": 100.0 } }));
+                    out += "data: [DONE]\n\n";
+                    let _ = c.write_all(out.as_bytes());
+                }
+                _ => answer(&mut c, "404 Not Found", "{\"error\":\"not found\"}"),
+            }
+        });
+    }
+}
+
+// ---------------------------------------------------------------- a test home
+
+struct Lab {
+    root: PathBuf,
+    tools: PathBuf,
+    brain: Brain,
+}
+
+impl Drop for Lab {
+    fn drop(&mut self) {
+        // A job still running (a failed test) is stopped first, then its fakes see their home go.
+        self.brain.lab.stop();
+        let until = Instant::now() + Duration::from_secs(10);
+        while self.brain.lab.busy() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = std::fs::remove_file(self.tools.join("fake.json"));
+        std::thread::sleep(Duration::from_millis(100));
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+const LESSON: &str = "The kettle boils at the top of the hill a little sooner than by the sea, since the air presses less. ";
+
+fn lessons_file(path: &Path) {
+    let mut lines = vec![];
+    for (i, skill) in ["talk", "sums"].iter().enumerate() {
+        for n in 0..10 {
+            let text = format!("{skill} lesson {n}. {}", LESSON.repeat(12 + i));
+            lines.push(json!({ "skill": skill, "messages": [{ "role": "user", "content": text }, { "role": "assistant", "content": format!("Noted, lesson {n}.") }] }).to_string());
+        }
+    }
+    std::fs::write(path, lines.join("\n") + "\n").unwrap();
+}
+
+fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
+    let root = std::env::temp_dir().join(format!("ls-labrun-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let home = root.join("home");
+    let tools = home.join("brain-engine");
+    std::fs::create_dir_all(home.join("inn/bob")).unwrap();
+    std::fs::create_dir_all(&tools).unwrap();
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let me = std::env::current_exe().unwrap();
+    for n in ["llama-server", "llama-imatrix", "llama-quantize"] {
+        std::fs::copy(&me, tools.join(format!("{n}{ext}"))).unwrap();
+    }
+    std::fs::write(tools.join("fake.json"), fake_script.to_string()).unwrap();
+    moe_brain(&home.join("own/moe-f16.gguf"), 1, 1);
+    reader(&home.join("own/moe-mmproj.gguf"));
+    lessons_file(&home.join("lessons.jsonl"));
+    let p = |x: &Path| x.to_string_lossy().into_owned();
+    let cfg = json!({
+        "gpuVramGB": 16,
+        "labEngine": "brainengine",
+        "ownModels": [{ "id": "own-moe", "name": "Test Experts", "gguf": p(&home.join("own/moe-f16.gguf")), "mmproj": p(&home.join("own/moe-mmproj.gguf")) }],
+    });
+    std::fs::write(root.join("config.json"), cfg.to_string()).unwrap();
+    std::fs::write(home.join("inn/bob/settings.json"), settings.to_string()).unwrap();
+    let h = Home::from_env(&|k| match k {
+        "BOB_CONFIG" => Some(p(&root.join("config.json"))),
+        "BOB_AGENT_DIR" => Some(p(&home)),
+        _ => None,
+    })
+    .unwrap();
+    let mut m = Machine { home_dir: home.clone(), ..Machine::test() };
+    if cfg!(windows) {
+        m.platform = "win32".into();
+    }
+    Lab { root, tools, brain: Brain::with_machine(h, m) }
+}
+
+impl Lab {
+    fn post(&self, path: &str, body: Value) -> Reply {
+        let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+        let r = find(&groups, "POST", path).expect("a ported route");
+        (r.handle)(&self.brain, &Call::post(path, body))
+    }
+    fn lessons(&self) -> String {
+        self.root.join("home/lessons.jsonl").to_string_lossy().into_owned()
+    }
+    fn made(&self, slug: &str) -> PathBuf {
+        self.root.join("home/models/bob/lab").join(slug)
+    }
+    fn log(&self) -> Vec<String> {
+        std::fs::read_to_string(self.tools.join("fake.log")).unwrap_or_default().lines().map(str::to_string).collect()
+    }
+    fn runs(&self) -> Value {
+        serde_json::from_str(&std::fs::read_to_string(self.root.join("home/inn/bob/lab/runs.json")).unwrap()).unwrap()
+    }
+    /// Every fake this home started has stopped: no heartbeat moves.
+    fn all_stopped(&self) {
+        let read = || -> Vec<(String, String)> {
+            let mut v: Vec<(String, String)> = std::fs::read_dir(self.tools.join("beats")).map(|r| r.flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).unwrap_or_default())).collect()).unwrap_or_default();
+            v.sort();
+            v
+        };
+        let a = read();
+        std::thread::sleep(Duration::from_millis(400));
+        let b = read();
+        assert_eq!(a, b, "a program the job started is still running");
+    }
+}
+
+/// Events until `done` says so (or 120 s pass), all of them.
+fn until(rx: &Receiver<Value>, done: impl Fn(&Value) -> bool) -> Vec<Value> {
+    let end = Instant::now() + Duration::from_secs(120);
+    let mut seen = vec![];
+    while Instant::now() < end {
+        if let Ok(ev) = rx.recv_timeout(Duration::from_millis(100)) {
+            let stop = done(&ev);
+            seen.push(ev);
+            if stop {
+                return seen;
+            }
+        }
+    }
+    panic!("no end in sight; events: {seen:#?}");
+}
+
+fn is_done(ev: &Value) -> bool {
+    ev["type"] == "lab-done"
+}
+
+fn read(p: &Path) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))).unwrap()
+}
+
+// ---------------------------------------------------------------- the tests
+
+fn a_make_job_runs_to_the_end() {
+    let lab = lab_home("make", json!({ "imatrixFailFit": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "Small Test", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons(), "chunks": 40 }, "smaller": { "cut": { "how": "busiest", "keep": 2 }, "files": ["Q4_K_M"], "sight": true, "measure": true } });
+    let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let started = &r.body["started"];
+    assert_eq!(started["state"], "running");
+    assert!(started["id"].as_str().unwrap().starts_with("lab-"));
+    let ids: Vec<&str> = started["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare"]);
+    let evs = until(&rx, is_done);
+    let done = evs.last().unwrap();
+    assert_eq!(done["ok"], true, "{done}");
+    assert_eq!(done["name"], "Small Test");
+    assert!(done["score"].is_number(), "{done}");
+    // Each step said running, then done, in order.
+    let mut order = vec![];
+    for ev in &evs {
+        if ev["type"] == "lab" {
+            let step = ev["run"]["step"].as_str().unwrap_or("").to_string();
+            if order.last() != Some(&step) {
+                order.push(step);
+            }
+        }
+    }
+    assert_eq!(order, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare", ""]);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "done");
+    assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done" && s["ms"].is_number()), "{run}");
+    assert_eq!(run["report"]["made"]["engine"], "llama.cpp");
+    assert_eq!(run["report"]["from"]["where"], "card");
+    let dir = lab.made("small-test");
+    for f in ["lessons.txt", "counts.gguf", "small-test-keep.json", "small-test-2x.gguf", "small-test-reader.gguf", "imatrix.gguf", "small-test-Q4_K_M.gguf", "lab-report.json", "measure.json", "measure-parent.json", "lab.log"] {
+        assert!(dir.join(f).is_file(), "{f} wasn't made");
+    }
+    assert_eq!(read(&dir.join("small-test-keep.json"))["layers"], json!([[1, 3], [2, 3]]));
+    let m = read(&dir.join("measure.json"));
+    assert_eq!(m["brain"]["name"], "Small Test");
+    assert_eq!(m["brain"]["parent"], "Test Experts");
+    assert_eq!(m["brain"]["expertsKept"], 2);
+    assert_eq!(m["brain"]["sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(m["where"]["card"], "16 GB card");
+    assert_eq!(m["where"]["engine"], "llama.cpp");
+    assert_eq!(read(&dir.join("measure-parent.json"))["brain"]["expertsKept"], 4);
+    // The reader lost its sight and kept its hearing.
+    let g = lightsmith_brain::lab_gguf::read_gguf(&dir.join("small-test-reader.gguf")).unwrap();
+    assert_eq!(g.tensors.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["a.blk.0.attn.weight", "mm.a.mlp.0.weight"]);
+    // llama-imatrix failed on the card each time, then ran on the processor.
+    let im: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-imatrix")).collect();
+    assert_eq!(im.len(), 4, "{im:?}");
+    assert!(im[0].ends_with("--fit\ton") && im[1].ends_with("-ngl\t0"), "{im:?}");
+    let q: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-quantize")).collect();
+    assert_eq!(q.len(), 1);
+    assert!(q[0].starts_with("llama-quantize\t--imatrix\t"), "{q:?}");
+    assert!(!lab.brain.lab.busy());
+    // Use in Bob marks the run the Lab holds, and saves it.
+    let u = lab.post("/api/lab/use", json!({ "run": run["id"] }));
+    assert_eq!(u.body, json!({ "id": "lab-small-test", "name": "Small Test (made in the Lab)" }));
+    assert_eq!(lab.runs().as_array().unwrap().last().unwrap()["used"], true);
+    assert_eq!(lab.brain.lab.runs(&lab.brain.cfg()).last().unwrap()["used"], true);
+    lab.all_stopped();
+}
+
+fn stop_while_a_program_runs() {
+    let lab = lab_home("stop", json!({ "imatrixHang": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    assert_eq!(lab.post("/api/lab/stop", json!({})).body, json!({ "stopped": false }));
+    let recipe = json!({ "name": "Stopped One", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons() }, "smaller": { "cut": { "how": "busiest", "keep": 2 } } });
+    assert_eq!(lab.post("/api/lab/start", json!({ "recipe": recipe })).status, 200);
+    until(&rx, |ev| ev["run"]["step"] == "count");
+    let end = Instant::now() + Duration::from_secs(30);
+    while !lab.log().iter().any(|l| l.starts_with("llama-imatrix")) {
+        assert!(Instant::now() < end, "llama-imatrix never started");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // A second job waits for this one.
+    let again = lab.post("/api/lab/start", json!({ "recipe": recipe }));
+    assert_eq!((again.status, again.body["error"].clone()), (400, json!("The Lab is already busy with a job. Wait for it, or stop it.")));
+    assert_eq!(lab.post("/api/lab/stop", json!({})).body, json!({ "stopped": true }));
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Stopped One", "ok": false, "error": "You stopped it." }));
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "stopped");
+    assert_eq!(run["steps"][1], json!({ "id": "count", "label": "Count which experts the lessons use", "state": "failed" }));
+    assert_eq!(lab.post("/api/lab/stop", json!({})).body, json!({ "stopped": false }));
+    lab.all_stopped();
+}
+
+fn a_program_that_fails() {
+    let lab = lab_home("fail", json!({ "quantizeFail": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "Broken", "from": "own-moe", "smaller": { "files": ["Q4_K_M"] } });
+    assert_eq!(lab.post("/api/lab/start", json!({ "recipe": recipe })).status, 200);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["error"], "llama-quantize stopped (code 2): error: first | error: second");
+    let runs = lab.runs();
+    assert_eq!(runs.as_array().unwrap().last().unwrap()["state"], "failed");
+    let log = std::fs::read_to_string(lab.made("broken").join("lab.log")).unwrap();
+    assert!(log.contains(" failed: llama-quantize stopped (code 2)"), "{log}");
+    lab.all_stopped();
+}
+
+fn a_server_on_the_processor_and_one_that_never_starts() {
+    let lab = lab_home("cpu", json!({ "serverFailFit": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "Slow One", "from": "own-moe", "smaller": { "files": ["Q8_0"] }, "test": { "compare": false } });
+    assert_eq!(lab.post("/api/lab/start", json!({ "recipe": recipe })).status, 200);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
+    let m = read(&lab.made("slow-one").join("measure.json"));
+    assert_eq!(m["where"]["card"], "processor only");
+    assert!(!lab.made("slow-one").join("measure-parent.json").exists());
+    lab.all_stopped();
+    drop(lab);
+
+    let lab = lab_home("nostart", json!({ "serverFailAll": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    assert_eq!(lab.post("/api/lab/start", json!({ "recipe": recipe })).status, 200);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["error"], "The brain didn't start in the Lab test. llama-server said: error: one | error: two | error: three");
+    lab.all_stopped();
+}
+
+fn the_checks_before_a_job() {
+    let recipe = json!({ "name": "X", "from": "own-moe", "smaller": { "files": ["Q4_K_M"] } });
+    let lab = lab_home("checks", json!({}), json!({ "computerLab": false }));
+    let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("The Computer Science Lab is off. Turn it on in Settings, How Bob works, Brains.")));
+    drop(lab);
+    let lab = lab_home("gaming", json!({}), json!({ "session": "light" }));
+    let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("Gaming is on, so the Lab waits. Switch the session to Normal to run it.")));
+    drop(lab);
+    let lab = lab_home("problems", json!({}), json!({}));
+    let r = lab.post("/api/lab/start", json!({ "recipe": { "from": "own-moe", "smaller": { "files": ["Q4_K_M"] } } }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("Give the new brain a name.")));
+    let mut c = Call::post("/api/lab/start", json!({ "recipe": recipe }));
+    c.local = false;
+    assert_eq!(lightsmith_brain::lab_run::start(&lab.brain, &c).status, 403);
+    c.path = "/api/lab/stop".into();
+    assert_eq!(lightsmith_brain::lab_run::stop(&lab.brain, &c).status, 403);
+    assert!(!lab.root.join("home/inn/bob/lab/runs.json").exists(), "no run was started");
+}
+
+fn try_it_first() {
+    let lab = lab_home("try", json!({ "brainEngine": true, "reply": "Paris", "maskedReply": "Paris" }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "Tried", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons() }, "smaller": { "cut": { "how": "busiest", "keep": 2 }, "try": true } });
+    let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["lessons", "count", "try", "cut", "reader", "test"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
+    let masks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("mask\t")).collect();
+    assert_eq!(masks, ["mask\t{\"keep\":null}", "mask\t{\"keep\":[[1,3],[2,3]]}"]);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert!(run["report"]["tried"]["full"].is_number() && run["report"]["tried"]["masked"].is_number(), "{run}");
+    // Try it first's full score stands in for the brain it came from.
+    assert_eq!(run["report"]["from"]["engine"], "Brain Engine");
+    assert_eq!(read(&lab.made("tried").join("measure-parent.json"))["where"]["engine"], "Brain Engine");
+    // The test of the new brain found Brain Engine too (it answers /expert-mask).
+    assert_eq!(run["report"]["made"]["engine"], "Brain Engine");
+    lab.all_stopped();
+}
+
+fn a_coverage_cut_folded() {
+    let lab = lab_home("cover", json!({}), json!({}));
+    let rx = lab.brain.lab.listen();
+    let recipe = json!({ "name": "Covered", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons() }, "smaller": { "cut": { "how": "cover", "cover": 0.9, "fold": true } }, "test": { "compare": false } });
+    let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["lessons", "count", "count", "cut", "reader", "test"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
+    let dir = lab.made("covered");
+    let cov = read(&dir.join("coverage.json"));
+    assert_eq!(cov["experts"], 2);
+    assert_eq!(cov["of"], 4);
+    assert_eq!(cov["skills"].as_array().unwrap().iter().map(|s| s["name"].clone()).collect::<Vec<_>>(), [json!("talk"), json!("sums")]);
+    let keep = read(&dir.join("covered-keep.json"));
+    assert_eq!(keep["skills"], json!(["talk", "sums"]));
+    assert_eq!(keep["strong_cover"], 0.99);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    // Node counts the folded experts over every layer (two in each here).
+    assert_eq!(run["report"]["folded"], json!({ "experts": 4, "kept": 2 }));
+    assert_eq!(run["report"]["coverage"], cov);
+    let g = lightsmith_brain::lab_gguf::read_gguf(&dir.join("covered-coverx.gguf")).unwrap();
+    assert_eq!(g.meta["qwen3moe.expert_count"], 2);
+    // The reader is copied as it is.
+    assert_eq!(std::fs::read(dir.join("covered-reader.gguf")).unwrap(), std::fs::read(lab.root.join("home/own/moe-mmproj.gguf")).unwrap());
+    lab.all_stopped();
+}
+
+/// The cutters, byte for byte against Bob's.
+fn the_cutters_match_bob() {
+    let root = std::env::temp_dir().join(format!("ls-labcut-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    struct Gone(PathBuf);
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _gone = Gone(root.clone());
+    let f16 = root.join("moe-f16.gguf");
+    let bf16 = root.join("moe-bf16.gguf");
+    let mm = root.join("mmproj.gguf");
+    let counts = root.join("counts.gguf");
+    moe_brain(&f16, 1, 1);
+    moe_brain(&bf16, 30, 32);
+    reader(&mm);
+    counts_file(&counts, "lessons.txt");
+    let c: lab_cut::Counts = vec![Some(vec![5.0, 1.0, 3.0, 0.0]), Some(vec![0.0, 2.0, 2.0, 7.0])];
+    let p = |x: &Path| x.to_string_lossy().into_owned();
+    let out = |n: &str| p(&root.join(format!("{n}.gguf")));
+    let jobs = json!([
+        { "name": "cut", "kind": "cut", "src": p(&f16), "dst": out("cut"), "keep": [[0, 2], [3, 1]] },
+        { "name": "cut-one", "kind": "cut", "src": p(&f16), "dst": out("cut-one"), "keep": [[0], [1]] },
+        { "name": "cut-all", "kind": "cut", "src": p(&f16), "dst": out("cut-all"), "keep": [[0, 1, 2, 3], [0, 1, 2, 3]] },
+        { "name": "cut-repeat", "kind": "cut", "src": p(&f16), "dst": out("cut-repeat"), "keep": [[0, 0], [1, 2]] },
+        { "name": "fold", "kind": "fold", "src": p(&f16), "dst": out("fold"), "keep": [[0, 2], [1, 3]], "counts": c },
+        { "name": "fold-even", "kind": "fold", "src": p(&f16), "dst": out("fold-even"), "keep": [[1, 2], [0, 3]], "counts": null },
+        { "name": "fold-bf16", "kind": "fold", "src": p(&bf16), "dst": out("fold-bf16"), "keep": [[0, 2], [1, 3]], "counts": c },
+        { "name": "fold-three", "kind": "fold", "src": p(&bf16), "dst": out("fold-three"), "keep": [[0, 1, 3], [0, 2, 3]], "counts": c },
+        { "name": "reader-sight", "kind": "reader", "src": p(&mm), "dst": out("reader-sight"), "drop": "sight" },
+        { "name": "reader-hearing", "kind": "reader", "src": p(&mm), "dst": out("reader-hearing"), "drop": "hearing" },
+        { "name": "counts", "kind": "counts", "src": p(&counts), "keep": 2 },
+    ]);
+    let mut mine = serde_json::Map::new();
+    for j in jobs.as_array().unwrap() {
+        let (src, dst) = (PathBuf::from(j["src"].as_str().unwrap()), PathBuf::from(j["dst"].as_str().unwrap_or("")));
+        let sig = Signal::default();
+        let sha = |r: Result<Value, String>| match r {
+            Ok(mut v) => {
+                v["sha256"] = json!(lightsmith_brain::hash::sha256_file(&dst).unwrap());
+                v
+            }
+            Err(e) => json!({ "error": e }),
+        };
+        let got = match j["kind"].as_str().unwrap() {
+            "cut" => sha(lab_cut::write_gguf(&src, &dst, Cut { keep: Some(&j["keep"]), drop: &|_| false, set: vec![] }, &mut |_| {}, &sig).map(|_| json!({ "folded": null, "kept": null }))),
+            "fold" => {
+                let counts: Option<lab_cut::Counts> = j["counts"].as_array().map(|rows| rows.iter().map(|r| r.as_array().map(|x| x.iter().map(|v| v.as_f64().unwrap()).collect())).collect());
+                sha(lab_cut::fold_gguf(&src, &dst, &j["keep"], counts.as_ref(), &mut |_| {}, &sig).map(|(f, k)| json!({ "folded": f, "kept": k })))
+            }
+            "reader" => {
+                let sight = j["drop"] == "sight";
+                let drop = move |n: &str| if sight { n.starts_with("v.") || (n.starts_with("mm.") && !n.starts_with("mm.a.")) } else { n.starts_with("a.") || n.starts_with("mm.a.") };
+                let key = if sight { "clip.has_vision_encoder" } else { "clip.has_audio_encoder" };
+                sha(lab_cut::write_gguf(&src, &dst, Cut { keep: None, drop: &drop, set: vec![(key.into(), json!(false))] }, &mut |_| {}, &sig).map(|_| json!({ "folded": null, "kept": null })))
+            }
+            _ => json!({ "busiest": lab_cut::rows_json(&lab_cut::busiest(&lab_cut::read_counts(&src).unwrap(), 2)) }),
+        };
+        // Node keeps its keys in this order.
+        let got = match got.get("sha256") {
+            Some(s) => json!({ "sha256": s, "folded": got["folded"], "kept": got["kept"] }),
+            None => got,
+        };
+        mine.insert(j["name"].as_str().unwrap().into(), got);
+    }
+    let mine = Value::Object(mine);
+
+    let app = bob::app("src/lab-gguf.js");
+    let golden_dir = Path::new(HERE).join("tests/golden");
+    let golden_file = golden_dir.join("lab-cut.json");
+    let against = bob::against(app.as_deref(), &golden_dir);
+    let want: Value = match &app {
+        Some(app) => {
+            let jf = root.join("jobs.json");
+            let of = root.join("node.json");
+            std::fs::write(&jf, jobs.to_string()).unwrap();
+            let st = std::process::Command::new("node").arg(Path::new(HERE).join("tests/lab/node-cut.mjs")).arg(app).arg(&jf).arg(&of).status().expect("node");
+            assert!(st.success(), "node-cut.mjs failed");
+            let v: Value = serde_json::from_str(&std::fs::read_to_string(&of).unwrap()).unwrap();
+            if std::env::var("LIGHTSMITH_RECORD").as_deref() == Ok("1") {
+                bob::record(&golden_dir, app);
+                std::fs::write(&golden_file, serde_json::to_string_pretty(&v).unwrap() + "\n").unwrap();
+            }
+            v
+        }
+        None => serde_json::from_str(&std::fs::read_to_string(&golden_file).expect("tests/golden/lab-cut.json (record with BOB_APP)")).unwrap(),
+    };
+    for (name, w) in want.as_object().unwrap() {
+        assert_eq!(&mine[name], w, "{name}: {against}");
+    }
+    assert_eq!(mine.as_object().unwrap().len(), want.as_object().unwrap().len(), "{against}");
+    println!("    {against}");
+}
+
+fn main() {
+    let exe = std::env::current_exe().unwrap();
+    let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    if ["llama-server", "llama-imatrix", "llama-quantize"].contains(&stem.as_str()) {
+        fake(&stem);
+        return;
+    }
+    let tests: [(&str, fn()); 7] = [
+        ("the cutters match Bob's", the_cutters_match_bob),
+        ("the checks before a job", the_checks_before_a_job),
+        ("a make job runs to the end", a_make_job_runs_to_the_end),
+        ("Stop while a program runs", stop_while_a_program_runs),
+        ("a program that fails", a_program_that_fails),
+        ("a server on the processor, and one that never starts", a_server_on_the_processor_and_one_that_never_starts),
+        ("Try it first", try_it_first),
+    ];
+    let more: [(&str, fn()); 1] = [("a coverage cut, folded", a_coverage_cut_folded)];
+    let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
+    let mut failed = vec![];
+    let mut ran = 0;
+    for (name, f) in tests.iter().chain(more.iter()) {
+        if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
+            continue;
+        }
+        ran += 1;
+        match std::panic::catch_unwind(f) {
+            Ok(()) => println!("test {name} ... ok"),
+            Err(_) => {
+                println!("test {name} ... FAILED");
+                failed.push(*name);
+            }
+        }
+    }
+    println!("\ntest result: {}. {} passed; {} failed", if failed.is_empty() { "ok" } else { "FAILED" }, ran - failed.len(), failed.len());
+    if !failed.is_empty() {
+        std::process::exit(1);
+    }
+}

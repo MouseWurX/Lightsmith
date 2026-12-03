@@ -1764,7 +1764,7 @@ pub fn check_args(params: &Value, input: &Value) -> (Value, Vec<String>, Vec<Str
 }
 
 /// loop-help.js exampleCall.
-fn example_call(name: &str, params: &Value) -> String {
+pub fn example_call(name: &str, params: &Value) -> String {
     let props = params.get("properties").and_then(Value::as_object).cloned().unwrap_or_default();
     let req: Vec<String> = match params.get("required").and_then(Value::as_array).filter(|a| !a.is_empty()) {
         Some(a) => a.iter().filter_map(Value::as_str).map(str::to_string).collect(),
@@ -1790,7 +1790,7 @@ fn example_call(name: &str, params: &Value) -> String {
 }
 
 /// loop-help.js bounceText.
-fn bounce_text(name: &str, problems: &[String], args: &Value, example: &str) -> String {
+pub fn bounce_text(name: &str, problems: &[String], args: &Value, example: &str) -> String {
     let sent = jsx::slice(&serde_json::to_string(args).unwrap_or_default(), 200);
     format!("(Not run: {name} {}. You sent {sent}. Call {name} again with that fixed{}.)", problems.join("; "), if example.is_empty() { String::new() } else { format!(", like {example}") })
 }

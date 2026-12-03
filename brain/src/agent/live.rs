@@ -49,6 +49,8 @@ pub trait Link: Send + Sync {
     fn current(&self) -> Option<(String, Option<u64>)> {
         None
     }
+    /// Lets go of every brain the engine holds (a Lab job needs the card). A link that holds none does nothing.
+    fn unload_all(&self) {}
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -80,6 +82,9 @@ impl Link for EngineLink {
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()
+    }
+    fn unload_all(&self) {
+        self.engines.main.stop();
     }
     fn port(&self) -> u16 {
         self.engines.main.report().port

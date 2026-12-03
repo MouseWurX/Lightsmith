@@ -95,7 +95,7 @@ pub(crate) fn brain_engine(cfg: &Value, m: &Machine) -> Tool {
 }
 
 /// engines.js engineNameOf: Brain Engine when the folder is Brain Engine's, else llama.cpp.
-fn engine_name_of(cfg: &Value, dir: &Path) -> &'static str {
+pub(crate) fn engine_name_of(cfg: &Value, dir: &Path) -> &'static str {
     let be = js::resolve(&PathBuf::from(js::string_or_empty(get(cfg, "agentDir"))).join("brain-engine"));
     if js::resolve(dir).starts_with(&be) {
         "Brain Engine"
@@ -124,7 +124,7 @@ pub(crate) fn engine_view(cfg: &Value, m: &Machine) -> Value {
 // ---------------------------------------------------------------- the run list (lab.js runs, runView)
 
 /// The Lab's runs as Node holds them right after a start: runs.json, a run left running marked failed.
-pub fn lab_runs(cfg: &Value) -> Vec<Value> {
+pub fn lab_runs_file(cfg: &Value) -> Vec<Value> {
     let list = read_json(&lab_dir(cfg).join("runs.json"), json!([]));
     let mut runs = list.as_array().cloned().unwrap_or_default();
     for r in runs.iter_mut() {
@@ -134,6 +134,11 @@ pub fn lab_runs(cfg: &Value) -> Vec<Value> {
         }
     }
     runs
+}
+
+/// The Lab's runs as this brain holds them: read from runs.json once, then kept (and saved) as jobs run.
+pub fn lab_runs(b: &Brain) -> Vec<Value> {
+    b.lab.runs(&b.cfg())
 }
 
 /// runView: what the page shows of a run (fields that aren't there are left out, as JSON drops undefined).
@@ -177,8 +182,8 @@ fn pick(x: &Value, keys: &[&str]) -> Value {
 }
 
 /// `lab.runs.filter((r) => r.kind === kind).slice(-5).reverse().map(runView)`.
-fn last_runs(cfg: &Value, kind: &str) -> Vec<Value> {
-    let runs: Vec<Value> = lab_runs(cfg).into_iter().filter(|r| r.get("kind") == Some(&json!(kind))).collect();
+fn last_runs(b: &Brain, kind: &str) -> Vec<Value> {
+    let runs: Vec<Value> = lab_runs(b).into_iter().filter(|r| r.get("kind") == Some(&json!(kind))).collect();
     runs[runs.len().saturating_sub(5)..].iter().rev().map(run_view).collect()
 }
 
@@ -207,7 +212,7 @@ fn fact0(f: &Option<Map<String, Value>>, k: &str) -> Value {
 // ---------------------------------------------------------------- GET /api/lab (lab.js view)
 
 /// labRoom: whether the computer has the memory the Lab needs.
-fn room(m: &Machine) -> Value {
+pub(crate) fn room(m: &Machine) -> Value {
     let gb = total_mem(m) / GIB;
     let min = js::number(lv().get("minRamGB"));
     if gb < min {
@@ -501,7 +506,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
     let card = card_gb(&cfg);
     let all = lab_brains(&cfg, m);
     let brains: Vec<Value> = all.iter().map(|x| brain_card(x, card)).collect();
-    let runs = lab_runs(&cfg);
+    let runs = lab_runs(b);
     let runs_view: Vec<Value> = runs[runs.len().saturating_sub(20)..].iter().rev().map(run_view).collect();
     let made: Vec<Value> = crate::catalog::made_brains(&cfg)
         .iter()
@@ -521,7 +526,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
         "on": lab_on(&cfg), "mode": if cfg.get("labPro") == Some(&json!(true)) { "pro" } else { "simple" },
         "lessons": cfg.get("labLessons") == Some(&json!(true)), "engine": engine_view(&cfg, m), "room": room(m), "cardGB": js::num(card),
         "sharedMemory": m.os() == "mac", "brains": brains, "runs": runs_view,
-        "recipes": read_json(&lab_dir(&cfg).join("recipes.json"), json!([])), "made": made, "busy": false,
+        "recipes": read_json(&lab_dir(&cfg).join("recipes.json"), json!([])), "made": made, "busy": b.lab.busy(),
         "gaming": cfg.get("session") == Some(&json!("light")), "types": t["runningTypes"], "lessonSkills": t["lessonSkills"],
         "lessonSets": sets, "secondsPerLesson": t["secondsPerLesson"], "lessonKinds": t["lessonKinds"], "sampleCount": t["sampleCount"],
     });
@@ -746,7 +751,7 @@ pub fn get_teach(b: &Brain, _c: &Call) -> Reply {
         "mistakes": my_tests(&cfg), "teachers": names,
         "trainer": { "ok": tr["ok"], "sizeGB": tr["sizeGB"], "version": tr["version"], "licences": tr["licences"], "supported": tr["supported"], "uv": t["trainer"]["uv"], "python": t["trainer"]["python"], "llamacpp": t["trainer"]["llamacpp"] },
         "fit": fit, "squeezeTypes": t["squeezeTypes"], "perplexity": tool(&cfg, m, "llama-perplexity").found, "brains": names, "sets": sets_short(&cfg),
-        "runs": last_runs(&cfg, "teach"), "os": m.os(), "ram": js::num(js::round(total_mem(m) / GIB)),
+        "runs": last_runs(b, "teach"), "os": m.os(), "ram": js::num(js::round(total_mem(m) / GIB)),
     }))
 }
 
@@ -770,7 +775,7 @@ pub fn get_best(b: &Brain, _c: &Call) -> Reply {
     Reply::ok(json!({
         "trainer": { "ok": tr["ok"], "supported": tr["supported"], "sizeGB": tr["sizeGB"], "uv": t["trainer"]["uv"] }, "brains": brains, "sets": sets_short(&cfg),
         "answers": t["answers"], "answersDefault": t["answersDefault"], "limits": t["limits"], "limitDefault": t["limitDefault"], "good": t["good"], "gap": t["gap"],
-        "runs": last_runs(&cfg, "best"),
+        "runs": last_runs(b, "best"),
     }))
 }
 
@@ -907,7 +912,7 @@ fn defined(fields: &[(&str, Option<Value>)]) -> Value {
 /// GET /api/lab/plus (lab-plus.js plusView).
 pub fn get_plus(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
-    let runs = lab_runs(&cfg);
+    let runs = lab_runs(b);
     let extras: Map<String, Value> = ["hoverWords", "tellPhone", "saveQuestions"].iter().map(|k| (k.to_string(), json!(js::at(&cfg, &["labExtras", k]) == Some(&json!(true))))).collect();
     let taste = match taste_view(&cfg) {
         Ok(v) => v,
@@ -1043,7 +1048,7 @@ pub fn get_senses(b: &Brain, c: &Call) -> Reply {
     Reply::ok(json!({
         "on": lab_on(&cfg), "senses": t["senses"], "ways": t["ways"], "builtinLessons": t["builtinLessons"], "brains": brains, "catalog": catalog,
         "attached": attached, "measures": measures, "pipeline": { "hearing": truthy(caps.get("hearing")), "voice": truthy(caps.get("voice")) },
-        "forgeReady": forge_ready, "forgeFound": !forge.is_empty(), "busy": false,
+        "forgeReady": forge_ready, "forgeFound": !forge.is_empty(), "busy": b.lab.busy(),
     }))
 }
 
