@@ -102,6 +102,37 @@
     },
     "files": {}
   },
+  "POST /api/lab/home/plan {\"kind\":\"mix\",\"form\":{\"name\":\"M\",\"a\":\"own-dense-full\",\"b\":\"own-experts\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Experts Q4 is a running file (Q4_K_M). This starts from the full-size copy (F16 or BF16).",
+        "The built-in engine (llama-server) isn't here, so the new brain can't be tested. Get it in Settings, Engines."
+      ],
+      "notes": [
+        "Test the mix against both parents in Challenges and Compare; a mix can't know anything neither parent knew."
+      ],
+      "diskGB": 0,
+      "layers": 0
+    },
+    "files": {}
+  },
+  "POST /api/lab/home/plan {\"kind\":\"refusals\",\"form\":{\"name\":\"Free\",\"from\":\"own-dense-full\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-cvector-generator isn't here. It isn't in the built-in engine's download; it comes with Brain Engine, the Lab's engine (Settings > Engines: Brain Engine (test build)), from the build after this one. Until then the Lab can't find the direction.",
+        "The built-in engine (llama-server) isn't here, so the result can't be tried or tested.",
+        "The built-in engine (llama-server) isn't here, so the new brain can't be tested. Get it in Settings, Engines."
+      ],
+      "notes": [
+        "Fixed, whatever is unticked: the brain stays flagged in the Lab, is never the default, never starred, never picked quietly, and never published by Bob."
+      ],
+      "diskGB": 7.5,
+      "layers": 0
+    },
+    "files": {}
+  },
   "POST /api/lab/ladder/plan {\"from\":\"own-dense-full\"}": {
     "status": 200,
     "body": {

@@ -1,0 +1,7 @@
+[
+ {
+  "id": "lab-taken",
+  "name": "Taken",
+  "gguf": "<ROOT>/home/models/bob/lab/taken/taken.gguf"
+ }
+]
