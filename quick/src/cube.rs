@@ -3,8 +3,8 @@
 // every layer a floor; it builds itself as a brain loads (Dissolve, or Vase then fill), comes apart as it's let go
 // (Drain or Erode), and lights up with the experts he really uses, word by word, as he writes.
 //
-// The owner's picks (Dec 2 2026): the cube itself is the lantern, hung by a ring on its top from a chain, with no cage,
-// roof or foot, and lit experts are see-through glass. The lantern sways gently while Bob thinks and hangs still with
+// The owner's picks (Dec 2 2026): the cube itself is the lantern, with nothing round it (no cage, roof, foot, ring or
+// chain), and lit experts are see-through glass. The lantern sways gently while Bob thinks and hangs still with
 // animation off. Live experts are strictly real time (cube/logic.rs Lights): lit at full strength on the first frame
 // after the engine uses one, dark on the next frame that shows a newer word without it; softening is only in how a lit
 // block looks (shading, a halo), never in timing. Real blocks: a lit top and two shaded sides.
@@ -14,7 +14,7 @@
 // when they change (a new brain, a load in or out, a resize), with only the faces that can be seen. Every lit block
 // has the same shape, so it is drawn once per colour, halo included, and copied into place for each lit expert. A new
 // word costs a copy of the resting cube, a few hundred small copies and one picture handed to the window, which draws
-// it as a single quad. The sway moves that quad in whole pixels (the lantern stays upright on its chain). Frames: at
+// it as a single quad. The sway moves that quad in whole pixels (the lantern stays upright). Frames: at
 // most 30 a second while words stream (each shows every pick since the last, so none is missed and each goes dark on
 // the next frame without it), 28 while only the lantern sways or a load runs, none at rest, minimised or hidden.
 //
@@ -33,10 +33,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const C30: f32 = 0.866_025_4;
-const LIT_GLASS: f32 = 0.4; // how solid a lit expert is: below 1 so the ones behind it show through
+const LIT_GLASS: f32 = 0.25; // how solid a lit expert is: below 1 so the ones behind it show through
 const GREY: (u8, u8, u8) = (0x8a, 0x8f, 0x98);
-const BAR: (u8, u8, u8) = (0x7a, 0x85, 0x8b);
-const CHAIN: (u8, u8, u8) = (0x5a, 0x64, 0x6a);
 const SWAY_DEG: f32 = 2.2; // how far the lantern swings each way while he thinks
 const SWAY_S: f64 = 3.4; // one swing there and back, in seconds
 
@@ -54,8 +52,8 @@ pub struct Cube {
     ticker: Option<Ticker>,
     lit_t: f64,
     pub next_in: Option<f64>, // seconds until the next frame it asked for; None at rest
-    back: Option<Key>, // the resting cube and the cage's front, drawn once into `comp`'s pictures
-    comp: Comp,        // the cube as one picture: resting cube, lit blocks, cage front, put together by hand
+    back: Option<Key>, // the resting cube, drawn once into `comp`'s pictures
+    comp: Comp,        // the cube as one picture: resting cube and lit blocks, put together by hand
     lit: Option<(Key, u64, f32, Color32)>,
     pub stats: Stats,
 }
@@ -135,7 +133,7 @@ impl Cube {
             let m = self.build_back(&g, accent, key.one, aa);
             self.stats.back_builds += 1;
             self.stats.back_verts = m.vertices.len();
-            self.comp.set_base(&m, &build_front(&g, aa), ppp);
+            self.comp.set_base(&m, &Mesh::default(), ppp);
             self.back = Some(bkey);
             rebuilt = true;
         }
@@ -154,7 +152,7 @@ impl Cube {
         let mut glow = Mesh::default();
         let a = ((rest + 0.35 * share).min(0.5) * 40.0).round() / 40.0; // in small steps, so a near-equal frame is the same picture
         fan(&mut glow, g.p(0.5, 0.5, 0.5), g.s * 1.45, with_alpha(lamp, a));
-        // the whole cube, lit blocks and cage front included: one picture on one quad, cheap to move while it sways
+        // the whole cube, lit blocks included: one picture on one quad, cheap to move while it sways
         let mut back = Mesh::default();
         if let Some(tex) = &self.comp.tex {
             let at = self.comp.rect();
@@ -165,15 +163,11 @@ impl Cube {
         }
 
         let base = rect.intersect(ui.clip_rect());
-        // the chain, from the top of the space to the lantern's ring wherever it has swung to
-        let mut chain = Mesh::default();
-        let ring_top = g.p(0.5, 0.5, 1.0) - vec2(0.0, 0.18 * g.s);
-        if ring_top.y > g.hang.y + 1.0 { seg(&mut chain, g.hang, ring_top + vec2(dx, 0.0), 3.0 * g.k(), rgb(CHAIN), aa); }
-        let layers: [Arc<Mesh>; 3] = [Arc::new(glow), Arc::new(back), Arc::new(chain)];
+        let layers: [Arc<Mesh>; 2] = [Arc::new(glow), Arc::new(back)];
         for (k, m) in layers.into_iter().enumerate() {
             if m.vertices.is_empty() { continue; }
             let painter = ui.painter().with_clip_rect(base.shrink(0.002 * (k + 1) as f32)); // its own clip: its own cached primitive
-            if k == 1 && dx != 0.0 { // the glow is the room's light and stays put; the chain is drawn where it hangs
+            if k == 1 && dx != 0.0 { // the glow is the room's light and stays put
                 let mut r = (*m).clone();
                 r.translate(vec2(dx, 0.0));
                 painter.add(Shape::mesh(r));
@@ -306,36 +300,14 @@ impl Cube {
     }
 }
 
-// The ring the lantern hangs from, on the middle of the cube's top (the chain is drawn each frame, as it swings).
-// No cage, roof or foot (owner, Dec 2 2026): the cube itself is the lantern.
-fn build_front(g: &Geo, aa: f32) -> Mesh {
-    let mut m = Mesh::default();
-    let k = g.k();
-    let bar = rgb(BAR);
-    let apex = g.p(0.5, 0.5, 1.0);
-    let r = 0.09 * g.s;
-    let ring = pos2(apex.x, apex.y - r);
-    let n = 24;
-    for i in 0..n {
-        let a0 = i as f32 / n as f32 * std::f32::consts::TAU;
-        let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
-        seg(&mut m, ring + vec2(a0.cos(), a0.sin()) * r, ring + vec2(a1.cos(), a1.sin()) * r, 3.0 * k, bar, aa);
-    }
-    m
-}
-
-// One projection for the cube and its cage: u and v across, w up; (0..1)^3 is the cube.
-#[derive(Clone, Copy, Debug)]
 struct Geo { s: f32, ox: f32, oy: f32, hang: Pos2 }
 impl Geo {
     fn new(r: Rect) -> Geo {
-        let s = (r.width() / 2.3).min(r.height() / 2.55).max(4.0);
-        let free = (r.height() - 2.31 * s).max(0.0);
-        let oy = r.top() + free * 0.6 + 1.19 * s; // the spare room goes to the chain
+        let s = (r.width() / 2.3).min(r.height() / 2.3).max(4.0);
+        let oy = r.center().y; // the cube alone, in the middle of its space
         Geo { s, ox: r.center().x, oy, hang: pos2(r.center().x, r.top()) }
     }
     fn p(&self, u: f32, v: f32, w: f32) -> Pos2 { pos2(self.ox + self.s * C30 * (u - v), self.oy + self.s * 0.5 * (u + v) - self.s * w) }
-    fn k(&self) -> f32 { (self.s / 100.0).clamp(0.45, 1.6) }
     // A block's top, its +v side and its +u side. Lit blocks fill a touch more of their cell.
     fn block(&self, lay: &Layout, x: usize, z: usize, f: usize, lit: bool) -> [[Pos2; 4]; 3] {
         let (w, d, fl) = (lay.w as f32, lay.d as f32, lay.floors() as f32);
@@ -498,7 +470,7 @@ impl Comp {
         let key = SpriteKey { col, halo, size: [q(top[1].x - top[0].x), q(top[2].y - top[0].y), q(block[1][0].y - block[1][3].y)], ppp: ppp.to_bits() };
         if let Some(i) = self.sprites.iter().position(|s| s.0 == key) { return i; }
         let mut m = Mesh::default();
-        if halo { soft(&mut m, &top, 1.75, with_alpha(col, 0.32)); }
+        if halo { soft(&mut m, &top, 1.75, with_alpha(col, 0.2)); }
         {
             let [top, vs, us] = *block;
             // see-through glass (owner, Dec 2 2026): lit experts deeper in show through the nearer ones
@@ -575,16 +547,6 @@ fn line(out: &mut [[u8; 4]], w: usize, h: usize, a: egui::Vec2, b: egui::Vec2, c
         let (x, y) = (q.x.round() as i32, q.y.round() as i32);
         if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h { over(&mut out[y as usize * w + x as usize], p); }
     }
-}
-
-// A line as a thin quad with soft edges. Hairlines get fainter instead of thinner.
-fn seg(m: &mut Mesh, a: Pos2, b: Pos2, width: f32, col: Color32, aa: f32) {
-    let d = b - a;
-    let len = d.length();
-    if len < 1e-3 { return; }
-    let (w, col) = if width < 1.0 { (1.0, col.gamma_multiply(width.max(0.0))) } else { (width, col) };
-    let n = vec2(-d.y, d.x) / len * (w * 0.5);
-    poly(m, &[a + n, b + n, b - n, a - n], col, None, aa);
 }
 
 // A filled convex shape with a soft edge one pixel wide (egui's own way, done once here so it can be cached). With
