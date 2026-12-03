@@ -54,7 +54,7 @@ fn sv(s: impl Into<String>) -> Value {
 fn st<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
-fn agent_dir(cfg: &Value) -> PathBuf {
+pub(crate) fn agent_dir(cfg: &Value) -> PathBuf {
     PathBuf::from(cfg["agentDir"].as_str().unwrap_or(""))
 }
 /// cfg.bobModelsDir (config.js always sets it).
@@ -872,7 +872,7 @@ fn downloads_view(cfg: &Value) -> Vec<Value> {
     downloads_view_of(load_downloads(cfg))
 }
 
-/// ModelShop.downloadsView, with nothing running (Rust starts no download yet).
+/// ModelShop.downloadsView, with nothing running (shop.rs adds the progress of the ones that are).
 pub(crate) fn downloads_view_of(list: Vec<Value>) -> Vec<Value> {
     list.into_iter()
         .map(|d| {
@@ -1017,7 +1017,13 @@ fn clean_removed(v: &[Value]) -> Vec<Value> {
 
 /// GET /api/models.
 pub fn get_models(b: &Brain, _c: &Call) -> Reply {
-    Reply::ok(list(&b.cfg(), &b.machine))
+    let mut v = list(&b.cfg(), &b.machine);
+    // While the shop holds the download list (group "model-writes"), its running downloads show their progress.
+    if let Some(shop) = b.shop.get() {
+        v["job"] = shop.job();
+        v["downloads"] = Value::Array(shop.view());
+    }
+    Reply::ok(v)
 }
 
 /// canHear: a catalogue brain that hears (the voice job, with a reader file).
@@ -1115,7 +1121,12 @@ pub fn roles(cfg: &Value, m: &Machine) -> Value {
     if comfy {
         push(&mut opts, "images", json!({ "value": "comfy", "label": "ComfyUI (my own workflow)" }));
     }
-    // Maestro's own model list (maestroModels, asked over HTTP while Maestro is switched on) is not ported.
+    // Maestro's own models, while it is switched on (maestro.enabled) and answering.
+    let maestro = crate::maestro::models(cfg);
+    for mm in &maestro {
+        let note = if mm["downloaded"] == json!(false) { ", downloads on first use" } else { "" };
+        push(&mut opts, st(mm, "kind"), json!({ "value": format!("maestro:{}", st(mm, "modelType")), "label": format!("Maestro: {}{note}", st(mm, "label")), "group": "maestro" }));
+    }
     for (i, e) in entries.iter().enumerate() {
         if !can_hear(e) {
             continue;
@@ -1232,7 +1243,7 @@ pub fn roles(cfg: &Value, m: &Machine) -> Value {
         "jobs": JOBS.iter().map(|(id, label, what, kind)| json!({ "id": id, "label": label, "what": what, "kind": kind })).collect::<Vec<_>>(),
         "options": options,
         "current": current,
-        "maestroRunning": false
+        "maestroRunning": !maestro.is_empty()
     })
 }
 

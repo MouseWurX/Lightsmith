@@ -30,6 +30,8 @@ const ws = await load('src/web-search.js');
 const tl = await load('src/trace-log.js');
 const jh = await load('src/job-helps.js');
 const priv = await load('src/privacy-services.js');
+const undo = await load('src/settings-undo.js');
+const harness = await load('src/harness.js');
 
 const lookIds = [...Object.keys(sprite.LOOKS), ...av.allAvatarIds()];
 const tables = {
@@ -47,7 +49,17 @@ const tables = {
     parts: Object.fromEntries(Object.entries(av.PARTS).map(([k, v]) => [k, v.map(([val]) => val)])),
     partOrder: av.PART_ORDER,
     colourNames: av.COLOUR_NAMES,
-    monsterBodies: av.MONSTER_BODIES
+    monsterBodies: av.MONSTER_BODIES,
+    colourCounts: Object.fromEntries(Object.entries(av.PART_COLOURS).map(([k, v]) => [k, v.length])),
+    // Looks made on the character screen with the words lookText gives them, for the Rust port's own test.
+    samples: Object.fromEntries(['c:m.regular.0.short.1.1.none.0.tee.0.none.none.none', 'c:f.slim.3.bald.4.2.full.1.labcoat.3.chain.axe.round',
+      'c:robot.broad.6.none.0.3.none.0.armor.9.plate.sword.tall', 'c:alien.regular.2.none.0.4.none.1.tee.1.robe.none.round',
+      'c:giant.regular.7.none.0.5.none.0.tee.0.none.none.none', 'c:giant.slim.1.none.0.2.none.0.tee.0.leather.hammer.none',
+      'c:beast.regular.5.none.0.7.none.0.tee.0.none.none.none', 'c:blob.regular.0.none.0.0.none.0.tee.0.none.none.none',
+      'c:m.broad.4.ponytail.11.6.mustache.1.tee.2.none.bow.none', 'c:m.regular.0.short.1.1.none.0.tee.0.none.none', 'c:m.regular.0.nohair.1.1.none.0.tee.0.none.none.none',
+      ...Object.keys(av.HAIR_STYLES).map((h, i) => `c:m.regular.0.${h}.${i % 12}.0.goatee.0.tee.0.none.dagger.none`),
+      ...Object.keys(Object.fromEntries(av.PARTS.outfit)).map((o) => `c:f.regular.0.long.2.3.none.0.${o}.4.none.none.none`)]
+      .map((id) => [id, look.lookText(id)]))
   },
   brainEngineNotes: ex.BRAIN_ENGINE_NOTES,
   extraSwitches: ex.EXTRA_SWITCHES,
@@ -63,7 +75,9 @@ const tables = {
   traceSizes: tl.SIZES_MB,
   jobHelps: { keys: jh.JOB_HELPS, minutes: jh.TIME_CHOICES, editors: jh.EDITORS, defaultMinutes: jh.DEFAULT_MINUTES },
   // The privacy cards a change shows before it turns on something that sends data out (privacy-services.js).
-  privacyServices: priv.PRIVACY_SERVICES
+  privacyServices: priv.PRIVACY_SERVICES,
+  // settings-undo.js labelFor, for every setting that has a label of its own.
+  undoLabels: Object.fromEntries([...new Set([...Object.keys(harness.HARNESS_LABELS), ...cfgjs.SETTING_KEYS])].filter((k) => undo.labelFor(k) !== k).map((k) => [k, undo.labelFor(k)]))
 };
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'bob-tables.json'), JSON.stringify(tables, null, 1) + '\n');

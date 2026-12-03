@@ -19,7 +19,7 @@ use super::{unsupported, Built, Env};
 use crate::{js, Reply};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -447,9 +447,14 @@ impl Job {
 /// finished step by itself, at most twice; otherwise it waits in Tasks as interrupted, for Carry on.
 fn load_queue(setup: &Setup, now: i64) -> Vec<Job> {
     let Some(file) = setup.sessions.parent().map(|d| d.join("queue.json")) else { return Vec::new() };
-    let Ok(text) = std::fs::read_to_string(&file) else { return Vec::new() };
-    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else { return Vec::new() };
     let resume_on = (setup.env)().ok().is_some_and(|e| e.cfg.get("resumeJobs") == Some(&Value::Bool(true)));
+    load_queue_file(&file, resume_on, now)
+}
+
+/// brain-queue.js loadQueue on one queue file.
+fn load_queue_file(file: &Path, resume_on: bool, now: i64) -> Vec<Job> {
+    let Ok(text) = std::fs::read_to_string(file) else { return Vec::new() };
+    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else { return Vec::new() };
     let mut out = Vec::new();
     for j in list.iter().filter(|j| j.is_object()) {
         let mut job = Job::from_saved(j);
@@ -483,6 +488,42 @@ fn load_queue(setup: &Setup, now: i64) -> Vec<Job> {
         }
     }
     out
+}
+
+/// brain-queue.js saveQueue's file part: finished jobs kept a week (at most 200), queue.json written.
+fn write_queue(file: &Path, queue: &mut Vec<Job>, now: i64) {
+    let keep = now - 7 * 86_400_000;
+    // Remove pressed on a running job: it leaves the list once it has stopped. A paused job is kept like a waiting one.
+    queue.retain(|j| !(j.drop_after && j.state != "working"));
+    let open = |j: &Job| j.state == "waiting" || j.state == "working" || j.state == "paused";
+    queue.retain(|j| open(j) || j.done_at.unwrap_or(j.at) >= keep);
+    let finished = queue.iter().filter(|j| !open(j)).count();
+    let mut extra = finished.saturating_sub(200);
+    queue.retain(|j| {
+        if extra > 0 && !open(j) {
+            extra -= 1;
+            return false;
+        }
+        true
+    });
+    let all: Vec<Value> = queue.iter().map(Job::saved).collect();
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
+    turn_changes::before_change(file);
+    if std::fs::write(&tmp, super::file_tools::json_spaced(&Value::Array(all), 1)).is_ok() {
+        let _ = std::fs::rename(&tmp, file);
+    }
+    turn_changes::after_change(file);
+}
+
+/// saveQueue while the chat desk isn't running here (Node runs the chats): the queue as Node holds it since its start
+/// (loadQueue), written back as saveQueue writes it. A session switch saves the queue whoever runs the chats.
+pub fn resave_queue(data_dir: &Path, cfg: &Value, now: i64) {
+    let file = data_dir.join("queue.json");
+    let mut queue = load_queue_file(&file, cfg.get("resumeJobs") == Some(&Value::Bool(true)), now);
+    write_queue(&file, &mut queue, now);
 }
 
 /// stop-words.js targetJob: the job the words are about. The one running in this chat; else the newest waiting there;
@@ -712,6 +753,14 @@ impl Desk {
     /// brain-queue.js pump, from outside a call that holds the queue.
     fn kick(&self) {
         let mut st = self.inner.st.lock().unwrap();
+        self.start_worker(&mut st);
+    }
+
+    /// brain-loading.js setSession's part on the queue: saveQueue (the Gaming wait tags change with the session), then
+    /// pump, so jobs that waited for Gaming to end can start.
+    pub fn session_switched(&self) {
+        let mut st = self.inner.st.lock().unwrap();
+        self.save_queue(&mut st);
         self.start_worker(&mut st);
     }
 
@@ -1079,31 +1128,8 @@ impl Desk {
 
     /// brain-queue.js saveQueue: queue.json written (finished jobs kept a week, at most 200), then the queue event.
     fn save_queue(&self, st: &mut State) {
-        let now = (self.inner.setup.now)();
-        let keep = now - 7 * 86_400_000;
-        // Remove pressed on a running job: it leaves the list once it has stopped. A paused job is kept like a waiting one.
-        st.queue.retain(|j| !(j.drop_after && j.state != "working"));
-        let open = |j: &Job| j.state == "waiting" || j.state == "working" || j.state == "paused";
-        st.queue.retain(|j| open(j) || j.done_at.unwrap_or(j.at) >= keep);
-        let finished = st.queue.iter().filter(|j| !open(j)).count();
-        let mut extra = finished.saturating_sub(200);
-        st.queue.retain(|j| {
-            if extra > 0 && !open(j) {
-                extra -= 1;
-                return false;
-            }
-            true
-        });
-        let all: Vec<Value> = st.queue.iter().map(Job::saved).collect();
         if let Some(dir) = self.inner.setup.sessions.parent() {
-            let _ = std::fs::create_dir_all(dir);
-            let file = dir.join("queue.json");
-            let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
-            turn_changes::before_change(&file);
-            if std::fs::write(&tmp, super::file_tools::json_spaced(&Value::Array(all), 1)).is_ok() {
-                let _ = std::fs::rename(&tmp, &file);
-            }
-            turn_changes::after_change(&file);
+            write_queue(&dir.join("queue.json"), &mut st.queue, (self.inner.setup.now)());
         }
         let jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
         self.inner.bus.send(json!({ "type": "queue", "jobs": jobs }));

@@ -354,14 +354,14 @@ fn unique(list: Vec<Value>) -> Vec<Value> {
 
 /// A value that JavaScript holds as undefined: deepMerge writes it over what was there, so the key is gone after.
 pub const UNDEF: &str = "\u{0}undefined\u{0}";
-fn undef() -> Value {
+pub(crate) fn undef() -> Value {
     sv(UNDEF)
 }
-fn is_undef(v: &Value) -> bool {
+pub(crate) fn is_undef(v: &Value) -> bool {
     v.as_str() == Some(UNDEF)
 }
 /// Takes every undefined out of a tree.
-fn strip_undef(v: &mut Value) {
+pub(crate) fn strip_undef(v: &mut Value) {
     match v {
         Value::Object(o) => {
             let gone: Vec<String> = o.iter().filter(|(_, x)| is_undef(x)).map(|(k, _)| k.clone()).collect();
@@ -707,6 +707,8 @@ fn save_settings(cfg: &mut Map<String, Value>, disk: &mut Map<String, Value>, pa
 /// secrets out (load), so a change never brings one into an answer.
 pub struct Settings {
     pub cfg: Value,
+    /// settings-undo.js quietOnce: Put it back's own change isn't recorded.
+    pub quiet: bool,
     file: PathBuf,
     disk: Map<String, Value>,
     m: Machine,
@@ -715,7 +717,7 @@ pub struct Settings {
 impl Settings {
     pub fn open(home: &Home, m: &Machine) -> Settings {
         let (cfg, disk) = load_full(home, m);
-        Settings { cfg, file: home.settings_file(), disk, m: m.clone() }
+        Settings { cfg, quiet: false, file: home.settings_file(), disk, m: m.clone() }
     }
 
     fn cfg_mut(&mut self) -> &mut Map<String, Value> {
@@ -731,19 +733,36 @@ impl Settings {
         crate::saving::save_json(&self.file, &v, 2)
     }
 
+    /// The keys a change touches, as cfg holds them now (settings-undo.js listens with them: config.js snap).
+    fn snap(&self, safe: &Map<String, Value>) -> crate::settings_undo::Snap {
+        safe.keys().map(|k| (k.clone(), self.cfg.get(k).filter(|v| !is_undef(v)).cloned())).collect()
+    }
+
+    /// config.js tellWatcher: Settings undo (last 20) records the change while its switch is on.
+    fn tell_undo(&self, before: crate::settings_undo::Snap, safe: &Map<String, Value>) {
+        if self.quiet {
+            return;
+        }
+        let after = self.snap(safe);
+        crate::settings_undo::record(&self.cfg, &before, &after, js::now_ms());
+    }
+
     /// config.js saveSettings: merged key by key (deepMerge).
     pub fn save(&mut self, patch: &Value) -> std::io::Result<()> {
         let safe = clean(patch, &self.m);
+        let before = self.snap(&safe);
         deep_merge(&mut self.disk, &safe);
         self.write()?;
         deep_merge(self.cfg_mut(), &safe);
         strip_undef(&mut self.cfg);
+        self.tell_undo(before, &safe);
         Ok(())
     }
 
     /// config.js replaceSettings: each key saved whole, so an emptied box really clears; then applyProjects.
     pub fn replace(&mut self, patch: &Value) -> std::io::Result<()> {
         let safe = clean(patch, &self.m);
+        let before = self.snap(&safe);
         for (k, v) in &safe {
             if is_undef(v) {
                 self.disk.shift_remove(k);
@@ -754,7 +773,7 @@ impl Settings {
         self.write()?;
         let m = self.m.clone();
         let cfg = self.cfg_mut();
-        for (k, v) in safe {
+        for (k, v) in safe.clone() {
             if is_undef(&v) {
                 cfg.shift_remove(&k);
             } else {
@@ -763,6 +782,7 @@ impl Settings {
         }
         apply_projects(cfg, &m);
         strip_undef(&mut self.cfg);
+        self.tell_undo(before, &safe);
         Ok(())
     }
 
@@ -930,7 +950,7 @@ fn apply_notes(cfg: &mut Map<String, Value>, m: &Machine) {
 }
 
 /// self-work.js applyCodeCopy: code copies are projects while "Work on repositories" is on.
-fn apply_code_copy(cfg: &mut Map<String, Value>) {
+pub(crate) fn apply_code_copy(cfg: &mut Map<String, Value>) {
     let mut projects = js::spread(cfg.get("projects"));
     let inn = cfg.get("innDir").and_then(Value::as_str).unwrap_or("").to_string();
     if !inn.is_empty() {
@@ -2207,7 +2227,7 @@ pub fn clean_housekeeping(v: &Value) -> Value {
     Value::Object(out)
 }
 /// hk-settings.js cleanFolder.
-fn clean_folder(f: &Value) -> String {
+pub(crate) fn clean_folder(f: &Value) -> String {
     let Some(f) = f.as_str() else { return String::new() };
     let mut s = trim(f).to_string();
     if s.len() >= 2 && s.starts_with('"') && s.ends_with('"') {
