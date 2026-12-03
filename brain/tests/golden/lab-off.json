@@ -4095,5 +4095,19 @@
       "error": "The Lab is off."
     },
     "files": {}
+  },
+  "POST /api/lab/turbo/plan {}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/use {\"brain\":\"x\"}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
   }
 }
