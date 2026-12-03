@@ -364,6 +364,12 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     masked.store(!v["keep"].is_null(), std::sync::atomic::Ordering::SeqCst);
                     answer(&mut c, "200 OK", "{\"ok\":true}")
                 }
+                // One token every two letters, as far as the Lab's counting goes.
+                ("POST", "/tokenize") => {
+                    let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    let n = req["content"].as_str().unwrap_or("").chars().count() / 2;
+                    answer(&mut c, "200 OK", &json!({ "tokens": vec![1; n] }).to_string())
+                }
                 ("POST", "/apply-template") => {
                     let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
                     note(&dir, &format!("template\t{}", req["chat_template_kwargs"]["enable_thinking"]));
@@ -415,7 +421,12 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                         first["choices"][0]["logprobs"] = json!({ "content": [{ "token": "B", "logprob": -0.1, "top_logprobs": [{ "token": "B", "logprob": -0.1 }, { "token": "A", "logprob": -2.5 }] }] });
                     }
                     let mut out = ev(first);
-                    out += &ev(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "timings": { "predicted_per_second": 20.0, "prompt_per_second": 100.0 } }));
+                    let mut timings = json!({ "predicted_per_second": 20.0, "prompt_per_second": 100.0 });
+                    if s["promptTimings"] == json!(true) {
+                        timings["prompt_n"] = json!(req["messages"].to_string().split_whitespace().count());
+                        timings["prompt_ms"] = json!(1234.0);
+                    }
+                    out += &ev(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "timings": timings }));
                     out += "data: [DONE]\n\n";
                     let _ = c.write_all(out.as_bytes());
                 }
@@ -2276,6 +2287,42 @@ fn eyes_from_hugging_face_and_forgotten() {
     assert!(mine.exists());
 }
 
+// ---------------------------------------------------------------- how much it can hold (lab_context.rs)
+
+fn the_context_ladder_and_the_forgetting_chat() {
+    // The fake brain answers "lantern" to everything: the note at 1K, not the one at 4K (it says "otter").
+    let lab = lab_home("context", json!({ "reply": "lantern", "promptTimings": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/context/plan", json!({ "brain": "own-moe", "sizes": [1024, 4096], "forget": true }));
+    assert_eq!((r.body["problems"].clone(), r.body["sizes"].clone()), (json!([]), json!([1024, 4096])), "{}", r.body);
+    let r = lab.post("/api/lab/context/start", json!({ "brain": "own-moe", "sizes": [1024, 4096], "forget": true }));
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["start", "n1024", "n4096", "forget"], "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let rec = &runs.as_array().unwrap().last().unwrap()["report"]["context"];
+    let rows: Vec<Value> = rec["rows"].as_array().unwrap().iter().map(|r| json!([r["label"], r["found"], r["firstWordS"], r["writeTps"], r["readTps"], r["depth"]])).collect();
+    assert_eq!(rows, [json!(["1K", true, 1.2, 20, 100, 25]), json!(["4K", false, 1.2, 20, 100, 50])], "{rec}");
+    assert!(rec["rows"][1]["tokens"].as_u64().unwrap() > 1000, "{rec}");
+    // The forgetting chat: the newest turns that fit 2K tokens, asked about the first.
+    let f = &rec["forget"];
+    assert_eq!((f["window"].clone(), f["turns"].clone(), f["whole"]["right"].clone(), f["windowed"]["right"].clone()), (json!(2048), json!(20), json!(false), json!(false)), "{f}");
+    assert!(f["keptFrom"].as_u64().unwrap() > 1, "{f}");
+    assert_eq!(rec["saw"], "Writing went from 20 words a second at 1K to 20 at 4K, and the first word took 1.2 s to arrive at 4K. It missed the note at 4K. It didn't remember the cat even with the whole chat.");
+    // One server, big enough for the forgetting chat, with the cache squeezed to the default.
+    let servers: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-server\t")).collect();
+    assert_eq!(servers.len(), 1, "{servers:#?}");
+    assert!(servers[0].contains("\t-c\t9216\t") && servers[0].contains("\t-fa\ton\t-ctk\t"), "{}", servers[0]);
+    // Every question without thinking: the needle and the essay at each size, then the two forgetting questions.
+    let asks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("ask\t")).collect();
+    assert_eq!(asks.len(), 6, "{asks:#?}");
+    assert!(asks.iter().all(|a| a.contains("\tfalse\t")), "{asks:#?}");
+    let kept = read(&lab.root.join("home/inn/bob/lab/context/own-moe.json"));
+    assert_eq!(kept[0]["brain"]["id"], "own-moe");
+    lab.all_stopped();
+}
+
 // ---------------------------------------------------------------- MTP (lab_turbo.rs)
 
 fn mtp_tried_with_a_draft() {
@@ -2369,10 +2416,11 @@ fn main() {
         ("a protocol step and its stop", a_protocol_step_and_its_stop),
         ("a pipeline goes on", a_pipeline_goes_on),
     ];
-    let senses: [(&str, fn()); 3] = [
+    let senses: [(&str, fn()); 4] = [
         ("eyes attached, tried and measured", eyes_attached_tried_and_measured),
         ("eyes from Hugging Face, and forgotten", eyes_from_hugging_face_and_forgotten),
         ("MTP tried with a draft", mtp_tried_with_a_draft),
+        ("the context ladder and the forgetting chat", the_context_ladder_and_the_forgetting_chat),
     ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];

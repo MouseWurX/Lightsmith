@@ -643,7 +643,9 @@
       "POST /api/lab/learn/tokens {\"text\":\"Hi\"}",
       "POST /api/lab/guard/chat {\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}",
       "POST /api/lab/turbo/plan {}",
-      "POST /api/lab/turbo/use {\"brain\":\"x\"}"
+      "POST /api/lab/turbo/use {\"brain\":\"x\"}",
+      "POST /api/lab/context/plan {}",
+      "POST /api/lab/context/use {\"brain\":\"x\"}"
     ],
     "lab-library": [
       "POST /api/lab/learn/tokens {\"text\":\"Hi\"}",
@@ -1331,6 +1333,30 @@
       "POST /api/lab/turbo/use {\"brain\":\"own-main\",\"off\":true}",
       "POST /api/lab/turbo/nope {}",
       "GET /api/lab/turbo?after=1"
+    ],
+    "lab-context": [
+      "GET /api/lab/context",
+      "POST /api/lab/context/plan {}",
+      "POST /api/lab/context/plan {\"brain\":\"own-ctx\"}",
+      "POST /api/lab/context/plan {\"brain\":\"own-ctx\",\"sizes\":[1024,\"65536\",4096],\"stretch\":2,\"squeeze\":\"quarter\",\"forget\":true}",
+      "POST /api/lab/context/plan {\"brain\":\"own-ctx\",\"sizes\":999,\"stretch\":\"4\",\"squeeze\":5}",
+      "POST /api/lab/context/plan {\"brain\":\"own-plain\",\"sizes\":[131072,32768],\"forget\":\"yes\"}",
+      "POST /api/lab/context/plan {\"brain\":\"own-flat\",\"stretch\":4}",
+      "POST /api/lab/context/start {\"brain\":\"own-ctx\"}",
+      "POST /api/lab/context/start {}",
+      "POST /api/lab/context/use {}",
+      "POST /api/lab/context/use {\"brain\":\"own-ctx\",\"ctx\":100}",
+      "POST /api/lab/context/use {\"brain\":\"own-ctx\",\"ctx\":20000}",
+      "POST /api/lab/context/use {\"brain\":\"own-flat\"}",
+      "POST /api/lab/context/use {\"brain\":\"own-ctx\"}",
+      "POST /api/lab/context/use {\"brain\":\"own-plain\",\"ctx\":\"600000\"}",
+      "POST /api/lab/context/use {\"brain\":\"own-ctx\",\"ctx\":600000}",
+      "POST /api/lab/context/plan {\"brain\":\"own-wide\"}",
+      "POST /api/lab/context/plan {\"brain\":\"own-wide\",\"sizes\":[1024],\"squeeze\":\"quarter\"}",
+      "POST /api/lab/context/use {\"brain\":\"own-wide\"}",
+      "POST /api/lab/context/use {\"brain\":\"own-plain\"}",
+      "POST /api/lab/context/nope {}",
+      "GET /api/lab/context?after=1"
     ]
   },
   "ignoreFiles": {}
