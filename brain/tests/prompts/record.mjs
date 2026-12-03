@@ -18,6 +18,9 @@
 // items: the steps ticked on a combined card, as [{ n }];
 // POST /api/approve) and press Stop when an event of
 // a given type first arrives (stopOn, POST /api/stop; stopDelayMs later, when given).
+// A turn with post sends that route instead of a chat message (POST <post> with body; its answer kept as reply), waits
+// for an event of type waitFor when given, and keeps the files named in look as they are afterwards (looked). With
+// offer, the body's id is the last Set it up card's; with follow, the last job runs again and its "done" is waited for.
 //
 // Needs Node 20 or newer. Never reads the real computer's settings: the home, config and models are made here.
 import fs from 'node:fs';
@@ -144,7 +147,21 @@ async function recordCase(name, c) {
         // events carry the earlier turn's id. A turn with text sends it first (its answer is kept as reply); one with
         // queue presses that Tasks button on the last job.
         let id, reply;
-        if (t.startup) {
+        if (t.post) {
+          // post: a route that asks the brain outside a turn (POST /api/hk/run, /api/chat/compact), with its body. Its
+          // answer is kept as { status, body }; waitFor: an event type that says the work behind it is over.
+          // offer: the body's id is the last Set it up card's (POST /api/setup/answer); follow: the last job runs again.
+          const b = { ...(t.body || {}) };
+          if (t.offer) b.id = [...events].reverse().find((e) => e.type === 'offer-setup')?.id || '';
+          const r = await post(t.post, b);
+          reply = { status: r.status, body: await r.json() };
+          if (t.follow) id = lastId;
+          const deadline = Date.now() + 60000;
+          while (t.waitFor && !events.slice(from).some((e) => e.type === t.waitFor)) {
+            if (Date.now() > deadline) throw new Error(`${name}: no "${t.waitFor}" after ${t.post}`);
+            await sleep(50);
+          }
+        } else if (t.startup) {
           const deadline = Date.now() + 30000;
           const taken = new Set(turns.map((x) => x.events[0]?.turnId));
           for (;;) {
@@ -204,7 +221,9 @@ async function recordCase(name, c) {
           const u = await fetch(`${base}/api/turn-changes?session=${encodeURIComponent(session)}`, { headers: { 'x-bob': '1' } });
           undo = { status: r.status, body: await r.json(), asks: (await u.json()).asks, files: Object.fromEntries((t.undoFiles || []).map((f) => [f, (() => { try { return fs.readFileSync(path.join(home, ...f.split('/')), 'utf8'); } catch { return null; } })()])) };
         }
-        turns.push({ ...t, final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), ...(reply !== undefined ? { reply } : {}), ...(duringReplies.length ? { duringReplies } : {}), events: mine, others, saved, ...(older ? { older } : {}), changes, ...(undo ? { undoResult: undo } : {}) });
+        // look: files (under the home) as they are after the turn, null when there is none.
+        const looked = t.look ? Object.fromEntries(t.look.map((f) => [f, (() => { try { return fs.readFileSync(path.join(home, ...f.split('/')), 'utf8'); } catch { return null; } })()])) : undefined;
+        turns.push({ ...t, ...(looked ? { looked } : {}), final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), ...(reply !== undefined ? { reply } : {}), ...(duringReplies.length ? { duringReplies } : {}), events: mine, others, saved, ...(older ? { older } : {}), changes, ...(undo ? { undoResult: undo } : {}) });
       }
       chats.push(readChat());
     } finally {

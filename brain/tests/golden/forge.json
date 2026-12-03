@@ -460,6 +460,524 @@
       }
     }
   },
+  "GET /api/lab/pipelines?after=writes": {
+    "status": 200,
+    "body": {
+      "pipelines": [
+        {
+          "name": "my run 2",
+          "slug": "my-run-2",
+          "steps": [
+            {
+              "id": "harm-eval",
+              "form": {}
+            }
+          ],
+          "notes": "",
+          "made": "<NOW>",
+          "changed": "<NOW>",
+          "skipped": [
+            0
+          ],
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "harm-eval",
+                "name": "Harm eval",
+                "on": "rented",
+                "state": "skipped",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": -1,
+            "running": false,
+            "done": true,
+            "cost": 0,
+            "state": "done"
+          },
+          "chart": [],
+          "blocks": [
+            {
+              "on": "rented",
+              "steps": [
+                0
+              ],
+              "draft": {
+                "run": "my-run-2-1",
+                "steps": [
+                  "harm-eval"
+                ],
+                "plan_keys": [],
+                "hours_max": 0,
+                "dollars_max": 0,
+                "note": "Caps start at 0. Nothing rents until you type them and press Start in the Forge."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Beta",
+          "slug": "beta",
+          "steps": [
+            {
+              "id": "pii-scrub",
+              "form": {}
+            }
+          ],
+          "notes": "",
+          "made": "2026-11-06T10:00:00.000Z",
+          "changed": "2026-11-06T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": 0,
+            "running": false,
+            "done": false,
+            "cost": 0,
+            "state": "not started"
+          },
+          "chart": [],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            }
+          ]
+        },
+        {
+          "name": "Alpha",
+          "slug": "alpha",
+          "steps": [
+            {
+              "id": "baseline-eval",
+              "form": {}
+            },
+            {
+              "id": "logit-capture",
+              "form": {
+                "set": "a"
+              }
+            },
+            {
+              "id": "harm-eval",
+              "form": {}
+            },
+            {
+              "id": "full-fine-tune",
+              "form": {}
+            },
+            {
+              "id": "pii-scrub",
+              "form": {}
+            },
+            {
+              "id": "distillation",
+              "form": {}
+            },
+            {
+              "id": "bogus-step",
+              "form": {}
+            },
+            {
+              "id": "lora",
+              "form": {}
+            }
+          ],
+          "notes": "first",
+          "skipped": [
+            1,
+            2,
+            4
+          ],
+          "made": "2026-11-01T10:00:00.000Z",
+          "changed": "2026-11-05T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "baseline-eval",
+                "name": "Baseline eval",
+                "on": "here",
+                "state": "done",
+                "run": "run-a1",
+                "outputs": [
+                  {
+                    "kind": "report",
+                    "path": "/x/report.md",
+                    "name": "report"
+                  }
+                ],
+                "scores": {
+                  "acc": 0.5,
+                  "speed": "x"
+                },
+                "cost": 1.234
+              },
+              {
+                "i": 1,
+                "id": "logit-capture",
+                "name": "Logit capture (top-K)",
+                "on": "rented",
+                "state": "skipped",
+                "run": "run-a2",
+                "outputs": [],
+                "scores": {
+                  "acc": 0.7,
+                  "loss": 2
+                },
+                "cost": 2.5
+              },
+              {
+                "i": 2,
+                "id": "harm-eval",
+                "name": "Harm eval",
+                "on": "rented",
+                "state": "skipped",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 3,
+                "id": "full-fine-tune",
+                "name": "Full fine-tune (SFT)",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 4,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "skipped",
+                "run": "run-a4",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 5,
+                "id": "distillation",
+                "name": "Distillation",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 6,
+                "id": "bogus-step",
+                "name": "bogus-step",
+                "on": "here",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 7,
+                "id": "lora",
+                "name": "LoRA",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": 3,
+            "running": false,
+            "done": false,
+            "cost": 3.73,
+            "state": "stopped part way"
+          },
+          "chart": [
+            {
+              "score": "acc",
+              "points": [
+                {
+                  "i": 0,
+                  "name": "Baseline eval",
+                  "v": 0.5
+                },
+                {
+                  "i": 1,
+                  "name": "Logit capture (top-K)",
+                  "v": 0.7
+                }
+              ]
+            },
+            {
+              "score": "loss",
+              "points": [
+                {
+                  "i": 1,
+                  "name": "Logit capture (top-K)",
+                  "v": 2
+                }
+              ]
+            }
+          ],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            },
+            {
+              "on": "rented",
+              "steps": [
+                1,
+                2,
+                3
+              ],
+              "draft": {
+                "run": "alpha-2",
+                "steps": [
+                  "logit-capture",
+                  "harm-eval",
+                  "full-fine-tune"
+                ],
+                "plan_keys": [
+                  "train_teacher"
+                ],
+                "hours_max": 0,
+                "dollars_max": 0,
+                "note": "Caps start at 0. Nothing rents until you type them and press Start in the Forge."
+              }
+            },
+            {
+              "on": "here",
+              "steps": [
+                4
+              ],
+              "draft": null
+            },
+            {
+              "on": "rented",
+              "steps": [
+                5,
+                7
+              ],
+              "draft": {
+                "run": "alpha-6",
+                "steps": [
+                  "distillation",
+                  "lora"
+                ],
+                "plan_keys": [
+                  "heal"
+                ],
+                "hours_max": 0,
+                "dollars_max": 0,
+                "note": "Caps start at 0. Nothing rents until you type them and press Start in the Forge."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gamma",
+          "slug": "gamma",
+          "steps": [
+            {
+              "id": "pii-scrub",
+              "form": {}
+            },
+            {
+              "id": "dataset-cleaning",
+              "form": {}
+            },
+            {
+              "id": "eval-sets",
+              "form": {}
+            }
+          ],
+          "skipped": [
+            2
+          ],
+          "notes": "",
+          "changed": "2026-11-04T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "done",
+                "run": "run-g0",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 1,
+                "id": "dataset-cleaning",
+                "name": "Dataset cleaning",
+                "on": "here",
+                "state": "done",
+                "run": "run-g1",
+                "outputs": [],
+                "scores": {
+                  "kept": 120
+                },
+                "cost": null
+              },
+              {
+                "i": 2,
+                "id": "eval-sets",
+                "name": "Eval and probe sets",
+                "on": "here",
+                "state": "skipped",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": -1,
+            "running": false,
+            "done": true,
+            "cost": 0,
+            "state": "done"
+          },
+          "chart": [
+            {
+              "score": "kept",
+              "points": [
+                {
+                  "i": 1,
+                  "name": "Dataset cleaning",
+                  "v": 120
+                }
+              ]
+            }
+          ],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            },
+            {
+              "on": "here",
+              "steps": [
+                1
+              ],
+              "draft": null
+            },
+            {
+              "on": "here",
+              "steps": [
+                2
+              ],
+              "draft": null
+            }
+          ]
+        }
+      ],
+      "protocol": {
+        "name": "The whole protocol",
+        "steps": [
+          {
+            "id": "baseline-eval",
+            "form": {}
+          },
+          {
+            "id": "pii-scrub",
+            "form": {}
+          },
+          {
+            "id": "dataset-cleaning",
+            "form": {}
+          },
+          {
+            "id": "preference-pairs",
+            "form": {}
+          },
+          {
+            "id": "abliteration",
+            "form": {}
+          },
+          {
+            "id": "expert-profiling",
+            "form": {}
+          },
+          {
+            "id": "router-visualisation",
+            "form": {}
+          },
+          {
+            "id": "full-fine-tune",
+            "form": {}
+          },
+          {
+            "id": "lora",
+            "form": {}
+          },
+          {
+            "id": "iterative-pruning",
+            "form": {}
+          },
+          {
+            "id": "distillation",
+            "form": {}
+          },
+          {
+            "id": "multi-objective",
+            "form": {}
+          },
+          {
+            "id": "on-policy-grpo",
+            "form": {}
+          },
+          {
+            "id": "model-merging",
+            "form": {}
+          },
+          {
+            "id": "weight-editing",
+            "form": {}
+          },
+          {
+            "id": "publish",
+            "form": {}
+          }
+        ]
+      }
+    }
+  },
   "GET /api/lab/protocol": {
     "status": 200,
     "body": {
@@ -2171,6 +2689,178 @@
         "state": "done",
         "message": ""
       }
+    }
+  },
+  "POST /api/lab/mode {\"mode\":\"Pro\"}": {
+    "status": 200,
+    "body": {
+      "mode": "simple"
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labPro\": false\n}"
+    }
+  },
+  "POST /api/lab/mode {\"mode\":\"pro\"}": {
+    "status": 200,
+    "body": {
+      "mode": "pro"
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labPro\": true\n}"
+    }
+  },
+  "POST /api/lab/pipeline/save {\"pipeline\":{\"name\":\"  \",\"steps\":[{\"id\":\"nope\"},{\"id\":\"lora\",\"form\":{\"set\":\"@prev\"}}]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Give the pipeline a name.",
+        "There's no step called nope.",
+        "The first step has no step before it to take from."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/pipeline/save {\"pipeline\":{\"name\":\"My Run! 2\",\"notes\":\"first try\",\"steps\":[{\"id\":\"lora\",\"form\":{\"set\":\"a\",\"apiKey\":\"x\",\"n\":3,\"Bad\":\"y\",\"on\":true,\"deep\":{\"a\":1},\"tok\":\"hf_abcdefghijklmnopqrstuvwxyz\"}},{\"id\":\"baseline-eval\",\"form\":{\"set\":\"@prev\"}}]}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "slug": "my-run-2"
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/my-run-2.json": "{\n  \"name\": \"My Run! 2\",\n  \"slug\": \"my-run-2\",\n  \"steps\": [\n    {\n      \"id\": \"lora\",\n      \"form\": {\n        \"set\": \"a\",\n        \"n\": 3,\n        \"on\": true,\n        \"tok\": \"(left out)\"\n      }\n    },\n    {\n      \"id\": \"baseline-eval\",\n      \"form\": {\n        \"set\": \"@prev\"\n      }\n    }\n  ],\n  \"notes\": \"first try\",\n  \"made\": \"<NOW>\",\n  \"changed\": \"<NOW>\"\n}"
+    }
+  },
+  "POST /api/lab/pipeline/save {\"pipeline\":{\"name\":\"my run 2\",\"steps\":[{\"id\":\"harm-eval\"}]}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "slug": "my-run-2"
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/my-run-2.json": "{\n  \"name\": \"my run 2\",\n  \"slug\": \"my-run-2\",\n  \"steps\": [\n    {\n      \"id\": \"harm-eval\",\n      \"form\": {}\n    }\n  ],\n  \"notes\": \"\",\n  \"made\": \"<NOW>\",\n  \"changed\": \"<NOW>\"\n}"
+    }
+  },
+  "POST /api/lab/pipeline/save {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Give the pipeline a name.",
+        "Pick at least one step."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"My Run 2\",\"step\":0}": {
+    "status": 200,
+    "body": {
+      "skipped": [
+        0
+      ]
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/my-run-2.json": "{\n \"name\": \"my run 2\",\n \"slug\": \"my-run-2\",\n \"steps\": [\n  {\n   \"id\": \"harm-eval\",\n   \"form\": {}\n  }\n ],\n \"notes\": \"\",\n \"made\": \"<NOW>\",\n \"changed\": \"<NOW>\",\n \"skipped\": [\n  0\n ]\n}"
+    }
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":\"2\"}": {
+    "status": 200,
+    "body": {
+      "skipped": [
+        1,
+        4,
+        2
+      ]
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/alpha.json": "{\n \"name\": \"Alpha\",\n \"slug\": \"alpha\",\n \"steps\": [\n  {\n   \"id\": \"baseline-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"logit-capture\",\n   \"form\": {\n    \"set\": \"a\"\n   }\n  },\n  {\n   \"id\": \"harm-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"full-fine-tune\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"pii-scrub\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"distillation\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"bogus-step\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"lora\",\n   \"form\": {}\n  }\n ],\n \"notes\": \"first\",\n \"skipped\": [\n  1,\n  2,\n  4\n ],\n \"made\": \"2026-11-01T10:00:00.000Z\",\n \"changed\": \"2026-11-05T10:00:00.000Z\"\n}"
+    }
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":1}": {
+    "status": 200,
+    "body": {
+      "skipped": [
+        3,
+        4,
+        1
+      ]
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/alpha.json": "{\n \"name\": \"Alpha\",\n \"slug\": \"alpha\",\n \"steps\": [\n  {\n   \"id\": \"baseline-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"logit-capture\",\n   \"form\": {\n    \"set\": \"a\"\n   }\n  },\n  {\n   \"id\": \"harm-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"full-fine-tune\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"pii-scrub\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"distillation\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"bogus-step\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"lora\",\n   \"form\": {}\n  }\n ],\n \"notes\": \"first\",\n \"skipped\": [\n  1,\n  3,\n  4\n ],\n \"made\": \"2026-11-01T10:00:00.000Z\",\n \"changed\": \"2026-11-05T10:00:00.000Z\"\n}"
+    }
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":3,\"skip\":false}": {
+    "status": 200,
+    "body": {
+      "skipped": [
+        1,
+        4
+      ]
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/alpha.json": "{\n \"name\": \"Alpha\",\n \"slug\": \"alpha\",\n \"steps\": [\n  {\n   \"id\": \"baseline-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"logit-capture\",\n   \"form\": {\n    \"set\": \"a\"\n   }\n  },\n  {\n   \"id\": \"harm-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"full-fine-tune\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"pii-scrub\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"distillation\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"bogus-step\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"lora\",\n   \"form\": {}\n  }\n ],\n \"notes\": \"first\",\n \"skipped\": [\n  1,\n  4\n ],\n \"made\": \"2026-11-01T10:00:00.000Z\",\n \"changed\": \"2026-11-05T10:00:00.000Z\"\n}"
+    }
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":3}": {
+    "status": 200,
+    "body": {
+      "skipped": [
+        4,
+        3
+      ]
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/alpha.json": "{\n \"name\": \"Alpha\",\n \"slug\": \"alpha\",\n \"steps\": [\n  {\n   \"id\": \"baseline-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"logit-capture\",\n   \"form\": {\n    \"set\": \"a\"\n   }\n  },\n  {\n   \"id\": \"harm-eval\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"full-fine-tune\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"pii-scrub\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"distillation\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"bogus-step\",\n   \"form\": {}\n  },\n  {\n   \"id\": \"lora\",\n   \"form\": {}\n  }\n ],\n \"notes\": \"first\",\n \"skipped\": [\n  3,\n  4\n ],\n \"made\": \"2026-11-01T10:00:00.000Z\",\n \"changed\": \"2026-11-05T10:00:00.000Z\"\n}"
+    }
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":99}": {
+    "status": 400,
+    "body": {
+      "error": "There's no such step in that pipeline."
+    },
+    "files": {}
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"alpha\"}": {
+    "status": 400,
+    "body": {
+      "error": "There's no such step in that pipeline."
+    },
+    "files": {}
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"bad\",\"step\":0}": {
+    "status": 200,
+    "body": {
+      "skipped": [
+        0
+      ]
+    },
+    "files": {
+      "home/inn/bob/lab/pipelines/undefined.json": "{\n \"name\": \"Bad\",\n \"steps\": \"none\",\n \"skipped\": [\n  0\n ]\n}"
+    }
+  },
+  "POST /api/lab/pipeline/skip {\"slug\":\"nope\",\"step\":0}": {
+    "status": 400,
+    "body": {
+      "error": "There's no such step in that pipeline."
+    },
+    "files": {}
+  },
+  "POST /api/lab/recheck {\"on\":\"yes\"}": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "last": null
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labPro\": false,\n  \"labRecheck\": false\n}"
+    }
+  },
+  "POST /api/lab/recheck {\"on\":true}": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "last": null
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labPro\": false,\n  \"labRecheck\": true\n}"
     }
   }
 }

@@ -3548,6 +3548,371 @@
           "content": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings."
         }
       ]
+    },
+    "hk-compact": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "session": "other",
+      "files": {
+        "inn/bob/sessions/main.json": [
+          {
+            "role": "user",
+            "content": "Plan the garden",
+            "id": "c1u00000",
+            "at": 1773476760000
+          },
+          {
+            "role": "assistant",
+            "content": "Tomatoes first.",
+            "id": "c1a00000",
+            "at": 1773476761000
+          },
+          {
+            "role": "user",
+            "content": "And then?",
+            "id": "c2u00000",
+            "at": 1773476762000
+          },
+          {
+            "role": "assistant",
+            "content": "Beans.",
+            "id": "c2a00000",
+            "at": 1773476763000
+          },
+          {
+            "role": "user",
+            "content": "Any flowers?",
+            "id": "c3u00000",
+            "at": 1773476764000
+          },
+          {
+            "role": "assistant",
+            "content": "Marigolds.",
+            "id": "c3a00000",
+            "at": 1773476765000
+          },
+          {
+            "role": "user",
+            "content": "Water how often?",
+            "id": "c4u00000",
+            "at": 1773476766000
+          },
+          {
+            "role": "assistant",
+            "content": "Every morning.",
+            "id": "c4a00000",
+            "at": 1773476767000
+          },
+          {
+            "role": "user",
+            "content": "Thanks",
+            "id": "c5u00000",
+            "at": 1773476768000
+          },
+          {
+            "role": "assistant",
+            "content": "You're welcome.",
+            "id": "c5a00000",
+            "at": 1773476769000
+          },
+          {
+            "role": "user",
+            "content": "One more thing",
+            "id": "c6u00000",
+            "at": 1773476770000
+          },
+          {
+            "role": "assistant",
+            "content": "Go on.",
+            "id": "c6a00000",
+            "at": 1773476771000
+          }
+        ],
+        "inn/bob-memory.md": "# Memory\n- The user likes tea (2026-03-01)\n"
+      },
+      "turns": [
+        {
+          "text": "Hello",
+          "effort": "low"
+        },
+        {
+          "post": "/api/chat/compact",
+          "body": {
+            "sessionId": "main"
+          },
+          "look": [
+            "inn/bob/sessions/main.json",
+            "inn/bob/sessions/main.summary.json",
+            "inn/bob/sessions/main.older.json",
+            "inn/bob-memory.md",
+            "inn/memory-changes.jsonl",
+            "inn/bob/topics.json",
+            "inn/bob/housekeeping.json",
+            "inn/bob/housekeeping-runs.json",
+            "inn/bob/chat-summaries.json"
+          ]
+        },
+        {
+          "post": "/api/chat/compact",
+          "body": {
+            "sessionId": "main"
+          },
+          "look": [
+            "inn/bob/sessions/main.json",
+            "inn/bob/sessions/main.summary.json",
+            "inn/bob/sessions/main.older.json",
+            "inn/bob-memory.md",
+            "inn/memory-changes.jsonl",
+            "inn/bob/topics.json",
+            "inn/bob/housekeeping.json",
+            "inn/bob/housekeeping-runs.json",
+            "inn/bob/chat-summaries.json"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "content": "Hi Sam."
+        },
+        {
+          "content": "Here it is: {\"summary\": \"Sam and Bob planned the garden: tomatoes, then beans.\", \"facts\": [\"Sam grows tomatoes\", \"The user likes tea!\", \"ok\"]} Done."
+        }
+      ]
+    },
+    "hk-run": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "session": "other",
+      "files": {
+        "inn/bob/sessions/main.json": [
+          {
+            "role": "user",
+            "content": "Plan the garden",
+            "id": "m1u00000",
+            "at": 1773476760000
+          },
+          {
+            "role": "assistant",
+            "content": "Tomatoes first.",
+            "id": "m1a00000",
+            "at": 1773476761000
+          },
+          {
+            "role": "user",
+            "content": "Name for the cat?",
+            "id": "m2u00000",
+            "at": 1773476762000
+          },
+          {
+            "role": "assistant",
+            "content": "Biscuit.",
+            "id": "m2a00000",
+            "at": 1773476763000
+          }
+        ],
+        "inn/bob/sessions/main.older.json": [
+          {
+            "role": "user",
+            "content": "Hello",
+            "id": "o1u00000",
+            "at": 1773473160000
+          },
+          {
+            "role": "assistant",
+            "content": "Hi Sam.",
+            "id": "o1a00000",
+            "at": 1773473161000
+          },
+          {
+            "role": "user",
+            "content": "I have a small garden",
+            "id": "o2u00000",
+            "at": 1773473162000
+          }
+        ],
+        "inn/bob/sessions/work.json": [
+          {
+            "role": "user",
+            "content": "Budget for Q3",
+            "id": "w1u00000",
+            "at": 1773478560000
+          },
+          {
+            "role": "assistant",
+            "content": "Q3 is 12.",
+            "id": "w1a00000",
+            "at": 1773478561000
+          }
+        ],
+        "inn/bob/topics.json": {
+          "topics": [
+            {
+              "id": "t1",
+              "name": "Garden",
+              "project": "Home",
+              "summary": "",
+              "note": "Tomatoes first",
+              "open": [],
+              "spans": [
+                {
+                  "session": "main",
+                  "msgIds": [
+                    "m1u00000"
+                  ]
+                }
+              ],
+              "pics": [],
+              "pinned": false,
+              "edited": false,
+              "lastSeen": 1773476760000
+            }
+          ],
+          "cursors": {
+            "other": 4102444800000
+          }
+        },
+        "inn/bob-memory.md": "# Memory\n- The user likes tea (2026-03-01)\n"
+      },
+      "turns": [
+        {
+          "text": "Hello",
+          "effort": "low"
+        },
+        {
+          "post": "/api/hk/run",
+          "body": {},
+          "waitFor": "tidy-done",
+          "look": [
+            "inn/bob/sessions/main.json",
+            "inn/bob/sessions/main.summary.json",
+            "inn/bob/sessions/main.older.json",
+            "inn/bob-memory.md",
+            "inn/memory-changes.jsonl",
+            "inn/bob/topics.json",
+            "inn/bob/housekeeping.json",
+            "inn/bob/housekeeping-runs.json",
+            "inn/bob/chat-summaries.json"
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "content": "Hi Sam."
+        },
+        {
+          "content": "{\"summary\": \"Sam said hello and mentioned a small garden.\", \"facts\": [\"Sam has a small garden\"]}"
+        },
+        {
+          "content": "{\"topics\": [{\"existing\": \"t1\", \"name\": \"Garden\", \"project\": \"Home\", \"summary\": \"Planting plans\", \"note\": \"Tomatoes, then beans\", \"open\": [\"When to plant beans?\", \"\"], \"facts\": [\"Sam grows beans\"], \"msgIds\": [\"m1u00000\", \"m1a00000\"]}, {\"existing\": \"\", \"name\": \"Cat names\", \"project\": \"Home\", \"summary\": \"Naming the cat\", \"note\": \"Biscuit\", \"open\": [], \"facts\": [], \"msgIds\": [\"m2u00000\", \"m2a00000\", \"nope\"]}]}"
+        },
+        {
+          "content": "not JSON at all"
+        }
+      ]
+    },
+    "setup-answer": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Tidy the files in my Documents folder",
+          "effort": "low"
+        },
+        {
+          "post": "/api/setup/answer",
+          "offer": true,
+          "body": {
+            "yes": true
+          },
+          "follow": true,
+          "look": [
+            "inn/bob/settings.json"
+          ],
+          "rustRefuses": "Hands"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "hand:files"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Press Switch it on on the card and I carry on."
+        },
+        {
+          "content": "Files is on now. Which folder should I start with?"
+        }
+      ]
+    },
+    "setup-answer-web": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Look up the weather in Oslo",
+          "effort": "low"
+        },
+        {
+          "post": "/api/setup/answer",
+          "offer": true,
+          "body": {
+            "yes": true
+          }
+        },
+        {
+          "post": "/api/setup/answer",
+          "offer": true,
+          "body": {
+            "yes": false
+          }
+        },
+        {
+          "post": "/api/setup/answer",
+          "offer": true,
+          "body": {
+            "yes": false
+          }
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "web"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Web search is off; the card under the chat turns it on."
+        }
+      ]
     }
   }
 }

@@ -63,7 +63,7 @@ fn look_id_ok(s: &str) -> bool {
 /// privacy-services.js privacyGate for /api/settings: turning on web search or a cloud helper shows its privacy card
 /// first (428), until the page sends the change again with x-bob-privacy-ok naming it. Node asks this before anything
 /// else, even before the "only on this computer" check.
-fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Reply> {
+pub(crate) fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Reply> {
     let ok: Vec<&str> = ok_header.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
     let mut need: Vec<&str> = Vec::new();
     if is_true(get(b, "webSearch")) && !is_true(get(cfg, "webSearch")) {
@@ -85,7 +85,7 @@ fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Reply> {
         card.extend(js::spread(js::at(config::tables(), &["privacyServices", id])));
         Value::Object(card)
     }).collect();
-    Some(Reply::with(428, json!({
+    Some(Reply::json(428, json!({
         "error": "This sends data out of this replicant matrix. Confirm it on the privacy card first.",
         "ok": false,
         "why": "This sends data out. Turn it on at the replicant matrix itself (Settings), where its privacy card shows what it sends and where.",
@@ -103,6 +103,10 @@ pub fn post(brain: &Brain, c: &Call) -> Reply {
     if !c.local {
         return Reply::err(403, "Downloads and settings can only be changed on this replicant matrix itself.");
     }
+    // Every settings change goes in the logbook with its keys, so nothing changes without a trace.
+    let keys: Vec<&str> = body.as_object().map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
+    let engine = body.get("engine").filter(|v| js::truthy(Some(v))).map(|v| format!(" (engine -> {})", js::string(Some(v)))).unwrap_or_default();
+    crate::logbook::log(&s.cfg, "settings", &format!("changed: {}{engine}", keys.join(", ")));
     match change(&mut s, &body, brain) {
         Ok(out) => Reply::ok(Value::Object(out)),
         Err(e) => Reply::err(409, &e.to_string()),
@@ -222,6 +226,7 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
             if let Some(o) = s.cfg.as_object_mut() {
                 config::apply_save_dir(o);
             }
+            crate::logbook::log(&s.cfg, "settings", &format!("saving what Bob makes in {}", js::string(get(&s.cfg, "painterDir"))));
         }
         put(&mut out, "saveDir", Out::View);
     }
@@ -234,6 +239,8 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
             o.shift_remove("qwenPresets");
         }
         s.save(&json!({ "qwenPresets": b["qwenPresets"] }))?;
+        let mine = is_true(config::clean_presets(get(&s.cfg, "qwenPresets")).get("on"));
+        crate::logbook::log(&s.cfg, "settings", &format!("Qwen word settings: {}", if mine { "my own" } else { "Qwen's" }));
         put(&mut out, "qwenPresets", Out::View);
     }
     if js_obj(b, "style") {
@@ -731,6 +738,7 @@ fn set_session(s: &mut Settings, brain: &Brain, id: &str) -> std::io::Result<Val
         broadcast(brain, json!({ "type": "gaming-lock", "on": false }));
     }
     s.cfg["session"] = json!(id);
+    crate::logbook::log(&s.cfg, "session", &format!("now {id}"));
     match brain.agent.get() {
         Some(d) => d.session_switched(),
         None => crate::agent::live::resave_queue(&brain.home.data_dir, &s.cfg, js::now_ms() as i64),

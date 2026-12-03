@@ -118,7 +118,12 @@ impl Sha256 {
     }
 
     /// digest('hex').
-    pub fn hex(mut self) -> String {
+    pub fn hex(self) -> String {
+        hex(&self.digest())
+    }
+
+    /// digest(): the 32 bytes.
+    pub fn digest(mut self) -> [u8; 32] {
         let bits = self.len.wrapping_mul(8);
         let mut tail = std::mem::take(&mut self.buf);
         tail.push(0x80);
@@ -129,15 +134,24 @@ impl Sha256 {
         for chunk in tail.chunks(64) {
             block256(&mut self.h, chunk);
         }
-        hex(&self.h.iter().flat_map(|x| x.to_be_bytes()).collect::<Vec<u8>>())
+        let mut out = [0u8; 32];
+        for (i, x) in self.h.iter().enumerate() {
+            out[i * 4..i * 4 + 4].copy_from_slice(&x.to_be_bytes());
+        }
+        out
     }
 }
 
 /// SHA-256 in hex.
 pub fn sha256_hex(data: &[u8]) -> String {
+    hex(&sha256(data))
+}
+
+/// SHA-256's 32 bytes.
+pub fn sha256(data: &[u8]) -> [u8; 32] {
     let mut s = Sha256::default();
     s.update(data);
-    s.hex()
+    s.digest()
 }
 
 /// piece-download.js hashFile: the SHA-256 of a whole file, read once.
@@ -174,5 +188,6 @@ mod tests {
             s.update(piece);
         }
         assert_eq!(s.hex(), "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+        assert_eq!(hex(&sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 }

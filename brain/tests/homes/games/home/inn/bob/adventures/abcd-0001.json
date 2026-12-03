@@ -1,0 +1,24 @@
+{
+ "id": "abcd-0001",
+ "title": "The quiet freighter",
+ "settingText": "Space",
+ "pace": "evening",
+ "scenes": [
+  {
+   "n": 1,
+   "title": "Docking"
+  }
+ ],
+ "at": 1764700000000,
+ "status": "paused",
+ "party": [
+  {
+   "name": "Ada",
+   "who": "you"
+  },
+  {
+   "name": "Bobbin",
+   "who": "bob"
+  }
+ ]
+}

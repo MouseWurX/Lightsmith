@@ -1,0 +1,60 @@
+{
+ "version": 1,
+ "schedules": [
+  {
+   "id": "a1",
+   "name": "Backup",
+   "enabled": true,
+   "when": {
+    "type": "daily",
+    "at": "21:00"
+   },
+   "createdAt": "2025-01-01T00:00:00.000Z",
+   "lastRun": "2025-06-01T21:00:00.000Z"
+  },
+  {
+   "id": "a2",
+   "name": "Weekly tidy",
+   "enabled": true,
+   "when": {
+    "type": "weekly",
+    "days": [
+     1,
+     3
+    ],
+    "at": "06:30"
+   },
+   "enabledAt": "2025-02-03T10:00:00.000Z"
+  },
+  {
+   "id": "a3",
+   "name": "Once",
+   "enabled": true,
+   "when": {
+    "type": "once",
+    "date": "2025-03-01",
+    "at": "12:00"
+   },
+   "createdAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+   "id": "a4",
+   "name": "Every hour",
+   "enabled": true,
+   "when": {
+    "type": "interval",
+    "everyMinutes": 60
+   },
+   "lastRun": "2025-01-01T00:00:00.000Z"
+  },
+  {
+   "id": "a5",
+   "name": "Off",
+   "enabled": false,
+   "when": {
+    "type": "daily",
+    "at": "09:00"
+   }
+  }
+ ]
+}

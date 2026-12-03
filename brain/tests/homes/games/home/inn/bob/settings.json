@@ -1,0 +1,20 @@
+{
+ "games": {
+  "keep": true,
+  "talk": "some",
+  "kid": "yes"
+ },
+ "adventure": {
+  "gm": "main",
+  "extras": {
+   "pictures": false,
+   "scenePics": true,
+   "music": true
+  },
+  "rules": {
+   "map": true,
+   "coins": "yes"
+  },
+  "difficulty": "hard"
+ }
+}

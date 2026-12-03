@@ -6,7 +6,7 @@
 // changes it. A pick that needs Maestro running or Chatterbox set up answers 501 before anything is saved. Picking a
 // brain or model for a job saves settings.json through config::Settings.
 
-use crate::config::{self, Settings};
+use crate::config::{self, Machine, Settings};
 use crate::js::{self, get, truthy};
 use crate::models::{self, Ollama};
 use crate::{brains, catalog, setup, Brain, Call, Reply};
@@ -65,8 +65,8 @@ pub fn scan(b: &Brain, c: &Call) -> Reply {
     Reply::ok(json!({ "found": n }))
 }
 
-/// POST /api/models/download: the downloads put on the list and started when their turn comes (shop.rs). The equip
-/// plan (equip) and a chat job waiting for the download (thenJob) are not ported yet.
+/// POST /api/models/download: the downloads put on the list and started when their turn comes (shop.rs), the slots
+/// each fills once it is in (equip: the shop's equip plan), and the chat job that waits for the first (thenJob).
 pub fn download(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_local();
@@ -76,16 +76,24 @@ pub fn download(b: &Brain, c: &Call) -> Reply {
     if ids.is_empty() {
         return Reply::err(400, "Nothing to download.");
     }
-    if matches!(get(&bd, "equip"), Some(Value::Object(_))) {
-        return Reply::err(501, "not ported yet: filling the brain's slots when its download is in (equip)");
+    let shop = b.shop();
+    // What this port can't download yet answers 501 before the plan is kept.
+    if let Some(why) = shop.refused(&ids) {
+        return Reply::err(501, &format!("not ported yet: {why}"));
     }
-    if matches!(get(&bd, "thenJob"), Some(Value::String(_))) {
-        return Reply::err(501, "not ported yet: a chat job waiting for its download (thenJob)");
+    // 1.5.91: { modelId: [slot ids] }, filled when each is in. typeof null is 'object' too, and plans nothing.
+    if let Some(eq) = get(&bd, "equip").filter(|v| v.is_object() || v.is_array()) {
+        shop.plan_equip(eq);
     }
-    match b.shop().download(&ids) {
-        Ok(v) => Reply::ok(v),
-        Err((status, why)) => Reply::err(status, &why),
+    let started = match shop.download(&ids) {
+        Ok(v) => v,
+        Err((status, why)) => return Reply::err(status, &why),
+    };
+    // 1.5.38: pressed from the chat's "Download it" button: that message waits in Tasks and runs once it's done.
+    if let Some(Value::String(job)) = get(&bd, "thenJob") {
+        b.desk().wait_for_download(job, &ids[..1]);
     }
+    Reply::ok(started)
 }
 
 /// models.js resolveUse: "$model" and "$file:<role>" filled in. None is JavaScript's undefined.
@@ -106,12 +114,12 @@ fn conflict(msg: &str) -> Reply {
 }
 
 /// ModelShop.use: make Bob use a model that is here.
-fn use_model(b: &Brain, s: &mut Settings, id: &str) -> Picked {
+fn use_model(m: &Machine, s: &mut Settings, id: &str) -> Picked {
     let cfg = s.cfg.clone();
     let entry = catalog_entry(&cfg, id).filter(|e| truthy(get(e, "use"))).ok_or_else(|| conflict("That model has nothing to switch to."))?;
     let scan = models::found(&cfg);
     let ollama = Ollama::read(&cfg);
-    let st = models::status_of(&cfg, &b.machine, &scan, &entry, &ollama);
+    let st = models::status_of(&cfg, m, &scan, &entry, &ollama);
     if st["state"] != "installed" {
         return Err(conflict(&format!("{} isn't fully on this replicant matrix yet.", js::string(get(&entry, "name")))));
     }
@@ -143,7 +151,7 @@ fn save(s: &mut Settings, patch: &Map<String, Value>) -> Result<(), Reply> {
 }
 
 /// ModelShop.setRole: which brain or model does a job.
-fn set_role(b: &Brain, s: &mut Settings, job: &str, value: &str) -> Picked {
+pub fn set_role(m: &Machine, s: &mut Settings, job: &str, value: &str) -> Picked {
     let Some((_, _, _, kind)) = models::JOBS.iter().find(|j| j.0 == job).copied() else { return Err(conflict("No such job.")) };
     let cfg = s.cfg.clone();
     if kind == "llm" && value.is_empty() && job != "bob" {
@@ -152,7 +160,7 @@ fn set_role(b: &Brain, s: &mut Settings, job: &str, value: &str) -> Picked {
         return Ok(patch);
     }
     if kind == "llm" {
-        let roles = models::roles(&cfg, &b.machine);
+        let roles = models::roles(&cfg, m);
         if !roles["options"]["llm"].as_array().is_some_and(|l| l.iter().any(|o| o["value"] == *value)) {
             return Err(conflict(&format!("{value} isn't on this replicant matrix.")));
         }
@@ -185,7 +193,7 @@ fn set_role(b: &Brain, s: &mut Settings, job: &str, value: &str) -> Picked {
         return Ok(patch);
     }
     if (job == "image" || job == "video") && value.starts_with("maestro:") {
-        let roles = models::roles(&cfg, &b.machine);
+        let roles = models::roles(&cfg, m);
         if !roles["options"][kind].as_array().is_some_and(|l| l.iter().any(|o| o["value"] == *value)) {
             return Err(conflict("Maestro isn't running, or doesn't have that model."));
         }
@@ -210,7 +218,7 @@ fn set_role(b: &Brain, s: &mut Settings, job: &str, value: &str) -> Picked {
         return Ok(Map::new());
     }
     if job == "speech" && value == "chatterbox" {
-        if !setup::voices_ready(&cfg, &b.machine).1 {
+        if !setup::voices_ready(&cfg, m).1 {
             return Err(conflict("Chatterbox isn't set up yet (Settings, Engines)."));
         }
         return simple(s, json!({ "tts": { "provider": "chatterbox" } }));
@@ -240,7 +248,7 @@ fn set_role(b: &Brain, s: &mut Settings, job: &str, value: &str) -> Picked {
     if !fits {
         return Err(conflict("That model doesn't do this job."));
     }
-    use_model(b, s, value)
+    use_model(m, s, value)
 }
 
 /// POST /api/models/role and /api/models/use.
@@ -251,12 +259,14 @@ pub fn pick(b: &Brain, c: &Call) -> Reply {
     let bd = body(c);
     let mut s = Settings::open(&b.home, &b.machine);
     let r = if c.path == "/api/models/role" {
-        set_role(b, &mut s, &js::string(get(&bd, "job")), &js::string(get(&bd, "value")))
+        set_role(&b.machine, &mut s, &js::string(get(&bd, "job")), &js::string(get(&bd, "value")))
     } else {
-        use_model(b, &mut s, &id_of(&bd))
+        use_model(&b.machine, &mut s, &id_of(&bd))
     };
     match r {
         Ok(patch) => {
+            let line = if c.path == "/api/models/role" { format!("{} -> {}", js::string(get(&bd, "job")), js::string(get(&bd, "value"))) } else { format!("now using {}", id_of(&bd)) };
+            crate::logbook::log(&s.cfg, "settings", &line);
             let needs = patch.get("needsEngine").filter(|v| truthy(Some(v))).cloned().unwrap_or(Value::Null);
             Reply::ok(json!({ "ok": true, "patch": patch, "needsEngine": needs, "restart": false }))
         }
@@ -279,9 +289,17 @@ pub fn presets(b: &Brain, c: &Call) -> Reply {
     }
     if !patch.is_empty() {
         let mut s = Settings::open(&b.home, &b.machine);
-        if let Err(e) = s.replace(&Value::Object(patch)) {
+        if let Err(e) = s.replace(&Value::Object(patch.clone())) {
             return Reply::err(409, &e.to_string());
         }
+        let mut line = String::from("assistant presets: ");
+        if let Some(on) = patch.get("chatPresets") {
+            line.push_str(&format!("switch {}", if on == &json!(true) { "on" } else { "off" }));
+        }
+        if patch.contains_key("presetList") {
+            line.push_str(&format!(" {} saved", brains::clean_preset_list(s.cfg.get("presetList")).len()));
+        }
+        crate::logbook::log(&s.cfg, "settings", line.trim());
     }
     brains::presets(b, &Call::get("/api/presets"))
 }
@@ -324,6 +342,8 @@ pub fn preset_pick(b: &Brain, c: &Call) -> Reply {
         return Reply::err(400, &e.to_string());
     }
     let preset = if want.is_empty() { Value::Null } else { list.into_iter().find(|p| p["id"] == *want).unwrap_or(Value::Null) };
+    let named = if preset.is_null() { "none".to_string() } else { format!("\"{}\"", js::string(preset.get("name"))) };
+    crate::logbook::log(&cfg, "settings", &format!("chat {}: preset {named}", js::slice(&js::string_or_empty(get(&bd, "sessionId")), 40)));
     Reply::ok(json!({ "picked": preset.get("id").cloned().unwrap_or(json!("")), "preset": preset }))
 }
 

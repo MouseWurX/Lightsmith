@@ -8,18 +8,20 @@
 //   POST /api/chat/redo        { sessionId, id?, text?, last? }  Try again and Edit (redo.js rewind)
 //   POST /api/chat/clear       { sessionId, forGood }   Clear chat (fade-chat.js clearChat)
 //   POST /api/pins             { sessionId, id, pin }   Pin messages (pins.js)
-//   GET  /api/chats/save       ?id=&as=md|json          Export a chat (chat-files.js saveChat; PDF not ported)
 //   POST /api/pin              { kind, id, pinned }     keep a chat or picture from tidying (housekeeping.js pin)
 //   POST /api/topics/rename, edit, pin, fade, merge, move, accept   (topics.js through tidy-routes.js)
 //
 // Fading in delete mode (fade-chat.js sweepAll, every minute in Node) is `sweep_all`, run by the desk's minute timer.
 //
-// Not ported, so not in ROUTES (Node answers them while it runs): /api/topics/forget and /api/hk/scan, tidy and run
-// (they send files to the Recycle Bin or Trash, recycle.js), /api/chat/compact (its summary asks the housekeeping
-// brain), /api/chat/try, /api/chat/save-test, /api/chats/share, look and bring-in.
+// POST /api/topics/forget (housekeeping.rs forget) answers here too, with the other Topics changes.
+//
+// Saving a chat as a file (GET /api/chats/save) only reads, so it is in group "chats" (chat_export.rs).
+//
+// Not ported, so not in ROUTES (Node answers them while it runs): /api/chat/try, /api/chat/save-test,
+// /api/chats/share, look and bring-in.
 
 use crate::agent::chats as saved;
-use crate::chats::{self as chats, js as cjs, safe_id, said};
+use crate::chats::{self as chats, safe_id, said};
 use crate::js;
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Map, Value};
@@ -66,7 +68,7 @@ fn js_str(v: Option<&Value>) -> String {
 }
 
 /// util.js clip: one line of at most n characters.
-fn clip(v: Option<&Value>, n: usize) -> String {
+pub(crate) fn clip(v: Option<&Value>, n: usize) -> String {
     let s = match v {
         None | Some(Value::Null) => String::new(),
         Some(v) => js::string(Some(v)),
@@ -79,18 +81,18 @@ fn redo_on(cfg: &Value) -> bool {
 }
 
 /// redo.js chatBusy (`waiting` and `working`), or with `any` compactChat and clearChat's "any job not done".
-fn chat_busy(b: &Brain, session: &str, any: bool) -> bool {
+pub(crate) fn chat_busy(b: &Brain, session: &str, any: bool) -> bool {
     b.agent.get().is_some_and(|d| d.chat_has(session, if any { None } else { Some(&["waiting", "working"]) }))
 }
 
-fn broadcast(b: &Brain, ev: Value) {
+pub(crate) fn broadcast(b: &Brain, ev: Value) {
     if let Some(d) = b.agent.get() {
         d.broadcast(ev);
     }
 }
 
 /// brain-chats.js sessionFile: the id's letters, digits and dashes (not cut at 80, unlike chats.js safeId).
-fn session_file(b: &Brain, id: &str) -> PathBuf {
+pub(crate) fn session_file(b: &Brain, id: &str) -> PathBuf {
     let clean: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     chats::session_dir(b).join(format!("{clean}.json"))
 }
@@ -217,6 +219,7 @@ fn msg_menu(b: &Brain, c: &Call, action: &str) -> Reply {
             Err(e) => Reply::err(400, &e),
             Ok((mid, before, after, was, edits)) => {
                 save_session(b, &cfg, &session, &mut msgs);
+                crate::logbook::log(&cfg, "chat", &format!("you edited Bob's message {mid}"));
                 broadcast(b, json!({ "type": "msg-edited", "sessionId": session, "id": mid, "text": after, "before": before, "was": was, "edits": edits, "by": "you" }));
                 Reply::ok(json!({ "ok": true, "id": mid, "text": after, "was": was }))
             }
@@ -224,8 +227,9 @@ fn msg_menu(b: &Brain, c: &Call, action: &str) -> Reply {
     }
     match remove_msg(&mut msgs, &id) {
         Err(e) => Reply::err(400, &e),
-        Ok((_, removed)) => {
+        Ok((who, removed)) => {
             save_session(b, &cfg, &session, &mut msgs);
+            crate::logbook::log(&cfg, "chat", &format!("deleted {} ({} gone)", if who == "user" { "your message and Bob's answer" } else { "Bob's message" }, removed.len()));
             broadcast(b, json!({ "type": "rewound", "sessionId": session, "id": id }));
             Reply::ok(json!({ "ok": true, "removed": removed }))
         }
@@ -342,6 +346,7 @@ pub fn redo(b: &Brain, c: &Call) -> Reply {
             let id = msgs[at]["id"].clone();
             let refs = msgs[at].get("refs").filter(|r| js::truthy(Some(r))).cloned().unwrap_or_else(|| json!([]));
             save_session(b, &cfg, &session, &mut msgs);
+            crate::logbook::log(&cfg, "chat", &if edited { format!("edited message {} and sent it again", js::string(Some(&id))) } else { format!("Try again on {}", js::string(Some(&id))) });
             broadcast(b, json!({ "type": "rewound", "sessionId": session, "id": id }));
             Reply::ok(json!({ "ok": true, "id": id, "text": text, "refs": refs, "edited": edited }))
         }
@@ -409,6 +414,7 @@ pub fn clear(b: &Brain, c: &Call) -> Reply {
             write_cleared(b, &m);
         }
     }
+    crate::logbook::log(&b.cfg(), "chat", &format!("chat {id}: {} (Clear chat, your click)", if for_good { "deleted for good" } else { "cleared from view" }));
     broadcast(b, json!({ "type": "chat-cleared", "sessionId": id }));
     Reply::ok(json!({ "ok": true, "forGood": for_good }))
 }
@@ -584,148 +590,6 @@ pub fn pins(b: &Brain, c: &Call) -> Reply {
     Reply::ok(json!({ "pins": list }))
 }
 
-// ---- GET /api/chats/save (chat-files.js) ---------------------------------------------------------------------------
-
-const CHAT_FILES_OFF: &str = "Saving and bringing in chats is off. Turn on \"Export and import chats\" in Settings, How Bob works.";
-
-/// chat-files.js stamp, in UTC: "2026-11-11 09:30".
-fn stamp(ms: f64) -> String {
-    if ms == 0.0 || ms.is_nan() {
-        return String::new();
-    }
-    let iso = js::iso_time(ms);
-    format!("{} {}", &iso[..10], &iso[11..16])
-}
-
-/// chat-files.js chatForSaving: (title, messages { role, at, text, media }).
-fn chat_for_saving(b: &Brain, id: &str) -> (String, Vec<Value>) {
-    let all = chats::whole_chat(b, id).unwrap_or_default();
-    let msgs = chats::spoken(&all)
-        .into_iter()
-        .filter(|m| !js::truthy(m.get("forgotten")))
-        .map(|m| {
-            let at = m.get("at").filter(|v| js::truthy(Some(v))).cloned().unwrap_or(json!(0));
-            let mut o = json!({ "role": m["role"], "at": at, "text": said(m) });
-            if let Some(media) = m.get("media").and_then(Value::as_array).filter(|a| !a.is_empty()) {
-                o["media"] = Value::Array(
-                    media
-                        .iter()
-                        .map(|x| {
-                            let name = match x.get("name").filter(|v| js::truthy(Some(v))) {
-                                Some(n) => n.clone(),
-                                None => json!(percent_decode(js::string_or_empty(x.get("url")).rsplit('/').next().unwrap_or(""))),
-                            };
-                            let mut e = Map::new();
-                            if let Some(k) = x.get("kind") {
-                                e.insert("kind".into(), k.clone());
-                            }
-                            e.insert("name".into(), name);
-                            Value::Object(e)
-                        })
-                        .collect(),
-                );
-            }
-            o
-        })
-        .collect();
-    (chats::chat_title(&all.iter().collect::<Vec<_>>()), msgs)
-}
-
-/// decodeURIComponent for a file name taken from a link (a broken escape is kept as it is).
-fn percent_decode(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() + 1 && b.len() >= i + 3 {
-            if let Ok(n) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(n);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
-}
-
-/// chat-files.js fileNameFor: "Bob chat - title - 2026-11-11.md".
-fn file_name_for(title: &str, ext: &str, at_now: f64) -> String {
-    let t: String = title.chars().map(|c| if c.is_ascii_alphanumeric() || " _.,'()-".contains(c) { c } else { ' ' }).collect();
-    let t = js::slice(js::trim(&js::squash_space(&t)), 50);
-    let t = t.trim_end_matches([' ', '.']);
-    let t = if t.is_empty() { "chat" } else { t };
-    format!("Bob chat - {t} - {}.{ext}", &stamp(at_now)[..10])
-}
-
-fn to_markdown(title: &str, msgs: &[Value], at_now: f64) -> String {
-    let n = msgs.len();
-    let mut lines = vec![format!("# {}", title.replace('\n', " ")), String::new(), format!("_Saved from Bob on {}. {n} message{}._", stamp(at_now), if n == 1 { "" } else { "s" }), String::new()];
-    for m in msgs {
-        let at = js::number(m.get("at"));
-        let when = if at != 0.0 && !at.is_nan() { format!(" · {}", stamp(at)) } else { String::new() };
-        lines.extend(["---".to_string(), String::new(), format!("### {}{when}", if m["role"] == "user" { "You" } else { "Bob" }), String::new(), js::trim(&js::string_or_empty(m.get("text"))).to_string()]);
-        for x in m.get("media").and_then(Value::as_array).into_iter().flatten() {
-            let kind = x.get("kind").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "file".into());
-            lines.extend([String::new(), format!("_({kind}: {})_", js_str(x.get("name")))]);
-        }
-        lines.push(String::new());
-    }
-    lines.join("\n")
-}
-
-fn to_json(title: &str, msgs: &[Value], at_now: f64) -> String {
-    let iso = |v: Option<&Value>| {
-        let n = js::number(v);
-        if n != 0.0 && !n.is_nan() {
-            json!(js::iso_time(n))
-        } else {
-            Value::Null
-        }
-    };
-    let list: Vec<Value> = msgs
-        .iter()
-        .map(|m| {
-            let mut o = json!({ "role": m["role"], "at": iso(m.get("at")), "content": m["text"] });
-            if let Some(media) = m.get("media") {
-                o["media"] = media.clone();
-            }
-            o
-        })
-        .collect();
-    let v = json!({ "bob": "chat", "version": 1, "title": title, "saved": js::iso_time(at_now), "started": iso(msgs.first().and_then(|m| m.get("at"))), "messages": list });
-    crate::saving::spaced(&v, 2)
-}
-
-pub fn save_chat(b: &Brain, c: &Call) -> Reply {
-    let cfg = b.cfg();
-    if cfg.get("chatFiles") != Some(&Value::Bool(true)) {
-        return Reply::err(403, CHAT_FILES_OFF);
-    }
-    let fmt = c.q("as").unwrap_or("md");
-    let fmt = if ["md", "json", "pdf"].contains(&fmt) { fmt } else { "md" };
-    if fmt == "pdf" {
-        return Reply::err(501, "not ported yet: saving a chat as PDF");
-    }
-    if !matches!(b.machine.time_zone.as_str(), "UTC" | "Etc/UTC") {
-        return Reply::err(501, &format!("not ported yet: the times of a saved chat in the {} time zone", b.machine.time_zone));
-    }
-    // chat-files.js safeChatId
-    let id = safe_id(c.q("id").unwrap_or(""));
-    if !chats::chat_ids(b).contains(&id) {
-        return Reply::err(404, "No such chat.");
-    }
-    let at_now = now();
-    let (title, msgs) = chat_for_saving(b, &id);
-    let (name, text, ty) = match fmt {
-        "json" => (file_name_for(&title, "json", at_now), to_json(&title, &msgs, at_now), "application/json; charset=utf-8"),
-        _ => (file_name_for(&title, "md", at_now), to_markdown(&title, &msgs, at_now), "text/markdown; charset=utf-8"),
-    };
-    let disposition = format!("attachment; filename=\"{}\"; filename*=UTF-8''{}", name.replace('"', ""), cjs::encode_uri_component(&name));
-    Reply::file(text, ty, vec![("content-disposition".into(), disposition)])
-}
-
 // ---- Topics (topics.js) and POST /api/pin (housekeeping.js) --------------------------------------------------------
 
 fn topics_file(b: &Brain) -> PathBuf {
@@ -733,7 +597,7 @@ fn topics_file(b: &Brain) -> PathBuf {
 }
 
 /// topics.js load: { topics, cursors } (anything else in the file is not kept when it is saved again).
-fn load_topics(b: &Brain) -> (Vec<Value>, Map<String, Value>) {
+pub(crate) fn load_topics(b: &Brain) -> (Vec<Value>, Map<String, Value>) {
     let d = chats::read_plain_json(&topics_file(b)).unwrap_or(Value::Null);
     let topics = d.get("topics").and_then(Value::as_array).cloned().unwrap_or_default();
     let cursors = d.get("cursors").filter(|c| c.is_object() || c.is_array()).map(|c| c.as_object().cloned().unwrap_or_default()).unwrap_or_default();
@@ -741,7 +605,7 @@ fn load_topics(b: &Brain) -> (Vec<Value>, Map<String, Value>) {
 }
 
 /// topics.js save: the first 400, compact, through a .part file.
-fn save_topics(b: &Brain, topics: &[Value], cursors: &Map<String, Value>) {
+pub(crate) fn save_topics(b: &Brain, topics: &[Value], cursors: &Map<String, Value>) {
     let f = topics_file(b);
     if let Some(d) = f.parent() {
         let _ = std::fs::create_dir_all(d);
@@ -760,12 +624,12 @@ fn spans_mut(t: &mut Value) -> &mut Vec<Value> {
     t["spans"].as_array_mut().unwrap()
 }
 
-fn msg_ids(s: &Value) -> Vec<Value> {
+pub(crate) fn msg_ids(s: &Value) -> Vec<Value> {
     s.get("msgIds").and_then(Value::as_array).cloned().unwrap_or_default()
 }
 
 /// `[...new Set(list)]`: the first of each value (an object is never the same as another).
-fn unique(list: Vec<Value>) -> Vec<Value> {
+pub(crate) fn unique(list: Vec<Value>) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for v in list {
         if v.is_object() || v.is_array() || !out.contains(&v) {
@@ -776,7 +640,7 @@ fn unique(list: Vec<Value>) -> Vec<Value> {
 }
 
 /// topics.js addSpan.
-fn add_span(t: &mut Value, session: &Value, ids: &[Value]) {
+pub(crate) fn add_span(t: &mut Value, session: &Value, ids: &[Value]) {
     let spans = spans_mut(t);
     let i = match spans.iter().position(|s| s.get("session") == Some(session)) {
         Some(i) => i,
@@ -793,12 +657,12 @@ fn add_span(t: &mut Value, session: &Value, ids: &[Value]) {
 }
 
 /// `t.spans = (t.spans || []).filter((s) => s.msgIds.length)`.
-fn drop_empty_spans(t: &mut Value) {
+pub(crate) fn drop_empty_spans(t: &mut Value) {
     spans_mut(t).retain(|s| !msg_ids(s).is_empty());
 }
 
 /// topics.js dropMessages: a chat's messages out of every topic (all of them, and its cursor, with no ids).
-fn drop_messages(b: &Brain, session: &str, ids: Option<&[Value]>) {
+pub(crate) fn drop_messages(b: &Brain, session: &str, ids: Option<&[Value]>) {
     let (mut topics, mut cursors) = load_topics(b);
     for t in topics.iter_mut() {
         if let Some(spans) = t.get_mut("spans").and_then(Value::as_array_mut) {
@@ -821,7 +685,7 @@ fn drop_messages(b: &Brain, session: &str, ids: Option<&[Value]>) {
 }
 
 /// topics.js change: one topic changed and saved; the answer is the topic without its meaning vector.
-fn change(b: &Brain, id: &str, f: impl FnOnce(&mut Value)) -> Result<Value, String> {
+pub(crate) fn change(b: &Brain, id: &str, f: impl FnOnce(&mut Value)) -> Result<Value, String> {
     let (mut topics, cursors) = load_topics(b);
     let Some(t) = topics.iter_mut().find(|x| x.get("id").and_then(Value::as_str) == Some(id)) else { return Err("No such topic.".into()) };
     f(t);
@@ -922,6 +786,10 @@ fn hk_pin(b: &Brain, kind: &str, id: &str, on: bool) -> Result<Value, String> {
     pins[kind] = Value::Array(list[cut..].to_vec());
     let st = json!({ "pins": pins, "kept": kept, "lastScan": num_or_0("lastScan"), "lastAsk": num_or_0("lastAsk"), "lastRun": num_or_0("lastRun") });
     let _ = crate::saving::save_json(&file, &st, 1);
+    // A pinned chat or picture leaves the items the last scan found (housekeeping.rs).
+    if on {
+        b.keeper.items.lock().unwrap().retain(|i| !(i.get("kind").and_then(Value::as_str) == Some(kind) && i.get("ref").and_then(Value::as_str) == Some(id)));
+    }
     Ok(st["pins"][kind].clone())
 }
 
@@ -969,7 +837,10 @@ pub fn topics_post(b: &Brain, c: &Call) -> Reply {
                 }
             })
         }
-        "/api/topics/merge" => merge(b, &id, &str_or(&body, "into", "")).map(|into| json!({ "id": into })),
+        "/api/topics/merge" => merge(b, &id, &str_or(&body, "into", "")).map(|into| {
+            crate::logbook::log(&b.cfg(), "topics", &format!("merged a topic into {}", js::string(Some(&into))));
+            json!({ "id": into })
+        }),
         "/api/topics/move" => move_message(b, &str_or(&body, "session", ""), &str_or(&body, "msgId", ""), &str_or(&body, "to", "")).map(|ok| json!({ "ok": ok })),
         "/api/topics/accept" => change(b, &id, |t| {
             if let Some(s) = t.get("suggested").filter(|s| js::truthy(Some(s))).cloned() {
@@ -981,7 +852,7 @@ pub fn topics_post(b: &Brain, c: &Call) -> Reply {
                 t.as_object_mut().unwrap().shift_remove("suggested");
             }
         }),
-        "/api/topics/forget" => return Reply::err(501, "not ported yet: forgetting a topic (the chats as they were go to the Recycle Bin)"),
+        "/api/topics/forget" => crate::housekeeping::forget(b, &id, body.get("mode") == Some(&json!("all")), body.get("pictures") == Some(&Value::Bool(true))),
         _ => return Reply::err(404, "not found"),
     };
     reply(r, 409)
@@ -1042,11 +913,5 @@ mod tests {
         assert_eq!(clip(Some(&json!("  a \n b  ")), 80), "a b");
         assert_eq!(clip(Some(&json!(12)), 1), "1");
         assert_eq!(clip(None, 5), "");
-    }
-
-    #[test]
-    fn file_names_are_safe_everywhere() {
-        assert_eq!(file_name_for("Draw my cat: \"Tabby\" / 2", "md", 1.7e12), "Bob chat - Draw my cat Tabby 2 - 2023-11-14.md");
-        assert_eq!(file_name_for("...", "json", 1.7e12), "Bob chat - chat - 2023-11-14.json");
     }
 }

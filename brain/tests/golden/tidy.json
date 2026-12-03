@@ -1,0 +1,1125 @@
+{
+  "GET /api/chats": {
+    "status": 200,
+    "body": {
+      "chats": [
+        {
+          "id": "pinned-old",
+          "title": "Pinned and old",
+          "messages": 1,
+          "lastTouched": 1577836800000,
+          "bytes": 86,
+          "summary": "",
+          "pinned": true
+        },
+        {
+          "id": "work2",
+          "title": "[forgotten: Garden]",
+          "messages": 3,
+          "lastTouched": 4102444800032,
+          "bytes": 291,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "work",
+          "title": "Budget for Q3",
+          "messages": 2,
+          "lastTouched": 4102444800021,
+          "bytes": 171,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "main",
+          "title": "Very first map talk",
+          "messages": 10,
+          "lastTouched": 4102444800007,
+          "bytes": 1226,
+          "summary": "Maps and cats.",
+          "pinned": false
+        },
+        {
+          "id": "kept-old",
+          "title": "Kept and old",
+          "messages": 1,
+          "lastTouched": 1577836800000,
+          "bytes": 84,
+          "summary": "",
+          "pinned": false
+        }
+      ],
+      "tidied": [
+        {
+          "id": "empty-old",
+          "title": "empty-old",
+          "summary": "(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)",
+          "from": 0,
+          "to": 0,
+          "removed": "<NOW>"
+        },
+        {
+          "id": "old-sum",
+          "title": "Earlier trip words",
+          "summary": "(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)",
+          "from": 1577836800000,
+          "to": 1577836800006,
+          "removed": "<NOW>"
+        },
+        {
+          "id": "gone-1",
+          "title": "An earlier chat",
+          "summary": "It was about soup.",
+          "from": 1,
+          "to": 2,
+          "removed": 3
+        }
+      ]
+    }
+  },
+  "GET /api/hk?look=1": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "enabled": true,
+        "wakeBrain": false,
+        "chosen": true,
+        "extraFolders": [
+          "<HOME>/home/extra"
+        ],
+        "chats": {
+          "n": 1,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "pictures": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "sounds": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "tasks": {
+          "n": 3,
+          "unit": "days",
+          "mode": "ask"
+        },
+        "logs": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "folders": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        }
+      },
+      "kinds": {
+        "chats": {
+          "label": "Chats",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "pictures": {
+          "label": "Pictures and clips Bob made",
+          "def": {
+            "n": 6,
+            "unit": "months"
+          }
+        },
+        "sounds": {
+          "label": "Sounds and music Bob made",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "tasks": {
+          "label": "Finished tasks",
+          "def": {
+            "n": 3,
+            "unit": "days"
+          }
+        },
+        "logs": {
+          "label": "Logbook and update logs",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "folders": {
+          "label": "Files in folders you added",
+          "def": {
+            "n": 6,
+            "unit": "months"
+          },
+          "askOnly": true
+        }
+      },
+      "units": [
+        "minutes",
+        "hours",
+        "days",
+        "weeks",
+        "months"
+      ],
+      "items": [],
+      "lastRun": 7,
+      "lastScan": 5,
+      "working": false
+    }
+  },
+  "GET /api/hk?look=2": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "enabled": true,
+        "wakeBrain": false,
+        "chosen": true,
+        "extraFolders": [
+          "<HOME>/home/extra"
+        ],
+        "chats": {
+          "n": 1,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "pictures": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "sounds": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "tasks": {
+          "n": 3,
+          "unit": "days",
+          "mode": "ask"
+        },
+        "logs": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "folders": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        }
+      },
+      "kinds": {
+        "chats": {
+          "label": "Chats",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "pictures": {
+          "label": "Pictures and clips Bob made",
+          "def": {
+            "n": 6,
+            "unit": "months"
+          }
+        },
+        "sounds": {
+          "label": "Sounds and music Bob made",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "tasks": {
+          "label": "Finished tasks",
+          "def": {
+            "n": 3,
+            "unit": "days"
+          }
+        },
+        "logs": {
+          "label": "Logbook and update logs",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "folders": {
+          "label": "Files in folders you added",
+          "def": {
+            "n": 6,
+            "unit": "months"
+          },
+          "askOnly": true
+        }
+      },
+      "units": [
+        "minutes",
+        "hours",
+        "days",
+        "weeks",
+        "months"
+      ],
+      "items": [
+        {
+          "key": "chat:old-sum",
+          "kind": "chats",
+          "ref": "old-sum",
+          "label": "Earlier trip words",
+          "detail": "3 messages, last talked about 2020-01-01",
+          "bytes": 279,
+          "touched": 1577836800006,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        },
+        {
+          "key": "chat:old-chat",
+          "kind": "chats",
+          "ref": "old-chat",
+          "label": "An old question",
+          "detail": "2 messages, last talked about 2020-01-01",
+          "bytes": 178,
+          "touched": 1577836800001,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        },
+        {
+          "key": "chat:empty-old",
+          "kind": "chats",
+          "ref": "empty-old",
+          "label": "(empty chat)",
+          "detail": "0 messages, last talked about 2020-01-01",
+          "bytes": 2,
+          "touched": 1577836800000,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        },
+        {
+          "key": "file:old.png",
+          "kind": "pictures",
+          "ref": "old.png",
+          "label": "old.png",
+          "detail": "made 2020-01-01",
+          "bytes": 69,
+          "touched": 1577836800000,
+          "url": "/images/old.png",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "file:old.wav",
+          "kind": "sounds",
+          "ref": "old.wav",
+          "label": "old.wav",
+          "detail": "made 2020-01-01",
+          "bytes": 12,
+          "touched": 1577836800000,
+          "url": "/images/old.wav",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "ref:r1",
+          "kind": "pictures",
+          "ref": "ref:r1",
+          "label": "Chat picture 2020",
+          "detail": "attached in a chat, 2020-01-01",
+          "bytes": 69,
+          "touched": 1577836800000,
+          "url": "/refs/r1.png",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete",
+          "refId": "r1"
+        },
+        {
+          "key": "ref:r4",
+          "kind": "pictures",
+          "ref": "ref:r4",
+          "label": "Gone picture",
+          "detail": "attached in a chat, 1970-01-01",
+          "bytes": 0,
+          "touched": 0,
+          "url": "/refs/r4.png",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete",
+          "refId": "r4"
+        },
+        {
+          "key": "voice-samples",
+          "kind": "sounds",
+          "label": "Voice samples made on this replicant matrix",
+          "detail": "made again the next time you press ▶ Hear a sample",
+          "bytes": 12,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "file:update-2020.log",
+          "kind": "logs",
+          "label": "update-2020.log",
+          "detail": "update log from 2020-01-01",
+          "bytes": 8,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "topic:t4",
+          "kind": "topics",
+          "ref": "t4",
+          "label": "Home > Garden",
+          "detail": "you asked Bob to forget it after 1 days unused; the note stays",
+          "bytes": 0,
+          "touched": 1577836800000,
+          "actions": [
+            "forget"
+          ],
+          "def": "forget"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/a.txt",
+          "kind": "folders",
+          "label": "a.txt",
+          "detail": "in <HOME>/home/extra, last changed 2020-01-01",
+          "bytes": 1,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/sub/b.txt",
+          "kind": "folders",
+          "label": "sub/b.txt",
+          "detail": "in <HOME>/home/extra, last changed 2020-01-01",
+          "bytes": 2,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "memory-repeats",
+          "kind": "spare",
+          "label": "2 repeated lines in Bob's memory file",
+          "detail": "the first copy of each stays",
+          "bytes": 0,
+          "touched": "<NOW>",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        }
+      ],
+      "lastRun": 7,
+      "lastScan": "<NOW>",
+      "working": false
+    }
+  },
+  "GET /api/hk?look=3": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "enabled": true,
+        "wakeBrain": false,
+        "chosen": true,
+        "extraFolders": [
+          "<HOME>/home/extra"
+        ],
+        "chats": {
+          "n": 1,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "pictures": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "sounds": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "tasks": {
+          "n": 3,
+          "unit": "days",
+          "mode": "ask"
+        },
+        "logs": {
+          "n": 3,
+          "unit": "months",
+          "mode": "ask"
+        },
+        "folders": {
+          "n": 6,
+          "unit": "months",
+          "mode": "ask"
+        }
+      },
+      "kinds": {
+        "chats": {
+          "label": "Chats",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "pictures": {
+          "label": "Pictures and clips Bob made",
+          "def": {
+            "n": 6,
+            "unit": "months"
+          }
+        },
+        "sounds": {
+          "label": "Sounds and music Bob made",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "tasks": {
+          "label": "Finished tasks",
+          "def": {
+            "n": 3,
+            "unit": "days"
+          }
+        },
+        "logs": {
+          "label": "Logbook and update logs",
+          "def": {
+            "n": 3,
+            "unit": "months"
+          }
+        },
+        "folders": {
+          "label": "Files in folders you added",
+          "def": {
+            "n": 6,
+            "unit": "months"
+          },
+          "askOnly": true
+        }
+      },
+      "units": [
+        "minutes",
+        "hours",
+        "days",
+        "weeks",
+        "months"
+      ],
+      "items": [
+        {
+          "key": "chat:kept-old",
+          "kind": "chats",
+          "ref": "kept-old",
+          "label": "Kept and old",
+          "detail": "1 messages, last talked about 2020-01-01",
+          "bytes": 84,
+          "touched": 1577836800000,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        }
+      ],
+      "lastRun": 7,
+      "lastScan": "<NOW>",
+      "working": false
+    }
+  },
+  "GET /api/topics": {
+    "status": 200,
+    "body": [
+      {
+        "id": "t1",
+        "name": "Starfall map",
+        "project": "Starfall",
+        "summary": "The map",
+        "note": "Six rooms.",
+        "open": [
+          "Doors?"
+        ],
+        "spans": [
+          {
+            "session": "main",
+            "msgIds": [
+              "m1u00000",
+              "m1a00000",
+              "m3u00000",
+              "mo100000",
+              "mo200000"
+            ]
+          }
+        ],
+        "pics": [
+          "/images/map.png",
+          "/images/shared.png",
+          "/images/missing.png",
+          "https://example.invalid/x.png"
+        ],
+        "lastSeen": 4102444800000,
+        "fade": {
+          "n": 2,
+          "unit": "weeks"
+        },
+        "messages": 5
+      },
+      {
+        "id": "t2",
+        "name": "Cats",
+        "pinned": true,
+        "spans": [
+          {
+            "session": "main",
+            "msgIds": [
+              "m2u00000",
+              "m2a00000"
+            ]
+          }
+        ],
+        "lastSeen": 4102444800000,
+        "messages": 2
+      },
+      {
+        "id": "t3",
+        "name": "Budget",
+        "project": "",
+        "note": "Q3 is 12",
+        "spans": [
+          {
+            "session": "work",
+            "msgIds": [
+              "w1u00000",
+              "w1a00000"
+            ]
+          }
+        ],
+        "pics": [
+          "/images/shared.png"
+        ],
+        "lastSeen": 4102444800000,
+        "messages": 2
+      },
+      {
+        "id": "t5",
+        "name": "Fades later",
+        "fade": {
+          "n": 999,
+          "unit": "months"
+        },
+        "lastSeen": 4102444800000,
+        "spans": [],
+        "messages": 0
+      },
+      {
+        "id": "t4",
+        "name": "Garden",
+        "project": "Home",
+        "spans": [],
+        "lastSeen": 1577836800000,
+        "fade": null,
+        "pics": [],
+        "forgotten": "<NOW>",
+        "messages": 0
+      },
+      {
+        "id": "t6",
+        "name": "Pinned fade",
+        "pinned": true,
+        "fade": {
+          "n": 1,
+          "unit": "days"
+        },
+        "lastSeen": 1577836800000,
+        "spans": [],
+        "messages": 0
+      }
+    ]
+  },
+  "POST /api/hk/scan {\"again\":1}": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "key": "chat:kept-old",
+          "kind": "chats",
+          "ref": "kept-old",
+          "label": "Kept and old",
+          "detail": "1 messages, last talked about 2020-01-01",
+          "bytes": 84,
+          "touched": 1577836800000,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"pinned-old\"\n  ],\n  \"pictures\": [\n   \"pinned-pic.png\",\n   \"ref:r3\",\n   \"keep-me.png\",\n   \"old.wav\"\n  ]\n },\n \"kept\": {\n  \"folder:<HOME>/home/extra/a.txt\": <NOW>,\n  \"folder:<HOME>/home/extra/sub/b.txt\": <NOW>\n },\n \"lastScan\": <NOW>,\n \"lastAsk\": 0,\n \"lastRun\": 7\n}"
+    }
+  },
+  "POST /api/hk/scan {}": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "key": "chat:old-sum",
+          "kind": "chats",
+          "ref": "old-sum",
+          "label": "Earlier trip words",
+          "detail": "3 messages, last talked about 2020-01-01",
+          "bytes": 279,
+          "touched": 1577836800006,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        },
+        {
+          "key": "chat:old-chat",
+          "kind": "chats",
+          "ref": "old-chat",
+          "label": "An old question",
+          "detail": "2 messages, last talked about 2020-01-01",
+          "bytes": 178,
+          "touched": 1577836800001,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        },
+        {
+          "key": "chat:empty-old",
+          "kind": "chats",
+          "ref": "empty-old",
+          "label": "(empty chat)",
+          "detail": "0 messages, last talked about 2020-01-01",
+          "bytes": 2,
+          "touched": 1577836800000,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        },
+        {
+          "key": "file:keep-me.png",
+          "kind": "pictures",
+          "ref": "keep-me.png",
+          "label": "keep-me.png",
+          "detail": "made 2020-01-01",
+          "bytes": 69,
+          "touched": 1577836800000,
+          "url": "/images/keep-me.png",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "file:old.png",
+          "kind": "pictures",
+          "ref": "old.png",
+          "label": "old.png",
+          "detail": "made 2020-01-01",
+          "bytes": 69,
+          "touched": 1577836800000,
+          "url": "/images/old.png",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "file:old.wav",
+          "kind": "sounds",
+          "ref": "old.wav",
+          "label": "old.wav",
+          "detail": "made 2020-01-01",
+          "bytes": 12,
+          "touched": 1577836800000,
+          "url": "/images/old.wav",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "ref:r1",
+          "kind": "pictures",
+          "ref": "ref:r1",
+          "label": "Chat picture 2020",
+          "detail": "attached in a chat, 2020-01-01",
+          "bytes": 69,
+          "touched": 1577836800000,
+          "url": "/refs/r1.png",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete",
+          "refId": "r1"
+        },
+        {
+          "key": "ref:r4",
+          "kind": "pictures",
+          "ref": "ref:r4",
+          "label": "Gone picture",
+          "detail": "attached in a chat, 1970-01-01",
+          "bytes": 0,
+          "touched": 0,
+          "url": "/refs/r4.png",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete",
+          "refId": "r4"
+        },
+        {
+          "key": "voice-samples",
+          "kind": "sounds",
+          "label": "Voice samples made on this replicant matrix",
+          "detail": "made again the next time you press ▶ Hear a sample",
+          "bytes": 12,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "file:update-2020.log",
+          "kind": "logs",
+          "label": "update-2020.log",
+          "detail": "update log from 2020-01-01",
+          "bytes": 8,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "topic:t4",
+          "kind": "topics",
+          "ref": "t4",
+          "label": "Home > Garden",
+          "detail": "you asked Bob to forget it after 1 days unused; the note stays",
+          "bytes": 0,
+          "touched": 1577836800000,
+          "actions": [
+            "forget"
+          ],
+          "def": "forget"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/a.txt",
+          "kind": "folders",
+          "label": "a.txt",
+          "detail": "in <HOME>/home/extra, last changed 2020-01-01",
+          "bytes": 1,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/sub/b.txt",
+          "kind": "folders",
+          "label": "sub/b.txt",
+          "detail": "in <HOME>/home/extra, last changed 2020-01-01",
+          "bytes": 2,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "memory-repeats",
+          "kind": "spare",
+          "label": "2 repeated lines in Bob's memory file",
+          "detail": "the first copy of each stays",
+          "bytes": 0,
+          "touched": "<NOW>",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"pinned-old\"\n  ],\n  \"pictures\": [\n   \"pinned-pic.png\",\n   \"ref:r3\"\n  ]\n },\n \"kept\": {\n  \"chat:kept-old\": 1600000000000\n },\n \"lastScan\": <NOW>,\n \"lastAsk\": 0,\n \"lastRun\": 7\n}"
+    }
+  },
+  "POST /api/hk/tidy {\"choices\":[{\"key\":\"chat:old-chat\",\"action\":\"delete\"},{\"key\":\"chat:old-sum\"},{\"key\":\"file:old.png\",\"action\":\"bogus\"},{\"key\":\"memory-repeats\"},{\"key\":\"folder:<HOME>/home/extra/a.txt\",\"action\":\"keep\"},{\"key\":\"nope\"},{\"key\":\"voice-samples\"},{\"key\":\"ref:r1\"},{\"key\":\"ref:r4\"},{\"key\":\"topic:t4\"},{\"key\":\"file:update-2020.log\"},{\"key\":\"chat:empty-old\"}]}": {
+    "status": 200,
+    "body": {
+      "results": [
+        {
+          "key": "chat:old-chat",
+          "done": "delete",
+          "what": "chat \"An old question\" to the Recycle Bin"
+        },
+        {
+          "key": "chat:old-sum",
+          "done": "summarize",
+          "what": "chat \"Earlier trip words\" to the Recycle Bin"
+        },
+        {
+          "key": "file:old.png",
+          "done": "delete",
+          "what": "old.png (0 KB) to the Recycle Bin"
+        },
+        {
+          "key": "memory-repeats",
+          "done": "delete",
+          "what": "2 repeated memory lines (the old memory file is in the Recycle Bin)"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/a.txt",
+          "done": "kept"
+        },
+        {
+          "key": "voice-samples",
+          "done": "delete",
+          "what": "Voice samples made on this replicant matrix (0 KB) to the Recycle Bin"
+        },
+        {
+          "key": "ref:r1",
+          "done": "delete",
+          "what": "picture \"Chat picture 2020\" to the Recycle Bin"
+        },
+        {
+          "key": "ref:r4",
+          "done": "delete",
+          "what": "picture \"Gone picture\" to the Recycle Bin"
+        },
+        {
+          "key": "topic:t4",
+          "done": "forget",
+          "what": "the chat parts of \"Home > Garden\" (its note stays)"
+        },
+        {
+          "key": "file:update-2020.log",
+          "done": "delete",
+          "what": "update-2020.log (0 KB) to the Recycle Bin"
+        },
+        {
+          "key": "chat:empty-old",
+          "done": "summarize",
+          "what": "chat \"(empty chat)\" to the Recycle Bin"
+        }
+      ],
+      "items": [
+        {
+          "key": "file:old.wav",
+          "kind": "sounds",
+          "ref": "old.wav",
+          "label": "old.wav",
+          "detail": "made 2020-01-01",
+          "bytes": 12,
+          "touched": 1577836800000,
+          "url": "/images/old.wav",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/a.txt",
+          "kind": "folders",
+          "label": "a.txt",
+          "detail": "in <HOME>/home/extra, last changed 2020-01-01",
+          "bytes": 1,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/sub/b.txt",
+          "kind": "folders",
+          "label": "sub/b.txt",
+          "detail": "in <HOME>/home/extra, last changed 2020-01-01",
+          "bytes": 2,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob-memory.md": "# Memory\n- Q3 budget is 12 (2100-01-01) [topic: Budget]\n- The user likes maps (2100-01-01)\n- Budget talks are on Fridays [topic:  budget ]\n- Tomatoes go first\n",
+      "home/inn/bob/chat-summaries.json": "[{\"id\":\"empty-old\",\"title\":\"empty-old\",\"summary\":\"(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)\",\"from\":0,\"to\":0,\"removed\":<NOW>},{\"id\":\"old-sum\",\"title\":\"Earlier trip words\",\"summary\":\"(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)\",\"from\":1577836800000,\"to\":1577836800006,\"removed\":<NOW>},{\"id\":\"gone-1\",\"title\":\"An earlier chat\",\"summary\":\"It was about soup.\",\"from\":1,\"to\":2,\"removed\":3}]",
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"pinned-old\"\n  ],\n  \"pictures\": [\n   \"pinned-pic.png\",\n   \"ref:r3\",\n   \"keep-me.png\",\n   \"old.wav\"\n  ]\n },\n \"kept\": {\n  \"folder:<HOME>/home/extra/a.txt\": <NOW>\n },\n \"lastScan\": <NOW>,\n \"lastAsk\": 0,\n \"lastRun\": 7\n}",
+      "home/inn/bob/sessions/work2.json": "[{\"role\":\"user\",\"content\":\"[forgotten: Garden]\",\"id\":\"g1u00000\",\"at\":4102444800030,\"forgotten\":true},{\"role\":\"assistant\",\"content\":\"(Forgotten, as you asked.)\",\"forgotten\":true,\"at\":4102444800030,\"id\":\"<NEWID>\"},{\"role\":\"user\",\"content\":\"Something else\",\"id\":\"g2u00000\",\"at\":4102444800032}]",
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall map\",\"project\":\"Starfall\",\"summary\":\"The map\",\"note\":\"Six rooms.\",\"open\":[\"Doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"m1u00000\",\"m1a00000\",\"m3u00000\",\"mo100000\",\"mo200000\"]}],\"pics\":[\"/images/map.png\",\"/images/shared.png\",\"/images/missing.png\",\"https://example.invalid/x.png\"],\"lastSeen\":4102444800000,\"fade\":{\"n\":2,\"unit\":\"weeks\"}},{\"id\":\"t2\",\"name\":\"Cats\",\"pinned\":true,\"spans\":[{\"session\":\"main\",\"msgIds\":[\"m2u00000\",\"m2a00000\"]}],\"lastSeen\":4102444800000},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"note\":\"Q3 is 12\",\"spans\":[{\"session\":\"work\",\"msgIds\":[\"w1u00000\",\"w1a00000\"]}],\"pics\":[\"/images/shared.png\"],\"lastSeen\":4102444800000,\"vec\":[0.5]},{\"id\":\"t4\",\"name\":\"Garden\",\"project\":\"Home\",\"spans\":[],\"lastSeen\":1577836800000,\"fade\":null,\"pics\":[],\"vec\":null,\"forgotten\":<NOW>},{\"id\":\"t5\",\"name\":\"Fades later\",\"fade\":{\"n\":999,\"unit\":\"months\"},\"lastSeen\":4102444800000,\"spans\":[]},{\"id\":\"t6\",\"name\":\"Pinned fade\",\"pinned\":true,\"fade\":{\"n\":1,\"unit\":\"days\"},\"lastSeen\":1577836800000,\"spans\":[]}],\"cursors\":{\"main\":4102444800005,\"work2\":4102444800031}}",
+      "home/inn/bob/trash/<DATE>/bob-memory (before tidying <DATE>).md": "# Memory\n- Q3 budget is 12 (2100-01-01) [topic: Budget]\n- The user likes maps (2100-01-01)\n- the user likes maps! (2100-01-02) [topic: Starfall map]\n- Budget talks are on Fridays [topic:  budget ]\n- The user likes maps (2100-01-03)\n- Tomatoes go first\n",
+      "home/inn/bob/trash/<DATE>/empty-old.json": "[]",
+      "home/inn/bob/trash/<DATE>/old-chat.json": "[{\"role\": \"user\", \"content\": \"An old  question\", \"id\": \"oc1u0000\", \"at\": 1577836800000}, {\"role\": \"assistant\", \"content\": \"An old answer\", \"id\": \"oc1a0000\", \"at\": 1577836800001}]",
+      "home/inn/bob/trash/<DATE>/old-sum.json": "[{\"role\": \"user\", \"content\": \"Plan the trip to the coast\", \"id\": \"os1u0000\", \"at\": 1577836800005}, {\"role\": \"assistant\", \"content\": \"Train at nine.\", \"id\": \"os1a0000\", \"at\": 1577836800006}]",
+      "home/inn/bob/trash/<DATE>/old-sum.older.json": "[{\"role\": \"user\", \"content\": \"Earlier trip words\", \"id\": \"os0u0000\", \"at\": 1577836800000}]",
+      "home/inn/bob/trash/<DATE>/old.png": "�PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0001\b\u0006\u0000\u0000\u0000\u001f\u0015ĉ\u0000\u0000\u0000\rIDATx�c���?\u0000\u0005�\u0002��֤�\u0000\u0000\u0000\u0000IEND�B`�",
+      "home/inn/bob/trash/<DATE>/r1.png": "�PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0001\b\u0006\u0000\u0000\u0000\u001f\u0015ĉ\u0000\u0000\u0000\rIDATx�c���?\u0000\u0005�\u0002��֤�\u0000\u0000\u0000\u0000IEND�B`�",
+      "home/inn/bob/trash/<DATE>/update-2020.log": "updated\n",
+      "home/inn/bob/trash/<DATE>/voice-samples/hello.wav": "RIFF0000WAVE",
+      "home/inn/bob/trash/<DATE>/work2 (before forgetting <DATE>).json": "[{\"role\": \"user\", \"content\": \"Garden plans\", \"id\": \"g1u00000\", \"at\": 4102444800030}, {\"role\": \"assistant\", \"content\": \"Tomatoes first.\", \"id\": \"g1a00000\", \"at\": 4102444800031}, {\"role\": \"user\", \"content\": \"Something else\", \"id\": \"g2u00000\", \"at\": 4102444800032}]",
+      "home/inn/logbook.md": "- <NOW> | housekeeping | tidied: chat \"An old question\" to the Recycle Bin\n- <NOW> | housekeeping | tidied: chat \"Earlier trip words\" to the Recycle Bin\n- <NOW> | housekeeping | tidied: old.png (0 KB) to the Recycle Bin\n- <NOW> | housekeeping | tidied: 2 repeated memory lines (the old memory file is in the Recycle Bin)\n- <NOW> | housekeeping | tidied: Voice samples made on this replicant matrix (0 KB) to the Recycle Bin\n- <NOW> | housekeeping | tidied: picture \"Chat picture 2020\" to the Recycle Bin\n- <NOW> | housekeeping | tidied: picture \"Gone picture\" to the Recycle Bin\n- <NOW> | housekeeping | forgot \"Garden\": 2 messages from chats (the note stays); the chats as they were are in the Recycle Bin\n- <NOW> | housekeeping | tidied: the chat parts of \"Home > Garden\" (its note stays)\n- <NOW> | housekeeping | tidied: update-2020.log (0 KB) to the Recycle Bin\n- <NOW> | housekeeping | tidied: chat \"(empty chat)\" to the Recycle Bin\n",
+      "home/inn/memory-changes.jsonl": "{\"at\":\"<NOW>\",\"by\":\"housekeeping\",\"added\":[],\"removed\":[\"- the user likes maps! (2100-01-02) [topic: Starfall map]\",\"- The user likes maps (2100-01-03)\"]}\n",
+      "home/inn/references/refs.json": "[\n  {\n    \"id\": \"r2\",\n    \"name\": \"Hero\",\n    \"kind\": \"character\",\n    \"file\": \"r2.png\",\n    \"added\": \"2020-01-01\"\n  },\n  {\n    \"id\": \"r3\",\n    \"name\": \"Pinned chat picture\",\n    \"kind\": \"chat\",\n    \"file\": \"r3.png\",\n    \"added\": \"2020-01-01\"\n  }\n]",
+      "home/inn/bob/sessions/empty-old.json": null,
+      "home/inn/bob/sessions/old-chat.json": null,
+      "home/inn/bob/sessions/old-sum.json": null,
+      "home/inn/bob/sessions/old-sum.older.json": null,
+      "home/inn/bob/update-2020.log": null,
+      "home/inn/bob/voice-samples/hello.wav": null,
+      "home/inn/painter/old.png": null,
+      "home/inn/references/r1.png": null
+    }
+  },
+  "POST /api/hk/tidy {\"choices\":[{\"key\":\"folder:<HOME>/home/extra/a.txt\"},{\"key\":\"folder:<HOME>/home/extra/sub/b.txt\",\"action\":\"keep\"}]}": {
+    "status": 200,
+    "body": {
+      "results": [
+        {
+          "key": "folder:<HOME>/home/extra/a.txt",
+          "done": "delete",
+          "what": "a.txt (0 KB) to the Recycle Bin"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/sub/b.txt",
+          "done": "kept"
+        }
+      ],
+      "items": [
+        {
+          "key": "file:old.wav",
+          "kind": "sounds",
+          "ref": "old.wav",
+          "label": "old.wav",
+          "detail": "made 2020-01-01",
+          "bytes": 12,
+          "touched": 1577836800000,
+          "url": "/images/old.wav",
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        },
+        {
+          "key": "folder:<HOME>/home/extra/sub/b.txt",
+          "kind": "folders",
+          "label": "sub/b.txt",
+          "detail": "in <HOME>/home/extra, last changed 2020-01-01",
+          "bytes": 2,
+          "touched": 1577836800000,
+          "actions": [
+            "delete"
+          ],
+          "def": "delete"
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"pinned-old\"\n  ],\n  \"pictures\": [\n   \"pinned-pic.png\",\n   \"ref:r3\",\n   \"keep-me.png\",\n   \"old.wav\"\n  ]\n },\n \"kept\": {\n  \"folder:<HOME>/home/extra/a.txt\": <NOW>,\n  \"folder:<HOME>/home/extra/sub/b.txt\": <NOW>\n },\n \"lastScan\": <NOW>,\n \"lastAsk\": 0,\n \"lastRun\": 7\n}",
+      "home/inn/bob/trash/<DATE>/a.txt": "a",
+      "home/inn/logbook.md": "- <NOW> | housekeeping | tidied: a.txt (0 KB) to the Recycle Bin\n",
+      "home/extra/a.txt": null
+    }
+  },
+  "POST /api/hk/tidy {\"choices\":{\"key\":\"file:old.wav\"}}": {
+    "status": 200,
+    "body": {
+      "results": [],
+      "items": [
+        {
+          "key": "chat:kept-old",
+          "kind": "chats",
+          "ref": "kept-old",
+          "label": "Kept and old",
+          "detail": "1 messages, last talked about 2020-01-01",
+          "bytes": 84,
+          "touched": 1577836800000,
+          "actions": [
+            "summarize",
+            "delete"
+          ],
+          "def": "summarize"
+        }
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/pin {\"kind\":\"pictures\",\"id\":\"keep-me.png\",\"pinned\":true}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        "pinned-pic.png",
+        "ref:r3",
+        "keep-me.png"
+      ]
+    },
+    "files": {
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"pinned-old\"\n  ],\n  \"pictures\": [\n   \"pinned-pic.png\",\n   \"ref:r3\",\n   \"keep-me.png\"\n  ]\n },\n \"kept\": {\n  \"chat:kept-old\": 1600000000000\n },\n \"lastScan\": <NOW>,\n \"lastAsk\": 0,\n \"lastRun\": 7\n}"
+    }
+  },
+  "POST /api/pin {\"kind\":\"pictures\",\"id\":\"old.wav\",\"pinned\":true}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        "pinned-pic.png",
+        "ref:r3",
+        "keep-me.png",
+        "old.wav"
+      ]
+    },
+    "files": {
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"pinned-old\"\n  ],\n  \"pictures\": [\n   \"pinned-pic.png\",\n   \"ref:r3\",\n   \"keep-me.png\",\n   \"old.wav\"\n  ]\n },\n \"kept\": {\n  \"chat:kept-old\": 1600000000000\n },\n \"lastScan\": <NOW>,\n \"lastAsk\": 0,\n \"lastRun\": 7\n}"
+    }
+  }
+}

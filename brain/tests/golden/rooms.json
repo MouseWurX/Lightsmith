@@ -1,0 +1,442 @@
+{
+  "GET /api/backup": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "auto": false,
+        "every": "week",
+        "folder": "",
+        "keep": 5
+      },
+      "state": {
+        "lastAuto": 0,
+        "lastFile": "",
+        "lastError": ""
+      },
+      "lastRestore": null,
+      "canRestart": false,
+      "waiting": false,
+      "parts": [
+        {
+          "id": "chats",
+          "label": "Chats",
+          "what": "Every chat, its summary and which ones are pinned."
+        },
+        {
+          "id": "settings",
+          "label": "Settings",
+          "what": "Everything set in Settings, check-ins, reminders, scheduled jobs, routines, apps you connected, his voice sample and what he calls you."
+        },
+        {
+          "id": "memory",
+          "label": "Memory",
+          "what": "What Bob remembers about you, his how-tos, the notice board and his logbook."
+        },
+        {
+          "id": "notes",
+          "label": "Notes and records",
+          "what": "Quick notes, Sunday digests and the records (ledgers) he keeps for you."
+        },
+        {
+          "id": "tools",
+          "label": "Tools Bob made",
+          "what": "The little tools he wrote himself. They come back switched off until you OK them again."
+        },
+        {
+          "id": "made",
+          "label": "List of things Bob made",
+          "what": "The Made by Bob list (names, dates, song words). The pictures, clips and songs themselves stay where they are: copy that folder yourself."
+        }
+      ],
+      "keysHere": 0,
+      "minPasscode": 8
+    }
+  },
+  "GET /api/coding-agents": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "total": 12,
+      "working": 0,
+      "needsYou": 1,
+      "here": true,
+      "handOff": true,
+      "claudeStatus": false,
+      "custom": {
+        "cmd": "mytool",
+        "args": [
+          "--task",
+          "{task-file}",
+          "7",
+          "null",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x"
+        ]
+      },
+      "kinds": [
+        {
+          "id": "claude",
+          "name": "Claude Code",
+          "maker": "Anthropic",
+          "cmd": "claude",
+          "accounts": true
+        },
+        {
+          "id": "codex",
+          "name": "Codex",
+          "maker": "OpenAI",
+          "cmd": "codex",
+          "accounts": true
+        },
+        {
+          "id": "gemini",
+          "name": "Gemini CLI",
+          "maker": "Google",
+          "cmd": "gemini",
+          "accounts": true
+        },
+        {
+          "id": "qwen",
+          "name": "Qwen Code",
+          "maker": "Alibaba",
+          "cmd": "qwen",
+          "accounts": true
+        },
+        {
+          "id": "opencode",
+          "name": "OpenCode",
+          "maker": "SST",
+          "cmd": "opencode",
+          "accounts": true
+        },
+        {
+          "id": "custom",
+          "name": "Another program",
+          "maker": "",
+          "cmd": "mytool",
+          "accounts": true
+        }
+      ],
+      "found": {
+        "claude": false,
+        "codex": false,
+        "gemini": false,
+        "qwen": false,
+        "opencode": false,
+        "custom": false
+      },
+      "agents": [
+        {
+          "id": "0123456789ab",
+          "name": "front-end",
+          "kind": "claude",
+          "folder": "<HOME>/proj",
+          "edits": true,
+          "account": "work-acct",
+          "owner": "the owner",
+          "then": "0123456789ac",
+          "state": "stopped",
+          "why": "Bob was closed while it worked. Ask it again to carry on.",
+          "asked": "Fix the header",
+          "said": "Done Done Done Done Done Done Done Done Done Done ",
+          "session": "sess-1",
+          "log": [
+            "line 1",
+            "2",
+            "null",
+            "[object Object]",
+            "a,"
+          ],
+          "at": 1764700000000,
+          "runs": 3,
+          "kindName": "Claude Code",
+          "thenName": "front-end-1",
+          "stateWords": "stopped"
+        },
+        {
+          "id": "0123456789ac",
+          "name": "front-end-1",
+          "kind": "codex",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "needs-you",
+          "why": "It asked you something.",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 17,
+          "runs": 0,
+          "kindName": "Codex",
+          "thenName": "",
+          "stateWords": "needs you"
+        },
+        {
+          "id": "0123456789ad",
+          "name": "helper",
+          "kind": "gemini",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "done",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Gemini CLI",
+          "thenName": "",
+          "stateWords": "done"
+        },
+        {
+          "id": "0123456789ae",
+          "name": "helper-3",
+          "kind": "qwen",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Qwen Code",
+          "thenName": "",
+          "stateWords": "ready"
+        },
+        {
+          "id": "0123456789af",
+          "name": "lives",
+          "kind": "opencode",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "OpenCode",
+          "thenName": "",
+          "stateWords": "ready"
+        },
+        {
+          "id": "0123456789b0",
+          "name": "custom-one",
+          "kind": "custom",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "failed",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Another program",
+          "thenName": "",
+          "stateWords": "failed"
+        },
+        {
+          "id": "0123456789b1",
+          "name": "toy",
+          "kind": "constructor",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Object",
+          "thenName": "",
+          "stateWords": "ready"
+        },
+        {
+          "id": "0123456789b2",
+          "name": "proto",
+          "kind": "__proto__",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "__proto__",
+          "thenName": "",
+          "stateWords": "ready"
+        },
+        {
+          "id": "0123456789b3",
+          "name": "listy",
+          "kind": [
+            "claude"
+          ],
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Claude Code",
+          "thenName": "",
+          "stateWords": "ready"
+        },
+        {
+          "id": 123456789012,
+          "name": "numbered",
+          "kind": "claude",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": 123456789012,
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Claude Code",
+          "thenName": "numbered",
+          "stateWords": "ready"
+        },
+        {
+          "id": "0123456789c0",
+          "name": "extra",
+          "kind": "claude",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Claude Code",
+          "thenName": "",
+          "stateWords": "ready"
+        },
+        {
+          "id": "0123456789c1",
+          "name": "extra-11",
+          "kind": "claude",
+          "folder": "",
+          "edits": false,
+          "account": "",
+          "owner": "",
+          "then": "",
+          "state": "idle",
+          "why": "",
+          "asked": "",
+          "said": "",
+          "session": "",
+          "log": [],
+          "at": 0,
+          "runs": 0,
+          "kindName": "Claude Code",
+          "thenName": "",
+          "stateWords": "ready"
+        }
+      ],
+      "outside": [],
+      "hooks": true
+    }
+  },
+  "GET /api/email-account": {
+    "status": 200,
+    "body": {
+      "host": "",
+      "port": 993,
+      "user": "",
+      "folder": "INBOX",
+      "sendHost": "",
+      "sendPort": 465,
+      "sendAuto": true,
+      "passwordSaved": false,
+      "readOn": false,
+      "canSend": false,
+      "forUser": ""
+    }
+  },
+  "GET /api/telegram": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "paired": true,
+      "pairLocked": false,
+      "ownerName": "user 123456789",
+      "ownerUser": "some_body",
+      "approve": true,
+      "pictures": false,
+      "tokenEnv": "BOB_TELEGRAM_TOKEN",
+      "tokenFound": false,
+      "status": "no token",
+      "botName": "",
+      "pairCode": "",
+      "pairUntil": ""
+    }
+  }
+}

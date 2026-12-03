@@ -361,7 +361,7 @@ impl Ollama {
     }
 }
 
-fn ollama_on(cfg: &Value) -> bool {
+pub(crate) fn ollama_on(cfg: &Value) -> bool {
     cfg.get("useOllama") == Some(&json!(true)) || cfg["engine"] == "ollama"
 }
 
@@ -407,7 +407,7 @@ pub(crate) fn ollama_url(cfg: &Value) -> String {
 }
 
 /// ollamaNames: Ollama's own list, or None while it's off or doesn't answer.
-fn ollama_names(cfg: &Value) -> Option<Vec<String>> {
+pub(crate) fn ollama_names(cfg: &Value) -> Option<Vec<String>> {
     if !ollama_on(cfg) {
         return None;
     }

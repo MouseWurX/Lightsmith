@@ -1,0 +1,143 @@
+{
+  "GET /api/backup": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "auto": false,
+        "every": "week",
+        "folder": "",
+        "keep": 5
+      },
+      "state": {
+        "0": "a",
+        "1": "b",
+        "lastAuto": 0,
+        "lastFile": "",
+        "lastError": ""
+      },
+      "lastRestore": null,
+      "canRestart": false,
+      "waiting": false,
+      "parts": [
+        {
+          "id": "chats",
+          "label": "Chats",
+          "what": "Every chat, its summary and which ones are pinned."
+        },
+        {
+          "id": "settings",
+          "label": "Settings",
+          "what": "Everything set in Settings, check-ins, reminders, scheduled jobs, routines, apps you connected, his voice sample and what he calls you."
+        },
+        {
+          "id": "memory",
+          "label": "Memory",
+          "what": "What Bob remembers about you, his how-tos, the notice board and his logbook."
+        },
+        {
+          "id": "notes",
+          "label": "Notes and records",
+          "what": "Quick notes, Sunday digests and the records (ledgers) he keeps for you."
+        },
+        {
+          "id": "tools",
+          "label": "Tools Bob made",
+          "what": "The little tools he wrote himself. They come back switched off until you OK them again."
+        },
+        {
+          "id": "made",
+          "label": "List of things Bob made",
+          "what": "The Made by Bob list (names, dates, song words). The pictures, clips and songs themselves stay where they are: copy that folder yourself."
+        }
+      ],
+      "keysHere": 0,
+      "minPasscode": 8
+    }
+  },
+  "GET /api/email-account": {
+    "status": 200,
+    "body": {
+      "host": "outlook.office365.com",
+      "port": 993,
+      "user": "",
+      "folder": "INBOX",
+      "sendHost": "smtp-mail.outlook.com",
+      "sendPort": 587,
+      "sendAuto": true,
+      "passwordSaved": false,
+      "readOn": false,
+      "canSend": false,
+      "forUser": ""
+    }
+  },
+  "GET /api/everyday/spending": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "rows": [
+        {
+          "date": "2025-01-05",
+          "total": 1.25,
+          "currency": "EUR",
+          "category": "food"
+        },
+        {
+          "date": "2025-01-09",
+          "total": "2.5",
+          "currency": "EUR",
+          "category": "food"
+        },
+        {
+          "date": "2025-01-10",
+          "total": 4,
+          "category": "food"
+        },
+        {
+          "date": "2025-01-11",
+          "currency": "GBP"
+        },
+        {
+          "date": "2025-01-12",
+          "total": null,
+          "currency": "GBP"
+        },
+        {
+          "date": "2025-01-12",
+          "total": 3,
+          "currency": "GBP"
+        }
+      ],
+      "count": 6,
+      "byCat": {},
+      "byMonth": {
+        "2025-01 EUR": null,
+        "2025-01 undefined": 4,
+        "2025-01 GBP": 3
+      }
+    }
+  },
+  "GET /api/everyday/spending.csv": {
+    "status": 500,
+    "body": {
+      "error": "r.total.toFixed is not a function"
+    }
+  },
+  "GET /api/telegram": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "paired": false,
+      "pairLocked": false,
+      "ownerName": "",
+      "ownerUser": "",
+      "approve": false,
+      "pictures": false,
+      "tokenEnv": "BOB_TELEGRAM_TOKEN",
+      "tokenFound": false,
+      "status": "off",
+      "botName": "",
+      "pairCode": "",
+      "pairUntil": ""
+    }
+  }
+}

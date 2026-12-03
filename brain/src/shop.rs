@@ -10,10 +10,12 @@
 // seconds and a minute. A download stops on Pause or Cancel, or when nothing comes for two minutes (hang-guard.js
 // quietGuard); there is no whole-request timeout.
 //
-// The web is asked through `outside::Fetch` (curl for real, a fake server in tests). What isn't ported yet answers
-// 501 before anything is added: engines (engines.js installEngine), pulls through Ollama, brains that need a Hugging
-// Face account (the key is in the locked secrets, which Lightsmith never reads), ACE-Step's checkpoints, the equip
-// plan and a chat job waiting for the download.
+// The web is asked through `outside::Fetch` (curl for real, a fake server in tests). With Ollama as the engine
+// (config.json), a brain with an Ollama name is pulled through Ollama on this computer (pullOllama). Each download can
+// say which slots it fills once it is in (the equip plan, equip-plan.json). What isn't ported yet answers 501 before
+// anything is added: engines (engines.js installEngine), brains that need a Hugging Face account (the key is in the
+// locked secrets, which Lightsmith never reads), ACE-Step's checkpoints, and a brain that comes only through Ollama
+// while Ollama isn't the engine.
 
 use crate::config::{self, Machine};
 use crate::js::{self, get, truthy};
@@ -323,9 +325,15 @@ impl Shop {
         config::load(&self.inner.home, &self.inner.machine)
     }
 
+    /// The shop's events go to every window; a change to the list also tells the queue (server.js: a job may be
+    /// waiting for a download).
     fn emit(&self, ev: Value) {
         if let Some(d) = self.inner.agent.get() {
+            let list = ev["type"] == "downloads";
             d.broadcast(ev);
+            if list {
+                d.downloads_changed();
+            }
         }
     }
 
@@ -385,17 +393,14 @@ impl Shop {
             return Some("downloading an engine (engines.js installEngine)");
         }
         let entry = entry?;
-        if truthy(get(entry, "ollama")) && cfg.get("engine").and_then(Value::as_str) == Some("ollama") {
-            return Some("a download through Ollama (Ollama is the engine)");
-        }
         if truthy(get(entry, "gated")) {
             return Some("a brain that needs a Hugging Face account (its key is in the locked secrets)");
         }
         if truthy(get(entry, "into")) {
             return Some("ACE-Step's checkpoints");
         }
-        if !js::concat_list(get(entry, "files")).iter().any(|_| true) {
-            return Some("a brain that comes only through Ollama");
+        if !via_ollama(cfg, entry) && js::concat_list(get(entry, "files")).is_empty() {
+            return Some("a brain that comes only through Ollama, with Ollama not the engine");
         }
         None
     }
@@ -417,7 +422,7 @@ impl Shop {
         if let Some(why) = Shop::not_ported(cfg, "model", Some(&entry)) {
             return Err((501, format!("not ported yet: {why}")));
         }
-        let via = truthy(get(&entry, "ollama")) && cfg.get("engine").and_then(Value::as_str) == Some("ollama");
+        let via = via_ollama(cfg, &entry);
         Ok(json!({ "id": id, "name": entry["name"], "kind": "model", "total": js::num((js::number(get(&entry, "sizeGB")) * 1e9).round()), "viaOllama": via }))
     }
 
@@ -519,7 +524,8 @@ impl Shop {
         let d = &mut s.dl[i];
         let pubv = Arc::new(Mutex::new(json!({
             "id": id, "name": d["name"], "done": 0, "total": if truthy(get(d, "total")) { d["total"].clone() } else { json!(0) }, "file": "",
-            "phase": "starting", "kind": d["kind"], "queue": queue, "steps": ["starting", "links", "downloading", "checking", "done"]
+            "phase": "starting", "kind": d["kind"], "queue": queue,
+            "steps": if via_ollama(cfg, &entry) { json!(["starting", "downloading", "checking", "done"]) } else { json!(["starting", "links", "downloading", "checking", "done"]) }
         })));
         d["state"] = json!("downloading");
         d["error"] = config::undef();
@@ -533,14 +539,20 @@ impl Shop {
         self.save(s);
         // The list is held here, so the queue line is the one just worked out.
         ticker.lock().unwrap().tick(self, Some(queue.clone()));
-        let todo = links_step(cfg, &entry, &pubv);
-        ticker.lock().unwrap().tick(self, Some(queue));
+        // Through Ollama, Node asks Ollama for its list first, so the answer still says "starting".
+        let todo = if via_ollama(cfg, &entry) {
+            None
+        } else {
+            let todo = links_step(cfg, &entry, &pubv);
+            ticker.lock().unwrap().tick(self, Some(queue));
+            Some(todo)
+        };
         let me = self.clone();
         std::thread::spawn(move || me.run(a, entry, todo, ticker));
     }
 
     /// The rest of startDownload, on its own thread.
-    fn run(&self, a: Active, entry: Value, todo: Vec<Value>, ticker: Arc<Mutex<Ticker>>) {
+    fn run(&self, a: Active, entry: Value, todo: Option<Vec<Value>>, ticker: Arc<Mutex<Ticker>>) {
         let beat_over = Arc::new(AtomicBool::new(false));
         {
             let (me, t, over) = (self.clone(), ticker.clone(), beat_over.clone());
@@ -555,7 +567,14 @@ impl Shop {
         }
         let tick = || ticker.lock().unwrap().tick(self, None);
         let cfg = self.cfg();
-        let r = self.fetch_files(&cfg, &entry, &a, todo, &tick);
+        let r = match todo {
+            Some(todo) => self.fetch_files(&cfg, &entry, &a, todo, &tick),
+            None => self.run_model_via_ollama(&cfg, &entry, &a, &tick),
+        };
+        // 1.5.91: into its slots now, window open or not, and before "done" goes out (a job waiting for it starts then).
+        if r.is_ok() {
+            self.apply_equip();
+        }
         let why = *a.why.lock().unwrap();
         {
             let mut s = self.inner.st.lock().unwrap();
@@ -620,6 +639,89 @@ impl Shop {
             self.save(&s);
         }
         self.pump();
+    }
+
+    /// ModelShop.runModel with Ollama as the engine: pulled through Ollama while it answers, else Bob's own files
+    /// when the brain has them, else a plain reason.
+    fn run_model_via_ollama(&self, cfg: &Value, entry: &Value, a: &Active, tick: &(dyn Fn() + Sync)) -> Result<(), String> {
+        if models::ollama_names(cfg).is_some() {
+            return self.pull_ollama(cfg, entry, a, tick);
+        }
+        if !js::concat_list(get(entry, "files")).is_empty() {
+            let todo = links_step(cfg, entry, &a.pubv);
+            return self.fetch_files(cfg, entry, a, todo, tick);
+        }
+        let name = st(entry, "name");
+        Err(if models::ollama_on(cfg) { format!("{name} comes through Ollama, and Ollama isn't running.") } else { format!("{name} comes only through Ollama, and Ollama is off (Settings, Engines, Use Ollama too).") })
+    }
+
+    /// ModelShop.pullOllama: Ollama's /api/pull streamed (one JSON line per update), each layer's bytes added up so
+    /// the bar covers the whole brain; "verifying" is the checking phase. Ten quiet minutes stop it (checking a big
+    /// file can be quiet a while); Ollama resumes a pull itself.
+    fn pull_ollama(&self, cfg: &Value, entry: &Value, a: &Active, tick: &(dyn Fn() + Sync)) -> Result<(), String> {
+        {
+            let mut p = a.pubv.lock().unwrap();
+            p["file"] = entry.get("ollama").cloned().unwrap_or(Value::Null);
+            p["phase"] = json!("downloading");
+        }
+        let cut = child_cut(&a.cut);
+        let q = Quiet::new(cut.clone(), Duration::from_secs(600));
+        let r = (|| -> Result<(), String> {
+            if !models::ollama_on(cfg) {
+                return Err("Ollama is off (Settings, Engines, Use Ollama too).".into());
+            }
+            let body = json!({ "model": entry.get("ollama").cloned().unwrap_or(Value::Null), "stream": true }).to_string();
+            let mut res = post_stream(&format!("{}/api/pull", models::ollama_url(cfg)), &body, &cut)?;
+            if !(200..300).contains(&res.status) {
+                return Err(format!("Ollama said {}.", res.status));
+            }
+            let mut layers: Vec<(String, f64, f64)> = Vec::new();
+            let mut last = Instant::now() - Duration::from_secs(1);
+            let mut buf: Vec<u8> = Vec::new();
+            let mut chunk = [0u8; 16 * 1024];
+            loop {
+                let n = res.body.read(&mut chunk).map_err(|_| "fetch failed".to_string())?;
+                if n == 0 {
+                    break;
+                }
+                q.poke();
+                buf.extend_from_slice(&chunk[..n]);
+                while let Some(nl) = buf.iter().position(|b| *b == b'\n') {
+                    let line: Vec<u8> = buf.drain(..=nl).collect();
+                    let line = String::from_utf8_lossy(&line).trim().to_string();
+                    if line.is_empty() {
+                        continue;
+                    }
+                    let j: Value = serde_json::from_str(&line).map_err(|e| format!("Ollama sent something that isn't JSON ({e})."))?;
+                    if truthy(get(&j, "error")) {
+                        return Err(format!("Ollama: {}", js::string(get(&j, "error"))));
+                    }
+                    if truthy(get(&j, "total")) && truthy(get(&j, "digest")) {
+                        let (dg, done, total) = (js::string(get(&j, "digest")), js::number(get(&j, "completed")), js::number(get(&j, "total")));
+                        let done = if done.is_nan() { 0.0 } else { done };
+                        match layers.iter_mut().find(|l| l.0 == dg) {
+                            Some(l) => (l.1, l.2) = (done, total),
+                            None => layers.push((dg, done, total)),
+                        }
+                        let mut p = a.pubv.lock().unwrap();
+                        p["total"] = js::num(layers.iter().map(|l| l.2).sum());
+                        p["done"] = js::num(layers.iter().map(|l| l.1).sum());
+                    }
+                    if js::string_or_empty(get(&j, "status")).contains("verifying") {
+                        a.pubv.lock().unwrap()["phase"] = json!("checking");
+                    }
+                    if last.elapsed() > Duration::from_millis(500) {
+                        last = Instant::now();
+                        tick();
+                    }
+                }
+            }
+            Ok(())
+        })();
+        match r {
+            Err(_) if q.quiet() && a.why.lock().unwrap().is_none() => Err("Ollama's download went quiet for 10 minutes. Try again; it picks up where it stopped.".into()),
+            r => r,
+        }
     }
 
     /// ModelShop.fetchFiles from the links step on: each file asked for its size and checksum, the disk checked, then
@@ -1168,11 +1270,290 @@ impl Shop {
         self.save(&s);
         true
     }
+
+    /// The 501 a download of these ids would answer (describe's not-ported reasons), before anything changes.
+    pub fn refused(&self, ids: &[String]) -> Option<String> {
+        let cfg = self.cfg();
+        ids.iter().find_map(|id| match self.describe(&cfg, id) {
+            Err((501, why)) => Some(why),
+            _ => None,
+        })
+    }
+
+    /// The download list's states by id (brain-queue.js downloadReady reads shop.dl).
+    pub fn states(&self) -> Vec<(String, String)> {
+        self.inner.st.lock().unwrap().dl.iter().map(|d| (st(d, "id"), st(d, "state"))).collect()
+    }
+
+    /// shop.describe(x).name, or the id when it can't be described (waitForDownload's nameOf).
+    pub fn name_of(&self, id: &str) -> String {
+        let cfg = self.cfg();
+        if let Some(eid) = id.strip_prefix("engine:") {
+            let eid = eid.strip_suffix("@newest").or_else(|| eid.strip_suffix("@missing")).unwrap_or(eid);
+            return crate::setup::engines_for(&self.inner.machine).iter().find(|e| e["id"] == *eid).map(|e| js::string(get(e, "name"))).unwrap_or_else(|| id.to_string());
+        }
+        match Shop::entry(&cfg, id) {
+            Some(e) if models::gated_block(&cfg, &self.inner.machine, &e).is_empty() => js::string(get(&e, "name")),
+            _ => id.to_string(),
+        }
+    }
+
+    // ---------------------------------------------------------------- the equip plan (1.5.91)
+
+    /// ModelShop.planEquip: { modelId: [slot ids] } added to equip-plan.json, each model filled in once it is here.
+    pub fn plan_equip(&self, map: &Value) -> Value {
+        let cfg = self.cfg();
+        let mut p = load_equip(&cfg);
+        if let Some(m) = map.as_object() {
+            for (id, slots) in m {
+                if Shop::entry(&cfg, id).is_none() {
+                    continue;
+                }
+                let ok: Vec<String> = js::concat_list(Some(slots).filter(|v| truthy(Some(v)))).iter().map(|x| js::string(Some(x))).filter(|x| SLOTS.iter().any(|s| s.0 == x)).collect();
+                if !ok.is_empty() {
+                    let mut all: Vec<String> = js::concat_list(p.get(id)).iter().map(|x| js::string(Some(x))).collect();
+                    for x in ok {
+                        if !all.contains(&x) {
+                            all.push(x);
+                        }
+                    }
+                    let mut seen = Vec::new();
+                    all.retain(|x| if seen.contains(x) { false } else { seen.push(x.clone()); true });
+                    p.insert(id.clone(), json!(all));
+                }
+            }
+        }
+        save_equip(&cfg, &p);
+        Value::Object(p)
+    }
+
+    /// ModelShop.applyEquip: the slots of every planned model that is on this computer now filled, as the window's
+    /// Equip fills them (server.js equipHook), and the model taken off the plan. What was filled, [{ id, slot, value }],
+    /// and the "equipped" event when something was.
+    pub fn apply_equip(&self) -> Vec<Value> {
+        let cfg = self.cfg();
+        let mut plan = load_equip(&cfg);
+        let ids: Vec<String> = plan.keys().cloned().collect();
+        if ids.is_empty() {
+            return Vec::new();
+        }
+        let m = &self.inner.machine;
+        let ollama = models::Ollama::read(&cfg);
+        let mut roles: Option<Value> = None;
+        let mut done = Vec::new();
+        for id in ids {
+            let cfg = self.cfg();
+            let Some(entry) = Shop::entry(&cfg, &id) else {
+                plan.shift_remove(&id);
+                continue;
+            };
+            if models::status_of(&cfg, m, &models::found(&cfg), &entry, &ollama)["state"] != "installed" {
+                continue;
+            }
+            let roles = roles.get_or_insert_with(|| models::roles(&cfg, m)).clone();
+            for sid in js::concat_list(plan.get(&id)).iter().map(|x| js::string(Some(x))) {
+                let (how, kind) = match SLOTS.iter().find(|s| s.0 == sid) {
+                    Some(s) => (s.1.to_string(), s.2.to_string()),
+                    None => ("job".to_string(), models::JOBS.iter().find(|j| j.0 == sid).map(|j| j.3.to_string()).unwrap_or_else(|| sid.clone())),
+                };
+                let mut value = slot_value(&kind, &entry, &roles);
+                if value.is_empty() && kind != "llm" {
+                    value = st(&entry, "id");
+                }
+                if value.is_empty() {
+                    continue;
+                }
+                if self.equip_hook(&sid, &how, &value).is_ok() {
+                    done.push(json!({ "id": id, "slot": sid, "value": value }));
+                }
+            }
+            plan.shift_remove(&id);
+        }
+        save_equip(&self.cfg(), &plan);
+        if !done.is_empty() {
+            self.emit(json!({ "type": "equipped", "items": done }));
+        }
+        done
+    }
+
+    /// server.js equipHook: one slot saved as the window's Equip saves it. A session brain merges into sessionBrains,
+    /// the topic matcher goes into housekeeping, and the rest is ModelShop.setRole with its logbook line.
+    fn equip_hook(&self, slot: &str, how: &str, value: &str) -> Result<(), ()> {
+        let (home, m) = (&self.inner.home, &self.inner.machine);
+        let mut s = config::Settings::open(home, m);
+        match how {
+            "brain" => s.save(&json!({ "sessionBrains": { slot: value } })).map(|_| ()).map_err(|_| ()),
+            "embed" => {
+                let mut hk = crate::housekeeping::hk_settings(&s.cfg);
+                hk["embedModel"] = json!(value);
+                s.save(&json!({ "housekeeping": config::clean_housekeeping(&hk) })).map(|_| ()).map_err(|_| ())
+            }
+            _ => {
+                crate::model_writes::set_role(m, &mut s, slot, value).map_err(|_| ())?;
+                crate::logbook::log(&s.cfg, "settings", &format!("{slot} -> {value} (put in its slot when its download finished)"));
+                Ok(())
+            }
+        }
+    }
+}
+
+/// equip.js allSlots (SLOTS, then HELPERS): id, where the choice is saved (how) and the kind of model it takes.
+pub const SLOTS: &[(&str, &str, &str)] = &[
+    ("bob", "job", "llm"),
+    ("small", "brain", "llm"),
+    ("gaming", "brain", "llm"),
+    ("deep", "brain", "llm"),
+    ("rent", "rent", "rent"),
+    ("tinker", "job", "llm"),
+    ("reviewer", "job", "llm"),
+    ("office", "brain", "llm"),
+    ("eyes", "job", "llm"),
+    ("voice", "job", "voice"),
+    ("speech", "job", "speech"),
+    ("image", "job", "images"),
+    ("edit", "job", "edit"),
+    ("video", "job", "video"),
+    ("music", "job", "music"),
+    ("sfx", "job", "sfx"),
+    ("embed", "embed", "embed"),
+    ("ledger", "job", "llm"),
+    ("scout", "job", "llm"),
+    ("painter", "job", "llm"),
+    ("housekeeping", "job", "llm"),
+];
+
+fn equip_file(cfg: &Value) -> PathBuf {
+    Path::new(&js::string(get(cfg, "dataDir"))).join("equip-plan.json")
+}
+
+/// ModelShop.loadEquip: the plan, or {} when it can't be read.
+fn load_equip(cfg: &Value) -> Map<String, Value> {
+    std::fs::read_to_string(equip_file(cfg)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
+}
+
+/// ModelShop.saveEquip: two spaces, or the file deleted when nothing is planned.
+fn save_equip(cfg: &Value, p: &Map<String, Value>) {
+    if p.is_empty() {
+        let _ = std::fs::remove_file(equip_file(cfg));
+    } else {
+        let _ = std::fs::write(equip_file(cfg), crate::saving::spaced(&Value::Object(p.clone()), 2));
+    }
+}
+
+/// equip.js slotValue: the choice on this computer that is this catalogue model (by id, or by its Ollama name).
+fn slot_value(kind: &str, entry: &Value, roles: &Value) -> String {
+    let bare = |v: &str| v.strip_suffix(":latest").unwrap_or(v).to_string();
+    let ollama = entry.get("ollama").filter(|v| truthy(Some(v))).map(|v| bare(&js::string(Some(v))));
+    js::concat_list(roles.pointer(&format!("/options/{kind}")))
+        .into_iter()
+        .find(|o| {
+            let v = js::string(get(o, "value"));
+            o.get("value") == entry.get("id") || ollama.as_ref().is_some_and(|n| [n.clone(), format!("ollama:{n}")].contains(&bare(&v)))
+        })
+        .map(|o| o.get("value").filter(|v| truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default())
+        .unwrap_or_default()
+}
+
+impl agent::live::Downloads for Shop {
+    fn states(&self) -> Vec<(String, String)> {
+        Shop::states(self)
+    }
+    fn name_of(&self, id: &str) -> String {
+        Shop::name_of(self, id)
+    }
 }
 
 enum Round {
     Done,
     Again,
+}
+
+/// ModelShop.viaOllama: native only by default; pulling through Ollama is the opt-in path, only while Ollama is the
+/// engine written by hand into config.json.
+fn via_ollama(cfg: &Value, entry: &Value) -> bool {
+    truthy(get(entry, "ollama")) && cfg.get("engine").and_then(Value::as_str) == Some("ollama")
+}
+
+/// A POST with a JSON body to Ollama on this computer, its answer read as it comes (chunked or not). A connect timeout
+/// only; the request ends when `cut` is cut.
+fn post_stream(url: &str, body: &str, cut: &Arc<Cut>) -> Result<Opened, String> {
+    use std::net::ToSocketAddrs;
+    let rest = url.strip_prefix("http://").ok_or("fetch failed")?;
+    let (host, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));
+    let addr = host.to_socket_addrs().map_err(|_| "fetch failed".to_string())?.next().ok_or("fetch failed")?;
+    let mut s = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(5)).map_err(|_| "fetch failed".to_string())?;
+    let k = s.try_clone().map_err(|e| e.to_string())?;
+    cut.on_cut(move || {
+        let _ = k.shutdown(std::net::Shutdown::Both);
+    });
+    let req = format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}", body.len());
+    s.write_all(req.as_bytes()).map_err(|_| "fetch failed".to_string())?;
+    let mut r = std::io::BufReader::new(s);
+    let mut status = 0u16;
+    let mut headers = Vec::new();
+    loop {
+        let mut line = String::new();
+        if std::io::BufRead::read_line(&mut r, &mut line).map_err(|_| "fetch failed".to_string())? == 0 {
+            return Err("fetch failed".into());
+        }
+        let line = line.trim_end();
+        if status == 0 {
+            status = line.split_whitespace().nth(1).and_then(|x| x.parse().ok()).ok_or("fetch failed")?;
+            continue;
+        }
+        if line.is_empty() {
+            if (100..200).contains(&status) {
+                status = 0;
+                continue;
+            }
+            break;
+        }
+        if let Some((k, v)) = line.split_once(':') {
+            headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+        }
+    }
+    let chunked = headers.iter().any(|(k, v)| k == "transfer-encoding" && v.to_ascii_lowercase().contains("chunked"));
+    let body: Box<dyn Read + Send> = if chunked { Box::new(Chunked { r, left: 0, over: false }) } else { Box::new(r) };
+    Ok(Opened { status, headers, body })
+}
+
+/// A chunked HTTP body, read as plain bytes.
+struct Chunked<R: std::io::BufRead> {
+    r: R,
+    left: usize,
+    over: bool,
+}
+
+impl<R: std::io::BufRead> Read for Chunked<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.over || buf.is_empty() {
+            return Ok(0);
+        }
+        if self.left == 0 {
+            let mut line = String::new();
+            if self.r.read_line(&mut line)? == 0 {
+                return Err(std::io::Error::other("cut off"));
+            }
+            if line.trim().is_empty() {
+                line.clear();
+                if self.r.read_line(&mut line)? == 0 {
+                    return Err(std::io::Error::other("cut off"));
+                }
+            }
+            self.left = usize::from_str_radix(line.trim().split(';').next().unwrap_or(""), 16).map_err(|_| std::io::Error::other("bad chunk"))?;
+            if self.left == 0 {
+                self.over = true;
+                return Ok(0);
+            }
+        }
+        let want = self.left.min(buf.len());
+        let n = self.r.read(&mut buf[..want])?;
+        if n == 0 {
+            return Err(std::io::Error::other("cut off"));
+        }
+        self.left -= n;
+        Ok(n)
+    }
 }
 
 /// fetchFiles' first steps: the files not here yet, and the links phase.

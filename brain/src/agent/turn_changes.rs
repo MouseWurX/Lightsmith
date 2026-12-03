@@ -299,7 +299,7 @@ pub fn undo_line(r: &Undone) -> String {
 pub fn undo_reply(data_dir: &Path, session: &str, ask: &str, now: i64) -> crate::Reply {
     match undo_turn(data_dir, session, ask, now) {
         Ok(r) => crate::Reply::ok(json!({ "restored": r.restored, "skipped": r.skipped.iter().map(|(f, w)| json!({ "file": f, "why": w })).collect::<Vec<_>>(), "text": undo_line(&r) })),
-        Err(e) => crate::Reply::with(400, json!({ "error": e })),
+        Err(e) => crate::Reply::json(400, json!({ "error": e })),
     }
 }
 

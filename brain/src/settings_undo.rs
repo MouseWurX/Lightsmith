@@ -168,6 +168,10 @@ pub fn post(b: &Brain, c: &Call) -> Reply {
         return Reply::err(500, r["error"].as_str().unwrap_or(""));
     }
     let ok = is_true(get(&r, "ok"));
+    if ok {
+        let keys: Vec<String> = r["keys"].as_array().map(|a| a.iter().map(|k| js::string(Some(k))).collect()).unwrap_or_default();
+        crate::logbook::log(&s.cfg, "settings", &format!("put back: {} (your click)", keys.join(", ")));
+    }
     r["undo"] = undo_view(&s.cfg);
     Reply { status: if ok { 200 } else { 404 }, ..Reply::ok(r) }
 }

@@ -318,5 +318,44 @@
         }
       ]
     }
+  },
+  "POST /api/transcribe @audio/wav:home/inn/voices/bob.wav": {
+    "status": 502,
+    "body": {
+      "error": "I have no ears yet. Pick a \"Hearing you\" model in Get models (left menu)."
+    },
+    "files": {}
+  },
+  "POST /api/voice/sample {\"engine\":\"../x\",\"voice\":\"a\"}": {
+    "status": 409,
+    "body": {
+      "error": "No such voice."
+    },
+    "files": {}
+  },
+  "POST /api/voice/sample {\"engine\":\"chatterbox\",\"voice\":\"bob\"}": {
+    "status": 200,
+    "type": "audio/ogg",
+    "text": "OggS",
+    "files": {}
+  },
+  "POST /api/voice/sample {\"engine\":\"kokoro\",\"voice\":\"af_heart\"}": {
+    "status": 200,
+    "type": "audio/wav",
+    "text": "RIFF",
+    "files": {}
+  },
+  "POST /api/voice/sample {\"engine\":\"kokoro\",\"voice\":\"zz_none\"}": {
+    "status": 409,
+    "body": {
+      "error": "No such voice."
+    },
+    "files": {}
+  },
+  "POST /api/voice/sample {\"engine\":\"piper\",\"voice\":\"alan-medium\"}": {
+    "status": 200,
+    "type": "audio/mpeg",
+    "text": "ID3",
+    "files": {}
   }
 }

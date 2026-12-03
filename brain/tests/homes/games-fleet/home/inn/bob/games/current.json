@@ -1,0 +1,79 @@
+{
+ "id": "a1b2c3d4e5",
+ "kind": "fleet",
+ "status": "playing",
+ "won": "",
+ "log": [
+  {
+   "who": "app",
+   "text": "A new game.",
+   "at": 1764700000000
+  },
+  {
+   "who": "bob",
+   "text": "Good luck.",
+   "at": 1764700001000
+  }
+ ],
+ "started": 1764700000000,
+ "hints": 0,
+ "level": "hard",
+ "daily": "",
+ "mine": [
+  {
+   "name": "Flagship",
+   "size": 5,
+   "cells": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "name": "Patrol boat",
+   "size": 2,
+   "cells": [
+    20,
+    21
+   ]
+  }
+ ],
+ "theirs": [
+  {
+   "name": "Flagship",
+   "size": 5,
+   "cells": [
+    50,
+    51,
+    52,
+    53,
+    54
+   ]
+  },
+  {
+   "name": "Patrol boat",
+   "size": 2,
+   "cells": [
+    70,
+    71
+   ]
+  }
+ ],
+ "shotsYou": [
+  50,
+  70,
+  71,
+  99
+ ],
+ "shotsBob": [
+  3,
+  44
+ ],
+ "sunkByYou": [
+  "Patrol boat"
+ ],
+ "sunkByBob": [],
+ "turn": "bob"
+}

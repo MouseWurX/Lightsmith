@@ -1,0 +1,21 @@
+{
+ "todayCard": true,
+ "todayPlace": "",
+ "profilesOn": true,
+ "receipts": true,
+ "weeklyReport": true,
+ "checkins": {
+  "enabled": true,
+  "how": "daily",
+  "at": "8:15",
+  "checks": {
+   "disk": false
+  },
+  "own": [
+   "  did   the build finish? ",
+   "",
+   null,
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ }
+}

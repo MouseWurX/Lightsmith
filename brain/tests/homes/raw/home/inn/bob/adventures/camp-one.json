@@ -1,0 +1,115 @@
+{
+ "id": "camp-one",
+ "title": "The <Inn> & \"Fox\" é / 2",
+ "settingText": "Classic fantasy",
+ "pace": "short",
+ "at": 1764800000000,
+ "started": 1764700000000,
+ "status": "playing",
+ "props": {
+  "picture:place": "/images/sunset.png",
+  "picture:fight": "/images/scene-1.png",
+  "other": 1
+ },
+ "secrets": [
+  "s"
+ ],
+ "tell": "t",
+ "riddle": {
+  "q": 1
+ },
+ "scenes": [
+  {
+   "n": 1,
+   "title": "The door",
+   "at": 10,
+   "pic": "/images/sun%20set.png",
+   "kind": "place"
+  },
+  {
+   "n": 2,
+   "title": "A fight",
+   "at": 30,
+   "kind": "fight"
+  },
+  {
+   "n": 3,
+   "title": "Late",
+   "at": 99,
+   "pic": "/images/missing.png"
+  }
+ ],
+ "log": [
+  {
+   "who": "gm",
+   "text": "You stand **before** a *door*.\n\nIt is <old>.\nVery old.",
+   "at": 5
+  },
+  {
+   "who": "you",
+   "name": "Ada",
+   "text": "💬 I knock",
+   "dice": "d20: 14",
+   "at": 12
+  },
+  {
+   "who": "player",
+   "name": "Bobbin",
+   "text": "I wait",
+   "at": 20
+  },
+  {
+   "who": "app",
+   "text": "A note",
+   "at": 21
+  },
+  {
+   "who": "app",
+   "text": "You found 3 gold",
+   "reward": true,
+   "at": 25
+  },
+  {
+   "who": "gm",
+   "text": "Swords!",
+   "at": 40
+  }
+ ],
+ "party": [
+  {
+   "name": "Ada",
+   "className": "rogue",
+   "who": "you",
+   "trait": "quick",
+   "gains": [
+    "a key",
+    "3 gold"
+   ],
+   "address": "10.0.0.1",
+   "rerollUsed": true
+  },
+  {
+   "name": "Bobbin",
+   "className": "bard",
+   "who": "net",
+   "trait": "loud",
+   "out": true,
+   "address": "x"
+  },
+  {
+   "name": "Pal",
+   "className": "knight",
+   "who": "friend",
+   "trait": "kind"
+  }
+ ],
+ "quests": [
+  {
+   "text": "Open the door",
+   "done": true
+  },
+  {
+   "text": "Find the fox"
+  }
+ ]
+}
