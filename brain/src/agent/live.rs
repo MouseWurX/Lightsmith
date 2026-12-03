@@ -839,6 +839,11 @@ impl Desk {
         self.inner.last_activity.store((self.inner.setup.now)(), Ordering::SeqCst);
     }
 
+    /// When the user last did something here (milliseconds since 1970, by the desk's clock).
+    pub fn last_activity(&self) -> i64 {
+        self.inner.last_activity.load(Ordering::SeqCst)
+    }
+
     /// housekeeping.js idle: no job running, none waiting, and `ms` quiet since the last activity.
     pub fn quiet_for(&self, ms: i64) -> bool {
         let quiet = (self.inner.setup.now)() - self.inner.last_activity.load(Ordering::SeqCst) >= ms;

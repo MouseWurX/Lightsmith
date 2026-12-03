@@ -28,6 +28,7 @@ pub mod hk_brain;
 pub mod housekeeping;
 pub mod helpers;
 pub mod refs;
+pub mod routines;
 pub mod rooms;
 pub mod safety;
 pub mod home;
@@ -203,18 +204,25 @@ pub struct Brain {
     pub box_cache: std::sync::Arc<secret_box::BoxCache>,
     /// The kept voice workers (Kokoro, Chatterbox), stopped after ten quiet minutes.
     pub voices: std::sync::Arc<voice_run::Workers>,
+    /// brain.lastActivity (milliseconds since 1970): when this brain started, then the last POST but quitting. The chat
+    /// desk keeps its own for the end of a turn and the queue; GET /api/idle counts from the later of the two.
+    pub last_activity: std::sync::Arc<std::sync::atomic::AtomicI64>,
+}
+
+fn now_ms() -> i64 {
+    js::now_ms() as i64
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()) }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()) }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -256,6 +264,7 @@ impl Brain {
     /// round. Only the desk keeps it (it exists once the agent group runs).
     pub fn activity(&self, method: &str, path: &str) {
         if method == "POST" && path != "/api/quit" {
+            self.last_activity.store(now_ms(), std::sync::atomic::Ordering::SeqCst);
             if let Some(d) = self.agent.get() {
                 d.touch();
             }
@@ -272,7 +281,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -429,6 +438,11 @@ pub const ROUTES: &[Route] = &[
     // Everyday helpers (everyday.rs). "everyday" reads files only (can switch on now): the today card (its weather asks
     // open-meteo.com through `Outside`), the people with none set up, the spending sheet when there is none yet,
     // check-ins and the weekly stats. "everyday-live" is cut-over: a running focus timer is Node's memory.
+    // The Routines Hand's editor and Settings row (routines.rs). Cut-over: GET reads the routine files but also deletes
+    // run records past the newest 50, as Node does, and Node keeps the runs going in memory; the writes are Node's
+    // until it leaves. Running a routine is not ported (501).
+    Route { group: "routines", method: "GET", path: "/api/routines", handle: routines::get_routines },
+    Route { group: "routines", method: "POST", path: "/api/routines", handle: routines::post_routines },
     Route { group: "everyday", method: "GET", path: "/api/everyday/today", handle: everyday::get_today },
     Route { group: "everyday", method: "GET", path: "/api/everyday/profiles", handle: everyday::get_profiles },
     Route { group: "everyday", method: "GET", path: "/api/everyday/spending", handle: everyday::get_spending },

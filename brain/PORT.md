@@ -62,7 +62,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 3 | agent | POST /api/chat, /api/approve, /api/stop, GET /api/events: the agent loop, tools, Effort workflows | cut-over, wired: `--rust agent` sends the three POSTs to the Rust desk and bob-core streams /api/events itself (one frame per event, Bob's state and the waiting cards first, the 20 s beat, a closed window dropped); core/tests/agent.rs runs a turn through the front door against the fake model server |
 | 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 170 requests in 60 recorded cases byte-identical, 7 more Max steps deliberately without thinking, 17 cases replayed only live (tests/prompts.rs); unported settings refused by name |
 | 3 | agent: live loop | POST /api/chat, /api/approve, /api/stop, /api/events, GET /api/queue and POST /api/queue/{cancel,retry,pause,resume,move,remove,clear}, GET /api/turn-changes, POST /api/turn-undo, POST /api/setup/answer (src/agent/live.rs, stream.rs, run_tools.rs, file_tools.rs, together.rs, stop_words.rs, handoff.rs, turn_changes.rs, chats.rs, self_help.rs) | cut-over: 78 recordings replayed live with the same requests, turn events, saved chat, older file and Undo records (tests/live.rs: every Effort and a mix of them in one chat, the core tools, write_file and edit_file with their diff cards, Allow all, the combined card with some steps ticked, reminders, search_files, show_made, offer_setup for a setting and for something to download, bob_help, Stop on a card and mid-reply, Pause and Resume, stop, wait and wrap words, Undo, history trimming, jobs picked up from the last run, a slow healthy server, Sum up and carry on, Tidy up now, a Set it up card answered), with queue.json, the queue events, the status line and the wake after a job as Node's; left: park for Gaming, mid-job messages and the rest in MAP.md |
-| 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
+| 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time: quietForSeconds counts from each brain's own start or last POST, unit-tested); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
 | 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are the last check this brain made while it runs (Check now, POST /api/catalog/latest in model-writes); before one, the never-checked answer. Node's daily check stays Node's |
 | 4 | setup | GET /api/engines/check, /api/capabilities | ported, parity-tested; can switch on now (they read files and run `<engine> --help`). Bob has no GET /api/setup routes |
 | 4 | ctx | GET /api/brain-ctx | ported, parity on 3 place homes; can switch on now (reads the brain files' headers, the engine's --help, Ollama and the `Machine`) |
@@ -95,13 +95,14 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | bob-net: pairing | /api/pair/hello, /pair/ask, /pair/status, /pair/finish (through the door only) | not started |
 | 4 | everyday | GET /api/everyday/today, /api/everyday/profiles, /api/everyday/spending, /api/checkins, /api/weekly (everyday.rs) | ported, parity on 3 everyday homes (check-ins daily, on weekdays and every few hours with their own lines, last results of every shape; reminders and schedules of each kind, a reminders file that isn't a list, a schedules file that isn't JSON and a schedule with no time; weekly stats with a byte-order mark; the people with none set up; no spending sheet yet) and the fresh home, and the spending sheet on 3 locked-box homes (a sealed sheet that opens, one the box can't open, one saved plain by an older Bob with totals as text, missing and null); can switch on now (Node reads these files on each call; its weekly stats are the file it writes after each reply). The today card's weather asks open-meteo.com through `Outside` (unit-tested with a fake; parity homes name no place) |
 | 4 | everyday-live | GET /api/everyday/focus (everyday.rs) | ported, parity on the same 4 homes; cut-over: a running focus timer is Node's memory (Rust gives none running) |
-| 4 | everyday: more | GET /api/routines; POST /api/everyday/{focus,spending,profiles,seen}, /api/checkins, /api/routines, /api/users/switch, /api/digest/now | not started: GET /api/routines lists Node's tool table (tools.js buildTools, made at start) and cleans and checks each routine with public/routine-nodes.js (not ported yet). GET /api/everyday/spending and spending.csv are ported (everyday group; parity on 2 raw homes and 3 locked-box homes) |
+| 4 | everyday: more | POST /api/everyday/{focus,spending,profiles,seen}, /api/checkins, /api/users/switch, /api/digest/now | not started. GET /api/everyday/spending and spending.csv are ported (everyday group; parity on 2 raw homes and 3 locked-box homes); routines are their own group (below) |
+| 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. Run now, Test and an n8n workflow answer 501 |
 | 4 | games | GET /api/games, /api/adventure, /api/adventure/players (games.rs) | ported, parity on 7 games homes (a kept game of each of hangman, Hidden fleet, Trivia night with two players, Mini crossword, Code breaker, Riddles picked up again; scores, Bob's new words of every shape, daily streaks, kept stories; saved campaigns, characters, beasts met, the clan roll; Gaming on, nothing equipped, keeping off) and the fresh home; cut-over: the game being played, Adventure's live game and the Bobs on Bob-Net are Node's memory (Rust gives the game kept on file or none, and no game at the table) |
 | 4 | games: files | GET /api/adventure/storybook/<id>, .../<id>/save, /api/adventure/export/<id> (storybook.rs) | ported, parity on 2 raw homes (a campaign with scenes before, between and after the log, pictures from the painter put inside, a missing one, every kind of log line, the party from you, a friend and Bob-Net, quests done and not; one with nothing; a file with a byte-order mark; ids missing and malformed; scenes saved as an object, 409 as in Node); cut-over: Node shows the game at the table from its memory, Rust the saved one |
 | 4 | games: more | GET /api/adventure/journey, /api/games/story; POST /api/games/*, /api/adventure/* | not started: the journey is checked against its land, made by journey-world.js (not ported); the story is a page of its own; the POSTs play the games with a brain |
 | 4 | rooms-live | GET /api/telegram, /api/coding-agents (rooms.rs) | ported, parity on 4 rooms homes (Bob on Telegram off, on and paired with no token, settings of the wrong shapes; coding agents of every kind and state with repeated names, more than twelve, kinds Node takes from Object's own names, ids as numbers, a custom program; Claude Code's hooks in every event, in three, and in shapes that make Node's check throw; files missing, null, not JSON or with a byte-order mark) and the fresh home; cut-over: Node's Telegram bridge (its poll loop, bot name and pairing code) and its coding agents (their runs, the Claude Code sessions outside Bob) are memory made at start, so Rust answers as Node does right after start with nothing running, and answers 501 while Bob on Telegram is on and waiting to be paired (Node's random code) and while it is on with a token (talking to Telegram). A token sealed in the locked box is opened with it (parity on 3 locked-box homes) |
 | 4 | rooms | GET /api/email-account (rooms.rs) | ported, parity on 3 locked-box homes (a saved app password that opens and one that doesn't, known and unknown mail servers, a sending server of its own, odd ports and folder names), the fresh home and a rooms home; can switch on now (Node reads settings and the locked store on each call) |
-| 4 | rooms: more | GET /api/discord, /api/rooms/discord, /api/claude-door; the POSTs of all six and of /api/email-account | not started: Discord's page is its bridge in memory (the gateway connection, channel names heard, the Keep order queue, the group chat); Hands for Claude counts the tools Bob offers, from Node's tool table made at start (as for routines), and reads the Claude apps' own settings; the POSTs write config.json, the locked box and Claude Code's settings |
+| 4 | rooms: more | GET /api/discord, /api/rooms/discord, /api/claude-door; the POSTs of all six and of /api/email-account | not started: Discord's page is its bridge in memory (the gateway connection, channel names heard, the Keep order queue, the group chat); Hands for Claude counts the tools Bob offers, from Node's tool table made at start, and reads the Claude apps' own settings; the POSTs write config.json, the locked box and Claude Code's settings |
 | 4 | refs | GET /api/refs (refs.rs) | ported, parity on 3 homes (PNG, JPEG upright, on its side and upside down with the EXIF note little- and big-endian, WebP of all three kinds, words, a cut-off file, a missing file, sizes kept in refs.json, a name with a leading slash, an empty name; a null entry and a name that isn't text, both 500 as in Node); can switch on now (Node reads the shelf on each call) |
 | 4 | memory | GET /api/memory/text (memory.rs) | ported, parity on 2 memory homes (a file with a byte-order mark, Windows line ends, a byte that isn't UTF-8 and a zero byte; a scrambled file, 401 as Node answers while locked) and the fresh home (no file); cut-over: Node opens a scrambled file once the passcode was typed (the key is its memory), Rust never does |
 | 4 | memory: more | /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, POST /api/memory/text, POST /api/refs* | not started (GET /api/memory/sources needs the housekeeper's chat summaries Node holds and the day in the computer's own time zone; GET /api/fade needs the chat history Node holds and the clock; GET /api/amnesia counts what Bob made, Node's made list) |
@@ -334,8 +335,10 @@ housekeeping brain only while that brain is the one loaded (or Wake the brain fo
 once the user is back (the round in Tasks says so), scans at most every six hours (SCAN_EVERY), does the automatic
 tidies ("tidied by itself: ..."), says what waits ("tidy") at most once a day (ASK_EVERY) and notes lastRun. With
 any of the parts above switched on, or a person's profile in use (profileNow), the timer's round waits rather than
-do half of Node's. Unit-tested with the desk's clock (the_idle_round_waits_for_quiet); GET /api/idle still counts
-from its first call.
+do half of Node's. Unit-tested with the desk's clock (the_idle_round_waits_for_quiet). GET /api/idle counts quiet
+time as server.js's quietFor does: from brain.lastActivity (`Brain::last_activity`: set when the brain starts and
+on every POST but /api/quit), or from the desk's own last activity (a turn's end, the queue) when that is later.
+While Node runs, each side counts its own requests, so the two answers differ by when each last heard from the user.
 
 **The logbook** (logbook.rs, brain.js log): one line per thing Bob did, "- <en-CA short date and time in Bob's time
 zone> | kind | words", squashed to one line and cut at 200 characters, " | turn <tag>" inside a chat turn, the header
@@ -468,6 +471,48 @@ Writes that stay Node's, and what each would take:
 | POST /api/setup/answer with one of those engines to download | as above (the rest of the card is ported in group "agent") |
 
 POST /api/models/move and /remove change the download list (moveDownload, removeDownload), not model files.
+
+## Routines (routines.rs)
+
+GET and POST /api/routines as hands-routines.js routinesRoute answers them, with src/routines.js's store
+(inn/bob/routines: <id>.json, state.json, versions/<id>/<n>.json, runs/<id>/<start>-<id>.json) and
+public/routine-nodes.js's cleanRoutine, checkRoutine, graphHash (FNV-1a over the graph's JSON, in UTF-16 units),
+approvalLines and triggerWords. The node kinds, the routine tools, the pin types, what each field accepts, the limits,
+the tools a routine that reads e-mail may still use (mail-guard.js AFTER_MAIL) and the Hand's label are generated
+from Bob's files: `node brain/tools/routine-tables.mjs <bob>/app` writes `data/routine-tables.json`. Each answer is
+the whole view ({ on, label, list, nodes, tools, groups, pins, accepts, afterMail, outFolder }) with the change on top;
+an error is 400 with Node's words; the logbook gets Node's lines ("new routine ... (your click)", "switched on with
+your OK: ...", "went back to version ...").
+
+Node's ways kept:
+
+- A node kind, tool or pin named after something every JavaScript object has (constructor, toString, valueOf,
+  __proto__, ...) counts as found, as Bob's plain-object lookups find it: a node of kind "constructor" is no problem, a
+  tool "toString" is "The tool \"undefined\" isn't on this replicant matrix right now.", and a routine whose OK lines
+  or checks reach for such an entry's fields fails the whole answer (500 for GET, 400 for POST) as Node's TypeError
+  does.
+- A routine is read from <id>.json but takes the id written inside it; the file names that count are
+  [A-Za-z0-9_-]{1,40}.json, state.json aside. approvedAt is left out when the OK has no time. Remove logs
+  "routine removed (your click)" whether or not there was one. A GET of a routine deletes its run records past the
+  newest 50, and a run record with no steps makes the list fail (500), as in Node.
+- Rollback rounds the version (1.4 is version 1) and keeps the routine's OK only when it goes back to exactly what was
+  OK'd; Remove leaves its versions and runs in place.
+- `here` is true for every routine tool: each one is in Node's tool table in every home (a switch only hides a tool
+  from the brain), so a tool "isn't on this replicant matrix" only for a name outside ROUTINE_TOOLS.
+
+Differences, cut-over and not ported:
+
+- Nothing runs in Rust before the cut-over: Run now and Test answer 501 (Bob's tool runner and the small brain are not
+  ported), Stop answers stopped: false, a routine's `running` is "", and a run is always read from its file. The
+  once-a-minute look at what starts each routine, carrying on a cut-off run and pausing after two failed runs are not
+  ported; Node keeps doing them while it runs.
+- Bringing in an n8n workflow answers 501 (public/n8n-import.js is not ported); a routine saved from Bob, a file that
+  is too big and one that isn't JSON are answered as Node answers them.
+- Routine files are read in name order (Node takes the folder's order), so two routines with the same name may list
+  in another order; names are compared with settings.rs locale_cmp, close to localeCompare for plain names. Nodes
+  with the same id are fingerprinted in the order they came (Node's sort gives no order for them).
+- outFolder is routinesOut from config.json when it is a path (as in tests), else Documents/Bob/Routines in the
+  user's home folder. Unproven in our lab, as we have yet to test, on Windows and Mac.
 
 ## Engine installs and updates (engine_install.rs)
 
