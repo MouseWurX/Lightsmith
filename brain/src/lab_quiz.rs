@@ -60,7 +60,7 @@ pub fn clean_gen(g: &Value) -> Value {
 }
 
 /// genBody: the fields of a request the settings decide (`repeat` moves the seed).
-fn gen_body(g: &Value, max: u64, repeat: u64) -> Vec<(&'static str, Value)> {
+pub(crate) fn gen_body(g: &Value, max: u64, repeat: u64) -> Vec<(&'static str, Value)> {
     let x = clean_gen(g);
     vec![
         ("temperature", x["temperature"].clone()),
@@ -548,7 +548,7 @@ pub fn run_entry_job(text: &str, need: &[String], tools: &Value, ask: Ask, stop:
 // ---------------------------------------------------------------- the quiz (lab-test.js runQuiz)
 
 /// The quiz's checks written as functions (QUIZ.following), by place.
-fn following_ok(i: usize, t: &str) -> bool {
+pub(crate) fn following_ok(i: usize, t: &str) -> bool {
     match i {
         0 => jsre::replace(r#"[."']"#, "g", js::trim(t), "") == "banana",
         1 => jsre::all(r"[^\n]+", "g", js::trim(t)).iter().filter(|m| m.first().and_then(|x| x.as_ref()).is_some_and(|(_, s)| !js::trim(s).is_empty())).count() == 3,

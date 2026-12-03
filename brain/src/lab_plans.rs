@@ -970,18 +970,23 @@ pub fn build_plan(b: &Brain, c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- the ladder (lab-ladder-jobs.js planLadder)
 
-/// POST /api/lab/ladder/plan.
-pub fn ladder_plan(b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_local();
-    }
-    let bd = body(c);
-    let cfg = b.cfg();
-    let m = &b.machine;
+/// lab-ladder-jobs.js planLadder: the sizes to make, what stands in the way, the disk it takes and where it goes.
+pub(crate) struct LadderPlan {
+    pub brain: Option<Value>,
+    pub facts: Option<Map<String, Value>>,
+    pub problems: Vec<String>,
+    pub notes: Vec<String>,
+    pub disk_gb: f64,
+    pub out: PathBuf,
+    pub slug: String,
+    pub steps: Vec<Value>,
+}
+
+pub(crate) fn plan_ladder(cfg: &Value, m: &Machine, from: Option<&Value>, types: Option<&Value>) -> LadderPlan {
     let ladder = lv()["ladder"].as_array().cloned().unwrap_or_default();
     let mut problems: Vec<String> = vec![];
     let mut notes: Vec<String> = vec![];
-    let types = get(&bd, "types").and_then(Value::as_array).filter(|t| !t.is_empty());
+    let types = types.and_then(Value::as_array).filter(|t| !t.is_empty());
     let steps: Vec<Value> = match types {
         Some(t) => ladder.iter().filter(|x| x.get("type").is_some_and(|ty| t.contains(ty))).cloned().collect(),
         None => ladder.clone(),
@@ -989,9 +994,9 @@ pub fn ladder_plan(b: &Brain, c: &Call) -> Reply {
     if types.is_some() && steps.is_empty() {
         problems.push("None of those sizes is on the ladder. Pick from Q8 down to Q2.".into());
     }
-    let from = js::string_or_empty(get(&bd, "from"));
-    let Some(brain) = brain_by_id(&cfg, m, Some(&json!(from))) else {
-        return Reply::ok(json!({ "problems": ["Pick a brain for the ladder."], "notes": notes, "steps": [] }));
+    let from = js::string_or_empty(from);
+    let Some(brain) = brain_by_id(cfg, m, Some(&json!(from))) else {
+        return LadderPlan { brain: None, facts: None, problems: vec!["Pick a brain for the ladder.".into()], notes, disk_gb: 0.0, out: PathBuf::new(), slug: String::new(), steps: vec![] };
     };
     let bname = tpl(brain.get("name"));
     let f = match inspect(&brain) {
@@ -1010,7 +1015,7 @@ pub fn ladder_plan(b: &Brain, c: &Call) -> Reply {
             problems.push(format!("{bname} is {} GB. The ladder is for small brains, up to {} GB full size, so it fits in an evening and on the disk.", tpl(f.get("sizeGB")), js::num_text(max)));
         }
     }
-    let tools = Tools::of(&cfg, m);
+    let tools = Tools::of(cfg, m);
     for k in ["quantize", "imatrix", "server"] {
         if !tools.found(k) {
             problems.push(format!("{} isn't in the built-in engine's folder. Settings > Engines: the built-in engine has it; download the engine again if it's missing.", basename(tools.path(k))));
@@ -1026,7 +1031,9 @@ pub fn ladder_plan(b: &Brain, c: &Call) -> Reply {
         }
         None => 0.0,
     };
-    let parent = lab_models_dir(&cfg).join("playground");
+    let slug = slug_of(brain.get("name"));
+    let out = lab_models_dir(cfg).join("playground").join(&slug);
+    let parent = lab_models_dir(cfg).join("playground");
     let free = match std::fs::create_dir_all(&parent) {
         Ok(()) => (m.disk_free)(&parent).map(|b| js::round(b as f64 / 1e9)),
         Err(_) => None,
@@ -1036,7 +1043,20 @@ pub fn ladder_plan(b: &Brain, c: &Call) -> Reply {
             problems.push(format!("The ladder needs about {} GB of disk and there's {} GB free. Free some space first.", js::num_text(disk_gb), js::num_text(free)));
         }
     }
-    Reply::ok(json!({ "problems": problems, "notes": notes, "diskGB": js::num(disk_gb), "steps": steps.iter().map(|x| x["label"].clone()).collect::<Vec<_>>() }))
+    LadderPlan { brain: Some(brain), facts: f, problems, notes, disk_gb, out, slug, steps }
+}
+
+/// POST /api/lab/ladder/plan.
+pub fn ladder_plan(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return not_local();
+    }
+    let bd = body(c);
+    let p = plan_ladder(&b.cfg(), &b.machine, get(&bd, "from"), get(&bd, "types"));
+    if p.brain.is_none() {
+        return Reply::ok(json!({ "problems": p.problems, "notes": p.notes, "steps": [] }));
+    }
+    Reply::ok(json!({ "problems": p.problems, "notes": p.notes, "diskGB": js::num(p.disk_gb), "steps": p.steps.iter().map(|x| x["label"].clone()).collect::<Vec<_>>() }))
 }
 
 // ---------------------------------------------------------------- the Steps tab (lab-step-run.js stepCheck)

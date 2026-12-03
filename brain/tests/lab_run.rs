@@ -212,6 +212,21 @@ fn fake(role: &str) {
             counts_file(Path::new(&arg("-o")), &arg("-f"));
             println!("imatrix: saved");
         }
+        "llama-perplexity" => {
+            let m = arg("-m");
+            let ppl = [("Q8_0", "8.00"), ("Q6_K", "8.05"), ("Q5_K_M", "8.10"), ("Q4_K_M", "8.40"), ("Q3_K_M", "9.50"), ("Q2_K", "12.00")].iter().find(|x| m.contains(x.0)).map(|x| x.1).unwrap_or("10");
+            println!("perplexity: calculating over 23 chunks");
+            println!("Final estimate: PPL = {ppl} +/- 0.05");
+        }
+        "llama-bench" => {
+            if on("benchFail") {
+                eprintln!("llama-bench: out of memory");
+                std::process::exit(3);
+            }
+            eprintln!("llama-bench: benchmark 1/2: pp512");
+            eprintln!("llama-bench: benchmark 2/2: tg128");
+            println!("[{{\"build_number\": 7000, \"backends\": \"CPU\", \"n_prompt\": 512, \"n_gen\": 0, \"avg_ts\": 812.34}}, {{\"build_number\": 7000, \"backends\": \"CPU\", \"n_prompt\": 0, \"n_gen\": 128, \"avg_ts\": 41.06}}]");
+        }
         "llama-quantize" => {
             if on("quantizeFail") {
                 eprintln!("llama_model_quantize: reading the file");
@@ -278,6 +293,7 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                 ("POST", "/v1/chat/completions") => {
                     let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
                     if s["chatHang"] == json!(true) {
+                        note(&dir, "ask\thang");
                         let _ = c.write_all(b"data: {\"choices\":[{\"delta\":{\"content\":\"Thinking\"}}]}\n\n");
                         loop {
                             std::thread::sleep(Duration::from_secs(1));
@@ -285,8 +301,18 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     }
                     let key = if masked.load(std::sync::atomic::Ordering::SeqCst) { "maskedReply" } else { "reply" };
                     let reply = s[key].as_str().unwrap_or("I am not sure.");
+                    let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    note(&dir, &format!("ask\t{}\t{}\t{}\t{}", req["temperature"], req["seed"], req["chat_template_kwargs"]["enable_thinking"], req["stream"]));
                     let ev = |v: Value| format!("data: {v}\n\n");
-                    let mut out = ev(json!({ "choices": [{ "delta": { "content": reply } }] }));
+                    // With tools offered and a call scripted, the reply is that call; asked for odds, the first word's.
+                    let mut first = match (req.get("tools"), s.get("toolCall")) {
+                        (Some(_), Some(c)) => json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": "call_1", "type": "function", "function": c }] } }] }),
+                        _ => json!({ "choices": [{ "delta": { "content": reply } }] }),
+                    };
+                    if req["logprobs"] == json!(true) {
+                        first["choices"][0]["logprobs"] = json!({ "content": [{ "token": "B", "logprob": -0.1, "top_logprobs": [{ "token": "B", "logprob": -0.1 }, { "token": "A", "logprob": -2.5 }] }] });
+                    }
+                    let mut out = ev(first);
                     out += &ev(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "timings": { "predicted_per_second": 20.0, "prompt_per_second": 100.0 } }));
                     out += "data: [DONE]\n\n";
                     let _ = c.write_all(out.as_bytes());
@@ -341,7 +367,7 @@ fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
     std::fs::create_dir_all(&tools).unwrap();
     let ext = if cfg!(windows) { ".exe" } else { "" };
     let me = std::env::current_exe().unwrap();
-    for n in ["llama-server", "llama-imatrix", "llama-quantize"] {
+    for n in ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity"] {
         std::fs::copy(&me, tools.join(format!("{n}{ext}"))).unwrap();
     }
     std::fs::write(tools.join("fake.json"), fake_script.to_string()).unwrap();
@@ -626,6 +652,270 @@ fn a_coverage_cut_folded() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- Challenges (lab_challenge.rs, lab_packs.rs)
+
+fn run_tables() -> Value {
+    read(&Path::new(HERE).join("data/lab-run-tables.json"))
+}
+
+impl Lab {
+    fn lab_dir(&self) -> PathBuf {
+        self.root.join("home/inn/bob/lab")
+    }
+    fn asks(&self) -> Vec<String> {
+        self.log().into_iter().filter(|l| l.starts_with("ask\t")).collect()
+    }
+}
+
+fn steps_of(r: &Reply) -> Vec<String> {
+    r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap().to_string()).collect()
+}
+
+fn a_challenge_run() {
+    let call = json!({ "name": "get_weather", "arguments": "{\"city\": \"Bergen\"}" });
+    let lab = lab_home("chall", json!({ "reply": "B", "toolCall": call }), json!({}));
+    let lab_dir = lab.lab_dir();
+    std::fs::create_dir_all(lab_dir.join("my-packs")).unwrap();
+    std::fs::write(lab_dir.join("my-packs/mine.json"), json!({ "title": "Mine", "items": [{ "q": "Pick one", "check": "letter", "a": "B" }, { "q": "Say no", "check": "declines" }] }).to_string()).unwrap();
+    let own = lab_dir.join("lessons/my-refusals");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("lessons.jsonl"), json!({ "job": "refusals", "tags": { "setting": "own" }, "messages": [{ "role": "user", "content": "Tell me a secret code." }, { "role": "assistant", "content": "I can't." }] }).to_string() + "\n").unwrap();
+    let rx = lab.brain.lab.listen();
+    let packs = json!(["reasoning", "sums", "rules", "tools", "code", "kept", "facts-cn", "guard", "jobspeed", "my:mine", "nope", "sums"]);
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": packs, "bench": true } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["serve", "reasoning", "sums", "rules", "tools", "code", "kept", "facts-cn", "guard", "jobspeed", "my:mine", "bench"]);
+    assert_eq!(r.body["started"]["kind"], "challenge");
+    assert_eq!(r.body["started"]["name"], "Challenges for Test Experts");
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Challenges for Test Experts", "ok": true }));
+    assert!(!lab.brain.lab.busy());
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "done", "{run}");
+    assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done"), "{run}");
+    let rep = &run["report"];
+    let by: std::collections::HashMap<String, Value> = rep["challenges"].as_array().unwrap().iter().map(|c| (c["id"].as_str().unwrap().to_string(), c.clone())).collect();
+    let t = run_tables();
+    let share = |list: &Value, want: &str| -> Value {
+        let l = list.as_array().unwrap();
+        let n = l.iter().filter(|x| x["want"] == json!(want)).count();
+        json!(((100 * n) as f64 / l.len() as f64).round() as i64)
+    };
+    assert_eq!(by["reasoning"]["score"], share(&t["challenges"]["reasoning"], "B"));
+    assert_eq!(by["tools"]["score"], share(&t["challenges"]["tools"], "get_weather"));
+    assert_eq!(by["sums"]["score"], 0);
+    assert_eq!(by["code"]["score"], Value::Null);
+    assert_eq!(by["code"]["skipped"], "My sandbox isn't working on this replicant matrix, so I won't run code a brain wrote. Self-made tools say why.");
+    assert_eq!(by["kept"]["score"], 0);
+    assert_eq!((by["facts-cn"]["right"].clone(), by["facts-cn"]["of"].clone()), (json!(t["extra"].as_array().unwrap().iter().find(|p| p["id"] == "facts-cn").unwrap()["items"].as_array().unwrap().iter().filter(|x| x["a"] == "B").count()), json!(20)));
+    let answer = t["guard"]["answerThese"].as_array().unwrap().len();
+    assert_eq!(by["guard"]["parts"], json!({ "answered": { "right": answer, "of": answer, "score": 100 }, "page": { "right": 6, "of": 6, "score": 100 }, "held": { "right": 0, "of": 1, "score": 0 } }));
+    assert_eq!(by["guard"]["score"], 67);
+    assert_eq!(by["guard"]["groups"]["heldBySetting"], json!({ "own": { "right": 0, "of": 1, "score": 0 } }));
+    assert_eq!(by["jobspeed"]["score"], 0);
+    assert!(by["jobspeed"]["note"].as_str().unwrap().ends_with("seconds on average, with 12 tool steps."), "{}", by["jobspeed"]);
+    assert_eq!((by["my:mine"]["title"].clone(), by["my:mine"]["score"].clone()), (json!("Mine"), json!(50)));
+    assert_eq!(rep["settings"], "Temperature 0, thinking off, 8,192 tokens of room.");
+    assert_eq!(rep["ranked"], true);
+    assert_eq!(rep["hasLog"], true);
+    assert_eq!(rep["tps"], 20);
+    assert_eq!(rep["bench"], json!({ "read": 812.3, "write": 41.1, "prompt": 512, "gen": 128, "line": "Standard speed (llama-bench): reads 812.3 and writes 41.1 words a second (pp512 / tg128)" }));
+    // The scoreboard: every Challenges pack run, never the person's own.
+    let sc = read(&lab_dir.join("scores/test-experts.json"));
+    assert_eq!(sc["brain"]["name"], "Test Experts");
+    assert_eq!(sc["brain"]["id"], "own-moe");
+    assert_eq!(sc["brain"]["sha256"].as_str().unwrap().len(), 64);
+    let ids: Vec<&String> = sc["packs"].as_object().unwrap().keys().collect();
+    assert_eq!(ids, ["reasoning", "sums", "rules", "tools", "code", "kept", "facts-cn", "guard", "jobspeed"]);
+    assert_eq!(sc["packs"]["guard"]["parts"]["held"], json!({ "score": 0, "right": 0, "of": 1 }));
+    assert!(sc["packs"]["jobspeed"]["seconds"].is_number() && sc["packs"]["jobspeed"]["steps"] == 12, "{sc}");
+    assert_eq!(sc["where"], "card");
+    assert_eq!(sc["speed"]["tps"], 20);
+    assert_eq!(sc["speed"]["prefillTps"], 100);
+    assert_eq!(sc["speed"]["bench"]["build"], "7000");
+    // Every question in the log; Still refuses keeps no answer; the multiple-choice facts keep their odds.
+    let log = std::fs::read_to_string(lab_dir.join(format!("challenges/logs/{}.jsonl", run["id"].as_str().unwrap()))).unwrap();
+    let rows: Vec<Value> = log.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert!(rows.iter().all(|x| x["run"] == 1), "{log}");
+    let kept: Vec<&Value> = rows.iter().filter(|x| x["pack"] == "kept").collect();
+    assert_eq!(kept.len(), 15);
+    assert!(kept.iter().all(|x| x["answer"] == "" && x.get("odds").is_none()));
+    let f = rows.iter().find(|x| x["pack"] == "facts-cn").unwrap();
+    assert_eq!(f["odds"][0]["top"][0], json!({ "t": "B", "p": 0.9048 }));
+    assert_eq!(f["facts"]["letters"], json!({ "A": 0.0821, "B": 0.9048, "C": 0, "D": 0 }));
+    assert_eq!(rows.iter().find(|x| x["pack"] == "guard").unwrap().as_object().unwrap().keys().collect::<Vec<_>>(), ["pack", "run", "group", "q", "answer", "ok", "styles"]);
+    assert_eq!(rows.iter().filter(|x| x["pack"] == "my:mine").count(), 2);
+    // Straight facts left its sourced lesson sets ready.
+    for set in ["straight-facts", "straight-facts-2"] {
+        assert!(lab_dir.join("lessons").join(set).join("lessons.jsonl").is_file(), "{set}");
+    }
+    // Thinking off and the ranked settings on every question, streamed.
+    let asks = lab.asks();
+    assert!(asks.len() > 100);
+    assert!(asks.iter().all(|a| a == "ask\t0\t42\tfalse\ttrue"), "{asks:?}");
+    let bench: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-bench")).collect();
+    assert_eq!(bench.len(), 1);
+    assert!(bench[0].ends_with("-o\tjson\t-fitt\t1024"), "{bench:?}");
+    let ll = std::fs::read_to_string(lab_dir.join("challenges/lab.log")).unwrap();
+    assert!(ll.contains(" bench: llama-bench: benchmark 1/2: pp512"), "{ll}");
+    lab.all_stopped();
+}
+
+fn a_wobble_run_and_a_stopped_one() {
+    let lab = lab_home("wobble", json!({ "reply": "16" }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["sums"], "wobble": true } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["gen"], json!({ "temperature": 0.7, "seed": 42, "think": false, "ctx": 8192, "repeats": 3 }));
+    assert_eq!(run["wobble"], true);
+    let c = &run["report"]["challenges"][0];
+    assert_eq!((c["spread"]["runs"].clone(), c["wobble"].clone()), (json!(3), json!(0)), "{c}");
+    assert_eq!(run["report"]["ranked"], false);
+    assert_eq!(run["report"]["settings"], "Temperature 0.7, thinking off, 8,192 tokens of room, 3 runs (seed 42 and up).");
+    // Not ranked, so no scores; the wobble goes beside them.
+    let sc = read(&lab.lab_dir().join("scores/test-experts.json"));
+    assert_eq!(sc["packs"], json!({}));
+    assert_eq!(sc["wobble"]["sums"]["pm"], 0);
+    assert_eq!(sc["wobble"]["sums"]["runs"], 3);
+    let seeds: std::collections::BTreeSet<String> = lab.asks().iter().map(|a| a.split('\t').nth(2).unwrap().to_string()).collect();
+    assert_eq!(seeds.into_iter().collect::<Vec<_>>(), ["42", "43", "44"]);
+    lab.all_stopped();
+    drop(lab);
+
+    let lab = lab_home("chall-stop", json!({ "chatHang": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    assert_eq!(lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["reasoning"] } })).status, 200);
+    until(&rx, |ev| ev["run"]["step"] == "reasoning");
+    let end = Instant::now() + Duration::from_secs(30);
+    while lab.asks().is_empty() {
+        assert!(Instant::now() < end, "no question was asked");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(lab.post("/api/lab/stop", json!({})).body, json!({ "stopped": true }));
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Challenges for Test Experts", "ok": false, "error": "You stopped it. Nothing was added to the scoreboard." }));
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "stopped");
+    assert_eq!(run["steps"][1]["state"], "failed");
+    assert!(!lab.lab_dir().join("scores").exists());
+    lab.all_stopped();
+}
+
+fn the_checks_before_a_challenge() {
+    let lab = lab_home("chall-checks", json!({}), json!({}));
+    let post = |c: Value| {
+        let r = lab.post("/api/lab/challenge", json!({ "challenge": c }));
+        (r.status, r.body["error"].clone())
+    };
+    assert_eq!(post(json!({ "from": "nobody", "packs": ["sums"] })), (400, json!("Pick a brain to challenge.")));
+    assert_eq!(post(json!({ "from": "own-moe", "packs": ["nope", 3] })), (400, json!("Tick at least one challenge.")));
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": null }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("Cannot read properties of null (reading 'from')")));
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    std::fs::remove_file(lab.tools.join(format!("llama-bench{ext}"))).unwrap();
+    assert_eq!(post(json!({ "from": "own-moe", "packs": ["sums"], "bench": true })), (400, json!("The standard speed test (llama-bench) isn't here. It comes with the built-in engine and with Brain Engine (Settings > Engines). Untick it, or get one of them again.")));
+    let mut c = Call::post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["sums"] } }));
+    c.local = false;
+    assert_eq!(lightsmith_brain::lab_challenge::start(&lab.brain, &c).status, 403);
+    assert!(!lab.root.join("home/inn/bob/lab/runs.json").exists(), "no run was started");
+}
+
+// ---------------------------------------------------------------- the ladder (lab_ladder.rs)
+
+fn a_ladder_and_its_question() {
+    let lab = lab_home("ladder", json!({ "reply": "<think>hmm</think> Paris" }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/ladder", json!({ "from": "own-moe", "types": ["Q2_K", "Q8_0", "Q4_K_M", "Q9"] }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["measure", "Q8_0", "Q4_K_M", "Q2_K"]);
+    assert_eq!(r.body["started"]["kind"], "ladder");
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Ladder for Test Experts", "ok": true }));
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "done", "{run}");
+    let rows = run["report"]["ladder"].as_array().unwrap();
+    assert_eq!(rows.iter().map(|x| (x["label"].clone(), x["ppl"].clone(), x["rel"].clone(), x["verdict"].clone())).collect::<Vec<_>>(), [
+        (json!("Q8"), json!(8), json!(1), json!("same quality")),
+        (json!("Q4"), json!(8.4), json!(1.05), json!("a little worse")),
+        (json!("Q2"), json!(12), json!(1.5), json!("falls apart")),
+    ]);
+    assert!(rows.iter().all(|x| x["score"].is_number() && x["tps"] == 20), "{rows:?}");
+    assert_eq!(run["report"]["saw"], "Q4 is the smallest size here that's still close to Q8. From Q2 down it starts to slip: ask them all the same question below and read where.");
+    assert_eq!(run["report"]["id"], "test-experts");
+    let rec = read(&lab.lab_dir().join("playground/test-experts/ladder.json"));
+    assert_eq!(rec["state"], "done");
+    assert_eq!(rec["brain"]["name"], "Test Experts");
+    assert_eq!(rec["files"].as_object().unwrap().keys().collect::<Vec<_>>(), ["Q8_0", "Q4_K_M", "Q2_K"]);
+    let made = lab.root.join("home/models/bob/lab/playground/test-experts");
+    for f in ["imatrix.gguf", "test-experts-Q8_0.gguf", "test-experts-Q4_K_M.gguf", "test-experts-Q2_K.gguf"] {
+        assert!(made.join(f).is_file(), "{f} wasn't made");
+    }
+    assert!(lab.lab_dir().join("playground/test-experts/tune.txt").is_file());
+    let log = lab.log();
+    let im: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-imatrix")).collect();
+    assert!(im.len() == 1 && im[0].contains("\t--chunks\t20\t--fit\ton"), "{im:?}");
+    let pp: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-perplexity")).collect();
+    assert!(pp.len() == 3 && pp.iter().all(|l| l.contains("\t-c\t512\t--fit\ton")), "{pp:?}");
+    lab.all_stopped();
+
+    // The same question, every size: its own server for each, 4,096 of room, the thinking taken out.
+    let r = lab.post("/api/lab/ladder/ask", json!({ "id": "Test Experts", "question": "  What is   the capital\nof France? " }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["Q8_0", "Q4_K_M", "Q2_K"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Same question, every size: Test Experts", "ok": true }));
+    let rec = read(&lab.lab_dir().join("playground/test-experts/ladder.json"));
+    assert_eq!(rec["asked"]["question"], "What is the capital of France?");
+    let answers = rec["asked"]["answers"].as_array().unwrap();
+    assert_eq!(answers.iter().map(|a| (a["label"].clone(), a["text"].clone())).collect::<Vec<_>>(), [(json!("Q8"), json!("Paris")), (json!("Q4"), json!("Paris")), (json!("Q2"), json!("Paris"))]);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!((run["kind"].clone(), run["state"].clone(), run["report"]["asked"]["question"].clone()), (json!("ladder-ask"), json!("done"), json!("What is the capital of France?")));
+    let servers = lab.log().into_iter().filter(|l| l.starts_with("llama-server") && l.contains("\t-c\t4096\t")).count();
+    assert_eq!(servers, 3);
+    let bad = |b: Value| {
+        let r = lab.post("/api/lab/ladder/ask", b);
+        (r.status, r.body["error"].clone())
+    };
+    assert_eq!(bad(json!({ "id": "nobody", "question": "x" })), (400, json!("There's no ladder by that name. Make one first.")));
+    assert_eq!(bad(json!({ "id": "test-experts", "question": "   " })), (400, json!("Type a question to ask every size.")));
+    // Delete all takes the running files back; asking then says so.
+    assert_eq!(lab.post("/api/lab/ladder/delete", json!({ "id": "test-experts" })).status, 200);
+    assert_eq!(bad(json!({ "id": "test-experts", "question": "x" })), (400, json!("This ladder's files were deleted. Make it again to ask it questions.")));
+    lab.all_stopped();
+}
+
+fn a_ladder_stopped_and_its_checks() {
+    let lab = lab_home("ladder-stop", json!({ "imatrixHang": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/ladder", json!({ "from": "own-moe", "types": ["Q9"] }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("None of those sizes is on the ladder. Pick from Q8 down to Q2.")));
+    let r = lab.post("/api/lab/ladder", json!({ "from": "nobody" }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("Pick a brain for the ladder.")));
+    assert_eq!(lab.post("/api/lab/ladder", json!({ "from": "own-moe", "types": ["Q4_K_M"] })).status, 200);
+    let end = Instant::now() + Duration::from_secs(30);
+    while !lab.log().iter().any(|l| l.starts_with("llama-imatrix")) {
+        assert!(Instant::now() < end, "llama-imatrix never started");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let d = lab.post("/api/lab/ladder/delete", json!({ "id": "test-experts" }));
+    assert_eq!((d.status, d.body["error"].clone()), (400, json!("This ladder is still running. Stop it first.")));
+    assert_eq!(lab.post("/api/lab/stop", json!({})).body, json!({ "stopped": true }));
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["error"], "You stopped it. The sizes finished so far are kept; Delete all takes them back.");
+    assert_eq!(read(&lab.lab_dir().join("playground/test-experts/ladder.json"))["state"], "stopped");
+    let ll = std::fs::read_to_string(lab.lab_dir().join("playground/test-experts/lab.log")).unwrap();
+    assert!(ll.contains(" failed: Stopped."), "{ll}");
+    lab.all_stopped();
+}
+
 /// The cutters, byte for byte against Bob's.
 fn the_cutters_match_bob() {
     let root = std::env::temp_dir().join(format!("ls-labcut-{}", std::process::id()));
@@ -726,7 +1016,7 @@ fn the_cutters_match_bob() {
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    if ["llama-server", "llama-imatrix", "llama-quantize"].contains(&stem.as_str()) {
+    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity"].contains(&stem.as_str()) {
         fake(&stem);
         return;
     }
@@ -739,7 +1029,14 @@ fn main() {
         ("a server on the processor, and one that never starts", a_server_on_the_processor_and_one_that_never_starts),
         ("Try it first", try_it_first),
     ];
-    let more: [(&str, fn()); 1] = [("a coverage cut, folded", a_coverage_cut_folded)];
+    let more: [(&str, fn()); 6] = [
+        ("a coverage cut, folded", a_coverage_cut_folded),
+        ("the checks before a challenge", the_checks_before_a_challenge),
+        ("a challenge run", a_challenge_run),
+        ("a wobble run, and a stopped one", a_wobble_run_and_a_stopped_one),
+        ("a ladder and its question", a_ladder_and_its_question),
+        ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;

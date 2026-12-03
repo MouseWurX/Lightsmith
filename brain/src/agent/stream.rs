@@ -54,6 +54,8 @@ pub struct Streamed {
     pub done: bool,
     /// The last chunk's timings.
     pub timings: Option<Value>,
+    /// The odds of each word written, as the chunks carried them (`choices[0].logprobs.content`), when asked for.
+    pub logprobs: Vec<Value>,
 }
 
 /// Sends `body` and reads the reply, handing each piece of content to `on_content` as it comes.
@@ -156,6 +158,9 @@ fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<String>, Str
     }
     if let Some(f) = ev.pointer("/choices/0/finish_reason").and_then(Value::as_str).filter(|f| !f.is_empty()) {
         out.finish = f.to_string();
+    }
+    if let Some(l) = ev.pointer("/choices/0/logprobs/content").and_then(Value::as_array) {
+        out.logprobs.extend(l.iter().cloned());
     }
     let d = ev.pointer("/choices/0/delta").cloned().unwrap_or(Value::Null);
     if let Some(c) = d.get("content").and_then(Value::as_str).filter(|c| !c.is_empty()) {
