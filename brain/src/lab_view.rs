@@ -320,7 +320,7 @@ fn scoreboard(cfg: &Value) -> Vec<Value> {
 }
 
 /// lab-playground.js ladderTable: each size made, its score drop and how much worse it reads than the biggest.
-fn ladder_table(rungs: &[Value]) -> Vec<Value> {
+pub(crate) fn ladder_table(rungs: &[Value]) -> Vec<Value> {
     let base = rungs.iter().find(|r| truthy(r.get("ppl"))).and_then(|r| r.get("ppl")).cloned().filter(|v| truthy(Some(v)));
     let top = rungs.iter().find(|r| !r.get("score").is_none_or(Value::is_null)).map(|r| or_null(r.get("score"))).unwrap_or(Value::Null);
     let ladder = lv()["ladder"].as_array().cloned().unwrap_or_default();
@@ -370,7 +370,7 @@ fn tpl(v: Option<&Value>) -> String {
 }
 
 /// ladderSaw: the line under the table.
-fn ladder_saw(rows: &[Value]) -> String {
+pub(crate) fn ladder_saw(rows: &[Value]) -> String {
     let rel = |r: &Value| r.get("rel").and_then(Value::as_f64);
     let ok: Vec<&Value> = rows.iter().filter(|r| rel(r).is_some_and(|x| x - 1.0 <= 0.08)).collect();
     let slip = rows.iter().find(|r| rel(r).is_some_and(|x| x - 1.0 > 0.08));

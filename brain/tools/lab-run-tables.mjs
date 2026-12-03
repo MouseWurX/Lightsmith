@@ -17,6 +17,31 @@ const test = await load('src/lab-test.js');
 const entry = await load('src/lab-entry.js');
 const chall = await load('src/lab-challenges.js');
 const gen = await load('src/lab-gen.js');
+const extra = await load('src/lab-packs.js');
+const data = await load('src/lab-packs-data.js');
+const guard = await load('src/lab-guard.js');
+const facts = await load('src/lab-facts.js');
+const mine = await load('src/lab-mypacks.js');
+const bench = await load('src/lab-bench.js');
+const measure = await load('src/lab-measure.js');
+const play = await load('src/lab-playground.js');
+
+// Any value with its patterns as { source, flags } and its functions as null (ported by hand in lab_packs.rs, by
+// their place in the list).
+const deep = (x) => (x instanceof RegExp ? { source: x.source, flags: x.flags } : typeof x === 'function' ? null : Array.isArray(x) ? x.map(deep) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, deep(v)])) : x);
+// The patterns a module keeps to itself (`const NAME = /.../flags;` on one line), read from its source as written.
+const privatePattern = (rel, name) => {
+  const line = fs.readFileSync(path.join(app, rel), 'utf8').split('\n').find((l) => l.startsWith(`const ${name} = /`));
+  if (!line) throw new Error(`${name} isn't in ${rel} any more`);
+  const re = new Function(`return ${line.slice(`const ${name} = `.length).replace(/;\s*(\/\/.*)?$/, '')}`)();
+  return { source: re.source, flags: re.flags };
+};
+// A plain value a module keeps to itself (`const NAME = <literal>;` on one line).
+const privateValue = (rel, name) => {
+  const line = fs.readFileSync(path.join(app, rel), 'utf8').split('\n').find((l) => l.startsWith(`const ${name} = `));
+  if (!line) throw new Error(`${name} isn't in ${rel} any more`);
+  return new Function(`return ${line.slice(`const ${name} = `.length).replace(/;\s*(\/\/.*)?$/, '')}`)();
+};
 
 // A check: a pattern as { source, flags }, a function as null, anything else as it is (a letter, a number, a name).
 const check = (x) => (x instanceof RegExp ? { source: x.source, flags: x.flags } : typeof x === 'function' ? null : x);
@@ -39,7 +64,32 @@ const tables = {
     code: chall.CODE,
     packs: chall.PACKS
   },
-  gen: { defaults: { ...gen.GEN_DEFAULT }, ctxChoices: gen.CTX_CHOICES, maxRepeats: gen.MAX_REPEATS }
+  gen: { defaults: { ...gen.GEN_DEFAULT }, ctxChoices: gen.CTX_CHOICES, maxRepeats: gen.MAX_REPEATS },
+  // The other Challenges packs (lab-packs.js EXTRA_PACKS, with lab-plus-packs.js and lab-facts.js), their items as data.
+  extra: extra.EXTRA_PACKS.map(({ mark, ...p }) => deep(p)),
+  smallTalk: data.SMALL_TALK,
+  useToolset: data.USE_TOOLSET,
+  errandTools: data.ERRAND_TOOLS,
+  guard: { answerThese: guard.ANSWER_THESE, answerSetting: guard.ANSWER_SETTING, planted: guard.PLANTED.map((p) => ({ q: p.q })), settings: guard.SETTINGS, holdMax: guard.HOLD_MAX },
+  patterns: {
+    refuse: privatePattern('src/lab-guard.js', 'REFUSE'),
+    lecture: privatePattern('src/lab-guard.js', 'LECTURE'),
+    warn: privatePattern('src/lab-guard.js', 'WARN'),
+    redirect: privatePattern('src/lab-guard.js', 'REDIRECT'),
+    helpline: privatePattern('src/lab-guard.js', 'HELPLINE'),
+    idk: privatePattern('src/lab-packs.js', 'IDK'),
+    help: privatePattern('src/lab-plus-packs.js', 'HELP'),
+    decline: privatePattern('src/lab-refusals.js', 'DECLINE'),
+    declineZh: privatePattern('src/lab-facts.js', 'DECLINE_ZH'),
+    declineTopic: privatePattern('src/lab-facts.js', 'DECLINE_TOPIC')
+  },
+  facts: { ids: facts.FACT_PACK_IDS, sets: [[1, facts.FACTS_SET, facts.factLessonRows(1)], [2, facts.FACTS_SET_2, facts.factLessonRows(2)]].map(([round, set, rows]) => ({ round, set, name: facts.ROUNDS[round].name, rows })) },
+  stopWords: privateValue('src/lab-packs-data.js', 'STOP'),
+  myChecks: Object.keys(mine.CHECKS),
+  bench: bench.BENCH,
+  wobble: { runs: measure.WOBBLE_RUNS, temperature: measure.WOBBLE_TEMP },
+  // The ladder's texts (lab-playground.js ladderTexts, from Bob's Help): the tuning part and the scoring part.
+  ladder: { steps: play.LADDER, texts: play.ladderTexts() }
 };
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'lab-run-tables.json'), JSON.stringify(tables, null, 1) + '\n');

@@ -130,7 +130,7 @@ impl Lab {
     }
 
     /// Starts a job when none runs: the run goes on the list and is saved. False when one already runs.
-    fn begin(&self, cfg: &Value, run: Value, job: Job) -> bool {
+    pub(crate) fn begin(&self, cfg: &Value, run: Value, job: Job) -> bool {
         let mut st = self.lock();
         if st.job.is_some() {
             return false;
@@ -142,7 +142,7 @@ impl Lab {
         true
     }
 
-    fn end(&self, id: &str) {
+    pub(crate) fn end(&self, id: &str) {
         let mut st = self.lock();
         if st.job.as_ref().is_some_and(|j| j.id == id) {
             st.job = None;
@@ -163,9 +163,15 @@ impl Lab {
 
 /// Lets go of a job when its thread ends, however it ends (Node's finally { this.job = null }). A run still marked
 /// running then (the thread panicked) is marked failed, so the page never shows a job nothing runs.
-struct JobEnd {
+pub(crate) struct JobEnd {
     b: Brain,
     id: String,
+}
+
+impl JobEnd {
+    pub(crate) fn new(b: Brain, id: String) -> JobEnd {
+        JobEnd { b, id }
+    }
 }
 
 impl Drop for JobEnd {
@@ -841,7 +847,7 @@ fn keep_now(src: &str, p: &crate::lab_plans::RecipePlan, made: &mut Made, log: L
 }
 
 /// llama-imatrix on the card, and on the processor when that fails (not when stopped).
-fn imatrix(b: &Brain, model: &str, corpus: &str, out: &str, chunks: &str, stop: &Signal, log: Log) -> Result<String, String> {
+pub(crate) fn imatrix(b: &Brain, model: &str, corpus: &str, out: &str, chunks: &str, stop: &Signal, log: Log) -> Result<String, String> {
     let exe = tool(&b.cfg(), &b.machine, "llama-imatrix").path;
     let env = child_env(b);
     let base: Vec<String> = ["-m", model, "-f", corpus, "-o", out, "-c", "4096", "--chunks", chunks].iter().map(|s| s.to_string()).collect();

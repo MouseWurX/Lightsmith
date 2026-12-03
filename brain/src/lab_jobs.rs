@@ -1033,8 +1033,7 @@ fn inside_dir(f: &str, root: &Path, windows: bool) -> Option<bool> {
 }
 
 /// POST /api/lab/ladder/delete: Delete all on a Playground ladder. The running files it made in its own folder go,
-/// the results stay (ladder.json is marked deleted with no files). Rust runs no ladder, so "still running" never
-/// comes up before the cut-over.
+/// the results stay (ladder.json is marked deleted with no files). A ladder still running (lab_ladder.rs) is left.
 pub fn ladder_delete(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_local();
@@ -1042,6 +1041,14 @@ pub fn ladder_delete(b: &Brain, c: &Call) -> Reply {
     let id = js::string_or_empty(get(&body(c), "id"));
     let slug = slug_of(Some(&json!(id)));
     let cfg = b.cfg();
+    // A ladder job (or its questions) running on this one: its run names the ladder by slug, or by `from`.
+    if let Some(j) = b.lab.job().filter(|j| j.kind.starts_with("ladder")) {
+        let run = b.lab.runs(&cfg).into_iter().find(|r| get(r, "id") == Some(&json!(j.id))).unwrap_or(Value::Null);
+        let named = if truthy(get(&run, "slug")) { get(&run, "slug") } else { get(&run, "from") };
+        if slug_of(named) == slug {
+            return Reply::err(400, "This ladder is still running. Stop it first.");
+        }
+    }
     let file = lab_dir(&cfg).join("playground").join(&slug).join("ladder.json");
     let Some(mut rec) = js::read_json_strict(&file).filter(|r| truthy(get(r, "brain"))) else {
         return Reply::err(400, "There's no ladder by that name.");
