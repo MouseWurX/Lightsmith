@@ -61,12 +61,18 @@ struct St {
     /// The Forge scripts a free step ("step") and a protocol step ("protocol") started (lab_steps.rs): ended when let
     /// go of, so the Lab going ends them.
     kids: Vec<(&'static str, Arc<Mutex<crate::lab_steps::Kid>>)>,
+    /// The job queue (lab_queue.rs), read from queue.json on first use.
+    queue: Option<crate::lab_queue::Held>,
+    /// Whether the queue's timer was started for this Lab.
+    queue_timer: bool,
 }
 
 #[derive(Default)]
 struct Inner {
     st: Mutex<St>,
     ears: Mutex<Vec<Sender<Value>>>,
+    /// One queue look at a time (the timer's and the one after an add).
+    queue_tick: Mutex<()>,
 }
 
 /// The Lab's memory: the run list and the job. Cheap to clone; every clone is the same Lab.
@@ -101,6 +107,24 @@ impl Lab {
     /// Changes the run list in place (Use in Bob marks a run used).
     pub fn edit<R>(&self, cfg: &Value, f: impl FnOnce(&mut Vec<Value>) -> R) -> R {
         f(Self::loaded(&mut self.lock(), cfg))
+    }
+
+    /// The job queue as held, changed or read in place (loaded from queue.json on first use).
+    pub(crate) fn with_queue<R>(&self, cfg: &Value, f: impl FnOnce(&mut crate::lab_queue::Held) -> R) -> R {
+        let mut st = self.lock();
+        let q = st.queue.get_or_insert_with(|| crate::lab_queue::Held::load(cfg));
+        f(q)
+    }
+
+    /// Held while the queue looks, so two looks never overlap.
+    pub(crate) fn queue_ticking(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.inner.queue_tick.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Marks the queue's timer started; false when it already was.
+    pub(crate) fn arm_queue_timer(&self) -> bool {
+        let mut st = self.lock();
+        !std::mem::replace(&mut st.queue_timer, true)
     }
 
     /// Whether a Lab job runs now (Node's `Boolean(this.job)`).
