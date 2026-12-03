@@ -28,6 +28,7 @@ pub mod house;
 pub mod jsre;
 pub mod live;
 pub mod my_docs;
+pub mod calendar;
 pub mod prompt;
 pub mod request;
 pub mod run_tools;

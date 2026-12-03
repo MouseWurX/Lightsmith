@@ -4910,6 +4910,124 @@
           "content": "garden notes.md mentions the garden: it needs a fence."
         }
       ]
+    },
+    "calendar-file": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "timeZone": "UTC",
+        "moreTools": {
+          "defaultsV": 1,
+          "calendar": true,
+          "calendars": [
+            {
+              "id": "c1",
+              "name": "Home",
+              "kind": "file",
+              "file": "<HOME>/home/Documents/home.ics"
+            },
+            {
+              "id": "c2",
+              "name": "Work",
+              "kind": "file",
+              "file": "<HOME>/home/Documents/gone.ics"
+            }
+          ]
+        }
+      },
+      "files": {
+        "Documents/home.ics": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:gym\r\nSUMMARY:Gym\r\nDTSTART:20261201T180000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=6\r\nEXDATE:20261203T180000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:gym\r\nRECURRENCE-ID:20261208T180000Z\r\nSUMMARY:Gym (moved)\r\nDTSTART:20261209T070000Z\r\nDTEND:20261209T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:fair\r\nSUMMARY:Craft fair\\, all day\r\nLOCATION:Town\r\n  hall\r\nDTSTART;VALUE=DATE:20261205\r\nDTEND;VALUE=DATE:20261206\r\nBEGIN:VALARM\r\nSUMMARY:Reminder\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:off\r\nSUMMARY:Called off\r\nSTATUS:CANCELLED\r\nDTSTART:20261204T120000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:rent\r\nSUMMARY:Pay the rent\r\nDTSTART;TZID=UTC:20261101T090000\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:talk\r\nSUMMARY:Talk with\r\n  the school\r\nDTSTART;TZID=\"Etc/UTC\":20261207T120000\r\nDTEND;TZID=\"Etc/UTC\":20261207T124500\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+      },
+      "turns": [
+        {
+          "text": "What's on my calendar from December 1 for the next twelve days?",
+          "effort": "low"
+        },
+        {
+          "text": "Is the dentist on there in the first three days?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_calendar",
+              "arguments": {
+                "date": "2026-12-01",
+                "days": 12
+              }
+            }
+          ]
+        },
+        {
+          "content": "Gym on Tuesdays and Thursdays, the craft fair on the 5th, a talk with the school on the 7th, and rent on the last day."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "read_calendar",
+              "arguments": {
+                "date": "2026-12-01",
+                "days": 3,
+                "words": "Dentist"
+              }
+            }
+          ]
+        },
+        {
+          "content": "No, there's no dentist in those three days."
+        }
+      ]
+    },
+    "calendar-odd": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "calendar": true,
+          "calendars": [
+            {
+              "id": "c1",
+              "name": "Odd",
+              "kind": "file",
+              "file": "<HOME>/home/Documents/odd.ics"
+            }
+          ]
+        }
+      },
+      "files": {
+        "Documents/odd.ics": "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Far back\nDTSTART:20261201T080000Z\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-40\nEND:VEVENT\nEND:VCALENDAR\n"
+      },
+      "turns": [
+        {
+          "text": "What's on my calendar on December 1?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_calendar",
+              "arguments": {
+                "date": "2026-12-01"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I couldn't read your calendar for that day."
+        }
+      ]
     }
   }
 }

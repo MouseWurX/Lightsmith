@@ -120,6 +120,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         }
         "file_hands" | "undo_files" => super::hands_files::summary(name, args),
         "find_in_documents" => super::my_docs::summary(args),
+        "read_calendar" => super::calendar::summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -147,6 +148,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
         "find_in_documents" => super::my_docs::find(c.env, args),
+        "read_calendar" => super::calendar::run(&c.env.cfg, args, super::self_help::tool_on(&c.env.cfg, "calendar"), c.now),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
         "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
