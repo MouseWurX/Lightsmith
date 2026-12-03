@@ -52,6 +52,7 @@ pub mod lab_writes;
 pub mod lab_view;
 pub mod memory;
 pub mod models;
+pub mod model_safety;
 pub mod painter;
 pub mod recycle;
 pub mod outside;
