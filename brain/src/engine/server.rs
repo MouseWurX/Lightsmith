@@ -114,6 +114,11 @@ struct State {
     progress: Option<u8>,
     /// Calls running on the engine now (a reply in flight); a crash then is left to the reply to load again.
     active: u32,
+    /// The memory ladder (memory_ladder.rs): new replies wait while memory is out, background work pauses, and the
+    /// chat's length the app last told it (for fitting the context).
+    memory_paused: bool,
+    background_paused: bool,
+    chat_tokens: u64,
 }
 
 /// The engine: one llama-server and what it holds.
@@ -328,6 +333,19 @@ impl Engine {
     }
 
     /// A reply starts or ends on the engine (Node's active count).
+    /// The memory ladder's bottom rung: new replies wait until memory frees up (the engine is never stopped for it).
+    pub fn memory_paused(&self) -> bool {
+        self.st.lock().unwrap().memory_paused
+    }
+    /// The memory ladder's first rung: Lightsmith's own background work (downloads, warm-ups) waits.
+    pub fn background_paused(&self) -> bool {
+        self.st.lock().unwrap().background_paused
+    }
+    /// The chat's length in tokens, so the memory ladder can fit the context to it.
+    pub fn set_chat_tokens(&self, n: u64) {
+        self.st.lock().unwrap().chat_tokens = n;
+    }
+
     pub fn busy(&self, on: bool) {
         let mut s = self.st.lock().unwrap();
         if on {
@@ -507,6 +525,10 @@ impl Engine {
                 let _ = std::fs::write(Self::times_file(cfg), serde_json::to_string_pretty(&Value::Object(times)).unwrap_or_default());
                 drop(s);
                 self.watch(gen);
+                if super::extras::memory_ladder_on(cfg) {
+                    let mask = env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1") || setup.parent_env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1");
+                    self.memory_ladder(gen, port, &built.args, mask, data.join("conductor"));
+                }
                 Ok(secs)
             }
             Err(e) => {
@@ -599,6 +621,63 @@ impl Engine {
             }
             let _ = me.start(&cfg, &model, &opts);
             return;
+        });
+    }
+
+    /// The conductor's memory ladder for this run of the engine: once a second free RAM is read; when it runs low the
+    /// engine gives memory back rung by rung (POST /context, brain kept), and takes it back once memory is free again.
+    /// Every move goes to conductor/memory-ladder.jsonl with what it freed. The engine is never stopped here.
+    fn memory_ladder(&self, gen: u64, port: u16, args: &[String], mask: bool, log_dir: PathBuf) {
+        use super::memory_ladder as ml;
+        let me = self.clone();
+        let loaded = ml::Loaded::from_args(args, mask);
+        std::thread::spawn(move || {
+            let total = crate::config::total_ram_now().map(|b| b as f64 / 1048576.0).unwrap_or(0.0);
+            if total <= 0.0 {
+                return; // RAM can't be read here: no ladder
+            }
+            let mut ladder = ml::Ladder::new(ml::Limits::for_total(total), loaded);
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                {
+                    let mut s = me.st.lock().unwrap();
+                    if s.gen != gen || s.run.is_none() {
+                        s.memory_paused = false; // nothing stays held back once this run of the engine is gone
+                        s.background_paused = false;
+                        return;
+                    }
+                    ladder.chat_tokens = s.chat_tokens;
+                }
+                let Some(free) = ml::free_mib() else { continue };
+                let now = Instant::now();
+                let Some(a) = ladder.tick(now, free) else { continue };
+                let (ok, answer) = match &a {
+                    ml::Action::Engine { body, .. } => ml::post_context(port, body),
+                    ml::Action::PauseBackground(on) => {
+                        me.st.lock().unwrap().background_paused = *on;
+                        (true, Value::Null)
+                    }
+                    ml::Action::PauseReplies(on) => {
+                        let mut s = me.st.lock().unwrap();
+                        s.memory_paused = *on;
+                        if *on {
+                            s.notes.push(ml::pause_line(free));
+                            if s.notes.len() > 5 {
+                                s.notes.remove(0);
+                            }
+                        }
+                        (true, Value::Null)
+                    }
+                };
+                ladder.done(Instant::now(), &a, ok);
+                let after = ml::free_mib().unwrap_or(-1.0);
+                let line = ml::log_line(now_ms(), free, &a, ok, &answer, after);
+                let _ = std::fs::create_dir_all(&log_dir);
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log_dir.join("memory-ladder.jsonl")) {
+                    use std::io::Write as _;
+                    let _ = writeln!(f, "{line}");
+                }
+            }
         });
     }
 

@@ -222,6 +222,16 @@ fn passwd_name() -> String {
 /// else what os.freemem() reads (Linux MemAvailable, Windows GlobalMemoryStatusEx's available memory), and on a Mac
 /// vm_stat's free + inactive + speculative + purgeable pages, as Bob reads it there (os.freemem() alone counts only
 /// the free pages, far too low on a Mac).
+/// Free memory now in bytes (mem_available), for the conductor's memory ladder.
+pub fn free_ram_now() -> Option<u64> {
+    mem_available()
+}
+
+/// The computer's RAM in bytes, for the memory ladder's thresholds.
+pub fn total_ram_now() -> Option<u64> {
+    mem_total()
+}
+
 fn mem_available() -> Option<u64> {
     if let Some(gb) = std::env::var("BOB_FREE_MEM_GB").ok().and_then(|v| v.trim().parse::<f64>().ok()) {
         return Some((gb * 1024f64.powi(3)) as u64);
