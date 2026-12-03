@@ -17,6 +17,8 @@ use std::path::PathBuf;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PREFIX: &str = "/api/core/";
+/// The Rust brain's groups whose routes may wait on another Bob over the network.
+const TALKS: &[&str] = &["bob-net-talk", "bob-net-door", "bob-net-net"];
 
 /// What a handler may know: set once at start.
 pub struct Ctx {
@@ -130,47 +132,97 @@ impl Drop for SseBody {
     }
 }
 
-/// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
-/// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
-pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>) -> Response<Body> {
-    if !host_ok(ctx, &req) {
-        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
+/// Node's refuseForeign (src/guard.js), its first half: the request names another site as its origin.
+fn foreign(req: &Request<hyper::body::Incoming>) -> bool {
+    let h = |n: &str| req.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
+    let (origin, site, host) = (h("origin"), h("sec-fetch-site"), h("host"));
+    (!origin.is_empty() && origin != format!("http://{host}") && origin != format!("https://{host}")) || (!site.is_empty() && site != "same-origin" && site != "none")
+}
+
+/// What Node's door (src/server.js, before any route) makes of this request: lightsmith_brain::door::see on its Host,
+/// socket address and Cookie.
+pub fn door_of(ctx: &Ctx, req: &Request<hyper::body::Incoming>, peer: &str) -> lightsmith_brain::door::Seen {
+    // This computer's own Host is checked against the port bob-core listens on (it is the front door, whatever port
+    // config.json names).
+    if host_ok(ctx, req) && matches!(peer, "127.0.0.1" | "::1" | "::ffff:127.0.0.1") {
+        return lightsmith_brain::door::Seen { local: true, ..Default::default() };
+    }
+    let Some(brain) = ctx.brain.as_ref() else { return Default::default() };
+    let h = |n: &str| req.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let seen = lightsmith_brain::door::see(brain, &h("host"), peer, &h("cookie"));
+    lightsmith_brain::door::Seen { local: false, ..seen }
+}
+
+/// What to do with a Rust route's request: answer it here, or hand it to Node (a call through the door that hasn't
+/// signed in gets Node's login page).
+pub enum Gate {
+    Answer(Response<Body>),
+    ToNode(Request<hyper::body::Incoming>),
+}
+
+/// Node's front gates (src/server.js), then the Rust handler. `peer` is the socket's address. A call from this
+/// computer (Host and socket on its own address) is Node's isLocal; one through the open door is isRemote, and reaches
+/// a Rust route only signed in, except the pairing door (/api/pair/*), which Node answers before the cookie check.
+pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>, peer: &str) -> Gate {
+    let seen = door_of(ctx, &req, peer);
+    if !seen.local && !seen.remote {
+        return Gate::Answer(json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" })));
     }
     let method = req.method().as_str().to_string();
-    if method == "POST" && req.headers().get("x-bob").map(|v| v.as_bytes()) != Some(b"1") {
-        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" }));
+    let x_bob = req.headers().get("x-bob").map(|v| v.as_bytes()) == Some(b"1");
+    let pair_door = seen.remote && req.uri().path().starts_with("/api/pair/");
+    if seen.remote && !seen.signed_in && !pair_door {
+        return Gate::ToNode(req);
     }
-    // Node's refuseForeign (src/guard.js): Origin is this address, not marked as another site, and a body a plain web
-    // form can't send (JSON, plain bytes, audio or a picture: OK_TYPES).
-    if method != "GET" && method != "HEAD" {
-        let h = |n: &str| req.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
-        let (origin, site, host) = (h("origin"), h("sec-fetch-site"), h("host"));
-        let foreign = (!origin.is_empty() && origin != format!("http://{host}") && origin != format!("https://{host}"))
-            || (!site.is_empty() && site != "same-origin" && site != "none");
-        if foreign {
-            return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "refused (other website)" }));
+    let is_foreign = method != "GET" && method != "HEAD" && foreign(&req);
+    if !pair_door {
+        if method == "POST" && !x_bob {
+            return Gate::Answer(json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" })));
         }
-        if !ok_type(&h("content-type")) {
-            return json(StatusCode::UNSUPPORTED_MEDIA_TYPE, &serde_json::json!({ "error": "refused (content type)" }));
+        // Node's refuseForeign (src/guard.js): Origin is this address, not marked as another site, and a body a plain
+        // web form can't send (JSON, plain bytes, audio or a picture: OK_TYPES).
+        if method != "GET" && method != "HEAD" {
+            if is_foreign {
+                return Gate::Answer(json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "refused (other website)" })));
+            }
+            let ct = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
+            if !ok_type(&ct) {
+                return Gate::Answer(json(StatusCode::UNSUPPORTED_MEDIA_TYPE, &serde_json::json!({ "error": "refused (content type)" })));
+            }
         }
     }
     let mut call = lightsmith_brain::Call::get(&req.uri().to_string());
     call.path = req.uri().path().to_string();
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
+    call.local = seen.local;
+    call.remote = seen.remote;
+    call.peer = peer.to_string();
+    call.x_bob = x_bob;
+    // The pairing door's refuseForeign also refuses a body a web form can send.
+    call.foreign = is_foreign || (pair_door && call.method != "GET" && call.method != "HEAD" && !ok_type(&req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase()));
     call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     if call.method == "POST" {
         let Ok(bytes) = req.into_body().collect().await.map(|b| b.to_bytes()) else {
-            return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" }));
+            return Gate::Answer(json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" })));
         };
         call.body = serde_json::from_slice(&bytes).ok();
         call.raw = bytes.to_vec();
     }
     let brain = ctx.brain.as_ref().expect("rust_route checked");
     brain.activity(&call.method, &call.path);
+    // A route that asks another Bob waits on him (a hello, a pairing, a carried chat): it runs on a thread of its own,
+    // so the front door's one thread keeps answering everyone else meanwhile.
+    if TALKS.contains(&r.group) {
+        let (twin, handle) = (brain.twin(), r.handle);
+        return Gate::Answer(match tokio::task::spawn_blocking(move || handle(&twin, &call)).await {
+            Ok(reply) => answer(reply),
+            Err(_) => json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "the route stopped" })),
+        });
+    }
     let reply = (r.handle)(brain, &call);
-    answer(reply)
+    Gate::Answer(answer(reply))
 }
 
 /// A handler's answer as it goes out: JSON with send()'s headers, or raw bytes with their own type and headers.

@@ -158,7 +158,7 @@ async fn serve(opts: Options) -> std::io::Result<()> {
     let own_port = opts.own_port;
     let ctx = Arc::new(routes::Ctx { port, home: opts.home, plugins: opts.plugins, rust: opts.rust, brain: rust_brain });
     loop {
-        let (stream, _) = match listener.accept().await {
+        let (stream, peer) = match listener.accept().await {
             Ok(x) => x,
             Err(e) => {
                 eprintln!("bob-core: accept failed ({e})");
@@ -169,10 +169,13 @@ async fn serve(opts: Options) -> std::io::Result<()> {
         let ctx = ctx.clone();
         let link = proxy::BrainLink::new(brain);
         let link = if own_port { link.with_own_port(port) } else { link };
+        // The caller's address, as Node's req.socket.remoteAddress gives it to the door (lightsmith_brain::door).
+        let peer = peer.ip().to_string();
         tokio::spawn(async move {
             let svc = service_fn(move |req| {
                 let ctx = ctx.clone();
                 let link = link.clone();
+                let peer = peer.clone();
                 async move {
                     if let Some(r) = routes::find(&ctx, req.method().as_str(), req.uri().path()) {
                         if !routes::host_ok(&ctx, &req) {
@@ -184,7 +187,10 @@ async fn serve(opts: Options) -> std::io::Result<()> {
                         return Ok(routes::events(&ctx, &req));
                     }
                     if let Some(r) = routes::rust_route(&ctx, req.method().as_str(), req.uri().path()) {
-                        return Ok(routes::rust_answer(&ctx, r, req).await);
+                        return Ok(match routes::rust_answer(&ctx, r, req, &peer).await {
+                            routes::Gate::Answer(a) => a,
+                            routes::Gate::ToNode(req) => link.forward(req).await,
+                        });
                     }
                     Ok(link.forward(req).await)
                 }
