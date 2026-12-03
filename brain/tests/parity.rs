@@ -87,20 +87,140 @@ fn copy_dir(from: &Path, to: &Path, root: &Path) {
 }
 
 /// Copies one file. In a .json or .md file, <ROOT> becomes the copy's root folder, so a home can name its own
-/// folders (a project, a Save folder, a brain file) by full path.
+/// folders (a project, a Save folder, a brain file) by full path. On Windows the rest of such a path takes \\, as
+/// Bob there would have written it, and a home's shell-script program becomes the stand-in (see `stand_in`).
 fn copy_file(from: &Path, to: &Path, root: &Path) {
+    if cfg!(windows) && stand_in(from, to) {
+        return;
+    }
     let text = matches!(from.extension().and_then(|x| x.to_str()), Some("json" | "md")).then(|| std::fs::read_to_string(from).ok()).flatten();
     match text {
         Some(t) if t.contains("<ROOT>") => {
             // Inside JSON text the folder goes in escaped: a Windows folder's \ would otherwise break the file.
-            let r = root.to_string_lossy();
-            let r = if from.extension().is_some_and(|x| x == "json") { serde_json::to_string(&r).unwrap().trim_matches('"').to_string() } else { r.into_owned() };
-            std::fs::write(to, t.replace("<ROOT>", &r)).unwrap()
+            let json = from.extension().is_some_and(|x| x == "json");
+            std::fs::write(to, at_root(&t, "<ROOT>", &root.to_string_lossy(), json)).unwrap()
         }
         _ => {
             std::fs::copy(from, to).unwrap();
         }
     }
+}
+
+/// `marker` as the folder `root`, and on Windows each / in the path after it as \ (\\ in JSON text), up to the first
+/// character that can't be in one of the tests' paths.
+fn at_root(t: &str, marker: &str, root: &str, json: bool) -> String {
+    let esc = |s: &str| if json { serde_json::to_string(s).unwrap().trim_matches('"').to_string() } else { s.to_string() };
+    let sep = if cfg!(windows) { esc("\\") } else { "/".to_string() };
+    let mut out = String::with_capacity(t.len());
+    let mut rest = t;
+    while let Some(i) = rest.find(marker) {
+        out.push_str(&rest[..i]);
+        out.push_str(&esc(root));
+        rest = &rest[i + marker.len()..];
+        while let Some(c) = rest.chars().next().filter(|c| c.is_alphanumeric() || "._-/~+ ".contains(*c)) {
+            if c == '/' {
+                out.push_str(&sep);
+            } else {
+                out.push(c);
+            }
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The homes' programs that Linux is not allowed to run (no x in their mode) and that a call does try to run, so Node
+/// got EACCES there.
+const NOT_RUNNABLE: [&str; 1] = ["status-coding/home/brain-engine/llama-server"];
+
+/// On Windows a home's program, a small shell script on Linux, can't run. In its place goes the stand-in program
+/// (tests/support/stand_in.rs) with what the script does added to its end, so Rust sees the same output and exit code
+/// Node saw on Linux. One that a call tries to run though Linux can't becomes a folder, which Windows refuses to start
+/// with "access denied", as Linux refuses the file. A script Linux can't run is copied as it is. False for any other
+/// file.
+fn stand_in(from: &Path, to: &Path) -> bool {
+    let rel = from.strip_prefix(Path::new(HERE).join("tests/homes")).map(|r| r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")).unwrap_or_default();
+    if NOT_RUNNABLE.contains(&rel.as_str()) {
+        std::fs::create_dir_all(to).unwrap();
+        return true;
+    }
+    let Ok(script) = std::fs::read_to_string(from) else { return false };
+    if from.extension().is_some() || !script.starts_with("#!/bin/sh") || !runnable(from) {
+        return false;
+    }
+    let (code, out) = sh_said(&script);
+    let mut b = std::fs::read(env!("CARGO_BIN_EXE_stand-in")).unwrap();
+    b.extend_from_slice(format!("\0stand-in\0{code}\n{out}").as_bytes());
+    std::fs::write(to, b).unwrap();
+    true
+}
+
+/// The homes' shell scripts that have no x in their mode, so Linux won't run them (Windows doesn't know the mode).
+const RUNS_ON_LINUX_NOT: [&str; 4] = ["hands/home/audio-workshop/uvx", "lab-brains/home/trainer/venv/bin/python", "voice/home/audio-workshop/venv-kokoro/bin/python", "voice/home/piper/piper"];
+
+fn runnable(from: &Path) -> bool {
+    let rel = from.strip_prefix(Path::new(HERE).join("tests/homes")).map(|r| r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")).unwrap_or_default();
+    !RUNS_ON_LINUX_NOT.contains(&rel.as_str())
+}
+
+/// What one of the homes' shell scripts prints and its exit code. They use only comments, echo, exit and one
+/// "while read ... printf" loop over a here-document.
+fn sh_said(script: &str) -> (i32, String) {
+    let mut out = String::new();
+    let mut lines = script.lines();
+    while let Some(l) = lines.next() {
+        let l = l.trim();
+        if l.is_empty() || l.starts_with('#') {
+            continue;
+        }
+        if let Some(x) = l.strip_prefix("echo ") {
+            out.push_str(x.trim().trim_matches('\''));
+            out.push('\n');
+        } else if let Some(x) = l.strip_prefix("exit ") {
+            return (x.trim().parse().expect("exit code"), out);
+        } else if let Some(tag) = l.strip_prefix("while IFS= read -r line; do printf '%s\\n' \"$line\"; done <<'").and_then(|t| t.strip_suffix('\'')) {
+            for h in lines.by_ref().take_while(|h| *h != tag) {
+                out.push_str(h);
+                out.push('\n');
+            }
+        } else {
+            panic!("a home's script does more than the stand-in knows: {l}");
+        }
+    }
+    (0, out)
+}
+
+#[cfg(unix)]
+#[test]
+fn the_homes_programs_are_ones_the_stand_in_can_play() {
+    use std::os::unix::fs::PermissionsExt;
+    fn walk(d: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(d).unwrap().flatten() {
+            if e.file_type().unwrap().is_dir() {
+                walk(&e.path(), out);
+            } else {
+                out.push(e.path());
+            }
+        }
+    }
+    let homes = Path::new(HERE).join("tests/homes");
+    let mut all = vec![];
+    walk(&homes, &mut all);
+    for p in all {
+        let rel = p.strip_prefix(&homes).unwrap().to_string_lossy().into_owned();
+        let runs = std::fs::metadata(&p).unwrap().permissions().mode() & 0o111 != 0;
+        let script = std::fs::read(&p).unwrap().starts_with(b"#!/bin/sh");
+        if NOT_RUNNABLE.contains(&rel.as_str()) {
+            assert!(!runs, "{rel} is listed as not runnable but its mode lets it run");
+        } else if runs {
+            assert!(script && p.extension().is_none(), "{rel}: a home's program must be a shell script with no extension");
+            let _ = sh_said(&std::fs::read_to_string(&p).unwrap());
+        }
+        assert_eq!(runs, script && runnable(&p), "{rel}: RUNS_ON_LINUX_NOT must list the scripts Linux can't run");
+    }
+    assert_eq!(sh_said("#!/bin/sh\necho 'usage: x [o]'\nexit 3\n"), (3, "usage: x [o]\n".to_string()));
+    assert_eq!(sh_said("#!/bin/sh\nwhile IFS= read -r line; do printf '%s\\n' \"$line\"; done <<'H'\na\n  b\nH\n"), (0, "a\n  b\n".to_string()));
 }
 
 /// A home copy laid out as Bob expects: <root>/config.json and <root>/home (BOB_AGENT_DIR).
@@ -216,7 +336,7 @@ fn parse_call(c: &str) -> (String, String, Option<Value>) {
 fn at_home(body: Option<Value>, root: &Path) -> Option<Value> {
     fn walk(v: Value, root: &str) -> Value {
         match v {
-            Value::String(s) => Value::String(s.replace("<HOME>", root)),
+            Value::String(s) => Value::String(at_root(&s, "<HOME>", root, false)),
             Value::Array(a) => Value::Array(a.into_iter().map(|x| walk(x, root)).collect()),
             Value::Object(o) => Value::Object(o.into_iter().map(|(k, x)| (k, walk(x, root))).collect()),
             x => x,
@@ -326,8 +446,9 @@ struct Window(u128, u128);
 
 /// A file's text as compared: the temp folder as <HOME> (as written and as JSON writes it), and every time the call
 /// stamped (milliseconds since 1970, or an ISO time, within a day of the call) as <NOW>.
-fn masked(text: &str, root: &str, w: Window) -> String {
-    let mut t = text.replace(&root.replace('\\', "\\\\"), "<HOME>").replace(root, "<HOME>");
+fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
+    // A path after the folder reads with / as on Linux (mask.rs): in a JSON file Windows' \ is written \\.
+    let mut t = if json { mask::json(text, root) } else { mask::raw(&text.replace(&root.replace('\\', "\\\\"), "<HOME>"), root) };
     let near = |ms: u128| ms + 86_400_000 >= w.0 && ms <= w.1 + 86_400_000;
     static MS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let ms = MS.get_or_init(|| regex::Regex::new(r"\b1[0-9]{12}(\.[0-9]+)?\b").unwrap());
@@ -391,7 +512,7 @@ fn changes(before: &BTreeMap<String, Vec<u8>>, after: &BTreeMap<String, Vec<u8>>
         if skip(p) || before.get(p) == Some(b) {
             continue;
         }
-        out.insert(p.clone(), Value::String(masked(&String::from_utf8_lossy(b), &root_s, w)));
+        out.insert(p.clone(), Value::String(masked(&String::from_utf8_lossy(b), &root_s, w, p.ends_with(".json") || p.ends_with(".jsonl"))));
     }
     for p in before.keys() {
         if !skip(p) && !after.contains_key(p) {
@@ -408,7 +529,7 @@ fn masked_value(v: Value, root: &Path, w: Window) -> Value {
         match v {
             Value::Number(n) if n.as_f64().is_some_and(|f| (1e12..2e12).contains(&f) && near(f)) => json!("<NOW>"),
             Value::String(s) if s.len() == 8 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) && !known_id(&s) => json!("<NEWID>"),
-            Value::String(s) => Value::String(masked(&s, root, w)),
+            Value::String(s) => Value::String(masked(&s, root, w, false)),
             Value::Array(a) => Value::Array(a.into_iter().map(|x| walk(x, root, w)).collect()),
             // A Settings undo line (id, at, changes): its new id is eight random letters and digits.
             Value::Object(o) => {

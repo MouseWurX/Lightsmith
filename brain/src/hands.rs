@@ -471,7 +471,7 @@ fn paths_in(m: &Machine, a: &str, cwd: &str) -> Vec<String> {
             continue;
         }
         let drive = crate::agent::jsre::test(r"^[a-zA-Z]:[\\/]", "", &piece);
-        if Path::new(&piece).is_absolute() || drive {
+        if js::is_abs(&piece) || drive {
             out.push(js::ps(&js::resolve(Path::new(&piece))));
         } else if crate::agent::jsre::test(r"[\\/]|\.\w{1,6}$", "", &piece) {
             out.push(js::ps(&js::resolve(&Path::new(cwd).join(&piece))));
@@ -500,7 +500,7 @@ pub fn check_command(cx: &Cx, cmd: &Value, args: &Value, cwd: &str) -> Result<Cm
         Some(a) if a.len() <= 100 && a.iter().all(|x| x.as_str().is_some_and(|t| js::len16(t) <= 4000 && !t.contains('\0'))) => a.iter().map(|x| x.as_str().unwrap().to_string()).collect(),
         _ => return Err("The arguments must be a short list of plain text.".into()),
     };
-    if cwd.is_empty() || !Path::new(cwd).is_absolute() {
+    if cwd.is_empty() || !crate::js::is_abs(cwd) {
         return Err("A full working folder is needed, like C:\\Users\\you\\Projects\\app.".into());
     }
     let is_dir = if Path::new(cwd) == cx.m.home_dir { (cx.m.outside_exists)(Path::new(cwd)) } else { js::is_dir(Path::new(cwd)) };
@@ -628,7 +628,7 @@ pub fn clean_server(sv: &Value) -> Value {
     let has_url = !url.is_empty();
     let args: Vec<Value> = if has_url { vec![] } else { js::concat_list(sv.get("args")).iter().filter_map(Value::as_str).filter(|a| !a.contains('\0')).map(|a| json!(js::slice(a, 1000))).take(50).collect() };
     let cwd = match sv.get("cwd").and_then(Value::as_str) {
-        Some(c) if !has_url && Path::new(c).is_absolute() => js::slice(c, 400),
+        Some(c) if !has_url && js::is_abs(c) => js::slice(c, 400),
         _ => String::new(),
     };
     let tools: Vec<Value> = match sv.get("tools").and_then(Value::as_array) {

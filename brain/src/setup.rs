@@ -492,6 +492,8 @@ fn check_engine(cfg: &Value, m: &Machine, id: &str) -> Value {
             let code = match err.kind() {
                 std::io::ErrorKind::NotFound => "ENOENT".to_string(),
                 std::io::ErrorKind::PermissionDenied => "EACCES".to_string(),
+                // libuv's word on Windows for a file that is not a program (ERROR_BAD_EXE_FORMAT).
+                _ if cfg!(windows) && err.raw_os_error() == Some(193) => "EFTYPE".to_string(),
                 _ => err.to_string(),
             };
             return json!({ "id": id, "ok": false, "why": format!("it couldn't be started ({code})") });
