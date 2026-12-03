@@ -1,0 +1,7 @@
+{
+ "plan": "q",
+ "pid": 0,
+ "log": "<ROOT>/home/no-such.log",
+ "failed": "It failed.",
+ "halted": true
+}

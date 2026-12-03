@@ -1,0 +1,12 @@
+{
+ "t1": {
+  "system": "Be brief.",
+  "tools": [
+   "a"
+  ]
+ },
+ "t2": {
+  "system": "",
+  "tools": []
+ }
+}

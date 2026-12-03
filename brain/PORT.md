@@ -82,11 +82,13 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | lab-pages | GET /api/lab/steps, /api/lab/protocol, /api/lab/pipelines (lab_pages.rs) | ported, parity on 2 Forge homes (the Forge found with its scripts, lesson sets cleaned or not, a step job, a protocol job with its log, pairs and sweeps; the Forge named but missing; saved pipelines running, done and not started, with runs older and newer, skipped steps, a step name Bob doesn't know, rented steps packed into blocks, score charts, costs, a pipeline and a run written with a byte-order mark, files that aren't pipelines); can switch on now (Node reads these files on each call) |
 | 4 | lab: the Lab page and the Playground | GET /api/lab, /api/lab/senses, /teach, /best, /plus (lab_view.rs) | ported, parity on lab-brains (brains made of experts, dense, with their own guesser, full size, a reader, files that aren't brains or are empty, a Lab-made brain; runs, recipes, own packs, scores, ladders, scans, the queue, the check after engine updates, taste-test pairs, before-and-after and safety results, attached readers, the teaching kit), the forge homes (senses), fresh, lab and lab-off; cut-over: the run list, the job, the queue and the full-size download are Node's memory (Rust gives Node's answer right after a start, with nothing running), and cardGB is the card Node's hardware scan found at start (Rust reads the settings only) |
 | 4 | lab: Playground reads | GET /api/lab/context, /turbo, /watch (lab_view.rs) | ported, parity on the same homes; can switch on now (Node reads these files on each call) |
-| 4 | lab: Forge tab | GET /api/lab/forge (lab-forge.js forgeView) | not started: it reads whether the rental key (the Forge key) is saved and the Forge's live run |
+| 4 | forge | GET /api/lab/forge, POST /api/lab/forge/card (forge.rs, lab_library.rs) | ported, parity on 3 forge-tab homes (the Forge with plans of every shape, logs with keys in them, made Bobs, keep files, mixed and plain lesson sets, a run on record that stopped; the Forge named but missing with a lesson set holding a null lesson; the Forge with its import and senses scripts and nothing made yet); can switch on now for a Lab whose run is not on record: Node reads these files on each call. A run whose process id is on record, or whose run record still says running, answers 501 (Node's process in memory). The rental key is looked up as rent does (rooms::rent_key) |
+| 4 | forge-writes | POST /api/lab/forge/{plan,save,allow} (forge.rs) | ported, parity on the same homes (every brain source, lesson sets with parts ticked off, ways of teaching, targets, surgery edits, caps, saved and refused plans, the start switch); off by default (cut-over group). POST /api/lab/forge/{start,stop,hf} stay Node's (the Forge process, rented machines, Hugging Face) |
 | 4 | lab-writes | POST /api/lab/mode, /api/lab/recheck, /api/lab/pipeline/save, /api/lab/pipeline/skip (lab_writes.rs) | ported, parity on the forge home (Pro and Simple, the recheck switch with a value that is not true, pipelines with no name, no steps, unknown steps, a first step taking from the one before, key-named fields and key-shaped words left out, saved again keeping when it was made; skipping and unskipping steps, a step by its digits, steps past the end, no step, no pipeline, and a pipeline whose steps are text); off by default (group "lab-writes"). Node behaviour kept: the skip answer lists the skipped steps in the order they were added while the file keeps them sorted; the skip file is spaced by one and the save by two; a pipeline file with no slug is written again as pipelines/undefined.json; a pipeline whose steps are text counts each letter as a step |
 | 4 | lab: jobs | POST /api/lab/* (about 66 left: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline/go, protocol, queue, mistakes, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
-| 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests). GET /api/rent is cut-over: the running machines, the leftovers found at start, the Hire it approval and the cached ledger are Node's memory; it also needs the key lookup Node does (environment, ~/.config/bob/env on Mac and Linux, the Windows registry, the sealed key store) and the month's start in the computer's own time zone, which `Machine` does not carry yet |
+| 4 | rent | GET /api/rent (rent.rs) | ported, parity on 6 rent homes (rentals of every service and card, a card named after an object's own names, repeated and broken rentals, limits as text, a ledger with rows this month and before, times and dollars as text, rows that aren't rows; switches, limits and lists of the wrong shapes; a null rental, null limits and a null ledger row; a locked-box home whose key a rental names); cut-over: the machines running, the leftovers found at start, the Hire it approval and the ledger are Node's memory (Rust gives a Node that has hired nothing since it started). A saved rental without a good id answers 501 (Node gives it a new random id on every read) |
+| 4 | rent-writes | POST /api/rent/{settings,add,find,price,edit,remove,stop,stop-leftover,check,answer,forget} (rent.rs) | ported, parity on the same homes (each privacy card before a service goes on, adds refused and made with and without the slot, Find it and Check the price without a key or at a plain address, edits refused and made, removing the slotted rental); off by default (cut-over group). Find it and Check the price ask the service's model list through `Outside` only with that service's key (unit-tested with a fake; tests never reach a service). Rust starts and stops no machine: Stop answers with nothing stopped, Stop on a leftover answers 404, Look again answers 501 when a machine service is on with its key (Node asks the service), and the Hire it card is always too old (the cards are made in an agent turn on Node) |
 | 4 | pictures | the picture engine behind the agent's picture tools (painter.rs, painter_run.rs: sd-server or sd-cli) | cut-over, not wired: sd-cli's and sd-server's command lines, the sd-server request body, the memory-saving flags for each card size (paintFlags), the output name and the made-file check are byte-identical to Node's in 39 cases (tests/painter_args.rs); sd-cli run once and sd-server started and waited for until its model is ready (painter_run.rs, fakes in unit tests); left: the routes that use them, sd-server's idle unload, graphics-card headroom, restarts, a leftover sd-server after a crash, the img_gen and vid_gen calls and their progress, ComfyUI, Now running's picture line |
 | 4 | pictures: writes | POST /api/more-pictures | not started (settings write and a download) |
 | 4 | bob-net | GET /api/share-brains, /share-brains/links, /share-brains/link-log, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/glance, /bob-net/carry-out, /bob-net/find, /bob-net/pair, /lend/hello, /lend/powers | not started |
@@ -591,6 +593,48 @@ Writes that stay Node's, and what each would take:
   records and pipelines are read with a byte-order mark dropped (lab-runs.js and lab-pipelines.js do; GET
   /api/lab/runs now does the same). The whole protocol lists the steps the Forge has scripts for, so a home whose only
   Forge sits in Bob's source differs (see above); the parity homes name their Forge.
+
+## The Forge tab (forge.rs, lab_library.rs)
+
+- The fixed lists (the ways to make a brain and those left out, teaching jobs, preference kinds, ways of thinking and
+  their clashes, the personality rows, the estimate's rates, the console's help and the rental cards) come from Bob's
+  source through `node brain/tools/forge-tables.mjs <bob>/app` (data/forge-tables.json). Run it again when Bob changes
+  them, then record again.
+- lab_library.rs is lab-library.js: a lesson set's parts (categories, sources, ways of thinking) and the picked copy
+  the Forge reads when parts are ticked off (picked-<hash>/lessons.jsonl beside toolsets.json, older picked copies
+  removed). The hash takes the lesson file's size and time, so the parity homes fix those times in mtimes.json.
+- Node behaviour kept: GET /api/lab/forge writes each lesson set's parts.json as a cache, so Rust's GET does too (a
+  later write's files then match). A lesson set holding a null lesson makes the GET answer 400 ("Cannot read
+  properties of null"). A Hugging Face dataset link given as the brain still sets the teacher. Target names that look
+  like whole numbers come first in the plan's targets (JavaScript's object key order). A brain pick given as a list
+  reads as its text ("forge:Riker") and is then sliced as a list, so it names no brain. A plan whose skills are text makes "strong" throw Node's `in` TypeError
+  (400). A plan's extra lessons are made unique as a JavaScript Set (repeated text and numbers once each). Saved plans whose rungs are text answer the card
+  with "(plan.rungs || []).map is not a function". The log tail hides key-shaped words with the same pattern as Node.
+- A keep file's id is the sha1 of its full path, which differs between the two home copies, so the parity test leaves
+  /keepFiles/N/id out of the comparison.
+- The forge-tab-odd home's forge-live.json names a log file that is missing. A log given as a number would make Node
+  read that file descriptor and hang, which no test should do.
+
+## Rented brains (rent.rs)
+
+- The services, cards and card counts come from forge-tables.json's rent part (brain/tools/forge-tables.mjs).
+- Keys are looked up as rental.js rentKeyEnv does (rooms::rent_key): never returned, logged or put in an answer. A
+  model-list call sends the key in a header only, and `outside::Real` hands curl its headers on standard input
+  (-H @-), so a key never shows on a command line.
+- Node behaviour kept: a card named after one of an object's own names ("constructor", "toString", "__proto__") is
+  kept, as CARDS[name] is truthy; its price is then the $2 fallback and its name the function's ("Object" for
+  constructor, "card" for __proto__). An id written as a number or a one-item list passes the id check (it is tested as
+  text) and is kept as it was. A price given as null is 0, as Number(null) is. A list saved as one object counts as a
+  one-rental list. Ledger rows count toward this month by their time compared as a number (a time written as text
+  counts), and a row that is null makes every answer that reads the ledger a 500. Find it for "Another service"
+  reads the key from whatever variable name the request gives, as Node does. A settings.json whose rentals make
+  cleanRentals throw (a null rental, null limits) is not applied at all when Node starts: loadConfig catches
+  mergeSettings and uses the defaults for every setting, which config.rs now copies.
+- Turning a service on in /api/rent/settings shows its privacy card first (428, settings_write::privacy_stop), before
+  the "only on this computer" check.
+- The parity test's file mask also hides a new 8-hex id in "current" (a new rental put in the slot).
+- Untested here: Check the price and Find it against a real service's model list, and Node's plain-http model lists
+  (Rust answers 501 for an address that isn't https); unproven in our lab, as we have yet to test.
 
 ## Hands (hands.rs)
 

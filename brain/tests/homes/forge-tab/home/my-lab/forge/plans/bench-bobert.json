@@ -1,0 +1,40 @@
+{
+ "run": "bench",
+ "note": "Bench plan.",
+ "teacher": "Qwen/Qwen3.6-35B-A3B",
+ "skills": {
+  "coding": 0.3,
+  "tools": 0.2,
+  "2": 1
+ },
+ "rungs": [
+  {
+   "name": "r1",
+   "nickname": "Riker"
+  },
+  {
+   "name": "r2"
+  }
+ ],
+ "hours_max": 5,
+ "dollars_max": 9,
+ "benchmark": {
+  "models": []
+ },
+ "heal": {
+  "experts": "full"
+ },
+ "extra_lessons": [
+  "/x/a",
+  "/x/a",
+  3,
+  3
+ ],
+ "teacher_model": "bobs/x/model",
+ "gpus": [
+  "NVIDIA H200"
+ ],
+ "publish": true,
+ "pref": "/old",
+ "teacher_url": "https://old.example/x"
+}

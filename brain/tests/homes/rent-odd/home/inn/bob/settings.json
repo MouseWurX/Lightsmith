@@ -1,0 +1,24 @@
+{
+ "rentals": {
+  "enabled": "openrouter",
+  "warned": [
+   true
+  ],
+  "caps": {
+   "month": true,
+   "job": [
+    3
+   ],
+   "minutes": "1e3"
+  },
+  "list": {
+   "id": "single1",
+   "service": "lambda",
+   "model": "m",
+   "name": "<>"
+  },
+  "current": [
+   "single1"
+  ]
+ }
+}

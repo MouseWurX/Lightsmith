@@ -284,7 +284,7 @@ pub(crate) fn file_pattern(only: &str) -> Option<String> {
 
 /// String.prototype.localeCompare (ICU's root order) for the names this port can order with certainty: spaces, then
 /// `_`, `-` and `.`, then digits, then letters with case second (lower first). None for any other character.
-fn locale_key(name: &str) -> Option<(Vec<u32>, Vec<u8>)> {
+pub(crate) fn locale_key(name: &str) -> Option<(Vec<u32>, Vec<u8>)> {
     let mut primary = Vec::new();
     let mut tertiary = Vec::new();
     for ch in name.chars() {

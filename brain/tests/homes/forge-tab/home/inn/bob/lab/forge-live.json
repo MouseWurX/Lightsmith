@@ -1,0 +1,12 @@
+{
+ "plan": "ready",
+ "at": 1762000000000,
+ "hours": 48,
+ "dollars": 200,
+ "pid": 0,
+ "log": "<ROOT>/home/inn/bob/lab/forge-runs/ready.log",
+ "run": "run-f1",
+ "stopped": true,
+ "halted": true,
+ "podLeft": "abc123"
+}

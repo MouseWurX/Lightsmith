@@ -69,11 +69,20 @@ impl Outside for Real {
         }
         let mut c = std::process::Command::new("curl");
         c.args(["-sS", "-L", "--proto", "=https", "--connect-timeout", &CONNECT.as_secs().to_string(), "-w", "\n%{http_code}"]);
-        for (k, v) in headers {
-            c.arg("-H").arg(format!("{k}: {v}"));
+        // Headers go in on standard input (-H @-), never on the command line, where other programs on the computer
+        // could read a key from the process list.
+        let lines: String = headers.iter().map(|(k, v)| format!("{k}: {v}\n")).collect();
+        if !lines.is_empty() {
+            c.args(["-H", "@-"]);
         }
         c.arg("--").arg(url);
-        let out = c.stdin(std::process::Stdio::null()).output().map_err(|_| "fetch failed".to_string())?;
+        c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+        let mut kid = c.spawn().map_err(|_| "fetch failed".to_string())?;
+        if let Some(mut input) = kid.stdin.take() {
+            use std::io::Write as _;
+            let _ = input.write_all(lines.as_bytes());
+        }
+        let out = kid.wait_with_output().map_err(|_| "fetch failed".to_string())?;
         if !out.status.success() {
             return Err("fetch failed".into());
         }
