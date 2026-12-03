@@ -90,11 +90,12 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | lab-jobs: Challenges and the ladder | POST /api/lab/challenge, /ladder, /ladder/ask (lab_packs.rs, lab_challenge.rs, lab_ladder.rs) | ported, tested with fake engines (tests/lab_run.rs: the checks before a challenge, a run of many packs with an own pack, the guard with an own refusal lesson and llama-bench, a wobble run and a stopped one, a ladder with its perplexity and its question, a ladder stopped and its checks); cut-over (group "lab-jobs"). See "Challenges and the ladder" below |
 | 4 | lab-jobs: free steps, the protocol, pipelines | POST /api/lab/step/run, /protocol/run, /pipeline/go (lab_steps.rs; /step/check and /protocol/check now share its plans) | ported, tested with a fake Node (tests/lab_run.rs: a scrub with its run record, index entry and write.json, one at a time, Stop, a script that fails; the scripts ending with the brain; a cleaning adopted, pairs, the sweep's checks, a protocol step stopped; a pipeline that hands on through "@prev", waits for a page and a rented card, and one whose step before made no lessons); cut-over (group "lab-jobs"). See "Free steps, the protocol and pipelines" below |
 | 4 | lab-jobs: Peek inside, the switch, the usage map | POST /api/lab/peek/ask, /peek/switch, /peek/stop, /usage/start (lab_peek.rs) | ported, tested with fake engines (tests/lab_run.rs: a question with a mask, a count of experts per word and a tally, the engine held and asked again, let go on Stop, after its idle while, by another job and when the brain stops; the checks and an engine without the trace; experts switched off in a brain file and back on byte for byte; a usage map with Try it without, and one stopped); cut-over (group "lab-jobs"). See "Peek inside, the switch and the usage map" below |
+| 4 | lab-jobs: the home ways | POST /api/lab/home/start, /api/lab/refusals/try (lab_home_run.rs, lab_merge.rs) | ported, the writers byte for byte against Bob's on small GGUF fixtures (tests/lab_run.rs "the home ways match Bob's", tests/golden/lab-merge.json: an even mix, a lean all the way, smooth blends in F16, BF16 and F32 and of a brain with itself, keep what each changed in F16 and BF16, stacks of one and two brains, the refusal direction taken out of the strongest, the middle and every layer, and the refusals); the jobs tested with fake engines (a mix and a stack to their measurement records, the refusal habit taken out with llama-cvector-generator failing on the card, Try it first with its control vector, one stopped, and the checks); cut-over (group "lab-jobs"). See "The home ways as jobs" below |
 | 4 | lab-jobs: a lesson set as a zip | POST /api/lab/set/export (lab_export.rs) | ported, tested (tests/lab_run.rs: a lesson set exported, its check, the folder and zip-already-there refusals; the scrub rules and the zip parts as unit tests); cut-over (group "lab-jobs"). See "A lesson set as a zip" below |
 | 4 | lab-plans | POST /api/lab/plan, /estimate, /write/plan, /build/plan, /ladder/plan, /step/check, /protocol/check (lab_plans.rs) | ported, parity on 2 plan homes (lab-plans: brains made of experts at full size and as running files, one that groups its experts, dense ones, a reader that sees and hears and one that only sees, a file that isn't a brain, lesson sets of several skills and one, a set the sweep can score and sets it can't, a Forge with some of its scripts, a Lab brain whose name is taken, past runs and rented runs measured; lab-plans-bare: no engine, no Forge); off by default (group "lab-plans", cut-over: the estimate reads the run list Node holds in memory). See "The Lab's plans" below |
 | 4 | lab-plans: usage | POST /api/lab/usage, /peek (group "lab-plans"), /recipes/apply, /peek/keep (group "lab-writes") (lab_usage.rs) | ported, parity on 2 usage homes and the bare plans home (lab-usage: a brain made of experts with a saved usage map of three things, a full-size one whose router has a bias and a note of experts switched off, tallies with no brain, a null brain, no things and a byte-order mark, a dense brain, a file that isn't a brain, an engine whose build reports its experts through the library beside it; lab-usage-old: an engine build that doesn't, a switch note of another version; lab-plans-bare: no engine, no lesson sets); off by default (cut-over: Peek inside's live switch reads what Node learned from its last question). See "The usage map read back" below |
 | 4 | lab-plans: home ways, guard practice | POST /api/lab/home/plan (group "lab-plans"), /guard/save (group "lab-writes") (lab_home.rs, lab_guard.rs) | ported, parity on the lab-home home (relatives of one full-size brain to mix and stack, brains that differ in kind, height, vocabulary and in keeping one setting per layer, a big one, a running file, a file that isn't a brain, a Lab brain whose name is taken and a file already there; every way to mix, ranges to stack of every shape, the refusal habit with every switch; lessons saved with and without a system line, settings and styles) and on lab-plans-bare (no engine); off by default (cut-over with the Lab's other plans and writes). See "The home ways and guard practice" below |
-| 4 | lab: jobs | POST /api/lab/* (left: write, build, build/survey, build/sample, set/export, challenge, ladder, ladder/ask, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save, home/start, refusals/try, step/run, pipeline/go, protocol/run, queue, mistakes, library/add, guard/chat, learn/*, senses, full, diffusion, lessons) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
+| 4 | lab: jobs | POST /api/lab/* (left: write, build, build/survey, build/sample, set/export, challenge, ladder, ladder/ask, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save, step/run, pipeline/go, protocol/run, queue, mistakes, library/add, guard/chat, learn/*, senses, full, diffusion, lessons) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests). GET /api/rent is cut-over: the running machines, the leftovers found at start, the Hire it approval and the cached ledger are Node's memory; it also needs the key lookup Node does (environment, ~/.config/bob/env on Mac and Linux, the Windows registry, the sealed key store) and the month's start in the computer's own time zone, which `Machine` does not carry yet |
 | 4 | pictures | the picture engine behind the agent's picture tools (painter.rs, painter_run.rs: sd-server or sd-cli) | cut-over, not wired: sd-cli's and sd-server's command lines, the sd-server request body, the memory-saving flags for each card size (paintFlags), the output name and the made-file check are byte-identical to Node's in 39 cases (tests/painter_args.rs); sd-cli run once and sd-server started and waited for until its model is ready (painter_run.rs, fakes in unit tests); left: the routes that use them, sd-server's idle unload, graphics-card headroom, restarts, a leftover sd-server after a crash, the img_gen and vid_gen calls and their progress, ComfyUI, Now running's picture line |
@@ -701,7 +702,7 @@ here counts, serves or switches. Node behaviour kept:
 ## The home ways and guard practice (lab_home.rs, lab_guard.rs)
 
 - POST /api/lab/home/plan is planHome with lab-merge.js planMix, canMix, planStack and stackLayers and
-  lab-refusals.js planRefusals. Only the plan: mixing, stacking and taking out the refusal habit stay with Node. A
+  lab-refusals.js planRefusals. The jobs that follow the plan are "The home ways as jobs" below. A
   brain the Lab reads as nothing answers 400 as Node's TypeError does ("reading 'fullSize'"). A way to mix that
   isn't one of the three is a smooth blend; a stack range is floored, read with Number (so "1" counts and null is 0),
   and its words show the range as given; a null range is the TypeError's words as a problem; the per-layer settings
@@ -851,6 +852,35 @@ here counts, serves or switches. Node behaviour kept:
   look for a stop; a free step stopped by hand stays stopped. stepRun doesn't look at the Lab's own job, and
   protocolRun doesn't look at a free step running. A step's form of null answers "Cannot read properties of null
   (reading 'set')". A record's settings keep the whole form, keys taken out by name and shape.
+
+## The home ways as jobs (lab_home_run.rs, lab_merge.rs)
+
+- POST /api/lab/home/start is lab-home-jobs.js startHome and goHome: the plan (shared with /home/plan, which now also
+  counts a running job's name as taken, as Node does), then the Lab's checks, then the way's steps: mix
+  (lab-merge.js mixGguf), stack (stackGguf) or refusals (llama-cvector-generator by the difference of means, on the
+  card with `-ngl 999` and then with `-ngl 0`, lab-refusals.js readDirections, pickLayers and removeRefusals, the
+  reflex and kept-refusals checks on a server of 4,096 of room, and the teach-back lesson set). Then the Lab test,
+  lab-report.json and measure.json. POST /api/lab/refusals/try is tryRefusals: the direction, the reflex as it is and
+  with the direction held out (`--control-vector-scaled <dir>/direction.gguf:-<strength/100>` over the picked layers,
+  counted from 1), nothing written but the direction and its prompt lists in <Bob's models>/lab/refusals/<brain>.
+- The prompt lists, the five kept refusals and the teach-back lessons come from Bob's source through
+  tools/lab-run-tables.mjs (`refusals` in data/lab-run-tables.json).
+- The writers (lab_merge.rs) work as Node does: each weight read as a 32-bit float, every sum and product in 64 bits,
+  each result stored back as a 32-bit float, then written in the tensor's own type (F16 rounded as lab-gguf.js
+  f32ToF16 rounds, BF16 as encodeFloats). writeGgufFrom pads the file after its last tensor, unlike the cutter.
+- Divergences, on purpose:
+  - Each reflex and kept-refusals question is streamed with a connect timeout and the /health check, not Node's 180
+    seconds whole; thinking is off (`enable_thinking: false`, as Node sends), with no budget.
+  - The smooth blend's angle uses the computer's own acos and sin (Node uses V8's). The two agree on every fixture;
+    that they agree on every weight of a real brain is unproven in our lab, as we have yet to test.
+  - The failure line in lab.log is "failed: <message>"; Node writes the error's stack.
+- Node behaviour kept: lab-report.json spreads the run's report over the brain's names, so its `from` is null (the
+  report's own). A stack writes every tensor outside the layers first, the output ones included, then the layers.
+  Try it first sets the run's progress during its checks without telling the page (the next step's word carries it),
+  and with no layer picked its layer range reads "Infinity" to "-Infinity". A run's licence is the brain's as listed
+  ('' for one's own brains), and a mix's is both, joined with " + ". A home way's run keeps the whole form, its name
+  cleaned. A weight that isn't a number (NaN) sorts as equal to every other in keep what each changed's trim; that
+  V8 places it the same is unproven in our lab, as we have yet to test.
 
 ## A lesson set as a zip (lab_export.rs)
 

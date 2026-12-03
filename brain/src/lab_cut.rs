@@ -37,7 +37,7 @@ pub const STOPPED: &str = "Stopped.";
 /// Per-expert counts by layer: a layer without counts is None (a hole in Node's array).
 pub type Counts = Vec<Option<Vec<f64>>>;
 
-fn io_err(e: std::io::Error) -> String {
+pub(crate) fn io_err(e: std::io::Error) -> String {
     e.to_string()
 }
 
@@ -90,7 +90,7 @@ fn counts_layer(name: &str) -> Option<usize> {
     }
 }
 
-fn read_full(f: &mut File, b: &mut [u8]) -> std::io::Result<usize> {
+pub(crate) fn read_full(f: &mut File, b: &mut [u8]) -> std::io::Result<usize> {
     let mut n = 0;
     while n < b.len() {
         let k = f.read(&mut b[n..])?;
@@ -266,12 +266,12 @@ struct OutTensor {
     out_offset: u64,
 }
 
-fn align(x: u64, a: u64) -> u64 {
+pub(crate) fn align(x: u64, a: u64) -> u64 {
     x.div_ceil(a) * a
 }
 
 /// The settings of `g` as bytes, the ones in `set` written again with their new values (kvsFrom).
-fn settings_bytes(src: &mut File, g: &Gguf, set: &[(String, Value)]) -> Result<Vec<Vec<u8>>, String> {
+pub(crate) fn settings_bytes(src: &mut File, g: &Gguf, set: &[(String, Value)]) -> Result<Vec<Vec<u8>>, String> {
     let mut out = vec![];
     let mut seen: Vec<&str> = vec![];
     for kv in &g.kvs {
@@ -525,7 +525,7 @@ fn f32_to_f16(v: f32) -> u16 {
     sign | ((e as u32) << 10) as u16 | ((m + 0x1000) >> 13) as u16
 }
 
-fn float_at(b: &[u8], kind: u32, i: usize) -> f64 {
+pub(crate) fn float_at(b: &[u8], kind: u32, i: usize) -> f64 {
     match kind {
         0 => f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]) as f64,
         1 => f16_to_f32(u16::from_le_bytes([b[i * 2], b[i * 2 + 1]])),
@@ -533,7 +533,7 @@ fn float_at(b: &[u8], kind: u32, i: usize) -> f64 {
     }
 }
 
-fn elem(kind: u32) -> usize {
+pub(crate) fn elem(kind: u32) -> usize {
     if kind == 0 {
         4
     } else {
@@ -541,7 +541,7 @@ fn elem(kind: u32) -> usize {
     }
 }
 
-fn encode_floats(a: &[f32], kind: u32) -> Vec<u8> {
+pub(crate) fn encode_floats(a: &[f32], kind: u32) -> Vec<u8> {
     let mut out = Vec::with_capacity(a.len() * elem(kind));
     for v in a {
         match kind {
