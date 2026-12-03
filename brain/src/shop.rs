@@ -1360,6 +1360,16 @@ impl Shop {
         })
     }
 
+    /// One entry of the download list by its id (shop.dl.find), as it is now.
+    pub fn entry_of(&self, id: &str) -> Option<Value> {
+        self.inner.st.lock().unwrap().dl.iter().find(|d| d["id"] == *id).cloned()
+    }
+
+    /// How many downloads run now (shop.active.size).
+    pub fn running(&self) -> usize {
+        self.inner.st.lock().unwrap().active.len()
+    }
+
     /// The download list's states by id (brain-queue.js downloadReady reads shop.dl).
     pub fn states(&self) -> Vec<(String, String)> {
         self.inner.st.lock().unwrap().dl.iter().map(|d| (st(d, "id"), st(d, "state"))).collect()
