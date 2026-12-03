@@ -270,6 +270,8 @@ pub struct Offer {
     pub id: String,
     pub sw: Option<String>,
     pub plan: Option<Value>,
+    /// The folder an "Add it?" card offers to tick (folder-offer.js).
+    pub folder: Option<String>,
     pub job: Option<String>,
     pub at: i64,
 }
@@ -2323,10 +2325,30 @@ impl Live<'_> {
         let folders = hand == Some("files") && cfg.pointer("/hands/folders").and_then(Value::as_array).is_none_or(|a| a.is_empty());
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(what.clone());
-        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, folder: None, job: Some(self.job.clone()), at: (self.now)() });
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
+    }
+
+    /// brain-setup-offers.js offerFolder: the "Add it?" card for a folder a Hand refused, and the words for the brain.
+    /// "" when there is no folder to offer. (A guest's chat has no Hands, so the guest check never applies here.)
+    fn offer_folder(&mut self, env: &Env, m: &crate::Machine, args: &Value) -> String {
+        let who = super::who(&env.cfg);
+        let (roots, never) = hands_files::offer_roots(env, m);
+        let folder = hands_files::refused_folder(args, &roots, &never, &|p| Path::new(p).is_dir());
+        if folder.is_empty() {
+            return String::new();
+        }
+        let key = format!("folder:{}", folder.to_lowercase());
+        if self.offered.contains(&key) {
+            return format!(" The card to add {folder} is already under the chat. Don't try another way round.");
+        }
+        self.offered.push(key);
+        let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: None, folder: Some(folder.clone()), job: Some(self.job.clone()), at: (self.now)() });
+        self.emit(json!({ "type": "offer-setup", "id": id, "need": "folder", "kind": "folder", "folder": folder, "where": "Settings, Hands", "carryOn": true }));
+        format!(" A card under the chat now asks {who} to add {folder} to your folders. Tell {who} in one line that this folder isn't on your list yet and one press adds it, then you carry on. Don't call offer_setup, and don't try another way round.")
     }
 
     /// brain-setup-offers.js offerSetup for a capability (NEEDS): the model shop's plan (setup-offer.js planFor) on
@@ -2340,7 +2362,7 @@ impl Live<'_> {
         }
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(n.key.to_string());
-        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), folder: None, job: Some(self.job.clone()), at: (self.now)() });
         let or = |k: &str, d: Value| plan.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or(d);
         self.emit(json!({
             "type": "offer-setup", "id": id, "need": n.key, "kind": plan["kind"], "say": n.say, "what": n.what,
@@ -2677,20 +2699,21 @@ impl Live<'_> {
         let mut made_copies: Vec<String> = Vec::new();
         if hands_files::is_files_tool(&name) {
             let Some(m) = env.machine.clone() else { return unsupported("the Files Hand without the computer's readings") };
-            let refused = |why: String| {
-                // folder-offer.js: a folder that isn't ticked puts up an "Add it?" card, and the error says so.
-                if jsre::test(r"^(?:I can only (?:work with files|save) in:|No folders are ticked for the Files Hand)", "", &why) {
-                    return unsupported("the card that offers to tick a refused folder (folder-offer.js)");
-                }
-                Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() })
-            };
+            // folder-offer.js: a folder that isn't ticked puts up an "Add it?" card, and the error says so.
+            macro_rules! refused {
+                ($why:expr) => {{
+                    let why: String = $why;
+                    let more = if jsre::test(hands_files::FOLDER_REFUSED, "", &why) { self.offer_folder(&env, &m, &args) } else { String::new() };
+                    return Ok(Ran { text: format!("Error: {why}{more}"), ok: Some(false), ..Default::default() });
+                }};
+            }
             let mut need = if name == "file_hands" {
                 if let Some(why) = hands_files::files_off(&env) {
-                    return refused(why);
+                    refused!(why);
                 }
                 match hands_files::plan_files(&env, &m, &args, (self.now)())? {
-                    Err(why) => return refused(why),
-                    Ok(plan) if plan.rows.is_empty() => return refused("There is nothing to do there (no files match).".into()),
+                    Err(why) => refused!(why),
+                    Ok(plan) if plan.rows.is_empty() => refused!("There is nothing to do there (no files match).".into()),
                     Ok(plan) => {
                         let c = plan.card();
                         hand_plan = Some(plan);
@@ -2699,10 +2722,10 @@ impl Live<'_> {
                 }
             } else if name == "sort_files" {
                 if let Some(why) = super::sort_files::sort_off(&env) {
-                    return refused(why);
+                    refused!(why);
                 }
                 match super::sort_files::check(&env, &m, &args, (self.now)())? {
-                    Err(why) => return refused(why),
+                    Err(why) => refused!(why),
                     Ok((plan, c)) => {
                         hand_plan = Some(plan);
                         c
@@ -2710,7 +2733,7 @@ impl Live<'_> {
                 }
             } else {
                 match hands_files::undo_check(&env, &args)? {
-                    Err(why) => return refused(why),
+                    Err(why) => refused!(why),
                     Ok(c) => c,
                 }
             };
