@@ -667,7 +667,12 @@ impl Store {
             _ => Map::new(),
         }
     }
+    /// setState: read, change and write state.json as one step. Node does this on its one thread; here the minute look
+    /// and runs ending on other threads change it at once, so the brain's changes take turns (a change made between
+    /// another's read and write would be lost: a folder's seen files, or a routine's OK).
     pub(crate) fn set_state(&self, id: &str, patch: &[(&str, Option<Value>)]) -> Res<()> {
+        static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let mut st = self.state();
         let mut one = js::spread(st.get(id).filter(|v| truthy(Some(v))));
         for (k, v) in patch {

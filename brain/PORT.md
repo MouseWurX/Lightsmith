@@ -561,6 +561,11 @@ Node's ways kept:
 
 Differences and not ported:
 
+- Node changes a routine's state on its one thread; here the minute look and runs ending on other threads change
+  state.json at once. Store::set_state reads, changes and writes it as one step (the brain's changes take turns), and
+  saving.rs gives each save a temp file of its own (the process id and a count): with one temp name per process, two
+  saves at once mixed their bytes, a reader found half a file, and a routine read without its OK refused to start
+  (the minute look test once waited in vain under a heavy load). saving.rs tests saves from several threads at once.
 - Node's 170-second abort on the small brain's answer and its 3-minute limit on a brain step are left out (the port
   puts no whole-request limit on a brain call); Stop and the brain stopping end the wait.
 - When the brain stops (Bob closing), a run going is left "running" on disk, so it carries on at the next start, as
