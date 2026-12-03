@@ -525,7 +525,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home_dir.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        std::fs::write(&f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap()).replace("<HOME>", &root.display().to_string())).unwrap();
+        // A JSON file gets the folder escaped, as a Windows folder's \ would otherwise break it.
+        let root_s = root.display().to_string();
+        let text = match body.as_str() {
+            Some(t) => t.replace("<HOME>", &root_s),
+            None => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')),
+        };
+        std::fs::write(&f, text).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();

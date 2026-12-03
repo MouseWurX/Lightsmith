@@ -91,7 +91,12 @@ fn copy_dir(from: &Path, to: &Path, root: &Path) {
 fn copy_file(from: &Path, to: &Path, root: &Path) {
     let text = matches!(from.extension().and_then(|x| x.to_str()), Some("json" | "md")).then(|| std::fs::read_to_string(from).ok()).flatten();
     match text {
-        Some(t) if t.contains("<ROOT>") => std::fs::write(to, t.replace("<ROOT>", &root.to_string_lossy())).unwrap(),
+        Some(t) if t.contains("<ROOT>") => {
+            // Inside JSON text the folder goes in escaped: a Windows folder's \ would otherwise break the file.
+            let r = root.to_string_lossy();
+            let r = if from.extension().is_some_and(|x| x == "json") { serde_json::to_string(&r).unwrap().trim_matches('"').to_string() } else { r.into_owned() };
+            std::fs::write(to, t.replace("<ROOT>", &r)).unwrap()
+        }
         _ => {
             std::fs::copy(from, to).unwrap();
         }
