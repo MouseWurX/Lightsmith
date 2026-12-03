@@ -116,6 +116,38 @@ pub fn keep_older(file: &Path, dropped: &[Value]) {
     let _ = std::fs::write(file, serde_json::to_string(all).unwrap_or_default());
 }
 
+/// brain-chats.js saveSession: every user and assistant message gets an id and a time (stampMessages), the chat keeps
+/// its last `keep` messages (the older ones go to its older file), pictures stay on the shelf (`images` goes), and the
+/// file is written in one go, compact. `file` is the chat's own file (sessionFile, whose id is not cut at 80).
+pub fn save_session(file: &Path, sessions: &Path, session: &str, msgs: &mut Vec<Value>, keep: usize, now: i64, new_id: fn() -> String) {
+    stamp(msgs, now, new_id);
+    let dropped = trim(msgs, keep);
+    if !dropped.is_empty() {
+        keep_older(&older_file(sessions, session), &dropped);
+    }
+    for m in msgs.iter_mut() {
+        if let Some(o) = m.as_object_mut() {
+            o.remove("images");
+        }
+    }
+    let _ = crate::saving::save_file(file, &serde_json::to_string(&msgs).unwrap_or_default());
+}
+
+/// chats.js stampMessages: an id and a time on every user and assistant message that has none.
+pub fn stamp(msgs: &mut [Value], now: i64, new_id: fn() -> String) {
+    for m in msgs.iter_mut() {
+        if m["role"] != "user" && m["role"] != "assistant" {
+            continue;
+        }
+        if !js::truthy(m.get("id")) {
+            m["id"] = json!(new_id());
+        }
+        if !js::truthy(m.get("at")) {
+            m["at"] = json!(now);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

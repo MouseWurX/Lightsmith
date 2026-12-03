@@ -29,6 +29,7 @@ const pers = await load('public/personality.js');
 const ws = await load('src/web-search.js');
 const tl = await load('src/trace-log.js');
 const jh = await load('src/job-helps.js');
+const priv = await load('src/privacy-services.js');
 
 const lookIds = [...Object.keys(sprite.LOOKS), ...av.allAvatarIds()];
 const tables = {
@@ -60,7 +61,9 @@ const tables = {
   dials: pers.DIALS.map((d) => d.id),
   searchFree: Object.fromEntries(ws.ORDER.map((k) => [k, ws.SERVICES[k].free])),
   traceSizes: tl.SIZES_MB,
-  jobHelps: { keys: jh.JOB_HELPS, minutes: jh.TIME_CHOICES, editors: jh.EDITORS, defaultMinutes: jh.DEFAULT_MINUTES }
+  jobHelps: { keys: jh.JOB_HELPS, minutes: jh.TIME_CHOICES, editors: jh.EDITORS, defaultMinutes: jh.DEFAULT_MINUTES },
+  // The privacy cards a change shows before it turns on something that sends data out (privacy-services.js).
+  privacyServices: priv.PRIVACY_SERVICES
 };
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'bob-tables.json'), JSON.stringify(tables, null, 1) + '\n');

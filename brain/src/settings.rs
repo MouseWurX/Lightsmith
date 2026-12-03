@@ -288,7 +288,7 @@ fn autostart_on(m: &Machine) -> bool {
 }
 
 /// lab-measure.js labRoom.
-fn lab_room(total: Option<u64>) -> Value {
+pub(crate) fn lab_room(total: Option<u64>) -> Value {
     let gb = total.unwrap_or(0) as f64 / 1024f64.powi(3);
     if gb < 12.0 {
         json!({ "ok": false, "why": format!("This replicant matrix has {} GB of memory, and the Lab needs at least 12 GB. Start Lab jobs from another Bob on your Bob-Net instead.", js::num_text(js::round(gb))) })
@@ -304,7 +304,7 @@ fn look_text(id: Option<&Value>) -> String {
 }
 
 /// public/personality.js cleanPersonality.
-fn personality(v: Option<&Value>) -> Value {
+pub(crate) fn personality(v: Option<&Value>) -> Value {
     let mut o = Map::new();
     for d in tables()["dials"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         let x = v.and_then(|p| get(p, d));

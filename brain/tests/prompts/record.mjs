@@ -87,7 +87,8 @@ async function recordCase(name, c) {
       env: {
         PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
         BOB_CONFIG: path.join(tmp, 'config.json'), BOB_AGENT_DIR: home, BOB_OLLAMA_URL: 'http://127.0.0.1:9', BOB_PORT: String(port),
-        LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3)
+        LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
+        ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {})
       },
       stdio: ['ignore', 'pipe', process.env.LS_VERBOSE ? 'inherit' : 'ignore']
     });

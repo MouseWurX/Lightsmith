@@ -531,7 +531,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let config_file = root.join("config.json");
     std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
     let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
-    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let mut machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    // A case that names the hardware (the model shop's card): no graphics card, and the disk the recorder gave Bob.
+    if let Some(free) = case.pointer("/hardware/freeGB") {
+        assert_eq!(free, &json!(500), "{name}: the fake disk is 500 GB here (Machine::disk_free is a plain function)");
+        machine.disk_free = |_| Some(500_000_000_000);
+    }
     let loaded = config::load(&home, &machine);
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
 
@@ -541,7 +546,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
-        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new() })),
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
         link,
         now: Box::new(move || c2.load(Ordering::SeqCst)),
         zone: "UTC".into(),

@@ -35,16 +35,16 @@ pub fn safe_id(id: &str) -> String {
     id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(80).collect()
 }
 
-fn chat_file(b: &Brain, id: &str) -> PathBuf {
+pub(crate) fn chat_file(b: &Brain, id: &str) -> PathBuf {
     session_dir(b).join(format!("{}.json", safe_id(id)))
 }
-fn older_file(b: &Brain, id: &str) -> PathBuf {
+pub(crate) fn older_file(b: &Brain, id: &str) -> PathBuf {
     session_dir(b).join(format!("{}.older.json", safe_id(id)))
 }
-fn summary_file(b: &Brain, id: &str) -> PathBuf {
+pub(crate) fn summary_file(b: &Brain, id: &str) -> PathBuf {
     session_dir(b).join(format!("{}.summary.json", safe_id(id)))
 }
-fn pins_file(b: &Brain, id: &str) -> PathBuf {
+pub(crate) fn pins_file(b: &Brain, id: &str) -> PathBuf {
     session_dir(b).join(format!("{}.pins.json", safe_id(id)))
 }
 
@@ -73,7 +73,7 @@ pub fn read_json_bom(p: &Path) -> Option<Value> {
     crate::home::read_json(p)
 }
 
-fn list_of(v: Option<Value>) -> Vec<Value> {
+pub(crate) fn list_of(v: Option<Value>) -> Vec<Value> {
     match v {
         Some(Value::Array(a)) => a,
         _ => vec![],
@@ -192,7 +192,7 @@ fn last_touched(b: &Brain, id: &str) -> Result<f64, Locked> {
 }
 
 /// The chat's files that exist, as chats.js chatFiles lists them.
-fn chat_files(b: &Brain, id: &str) -> Vec<PathBuf> {
+pub(crate) fn chat_files(b: &Brain, id: &str) -> Vec<PathBuf> {
     [chat_file(b, id), older_file(b, id), summary_file(b, id), pins_file(b, id)].into_iter().filter(|f| f.exists()).collect()
 }
 

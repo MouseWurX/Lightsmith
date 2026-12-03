@@ -58,6 +58,10 @@ fn temp(tag: &str) -> Temp {
     Temp(p)
 }
 
+fn now_ms() -> u128 {
+    now_nanos() / 1_000_000
+}
+
 fn now_nanos() -> u128 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
 }
@@ -145,8 +149,10 @@ fn http(port: u16, method: &str, path: &str, body: Option<&Value>) -> (u16, Valu
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     let b = body.map(|v| v.to_string()).unwrap_or_default();
+    let (method, privacy) = privacy_ok(method);
+    let privacy = if privacy.is_empty() { String::new() } else { format!("x-bob-privacy-ok: {privacy}\r\n") };
     let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nx-bob: 1\r\nOrigin: http://127.0.0.1:{port}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{b}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nx-bob: 1\r\n{privacy}Origin: http://127.0.0.1:{port}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{b}",
         b.len()
     );
     s.write_all(head.as_bytes()).unwrap();
@@ -181,9 +187,17 @@ fn parse_call(c: &str) -> (String, String, Option<Value>) {
     (m, p, b)
 }
 
+/// "POST!web-search /api/settings ..." sends x-bob-privacy-ok: web-search, as the page does once its privacy card
+/// is confirmed.
+fn privacy_ok(method: &str) -> (&str, &str) {
+    method.split_once('!').unwrap_or((method, ""))
+}
+
 fn rust_call(brain: &Brain, method: &str, path: &str, body: Option<Value>) -> Option<Reply> {
     let mut call = Call::get(path);
+    let (method, privacy) = privacy_ok(method);
     call.method = method.into();
+    call.privacy_ok = privacy.into();
     call.body = body;
     let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
     find(&groups, method, &call.path).map(|r| (r.handle)(brain, &call))
@@ -238,6 +252,130 @@ fn first_difference(a: &Value, b: &Value, at: &str) -> Option<String> {
         _ if a == b => None,
         _ => Some(format!("{at}: node {a}, rust {b}")),
     }
+}
+
+/// A file's bytes, or for a big one (a stand-in brain file, sparse and gigabytes long) only its size.
+fn small_file(p: &Path) -> Option<Vec<u8>> {
+    let len = std::fs::metadata(p).ok()?.len();
+    if len > 4 << 20 {
+        return Some(format!("<{len} bytes>").into_bytes());
+    }
+    std::fs::read(p).ok()
+}
+
+/// Every file under a home copy (config.json and home/), by its path with forward slashes.
+fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, root, out);
+            } else if let Some(b) = small_file(&p) {
+                let rel = p.strip_prefix(root).unwrap().components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/");
+                out.insert(rel, b);
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(root, root, &mut out);
+    out
+}
+
+/// The clock while a call ran, so the times it wrote can be told from the home's own.
+#[derive(Clone, Copy)]
+struct Window(u128, u128);
+
+/// A file's text as compared: the temp folder as <HOME> (as written and as JSON writes it), and every time the call
+/// stamped (milliseconds since 1970, or an ISO time, within a day of the call) as <NOW>.
+fn masked(text: &str, root: &str, w: Window) -> String {
+    let mut t = text.replace(&root.replace('\\', "\\\\"), "<HOME>").replace(root, "<HOME>");
+    let near = |ms: u128| ms + 86_400_000 >= w.0 && ms <= w.1 + 86_400_000;
+    static MS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let ms = MS.get_or_init(|| regex::Regex::new(r"\b1[0-9]{12}(\.[0-9]+)?\b").unwrap());
+    t = ms.replace_all(&t, |c: &regex::Captures| if c[0].split('.').next().unwrap().parse::<u128>().is_ok_and(near) { "<NOW>".to_string() } else { c[0].to_string() }).into_owned();
+    static ISO: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    // An ISO time, or a time as a saved chat writes it ("2026-11-11 09:30", in UTC here).
+    let iso = ISO.get_or_init(|| regex::Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?Z)?").unwrap());
+    t = iso.replace_all(&t, |c: &regex::Captures| {
+        let n = |i: usize| c.get(i).and_then(|m| m.as_str().parse::<i64>().ok()).unwrap_or(0);
+        let days = days_from_civil(n(1), n(2), n(3));
+        let at = (((days * 24 + n(4)) * 60 + n(5)) * 60 + n(6)) as u128 * 1000;
+        if near(at) { "<NOW>".to_string() } else { c[0].to_string() }
+    }).into_owned();
+    // A message stamped with a new id (chats.js newMsgId: eight random hex digits); ids the home came with stay.
+    static ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let id = ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"[0-9a-f]{8}""#).unwrap());
+    id.replace_all(&t, |c: &regex::Captures| {
+        let v = &c[0][c[0].len() - 9..c[0].len() - 1];
+        if known_id(v) { c[0].to_string() } else { format!(r#""id":{}"<NEWID>""#, &c[1]) }
+    }).into_owned()
+}
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+/// The eight-hex-digit words already in the home being tested: ids the home came with, never masked as new.
+static KNOWN_IDS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn known_id(s: &str) -> bool {
+    KNOWN_IDS.lock().unwrap().iter().any(|k| k == s)
+}
+
+fn learn_ids(root: &Path) {
+    let re = regex::Regex::new(r"\b[0-9a-f]{8}\b").unwrap();
+    let mut known = KNOWN_IDS.lock().unwrap();
+    known.clear();
+    for b in snapshot(root).values() {
+        for m in re.find_iter(&String::from_utf8_lossy(b)) {
+            known.push(m.as_str().to_string());
+        }
+    }
+}
+
+/// What a call changed on disk: each file made or changed, with its text (masked), and each one deleted as null.
+/// Files in "ignoreFiles" (cases.json) are left out, each with its reason.
+fn changes(before: &BTreeMap<String, Vec<u8>>, after: &BTreeMap<String, Vec<u8>>, root: &Path, w: Window, ignore: &Value) -> Value {
+    let skip = |p: &str| ignore.as_object().is_some_and(|o| o.keys().any(|pat| match pat.strip_prefix('*') {
+        Some(end) => p.ends_with(end),
+        None => p == pat,
+    }));
+    let root_s = root.to_string_lossy();
+    let mut out = serde_json::Map::new();
+    for (p, b) in after {
+        if skip(p) || before.get(p) == Some(b) {
+            continue;
+        }
+        out.insert(p.clone(), Value::String(masked(&String::from_utf8_lossy(b), &root_s, w)));
+    }
+    for p in before.keys() {
+        if !skip(p) && !after.contains_key(p) {
+            out.insert(p.clone(), Value::Null);
+        }
+    }
+    Value::Object(out)
+}
+
+/// An answer is compared with the times the call stamped (and the new message ids) masked as in `masked`.
+fn masked_value(v: Value, root: &Path, w: Window) -> Value {
+    fn walk(v: Value, root: &str, w: Window) -> Value {
+        let near = |ms: f64| ms + 86_400_000.0 >= w.0 as f64 && ms <= (w.1 + 86_400_000) as f64;
+        match v {
+            Value::Number(n) if n.as_f64().is_some_and(|f| (1e12..2e12).contains(&f) && near(f)) => json!("<NOW>"),
+            Value::String(s) if s.len() == 8 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) && !known_id(&s) => json!("<NEWID>"),
+            Value::String(s) => Value::String(masked(&s, root, w)),
+            Value::Array(a) => Value::Array(a.into_iter().map(|x| walk(x, root, w)).collect()),
+            Value::Object(o) => Value::Object(o.into_iter().map(|(k, x)| (k, walk(x, root, w))).collect()),
+            other => other,
+        }
+    }
+    walk(v, &root.to_string_lossy(), w)
 }
 
 /// Every file outside Bob's home the Rust side looked for and found while recording, with its text (null when it
@@ -329,19 +467,32 @@ fn rust_answers_as_node_does() {
     let mut compared = 0;
     for (name, calls) in cases["homes"].as_object().unwrap() {
         let calls: Vec<&str> = calls.as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+        // Answers are kept by call: a write sent twice the same way would keep only its second answer.
+        for (i, c) in calls.iter().enumerate() {
+            assert!(c.starts_with("GET ") || !calls[..i].contains(c), "{name}: {c} is sent twice; add a field to tell them apart");
+        }
         let golden_file = Path::new(HERE).join("tests/golden").join(format!("{name}.json"));
         // Node's answers: live, or as recorded.
         let node: BTreeMap<String, Value> = match &app {
             Some(app) => {
                 let t = temp(&format!("node-{name}"));
                 let (cfg, home) = lay_out(name, &t.0);
+                learn_ids(&t.0);
                 let (_kid, port) = start_node(app, &cfg, &home);
                 let mut m = BTreeMap::new();
                 for c in &calls {
                     let (method, path, body) = parse_call(c);
+                    let write = method != "GET";
+                    let before = if write { snapshot(&t.0) } else { BTreeMap::new() };
+                    let t0 = now_ms();
                     let (status, v) = http(port, &method, &path, body.as_ref());
+                    let w = Window(t0, now_ms());
                     let path_only = path.split('?').next().unwrap();
-                    m.insert(c.to_string(), json!({ "status": status, "body": clean(v, &t.0, path_only, ignore) }));
+                    let mut answer = json!({ "status": status, "body": masked_value(clean(v, &t.0, path_only, ignore), &t.0, w) });
+                    if write {
+                        answer["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
+                    }
+                    m.insert(c.to_string(), answer);
                 }
                 if record {
                     std::fs::create_dir_all(golden_file.parent().unwrap()).unwrap();
@@ -370,6 +521,7 @@ fn rust_answers_as_node_does() {
         // Rust's answers on a fresh copy.
         let t = temp(&format!("rust-{name}"));
         let (cfg, home) = lay_out(name, &t.0);
+        learn_ids(&t.0);
         let home_dir = Home::from_env(&|k| match k {
             "BOB_CONFIG" => Some(cfg.to_string_lossy().into()),
             "BOB_AGENT_DIR" => Some(home.to_string_lossy().into()),
@@ -392,14 +544,26 @@ fn rust_answers_as_node_does() {
         let brain = Brain::with_machine(home_dir, machine);
         for c in &calls {
             let (method, path, body) = parse_call(c);
+            let write = method != "GET";
+            let before = if write { snapshot(&t.0) } else { BTreeMap::new() };
+            let t0 = now_ms();
             let Some(r) = rust_call(&brain, &method, &path, body) else { continue };
+            let w = Window(t0, now_ms());
             let Some(want) = node.get(*c) else {
                 failures.push(format!("{name}: {c}: no recorded Node answer (record again)"));
                 continue;
             };
             compared += 1;
             let path_only = path.split('?').next().unwrap();
-            let got = json!({ "status": r.status, "body": clean(r.body, &t.0, path_only, ignore) });
+            // A file answer goes out as its text; Node's text is read as JSON when it is JSON (http), so this is too.
+            let body = match (&r.file, r.body) {
+                (Some(_), Value::String(text)) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
+                (_, b) => b,
+            };
+            let mut got = json!({ "status": r.status, "body": masked_value(clean(body, &t.0, path_only, ignore), &t.0, w) });
+            if write {
+                got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
+            }
             if let Some(d) = first_difference(want, &got, "") {
                 failures.push(format!("{name}: {c}: {d}"));
             }

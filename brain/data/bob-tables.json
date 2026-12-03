@@ -1218,5 +1218,215 @@
    "system"
   ],
   "defaultMinutes": 10
+ },
+ "privacyServices": {
+  "telegram": {
+   "name": "Bob on Telegram",
+   "sends": "Your messages to Bob from Telegram, his replies, and pictures he sends there.",
+   "to": "Telegram's servers (api.telegram.org).",
+   "sees": "Telegram carries the chat. Bob answers only the Telegram account you paired; anyone else gets no answer.",
+   "tips": [
+    {
+     "text": "Only Telegram's secret chats are end-to-end encrypted. A chat with your bot goes through Telegram's servers.",
+     "source": "https://telegram.org/privacy",
+     "checked": "2026-11-23"
+    },
+    {
+     "text": "A bot gets every message you send it, so treat the chat like any message you send online.",
+     "source": "https://telegram.org/privacy",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Talk to your own bot in a private chat, not in a group.",
+    "Don't send passwords or private documents there."
+   ]
+  },
+  "discord": {
+   "name": "Bob on Discord",
+   "sends": "Messages in the channels and DMs you let Bob see, his replies, and pictures he sends there.",
+   "to": "Discord's servers (discord.com, gateway.discord.gg).",
+   "sees": "Discord stores the messages. Everyone in a channel Bob talks in can read his replies.",
+   "tips": [
+    {
+     "text": "Discord collects and stores the messages you send: don't paste passwords or private documents there.",
+     "source": "https://discord.com/privacy",
+     "checked": "2026-11-23"
+    },
+    {
+     "text": "Give the bot only the permissions it needs.",
+     "source": "https://docs.discord.com/developers/platform/oauth2-and-permissions",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Use a private server or channel just for Bob."
+   ]
+  },
+  "web-search": {
+   "name": "Web search",
+   "sends": "The search words, and the addresses of pages Bob reads.",
+   "to": "DuckDuckGo, and the websites he opens.",
+   "sees": "The search engine and each website see the words or page asked for, and this connection's internet address.",
+   "tips": [
+    {
+     "text": "DuckDuckGo says it never tracks you. The websites Bob opens still see each visit.",
+     "source": "https://duckduckgo.com/duckduckgo-help-pages/privacy/no-tracking",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Searches show what you are asking about: don't search for your own name, address or account numbers.",
+    "Leave it off when your own files can answer the question."
+   ]
+  },
+  "search-backup": {
+   "name": "Backup search (with a key)",
+   "sends": "The search words, with your key.",
+   "to": "The search services you switch on (Marginalia, Brave, Mojeek, Tavily).",
+   "sees": "Each service sees your searches under your account, and keeps them under its own rules.",
+   "tips": [
+    {
+     "text": "Mojeek doesn't track you or record internet addresses, but keeps search words in its logs for 90 days.",
+     "source": "https://www.mojeek.com/about/privacy",
+     "checked": "2026-11-23"
+    },
+    {
+     "text": "Tavily keeps your searches while you have an account, and may use them to improve its answers.",
+     "source": "https://tavily.com/privacy",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Don't search for your own name, address or account numbers."
+   ]
+  },
+  "email": {
+   "name": "Let Bob read my email",
+   "sends": "Your email address and app password, to your own mail server only.",
+   "to": "Your mail provider's server (the address you typed).",
+   "sees": "Only your mail provider, who already has your mail. Bob never sends email, asks before moving or deleting any, and keeps a chat that has read mail off the internet (the mail lock).",
+   "tips": [
+    {
+     "text": "Use an app password, never your main password. It needs 2-Step Verification, and you can revoke it any time.",
+     "source": "https://support.google.com/accounts/answer/185833",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Keep \"Let Bob tidy my email\" off unless you need it."
+   ]
+  },
+  "cloud-helpers": {
+   "name": "Cloud helpers",
+   "sends": "The part of the chat a helper is asked about, and any files given to it.",
+   "to": "The AI company you switch on (Anthropic, OpenAI, Google, OpenRouter).",
+   "sees": "That company keeps what it is sent under its own rules.",
+   "tips": [
+    {
+     "text": "OpenAI doesn't train on API data by default, but keeps it up to 30 days to check for abuse.",
+     "source": "https://developers.openai.com/api/docs/guides/your-data",
+     "checked": "2026-11-23"
+    },
+    {
+     "text": "Gemini's free tier may use what you send to improve Google's products, and people may read it. The paid tier doesn't.",
+     "source": "https://ai.google.dev/gemini-api/terms",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Send only what the job needs. Leave out files with personal details."
+   ]
+  },
+  "talk-cloud": {
+   "name": "Cloud voice",
+   "sends": "What you say out loud to Bob, and his spoken replies.",
+   "to": "xAI's voice service.",
+   "sees": "xAI receives your voice and the words, under its own privacy rules.",
+   "tips": [],
+   "advice": [
+    "Bob's own voice runs on this replicant matrix: use it for anything private."
+   ]
+  },
+  "rent-answer": {
+   "name": "Rented brains (pay per answer)",
+   "sends": "The whole chat of a job you hire it for: your messages, files you attach, Bob's instructions and what he remembers about you.",
+   "to": "The service you hire (OpenRouter, Together AI, Lambda, or an address you typed).",
+   "sees": "There is no machine to delete: your text goes to their servers, and their own rules decide whether it is logged or kept. The rented brain sees everything in the chat, including any mail or files Bob has read.",
+   "tips": [
+    {
+     "text": "OpenRouter: in its privacy settings, keep providers that train on your data turned off.",
+     "source": "https://openrouter.ai/docs/guides/privacy/provider-logging",
+     "checked": "2026-11-23"
+    },
+    {
+     "text": "Together AI doesn't share your data for training unless you opt in, and new accounts start with zero data retention. Check both are still set.",
+     "source": "https://docs.together.ai/docs/privacy-and-security",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Don't hire one for chats with mail, passwords or personal files in them."
+   ]
+  },
+  "rent-serverless": {
+   "name": "Rented brains (RunPod serverless)",
+   "sends": "The whole chat of a job you hire it for, as with any rented brain.",
+   "to": "RunPod, and the machine it runs the job on.",
+   "sees": "RunPod handles the request on its servers. The rented brain sees everything in the chat, including any mail or files Bob has read.",
+   "tips": [],
+   "advice": [
+    "Don't hire one for chats with mail, passwords or personal files in them."
+   ]
+  },
+  "rent-machine": {
+   "name": "Rented machines (by the minute)",
+   "sends": "The whole chat of a job you hire it for, and the model it runs.",
+   "to": "A machine at the service you hire (RunPod, Vast.ai, Lambda).",
+   "sees": "While it runs, your data is on someone else's computer, and its owner could see it. Bob rents without a storage volume and deletes the machine at the end. That the disk is wiped is the service's promise; Bob can't check it.",
+   "tips": [
+    {
+     "text": "RunPod: deleting (terminating) a machine deletes everything not on a network volume.",
+     "source": "https://docs.runpod.io/pods/manage-pods",
+     "checked": "2026-11-23"
+    },
+    {
+     "text": "RunPod: a stopped machine keeps its disk, and you keep paying for it. Stopped is not deleted.",
+     "source": "https://docs.runpod.io/pods/manage-pods",
+     "checked": "2026-11-23"
+    },
+    {
+     "text": "Vast.ai: for sensitive work, use Secure Cloud certified providers only. Individual hosts may have less formal security.",
+     "source": "https://docs.vast.ai/guides/reference/faq/security",
+     "checked": "2026-11-23"
+    }
+   ],
+   "advice": [
+    "Use a key that can only manage machines.",
+    "Don't put secrets or personal files in the job."
+   ]
+  },
+  "coding-agents": {
+   "name": "Coding agents",
+   "sends": "Whatever the agent itself sends: it is a separate program with its own internet access.",
+   "to": "The agent's own company (for example Anthropic for Claude Code, OpenAI for Codex, Google for Gemini CLI).",
+   "sees": "Bob can't see or limit what a coding agent sends. Its company's privacy rules apply.",
+   "tips": [],
+   "advice": [
+    "Point it only at project folders, never your home folder or Documents.",
+    "Check the agent's own telemetry and data-sharing settings."
+   ]
+  },
+  "mcp-remote": {
+   "name": "A connected app on another computer",
+   "sends": "The inputs of each step Bob runs with it (Bob shows them on a card first).",
+   "to": "The address you added.",
+   "sees": "Whoever runs that server sees what Bob sends it.",
+   "tips": [],
+   "advice": [
+    "Apps on this replicant matrix (localhost) keep everything here. Treat any other address like a cloud helper.",
+    "Only add servers you or someone you trust runs."
+   ]
+  }
  }
 }
