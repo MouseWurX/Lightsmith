@@ -2426,6 +2426,105 @@ fn a_diffusion_brain_fills_its_block_in() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- bring in a full-size brain (lab_full.rs)
+
+/// A full-size download's last word (the events until then).
+fn full_ended(rx: &Receiver<Value>) -> Value {
+    let evs = until(rx, |e| e["type"] == "lab-full" && !["downloading", "joining"].contains(&e["full"]["state"].as_str().unwrap_or("")));
+    evs.last().unwrap()["full"].clone()
+}
+
+fn a_full_size_brain_brought_in_from_hugging_face() {
+    let mut lab = lab_home("full", json!({}), json!({}));
+    let rx = lab.brain.lab.listen();
+    let tmp = lab.root.join("big.gguf");
+    write_gguf_file(&tmp, &[k("general.architecture", W::Str("llama".into())), k("general.name", W::Str("Big".into()))], &[]);
+    let bytes = std::fs::read(&tmp).unwrap();
+    let api = |repo: &str| format!("https://huggingface.co/api/models/{repo}?blobs=true");
+    let card = json!({ "cardData": { "license": "apache-2.0" }, "gated": false, "siblings": [
+        { "rfilename": "big-BF16.gguf", "size": bytes.len() }, { "rfilename": "big-Q4_K_M.gguf", "size": 10 }, { "rfilename": "mmproj-big-f16.gguf", "size": 5 },
+    ] });
+    let hub = std::sync::Arc::new(FakeHub {
+        pages: vec![
+            (api("someone/big-GGUF"), 200, vec![], card.to_string().into_bytes()),
+            ("https://huggingface.co/someone/big-GGUF/resolve/main/big-BF16.gguf".into(), 200, vec![("content-length".into(), bytes.len().to_string())], bytes.clone()),
+            (api("someone/weights"), 200, vec![], json!({ "siblings": [{ "rfilename": "model.safetensors", "size": 9 }] }).to_string().into_bytes()),
+            (api("someone/gone-GGUF"), 200, vec![], json!({ "siblings": [{ "rfilename": "gone-F16.gguf", "size": 9 }] }).to_string().into_bytes()),
+            (
+                api("someone/split"),
+                200,
+                vec![],
+                json!({ "cardData": { "license": ["mit"] }, "gated": "auto", "tags": ["license:other"], "siblings": [
+                    { "rfilename": "x/H-BF16-00001-of-00002.gguf", "size": 6e9 }, { "rfilename": "x/H-BF16-00002-of-00002.gguf", "size": 5e9 }, { "rfilename": "H-Q4_0.gguf", "size": 1 },
+                ] })
+                .to_string()
+                .into_bytes(),
+            ),
+        ],
+        asked: Default::default(),
+    });
+    lab.brain.fetch = hub.clone();
+    lab.brain.machine.env.insert("HF_TOKEN".into(), HF_KEY.into());
+
+    // Looked up from its card: the full-size files only, the running ones counted.
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/big-GGUF" }));
+    assert_eq!(
+        r.body,
+        json!({ "ok": true, "kind": "hf", "repo": "someone/big-GGUF", "revision": "", "name": "big-GGUF", "license": "apache-2.0", "licenseKnown": true, "gated": false,
+            "files": [{ "file": "big-BF16.gguf", "gb": 0, "fits": "Fits the Lab's ways (up to 9 GB).", "full": true }], "running": 1 })
+    );
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/weights" }));
+    assert_eq!(r.body["warn"], "someone/weights has safetensors weights, not GGUF files. The Lab can't convert those here yet; look for a -GGUF repo of the same brain.");
+    assert_eq!(r.body["note"], "No licence on its card, so there's no clear right to share what you make from it: keep it private.");
+    // A brain in parts is listed once, by its first part, with the whole size (Node's answers to the same card).
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/split" }));
+    assert_eq!(
+        r.body,
+        json!({ "ok": true, "kind": "hf", "repo": "someone/split", "revision": "", "name": "split", "license": "mit", "licenseKnown": true, "gated": true,
+            "files": [{ "file": "x/H-BF16-00001-of-00002.gguf", "gb": 11, "fits": "Too big for the Lab's ways (they stop at 9 GB); it would only run, not be worked on.", "full": true, "parts": 2,
+                "note": "2 parts; the Lab fetches them all and joins them into one file." }], "running": 1 })
+    );
+    let r = lab.post("/api/lab/full/look", json!({ "input": "hf:someone/split:nope-F16.gguf" }));
+    assert_eq!(r.body, json!({ "ok": false, "error": "someone/split has no full-size file called nope-F16.gguf." }));
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/none" }));
+    assert_eq!(r.body, json!({ "ok": false, "error": "Hugging Face has no model called someone/none." }));
+
+    // A part left from before that the server won't continue is thrown away, and the file comes down whole.
+    let dir = lab.root.join("home/models/bob/lab/full-size");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("big-BF16.gguf.part"), b"old").unwrap();
+    let r = lab.post("/api/lab/full/get", json!({ "input": "someone/big-GGUF" }));
+    assert_eq!((r.body["state"].clone(), r.body["name"].clone(), r.body["parts"].clone()), (json!("downloading"), json!("big-GGUF"), json!(1)), "{}", r.body);
+    let end = full_ended(&rx);
+    assert_eq!((end["state"].clone(), end["added"]["id"].clone(), end["error"].clone()), (json!("done"), json!("own-big-gguf"), json!("")), "{end}");
+    let got = dir.join("big-BF16.gguf");
+    assert_eq!(std::fs::read(&got).unwrap(), bytes);
+    assert!(!dir.join("big-BF16.gguf.part").exists());
+    // On Bob's list after the brains already there.
+    let own = read(&lab.root.join("home/inn/bob/settings.json"))["ownModels"].clone();
+    let ids: Vec<&str> = own.as_array().unwrap().iter().map(|o| o["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["own-moe", "own-bias", "own-big-gguf"]);
+    assert_eq!(own[2], json!({ "id": "own-big-gguf", "name": "big-GGUF", "gguf": got.to_string_lossy() }));
+    let note = read(&dir.join("big-BF16.from.json"));
+    assert_eq!((note["where"].clone(), note["license"].clone()), (json!("someone/big-GGUF on Hugging Face"), json!("apache-2.0")));
+    // The key went to huggingface.co only, and nothing the Lab wrote holds it.
+    for (url, keyed) in hub.asked.lock().unwrap().iter() {
+        assert_eq!(*keyed, url.starts_with("https://huggingface.co/"), "{url}");
+    }
+    for f in ["home/inn/bob/settings.json", "home/models/bob/lab/full-size/big-BF16.from.json"] {
+        assert!(!std::fs::read_to_string(lab.root.join(f)).unwrap().contains(HF_KEY), "{f} holds the key");
+    }
+
+    // Once here, it isn't fetched again; a file that isn't there fails and leaves no part.
+    let r = lab.post("/api/lab/full/get", json!({ "input": "someone/big-GGUF" }));
+    assert_eq!(r.body["error"], "big-BF16.gguf is already in the Lab's full-size folder. Add it from there instead (paste its path).");
+    lab.post("/api/lab/full/get", json!({ "input": "someone/gone-GGUF" }));
+    let end = full_ended(&rx);
+    assert_eq!((end["state"].clone(), end["error"].clone()), (json!("failed"), json!("There's no file there.")), "{end}");
+    assert!(!dir.join("gone-F16.gguf.part").exists() && !dir.join("gone-F16.gguf").exists());
+    assert_eq!(lab.post("/api/lab/full/stop", json!({})).body, json!({ "stopped": false }));
+}
+
 // ---------------------------------------------------------------- MTP (lab_turbo.rs)
 
 fn mtp_tried_with_a_draft() {
@@ -2519,12 +2618,13 @@ fn main() {
         ("a protocol step and its stop", a_protocol_step_and_its_stop),
         ("a pipeline goes on", a_pipeline_goes_on),
     ];
-    let senses: [(&str, fn()); 5] = [
+    let senses: [(&str, fn()); 6] = [
         ("eyes attached, tried and measured", eyes_attached_tried_and_measured),
         ("eyes from Hugging Face, and forgotten", eyes_from_hugging_face_and_forgotten),
         ("MTP tried with a draft", mtp_tried_with_a_draft),
         ("the context ladder and the forgetting chat", the_context_ladder_and_the_forgetting_chat),
         ("a diffusion brain fills its block in", a_diffusion_brain_fills_its_block_in),
+        ("a full-size brain brought in from Hugging Face", a_full_size_brain_brought_in_from_hugging_face),
     ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];

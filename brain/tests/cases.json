@@ -652,7 +652,9 @@
       "POST /api/lab/context/plan {}",
       "POST /api/lab/context/use {\"brain\":\"x\"}",
       "POST /api/lab/diffusion/try {}",
-      "POST /api/lab/diffusion/stop {}"
+      "POST /api/lab/diffusion/stop {}",
+      "POST /api/lab/full/look {}",
+      "POST /api/lab/full/stop {}"
     ],
     "lab-library": [
       "POST /api/lab/learn/tokens {\"text\":\"Hi\"}",
@@ -1523,6 +1525,24 @@
       "POST /api/lab/diffusion/try {\"brain\":\"own-ctx\",\"prompt\":\"hi\"}",
       "POST /api/lab/diffusion/stop {}",
       "GET /api/lab/diffusion"
+    ],
+    "lab-full": [
+      "POST /api/lab/full/look {}",
+      "POST /api/lab/full/look {\"input\":\"not a brain\"}",
+      "POST /api/lab/full/look {\"input\":\"<HOME>/home/own/Big-BF16.gguf\"}",
+      "POST /api/lab/full/look {\"input\":\"<HOME>/home/own/Small-Q4_K_M.gguf\"}",
+      "POST /api/lab/full/look {\"input\":\"<HOME>/home/own/Gone-BF16.gguf\"}",
+      "POST /api/lab/full/look {\"input\":\"<HOME>/home/parts/Huge-BF16-00001-of-00002.gguf\"}",
+      "POST /api/lab/full/look {\"input\":\"<HOME>/home/lone/Lone-F16-00001-of-00003.gguf\"}",
+      "POST /api/lab/full/get {}",
+      "POST /api/lab/full/stop {}",
+      "POST /api/lab/full/add {}",
+      "POST /api/lab/full/add {\"file\":\"<HOME>/home/own/Big-BF16.gguf\",\"name\":\"  Big one  \"}",
+      "POST /api/lab/full/add {\"file\":\"<HOME>/home/own/Big-BF16.gguf\",\"name\":\"Again\"}",
+      "POST /api/lab/full/get {\"input\":\"<HOME>/home/own/Small-Q4_K_M.gguf\"}",
+      "POST /api/lab/full/add {\"file\":\"<HOME>/home/parts/Huge-BF16-00002-of-00002.gguf\"}",
+      "POST /api/lab/full/add {\"file\":\"<HOME>/home/own/Gone-BF16.gguf\"}",
+      "GET /api/lab"
     ]
   },
   "ignoreFiles": {}

@@ -50,6 +50,7 @@ pub mod lab_library_add;
 pub mod lab_play;
 pub mod lab_context;
 pub mod lab_diffusion;
+pub mod lab_full;
 pub mod lab_senses;
 pub mod lab_turbo;
 pub mod lab_home;
@@ -499,6 +500,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/context/*", handle: lab_play::pages_post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/diffusion/try", handle: lab_diffusion::post },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/diffusion/stop", handle: lab_diffusion::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/look", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/get", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/stop", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/add", handle: lab_full::post },
     // The Lab's plans (lab_plans.rs): what a job would do and what stands in its way, from the brain files, the lesson
     // sets and the Forge. Cut-over (group "lab-plans"): the estimate reads the run list Node holds in memory, and the
     // plans go with the jobs they plan.
