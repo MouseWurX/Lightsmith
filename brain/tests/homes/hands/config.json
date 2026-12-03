@@ -1,0 +1,104 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": "",
+  "eyes": "eyes-brain"
+ },
+ "readRoots": [
+  "<ROOT>/home/work",
+  "<ROOT>/home/papers",
+  "<ROOT>/home/gone",
+  "<ROOT>/home/inn/bob",
+  "<ROOT>/home/work"
+ ],
+ "readOnlyRoots": [
+  "<ROOT>/home/papers/locked"
+ ],
+ "projects": {},
+ "hands": {
+  "enabled": true,
+  "free": "yes",
+  "files": {
+   "on": true
+  },
+  "mcp": {
+   "on": true
+  },
+  "folders": [
+   "<ROOT>/home/work",
+   "<ROOT>/home/papers/locked/inside",
+   "<ROOT>/home/inn/bob/sub",
+   "relative/path",
+   "<ROOT>/home/work"
+  ],
+  "readOnlyFolders": [
+   "<ROOT>/home/papers/ro"
+  ],
+  "limits": {
+   "commands": true,
+   "passwords": false
+  },
+  "timeoutMin": 30,
+  "eyesCheck": false,
+  "sortRules": [
+   {
+    "id": "Songs!",
+    "label": "Songs",
+    "exts": [
+     "MP3",
+     "*.flac",
+     "bad ext"
+    ],
+    "pattern": "{artist}/{album}/{track:3} - {title}"
+   },
+   {
+    "id": "songs",
+    "label": "Clips",
+    "exts": [
+     ".mkv"
+    ],
+    "when": "notEpisode",
+    "pattern": "{title} ({year})"
+   },
+   {
+    "id": "pics",
+    "exts": [
+     ".jpg"
+    ],
+    "pattern": "{year}/{month}/{name} {unknown} [ ]"
+   },
+   {
+    "id": "empty",
+    "exts": [],
+    "pattern": "{nothing}"
+   },
+   {
+    "id": "con",
+    "exts": [
+     ".txt"
+    ],
+    "pattern": "con/{name}: a*b?"
+   }
+  ]
+ },
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ }
+}

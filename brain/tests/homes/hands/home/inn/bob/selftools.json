@@ -1,0 +1,52 @@
+{
+ "word_count": {
+  "hashes": {
+   "tool.json": "93dbf2302d7589e93ae675010a809e89dc01a50aba061d2e9c8169a5f92742cd",
+   "tool.mjs": "8c82a9fbc4d25d149821309f8ad2a57ec49665d53b27fb39284e314603f9d3e8",
+   "lib/help.mjs": "b40dedde60828bf61d1fadbfc3bb7ea2e0421e9511d22f1b5fb44ae5ba07dbb3"
+  },
+  "reads": [
+   "<ROOT>/home/work"
+  ],
+  "writes": [],
+  "internet": 1,
+  "downloads": [
+   {
+    "url": "x"
+   }
+  ],
+  "at": 5,
+  "lastUsed": 9
+ },
+ "zipper": {
+  "hashes": {
+   "tool.json": "d14724c69ced304a937727abd16a6c1a465eee3fb0e6b1d5f45d6a0a3dbae0c4",
+   "tool.mjs": "11f5b347b2f87f53c2696088d9accd405c8c0dea91e93f34c485bf5bdb961a23",
+   "gone.txt": "00"
+  },
+  "on": false,
+  "what": "Zips folders",
+  "at": 3
+ },
+ "changed_one": {
+  "hashes": {
+   "tool.json": "1aa031613b1f1c7e86405c4283ca865cc806ecbc2bf06754c9aaa59e5aa4e3cb",
+   "tool.mjs": "4b156d842441f31222e2da30471a4f6441a5cf31cb24cb0d6274a1b284a1927d"
+  },
+  "on": true
+ },
+ "missing_one": {
+  "hashes": {},
+  "what": "Gone"
+ },
+ "no_spec": {
+  "hashes": {
+   "tool.mjs": "079a2886089864cf031146eb22acf83bf0509626916f646604b453849cd2e60b"
+  },
+  "what": "No card"
+ },
+ "Alpha": {
+  "hashes": {},
+  "deleted": 1
+ }
+}

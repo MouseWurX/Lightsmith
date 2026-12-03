@@ -26,6 +26,13 @@
       "/brains/2/room/65536/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
       "/brains/2/room/131072/fits": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared",
       "/brains/2/room/131072/roomGB": "room is this computer's RAM (os.totalmem) plus the card, so it changes with the computer that recorded it; needGB is compared"
+    },
+    "/api/hands": {
+      "/selfTools/netGuard": "whether Node itself can keep a made tool off the network (its --allow-net flag): Node's own runtime, not a setting; Lightsmith says false until it runs made tools itself",
+      "/packs/netGuard": "the same flag, for tool packs"
+    },
+    "/api/prompts": {
+      "/prompts/3/id": "a repeated id gets a new one made of the time and two random characters (its shape is unit-tested in helpers.rs)"
     }
   },
   "homes": {
@@ -51,7 +58,24 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons",
+      "GET /api/hands",
+      "GET /api/lock/state",
+      "GET /api/lock",
+      "GET /api/quarantine",
+      "GET /api/no-internet",
+      "GET /api/private-web",
+      "GET /api/trace-log",
+      "GET /api/memory/text",
+      "GET /api/lab/diffusion"
     ],
     "chatty": [
       "GET /api/history",
@@ -111,7 +135,14 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "many": [
       "GET /api/settings",
@@ -127,7 +158,15 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "broken": [
       "GET /api/settings",
@@ -143,7 +182,15 @@
       "GET /api/cloud",
       "GET /api/catalog/latest",
       "GET /api/engines/check",
-      "GET /api/capabilities"
+      "GET /api/capabilities",
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "status-coding": [
       "GET /api/status",
@@ -194,7 +241,15 @@
       "GET /api/models/caps?name=gemma4:e4b",
       "GET /api/settings",
       "GET /api/models",
-      "GET /api/roles"
+      "GET /api/roles",
+      "GET /api/talk",
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
     ],
     "brains-ollama": [
       "GET /api/presets?session=main",
@@ -209,7 +264,8 @@
       "GET /api/settings",
       "GET /api/models",
       "GET /api/roles",
-      "GET /api/status"
+      "GET /api/status",
+      "GET /api/talk"
     ],
     "place": [
       "GET /api/brain-place",
@@ -424,6 +480,103 @@
       "GET /api/roles",
       "GET /api/settings",
       "GET /api/presets?session=123"
+    ],
+    "voice": [
+      "GET /api/talk",
+      "GET /api/voice/samples"
+    ],
+    "voice-bare": [
+      "GET /api/talk",
+      "GET /api/voice/samples"
+    ],
+    "lab": [
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
+    ],
+    "lab-off": [
+      "GET /api/lab/recipes",
+      "GET /api/lab/measures",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/runs",
+      "GET /api/lab/learn",
+      "GET /api/lab/guard",
+      "GET /api/lab/lessons"
+    ],
+    "hands": [
+      "GET /api/hands"
+    ],
+    "hands-off": [
+      "GET /api/hands"
+    ],
+    "forge": [
+      "GET /api/lab/steps",
+      "GET /api/lab/protocol",
+      "GET /api/lab/pipelines"
+    ],
+    "forge-missing": [
+      "GET /api/lab/steps",
+      "GET /api/lab/protocol",
+      "GET /api/lab/pipelines"
+    ],
+    "kit": [
+      "GET /api/howtos",
+      "GET /api/own-kit",
+      "GET /api/adventure/journey/trophies"
+    ],
+    "kit-broken": [
+      "GET /api/howtos",
+      "GET /api/own-kit",
+      "GET /api/adventure/journey/trophies"
+    ],
+    "prompts": [
+      "GET /api/prompts",
+      "GET /api/honesty"
+    ],
+    "prompts-none": [
+      "GET /api/prompts",
+      "GET /api/honesty"
+    ],
+    "refs": [
+      "GET /api/refs"
+    ],
+    "refs-broken": [
+      "GET /api/refs"
+    ],
+    "refs-nofile": [
+      "GET /api/refs"
+    ],
+    "safety": [
+      "GET /api/lock/state",
+      "GET /api/lock",
+      "GET /api/quarantine",
+      "GET /api/no-internet",
+      "GET /api/private-web",
+      "GET /api/trace-log"
+    ],
+    "safety-bare": [
+      "GET /api/lock/state",
+      "GET /api/lock",
+      "GET /api/quarantine",
+      "GET /api/no-internet",
+      "GET /api/private-web",
+      "GET /api/trace-log"
+    ],
+    "memory": [
+      "GET /api/memory/text"
+    ],
+    "memory-sealed": [
+      "GET /api/memory/text"
+    ],
+    "diffusion": [
+      "GET /api/lab/diffusion"
+    ],
+    "diffusion-off": [
+      "GET /api/lab/diffusion"
     ]
   },
   "ignoreFiles": {

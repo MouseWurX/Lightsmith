@@ -1,0 +1,135 @@
+{
+  "GET /api/refs": {
+    "status": 200,
+    "body": [
+      {
+        "id": "a",
+        "name": "Castle",
+        "kind": "scene",
+        "notes": "",
+        "file": "a.png",
+        "added": "2026-11-01",
+        "width": 640,
+        "height": 480,
+        "turn": 1,
+        "url": "/refs/a.png"
+      },
+      {
+        "id": "b",
+        "name": "Phone photo",
+        "kind": "character",
+        "file": "b.jpg",
+        "width": 800,
+        "height": 1200,
+        "turn": 6,
+        "url": "/refs/b.jpg"
+      },
+      {
+        "id": "c",
+        "name": "Upside down",
+        "kind": "chat",
+        "file": "c.jpg",
+        "width": 300,
+        "height": 200,
+        "turn": 3,
+        "url": "/refs/c.jpg"
+      },
+      {
+        "id": "d",
+        "kind": "style",
+        "file": "d.jpg",
+        "width": 50,
+        "turn": 1,
+        "height": 60,
+        "url": "/refs/d.jpg"
+      },
+      {
+        "id": "e",
+        "file": "e.webp",
+        "width": 1000,
+        "height": 700,
+        "turn": 1,
+        "url": "/refs/e.webp"
+      },
+      {
+        "id": "f",
+        "file": "f.webp",
+        "width": 33,
+        "height": 44,
+        "turn": 1,
+        "url": "/refs/f.webp"
+      },
+      {
+        "id": "g",
+        "file": "g.webp",
+        "width": 320,
+        "height": 240,
+        "turn": 1,
+        "url": "/refs/g.webp"
+      },
+      {
+        "id": "h",
+        "file": "h.txt",
+        "width": 0,
+        "height": 0,
+        "turn": 1,
+        "url": "/refs/h.txt"
+      },
+      {
+        "id": "i",
+        "file": "i.png",
+        "width": 0,
+        "height": 0,
+        "turn": 1,
+        "url": "/refs/i.png"
+      },
+      {
+        "id": "j",
+        "file": "j.jpg",
+        "width": 90,
+        "height": 80,
+        "turn": 1,
+        "url": "/refs/j.jpg"
+      },
+      {
+        "id": "gone",
+        "file": "missing.png",
+        "width": 0,
+        "height": 0,
+        "turn": 1,
+        "url": "/refs/missing.png"
+      },
+      {
+        "id": "kept",
+        "file": "a.png",
+        "width": 9,
+        "turn": 2,
+        "url": "/refs/a.png"
+      },
+      {
+        "id": "kept2",
+        "file": "a.png",
+        "width": 9,
+        "height": 7,
+        "turn": 8,
+        "url": "/refs/a.png"
+      },
+      {
+        "id": "slash",
+        "file": "/a.png",
+        "width": 640,
+        "height": 480,
+        "turn": 1,
+        "url": "/refs//a.png"
+      },
+      {
+        "id": "empty",
+        "file": "",
+        "width": 0,
+        "height": 0,
+        "turn": 1,
+        "url": "/refs/"
+      }
+    ]
+  }
+}

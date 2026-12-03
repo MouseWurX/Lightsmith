@@ -2417,7 +2417,7 @@ pub fn clean_style(st: Option<&Value>) -> Value {
 }
 
 /// no-internet.js noInternetOf (for the saved value).
-fn no_internet_of(v: Option<&Value>) -> Value {
+pub(crate) fn no_internet_of(v: Option<&Value>) -> Value {
     let v = js::or(v, &Value::Null);
     let allow: Vec<Value> = unique(js::concat_list(get(v, "allow").filter(|a| a.is_array())).iter().map(|s| clean_site(&js::string_or_empty(Some(s)))).filter(|s| !s.is_empty()).map(sv).collect()).into_iter().take(200).collect();
     json!({ "on": is_true(get(v, "on")), "home": not_false(get(v, "home")), "bobNet": not_false(get(v, "bobNet")), "allow": allow })
@@ -2461,7 +2461,7 @@ fn clean_site(s: &str) -> String {
         String::new()
     }
 }
-fn clean_private_web(x: Option<&Value>) -> Value {
+pub(crate) fn clean_private_web(x: Option<&Value>) -> Value {
     let o = x.filter(|v| v.is_object()).cloned().unwrap_or(json!({}));
     let route = get(&o, "route").and_then(Value::as_str).map(trim).filter(|r| route_ok(r)).map(|r| r.strip_suffix('/').unwrap_or(r).to_string()).unwrap_or_default();
     json!({ "on": is_true(get(&o, "on")), "route": route, "otherSources": not_false(get(&o, "otherSources")), "humanCheck": is_true(get(&o, "humanCheck")) })

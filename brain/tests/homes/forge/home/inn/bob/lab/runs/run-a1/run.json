@@ -1,0 +1,23 @@
+{
+  "id": "run-a1",
+  "pipeline": "alpha",
+  "pipelineStep": 0,
+  "step": "baseline-eval",
+  "name": "Baseline eval",
+  "state": "done",
+  "started": "2026-11-05T11:00:00.000Z",
+  "scores": {
+    "acc": 0.5,
+    "speed": "x"
+  },
+  "outputs": [
+    {
+      "kind": "report",
+      "path": "/x/report.md",
+      "name": "report"
+    }
+  ],
+  "cost": {
+    "usd": 1.234
+  }
+}

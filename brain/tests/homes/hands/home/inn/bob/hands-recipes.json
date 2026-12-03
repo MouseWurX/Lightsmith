@@ -1,0 +1,27 @@
+[
+ {
+  "name": "Build",
+  "cmd": "npm",
+  "args": [
+   "run",
+   "build"
+  ],
+  "cwd": "<ROOT>/home/work",
+  "saved": 1
+ },
+ {
+  "name": "",
+  "cmd": "x"
+ },
+ null,
+ {
+  "name": "No command"
+ },
+ {
+  "name": "Test",
+  "cmd": "npm",
+  "args": [
+   "test"
+  ]
+ }
+]

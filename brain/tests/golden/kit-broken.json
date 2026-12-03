@@ -1,0 +1,20 @@
+{
+  "GET /api/adventure/journey/trophies": {
+    "status": 200,
+    "body": {
+      "trophies": []
+    }
+  },
+  "GET /api/howtos": {
+    "status": 500,
+    "body": {
+      "error": "Cannot read properties of null (reading 'deleted')"
+    }
+  },
+  "GET /api/own-kit": {
+    "status": 500,
+    "body": {
+      "error": "Cannot read properties of null (reading 'deleted')"
+    }
+  }
+}

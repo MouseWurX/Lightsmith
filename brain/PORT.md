@@ -62,11 +62,44 @@ not see a change made to a chat it holds in memory.
 | 4 | speed | GET /api/speed-test, /api/pc-check | ported, parity on 3 place homes, Check this PC's Windows facts unit-tested; cut-over: running is Node's brain.speedTesting, and Check this PC leaves Node's own engine and painter (by process id) out of the other apps on the card |
 | 4 | speed-log | GET /api/speed-log | ported, parity on 3 place homes; can switch on now (reads speed-log.json) |
 | 4 | releases | GET /api/engines/latest | ported; parity on the answers made before GitHub is asked (no such engine, no build for this computer), the GitHub part unit-tested with a fake; can switch on now |
+| 4 | voice | GET /api/talk, /api/voice/samples (voice.rs) | ported, parity on 2 voice homes (Kokoro, Piper and Chatterbox set up, samples saved and shipped, xAI picked with a key; nothing set up) and 5 older homes; can switch on now (Node reads settings, keys.json and the voice files on each call) |
+| 4 | voice: run | POST /api/transcribe, /api/speak, /api/talk/hear, /api/talk/say, /api/voice/sample | cut-over, not wired: what each one starts or sends (whisper-cli, Piper, the Kokoro and Chatterbox worker with its job line, Bob's own ears and their request, Ollama, an OpenAI-style address, xAI's hearing and voice), the words read aloud, the voice per Bob and the words heard are byte-identical to Node's in 33 cases (tests/voice_args.rs); left: running them (the worker kept ten minutes, the ears' start and stop) and raw bodies in `Call` and `Reply` for the recording in and the sound out |
+| 4 | voice: writes | POST /api/talk (talkWithBob, talkCloud, talkCloudVoice, the xAI key), /api/voice/samples/clear | Node's: settings.json and keys.json writes (the other settings writes' port) |
+| 4 | hands | GET /api/hands (hands.rs) | ported, parity on 2 Hands homes (folders offered and allowed, recipes, file jobs and runs, tools Bob made in every state, tool packs, 20 connected apps with hands-run.js checkCommand's refusals, Sort and rename examples; everything off with the limits lifted and a file job Node can't read) and 3 older homes; cut-over: what is running, the made-tools sandbox check and the started connected apps are Node's memory (Rust gives a Bob that has started nothing) |
+| 4 | hands: schedules | GET /api/hands/schedules | not started: the next run is worked out in the computer's own time zone, which `Machine` does not carry yet (as for rent), and Node renames a schedules.json it can't read while answering |
+| 4 | hands: writes | POST /api/hands/{settings,stop,stop-all,hold,quick,undo,recipes,selftest,pwned,run-recipe,mytools,sandbox,mcp,packs,browser}, POST /api/hands/schedules | not started (cut-over: Hands' running commands, MCP apps, the Windows task) |
+| 4 | lab | GET /api/lab/recipes, /api/lab/measures, /api/lab/brain-scores, /api/lab/runs (lab.rs) | ported, parity on 2 Lab homes (lesson sets of every kind, Challenges scores old and new, measurements, step runs; the Lab off) and 5 older homes; can switch on now (Node reads these files on each call) |
+| 4 | lab-live | GET /api/lab/learn, /api/lab/guard, /api/lab/lessons | ported, parity on the same 7 homes; cut-over: ready, why, wake, busy, brain and ctx are Node's engine in memory (learnBrain); Rust gives Node's answer with no brain loaded |
+| 4 | lab-live: diffusion | GET /api/lab/diffusion (lab_pages.rs) | ported, parity on 2 diffusion homes (the runner in Brain Engine's folder; brains of the diffusion kinds in any case, others and a file that isn't GGUF left out; the Lab off, 403) and the fresh home; cut-over: now (what is writing, or was last) is Node's memory, and Node lists the brains its shop held at start; Rust gives nothing written yet |
+| 4 | lab-pages | GET /api/lab/steps, /api/lab/protocol, /api/lab/pipelines (lab_pages.rs) | ported, parity on 2 Forge homes (the Forge found with its scripts, lesson sets cleaned or not, a step job, a protocol job with its log, pairs and sweeps; the Forge named but missing; saved pipelines running, done and not started, with runs older and newer, skipped steps, a step name Bob doesn't know, rented steps packed into blocks, score charts, costs, a pipeline and a run written with a byte-order mark, files that aren't pipelines); can switch on now (Node reads these files on each call) |
+| 4 | lab: more reads | GET /api/lab, /api/lab/forge, /senses, /console, /console/choices, /context, /turbo, /teach, /watch, /best, /plus (lab-routes.js and the pages it hands on to) | not started: most need the Lab's GGUF reader (lab-gguf.js readGguf and brainFacts: every tensor's size, experts, layers, the guesser layers), the Lab's tools found (labEngineDirs) and its run list, which Node loads at start and keeps in memory |
+| 4 | lab: jobs | POST /api/lab/* (about 70: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline, protocol, queue, mistakes, recheck, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, mode, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
+| 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
+| 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests). GET /api/rent is cut-over: the running machines, the leftovers found at start, the Hire it approval and the cached ledger are Node's memory; it also needs the key lookup Node does (environment, ~/.config/bob/env on Mac and Linux, the Windows registry, the sealed key store) and the month's start in the computer's own time zone, which `Machine` does not carry yet |
+| 4 | pictures | the picture engine behind the agent's picture tools (painter.rs: sd-server or sd-cli) | cut-over, not wired: sd-cli's and sd-server's command lines, the sd-server request body, the memory-saving flags for each card size (paintFlags), the output name and the made-file check are byte-identical to Node's in 39 cases (tests/painter_args.rs); left: running them (sd-server's start, idle unload, graphics-card headroom, restarts, the /sdcpp/v1 calls and their progress), ComfyUI, Now running's picture line |
+| 4 | pictures: writes | POST /api/more-pictures | not started (settings write and a download) |
+| 4 | bob-net | GET /api/share-brains, /share-brains/links, /share-brains/link-log, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/glance, /bob-net/carry-out, /bob-net/find, /bob-net/pair, /lend/hello, /lend/powers | not started |
+| 4 | bob-net: writes | POST /api/share-brains, /share-brains/wifi, /net-chat/answer, /bob-net/cards, /bob-net/introduce, /bob-net/carry, /bob-net/carry-out, /bob-net/pair, /bob-net/answer, /lend/card, /lend/chat, /api/guest/jobs* (share-jobs.js) | not started (cut-over: other computers, never contacted in tests) |
+| 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} | not started |
+| 4 | bob-net: pairing | /api/pair/hello, /pair/ask, /pair/status, /pair/finish (through the door only) | not started |
+| 4 | everyday | /api/everyday/{today,seen,focus,profiles,spending}, /api/checkins, /api/routines, /api/users/switch, /api/digest/now, /api/weekly | not started |
+| 4 | games | /api/games*, /api/adventure* (games.js, adventure.js) | not started |
+| 4 | rooms | /api/telegram, /api/discord, /api/rooms/discord, /api/email-account, /api/coding-agents*, /api/claude-door | not started |
+| 4 | refs | GET /api/refs (refs.rs) | ported, parity on 3 homes (PNG, JPEG upright, on its side and upside down with the EXIF note little- and big-endian, WebP of all three kinds, words, a cut-off file, a missing file, sizes kept in refs.json, a name with a leading slash, an empty name; a null entry and a name that isn't text, both 500 as in Node); can switch on now (Node reads the shelf on each call) |
+| 4 | memory | GET /api/memory/text (memory.rs) | ported, parity on 2 memory homes (a file with a byte-order mark, Windows line ends, a byte that isn't UTF-8 and a zero byte; a scrambled file, 401 as Node answers while locked) and the fresh home (no file); cut-over: Node opens a scrambled file once the passcode was typed (the key is its memory), Rust never does |
+| 4 | memory: more | /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, POST /api/memory/text, POST /api/refs* | not started (GET /api/memory/sources needs the housekeeper's chat summaries Node holds and the day in the computer's own time zone; GET /api/fade needs the chat history Node holds and the clock; GET /api/amnesia counts what Bob made, Node's made list) |
+| 4 | safety | GET /api/lock/state, /api/lock, /api/quarantine, /api/no-internet (safety.rs) | ported, parity on 2 safety homes (a lock switched off with a passcode, the idle time past a day and encryption ticked; quarantine on with someone in it and more history than shown, a retired reviewer name on the clan roll; allowed sites of every shape; nothing set, a quarantine file of the wrong shapes and a reviewer with no name) and the fresh home; can switch on now (Node reads these files and settings on each call) |
+| 4 | safety-live | GET /api/private-web, /api/trace-log (safety.rs) | ported, parity on the same 3 homes (log files rolled, live, kept and others beside them); cut-over: Private web's desktop and browser are the desktop window's (Electron), the monitoring log's recent turns are Node's memory (Rust gives what Node gives with no window and nothing logged yet) |
+| 4 | safety: more | POST /api/lock, /lock/now, /lock/reset, /lock/spare/*, /api/spares, /api/secrets, /api/phone-access, /phone-access/firewall, /api/apps-door, /api/quarantine/*, POST /api/private-web, /api/no-internet, /api/trace-log, GET /api/trace-log/text, /api/net-log | not started: the writes; GET /api/lock/reset and /api/spares are Node's spare keys and other Bobs in memory, /api/secrets is the locked box (the system's key keeper), /api/phone-access asks the network and the firewall, /api/apps-door needs the door's key from config.json (a secret Rust leaves out of cfg) and the Tailscale addresses, /api/trace-log/text is plain text (raw bodies), /api/net-log is Node's memory |
+| 4 | helpers | GET /api/howtos, /api/own-kit, /api/adventure/journey/trophies (helpers.rs) | ported, parity on 2 kit homes (how-tos live, on the shelf and past their 30 days, made tools live and shelved, trophies cleaned and kept; a null how-to and a trophies file that isn't a list); can switch on now (Node reads these files on each call) |
+| 4 | prompts | GET /api/prompts, /api/honesty (helpers.rs) | ported, parity on 2 homes (saved prompts cleaned, named from their words, ids kept, repeated or made; honesty scores before and after ten answers, corrections over the answers, kinds of every shape; nothing saved); cut-over: canPick is whether Bob's own window has the file picker (Electron, Node's memory), and Node reads honesty.json once and keeps it in memory |
+| 4 | helpers: more | POST /api/howtos, /api/own-kit, /api/prompts; /api/more-tools, /api/search-backup, /api/harness*, /api/crash*, /api/health, /api/quiet, /api/settings-undo, /api/chat/try, /api/guest, /api/gpu, /api/downloads | not started (GET /api/more-tools needs the locked store; /api/quiet and /api/harness need the computer's own time zone) |
+| 4 | files | /api/file, /file/info, /file/peek, /file/doc, /file/pdf, /api/thumb, /api/song, /api/made, /api/home, /api/open, /api/clipboard, /api/save-as, /api/diagram/save, /api/help-bundle, /api/chats/share, /chats/look, /chats/bring-in, /api/open-at, /api/jobs/undo | not started |
+| 4 | app | /api/backup*, /api/update/*, /api/quit, /api/uninstall, /api/watchdog/restart, /api/window-front, /api/window-bar, /api/activity, /api/wake, /api/stop-after, /api/gaming-lock, /api/pick-folder, /api/self-work/copy | not started |
 | 5 | chat-writes | POST /api/chat/msg-edit, /api/chat/msg-delete, /api/chat/redo, /api/chat/clear, /api/pins, /api/pin, /api/topics/{rename,edit,pin,fade,merge,move,accept}, GET /api/chats/save (Markdown and JSON); fading in delete mode (the desk's minute timer) | cut-over: 47 calls on the chat-writes home, each write compared with Node by its answer and the files it changed (tests/parity.rs); the sweep unit-tested |
 | 5 | settings-writes | POST /api/settings | cut-over: 65 calls on the settings-writes home, each answer and settings.json compared with Node; the keys that do more than save answer 501 by name (below) |
 | 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download}, /api/presets, /api/presets/pick | cut-over: 49 calls on the model-writes home, each answer and the files it changed compared with Node; starting a download answers 501 |
 | 6 | write inventory | every other POST outside Lab, hands, voice, pictures and Bob-Net (listed by area under "Write routes still Node's") | not started |
-| 4 | the rest | Lab, hands, voice, pictures, Bob-Net, ... | not started |
 
 ## Writes (cut-over groups)
 
@@ -284,6 +317,132 @@ Writes that stay Node's, and what each would take:
 | POST /api/guppi-cal/stop | stopping the Lab job when it is GUPPI's calibration |
 | POST /api/guppi-cal/forget | deleting pc-profile.json and telling the running engine to reload GUPPI's profile (guppiReload) |
 | POST /api/speed-test | the running engine and agent: freeing the chat brain, waking it, two timed chat requests with the start prompt (first word, whole answer, words a second), the busy checks (turns, the queue) and writing speed-tests.json |
+
+## Voice (voice.rs)
+
+- GET /api/talk and GET /api/voice/samples read settings, keys.json (whether an xAI key is there, never its value),
+  the voice files Get models put in, the workshop's ready.json and Python, the samples made here
+  (<data>/voice-samples) and the samples shipped with Bob: cfg.voiceSamplesDir, else public/voice-samples beside the
+  program (`Machine::app_dir`). Lightsmith's package has to carry Bob's shipped samples there before this group is
+  switched on in the app; the parity homes name their own folder in config.json.
+- What hearing and speaking start or send is built by `hear_plan` and `say_plan` (and `xai_hear`, `xai_say`) and
+  checked against Bob's own functions in tests/voice_args.rs (tests/voice/node-voice.mjs runs them with execFile,
+  spawn and fetch replaced; nothing starts and nothing leaves the computer). The processor count (whisper's `-t`,
+  the ears' threads) and the temporary file names are passed in.
+- Deliberate difference to make when the runners are written: Node gives Bob's own ears 90 seconds in all for one
+  hearing (a brain call); Lightsmith's rule is a connect timeout only, with /health asked before the ears are called
+  lost. whisper-cli's and Piper's 60-second limits are programs, not brain calls, and stay as Node has them.
+- Node behaviour kept: a reply that is only code is read aloud as "(code)" (the code fence becomes those words before
+  the empty check, so "Nothing to say." never comes from it); an unclosed code fence pairs its backticks with the next
+  ones as inline code; links become "a link" only with something after "://". Chatterbox's label says
+  "voices\bob.wav" with a backslash on every system. A sample made here counts as out of date only for Chatterbox,
+  when bob.wav is newer.
+
+## The Lab (lab.rs)
+
+- The fixed lists come from Bob's source through `node brain/tools/rest-tables.mjs <bob>/app` (data/rest-tables.json:
+  recipes, the Lab test's parts as usageOptions gives them with no lesson sets, the Challenges packs with their
+  versions and classes, the Learn cards, Guard rails' demo and choices, the lessons). Run it again when Bob changes
+  them, then record again.
+- The brains the Lab can work on (labBrains) are the catalogue's chat, coding, vision, thinking, small and tiny
+  brains found here, the Lab's own from lab/made.json, then the person's own brain files (ownModels), one per file.
+  The GGUF facts the big GET /api/lab shows for each are not read yet.
+- The Forge (the model-lab folder) is config.json's forgeDir (trimmed), else model-lab or bob-model-lab in Bob's home,
+  else model-lab beside the program. For Node that is Bob's source; for Lightsmith it is its own folder, so a Forge
+  that only sits in Bob's source is found by Node and not by Rust. The parity homes name their Forge in config.json.
+- Node behaviour kept: two Challenges score files for the same brain don't add up: the later file by name replaces the
+  earlier one's row on the Brains page, whatever their dates (a speed-only file named after a full one leaves the
+  brain with no scores). A score's version stamp must be a number ("2" counts as an old version). A step run with no
+  start time sorts before every dated one (String(undefined) is compared). A lesson set's count counts lines that
+  aren't blank, so a set written with Windows line ends counts the same. Lesson sets, score files and the done list
+  are read with JSON.parse, so a file that starts with a byte-order mark counts as missing, except the Lessons done
+  list, which drops the mark.
+
+- GET /api/lab/pipelines is lab-step-run.js pipelinesView with lab-pipelines.js (listPipelines, pipelineProgress,
+  pipelineScores, packBlocks, blockDraft, protocolPipeline). Node behaviour kept: a step whose name Bob doesn't know is
+  left out of the blocks, so the rented steps on either side of it are packed into one rental. A run counts for a step
+  only when its place in the pipeline is a whole number (a place written as "2" never counts) and it ran that very
+  step. A skipped step stays skipped unless its latest run is done, and a cost that isn't a number counts as 0. Run
+  records and pipelines are read with a byte-order mark dropped (lab-runs.js and lab-pipelines.js do; GET
+  /api/lab/runs now does the same). The whole protocol lists the steps the Forge has scripts for, so a home whose only
+  Forge sits in Bob's source differs (see above); the parity homes name their Forge.
+
+## Hands (hands.rs)
+
+- GET /api/hands is hands.js handsView. The fixed lists (the Hands and their words per system, the hard limits, the
+  Sort and rename tokens and samples, the connected-app presets) come from Bob's source through
+  `node brain/tools/rest-tables.mjs <bob>/app`, and so do hands-run.js's command rules, which Bob doesn't export: the
+  generator reads them from the file's text. `check_command` is the whole of checkCommand (programs never run, script
+  hosts, sending programs, the text patterns run as JavaScript reads them, paths to secrets and to Bob's own settings,
+  scripts read and checked, .bat arguments, cmd's switches), ready for run_command and recipes later.
+- The usual folders in the home folder, the home folder as a connected app's working folder and the places uvx is
+  looked for are the computer's own, asked through the `Machine`.
+- mcp.js slug folds accents with NFKD; Rust has no Unicode normalization of its own, so the generator writes Node's
+  decomposition of every character that holds a letter or digit (data/rest-tables.json, hands.nfkd).
+- Deliberate difference: netGuard (selfTools and packs) is whether the Node running Bob accepts --allow-net; Lightsmith
+  says false until it runs made tools itself. The parity test leaves both out.
+- Node behaviour kept: a file job without steps (or a null one) among the newest 15 makes the whole page a 500 with
+  the TypeError's words. A connected-app record that is null empties the list. A made tool's size adds up until the
+  first file that can't be read. Recipes, the run log, the journal, the made tools and the connected apps are read with
+  JSON.parse, so a byte-order mark makes them empty; the tool packs' list drops the mark. Node's GET also clears made
+  tools past their 30 days on the shelf and opens the locked store for the apps' keys (writes); Rust only reads, and
+  its answer is the same since the view lists neither.
+
+## Bob's own kit (helpers.rs)
+
+- GET /api/howtos is howtos.js list, GET /api/own-kit is own-kit.js ownKitView (the made tools come from hands.rs
+  `list_tools`, live or on the shelf) and GET /api/adventure/journey/trophies is adventure-journey.js loadTrophies with
+  journey-rules.js cleanTrophy. The keep times, the most kept and the trophy shapes and styles come from Bob's source
+  through rest-tables.mjs.
+- Node behaviour kept: a how-to that is null makes both pages a 500 with the TypeError's words. A shelved how-to
+  without steps does the same on Own kit. How-tos are read with JSON.parse (a byte-order mark empties them); the
+  trophies file drops the mark. A trophy keeps its first copy and its duplicates alike (ids are not made unique).
+- Node's GETs also write: they clear how-tos and made tools past their 30 days on the shelf. Rust leaves those out
+  of the answer without touching the files, so the answer is the same.
+- GET /api/prompts is prompts.js promptsView with prompt-words.js cleanList; GET /api/honesty is honesty-score.js
+  HonestyScores view. Node behaviour kept: a prompt with a missing or repeated id gets a new one from the clock and
+  two random characters on every read (it is only written when the list changes), so the id changes from one look to
+  the next. A text kinds record counts each of its characters as a kind, and the most frequent kind names only the
+  ten Bob knows ("was corrected" for the rest).
+
+## The reference shelf (refs.rs)
+
+- GET /api/refs is refs.js RefShelf list, each entry with info and its address. `image_info` is imageinfo.js: the
+  size and turn from a PNG's header, a JPEG's markers and its EXIF orientation (width and height swapped for turns
+  5 to 8), and the three WebP kinds, read from the file's first 256 KB; anything it can't read is 0 by 0, upright.
+- Node behaviour kept: an entry with a width and a turn keeps them as written (and no height when it has none), even
+  when the picture says otherwise. A null entry, or one whose file isn't text, makes the whole shelf a 500 with
+  Node's words. Node also writes a size it had to read into refs.json and makes the references folder while
+  answering; Rust only reads, so it reads the picture again next time and answers the same.
+
+## Safety pages (safety.rs)
+
+- GET /api/lock and /api/lock/state are lock.js lockView and server.js's own answer; Rust answers only while the lock is
+  off (`Brain::may_answer`), so open is false and here 0. GET /api/quarantine is quarantine.js quarantineView with
+  clan.js copyName for the reviewer, GET /api/no-internet noInternetView, GET /api/private-web privateWebView and GET
+  /api/trace-log traceLogView. The fixed lists (the triggers, what No internet stops and keeps, the log sizes, the clan's
+  names) come from Bob's source through rest-tables.mjs; clan.js's last list of names is read from its text.
+- Node behaviour kept: GET /api/quarantine names a new reviewer the first time and writes the name to the clan roll
+  (inn/bob/clan.json) while answering; Rust works out the same name from the roll and writes nothing, so it gives the
+  same name on every call. A reviewer on the roll with no name leaves reviewer out of the answer. A roll without a list
+  of copies makes the page a 500 with Node's TypeError. A lock switched off still says passcodeSet when a passcode is
+  kept, and an idle time written as text counts ("2000.5" is a day at most, 1440). A Private web route keeps the case
+  it was typed in ("SOCKS5h://...") and loses one trailing slash. Log files are counted by their names.
+
+## Pictures (painter.rs)
+
+- What Bob's own painter starts is built by `cli_args` (sd-cli, one picture or clip) and `server_args` with
+  `server_exe` (sd-server, the usual route), and what sd-server's /sdcpp/v1/img_gen or vid_gen gets by
+  `request_for`; tests/painter_args.rs checks them, `paint_flags`, `painting_available`, `frames_for` and
+  `check_output` against Bob's own functions (tests/painter/node-painter.mjs runs them with spawn replaced; nothing
+  starts and nothing leaves the computer). The seed, the day and the random id are passed in.
+- "A matched setting failed once" (tuning.js fitBroken) is Node's memory until a restart; here it is an argument.
+- Node behaviour kept: hand-set extraArgs go to sd-cli as written, so a video model with "-M vid_gen" among them
+  gets that pair twice (sd-server's line drops them). A start picture's strength is kept within 0.1 and 0.95, and 0
+  or text that isn't a number means 0.6. Every picture is named after the day and a random id, and sd-cli's result
+  is the newest file in the pictures folder that starts with that name. The small-card fit keeps a clipOnCpu that
+  is set but not true or false as written (only its truth counts). sd-server's submit has a 30-second limit; it is
+  a program's queue, not a brain call, and stays as Node has it.
 
 ## Running it (off by default)
 

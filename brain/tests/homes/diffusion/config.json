@@ -1,0 +1,51 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ },
+ "ownModels": [
+  {
+   "id": "own-dream",
+   "name": "Dream",
+   "gguf": "<ROOT>/home/own/dream.gguf"
+  },
+  {
+   "id": "own-llada",
+   "name": "Llada",
+   "gguf": "<ROOT>/home/own/llada.gguf"
+  },
+  {
+   "id": "own-plain",
+   "name": "Plain",
+   "gguf": "<ROOT>/home/own/plain.gguf"
+  },
+  {
+   "id": "own-fake",
+   "name": "Fake",
+   "gguf": "<ROOT>/home/own/fake.gguf"
+  }
+ ]
+}

@@ -15,12 +15,20 @@ pub mod chats;
 pub mod core_config;
 pub mod history;
 pub mod config;
+pub mod hands;
 pub mod hash;
+pub mod helpers;
+pub mod refs;
+pub mod safety;
 pub mod home;
 pub mod host;
 pub mod js;
 pub mod model_writes;
+pub mod lab;
+pub mod lab_pages;
+pub mod memory;
 pub mod models;
+pub mod painter;
 pub mod outside;
 pub mod place;
 pub mod releases;
@@ -29,6 +37,7 @@ pub mod settings;
 pub mod settings_write;
 pub mod setup;
 pub mod speed;
+pub mod voice;
 pub mod engine;
 pub mod status;
 
@@ -207,6 +216,55 @@ pub const ROUTES: &[Route] = &[
     Route { group: "speed", method: "GET", path: "/api/pc-check", handle: speed::pc_check },
     Route { group: "speed-log", method: "GET", path: "/api/speed-log", handle: speed::speed_log },
     Route { group: "releases", method: "GET", path: "/api/engines/latest", handle: releases::latest },
+    // Voice (voice.rs): Talk with Bob's switches and the voice samples list. They read files only (can switch on now).
+    Route { group: "voice", method: "GET", path: "/api/talk", handle: voice::get_talk },
+    Route { group: "voice", method: "GET", path: "/api/voice/samples", handle: voice::get_samples },
+    // The Lab's reads (lab.rs). "lab" reads files only (can switch on now); "lab-live" also says whether Node's engine
+    // has a brain loaded (cut-over: Rust gives Node's answer with none loaded).
+    Route { group: "lab", method: "GET", path: "/api/lab/recipes", handle: lab::get_recipes },
+    Route { group: "lab", method: "GET", path: "/api/lab/measures", handle: lab::get_measures },
+    Route { group: "lab", method: "GET", path: "/api/lab/brain-scores", handle: lab::get_brain_scores },
+    Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/lessons", handle: lab::get_lessons },
+    // The Diffusion page (lab_pages.rs), cut-over: what is writing now is Node's memory, and Node lists the brains it
+    // found at start.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/diffusion", handle: lab_pages::get_diffusion },
+    // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
+    // are Node's memory (Rust gives a Bob that has started nothing).
+    Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
+    // The Lab's step pages (lab_pages.rs): files only (can switch on now). The Forge is looked for in config.json's
+    // forgeDir, Bob's home, then beside the program (Lightsmith's, not Bob's source).
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/protocol", handle: lab_pages::get_protocol },
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/pipelines", handle: lab_pages::get_pipelines },
+    // Bob's own kit and keepsakes (helpers.rs): files only (can switch on now). Node also clears how-tos and made
+    // tools past their 30 days on the shelf while answering; Rust leaves them out without touching the files.
+    Route { group: "helpers", method: "GET", path: "/api/howtos", handle: helpers::get_howtos },
+    Route { group: "helpers", method: "GET", path: "/api/own-kit", handle: helpers::get_own_kit },
+    Route { group: "helpers", method: "GET", path: "/api/adventure/journey/trophies", handle: helpers::get_trophies },
+    // Saved prompts and honesty scores (helpers.rs), cut-over: canPick is Bob's own window's file picker (Electron, in
+    // Node's memory), and Node reads honesty.json once and keeps it.
+    Route { group: "prompts", method: "GET", path: "/api/prompts", handle: helpers::get_prompts },
+    Route { group: "prompts", method: "GET", path: "/api/honesty", handle: helpers::get_honesty },
+    // The reference shelf (refs.rs): files only (can switch on now). Node also writes a size it had to read from a
+    // picture into refs.json while answering; Rust reads it again each time, so the answer is the same.
+    Route { group: "refs", method: "GET", path: "/api/refs", handle: refs::get_refs },
+    // The safety pages (safety.rs): files only (can switch on now). Rust answers only while the passcode lock is off,
+    // so the lock reads give Node's answer for a lock that is off. Node's GET /api/quarantine also writes a new
+    // reviewer's name to the clan roll; Rust works out the same name and writes nothing.
+    Route { group: "safety", method: "GET", path: "/api/lock/state", handle: safety::get_lock_state },
+    Route { group: "safety", method: "GET", path: "/api/lock", handle: safety::get_lock },
+    Route { group: "safety", method: "GET", path: "/api/quarantine", handle: safety::get_quarantine },
+    Route { group: "safety", method: "GET", path: "/api/no-internet", handle: safety::get_no_internet },
+    // Cut-over: Private web's desktop and browser are the desktop window's (Electron), the monitoring log's recent
+    // turns are Node's memory (Rust gives what Node gives with no window and no turn logged yet).
+    Route { group: "safety-live", method: "GET", path: "/api/private-web", handle: safety::get_private_web },
+    Route { group: "safety-live", method: "GET", path: "/api/trace-log", handle: safety::get_trace_log },
+    // Bob's memory file for Settings (memory.rs). Cut-over: a scrambled memory file opens in Node once the passcode was
+    // typed (the key is Node's memory); Rust answers it as Node does while locked.
+    Route { group: "memory", method: "GET", path: "/api/memory/text", handle: memory::get_memory_text },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },
