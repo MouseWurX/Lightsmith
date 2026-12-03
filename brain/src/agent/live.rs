@@ -897,6 +897,16 @@ impl Desk {
         self.inner.bus.listeners()
     }
 
+    /// The OK cards not answered yet (brain.js waitingCards), for another Bob's look at them (net-cards.js mine).
+    pub fn waiting_cards(&self) -> Vec<Value> {
+        self.inner.bus.cards.lock().unwrap().clone()
+    }
+
+    /// What Bob is doing now ("idle", "thinking", "busy", ...), brain.state.state.
+    pub fn state_word(&self) -> String {
+        self.inner.status.lock().unwrap()["state"].as_str().unwrap_or("idle").to_string()
+    }
+
     /// The desk for a home on this computer: Bob's settings read fresh for each job, the engine Lamplight (or the one
     /// already running that bob-core was pointed at), the real clock.
     pub fn for_brain(b: &crate::Brain) -> Desk {

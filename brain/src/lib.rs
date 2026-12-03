@@ -10,6 +10,8 @@
 pub mod agent;
 pub mod app;
 pub mod bob_net;
+pub mod bob_net_reads;
+pub mod bob_net_talk;
 pub mod bob_net_writes;
 pub mod brains;
 pub mod catalog;
@@ -21,11 +23,15 @@ pub mod crypto;
 pub mod history;
 pub mod config;
 pub mod days;
+pub mod door;
 pub mod everyday;
 pub mod files;
 pub mod forge;
 pub mod forge_run;
 pub mod lab_console;
+pub mod lenders;
+pub mod net_here;
+pub mod pairing;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -69,6 +75,7 @@ pub mod voice_run;
 pub mod painter_run;
 pub mod runner;
 pub mod wave;
+pub mod wire;
 pub mod engine;
 pub mod status;
 pub mod zone;
@@ -98,6 +105,15 @@ pub struct Call {
     pub raw: Vec<u8>,
     /// The request's Content-Type as sent ("" when it had none).
     pub content_type: String,
+    /// Whether it came through the door from another computer, signed in or asking at the pairing door (Node's
+    /// isRemote: the door open, a Host it serves, an address it lets in). bob-core works it out; see core/src/door.rs.
+    pub remote: bool,
+    /// The caller's address as the socket gave it (req.socket.remoteAddress), "" when unknown.
+    pub peer: String,
+    /// The x-bob: 1 header (Bob's own pages and other Bobs send it; a web page can't).
+    pub x_bob: bool,
+    /// The request named another site as its origin (Sec-Fetch-Site cross-site, or an Origin that isn't Bob's).
+    pub foreign: bool,
 }
 
 impl Call {
@@ -214,18 +230,24 @@ pub struct Brain {
     pub console: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<lab_console::Console>>>,
     /// Chats to another Bob with "He answers" off (Node's netQuiet), held while this brain runs.
     pub net_quiet: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
+    /// What Node's Lenders, Pairing, Introductions and NetCards hold while Bob runs (lenders.rs): the other Bobs'
+    /// hellos, the pairings under way, the introductions and the cards shown from other Bobs.
+    pub net: std::sync::Arc<lenders::Net>,
+    /// How Bob talks to his other Bobs (wire.rs). Tests pass `wire::Loop`, which reaches fake Bobs on 127.0.0.1 only.
+    pub wire: std::sync::Arc<dyn wire::Wire>,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default(), net_quiet: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default(), net_quiet: Default::default(), net: Default::default(), wire: std::sync::Arc::new(wire::Real) }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default(), net_quiet: Default::default() }
+        // Another Bob is reached only through a `wire::Loop` a test routes; on its own it reaches nothing.
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default(), net_quiet: Default::default(), net: Default::default(), wire: wire::Loop::new() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -279,7 +301,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), console: self.console.clone(), net_quiet: self.net_quiet.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), console: self.console.clone(), net_quiet: self.net_quiet.clone(), net: self.net.clone(), wire: self.wire.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -398,25 +420,55 @@ pub const ROUTES: &[Route] = &[
     Route { group: "forge-console", method: "GET", path: "/api/lab/console/choices", handle: lab_console::get_choices },
     Route { group: "forge-console", method: "GET", path: "/api/lab/console/*", handle: lab_console::get_other },
     Route { group: "forge-console", method: "POST", path: "/api/lab/console/*", handle: lab_console::post_console },
-    // Bob-Net's reads (bob_net.rs). "bob-net" answers from files (can switch on now); "bob-net-live" is cut-over: the
-    // other Bobs' hellos, introductions, pairings and a lent card are Node's memory, and Rust holds none (501 where the
-    // answer needs another Bob or this computer's networks).
+    // Bob-Net's reads (bob_net.rs). "bob-net" answers from files (can switch on now); "bob-net-live" is cut-over: a lent
+    // card and the phone's glance are Node's memory (501 where the answer needs the engine or the card).
     Route { group: "bob-net", method: "GET", path: "/api/share-brains/link-log", handle: bob_net::get_link_log },
-    Route { group: "bob-net", method: "GET", path: "/api/bob-net/carry-out", handle: bob_net::get_carry_out },
-    Route { group: "bob-net-live", method: "GET", path: "/api/share-brains", handle: bob_net::get_share_brains },
+    Route { group: "bob-net", method: "GET", path: "/api/bob-net/carry-out", handle: bob_net_reads::get_carry_out },
     Route { group: "bob-net-live", method: "GET", path: "/api/lend/powers", handle: bob_net::get_lend_powers },
-    Route { group: "bob-net-live", method: "GET", path: "/api/bob-net/pair", handle: bob_net::get_pair },
     Route { group: "bob-net-live", method: "GET", path: "/api/bob-net/glance", handle: bob_net::get_glance },
-    // Bob-Net's writes (bob_net_writes.rs), cut-over: Node's refusals, and 501 where another Bob or the network is asked.
-    Route { group: "bob-net-writes", method: "POST", path: "/api/share-brains", handle: bob_net_writes::post_share_brains },
+    // Bob-Net's writes that need no other Bob (bob_net_writes.rs), cut-over: Calibrate Wi-Fi and "He answers".
     Route { group: "bob-net-writes", method: "POST", path: "/api/share-brains/wifi", handle: bob_net_writes::post_wifi },
     Route { group: "bob-net-writes", method: "POST", path: "/api/net-chat/answer", handle: bob_net_writes::post_net_chat_answer },
-    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/cards", handle: bob_net_writes::post_from_bobs },
-    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/introduce", handle: bob_net_writes::post_from_bobs },
-    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/carry", handle: bob_net_writes::post_from_bobs },
-    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/carry-out", handle: bob_net_writes::post_carry_out },
-    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/pair", handle: bob_net_writes::post_pair },
-    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/answer", handle: bob_net_writes::post_pair_answer },
+    // Talking to your other Bobs (bob_net_talk.rs, lenders.rs, pairing.rs), cut-over: the other Bobs' hellos and the
+    // cookies their doors gave, the pairings under way, the introductions and the cards shown from other Bobs are held
+    // by whichever side answers these. "bob-net-talk", "bob-net-door" and "bob-net-net" share that memory, so they go
+    // on together. Saving Settings' Bob-Net page writes config.json back with its secrets locked.
+    Route { group: "bob-net-talk", method: "GET", path: "/api/share-brains", handle: bob_net_talk::get_share_brains },
+    Route { group: "bob-net-talk", method: "POST", path: "/api/share-brains", handle: bob_net_talk::post_share_brains },
+    Route { group: "bob-net-talk", method: "POST", path: "/api/bob-net/carry-out", handle: bob_net_talk::post_carry_out },
+    Route { group: "bob-net-talk", method: "GET", path: "/api/bob-net/pair", handle: bob_net_reads::get_pair },
+    Route { group: "bob-net-talk", method: "POST", path: "/api/bob-net/pair", handle: bob_net_talk::post_pair },
+    Route { group: "bob-net-talk", method: "POST", path: "/api/bob-net/answer", handle: bob_net_talk::post_pair_answer },
+    // What another of your Bobs sends here through the door, signed in (Call.remote): a carried chat, his OK cards,
+    // an introduction.
+    Route { group: "bob-net-talk", method: "POST", path: "/api/bob-net/carry", handle: bob_net_talk::post_carry },
+    Route { group: "bob-net-talk", method: "GET", path: "/api/bob-net/cards", handle: bob_net_talk::get_cards },
+    Route { group: "bob-net-talk", method: "POST", path: "/api/bob-net/cards", handle: bob_net_talk::post_cards },
+    Route { group: "bob-net-talk", method: "POST", path: "/api/bob-net/introduce", handle: bob_net_talk::post_introduce },
+    // The doors another Bob uses (bob-net-door): pairing (before signing in), a lent card, a reply or a whole job for
+    // him, and files between Bobs. Node's refusals; 501 where the engine, the card server or a copy is needed.
+    Route { group: "bob-net-door", method: "GET", path: "/api/pair/*", handle: pairing::door },
+    Route { group: "bob-net-door", method: "POST", path: "/api/pair/*", handle: pairing::door },
+    Route { group: "bob-net-door", method: "POST", path: "/api/lend/card", handle: bob_net_talk::post_lend_card },
+    Route { group: "bob-net-door", method: "POST", path: "/api/lend/chat", handle: bob_net_talk::post_lend_chat },
+    Route { group: "bob-net-door", method: "POST", path: "/api/guest/jobs", handle: bob_net_talk::guest_jobs },
+    Route { group: "bob-net-door", method: "GET", path: "/api/guest/jobs/*", handle: bob_net_talk::guest_jobs },
+    Route { group: "bob-net-door", method: "POST", path: "/api/guest/jobs/*", handle: bob_net_talk::guest_jobs },
+    Route { group: "bob-net-door", method: "GET", path: "/api/bob-net/files/*", handle: bob_net_talk::net_files },
+    Route { group: "bob-net-door", method: "POST", path: "/api/bob-net/files/*", handle: bob_net_talk::net_files },
+    Route { group: "bob-net-door", method: "GET", path: "/api/net-files", handle: bob_net_talk::net_files },
+    Route { group: "bob-net-door", method: "POST", path: "/api/net-files/*", handle: bob_net_talk::net_files },
+    // Bob-Net's network reads (bob_net_reads.rs): this computer's links and Wi-Fi (through Machine and Outside), the
+    // Bobs Find sees, your Tailscale devices for the phone, the hello another Bob asks for, and the cube, party and
+    // icons (501 while they need the engine or Node's coding agents).
+    Route { group: "bob-net-net", method: "GET", path: "/api/share-brains/links", handle: bob_net_reads::get_links },
+    Route { group: "bob-net-net", method: "GET", path: "/api/share-brains/wifi", handle: bob_net_reads::get_wifi },
+    Route { group: "bob-net-net", method: "GET", path: "/api/bob-net/find", handle: bob_net_reads::get_find },
+    Route { group: "bob-net-net", method: "GET", path: "/api/bob-net/tailnet", handle: bob_net_reads::get_tailnet },
+    Route { group: "bob-net-net", method: "GET", path: "/api/lend/hello", handle: bob_net_reads::get_lend_hello },
+    Route { group: "bob-net-net", method: "GET", path: "/api/bob-net/cube", handle: bob_net_reads::get_cube },
+    Route { group: "bob-net-net", method: "GET", path: "/api/bob-net/party", handle: bob_net_reads::get_party },
+    Route { group: "bob-net-net", method: "GET", path: "/api/net-overlay", handle: bob_net_reads::get_overlay },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
     // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
     // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the

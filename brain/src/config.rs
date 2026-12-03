@@ -85,6 +85,12 @@ pub struct Machine {
     /// The computer's own clock: minutes ahead of UTC at a moment (milliseconds since 1970), as Node's Date reads local
     /// time (getDate, getHours, new Date(y, m, d)). Tests pass a fixed one.
     pub local_offset: fn(i64) -> i64,
+    /// os.hostname(): Bob's name on Bob-Net comes from it (net_here.rs my_name).
+    pub host_name: String,
+    /// os.networkInterfaces, IPv4 only, read when asked (net_here.rs). Tests pass a made-up network.
+    pub nics: fn() -> Vec<crate::net_here::Nic>,
+    /// What /sys says of the network cards on Linux (links.js readLinks). Tests pass a made-up list.
+    pub sys_net: fn() -> crate::net_here::SysNet,
 }
 
 impl Machine {
@@ -118,6 +124,9 @@ impl Machine {
             outside_read: |p| std::fs::read_to_string(p).ok(),
             free_mem: mem_available,
             local_offset,
+            host_name: crate::net_here::read_host_name(),
+            nics: crate::net_here::read_nics,
+            sys_net: crate::net_here::read_sys,
             time_zone: local_zone(&env),
             app_dir: std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default(),
             platform,
@@ -147,6 +156,9 @@ impl Machine {
             outside_read: |_| None,
             free_mem: || Some(20 << 30),
             local_offset: |_| 0,
+            host_name: "test-bob".into(),
+            nics: crate::net_here::none,
+            sys_net: crate::net_here::no_sys,
         }
     }
 

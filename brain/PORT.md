@@ -93,16 +93,12 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | rent-writes | POST /api/rent/{settings,add,find,price,edit,remove,stop,stop-leftover,check,answer,forget} (rent.rs) | ported, parity on the same homes (each privacy card before a service goes on, adds refused and made with and without the slot, Find it and Check the price without a key or at a plain address, edits refused and made, removing the slotted rental); off by default (cut-over group). Find it and Check the price ask the service's model list through `Outside` only with that service's key (unit-tested with a fake; tests never reach a service). Rust starts and stops no machine: Stop answers with nothing stopped, Stop on a leftover answers 404, Look again answers 501 when a machine service is on with its key (Node asks the service), and the Hire it card is always too old (the cards are made in an agent turn on Node) |
 | 4 | pictures | the picture engine behind the agent's picture tools (painter.rs, painter_run.rs: sd-server or sd-cli) | cut-over, not wired: sd-cli's and sd-server's command lines, the sd-server request body, the memory-saving flags for each card size (paintFlags), the output name and the made-file check are byte-identical to Node's in 39 cases (tests/painter_args.rs); sd-cli run once and sd-server started and waited for until its model is ready (painter_run.rs, fakes in unit tests); left: the routes that use them, sd-server's idle unload, graphics-card headroom, restarts, a leftover sd-server after a crash, the img_gen and vid_gen calls and their progress, ComfyUI, Now running's picture line |
 | 4 | pictures: writes | POST /api/more-pictures | not started (settings write and a download) |
-| 4 | bob-net | GET /api/share-brains/link-log, /api/bob-net/carry-out (bob_net.rs) | ported, parity on 3 Bob-Net homes (the link log and its older part with a byte-order mark, CRLF and blank lines, every kind of line count; Bobs at Tailscale addresses and names, a bad port, outside and home addresses with Home network access switched off, no address, a number, an entry that isn't a Bob) and the fresh home; can switch on now (files only). A home address while Home network access is on answers 501: this computer's own networks decide it (os.networkInterfaces, never read) |
-| 4 | bob-net-live | GET /api/share-brains, /api/lend/powers, /api/bob-net/pair, /api/bob-net/glance (bob_net.rs) | ported, parity on the same homes (every switch of Settings' Bob-Net page with odd values, Bigger Bobs, SCUT chosen and not, Calibrate Wi-Fi's saved setting whole and half, a job pick with repeats, unknown rules, a text maxQueue and long first picks); cut-over: the other Bobs' hellos, introductions, pairings and the lent card are Node's memory, so Rust answers as a Node that has done none of them; 501 for Settings' page while Bobs are listed, the lent card's powers while Lend my GPU is on, and the glance while Share status with my phone is on |
-| 4 | bob-net-writes | POST /api/share-brains{,/wifi}, /api/net-chat/answer, /api/bob-net/{cards,introduce,carry,carry-out,pair,answer} (bob_net_writes.rs) | Node's refusals and net-chat/answer, parity on the Bob-Net homes and the fresh home; 501 where another Bob, the network or config.json's locked secrets are needed; off by default (cut-over group) |
-| 4 | bob-net: more | GET /api/share-brains/links, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/find, /lend/hello | not started: each asks other Bobs, the network, Tailscale or the engine |
-| 4 | bob-net: writes | POST /api/share-brains, /share-brains/wifi, /net-chat/answer, /bob-net/cards, /bob-net/introduce, /bob-net/carry, /bob-net/carry-out, /bob-net/pair, /bob-net/answer, /lend/card, /lend/chat, /api/guest/jobs* (share-jobs.js) | not started (cut-over: other computers, never contacted in tests) |
-| 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} | not started |
-| 4 | bob-net: pairing | /api/pair/hello, /pair/ask, /pair/status, /pair/finish (through the door only) | not started |
-| 4 | everyday | GET /api/everyday/today, /api/everyday/profiles, /api/everyday/spending, /api/checkins, /api/weekly (everyday.rs) | ported, parity on 3 everyday homes (check-ins daily, on weekdays and every few hours with their own lines, last results of every shape; reminders and schedules of each kind, a reminders file that isn't a list, a schedules file that isn't JSON and a schedule with no time; weekly stats with a byte-order mark; the people with none set up; no spending sheet yet) and the fresh home, and the spending sheet on 3 locked-box homes (a sealed sheet that opens, one the box can't open, one saved plain by an older Bob with totals as text, missing and null); can switch on now (Node reads these files on each call; its weekly stats are the file it writes after each reply). The today card's weather asks open-meteo.com through `Outside` (unit-tested with a fake; parity homes name no place) |
-| 4 | everyday-live | GET /api/everyday/focus (everyday.rs) | ported, parity on the same 4 homes; cut-over: a running focus timer is Node's memory (Rust gives none running) |
-| 4 | everyday: more | GET /api/routines; POST /api/everyday/{focus,spending,profiles,seen}, /api/checkins, /api/routines, /api/users/switch, /api/digest/now | not started: GET /api/routines lists Node's tool table (tools.js buildTools, made at start) and cleans and checks each routine with public/routine-nodes.js (not ported yet). GET /api/everyday/spending and spending.csv are ported (everyday group; parity on 2 raw homes and 3 locked-box homes) |
+| 4 | bob-net | GET /api/share-brains/link-log, /api/bob-net/carry-out (bob_net.rs, bob_net_reads.rs) | ported, parity on 3 Bob-Net homes (the link log and its older part with a byte-order mark, CRLF and blank lines, every kind of line count; Bobs at Tailscale addresses and names, a bad port, outside and home addresses with Home network access switched off, no address, a number, an entry that isn't a Bob) and the fresh home; can switch on now (files only). A home address while Home network access is on is checked against this computer's own networks (Machine.nics, as os.networkInterfaces; bob_net_reads.rs) |
+| 4 | bob-net-live | GET /api/lend/powers, /api/bob-net/glance (bob_net.rs) | ported, parity on the same homes; cut-over: a lent card and the phone's glance are Node's memory; 501 for the lent card's powers while Lend my GPU is on, and the glance while Share status with my phone is on |
+| 4 | bob-net-writes | POST /api/share-brains/wifi, /api/net-chat/answer (bob_net_writes.rs) | Node's refusals and net-chat/answer, parity on the Bob-Net homes and the fresh home; 501 for calibrating the Wi-Fi; off by default (cut-over group) |
+| 4 | bob-net-talk | GET/POST /api/share-brains, GET/POST /api/bob-net/pair, POST /api/bob-net/{answer,carry-out}; from another Bob through the door: POST /api/bob-net/{carry,introduce}, GET/POST /api/bob-net/cards (bob_net_talk.rs, lenders.rs, pairing.rs) | ported; tested against second and third Rust Bobs behind fake doors on 127.0.0.1 (tests/bob_net_talk.rs): a hello signing in through the passcode form, a chat carried over, a card shown and taken down, a sealed pairing both ways; saving writes config.json with its secrets locked. Cut-over (the hellos, cookies, pairings, introductions and cards shown are held by whichever side answers); parity against Node unproven in our lab, as we have yet to test it (Node would listen on this computer's networks) |
+| 4 | bob-net-door | /api/pair/* (through the door, before signing in), POST /api/lend/card, /api/lend/chat, /api/guest/jobs*, /api/bob-net/files/*, /api/net-files* (pairing.rs, bob_net_talk.rs) | the pairing door ported (tested end to end); the rest gives Node's refusals and answers 501 by name where the engine, the card server, the chat desk or a copy is needed; cut-over |
+| 4 | bob-net-net | GET /api/share-brains/{links,wifi}, /api/bob-net/{find,tailnet,cube,party}, /api/net-overlay, /api/lend/hello (bob_net_reads.rs) | links, wifi, find, tailnet and lend/hello (with lending, jobs and checks off) ported, this computer's networks read through Machine and Outside; cube, party and net-overlay answer 501 (the engine's state, Node's coding agents and rooms); cut-over |
 | 4 | games | GET /api/games, /api/adventure, /api/adventure/players (games.rs) | ported, parity on 7 games homes (a kept game of each of hangman, Hidden fleet, Trivia night with two players, Mini crossword, Code breaker, Riddles picked up again; scores, Bob's new words of every shape, daily streaks, kept stories; saved campaigns, characters, beasts met, the clan roll; Gaming on, nothing equipped, keeping off) and the fresh home; cut-over: the game being played, Adventure's live game and the Bobs on Bob-Net are Node's memory (Rust gives the game kept on file or none, and no game at the table) |
 | 4 | games: files | GET /api/adventure/storybook/<id>, .../<id>/save, /api/adventure/export/<id> (storybook.rs) | ported, parity on 2 raw homes (a campaign with scenes before, between and after the log, pictures from the painter put inside, a missing one, every kind of log line, the party from you, a friend and Bob-Net, quests done and not; one with nothing; a file with a byte-order mark; ids missing and malformed; scenes saved as an object, 409 as in Node); cut-over: Node shows the game at the table from its memory, Rust the saved one |
 | 4 | games: more | GET /api/adventure/journey, /api/games/story; POST /api/games/*, /api/adventure/* | not started: the journey is checked against its land, made by journey-world.js (not ported); the story is a page of its own; the POSTs play the games with a brain |
@@ -404,7 +400,7 @@ Every POST, PUT and DELETE route in server.js and the route modules it loads (Bo
 for a write method beside a path, less what the cut-over groups above answer. Lab, hands, voice, pictures and Bob-Net
 are left to their own port (/api/lab/*, /api/hands/*, /api/speak, /api/talk*, /api/transcribe, /api/voice/*,
 /api/more-pictures, /api/bob-net/*, /api/net-chat/answer, /api/lend/*, /api/net-files*, /api/share-brains*,
-/api/guest/jobs). A route here that also answers GET keeps its GET where a read group has it.
+/api/guest/jobs: the bob-net groups above answer or name each one). A route here that also answers GET keeps its GET where a read group has it.
 
 | Area | Routes | What it would take |
 |---|---|---|
@@ -701,22 +697,61 @@ Ported from server.js, share-brains.js (shareView, cleanAddress, cleanHomeAddres
 - The phone door's passcode (doorOpen) is read from config.json and opened with the locked box, as Lightsmith's
   settings leave secrets out. Parity homes keep the door shut, as an open door makes Node listen on this computer's
   networks; doorOpen with a passcode is unproven in our lab, as we have yet to test it against Node.
-- Cut-over (bob-net-live): Rust never says hello to another Bob, introduces, pairs or lends a card, so its lenders and
-  introductions lists are empty, its pairings {} and its lent card's powers null. Where Node's answer would come from
-  those (Bobs listed, Lend my GPU on) or from the engine (the glance with Share status with my phone on), it answers 501.
+- Cut-over (bob-net-live): the lent card's powers and the phone's glance are Node's memory (501 where they would show
+  something: Lend my GPU on, Share status with my phone on).
 - Writes (bob_net_writes.rs, group "bob-net-writes", cut-over): POST /api/net-chat/answer ("He answers", held while
-  the brain runs as Node's netQuiet), and Node's own refusals on POST /api/share-brains/wifi ("Nothing asked."),
-  /api/bob-net/pair (an address that can't be one), /api/bob-net/answer (Rust shows no pairing card, as it is never
-  asked, so every card reads as too old) and /api/bob-net/carry-out (a Bob not on the list). Node's door decides who
-  is signed in from elsewhere, so /api/bob-net/cards, /introduce and /carry refuse a call from this computer (403) and
-  answer 501 for one from elsewhere. Answered 501 by name: calibrating the Wi-Fi or putting it back (this computer's
-  network card), pairing (it asks the other Bob), carrying a chat over (it signs in through his door), saving
-  Bob-Net's settings (config.json written back with its secrets locked, and a change can ask every listed Bob again),
-  and a body of null (Node's TypeError).
-- Not ported yet (still Node's): the reads that ask other Bobs, the network, Tailscale or the engine (links, wifi,
-  party, net-overlay, cube, cards, tailnet, find, lend/hello), the pairing door (/api/pair/*), net-files and
-  bob-net/files, /api/lend/card, /api/lend/chat and /api/guest/jobs. They need Node's Lenders (hellos, the home and
-  Tailscale roads, signing in through another Bob's door), the pairing handshake and the card lender ported first.
+  the brain runs as Node's netQuiet) and Node's refusals on POST /api/share-brains/wifi ("Nothing asked."). Calibrating
+  the Wi-Fi or putting it back (this computer's network card) answers 501 by name, as does a body of null.
+
+## Talking to another Bob (lenders.rs, pairing.rs, bob_net_talk.rs, bob_net_reads.rs, wire.rs, net_here.rs, door.rs)
+
+Ported from share-brains.js (Lenders: hello, call, callAt, login, remember, nearOf and the home roads, strikes;
+cleanSharePatch, saveShare, shareView), bob-net-pair.js (Pairing: hello, ask, status, finish, answer, find, tailnet,
+pairWith, collect), scut-seal.js (saveLinkKey), carry.js, net-cards.js, bob-net-party.js (Introductions), links.js,
+wifi-tune.js (wifiView, wifiSays), net-overlay.js (hueFor), share-card.js (homeIps, doorIps), job-pick.js and server.js's
+door. Groups "bob-net-talk", "bob-net-door" and "bob-net-net" hold the same memory (lenders::Net: the hellos and the
+cookies other Bobs' doors gave, the pairings, the introductions, the cards shown from other Bobs, the links read), so
+they are switched on together, and only with Node no longer answering them.
+
+- Who is calling (door.rs, wired in bob-core's routes.rs): Call.local is server.js's isLocal (a Host of this
+  computer's own address from a loopback socket); Call.remote is isRemote (not local, the door open with a passcode of
+  6 or more, a Host in remote.hosts or this computer's own Tailscale addresses, or its home addresses with Home network
+  access on, and a socket address from loopback, Tailscale, or this home network with Home network access on).
+  Call.peer is the socket's address, Call.x_bob the x-bob: 1 header, Call.foreign refuseForeign's verdict. bob-core
+  passes a remote call to a Rust route only with the door's cookie (bob_auth, sha256 of "bob:<passcode>:<agentDir>",
+  compared in constant time); one without it goes to Node (its passcode page and /login). The pairing door
+  (/api/pair/*) comes before the cookie check, as in Node, and skips bob-core's x-bob and foreign gates, which it checks
+  itself (a POST without them is 404). bob-core listens on 127.0.0.1 only, so a remote call reaches it only through a
+  proxy on this computer (Tailscale serve, for one); a call to a route that waits on another Bob runs on its own thread
+  so the front door keeps answering.
+- Talking to another Bob goes through `wire::Wire` (plain HTTP/1.1, as Node's fetch). Its wait covers connecting and
+  the answer's head only, as Node's AbortSignal.timeout does once fetch has the headers; a body then comes as it comes,
+  with no whole-request limit, stopped only by its Cut. Reads wake every tenth of a second, so a stopped call ends on
+  Windows too. No brain call goes through it: these are control calls (hellos, pairings, a carried chat, cards).
+  `Brain::with_machine` (tests) gets a `wire::Loop`, which reaches only the fake Bobs a test routes on 127.0.0.1.
+- This computer's networks (os.networkInterfaces, /sys/class/net on Linux, the computer's name) are Machine's (nics,
+  sys_net, host_name), so tests fake them; Windows reads GetAdaptersAddresses, Unix getifaddrs. PowerShell, netsh,
+  networksetup and tailscale are asked through Outside.
+- Saving (POST /api/share-brains, a pairing's new Bob, a Bob's other road from his hello) writes config.json as
+  writeConfigFile does: read with its secrets opened, the share replaced, and written back with every secret sealed in
+  the locked box, two spaces, through a .part file. Lightsmith never makes a box: with none (or a stuck one) and a
+  secret written plain, the save stops in Node's BoxStuck words (500), where Node would have made its box at start;
+  lockSecrets false writes them as they are. The pairing's link key goes to bob-net-link-keys.json the same way (one
+  space, every value sealed).
+- Node's quirks kept: a Bob that fails twice is skipped for an hour (logged
+  under "borrow"); a call that isn't a GET and timed out is never sent twice; a 401 signs in again once. The pairing's
+  number is sha256 of the two one-time public keys, and the passcode crosses sealed (X25519, HKDF, AES-GCM), so it is
+  never sent plain when both sides seal. A carried chat keeps its last 40 messages in the chat file and the rest in
+  .older.json; its id is carried-<8 hex> (or the phone's own). The answer to a save shows the share as saved (Node then
+  holds it as cfg.share), even where a fresh read would put a new default over it. Check links times each shared home
+  road three times (600 ms each) and words it as links.js does, toFixed's rounding included.
+- Answered 501 by name (not ported yet): lending a reply (/api/lend/chat) or the graphics card (/api/lend/card
+  open), taking a whole job (/api/guest/jobs while Accept jobs is on, and the game check before a job), Files and
+  brains (/api/net-files*, /api/bob-net/files/* past Node's refusals), Calibrate Wi-Fi, the hello of a Bob that lends,
+  takes jobs or checks (his brain and queue are the engine's), this Bob's cube (the engine's loaded brains), the Bob-Net
+  party and icons (Node's coding agents, rooms and a lent card). Node's Lenders.chat, pick and pickForJob (borrowing a
+  brain) wait on the engine port. GET /api/bob-net/find's "live" says whether the door listens beyond this computer:
+  bob-core never does yet, so it reads false where Node, listening on its Tailscale addresses, says true.
 
 ## Rented brains (rent.rs)
 

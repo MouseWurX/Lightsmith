@@ -1,4 +1,4 @@
-// Bob's locked box (secret-box.js), read only: every password, passcode, token and key Bob saves is kept on disk as
+// Bob's locked box (secret-box.js): every password, passcode, token and key Bob saves is kept on disk as
 // "bobsecret1:" + base64(iv, tag, AES-256-GCM of the words, with "bob secret box" as the associated data). The box key
 // that opens them is made once per Bob and handed to the computer's own key keeper, named in inn/bob/secret-box.json:
 //   dpapi     Windows (PowerShell's ProtectedData for this Windows account; the wrapped key sits in the JSON file)
@@ -7,8 +7,9 @@
 //   file      ~/.config/bob/secret-box-<id>.key, a key file only this account can read
 // The box's id is the first 16 hex digits of SHA-256 of the data folder's full path.
 //
-// Lightsmith only opens the box; it never makes one (Node makes it at its first start, and a second key made here
-// would lock Node out), so a Bob with no secret-box.json reads every sealed value as empty, as Node's new box does.
+// Lightsmith opens the box and seals with it (Bob-Net's saves: config.json and the link keys, writeSecretJson), but
+// never makes one (Node makes it at its first start, and a second key made here would lock Node out), so a Bob with no
+// secret-box.json reads every sealed value as empty, as Node's new box does, and a save with a secret to seal stops.
 // Under a test (BOB_TEST=1) Node keeps its box key in memory only, so nothing sealed on disk opens: Rust does the same.
 // The key keepers are asked through `Outside`, so tests pass a fake; nothing here prints or logs a key or a secret.
 //
@@ -104,6 +105,76 @@ impl LockedBox {
         all.extend_from_slice(&ct);
         Some(format!("{PREFIX}{}", crate::storybook::base64(&all)))
     }
+}
+
+impl LockedBox {
+    /// Box.seal: the words sealed with a fresh random IV; "" stays "", a sealed value stays as it is. None when the box
+    /// has no key (Node's BoxStuck).
+    pub fn seal(&self, text: &str) -> Option<String> {
+        let iv: [u8; 12] = crate::crypto::random_bytes(12).try_into().ok()?;
+        self.seal_with_iv(text, iv)
+    }
+}
+
+/// The keeper's own words for a box, as Node's labels read (secret-box.js keepersFor).
+pub fn label_of(how: &str) -> &str {
+    match how {
+        "dpapi" => "Windows (DPAPI, this Windows account only)",
+        "keychain" => "the Mac Keychain",
+        "libsecret" => "the Linux key keeper (Secret Service)",
+        "file" => "a key file only your account can read",
+        "" => "no key",
+        h => h,
+    }
+}
+
+/// secret-box.js BoxStuck's message.
+pub fn box_stuck(b: &LockedBox) -> String {
+    format!("Bob can't open his locked secrets ({}). Settings, This replicant matrix, Locked secrets can start a new box.", label_of(&b.how))
+}
+
+fn map_secrets(v: &mut Value, all: bool, depth: usize, f: &mut dyn FnMut(&str) -> String) {
+    if depth > 10 {
+        return;
+    }
+    let one = |k: &str, x: &mut Value, f: &mut dyn FnMut(&str) -> String| match x {
+        Value::String(s) if !s.is_empty() && (all || crate::config::SECRET_FIELDS.contains(&k)) => *s = f(s),
+        Value::Object(_) | Value::Array(_) => map_secrets(x, all, depth + 1, f),
+        _ => {}
+    };
+    match v {
+        Value::Object(o) => {
+            for (k, x) in o.iter_mut() {
+                one(k, x, f);
+            }
+        }
+        Value::Array(a) => {
+            for (i, x) in a.iter_mut().enumerate() {
+                one(&i.to_string(), x, f);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// secret-box.js sealCopy: a copy with every secret sealed (the box must have its key).
+pub fn seal_copy(v: &Value, b: &LockedBox, all: bool) -> Value {
+    let mut c = v.clone();
+    map_secrets(&mut c, all, 0, &mut |s| b.seal(s).unwrap_or_else(|| s.to_string()));
+    c
+}
+
+/// secret-box.js plainCount: how many secrets are not sealed yet.
+pub fn plain_count(v: &Value, all: bool) -> usize {
+    let mut c = v.clone();
+    let mut n = 0;
+    map_secrets(&mut c, all, 0, &mut |s| {
+        if !is_locked(s) {
+            n += 1;
+        }
+        s.to_string()
+    });
+    n
 }
 
 /// secret-box.js checkKey: exactly 32 bytes.

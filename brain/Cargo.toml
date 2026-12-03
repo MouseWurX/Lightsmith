@@ -28,9 +28,11 @@ libc = "0.2"
 # Why windows-sys: free and total memory (GlobalMemoryStatusEx, what Node's os module reads there), the clock's local
 # offset (SystemTimeToTzSpecificLocalTime, what Node's Date reads there), whether a process the Lab started still
 # runs and stopping it (OpenProcess, GetExitCodeProcess, TerminateProcess: what Node's process.kill does there), and test stand-in
-# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file.
+# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Bob-Net needs this computer's network addresses (GetAdaptersAddresses, what Node's
+# os.networkInterfaces reads there) and random bytes for pairing keys (BCryptGenRandom, what Node's crypto.randomBytes
+# reads there). Already in the workspace's lock file.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security_Cryptography"] }
 
 [dev-dependencies]
 

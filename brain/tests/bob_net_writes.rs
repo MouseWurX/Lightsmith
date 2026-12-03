@@ -1,6 +1,6 @@
-// Bob-Net's writes (bob_net_writes.rs): Node's refusals, "He answers" held while the brain runs, and 501 where
-// another Bob or the network would be asked. Nothing here opens a listener or reaches another computer; the Bob on
-// the list is at a documentation address and is never called.
+// Bob-Net's writes from this window (bob_net_writes.rs, bob_net_talk.rs): Node's refusals, "He answers" held while the
+// brain runs, and 501 where this computer's network card would be changed. Nothing here opens a listener or reaches
+// another computer: the brain's wire reaches nobody (tests/bob_net_talk.rs has the Bobs that answer).
 
 use lightsmith_brain::{find, Brain, Call, Home, Machine, Reply};
 use serde_json::{json, Value};
@@ -36,7 +36,8 @@ fn post(b: &Brain, path: &str, body: Value, local: bool) -> Reply {
     c.method = "POST".into();
     c.body = Some(body);
     c.local = local;
-    let r = find(&["bob-net-writes".to_string()], "POST", path).expect("a ported route");
+    let all: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();
+    let r = find(&all, "POST", path).expect("a ported route");
     (r.handle)(b, &c)
 }
 
@@ -63,24 +64,35 @@ fn refusals_are_node_s_and_the_rest_is_named() {
     assert_eq!(post(b, "/api/share-brains/wifi", json!({ "calibrate": true }), true).status, 501);
     assert_eq!(post(b, "/api/share-brains/wifi", json!({ "putBack": true }), true).status, 501);
     assert_eq!(post(b, "/api/share-brains/wifi", json!({}), false).status, 403);
-    // From this computer, a call meant for another of your Bobs is refused; from elsewhere only Node's door can tell.
+    // A call meant for another of your Bobs is refused unless it came through the door (Call.remote).
     for p in ["/api/bob-net/cards", "/api/bob-net/introduce", "/api/bob-net/carry"] {
-        let r = post(b, p, json!({}), true);
-        assert_eq!((r.status, r.body["error"].clone()), (403, json!("only from another of your Bobs")), "{p}");
-        assert_eq!(post(b, p, json!({}), false).status, 501, "{p}");
+        for local in [true, false] {
+            let r = post(b, p, json!({}), local);
+            assert_eq!((r.status, r.body["error"].clone()), (403, json!("only from another of your Bobs")), "{p}");
+        }
     }
     let r = post(b, "/api/bob-net/carry-out", json!({ "sessionId": "x", "address": "192.0.2.9:7777" }), true);
     assert_eq!((r.status, r.body["error"].clone()), (400, json!("That Bob isn't on your Bob-Net list.")));
     let r = post(b, "/api/bob-net/carry-out", json!({ "sessionId": "x", "address": "100.64.0.9:7777" }), true);
-    assert_eq!(r.status, 501, "sending signs in through his door");
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("This chat is empty, so there's nothing to carry over.")));
+    assert_eq!(post(b, "/api/bob-net/carry-out", Value::Null, true).status, 501);
     let r = post(b, "/api/bob-net/pair", json!({ "address": "nowhere" }), true);
     assert_eq!(r.body["error"], "That isn't an address I can use. It looks like 192.168.x.y (on this home network), 100.x.y.z or name.something.ts.net.");
-    assert_eq!(post(b, "/api/bob-net/pair", json!({ "address": "100.64.0.9:7777" }), true).status, 501);
+    // This computer has no Tailscale address (the test computer has no network at all).
+    let r = post(b, "/api/bob-net/pair", json!({ "address": "100.64.0.9:7777" }), true);
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("This replicant matrix isn't on Tailscale right now. Open Tailscale and sign in, then try again.")));
     assert_eq!(post(b, "/api/bob-net/pair", json!({}), false).status, 403);
     let r = post(b, "/api/bob-net/answer", json!({ "id": "a", "yes": true }), true);
     assert_eq!(r.body, json!({ "ok": false, "why": "That pairing card is too old now. Press Pair again on the other Bob." }));
-    assert_eq!(post(b, "/api/share-brains", json!({ "lend": true }), true).status, 501);
     assert_eq!(post(b, "/api/share-brains", json!({}), false).status, 403);
+    let r = post(b, "/api/share-brains", json!({ "mode": "sideways" }), true);
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("Pick More Bobs or Bigger Bobs.")));
+    // This home has no locked box (Rust never makes one), and config.json holds a passcode as typed: saving stops
+    // rather than write it down plain, in Node's BoxStuck words.
+    let before = std::fs::read(h.root.join("config.json")).unwrap();
+    let r = post(b, "/api/share-brains", json!({ "lend": true }), true);
+    assert_eq!((r.status, r.body["error"].clone()), (500, json!("Bob can't open his locked secrets (no key). Settings, This replicant matrix, Locked secrets can start a new box.")));
+    assert_eq!(std::fs::read(h.root.join("config.json")).unwrap(), before);
     // Nothing was written.
     assert_eq!(std::fs::read_dir(h.root.join("home/inn/bob")).unwrap().count(), 0);
 }
@@ -90,4 +102,15 @@ fn without_home_network_access_a_pair_address_must_be_tailscale() {
     let h = home("tailscale-only", json!({ "remote": { "homeNet": false, "homeNetChosen": true } }));
     let r = post(&h.brain, "/api/bob-net/pair", json!({ "address": "192.0.2.4:7777" }), true);
     assert_eq!(r.body["error"], "That isn't a Tailscale address. It looks like 100.x.y.z or name.something.ts.net. For a plain home network, turn on \"Home network access\" first.");
+}
+
+#[test]
+fn saving_with_secrets_unlocked_by_choice_writes_them_as_they_are() {
+    let h = home("unlocked", json!({ "lockSecrets": false, "remote": { "enabled": true, "passcode": "made-up-door" } }));
+    let r = post(&h.brain, "/api/share-brains", json!({ "lend": true, "scutMbps": 100 }), true);
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!((r.body["lend"].clone(), r.body["scutMbps"].clone(), r.body["lenders"].clone()), (json!(true), json!(100), json!([])));
+    let saved: Value = serde_json::from_slice(&std::fs::read(h.root.join("config.json")).unwrap()).unwrap();
+    assert_eq!(saved["remote"]["passcode"], json!("made-up-door"), "lockSecrets false: Node writes them as they are");
+    assert_eq!((saved["share"]["lend"].clone(), saved["share"]["scutMbpsChosen"].clone()), (json!(true), json!(true)));
 }

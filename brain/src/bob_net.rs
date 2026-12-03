@@ -1,11 +1,10 @@
 // Bob-Net's reads (server.js, share-brains.js, link-log.js, carry.js, glance.js, bob-net-pair.js, share-card.js).
 //
-// Groups: "bob-net" answers from files alone (the link log, the Bobs a chat can be carried to), so it can switch on
-// now. "bob-net-live" is cut-over: the other Bobs' last hellos (brain.lenders.state), the introductions this Bob made,
-// the pairings under way and the card lent right now are Node's memory, and Rust holds none of them (it never says
-// hello to another Bob, pairs or lends). It answers as a Node that has done none of that since it started, and 501
-// where the answer needs another computer or this one's network: Settings' Bob-Net page while other Bobs are listed,
-// a lent card's powers while Lend my GPU is on, and the phone's glance while Share status with my phone is on.
+// Groups: "bob-net" answers the link log (a file) and, from bob_net_reads.rs, the Bobs a chat can be carried to, so it
+// can switch on now. "bob-net-live" is cut-over: the
+// card lent right now is Node's memory, and Rust lends none; it answers 501 for a lent card's powers while Lend my GPU
+// is on, and for the phone's glance while Share status with my phone is on. Settings' Bob-Net page, the pairings and
+// the Bobs a chat can be carried to are bob_net_talk.rs's and bob_net_reads.rs's (they hold the other Bobs' hellos).
 
 use crate::js::{self, get, truthy};
 use crate::{Brain, Call, Reply};
@@ -174,33 +173,6 @@ pub fn listed_bobs(cfg: &Value) -> Result<Vec<Value>, &'static str> {
     Ok(out)
 }
 
-// ---------------------------------------------------------------- Carry on on another Bob (carry.js)
-
-/// GET /api/bob-net/carry-out: the Bobs a chat can be sent to, and whether this Bob accepts chats. This computer only.
-pub fn get_carry_out(b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return Reply::err(403, "Chats can only be sent from this replicant matrix itself.");
-    }
-    let cfg = b.cfg();
-    let bobs = match listed_bobs(&cfg) {
-        Ok(l) => l,
-        Err(why) => return Reply::err(501, why),
-    };
-    let bobs: Vec<Value> = bobs
-        .iter()
-        .map(|x| {
-            let mut o = Map::new();
-            for k in ["name", "address"] {
-                if let Some(v) = get(x, k) {
-                    o.insert(k.into(), v.clone());
-                }
-            }
-            Value::Object(o)
-        })
-        .collect();
-    Reply::ok(json!({ "bobs": bobs, "carryIn": js::is_true(get(&cfg, "carryIn")) }))
-}
-
 // ---------------------------------------------------------------- Settings' Bob-Net page (share-brains.js shareView)
 
 const WHEN: &[&str] = &["gaming", "busy", "always"];
@@ -245,17 +217,6 @@ fn clean_job_pick(p: Option<&Value>) -> Value {
     })
 }
 
-/// The phone door's passcode as config.json holds it, opened (Lightsmith's settings leave secrets out).
-fn door_passcode(b: &Brain, cfg: &Value) -> String {
-    let raw = js::read_json(Path::new(&js::string_or_empty(get(cfg, "configFile")))).unwrap_or(Value::Null);
-    let p = js::at(&raw, &["remote", "passcode"]);
-    match p {
-        Some(Value::String(s)) if !s.is_empty() => b.locked_box().open(s),
-        x if truthy(x) => js::string(x),
-        _ => String::new(),
-    }
-}
-
 /// share-brains.js shareView for a Bob-Net list with no Bobs on it.
 pub fn share_view(cfg: &Value, passcode: &str) -> Value {
     let empty = json!({});
@@ -297,23 +258,6 @@ pub fn share_view(cfg: &Value, passcode: &str) -> Value {
     })
 }
 
-/// GET /api/share-brains: Settings' Bob-Net page. This computer only. The other Bobs' status (lenderStatus) is their
-/// last hello, Node's memory; with Bobs listed it answers 501, as Rust says hello to none of them.
-pub fn get_share_brains(b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return Reply::err(403, "Sharing brains can only be changed on this replicant matrix itself.");
-    }
-    let cfg = b.cfg();
-    let listed = js::at(&cfg, &["share", "borrow", "bobs"]);
-    if truthy(listed) && listed.and_then(Value::as_array).is_none_or(|a| !a.is_empty()) {
-        return Reply::err(501, "not ported yet: Bob-Net with other Bobs listed (their status is their last hello, which Node keeps)");
-    }
-    let mut v = share_view(&cfg, &door_passcode(b, &cfg));
-    v["lenders"] = json!([]);
-    v["introductions"] = json!([]);
-    Reply::ok(v)
-}
-
 /// GET /api/lend/powers: what the brain this card helps run has on over there. This computer only. Nothing is lent
 /// while Lend my GPU is off; with it on, the borrower is Node's memory (501).
 pub fn get_lend_powers(b: &Brain, c: &Call) -> Reply {
@@ -324,14 +268,6 @@ pub fn get_lend_powers(b: &Brain, c: &Call) -> Reply {
         return Reply::err(501, "not ported yet: a lent graphics card (Lend my GPU is on)");
     }
     Reply::ok(json!({ "powers": null, "to": "" }))
-}
-
-/// GET /api/bob-net/pair: the pairings this Bob started, by address. This computer only. Rust starts none.
-pub fn get_pair(_b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return Reply::err(403, "Pairing can only be done on this replicant matrix itself.");
-    }
-    Reply::ok(json!({ "pairing": {} }))
 }
 
 /// glance.js GLANCE_OFF.

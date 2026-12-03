@@ -183,7 +183,8 @@ pub fn gcm_open(key: &[u8; 32], iv: &[u8; 12], aad: &[u8], ct: &[u8], tag: &[u8]
 
 // ---------------------------------------------------------------- scrypt
 
-fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
+/// HMAC-SHA-256 over the parts, one after the other.
+pub fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     let mut k = [0u8; 64];
     if key.len() > 64 {
         k[..32].copy_from_slice(&sha256(key));
@@ -322,12 +323,232 @@ pub fn hex_decode(s: &str) -> Vec<u8> {
     out
 }
 
+// ---------------------------------------------------------------- HKDF, X25519 and the computer's random bytes
+//
+// Bob-Net's sealed pairing (bob-net-pair.js) agrees a key with X25519, stretches it with HKDF-SHA-256 and seals with
+// AES-256-GCM, as Node's crypto module does. X25519 is RFC 7748 written out in sixteen 16-bit limbs (the layout of
+// TweetNaCl, which is in the public domain), checked against the RFC's own numbers below.
+
+/// crypto.hkdfSync('sha256', ikm, salt, info, len) (RFC 5869).
+pub fn hkdf_sha256(ikm: &[u8], salt: &[u8], info: &[u8], len: usize) -> Vec<u8> {
+    let prk = hmac_sha256(salt, &[ikm]);
+    let mut out = Vec::with_capacity(len);
+    let mut t: Vec<u8> = vec![];
+    let mut i: u8 = 1;
+    while out.len() < len {
+        t = hmac_sha256(&prk, &[&t, info, &[i]]).to_vec();
+        out.extend_from_slice(&t);
+        i = i.wrapping_add(1);
+    }
+    out.truncate(len);
+    out
+}
+
+type Gf = [i64; 16];
+
+fn car25519(o: &mut Gf) {
+    for i in 0..16 {
+        o[i] += 1 << 16;
+        let c = o[i] >> 16;
+        if i < 15 {
+            o[i + 1] += c - 1;
+        } else {
+            o[0] += 38 * (c - 1);
+        }
+        o[i] -= c << 16;
+    }
+}
+
+fn sel25519(p: &mut Gf, q: &mut Gf, b: i64) {
+    let c = !(b - 1);
+    for i in 0..16 {
+        let t = c & (p[i] ^ q[i]);
+        p[i] ^= t;
+        q[i] ^= t;
+    }
+}
+
+fn pack25519(n: &Gf) -> [u8; 32] {
+    let mut t = *n;
+    let mut m: Gf = [0; 16];
+    car25519(&mut t);
+    car25519(&mut t);
+    car25519(&mut t);
+    for _ in 0..2 {
+        m[0] = t[0] - 0xffed;
+        for i in 1..15 {
+            m[i] = t[i] - 0xffff - ((m[i - 1] >> 16) & 1);
+            m[i - 1] &= 0xffff;
+        }
+        m[15] = t[15] - 0x7fff - ((m[14] >> 16) & 1);
+        let b = (m[15] >> 16) & 1;
+        m[14] &= 0xffff;
+        sel25519(&mut t, &mut m, 1 - b);
+    }
+    let mut o = [0u8; 32];
+    for i in 0..16 {
+        o[2 * i] = (t[i] & 0xff) as u8;
+        o[2 * i + 1] = ((t[i] >> 8) & 0xff) as u8;
+    }
+    o
+}
+
+fn unpack25519(n: &[u8; 32]) -> Gf {
+    let mut o: Gf = [0; 16];
+    for i in 0..16 {
+        o[i] = n[2 * i] as i64 + ((n[2 * i + 1] as i64) << 8);
+    }
+    o[15] &= 0x7fff;
+    o
+}
+
+fn fadd(a: &Gf, b: &Gf) -> Gf {
+    std::array::from_fn(|i| a[i] + b[i])
+}
+
+fn fsub(a: &Gf, b: &Gf) -> Gf {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+
+fn fmul(a: &Gf, b: &Gf) -> Gf {
+    let mut t = [0i64; 31];
+    for i in 0..16 {
+        for j in 0..16 {
+            t[i + j] += a[i] * b[j];
+        }
+    }
+    for i in 0..15 {
+        t[i] += 38 * t[i + 16];
+    }
+    let mut o: Gf = std::array::from_fn(|i| t[i]);
+    car25519(&mut o);
+    car25519(&mut o);
+    o
+}
+
+fn finv(i: &Gf) -> Gf {
+    let mut c = *i;
+    for a in (0..=253).rev() {
+        c = fmul(&c, &c);
+        if a != 2 && a != 4 {
+            c = fmul(&c, i);
+        }
+    }
+    c
+}
+
+/// X25519(scalar, u) (RFC 7748), or None when the result is all zero (a point of small order: OpenSSL, and so Node's
+/// crypto.diffieHellman, refuses it).
+pub fn x25519(scalar: &[u8; 32], u: &[u8; 32]) -> Option<[u8; 32]> {
+    let mut z = *scalar;
+    z[31] = (z[31] & 127) | 64;
+    z[0] &= 248;
+    let x = unpack25519(u);
+    let mut a: Gf = [0; 16];
+    let mut b = x;
+    let mut c: Gf = [0; 16];
+    let mut d: Gf = [0; 16];
+    a[0] = 1;
+    d[0] = 1;
+    let k121665: Gf = [0xdb41, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for i in (0..=254).rev() {
+        let r = ((z[i >> 3] >> (i & 7)) & 1) as i64;
+        sel25519(&mut a, &mut b, r);
+        sel25519(&mut c, &mut d, r);
+        let mut e = fadd(&a, &c);
+        a = fsub(&a, &c);
+        c = fadd(&b, &d);
+        b = fsub(&b, &d);
+        d = fmul(&e, &e);
+        let f = fmul(&a, &a);
+        a = fmul(&c, &a);
+        c = fmul(&b, &e);
+        e = fadd(&a, &c);
+        a = fsub(&a, &c);
+        b = fmul(&a, &a);
+        c = fsub(&d, &f);
+        a = fmul(&c, &k121665);
+        a = fadd(&a, &d);
+        c = fmul(&c, &a);
+        a = fmul(&d, &f);
+        d = fmul(&b, &x);
+        b = fmul(&e, &e);
+        sel25519(&mut a, &mut b, r);
+        sel25519(&mut c, &mut d, r);
+    }
+    let out = pack25519(&fmul(&a, &finv(&c)));
+    z.iter_mut().for_each(|v| *v = 0);
+    (out != [0u8; 32]).then_some(out)
+}
+
+/// X25519's public key for a private one (the base point 9).
+pub fn x25519_public(scalar: &[u8; 32]) -> [u8; 32] {
+    let mut nine = [0u8; 32];
+    nine[0] = 9;
+    x25519(scalar, &nine).unwrap_or([0u8; 32])
+}
+
+/// crypto.randomBytes: bytes from the computer's own random source (/dev/urandom, or BCryptGenRandom on Windows).
+/// Pairing keys, link keys and tokens come from here, never from a hasher's seed.
+pub fn random_bytes(n: usize) -> Vec<u8> {
+    let mut out = vec![0u8; n];
+    os_random(&mut out);
+    out
+}
+
+#[cfg(unix)]
+fn os_random(buf: &mut [u8]) {
+    use std::io::Read;
+    let ok = std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(buf)).is_ok();
+    assert!(ok, "the computer's random source can't be read");
+}
+
+#[cfg(windows)]
+fn os_random(buf: &mut [u8]) {
+    use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+    for part in buf.chunks_mut(1 << 20) {
+        // SAFETY: the buffer is valid for its whole length, and the system RNG flag needs no algorithm handle.
+        let st = unsafe { BCryptGenRandom(std::ptr::null_mut(), part.as_mut_ptr(), part.len() as u32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+        assert!(st >= 0, "the computer's random source can't be read");
+    }
+}
+
+/// crypto.randomBytes(n).toString('hex').
+pub fn random_hex(n: usize) -> String {
+    random_bytes(n).iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn hex(b: &[u8]) -> String {
         b.iter().map(|x| format!("{x:02x}")).collect()
+    }
+
+    #[test]
+    fn x25519_matches_rfc_7748() {
+        let h = |s: &str| -> [u8; 32] { hex_decode(s).try_into().unwrap() };
+        let a = h("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+        let b = h("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb");
+        assert_eq!(hex(&x25519_public(&a)), "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a");
+        assert_eq!(hex(&x25519_public(&b)), "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f");
+        let shared = "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742";
+        assert_eq!(hex(&x25519(&a, &x25519_public(&b)).unwrap()), shared);
+        assert_eq!(hex(&x25519(&b, &x25519_public(&a)).unwrap()), shared);
+        assert_eq!(x25519(&a, &[0u8; 32]), None, "a point of small order is refused");
+    }
+
+    #[test]
+    fn hkdf_matches_rfc_5869() {
+        let okm = hkdf_sha256(&[0x0b; 22], &hex_decode("000102030405060708090a0b0c"), &hex_decode("f0f1f2f3f4f5f6f7f8f9"), 42);
+        assert_eq!(hex(&okm), "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865");
+    }
+
+    #[test]
+    fn random_bytes_differ() {
+        assert_eq!(random_hex(16).len(), 32);
+        assert_ne!(random_bytes(32), random_bytes(32));
     }
 
     #[test]
