@@ -62,7 +62,7 @@ fn s(v: &Value) -> &str {
 }
 
 /// sessionBrains(cfg): which brain each session job runs on.
-fn session_brains(cfg: &Value) -> Map<String, Value> {
+pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     let m = &cfg["models"];
     let sb = &cfg["sessionBrains"];
     let or = |a: &Value, b: &Value| if truthy(a) { a.clone() } else { b.clone() };
