@@ -553,9 +553,10 @@ fn the_3d_workshop_sets_up_and_says_when_a_model_is_gated() {
     assert!(!shop.join("ready.json").exists());
 }
 
-/// OpenSCAD on Windows: only its pinned download from files.openscad.org, checked. Node then unpacks it with its own
-/// unzip into the folder it has just made, which its unzip refuses ("already exists"): the port does the same (see
-/// PORT.md). A pin on another host is no pin, and a download redirected off the site is stopped.
+/// OpenSCAD on Windows: only its pinned download from files.openscad.org, checked, then unpacked by Bob's own unzip
+/// into a side folder that is moved into place, and marked. Node unzips into the folder it has just made, which its
+/// unzip refuses ("already exists"); the port fixes that on purpose (see PORT.md). Installing again replaces the
+/// folder. A pin on another host is no pin, and a download redirected off the site is stopped.
 #[test]
 fn openscad_comes_only_from_its_pinned_download() {
     let z = zip_of(&[("openscad-2021.01/openscad.exe", b"MZ scad")]);
@@ -564,10 +565,18 @@ fn openscad_comes_only_from_its_pinned_download() {
     let pin = |url: &str| json!({ "version": "2021.01", "url": url, "sha256": sha256(&z), "bytes": z.len() });
     h.brain.shop().use_pins(pins_with(|p| p["openscad"]["win-x64"] = pin("https://files.openscad.org/OpenSCAD-test-x86-64.zip")));
     let l = get_engine(&h, "engine:openscad");
-    let folder = h.root.join("home/openscad");
-    assert_eq!(l["error"], format!("{} already exists.", folder.to_string_lossy()), "{l}");
-    // The checked download was there, and is left where Node leaves it.
-    assert!(h.root.join("home/openscad-download/OpenSCAD-test-x86-64.zip").exists());
+    let folder = h.root.join("home").join("openscad");
+    assert_eq!((l["state"].clone(), l["note"].clone(), l["error"].clone()), (json!("done"), json!("OpenSCAD-test-x86-64.zip (2021.01)"), Value::Null), "{l}");
+    assert_eq!(std::fs::read(folder.join("openscad-2021.01").join("openscad.exe")).unwrap(), b"MZ scad");
+    let mark = json_of(&folder.join("bob-openscad.json"));
+    assert_eq!((mark["version"].clone(), mark["asset"].clone()), (json!("2021.01"), json!("OpenSCAD-test-x86-64.zip")));
+    assert!(!h.root.join("home").join("openscad-download").exists() && !h.root.join("home").join("openscad.unzip").exists());
+    assert_eq!(engine_row(&h.brain, "openscad")["installed"], true, "{}", engine_row(&h.brain, "openscad"));
+    // Again: the folder is replaced, a file left from before goes.
+    std::fs::write(folder.join("old.txt"), "old").unwrap();
+    let l = get_engine(&h, "engine:openscad");
+    assert_eq!(l["state"], "done", "{l}");
+    assert!(!folder.join("old.txt").exists() && folder.join("openscad-2021.01").join("openscad.exe").exists());
 
     h.brain.shop().use_pins(pins_with(|p| p["openscad"]["win-x64"] = pin("https://example.com/OpenSCAD-test-x86-64.zip")));
     let l = get_engine(&h, "engine:openscad");
