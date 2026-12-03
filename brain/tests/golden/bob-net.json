@@ -124,5 +124,114 @@
       "text": "older one\nolder two\n10:00:01 borrowed card: 3 s: 12 messages\n10:00:04 borrowed card: slow\n10:00:07 lent card: closed é",
       "live": true
     }
+  },
+  "POST /api/bob-net/answer {\"id\":\"nope\",\"yes\":true}": {
+    "status": 200,
+    "body": {
+      "ok": false,
+      "why": "That pairing card is too old now. Press Pair again on the other Bob."
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/answer {}": {
+    "status": 200,
+    "body": {
+      "ok": false,
+      "why": "That pairing card is too old now. Press Pair again on the other Bob."
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/cards {\"cards\":[]}": {
+    "status": 403,
+    "body": {
+      "error": "only from another of your Bobs"
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/carry {\"msgs\":[]}": {
+    "status": 403,
+    "body": {
+      "error": "only from another of your Bobs"
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/carry-out {\"sessionId\":\"x\",\"address\":\"192.0.2.9:7777\"}": {
+    "status": 400,
+    "body": {
+      "error": "That Bob isn't on your Bob-Net list."
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/carry-out {}": {
+    "status": 400,
+    "body": {
+      "error": "That Bob isn't on your Bob-Net list."
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/introduce {}": {
+    "status": 403,
+    "body": {
+      "error": "only from another of your Bobs"
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/pair {\"address\":\"not an address\"}": {
+    "status": 400,
+    "body": {
+      "error": "That isn't an address I can use. It looks like 192.168.x.y (on this home network), 100.x.y.z or name.something.ts.net."
+    },
+    "files": {}
+  },
+  "POST /api/bob-net/pair {}": {
+    "status": 400,
+    "body": {
+      "error": "That isn't an address I can use. It looks like 192.168.x.y (on this home network), 100.x.y.z or name.something.ts.net."
+    },
+    "files": {}
+  },
+  "POST /api/net-chat/answer {\"sessionId\":\"chat-1\",\"answer\":false}": {
+    "status": 400,
+    "body": {
+      "error": "not a chat to another Bob"
+    },
+    "files": {}
+  },
+  "POST /api/net-chat/answer {\"sessionId\":\"guest-net-0123456789ab\",\"answer\":false}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "answer": false
+    },
+    "files": {}
+  },
+  "POST /api/net-chat/answer {\"sessionId\":\"guest-net-0123456789ab\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "answer": true
+    },
+    "files": {}
+  },
+  "POST /api/net-chat/answer {}": {
+    "status": 400,
+    "body": {
+      "error": "not a chat to another Bob"
+    },
+    "files": {}
+  },
+  "POST /api/share-brains/wifi {\"calibrate\":\"yes\"}": {
+    "status": 400,
+    "body": {
+      "error": "Nothing asked."
+    },
+    "files": {}
+  },
+  "POST /api/share-brains/wifi {}": {
+    "status": 400,
+    "body": {
+      "error": "Nothing asked."
+    },
+    "files": {}
   }
 }

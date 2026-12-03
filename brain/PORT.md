@@ -95,6 +95,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | pictures: writes | POST /api/more-pictures | not started (settings write and a download) |
 | 4 | bob-net | GET /api/share-brains/link-log, /api/bob-net/carry-out (bob_net.rs) | ported, parity on 3 Bob-Net homes (the link log and its older part with a byte-order mark, CRLF and blank lines, every kind of line count; Bobs at Tailscale addresses and names, a bad port, outside and home addresses with Home network access switched off, no address, a number, an entry that isn't a Bob) and the fresh home; can switch on now (files only). A home address while Home network access is on answers 501: this computer's own networks decide it (os.networkInterfaces, never read) |
 | 4 | bob-net-live | GET /api/share-brains, /api/lend/powers, /api/bob-net/pair, /api/bob-net/glance (bob_net.rs) | ported, parity on the same homes (every switch of Settings' Bob-Net page with odd values, Bigger Bobs, SCUT chosen and not, Calibrate Wi-Fi's saved setting whole and half, a job pick with repeats, unknown rules, a text maxQueue and long first picks); cut-over: the other Bobs' hellos, introductions, pairings and the lent card are Node's memory, so Rust answers as a Node that has done none of them; 501 for Settings' page while Bobs are listed, the lent card's powers while Lend my GPU is on, and the glance while Share status with my phone is on |
+| 4 | bob-net-writes | POST /api/share-brains{,/wifi}, /api/net-chat/answer, /api/bob-net/{cards,introduce,carry,carry-out,pair,answer} (bob_net_writes.rs) | Node's refusals and net-chat/answer, parity on the Bob-Net homes and the fresh home; 501 where another Bob, the network or config.json's locked secrets are needed; off by default (cut-over group) |
 | 4 | bob-net: more | GET /api/share-brains/links, /share-brains/wifi, /bob-net/party, /net-overlay, /bob-net/cube, /bob-net/cards, /bob-net/tailnet, /bob-net/find, /lend/hello | not started: each asks other Bobs, the network, Tailscale or the engine |
 | 4 | bob-net: writes | POST /api/share-brains, /share-brains/wifi, /net-chat/answer, /bob-net/cards, /bob-net/introduce, /bob-net/carry, /bob-net/carry-out, /bob-net/pair, /bob-net/answer, /lend/card, /lend/chat, /api/guest/jobs* (share-jobs.js) | not started (cut-over: other computers, never contacted in tests) |
 | 4 | bob-net: files | GET /api/net-files, /api/bob-net/files/get, /bob-net/files/hash; POST /api/net-files/{send,pick,answer,stop,resume,forget}, /api/bob-net/files/{offer,offer-folder,said,stop} | not started |
@@ -703,6 +704,19 @@ Ported from server.js, share-brains.js (shareView, cleanAddress, cleanHomeAddres
 - Cut-over (bob-net-live): Rust never says hello to another Bob, introduces, pairs or lends a card, so its lenders and
   introductions lists are empty, its pairings {} and its lent card's powers null. Where Node's answer would come from
   those (Bobs listed, Lend my GPU on) or from the engine (the glance with Share status with my phone on), it answers 501.
+- Writes (bob_net_writes.rs, group "bob-net-writes", cut-over): POST /api/net-chat/answer ("He answers", held while
+  the brain runs as Node's netQuiet), and Node's own refusals on POST /api/share-brains/wifi ("Nothing asked."),
+  /api/bob-net/pair (an address that can't be one), /api/bob-net/answer (Rust shows no pairing card, as it is never
+  asked, so every card reads as too old) and /api/bob-net/carry-out (a Bob not on the list). Node's door decides who
+  is signed in from elsewhere, so /api/bob-net/cards, /introduce and /carry refuse a call from this computer (403) and
+  answer 501 for one from elsewhere. Answered 501 by name: calibrating the Wi-Fi or putting it back (this computer's
+  network card), pairing (it asks the other Bob), carrying a chat over (it signs in through his door), saving
+  Bob-Net's settings (config.json written back with its secrets locked, and a change can ask every listed Bob again),
+  and a body of null (Node's TypeError).
+- Not ported yet (still Node's): the reads that ask other Bobs, the network, Tailscale or the engine (links, wifi,
+  party, net-overlay, cube, cards, tailnet, find, lend/hello), the pairing door (/api/pair/*), net-files and
+  bob-net/files, /api/lend/card, /api/lend/chat and /api/guest/jobs. They need Node's Lenders (hellos, the home and
+  Tailscale roads, signing in through another Bob's door), the pairing handshake and the card lender ported first.
 
 ## Rented brains (rent.rs)
 

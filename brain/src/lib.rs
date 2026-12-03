@@ -10,6 +10,7 @@
 pub mod agent;
 pub mod app;
 pub mod bob_net;
+pub mod bob_net_writes;
 pub mod brains;
 pub mod catalog;
 pub mod chat_export;
@@ -211,18 +212,20 @@ pub struct Brain {
     pub voices: std::sync::Arc<voice_run::Workers>,
     /// The Lab's Forge console (group "forge-console"): its record, relay, command and Chat, made on first use.
     pub console: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<lab_console::Console>>>,
+    /// Chats to another Bob with "He answers" off (Node's netQuiet), held while this brain runs.
+    pub net_quiet: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default(), net_quiet: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default(), net_quiet: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -276,7 +279,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), console: self.console.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), console: self.console.clone(), net_quiet: self.net_quiet.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -404,6 +407,16 @@ pub const ROUTES: &[Route] = &[
     Route { group: "bob-net-live", method: "GET", path: "/api/lend/powers", handle: bob_net::get_lend_powers },
     Route { group: "bob-net-live", method: "GET", path: "/api/bob-net/pair", handle: bob_net::get_pair },
     Route { group: "bob-net-live", method: "GET", path: "/api/bob-net/glance", handle: bob_net::get_glance },
+    // Bob-Net's writes (bob_net_writes.rs), cut-over: Node's refusals, and 501 where another Bob or the network is asked.
+    Route { group: "bob-net-writes", method: "POST", path: "/api/share-brains", handle: bob_net_writes::post_share_brains },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/share-brains/wifi", handle: bob_net_writes::post_wifi },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/net-chat/answer", handle: bob_net_writes::post_net_chat_answer },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/cards", handle: bob_net_writes::post_from_bobs },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/introduce", handle: bob_net_writes::post_from_bobs },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/carry", handle: bob_net_writes::post_from_bobs },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/carry-out", handle: bob_net_writes::post_carry_out },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/pair", handle: bob_net_writes::post_pair },
+    Route { group: "bob-net-writes", method: "POST", path: "/api/bob-net/answer", handle: bob_net_writes::post_pair_answer },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
     // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
     // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the
