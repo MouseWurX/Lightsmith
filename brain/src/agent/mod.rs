@@ -15,6 +15,7 @@ pub mod bigint;
 pub mod calc;
 pub mod compare;
 pub mod data;
+pub mod doc_text;
 pub mod facts;
 pub mod file_tools;
 pub mod flow;

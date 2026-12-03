@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const [app] = process.argv.slice(2);
 if (!app) { console.error('usage: gen-web.mjs <bob app folder>'); process.exit(2); }
@@ -36,6 +36,12 @@ const MOJ = (q) => `https://www.mojeek.com/search?q=${encodeURIComponent(q)}`;
 const NO_ROBOTS = { status: 404, headers: { 'content-type': 'text/plain' }, body: 'none' };
 
 const page = (args, routes, more = {}) => ({ tool: 'fetch_page', args, routes, ...more });
+// Documents behind a link (doc-text.js): a body given as { b64 } is sent as those bytes.
+const DOCS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'golden', 'docs');
+const b64 = (f) => ({ b64: fs.readFileSync(path.join(DOCS, f)).toString('base64') });
+const DUMMY_PDF = '%PDF-1.4\n1 0 obj << /Length 44 >>\nstream\nBT /F1 12 Tf 72 712 Td (Dummy PDF file) Tj ET\nendstream\nendobj\n%%EOF';
+const SCAN_PDF = '%PDF-1.4\n1 0 obj << /Type /XObject /Subtype /Image /Length 3 >>\nstream\nabc\nendstream\nendobj\n%%EOF';
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const search = (args, routes, more = {}) => ({ tool: 'web_search', args, routes, ...more });
 const CASES = [
   ['article', page({ url: 'https://lights.example/harbour' }, { 'https://lights.example/harbour': ok(ARTICLE) })],
@@ -150,7 +156,17 @@ const CASES = [
   ['search-person-resting', search({ query: 'person again' }, {
     [MOJ('person again')]: ok(mojeek([]))
   }, { advance: 30000, privateWeb: { humanCheck: true } })],
-  ['search-private', search({ query: 'quiet' }, { [DDG('quiet')]: ok(ddg([['Q', 'https://q.example/', 'q']])) }, { advance: 30000, privateWeb: { on: true } })]
+  ['search-private', search({ query: 'quiet' }, { [DDG('quiet')]: ok(ddg([['Q', 'https://q.example/', 'q']])) }, { advance: 30000, privateWeb: { on: true } })],
+  ['doc-pdf', page({ url: 'https://docs.example/guide.pdf' }, { 'https://docs.example/guide.pdf': ok(DUMMY_PDF, 'application/pdf') })],
+  ['doc-scan', page({ url: 'https://docs.example/scan' }, { 'https://docs.example/scan': ok(SCAN_PDF, 'Application/PDF; qs=0.1') })],
+  ['doc-octet-docx', page({ url: 'https://docs.example/files/minutes.docx' }, { 'https://docs.example/files/minutes.docx': ok(b64('minutes.docx'), 'application/octet-stream') })],
+  ['doc-untyped-pptx', page({ url: 'https://docs.example/talk.PPTX?v=2' }, { 'https://docs.example/talk.PPTX?v=2': { status: 200, headers: {}, body: b64('talk.pptx') } })],
+  ['doc-docx-find', page({ url: 'https://docs.example/m', find: 'brass' }, { 'https://docs.example/m': ok(b64('minutes.docx'), DOCX) })],
+  ['doc-pdf-part-2', page({ url: 'https://docs.example/m.pdf', part: 2 }, { 'https://docs.example/m.pdf': ok(b64('minutes.pdf'), 'application/pdf') })],
+  ['doc-broken', page({ url: 'https://docs.example/x' }, { 'https://docs.example/x': ok('PK but not a zip', DOCX) })],
+  ['doc-empty-rtf', page({ url: 'https://docs.example/empty.rtf' }, { 'https://docs.example/empty.rtf': ok('{\\rtf1 }', 'text/rtf') })],
+  ['doc-xlsx-octet-no-ext', page({ url: 'https://docs.example/download' }, { 'https://docs.example/download': ok(b64('tally.xlsx'), 'binary/octet-stream') })],
+  ['doc-blocked', page({ url: 'https://docs.example/locked.pdf' }, { 'https://docs.example/locked.pdf': { status: 403, headers: { 'content-type': 'application/pdf' }, body: DUMMY_PDF } })]
 ];
 
 let code = 0;
@@ -168,7 +184,8 @@ try {
   ws.resetPacing({ wait: async (ms) => { waits.push(ms); clock += ms; }, rand: () => 0.25 });
   const answer = (r) => {
     if (r.throw) throw new TypeError(r.throw);
-    const res = new Response(r.status >= 200 && ![204, 304].includes(r.status) ? r.body : null, { status: r.status, headers: r.headers });
+    const body = r.body && typeof r.body === 'object' ? Buffer.from(r.body.b64, 'base64') : r.body;
+    const res = new Response(r.status >= 200 && ![204, 304].includes(r.status) ? body : null, { status: r.status, headers: r.headers });
     // A Response made from a string says text/plain on its own; a server that sends no type sends none.
     if (!Object.keys(r.headers || {}).some((k) => k.toLowerCase() === 'content-type')) res.headers.delete('content-type');
     return res;

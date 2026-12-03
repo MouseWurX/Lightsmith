@@ -1,13 +1,11 @@
 // compare-files.js: the compare_files tool ("Let Bob compare files", More tools; off by default). Two files side by
 // side (two versions of a document, two lists, two settings files): what was added, taken out and changed, line by
 // line and, inside a changed line, word by word, with Myers' difference as Bob walks it (so the same changes come out
-// in the same places). Both files must be in the folders Bob may read (readRoots); nothing is changed.
-//
-// Not ported yet: Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files, which Node reads as their words
-// (doc-text.js); comparing one answers Unsupported by name.
+// in the same places). Both files must be in the folders Bob may read (readRoots); nothing is changed. Word, Excel,
+// PowerPoint, OpenDocument, EPUB, RTF and PDF files are compared by their words (doc_text.rs, doc-text.js).
 
 use super::run_tools::{is_inside, is_sensitive};
-use super::{unsupported, Built, Env};
+use super::{doc_text, Built, Env};
 use crate::js;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -16,8 +14,6 @@ pub const MAX_LINES: usize = 50000;
 pub const MAX_BYTES: u64 = 30 * 1024 * 1024;
 const SHOW: usize = 14000;
 const OFF: &str = "Comparing files is off. It's in Settings, How Bob works, 🧰 More tools: \"Let Bob compare files\".";
-/// doc-text.js DOC_EXT.
-const DOC_EXT: &[&str] = &["docx", "docm", "dotx", "xlsx", "xlsm", "pptx", "ppsx", "odt", "ods", "odp", "epub", "rtf", "pdf"];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Op {
@@ -212,10 +208,6 @@ pub fn compare_text(text_a: &str, text_b: &str) -> Result<Compared, String> {
     Ok(Compared { same, too_different: false, added, removed, changed, blocks: blocks.len(), text: if same { "They are the same, word for word.".into() } else { blocks.join("\n\n") } })
 }
 
-fn ext_of(f: &str) -> String {
-    Path::new(&base(f)).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
-}
-
 /// path.basename.
 fn base(p: &str) -> String {
     let t = p.trim_end_matches(['/', '\\']);
@@ -244,8 +236,8 @@ fn read_side(env: &Env, file: Option<&Value>) -> Built<Result<String, String>> {
     if size > MAX_BYTES {
         return Ok(Err(format!("{} is over 30 MB.", base(&shown))));
     }
-    if DOC_EXT.contains(&ext_of(&shown).as_str()) {
-        return unsupported(format!("comparing a .{} file by its words (doc-text.js)", ext_of(&shown)));
+    if doc_text::is_doc(&shown) {
+        return Ok(doc_text::doc_text(&f).map_err(|e| e.message));
     }
     let buf = match std::fs::read(&f) {
         Ok(b) => b,

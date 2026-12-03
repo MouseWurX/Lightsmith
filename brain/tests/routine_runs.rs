@@ -627,8 +627,9 @@ fn tool_steps_that_cannot_run_now() {
 }
 
 /// compare_files through Bob's tool runner (as the agent runs it too): the changes in Node's words, the same file, a
-/// file outside the readable folders, a document (not ported), and the routine's own fields (a and b, which the tool
-/// doesn't read, so it asks for both paths, as in Node).
+/// file outside the readable folders, two documents by their words and a broken one (doc-text.js; the answers are
+/// Node's own for these files), and the routine's own fields (a and b, which the tool doesn't read, so it asks for both
+/// paths, as in Node).
 #[test]
 fn compare_files_through_the_tool_runner() {
     use lightsmith_brain::routine_run::call_tool;
@@ -641,6 +642,10 @@ fn compare_files_through_the_tool_runner() {
     std::fs::write(drop.join("b.txt"), "one\r\n2\r\n").unwrap();
     std::fs::write(drop.join("c.docx"), "PK").unwrap();
     std::fs::write(other.join("d.txt"), "x").unwrap();
+    let docs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join("docs");
+    for f in ["minutes.docx", "minutes.odt"] {
+        std::fs::copy(docs.join(f), drop.join(f)).unwrap();
+    }
     let p = |f: &PathBuf| f.to_string_lossy().to_string();
     let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("a.txt")), "second": p(&drop.join("b.txt")) }));
     assert!(ok, "{text}");
@@ -650,7 +655,10 @@ fn compare_files_through_the_tool_runner() {
     let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("a.txt")), "second": p(&other.join("d.txt")) }));
     assert_eq!((text, ok), (format!("Error: I'm not allowed to read {}.", p(&other.join("d.txt"))), false));
     let (text, _) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("c.docx")), "second": p(&drop.join("a.txt")) }));
-    assert_eq!(text, "Error: not ported yet: comparing a .docx file by its words (doc-text.js)");
+    assert_eq!(text, "Error: That file is damaged or isn't really the kind its name says (no zip directory).");
+    let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "first": p(&drop.join("minutes.docx")), "second": p(&drop.join("minutes.odt")) }));
+    assert!(ok, "{text}");
+    assert_eq!(text, "1 line changed, 3 added, 3 taken out, in 2 places.\nKey: \"~\" a changed line, with [-old words-] {+new words+}; \"+\" added; \"-\" taken out; plain lines are around the change.\n\n@ first file line 6, second file line 6\n  Buy two brass lanterns for the north path.\n~ Move the spring walk to the first [-Saturday.-]{+Saturday1Weather permitting.+}\n+ .\n+ \n+ Table: Budget\n  Line\tCost\tNote\n\n@ first file line 12, second file line 15\n  Spaces: three of them.\n- \n- Notes:\n- Weather permitting.\n\nSay what changed in plain words, most important first. Don't paste this list back.");
     let (text, ok) = call_tool(&h.brain, "compare_files", &json!({ "a": p(&drop.join("a.txt")), "b": p(&drop.join("b.txt")) }));
     assert_eq!((text, ok), ("Error: Give the full path to both files.".to_string(), false));
     let book = read(h.root.join("home").join("inn").join("logbook.md"));
