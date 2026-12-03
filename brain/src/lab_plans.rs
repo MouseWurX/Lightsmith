@@ -1079,64 +1079,10 @@ pub fn step_check(b: &Brain, c: &Call) -> Reply {
         return not_local();
     }
     let bd = body(c);
-    let cfg = b.cfg();
-    let m = &b.machine;
-    let id = js::string_or_empty(get(&bd, "id"));
-    let s = lab_table()["steps"].as_array().into_iter().flatten().find(|s| s.get("id") == Some(&json!(id)));
-    let needs = lab_table()["stepForms"].get(&id);
-    let (Some(s), Some(needs)) = (s, needs) else {
-        return Reply::ok(json!({ "problems": ["That step doesn't run from here yet."], "notes": [] }));
-    };
-    let mut problems: Vec<String> = vec![];
-    let mut notes: Vec<String> = vec![];
-    if s.get("where") != Some(&json!("here")) {
-        problems.push("This step runs on a rented card, through a Forge plan.".into());
+    match crate::lab_steps::step_plan(&b.cfg(), &b.machine, &js::string_or_empty(get(&bd, "id")), get(&bd, "form")) {
+        Ok(p) => Reply::ok(json!({ "problems": p.problems, "notes": p.notes })),
+        Err(r) => r,
     }
-    let dir = forge(&cfg, m);
-    if dir.is_empty() {
-        problems.push("Bob can't find the model-lab folder.".into());
-    } else if let Some(script) = s.get("script").filter(|x| truthy(Some(x))) {
-        let script = js::string(Some(script));
-        if !js::exists(&Path::new(&dir).join(&script)) {
-            problems.push(format!("{script} isn't in this copy's model-lab folder yet."));
-        }
-    }
-    let mut set = None;
-    if needs.as_array().is_some_and(|n| n.contains(&json!("set"))) {
-        let form = match get(&bd, "form") {
-            None => json!({}),
-            Some(Value::Null) => return Reply::err(400, &cannot_read(&Value::Null, "set")),
-            Some(f) => f.clone(),
-        };
-        let want = js::string_or_empty(get(&form, "set"));
-        set = lesson_sets(&cfg).into_iter().find(|x| x.get("id") == Some(&json!(want)));
-        if set.is_none() {
-            problems.push("Pick a lesson set.".into());
-        }
-    }
-    if !problems.is_empty() {
-        return Reply::ok(json!({ "problems": problems, "notes": notes }));
-    }
-    let mut inputs: Vec<PathBuf> = vec![];
-    match id.as_str() {
-        "pii-scrub" => {
-            let set = set.unwrap();
-            let name = tpl(set.get("name"));
-            let from = PathBuf::from(js::string(set.get("file"))).parent().map(Path::to_path_buf).unwrap_or_default();
-            inputs.push(from);
-            notes.push(format!("A new lesson set \"{name}, scrubbed\" is made. {name} itself is only read."));
-            notes.push("If anything private is still there after the scrub, it stops and keeps nothing.".into());
-        }
-        "eval-sets" => notes.push("Only the taught questions go out. The fair tests (packs with \"new\" in their name) are never put in a reward pass.".into()),
-        _ => return Reply::err(501, &format!("The step form {id} isn't ported to Lightsmith yet.")),
-    }
-    // checkStart: each input must still be there (neither step trains, so the never-train check doesn't apply).
-    for p in &inputs {
-        if !js::exists(p) {
-            problems.push(format!("lessons isn't there any more: {}.", m.path_text(p)));
-        }
-    }
-    Reply::ok(json!({ "problems": problems, "notes": notes }))
 }
 
 // ---------------------------------------------------------------- the training protocol (lab-protocol.js planProtocol)
@@ -1242,99 +1188,10 @@ pub fn protocol_check(b: &Brain, c: &Call) -> Reply {
         return not_local();
     }
     let bd = body(c);
-    let cfg = b.cfg();
-    let m = &b.machine;
-    let tool = js::string_or_empty(get(&bd, "tool"));
-    let dir = forge(&cfg, m);
-    let review = if dir.is_empty() { None } else { Some(Path::new(&dir).join("reviews").join("lessons-v4.json")).filter(|p| js::exists(p)) };
-    let mut problems: Vec<String> = vec![];
-    let mut notes: Vec<String> = vec![];
-    let script = lab_table()["protocolTools"].get(&tool).map(|v| js::string(Some(v)));
-    if script.is_none() && proto_name(&tool) {
-        return Reply::err(501, &format!("A protocol step named {tool} isn't ported to Lightsmith yet."));
+    match crate::lab_steps::protocol_plan(&b.cfg(), &b.machine, &js::string_or_empty(get(&bd, "tool")), get(&bd, "form")) {
+        Ok(p) => Reply::ok(json!({ "problems": p.problems, "notes": p.notes })),
+        Err(r) => r,
     }
-    if dir.is_empty() {
-        problems.push("Bob can't find the Forge's tools: the model-lab folder of Bob's source.".into());
-    } else if let Some(sc) = &script {
-        if !js::exists(&Path::new(&dir).join(sc)) {
-            problems.push(format!("{sc} isn't in this model-lab folder yet. Update Bob's source."));
-        }
-    }
-    if script.is_none() {
-        problems.push("There's no protocol step by that name.".into());
-        return Reply::ok(json!({ "problems": problems, "notes": notes }));
-    }
-    let form = match get(&bd, "form") {
-        None => json!({}),
-        Some(Value::Null) => return Reply::err(400, &cannot_read(&Value::Null, "set")),
-        Some(f) => f.clone(),
-    };
-    let want = js::string_or_empty(get(&form, "set"));
-    let set = lesson_sets(&cfg).into_iter().find(|x| x.get("id") == Some(&json!(want)));
-    if set.is_none() {
-        problems.push("Pick a lesson set.".into());
-    }
-    let set_dir = set.as_ref().map(|s| PathBuf::from(js::string(s.get("file"))).parent().map(Path::to_path_buf).unwrap_or_default());
-    let set_name = set.as_ref().map(|s| tpl(s.get("name"))).unwrap_or_default();
-    match (tool.as_str(), &set_dir) {
-        ("clean", Some(_)) => {
-            if get(&form, "review") != Some(&json!("none")) && review.is_some() {
-                notes.push("The hand review's decisions are used: lessons it marked wrong go to the wrong side of the pairs.".into());
-            }
-            notes.push(format!("A new lesson set \"{set_name}, cleaned\" is made next to it. {set_name} itself is only read, never changed."));
-        }
-        ("pairs", Some(sd)) => {
-            let kind = js::str_in(get(&form, "kind"), &["bob", "style", "distill"]).unwrap_or("bob");
-            if !js::exists(&sd.join("rejected.jsonl")) {
-                notes.push(format!("{set_name} has no wrong answers kept (rejected.jsonl), so it gives marked answers but no pairs. Clean it first with the hand review, or write lessons with the reviewer on."));
-            }
-            if kind == "bob" {
-                notes.push("Lessons with a style line are left out: style sets are taught to their own models, never to Bob.".into());
-            }
-        }
-        ("sweep", _) => {
-            static USED: OnceLock<Regex> = OnceLock::new();
-            static SCALES: OnceLock<Regex> = OnceLock::new();
-            let url = js::trim(&js::string_or_empty(get(&form, "url"))).to_string();
-            let url = url.strip_suffix('/').unwrap_or(&url).to_string();
-            if !local_url().is_match(&url) {
-                problems.push("The Brain Engine's address on this computer, like http://127.0.0.1:8090. The sweep only talks to a brain on this computer.".into());
-            }
-            let used = match get(&form, "used") {
-                None => "-2,+2,+4".to_string(),
-                v => nums(v, USED.get_or_init(|| Regex::new(r"^([+-]?\d{1,2})(,[+-]?\d{1,2})*$").unwrap())),
-            };
-            let scales = match get(&form, "scales") {
-                None => "0.8,1.2".to_string(),
-                v => nums(v, SCALES.get_or_init(|| Regex::new(r"^\d(\.\d+)?(,\d(\.\d+)?)*$").unwrap())),
-            };
-            if truthy(get(&form, "used")) && used.is_empty() {
-                problems.push("Experts per word: whole numbers with a sign, like -2,+2,+4.".into());
-            }
-            if truthy(get(&form, "scales")) && scales.is_empty() {
-                problems.push("Turn layers up or down: numbers from 0 to 9, like 0.8,1.2.".into());
-            }
-            if used.is_empty() && scales.is_empty() {
-                problems.push("Give at least one thing to try: experts per word, or layers turned up or down.".into());
-            }
-            let sample = 10f64.max(200f64.min(round_or(get(&form, "sample"), 60.0)));
-            if let Some(sd) = &set_dir {
-                match sweep_readiness(sd) {
-                    Err(r) => return r,
-                    Ok(Err(p)) => problems.push(p),
-                    Ok(Ok(held)) => notes.push(format!("{held} held-out chats to score, at most {} per kind of lesson.", js::num_text(sample))),
-                }
-            }
-            notes.push("Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.".into());
-            notes.push("Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.".into());
-            notes.push("Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card.".into());
-            if set_dir.is_some() {
-                notes.push("Every kind of lesson in the set (its jobs) is scored on its own, so a setting that helps one and hurts another shows.".into());
-            }
-        }
-        _ => {}
-    }
-    Reply::ok(json!({ "problems": problems, "notes": notes }))
 }
 
 #[cfg(test)]

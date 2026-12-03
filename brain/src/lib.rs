@@ -47,6 +47,7 @@ pub mod lab_plans;
 pub mod lab_quiz;
 pub mod lab_packs;
 pub mod lab_peek;
+pub mod lab_steps;
 pub mod lab_challenge;
 pub mod lab_export;
 pub mod lab_ladder;
@@ -406,8 +407,11 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/ask", handle: lab_peek::peek_ask },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/switch", handle: lab_peek::peek_switch },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/usage/start", handle: lab_peek::usage_start },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_steps::step_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_steps::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/run", handle: lab_steps::step_run_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/run", handle: lab_steps::protocol_run },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
     // The Lab's plans (lab_plans.rs): what a job would do and what stands in its way, from the brain files, the lesson
     // sets and the Forge. Cut-over (group "lab-plans"): the estimate reads the run list Node holds in memory, and the
     // plans go with the jobs they plan.

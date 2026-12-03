@@ -58,6 +58,9 @@ struct St {
     peek_trace_ok: Option<bool>,
     /// How long Peek inside's engine stays loaded after a question (None: lab-peek.js IDLE_MS, three minutes).
     peek_idle: Option<Duration>,
+    /// The Forge scripts a free step ("step") and a protocol step ("protocol") started (lab_steps.rs): ended when let
+    /// go of, so the Lab going ends them.
+    kids: Vec<(&'static str, Arc<Mutex<crate::lab_steps::Kid>>)>,
 }
 
 #[derive(Default)]
@@ -70,6 +73,15 @@ struct Inner {
 #[derive(Clone, Default)]
 pub struct Lab {
     inner: Arc<Inner>,
+}
+
+/// A Lab held weakly (a thread that must not keep it alive).
+pub(crate) struct WeakLab(std::sync::Weak<Inner>);
+
+impl WeakLab {
+    pub(crate) fn upgrade(&self) -> Option<Lab> {
+        self.0.upgrade().map(|inner| Lab { inner })
+    }
 }
 
 impl Lab {
@@ -1110,6 +1122,35 @@ impl Lab {
         }
         st.job = Some(job);
         true
+    }
+
+    pub(crate) fn downgrade(&self) -> WeakLab {
+        WeakLab(Arc::downgrade(&self.inner))
+    }
+
+    /// Holds a script a step started, in place of any before it of that kind.
+    pub(crate) fn hold_kid(&self, which: &'static str, kid: Arc<Mutex<crate::lab_steps::Kid>>) {
+        let old = {
+            let mut st = self.lock();
+            let old = st.kids.iter().position(|(w, _)| *w == which).map(|i| st.kids.remove(i));
+            st.kids.push((which, kid));
+            old
+        };
+        drop(old);
+    }
+
+    /// The script of that kind, while the Lab holds it.
+    pub(crate) fn kid(&self, which: &str) -> Option<Arc<Mutex<crate::lab_steps::Kid>>> {
+        self.lock().kids.iter().find(|(w, _)| *w == which).map(|(_, k)| k.clone())
+    }
+
+    /// Lets go of a script that has ended, when it is still the one held.
+    pub(crate) fn forget_kid(&self, which: &str, kid: &std::sync::Weak<Mutex<crate::lab_steps::Kid>>) {
+        let old = {
+            let mut st = self.lock();
+            st.kids.iter().position(|(w, k)| *w == which && std::ptr::eq(Arc::as_ptr(k), kid.as_ptr())).map(|i| st.kids.remove(i))
+        };
+        drop(old);
     }
 
     /// The idle timer (Node's setTimeout(freePeek, IDLE_MS) after each question): a thread that lets the engine go
