@@ -615,7 +615,7 @@ fn here_estimate(steps: &[Value], size_gb: f64, chunks: f64, runs: &[Value], out
 }
 
 /// 27000 as `toLocaleString('en-CA')` writes it.
-fn grouped(n: f64) -> String {
+pub(crate) fn grouped(n: f64) -> String {
     let s = js::num_text(n);
     let (int, frac) = s.split_once('.').map(|(a, b)| (a.to_string(), format!(".{b}"))).unwrap_or((s.clone(), String::new()));
     let mut out = String::new();
@@ -765,7 +765,7 @@ fn one_line(v: Option<&Value>, n: usize) -> String {
 }
 
 /// The part of a job's form a plan reads: `{}` when it wasn't sent, Err (Node's TypeError) for null.
-fn form_of<'a>(bd: &'a Value, key: &str, field: &str, empty: &'a Value) -> Result<&'a Value, String> {
+pub(crate) fn form_of<'a>(bd: &'a Value, key: &str, field: &str, empty: &'a Value) -> Result<&'a Value, String> {
     match get(bd, key) {
         None => Ok(empty),
         Some(Value::Null) => Err(cannot_read(&Value::Null, field)),
@@ -876,18 +876,17 @@ fn skill_from_path(p: &str) -> String {
 }
 
 /// POST /api/lab/build/plan: planBuild with cleanBuild.
-pub fn build_plan(b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_local();
-    }
-    let bd = body(c);
-    let empty = json!({});
-    let x = match form_of(&bd, "build", "items", &empty) {
-        Ok(w) => w,
-        Err(e) => return Reply::err(400, &e),
-    };
-    let cfg = b.cfg();
-    let m = &b.machine;
+/// lab-plan.js cleanBuild, the parts a plan and the survey read.
+pub(crate) struct CleanBuild {
+    /// (path, skill) for each picked file or folder.
+    pub items: Vec<(String, String)>,
+    pub name: String,
+    pub teacher: String,
+    pub kinds: Vec<Value>,
+    pub count: f64,
+}
+
+pub(crate) fn clean_build(x: &Value) -> CleanBuild {
     static QUOTES: OnceLock<Regex> = OnceLock::new();
     let quotes = QUOTES.get_or_init(|| Regex::new(r#"^"|"$"#).unwrap());
     let items: Vec<(String, String)> = js::concat_list(get(x, "items"))
@@ -906,6 +905,22 @@ pub fn build_plan(b: &Brain, c: &Call) -> Reply {
     let kind_ids = ids_of(&lv()["lessonKinds"]);
     let kinds = crate::lab_jobs::unique(js::concat_list(get(x, "kinds")).into_iter().filter(|k| kind_ids.contains(k)).collect());
     let count = 20f64.max(5000f64.min(round_or(get(x, "count"), 300.0)));
+    CleanBuild { items, name, teacher, kinds, count }
+}
+
+pub fn build_plan(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return not_local();
+    }
+    let bd = body(c);
+    let empty = json!({});
+    let x = match form_of(&bd, "build", "items", &empty) {
+        Ok(w) => w,
+        Err(e) => return Reply::err(400, &e),
+    };
+    let cfg = b.cfg();
+    let m = &b.machine;
+    let CleanBuild { items, name, teacher, kinds, count } = clean_build(x);
     let mut problems: Vec<String> = vec![];
     let mut notes: Vec<String> = vec![];
     let t = brain_by_id(&cfg, m, Some(&json!(teacher)));

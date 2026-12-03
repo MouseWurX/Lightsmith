@@ -92,6 +92,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | lab-jobs: Peek inside, the switch, the usage map | POST /api/lab/peek/ask, /peek/switch, /peek/stop, /usage/start (lab_peek.rs) | ported, tested with fake engines (tests/lab_run.rs: a question with a mask, a count of experts per word and a tally, the engine held and asked again, let go on Stop, after its idle while, by another job and when the brain stops; the checks and an engine without the trace; experts switched off in a brain file and back on byte for byte; a usage map with Try it without, and one stopped); cut-over (group "lab-jobs"). See "Peek inside, the switch and the usage map" below |
 | 4 | lab-jobs: the home ways | POST /api/lab/home/start, /api/lab/refusals/try (lab_home_run.rs, lab_merge.rs) | ported, the writers byte for byte against Bob's on small GGUF fixtures (tests/lab_run.rs "the home ways match Bob's", tests/golden/lab-merge.json: an even mix, a lean all the way, smooth blends in F16, BF16 and F32 and of a brain with itself, keep what each changed in F16 and BF16, stacks of one and two brains, the refusal direction taken out of the strongest, the middle and every layer, and the refusals); the jobs tested with fake engines (a mix and a stack to their measurement records, the refusal habit taken out with llama-cvector-generator failing on the card, Try it first with its control vector, one stopped, and the checks); cut-over (group "lab-jobs"). See "The home ways as jobs" below |
 | 4 | lab-jobs: a lesson set as a zip | POST /api/lab/set/export (lab_export.rs) | ported, tested (tests/lab_run.rs: a lesson set exported, its check, the folder and zip-already-there refusals; the scrub rules and the zip parts as unit tests); cut-over (group "lab-jobs"). See "A lesson set as a zip" below |
+| 4 | lab-jobs: the lesson builder's survey | POST /api/lab/build/survey (lab_survey.rs) | ported, compared answer for answer with Bob's surveyBuild (tests/lab_survey.rs, tests/golden/lab-survey.json: a folder of text, web pages, Markdown, a log, duplicates, every held-back rule, skipped kinds and hidden, lock and system files; chat logs from ChatGPT with and without a branch, Claude, Open WebUI, Bob, a .jsonl of several shapes, transcripts and files that aren't chats; 44 documents with and without LibreOffice, read through a fake Python with a spreadsheet, a refusal, a missing bridge, a silent stop, no words and too few, and the four past forty counted by size; items picked one by one with skills named by numbers and like JavaScript's own members; one item not in a list; nothing; no kinds), the helpers checked to end one at a time and nothing written; cut-over (group "lab-jobs"). See "The lesson builder's survey" below |
 | 4 | lab-plans | POST /api/lab/plan, /estimate, /write/plan, /build/plan, /ladder/plan, /step/check, /protocol/check (lab_plans.rs) | ported, parity on 2 plan homes (lab-plans: brains made of experts at full size and as running files, one that groups its experts, dense ones, a reader that sees and hears and one that only sees, a file that isn't a brain, lesson sets of several skills and one, a set the sweep can score and sets it can't, a Forge with some of its scripts, a Lab brain whose name is taken, past runs and rented runs measured; lab-plans-bare: no engine, no Forge); off by default (group "lab-plans", cut-over: the estimate reads the run list Node holds in memory). See "The Lab's plans" below |
 | 4 | lab-plans: usage | POST /api/lab/usage, /peek (group "lab-plans"), /recipes/apply, /peek/keep (group "lab-writes") (lab_usage.rs) | ported, parity on 2 usage homes and the bare plans home (lab-usage: a brain made of experts with a saved usage map of three things, a full-size one whose router has a bias and a note of experts switched off, tallies with no brain, a null brain, no things and a byte-order mark, a dense brain, a file that isn't a brain, an engine whose build reports its experts through the library beside it; lab-usage-old: an engine build that doesn't, a switch note of another version; lab-plans-bare: no engine, no lesson sets); off by default (cut-over: Peek inside's live switch reads what Node learned from its last question). See "The usage map read back" below |
 | 4 | lab-plans: home ways, guard practice | POST /api/lab/home/plan (group "lab-plans"), /guard/save (group "lab-writes") (lab_home.rs, lab_guard.rs) | ported, parity on the lab-home home (relatives of one full-size brain to mix and stack, brains that differ in kind, height, vocabulary and in keeping one setting per layer, a big one, a running file, a file that isn't a brain, a Lab brain whose name is taken and a file already there; every way to mix, ranges to stack of every shape, the refusal habit with every switch; lessons saved with and without a system line, settings and styles) and on lab-plans-bare (no engine); off by default (cut-over with the Lab's other plans and writes). See "The home ways and guard practice" below |
@@ -881,6 +882,39 @@ here counts, serves or switches. Node behaviour kept:
   ('' for one's own brains), and a mix's is both, joined with " + ". A home way's run keeps the whole form, its name
   cleaned. A weight that isn't a number (NaN) sorts as equal to every other in keep what each changed's trim; that
   V8 places it the same is unproven in our lab, as we have yet to test.
+
+## The lesson builder's survey (lab_survey.rs)
+
+- POST /api/lab/build/survey is lab-lesson-jobs.js surveyBuild, on this computer only (the Lab may be off; Node
+  doesn't ask): the build form cleaned (lab_plans.rs clean_build, shared with /build/plan), every file under the
+  picked items listed (lab-build-read.js listFiles and expandItems), each read (readFile: text, Markdown and web pages
+  cut into passages, chat logs into exchanges, documents through LibreOffice up to 40 and the rest counted by size),
+  then lab-build-scan.js survey and wouldLearn. Nothing is written.
+- Documents are read by Bob's own office-uno.py (Lightsmith doesn't ship one), looked for in `src` of Bob's program
+  folder (Machine::app_dir, outside app.asar), with the Python office.js findOffice picks (BOB_OFFICE_PYTHON beside
+  BOB_SOFFICE, else one in LibreOffice's program folder, a Mac's Resources/python, or the system's python3), through
+  `Outside::start`, one at a time, three minutes each, with BOB_SOFFICE, BOB_OFFICE_PROFILE and PYTHONIOENCODING set
+  and PYTHONHOME and PYTHONPATH taken out, as Node does.
+- Divergences, on purpose:
+  - The helper starts in Lightsmith's own folder, not LibreOffice's program folder (`Outside::start` has no folder to
+    start in); on Windows PATH has the program folder first, as in Node, and a second "Path" key is folded into it.
+    That this is enough for LibreOffice's Python on Windows is unproven in our lab, as we have yet to test.
+  - Which item holds a file is decided part by part (Node tests the start of the lower-case text); every file comes
+    from an item that holds it either way, so the skill picked is the same.
+  - Shapes that make Node throw a TypeError (a ChatGPT `parts` that isn't a list, a null message in a Claude export)
+    are read as nothing, where Node's survey answers 500. JSON that Node reads and serde_json doesn't (a lone
+    surrogate escape, nesting past 128) is read as not a chat.
+  - A Markdown heading after a lone carriage return (no line feed) is not taken out: Rust's multi-line `^` starts
+    lines at line feeds only, JavaScript's also at carriage returns and U+2028/U+2029.
+  - Numbers in the plain-words box are grouped as English writes them (2,884); Node's toLocaleString uses the
+    computer's language.
+- Node behaviour kept: a folder's entries are read in name order off Windows (libuv sorts them) and as Windows gives
+  them there. A .txt that reads as a "Name: line" transcript is a chat log even when none of its exchanges is long
+  enough to keep (counted as a chat log with nothing in it). Documents past the fortieth are counted as about 450
+  words a passage with no text, so after the first such passage the rest count as duplicates. In chunk, the test for
+  a full passage adds the last paragraph's words twice, and a thin tail joins the passage before it. A card number is
+  held back only when the first long number in the text passes Luhn. A skill named like one of JavaScript's own
+  members (constructor, toString) gets no row of its own, and skills named by numbers come first.
 
 ## A lesson set as a zip (lab_export.rs)
 
