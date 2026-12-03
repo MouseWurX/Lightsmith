@@ -1,0 +1,11 @@
+{
+ "moreTools": {
+  "emailHost": "outlook.office365.com",
+  "emailUser": "",
+  "emailPort": 70000
+ },
+ "backup": {
+  "folder": "relative/folder",
+  "keep": 31
+ }
+}

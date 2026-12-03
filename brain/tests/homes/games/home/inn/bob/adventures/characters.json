@@ -1,0 +1,17 @@
+[
+ {
+  "id": "char-0001",
+  "name": "Ada",
+  "cls": "rogue"
+ },
+ {
+  "id": "",
+  "name": "Nobody"
+ },
+ null,
+ {
+  "id": "char-0002",
+  "name": "Brin",
+  "cls": "bard"
+ }
+]

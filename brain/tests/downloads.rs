@@ -340,11 +340,78 @@ fn what_is_not_ported_answers_before_anything_is_added() {
     let body = bytes(1000);
     let port = serve(files_for(&body), Arc::new(Knobs::default()));
     let h = home("refused", &body, None, json!({}), port, None);
-    let r = call(&h.brain, "/api/models/download", json!({ "id": "added-tiny-brain", "equip": { "added-tiny-brain": ["bob"] } }));
-    assert_eq!(r.status, 501, "{}", r.body);
-    let r = call(&h.brain, "/api/models/download", json!({ "id": "added-tiny-brain", "thenJob": "j1" }));
+    let r = call(&h.brain, "/api/models/download", json!({ "ids": ["added-tiny-brain", "engine:llamacpp"], "equip": { "added-tiny-brain": ["bob"] } }));
     assert_eq!(r.status, 501, "{}", r.body);
     assert!(!h.root.join("home/inn/bob/downloads.json").exists());
+    assert!(!h.root.join("home/inn/bob/equip-plan.json").exists(), "the plan is kept only once the download can start");
+}
+
+fn settings_of(root: &Path) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(root.join("home/inn/bob/settings.json")).unwrap()).unwrap()
+}
+
+fn logbook(root: &Path) -> String {
+    std::fs::read_to_string(root.join("home/inn/logbook.md")).unwrap_or_default()
+}
+
+/// 1.5.91: the slots a download is for are planned (equip-plan.json), filled the moment it is in, before "done", and
+/// the plan goes. A slot Bob doesn't have and a model not in the catalogue are left out of the plan.
+#[test]
+fn the_equip_plan_fills_the_slots_when_the_download_is_in() {
+    let body = bytes(200_000);
+    let k = Arc::new(Knobs::default());
+    k.slow.store(true, Ordering::SeqCst);
+    let port = serve(files_for(&body), k.clone());
+    let h = home("equip", &body, None, json!({}), port, None);
+    let r = call(&h.brain, "/api/models/download", json!({ "id": "added-tiny-brain", "equip": { "added-tiny-brain": ["bob", "tinker", "nope", "bob"], "not-in-the-list": ["bob"] } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let plan = std::fs::read_to_string(h.root.join("home/inn/bob/equip-plan.json")).unwrap();
+    assert_eq!(plan, "{\n  \"added-tiny-brain\": [\n    \"bob\",\n    \"tinker\"\n  ]\n}");
+    let l = wait_for(&h.brain, |l| l["state"] == "done" || l["state"] == "failed");
+    assert_eq!(l["state"], "done", "{l}");
+    assert!(!h.root.join("home/inn/bob/equip-plan.json").exists());
+    let s = settings_of(&h.root);
+    assert_eq!((s["models"]["bob"].clone(), s["models"]["tinker"].clone()), (json!("added-tiny-brain"), json!("added-tiny-brain")), "{s}");
+    let book = logbook(&h.root);
+    assert!(book.starts_with("# Bob's logbook\n\nEverything Bob did, newest at the bottom.\n\n"), "{book}");
+    assert!(book.contains(" | settings | bob -> added-tiny-brain (put in its slot when its download finished)\n"), "{book}");
+    assert!(book.contains(" | settings | tinker -> added-tiny-brain (put in its slot when its download finished)\n"), "{book}");
+}
+
+fn card(id: &str, plan: Value) -> lightsmith_brain::agent::live::Offer {
+    lightsmith_brain::agent::live::Offer { id: id.into(), sw: None, plan: Some(plan), job: None, at: lightsmith_brain::js::now_ms() as i64 }
+}
+
+/// brain-setup-offers.js answerSetup for the model shop's cards: Download it puts the downloads on the list with the
+/// slots they fill; a model already here goes into its slot at once; a card whose download this port can't make yet
+/// answers 501 and stays; a disk without room says so.
+#[test]
+fn set_it_up_cards_download_and_fill_slots() {
+    let body = bytes(100_000);
+    let port = serve(files_for(&body), Arc::new(Knobs::default()));
+    let mut h = home("cards", &body, None, json!({}), port, None);
+    h.brain.machine.disk_free = |_| Some(500_000_000_000);
+    let desk = h.brain.desk().clone();
+    let items = json!([{ "id": "added-tiny-brain", "name": "Tiny brain", "sizeGB": 0.0001, "license": "apache-2.0" }]);
+    desk.add_offer(card("c1", json!({ "kind": "download", "ids": ["added-tiny-brain"], "items": items, "sizeGB": 0.0001, "size": "0.0 GB", "equip": { "added-tiny-brain": ["bob"] } })));
+    let r = call(&h.brain, "/api/setup/answer", json!({ "id": "c1", "yes": true }));
+    assert_eq!(r.body, json!({ "ok": true, "done": "download", "names": ["Tiny brain"], "size": "0.0 GB" }));
+    wait_for(&h.brain, |l| l["state"] == "done");
+    assert_eq!(settings_of(&h.root)["models"]["bob"], "added-tiny-brain");
+    assert!(logbook(&h.root).contains(" | setup | downloading added-tiny-brain (your click)\n"));
+    // A model already here: into its slot at once.
+    desk.add_offer(card("c2", json!({ "kind": "equip", "model": { "id": "added-tiny-brain", "name": "Tiny brain" }, "ids": [], "sizeGB": 0, "equip": { "added-tiny-brain": ["reviewer"] } })));
+    let r = call(&h.brain, "/api/setup/answer", json!({ "id": "c2", "yes": true }));
+    assert_eq!(r.body, json!({ "ok": true, "done": "equip" }));
+    assert_eq!(settings_of(&h.root)["models"]["reviewer"], "added-tiny-brain");
+    assert!(logbook(&h.root).contains(" | setup | put added-tiny-brain in its slot (your click)\n"));
+    // An engine to download: not ported, so the card stays for Not now.
+    desk.add_offer(card("c3", json!({ "kind": "download", "ids": ["engine:sdcpp", "added-tiny-brain"], "items": items, "sizeGB": 1, "size": "1.0 GB" })));
+    assert_eq!(call(&h.brain, "/api/setup/answer", json!({ "id": "c3", "yes": true })).status, 501);
+    assert_eq!(call(&h.brain, "/api/setup/answer", json!({ "id": "c3", "yes": false })).body, json!({ "ok": true, "done": "none" }));
+    // Too big for the disk: 2 GB to spare is asked for.
+    desk.add_offer(card("c4", json!({ "kind": "download", "ids": ["added-tiny-brain"], "items": items, "sizeGB": 499.5, "size": "499.5 GB" })));
+    assert_eq!(call(&h.brain, "/api/setup/answer", json!({ "id": "c4", "yes": true })).body, json!({ "ok": false, "why": "Not enough free disk: free up 2 GB, then ask me again." }));
 }
 
 #[test]
@@ -377,4 +444,107 @@ fn a_maestro_model_is_picked_only_while_maestro_has_it() {
     assert!(roles["options"]["video"].as_array().unwrap().iter().any(|o| o["label"] == "Maestro: Wan 14B, downloads on first use"), "{}", roles["options"]["video"]);
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(h.root.join("home/inn/bob/settings.json")).unwrap()).unwrap();
     assert_eq!(saved["maestro"]["image"], "flux_dev");
+}
+
+/// A fake Ollama on this computer: /api/tags lists what it has, /api/pull streams its progress lines (chunked, as
+/// Ollama does) and then has the brain. Every pull's body is kept.
+fn fake_ollama(pulls: Arc<Mutex<Vec<String>>>, fail: bool) -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let have = Arc::new(AtomicBool::new(false));
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let (pulls, have) = (pulls.clone(), have.clone());
+            std::thread::spawn(move || {
+                let mut s = s;
+                let mut r = BufReader::new(s.try_clone().unwrap());
+                let mut first = String::new();
+                r.read_line(&mut first).unwrap();
+                let mut len = 0usize;
+                loop {
+                    let mut h = String::new();
+                    r.read_line(&mut h).unwrap();
+                    if h == "\r\n" || h.is_empty() {
+                        break;
+                    }
+                    if let Some(v) = h.to_ascii_lowercase().strip_prefix("content-length:") {
+                        len = v.trim().parse().unwrap();
+                    }
+                }
+                let mut body = vec![0u8; len];
+                std::io::Read::read_exact(&mut r, &mut body).unwrap();
+                if first.starts_with("GET /api/tags") {
+                    let b = if have.load(Ordering::SeqCst) { r#"{"models":[{"name":"nomic-embed-text:latest"}]}"# } else { r#"{"models":[]}"# };
+                    let _ = s.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{b}", b.len()).as_bytes());
+                    return;
+                }
+                pulls.lock().unwrap().push(String::from_utf8_lossy(&body).into_owned());
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\ncontent-type: application/x-ndjson\r\ntransfer-encoding: chunked\r\n\r\n");
+                let lines: Vec<String> = if fail {
+                    vec![r#"{"status":"pulling manifest"}"#.into(), r#"{"error":"pull model manifest: file does not exist"}"#.into()]
+                } else {
+                    vec![
+                        r#"{"status":"pulling manifest"}"#.into(),
+                        r#"{"status":"pulling aa","digest":"sha256:aa","total":1000,"completed":400}"#.into(),
+                        r#"{"status":"pulling bb","digest":"sha256:bb","total":500}"#.into(),
+                        r#"{"status":"pulling aa","digest":"sha256:aa","total":1000,"completed":1000}"#.into(),
+                        r#"{"status":"pulling bb","digest":"sha256:bb","total":500,"completed":500}"#.into(),
+                        r#"{"status":"verifying sha256 digest"}"#.into(),
+                        r#"{"status":"success"}"#.into(),
+                    ]
+                };
+                for l in lines {
+                    let l = format!("{l}\n");
+                    let _ = s.write_all(format!("{:x}\r\n{l}\r\n", l.len()).as_bytes());
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                if !fail {
+                    have.store(true, Ordering::SeqCst);
+                }
+                let _ = s.write_all(b"0\r\n\r\n");
+            });
+        }
+    });
+    port
+}
+
+/// models.js pullOllama: with Ollama as the engine (config.json), a brain with an Ollama name is pulled through it,
+/// each layer's bytes added up, and its slot filled once Ollama has it. An error line from Ollama fails the download
+/// with Ollama's words.
+#[test]
+fn a_pull_through_ollama_adds_up_its_layers() {
+    let pulls = Arc::new(Mutex::new(Vec::new()));
+    let port = fake_ollama(pulls.clone(), false);
+    let h = home("ollama", &bytes(10), None, json!({}), 9, None);
+    std::fs::write(h.root.join("config.json"), json!({ "engine": "ollama", "ollamaUrl": format!("http://127.0.0.1:{port}") }).to_string()).unwrap();
+    let r = call(&h.brain, "/api/models/download", json!({ "id": "nomic-embed-text", "equip": { "nomic-embed-text": ["embed"] } }));
+    assert_eq!((r.status, r.body["phase"].clone(), r.body["steps"].clone()), (200, json!("starting"), json!(["starting", "downloading", "checking", "done"])), "{}", r.body);
+    let l = |b: &Brain| -> Value {
+        let get = find(&["models".to_string()], "GET", "/api/models").unwrap();
+        (get.handle)(b, &Call::get("/api/models")).body["downloads"].as_array().unwrap().iter().find(|d| d["id"] == "nomic-embed-text").cloned().unwrap_or(Value::Null)
+    };
+    let t0 = Instant::now();
+    while !matches!(l(&h.brain)["state"].as_str(), Some("done" | "failed")) {
+        assert!(t0.elapsed() < Duration::from_secs(30), "{}", l(&h.brain));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let d = l(&h.brain);
+    assert_eq!((d["state"].clone(), d["done"].clone(), d["total"].clone(), d["viaOllama"].clone()), (json!("done"), json!(1500), json!(1500), json!(true)), "{d}");
+    assert_eq!(pulls.lock().unwrap().as_slice(), [r#"{"model":"nomic-embed-text:latest","stream":true}"#.to_string()]);
+    assert_eq!(settings_of(&h.root)["housekeeping"]["embedModel"], "nomic-embed-text:latest", "{}", settings_of(&h.root));
+    assert!(!h.root.join("home/inn/bob/equip-plan.json").exists());
+
+    let port = fake_ollama(Arc::new(Mutex::new(Vec::new())), true);
+    let h = home("ollama-fails", &bytes(10), None, json!({}), 9, None);
+    std::fs::write(h.root.join("config.json"), json!({ "engine": "ollama", "ollamaUrl": format!("http://127.0.0.1:{port}") }).to_string()).unwrap();
+    assert_eq!(call(&h.brain, "/api/models/download", json!({ "id": "nomic-embed-text" })).status, 200);
+    let t0 = Instant::now();
+    while l(&h.brain)["tries"] != 1 {
+        assert!(t0.elapsed() < Duration::from_secs(30), "{}", l(&h.brain));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Not one of the hopeless errors: Node tries again in about 15 seconds.
+    let d = l(&h.brain);
+    assert_eq!((d["state"].clone(), d["error"].clone()), (json!("queued"), json!("Ollama: pull model manifest: file does not exist")), "{d}");
+    call(&h.brain, "/api/models/cancel", json!({}));
 }

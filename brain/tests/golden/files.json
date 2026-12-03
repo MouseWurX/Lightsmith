@@ -1,0 +1,514 @@
+{
+  "GET /api/file/peek": {
+    "status": 404,
+    "body": {
+      "error": "not found"
+    }
+  },
+  "GET /api/file/peek?path=/images/sunset.png": {
+    "status": 404,
+    "body": {
+      "error": "not found"
+    }
+  },
+  "GET /api/file/peek?path=inn/notes": {
+    "status": 404,
+    "body": {
+      "error": "not found"
+    }
+  },
+  "GET /api/file/peek?path=inn/notes/data.bin": {
+    "status": 404,
+    "body": {
+      "error": "not found"
+    }
+  },
+  "GET /api/file/peek?path=inn/notes/todo.md": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "name": "todo.md",
+      "ext": ".md",
+      "text": "# To do\n\n- milk\n- bread\n",
+      "cut": false,
+      "bytes": 24
+    }
+  },
+  "GET /api/file/peek?path=inn/notes/todo.md&max=-4": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "name": "todo.md",
+      "ext": ".md",
+      "text": "#",
+      "cut": true,
+      "bytes": 24
+    }
+  },
+  "GET /api/file/peek?path=inn/notes/todo.md&max=3": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "name": "todo.md",
+      "ext": ".md",
+      "text": "# T",
+      "cut": true,
+      "bytes": 24
+    }
+  },
+  "GET /api/file/peek?path=inn/notes/utf.txt&max=2": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "name": "utf.txt",
+      "ext": ".txt",
+      "text": "h",
+      "cut": true,
+      "bytes": 14
+    }
+  },
+  "GET /api/home": {
+    "status": 200,
+    "body": {
+      "folder": "<HOME>/home",
+      "modelsBytes": 2004,
+      "modelsText": "1 MB",
+      "enginesBytes": 500,
+      "totalText": "1 MB",
+      "tempLike": "a temporary folder",
+      "synced": "",
+      "cloudWarning": "",
+      "suggested": "/root/Bob",
+      "canMove": false
+    }
+  },
+  "GET /api/made": {
+    "status": 200,
+    "body": [
+      {
+        "type": "file",
+        "kind": "image",
+        "name": "sunset.png",
+        "path": "<HOME>/home/inn/painter/sunset.png",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fpainter%2Fsunset.png",
+        "bytes": 12,
+        "canOpen": true,
+        "tool": "painter"
+      },
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "todo.md",
+        "path": "<HOME>/home/inn/notes/todo.md",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Ftodo.md",
+        "bytes": 24,
+        "canOpen": true,
+        "at": 1764700000000,
+        "tool": "write_file"
+      },
+      {
+        "type": "file",
+        "kind": "audio",
+        "name": "song.mp3",
+        "path": "<HOME>/home/inn/song.mp3",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fsong.mp3",
+        "bytes": 7,
+        "canOpen": true,
+        "at": 1764650000000,
+        "tool": "make_music",
+        "title": "Rain",
+        "sound": "music"
+      },
+      {
+        "type": "file",
+        "kind": "model",
+        "name": "part.stl",
+        "path": "<HOME>/home/inn/notes/part.stl",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Fpart.stl",
+        "bytes": 19,
+        "canOpen": true,
+        "at": "1764640000000",
+        "tool": ""
+      },
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "report.pdf",
+        "path": "<HOME>/home/inn/notes/report.pdf",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Freport.pdf",
+        "bytes": 13,
+        "canOpen": true,
+        "at": 1764600000000,
+        "tool": "office_make"
+      },
+      {
+        "type": "file",
+        "kind": "video",
+        "name": "clip.mp4",
+        "path": "<HOME>/home/inn/notes/clip.mp4",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Fclip.mp4",
+        "bytes": 4,
+        "canOpen": true,
+        "tool": ""
+      },
+      {
+        "type": "file",
+        "kind": "folder",
+        "name": "folder",
+        "path": "<HOME>/home/inn/folder",
+        "url": "",
+        "bytes": 0,
+        "canOpen": true,
+        "at": 1764000000000,
+        "tool": ""
+      }
+    ]
+  },
+  "GET /api/made?kind=audio": {
+    "status": 200,
+    "body": [
+      {
+        "type": "file",
+        "kind": "audio",
+        "name": "song.mp3",
+        "path": "<HOME>/home/inn/song.mp3",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fsong.mp3",
+        "bytes": 7,
+        "canOpen": true,
+        "sound": "music",
+        "tool": "make_music",
+        "title": "Rain"
+      }
+    ]
+  },
+  "GET /api/made?kind=document": {
+    "status": 200,
+    "body": [
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "todo.md",
+        "path": "<HOME>/home/inn/notes/todo.md",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Ftodo.md",
+        "bytes": 24,
+        "canOpen": true,
+        "tool": "write_file"
+      },
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "report.pdf",
+        "path": "<HOME>/home/inn/notes/report.pdf",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Freport.pdf",
+        "bytes": 13,
+        "canOpen": true,
+        "at": 1764600000000,
+        "tool": "office_make"
+      }
+    ]
+  },
+  "GET /api/made?limit=-3": {
+    "status": 200,
+    "body": []
+  },
+  "GET /api/made?limit=2": {
+    "status": 200,
+    "body": [
+      {
+        "type": "file",
+        "kind": "image",
+        "name": "sunset.png",
+        "path": "<HOME>/home/inn/painter/sunset.png",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fpainter%2Fsunset.png",
+        "bytes": 12,
+        "canOpen": true,
+        "tool": "painter"
+      },
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "todo.md",
+        "path": "<HOME>/home/inn/notes/todo.md",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Ftodo.md",
+        "bytes": 24,
+        "canOpen": true,
+        "at": 1764700000000,
+        "tool": "write_file"
+      }
+    ]
+  },
+  "GET /api/made?limit=abc": {
+    "status": 200,
+    "body": [
+      {
+        "type": "file",
+        "kind": "image",
+        "name": "sunset.png",
+        "path": "<HOME>/home/inn/painter/sunset.png",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fpainter%2Fsunset.png",
+        "bytes": 12,
+        "canOpen": true,
+        "tool": "painter"
+      },
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "todo.md",
+        "path": "<HOME>/home/inn/notes/todo.md",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Ftodo.md",
+        "bytes": 24,
+        "canOpen": true,
+        "at": 1764700000000,
+        "tool": "write_file"
+      },
+      {
+        "type": "file",
+        "kind": "audio",
+        "name": "song.mp3",
+        "path": "<HOME>/home/inn/song.mp3",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fsong.mp3",
+        "bytes": 7,
+        "canOpen": true,
+        "at": 1764650000000,
+        "tool": "make_music",
+        "title": "Rain",
+        "sound": "music"
+      },
+      {
+        "type": "file",
+        "kind": "model",
+        "name": "part.stl",
+        "path": "<HOME>/home/inn/notes/part.stl",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Fpart.stl",
+        "bytes": 19,
+        "canOpen": true,
+        "at": "1764640000000",
+        "tool": ""
+      },
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "report.pdf",
+        "path": "<HOME>/home/inn/notes/report.pdf",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Freport.pdf",
+        "bytes": 13,
+        "canOpen": true,
+        "at": 1764600000000,
+        "tool": "office_make"
+      },
+      {
+        "type": "file",
+        "kind": "video",
+        "name": "clip.mp4",
+        "path": "<HOME>/home/inn/notes/clip.mp4",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Fclip.mp4",
+        "bytes": 4,
+        "canOpen": true,
+        "tool": ""
+      },
+      {
+        "type": "file",
+        "kind": "folder",
+        "name": "folder",
+        "path": "<HOME>/home/inn/folder",
+        "url": "",
+        "bytes": 0,
+        "canOpen": true,
+        "at": 1764000000000,
+        "tool": ""
+      }
+    ]
+  },
+  "GET /api/made?q=TODO%20md": {
+    "status": 200,
+    "body": [
+      {
+        "type": "file",
+        "kind": "document",
+        "name": "todo.md",
+        "path": "<HOME>/home/inn/notes/todo.md",
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Ftodo.md",
+        "bytes": 24,
+        "canOpen": true,
+        "tool": "write_file"
+      }
+    ]
+  },
+  "GET /api/update/status": {
+    "status": 200,
+    "body": {
+      "id": "starting",
+      "startedAt": "2025-01-01T00:00:00.000Z",
+      "from": "1.5",
+      "error": "The update window didn't start within 8 seconds. Windows started: PowerShell said hello"
+    }
+  },
+  "POST /api/activity {}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/file/info {\"paths\":\"inn/notes/report.pdf\"}": {
+    "status": 200,
+    "body": [
+      {
+        "mention": "inn/notes/report.pdf",
+        "ok": true,
+        "kind": "file",
+        "name": "report.pdf",
+        "path": "<HOME>/home/inn/notes/report.pdf",
+        "bytes": 13,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Freport.pdf",
+        "canOpen": true
+      }
+    ],
+    "files": {}
+  },
+  "POST /api/file/info {\"paths\":[\"/images/sun%zz.png\"]}": {
+    "status": 500,
+    "body": {
+      "error": "URI malformed"
+    },
+    "files": {}
+  },
+  "POST /api/file/info {\"paths\":[\"inn/notes/todo.md\",\"inn\\\\notes\\\\data.bin\",\"sunset.png\",\"/images/sunset.png?x=1\",\"inn/bob/settings.json\",\"inn/bob/made.json\",\"inn/notes/.env\",\"inn/missing.txt\",\"\\\"inn/notes/todo.md\\\".\",\"/etc/hostname\",\"inn/notes\",\"inn/song.mp3\",\"inn/notes/part.stl\",\"inn/notes/clip.mp4\",42,\"\"]}": {
+    "status": 200,
+    "body": [
+      {
+        "mention": "inn/notes/todo.md",
+        "ok": true,
+        "kind": "text",
+        "name": "todo.md",
+        "path": "<HOME>/home/inn/notes/todo.md",
+        "bytes": 24,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Ftodo.md",
+        "canOpen": true
+      },
+      {
+        "mention": "inn\\notes\\data.bin",
+        "ok": true,
+        "kind": "file",
+        "name": "data.bin",
+        "path": "<HOME>/home/inn/notes/data.bin",
+        "bytes": 3,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Fdata.bin",
+        "canOpen": false
+      },
+      {
+        "mention": "sunset.png",
+        "ok": true,
+        "kind": "image",
+        "name": "sunset.png",
+        "path": "<HOME>/home/inn/painter/sunset.png",
+        "bytes": 12,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fpainter%2Fsunset.png",
+        "canOpen": true
+      },
+      {
+        "mention": "/images/sunset.png?x=1",
+        "ok": true,
+        "kind": "image",
+        "name": "sunset.png",
+        "path": "<HOME>/home/inn/painter/sunset.png",
+        "bytes": 12,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fpainter%2Fsunset.png",
+        "canOpen": true
+      },
+      {
+        "mention": "inn/bob/settings.json",
+        "ok": false
+      },
+      {
+        "mention": "inn/bob/made.json",
+        "ok": true,
+        "kind": "text",
+        "name": "made.json",
+        "path": "<HOME>/home/inn/bob/made.json",
+        "canOpen": true,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fbob%2Fmade.json"
+      },
+      {
+        "mention": "inn/notes/.env",
+        "ok": false
+      },
+      {
+        "mention": "inn/missing.txt",
+        "ok": false,
+        "missing": true,
+        "name": "missing.txt"
+      },
+      {
+        "mention": "\"inn/notes/todo.md\".",
+        "ok": true,
+        "kind": "text",
+        "name": "todo.md",
+        "path": "<HOME>/home/inn/notes/todo.md",
+        "bytes": 24,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Ftodo.md",
+        "canOpen": true
+      },
+      {
+        "mention": "/etc/hostname",
+        "ok": false
+      },
+      {
+        "mention": "inn/notes",
+        "ok": true,
+        "kind": "folder",
+        "name": "notes",
+        "path": "<HOME>/home/inn/notes",
+        "bytes": 0,
+        "url": "",
+        "canOpen": true
+      },
+      {
+        "mention": "inn/song.mp3",
+        "ok": true,
+        "kind": "audio",
+        "name": "song.mp3",
+        "path": "<HOME>/home/inn/song.mp3",
+        "bytes": 7,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fsong.mp3",
+        "canOpen": true
+      },
+      {
+        "mention": "inn/notes/part.stl",
+        "ok": true,
+        "kind": "file",
+        "name": "part.stl",
+        "path": "<HOME>/home/inn/notes/part.stl",
+        "bytes": 19,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Fpart.stl",
+        "canOpen": true
+      },
+      {
+        "mention": "inn/notes/clip.mp4",
+        "ok": true,
+        "kind": "video",
+        "name": "clip.mp4",
+        "path": "<HOME>/home/inn/notes/clip.mp4",
+        "bytes": 4,
+        "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fnotes%2Fclip.mp4",
+        "canOpen": true
+      },
+      {
+        "mention": "42",
+        "ok": false,
+        "missing": true,
+        "name": "42"
+      },
+      {
+        "mention": "",
+        "ok": false
+      }
+    ],
+    "files": {}
+  },
+  "POST /api/file/info {}": {
+    "status": 200,
+    "body": [],
+    "files": {}
+  }
+}

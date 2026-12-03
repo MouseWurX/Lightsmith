@@ -30,6 +30,43 @@ pub fn run(file: &str, args: &[&str], timeout: Duration) -> Option<String> {
     }
 }
 
+/// Runs a program with `input` on its standard input (execFileSync's `input`), and gives its standard output when it
+/// ends well, or None when it is missing, fails or takes longer than `timeout`. Its error output is dropped.
+pub fn run_input(file: &str, args: &[&str], input: &[u8], timeout: Duration) -> Option<String> {
+    let mut kid = Command::new(file).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    {
+        use std::io::Write;
+        let mut stdin = kid.stdin.take()?;
+        if stdin.write_all(input).is_err() {
+            let _ = kid.kill();
+            let _ = kid.wait();
+            return None;
+        }
+    }
+    // The answer is read on its own thread, so a program that writes more than a pipe holds before it ends can't stall.
+    let mut out = kid.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut s = Vec::new();
+        use std::io::Read;
+        out.read_to_end(&mut s).map(|_| s).ok()
+    });
+    let start = Instant::now();
+    loop {
+        match kid.try_wait() {
+            Ok(Some(st)) => {
+                let bytes = reader.join().ok()??;
+                return st.success().then(|| String::from_utf8_lossy(&bytes).into_owned());
+            }
+            Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(20)),
+            _ => {
+                let _ = kid.kill();
+                let _ = kid.wait();
+                return None;
+            }
+        }
+    }
+}
+
 /// os.cpus()[0].model: the processor's own name.
 pub fn cpu_model(platform: &str) -> String {
     match platform {

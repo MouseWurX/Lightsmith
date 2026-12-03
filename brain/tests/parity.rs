@@ -238,7 +238,41 @@ fn lay_out(name: &str, root: &Path) -> (PathBuf, PathBuf) {
     }
     let cfg = root.join("config.json");
     copy_file(&src.join("config.json"), &cfg, root);
+    set_times(&src, root);
     (cfg, home)
+}
+
+/// tests/homes/<name>/mtimes.json: { "home/inn/painter/old.png": <ms since 1970>, ... } sets those files' (and
+/// folders') last-changed times in the copy, so a home can hold things that are months old (housekeeping's scan).
+fn set_times(src: &Path, root: &Path) {
+    let Ok(t) = std::fs::read_to_string(src.join("mtimes.json")) else { return };
+    let v: Value = serde_json::from_str(&t).expect("mtimes.json is JSON");
+    for (rel, ms) in v.as_object().unwrap() {
+        let p = rel.split('/').fold(root.to_path_buf(), |p, part| p.join(part));
+        let at = std::time::UNIX_EPOCH + Duration::from_millis(ms.as_u64().expect("a time in milliseconds"));
+        let mut o = std::fs::File::options();
+        // A folder opens for reading on Mac and Linux; Windows needs write access and backup semantics for one.
+        if p.is_dir() && !cfg!(windows) {
+            o.read(true);
+        } else {
+            o.write(true);
+        }
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::custom_flags(&mut o, 0x0200_0000);
+        let f = o.open(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        f.set_modified(at).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+    }
+}
+
+/// Bob's settings folder (cfg.dataDir) for a home copy.
+fn data_dir_of(cfg: &Path, home: &Path) -> PathBuf {
+    Home::from_env(&|k| match k {
+        "BOB_CONFIG" => Some(cfg.to_string_lossy().into()),
+        "BOB_AGENT_DIR" => Some(home.to_string_lossy().into()),
+        _ => None,
+    })
+    .unwrap()
+    .data_dir
 }
 
 fn bob_app() -> Option<PathBuf> {
@@ -249,13 +283,37 @@ fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
-fn start_node(app: &Path, cfg: &Path, home: &Path) -> (Kid, u16) {
+/// A home with a box-key.txt is a locked-box home: its made-up box key goes in a key file under the copy's root, which
+/// stands in for the user's home folder (secret-box.js fileKeeper, ~/.config/bob/secret-box-<id>.key). Bob then
+/// starts without BOB_TEST (which keeps a test Bob's box key in memory only) and with BOB_KEYS=store, so keys come
+/// from the locked store alone. Returns the root for such a home.
+fn box_root(name: &str, root: &Path, data_dir: &Path) -> Option<PathBuf> {
+    let key = Path::new(HERE).join("tests/homes").join(name).join("box-key.txt");
+    if !key.is_file() {
+        return None;
+    }
+    let hex = std::fs::read_to_string(&key).unwrap().replace("\r\n", "\n");
+    let mut m = Machine::test();
+    m.home_dir = root.to_path_buf();
+    let f = lightsmith_brain::secret_box::file_keeper_path(&m, data_dir);
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::write(&f, hex).unwrap();
+    Some(root.to_path_buf())
+}
+
+fn start_node(app: &Path, cfg: &Path, home: &Path, boxed: Option<&Path>) -> (Kid, u16) {
     let port = free_port();
     // A second back, as some file systems keep times to the second.
     let t0 = std::time::SystemTime::now() - Duration::from_secs(1);
-    let mut kid = Command::new(node_exe())
+    let mut cmd = Command::new(node_exe());
+    match boxed {
+        Some(root) => cmd.env_remove("BOB_TEST").env("BOB_KEYS", "store").env("HOME", root).env("USERPROFILE", root),
+        // Keys never come from the computer running the test: no keys outside the locked store (BOB_RENT_KEYS=off:
+        // no environment, registry or ~/.config/bob/env).
+        None => cmd.env("BOB_TEST", "1").env("BOB_RENT_KEYS", "off"),
+    };
+    let mut kid = cmd
         .arg(app.join("src/server.js"))
-        .env("BOB_TEST", "1")
         .env("TZ", "UTC")
         .env("BOB_CONFIG", cfg)
         .env("BOB_AGENT_DIR", home)
@@ -265,6 +323,8 @@ fn start_node(app: &Path, cfg: &Path, home: &Path) -> (Kid, u16) {
         // Node's answers. Node itself is found with the test's own PATH.
         .env("PATH", NO_PATH)
         .env_remove("Path")
+        // Claude Code's settings never come from the computer running the test: its folder is in the copy.
+        .env("CLAUDE_CONFIG_DIR", home.join("claude-config"))
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -293,51 +353,88 @@ fn wait_for_first_scan(home: &Path, started: std::time::SystemTime) {
     }
 }
 
+/// What a call sends: nothing, JSON, or a file from the home copy with its own content type.
+enum Sent {
+    None,
+    Json(Value),
+    /// (content type, the file's path in the copy, relative to its root).
+    File(String, String),
+}
+
+impl Sent {
+    fn bytes(&self, root: &Path) -> (String, Vec<u8>) {
+        match self {
+            Sent::None => ("application/json".into(), vec![]),
+            Sent::Json(v) => ("application/json".into(), v.to_string().into_bytes()),
+            Sent::File(ct, rel) => (ct.clone(), std::fs::read(rel.split('/').fold(root.to_path_buf(), |p, part| p.join(part))).expect("the call's file is in the home")),
+        }
+    }
+}
+
+/// An answer as it came back: status, the headers compared (content type, content disposition) and the bytes.
+struct Got {
+    status: u16,
+    content_type: String,
+    disposition: Option<String>,
+    bytes: Vec<u8>,
+}
+
 /// One plain HTTP/1.1 request, read to the end (Connection: close). No client crate needed.
-fn http(port: u16, method: &str, path: &str, body: Option<&Value>) -> (u16, Value) {
+fn http(port: u16, method: &str, path: &str, sent: &Sent, root: &Path) -> Got {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
-    let b = body.map(|v| v.to_string()).unwrap_or_default();
+    let (ct, b) = sent.bytes(root);
     let (method, privacy) = privacy_ok(method);
     let privacy = if privacy.is_empty() { String::new() } else { format!("x-bob-privacy-ok: {privacy}\r\n") };
     let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nx-bob: 1\r\n{privacy}Origin: http://127.0.0.1:{port}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{b}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nx-bob: 1\r\n{privacy}Origin: http://127.0.0.1:{port}\r\ncontent-type: {ct}\r\ncontent-length: {}\r\n\r\n",
         b.len()
     );
     s.write_all(head.as_bytes()).unwrap();
+    s.write_all(&b).unwrap();
     let mut raw = Vec::new();
     s.read_to_end(&mut raw).unwrap();
-    let text = String::from_utf8_lossy(&raw);
-    let (h, rest) = text.split_once("\r\n\r\n").unwrap();
+    let at = raw.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let h = String::from_utf8_lossy(&raw[..at]).into_owned();
+    let rest = &raw[at + 4..];
     let status: u16 = h.split_whitespace().nth(1).unwrap().parse().unwrap();
-    let body = if h.to_ascii_lowercase().contains("transfer-encoding: chunked") { unchunk(rest) } else { rest.to_string() };
-    (status, serde_json::from_str(&body).unwrap_or(Value::String(body)))
+    let header = |name: &str| h.lines().skip(1).find_map(|l| l.split_once(':').filter(|(k, _)| k.trim().eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()));
+    let bytes = if header("transfer-encoding").is_some_and(|v| v.eq_ignore_ascii_case("chunked")) { unchunk(rest) } else { rest.to_vec() };
+    Got { status, content_type: header("content-type").unwrap_or_default(), disposition: header("content-disposition"), bytes }
 }
 
-fn unchunk(mut s: &str) -> String {
-    let mut out = String::new();
-    while let Some((n, rest)) = s.split_once("\r\n") {
-        let n = usize::from_str_radix(n.trim(), 16).unwrap_or(0);
+fn unchunk(mut s: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    while let Some(at) = s.windows(2).position(|w| w == b"\r\n") {
+        let n = usize::from_str_radix(String::from_utf8_lossy(&s[..at]).trim(), 16).unwrap_or(0);
         if n == 0 {
             break;
         }
-        out.push_str(&rest[..n]);
-        s = &rest[n + 2..];
+        out.extend_from_slice(&s[at + 2..at + 2 + n]);
+        s = &s[at + 2 + n + 2..];
     }
     out
 }
 
-/// "GET /api/x?y=1" or "POST /api/x {json}".
-fn parse_call(c: &str) -> (String, String, Option<Value>) {
+/// "GET /api/x?y=1", "POST /api/x {json}" or "POST /api/x @audio/webm:home/rec.webm" (that file of the copy, sent
+/// as it is with that content type).
+fn parse_call(c: &str) -> (String, String, Sent) {
     let mut it = c.splitn(3, ' ');
     let m = it.next().unwrap().to_string();
     let p = it.next().unwrap().to_string();
-    let b = it.next().map(|j| serde_json::from_str(j).expect("call body is JSON"));
+    let b = match it.next() {
+        None => Sent::None,
+        Some(f) if f.starts_with('@') => {
+            let (ct, rel) = f[1..].split_once(':').expect("@<content type>:<file>");
+            Sent::File(ct.into(), rel.into())
+        }
+        Some(j) => Sent::Json(serde_json::from_str(j).expect("call body is JSON")),
+    };
     (m, p, b)
 }
 
-/// <HOME> in a call's body is the home copy it is sent to (a folder for the Save folder, say), in every string.
-fn at_home(body: Option<Value>, root: &Path) -> Option<Value> {
+/// <HOME> in a call's JSON body is the home copy it is sent to (a folder for the Save folder, say), in every string.
+fn at_home(sent: Sent, root: &Path) -> Sent {
     fn walk(v: Value, root: &str) -> Value {
         match v {
             Value::String(s) => Value::String(at_root(&s, "<HOME>", root, false)),
@@ -346,7 +443,10 @@ fn at_home(body: Option<Value>, root: &Path) -> Option<Value> {
             x => x,
         }
     }
-    body.map(|b| walk(b, &root.to_string_lossy()))
+    match sent {
+        Sent::Json(v) => Sent::Json(walk(v, &root.to_string_lossy())),
+        other => other,
+    }
 }
 
 /// "POST!web-search /api/settings ..." sends x-bob-privacy-ok: web-search, as the page does once its privacy card
@@ -355,15 +455,64 @@ fn privacy_ok(method: &str) -> (&str, &str) {
     method.split_once('!').unwrap_or((method, ""))
 }
 
-fn rust_call(brain: &Brain, method: &str, path: &str, body: Option<Value>) -> Option<Reply> {
-    let mut call = Call::get(path);
+fn rust_call(brain: &Brain, method: &str, path: &str, sent: &Sent, root: &Path) -> Option<Reply> {
+    let mut call = match sent {
+        Sent::None => Call::get(path),
+        Sent::Json(v) => {
+            let (p, q) = path.split_once('?').unwrap_or((path, ""));
+            let mut c = Call::post(p, v.clone());
+            c.query = lightsmith_brain::parse_query(q);
+            c
+        }
+        Sent::File(..) => {
+            let (ct, b) = sent.bytes(root);
+            Call::post_raw(path, &ct, b)
+        }
+    };
     let (method, privacy) = privacy_ok(method);
     call.method = method.into();
     call.privacy_ok = privacy.into();
-    call.body = body;
     let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
     find(&groups, method, &call.path).map(|r| (r.handle)(brain, &call))
 }
+
+/// An answer as the test compares it. JSON: { status, body }, with type and disposition too when they are not plain
+/// "application/json" (a download). Anything else (a file, a picture, plain text): { status, type, disposition?, text
+/// or latin1 }: the bytes as UTF-8 text, or one character per byte when they aren't UTF-8. In either, the temp root
+/// becomes <HOME> and each of the case file's "masks" for this path (regular expressions) becomes <MASKED>, so a
+/// download that says when it was made compares on everything else. JSON bodies and text also get the times the call
+/// stamped and its new ids masked (`masked_value`), as a write's files do.
+fn answer_value(got: Got, root: &Path, path_only: &str, ignore: &Value, masks: &Value, w: Window) -> Value {
+    let res: Vec<regex::Regex> = masks.get(path_only).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|m| regex::Regex::new(m).expect("a mask is a regular expression")).collect();
+    let mask = |t: &str| res.iter().fold(t.to_string(), |t, re| re.replace_all(&t, "<MASKED>").into_owned());
+    let json_type = got.content_type.is_empty() || got.content_type.to_ascii_lowercase().starts_with("application/json");
+    let mut o = json!({ "status": got.status });
+    if got.content_type != "application/json" && !got.content_type.is_empty() {
+        o["type"] = json!(got.content_type);
+    }
+    if let Some(d) = got.disposition {
+        o["disposition"] = json!(mask(&d));
+    }
+    if json_type {
+        let text = String::from_utf8_lossy(&got.bytes).into_owned();
+        let v = serde_json::from_str(&text).unwrap_or(Value::String(text));
+        o["body"] = masked_value(clean(v, root, path_only, ignore), root, w);
+        return o;
+    }
+    match String::from_utf8(got.bytes) {
+        Ok(t) => o["text"] = masked_value(clean(json!(mask(&t)), root, path_only, &Value::Null), root, w),
+        Err(e) => o["latin1"] = json!(mask(&e.as_bytes().iter().map(|b| *b as char).collect::<String>())),
+    }
+    o
+}
+
+fn rust_got(r: Reply) -> Got {
+    let content_type = r.content_type().to_string();
+    let bytes = r.body_bytes();
+    let disposition = r.raw.as_ref().and_then(|x| x.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("content-disposition")).map(|(_, v)| v.clone()));
+    Got { status: r.status, content_type, disposition, bytes }
+}
+
 
 /// The temp root as <HOME>, in every string, with either slash.
 fn scrub(v: &mut Value, root: &str) {
@@ -384,8 +533,16 @@ fn drop_pointer(v: &mut Value, ptr: &str) {
     }
 }
 
+/// encodeURIComponent of the temp root, for links such as /api/file?path=... that carry it.
+fn encoded(root: &str) -> String {
+    root.bytes()
+        .map(|c| if c.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&c) { (c as char).to_string() } else { format!("%{c:02X}") })
+        .collect()
+}
+
 fn clean(mut v: Value, root: &Path, path_only: &str, ignore: &Value) -> Value {
     scrub(&mut v, &root.to_string_lossy());
+    scrub(&mut v, &encoded(&root.to_string_lossy()));
     if let Some(list) = ignore.get(path_only).and_then(Value::as_object) {
         for ptr in list.keys() {
             drop_pointer(&mut v, ptr);
@@ -458,8 +615,9 @@ fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
     let ms = MS.get_or_init(|| regex::Regex::new(r"\b1[0-9]{12}(\.[0-9]+)?\b").unwrap());
     t = ms.replace_all(&t, |c: &regex::Captures| if c[0].split('.').next().unwrap().parse::<u128>().is_ok_and(near) { "<NOW>".to_string() } else { c[0].to_string() }).into_owned();
     static ISO: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    // An ISO time, or a time as a saved chat writes it ("2026-11-11 09:30", in UTC here).
-    let iso = ISO.get_or_init(|| regex::Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?Z)?").unwrap());
+    // An ISO time, a time as a saved chat writes it ("2026-11-11 09:30", in UTC here), or a logbook line's
+    // ("2026-11-11, 09:30").
+    let iso = ISO.get_or_init(|| regex::Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})(?:T| |, )(\d{2}):(\d{2})(?::(\d{2})(\.\d+)?Z)?").unwrap());
     t = iso.replace_all(&t, |c: &regex::Captures| {
         let n = |i: usize| c.get(i).and_then(|m| m.as_str().parse::<i64>().ok()).unwrap_or(0);
         let days = days_from_civil(n(1), n(2), n(3));
@@ -516,14 +674,39 @@ fn changes(before: &BTreeMap<String, Vec<u8>>, after: &BTreeMap<String, Vec<u8>>
         if skip(p) || before.get(p) == Some(b) {
             continue;
         }
-        out.insert(p.clone(), Value::String(masked(&String::from_utf8_lossy(b), &root_s, w, p.ends_with(".json") || p.ends_with(".jsonl"))));
+        // The logbook: only the lines this call added. Node writes lines of its own at start (one-time fixes), which
+        // the copy for Rust never gets, so its whole text differs from the first line on. Left out too: Node's
+        // "Bob started" line (written as it starts, so it can land in the first call) and its engine's lines ("model":
+        // waking a brain after a session change), which Lightsmith's engine writes nowhere before the cut-over.
+        if p.ends_with("inn/logbook.md") {
+            let was = before.get(p).map(|x| String::from_utf8_lossy(x).into_owned()).unwrap_or_default();
+            let now = String::from_utf8_lossy(b).into_owned();
+            let line_ok = |l: &&str| l.starts_with("- ") && !l.contains(" | start | ") && !l.contains(" | model | ");
+            let added: String = match now.strip_prefix(&was) {
+                Some(tail) => tail.lines().filter(line_ok).map(|l| format!("{l}\n")).collect(),
+                None => now.lines().filter(line_ok).filter(|l| !was.lines().any(|x| x == *l)).map(|l| format!("{l}\n")).collect(),
+            };
+            if !added.is_empty() {
+                out.insert(dated(p), Value::String(masked(&added, &root_s, w, false)));
+            }
+            continue;
+        }
+        out.insert(dated(p), Value::String(masked(&String::from_utf8_lossy(b), &root_s, w, p.ends_with(".json") || p.ends_with(".jsonl"))));
     }
     for p in before.keys() {
-        if !skip(p) && !after.contains_key(p) {
-            out.insert(p.clone(), Value::Null);
+        if !skip(p) && !after.contains_key(p) && !p.ends_with("inn/logbook.md") {
+            out.insert(dated(p), Value::Null);
         }
     }
     Value::Object(out)
+}
+
+/// A file's path with its dates as <DATE>: Bob's trash folder is named by the day (trash/2026-12-03/...), a "before"
+/// copy by the minute ("main (before forgetting 2026-12-03-09-30).json") and the logbook's old lines by the day they
+/// end, so a recording compares on any later day.
+fn dated(p: &str) -> String {
+    static DATE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    DATE.get_or_init(|| regex::Regex::new(r"\b\d{4}-\d{2}-\d{2}(-\d{2}-\d{2})?\b").unwrap()).replace_all(p, "<DATE>").into_owned()
 }
 
 /// An answer is compared with the times the call stamped (and the new message ids) masked as in `masked`.
@@ -640,6 +823,7 @@ fn recorded_machine(golden_dir: &Path) -> Machine {
 fn rust_answers_as_node_does() {
     let cases: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(HERE).join("tests/cases.json")).unwrap()).unwrap();
     let ignore = &cases["ignore"];
+    let masks = &cases["masks"];
     let app = bob_app();
     let record = std::env::var("LIGHTSMITH_RECORD").as_deref() == Ok("1");
     assert!(!record || app.is_some(), "LIGHTSMITH_RECORD=1 needs a Bob checkout (BOB_APP)");
@@ -651,7 +835,12 @@ fn rust_answers_as_node_does() {
     }
     let mut failures = Vec::new();
     let mut compared = 0;
+    // LIGHTSMITH_ONLY=home1,home2 runs only those homes (to record or try a few); every home runs without it.
+    let only: Vec<String> = std::env::var("LIGHTSMITH_ONLY").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
     for (name, calls) in cases["homes"].as_object().unwrap() {
+        if !only.is_empty() && !only.contains(name) {
+            continue;
+        }
         let calls: Vec<&str> = calls.as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
         // Answers are kept by call: a write sent twice the same way would keep only its second answer.
         for (i, c) in calls.iter().enumerate() {
@@ -664,18 +853,19 @@ fn rust_answers_as_node_does() {
                 let t = temp(&format!("node-{name}"));
                 let (cfg, home) = lay_out(name, &t.0);
                 learn_ids(&t.0);
-                let (_kid, port) = start_node(app, &cfg, &home);
+                let boxed = box_root(name, &t.0, &data_dir_of(&cfg, &home));
+                let (_kid, port) = start_node(app, &cfg, &home, boxed.as_deref());
                 let mut m = BTreeMap::new();
                 for c in &calls {
-                    let (method, path, body) = parse_call(c);
-                    let body = at_home(body, &t.0);
+                    let (method, path, sent) = parse_call(c);
+                    let sent = at_home(sent, &t.0);
                     let write = method != "GET";
                     let before = if write { snapshot(&t.0) } else { BTreeMap::new() };
                     let t0 = now_ms();
-                    let (status, v) = http(port, &method, &path, body.as_ref());
+                    let got = http(port, &method, &path, &sent, &t.0);
                     let w = Window(t0, now_ms());
                     let path_only = path.split('?').next().unwrap();
-                    let mut answer = json!({ "status": status, "body": masked_value(clean(v, &t.0, path_only, ignore), &t.0, w) });
+                    let mut answer = answer_value(got, &t.0, path_only, ignore, masks, w);
                     if write {
                         answer["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
                     }
@@ -724,18 +914,40 @@ fn rust_answers_as_node_does() {
             machine.outside_read = logged_read;
         }
         machine.env.remove("Path");
-        for (k, v) in [("BOB_TEST", "1"), ("TZ", "UTC"), ("BOB_OLLAMA_URL", "http://127.0.0.1:9"), ("PATH", NO_PATH)] {
+        for (k, v) in [("TZ", "UTC"), ("BOB_OLLAMA_URL", "http://127.0.0.1:9"), ("PATH", NO_PATH)] {
             machine.env.insert(k.into(), v.into());
         }
+        match box_root(name, &t.0, &home_dir.data_dir) {
+            Some(root) => {
+                for k in ["BOB_TEST", "BOB_RENT_KEYS"] {
+                    machine.env.remove(k);
+                }
+                machine.env.insert("BOB_KEYS".into(), "store".into());
+                for k in ["HOME", "USERPROFILE"] {
+                    machine.env.insert(k.into(), root.to_string_lossy().into());
+                }
+                machine.home_dir = root;
+            }
+            None => {
+                machine.env.insert("BOB_TEST".into(), "1".into());
+                machine.env.insert("BOB_RENT_KEYS".into(), "off".into());
+            }
+        }
+        machine.env.insert("CLAUDE_CONFIG_DIR".into(), home.join("claude-config").to_string_lossy().into());
         machine.time_zone = "UTC".into();
+        // Node runs with TZ=UTC, so its Date reads UTC as local time.
+        machine.local_offset = |_| 0;
+        // The temp folder the copies live in, as Node's os.tmpdir() finds it (it inherits this test's environment).
+        let tmp = std::env::temp_dir().to_string_lossy().trim_end_matches(['/', '\\']).to_string();
+        machine.env.insert(if cfg!(windows) { "TEMP" } else { "TMPDIR" }.into(), tmp);
         let brain = Brain::with_machine(home_dir, machine);
         for c in &calls {
-            let (method, path, body) = parse_call(c);
-            let body = at_home(body, &t.0);
+            let (method, path, sent) = parse_call(c);
+            let sent = at_home(sent, &t.0);
             let write = method != "GET";
             let before = if write { snapshot(&t.0) } else { BTreeMap::new() };
             let t0 = now_ms();
-            let Some(r) = rust_call(&brain, &method, &path, body) else { continue };
+            let Some(r) = rust_call(&brain, &method, &path, &sent, &t.0) else { continue };
             let w = Window(t0, now_ms());
             let Some(want) = node.get(*c) else {
                 failures.push(format!("{name}: {c}: no recorded Node answer (record again)"));
@@ -743,12 +955,7 @@ fn rust_answers_as_node_does() {
             };
             compared += 1;
             let path_only = path.split('?').next().unwrap();
-            // A file answer goes out as its text; Node's text is read as JSON when it is JSON (http), so this is too.
-            let body = match (&r.file, r.body) {
-                (Some(_), Value::String(text)) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
-                (_, b) => b,
-            };
-            let mut got = json!({ "status": r.status, "body": masked_value(clean(body, &t.0, path_only, ignore), &t.0, w) });
+            let mut got = answer_value(rust_got(r), &t.0, path_only, ignore, masks, w);
             if write {
                 got["files"] = changes(&before, &snapshot(&t.0), &t.0, w, &cases["ignoreFiles"]);
             }
@@ -759,7 +966,7 @@ fn rust_answers_as_node_does() {
     }
     eprintln!("parity: {compared} answers compared");
     // After the Rust side ran, so the files it found outside Bob's home are known.
-    if record {
+    if record && only.is_empty() {
         record_machine(&golden_dir);
     }
     assert!(failures.is_empty(), "Rust differs from Node ({against}):\n  {}", failures.join("\n  "));

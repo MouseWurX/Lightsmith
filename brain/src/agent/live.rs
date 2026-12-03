@@ -229,6 +229,47 @@ pub struct Setup {
     pub sessions: PathBuf,
 }
 
+/// Rows that sit beside the desk's own jobs on Tasks, kept apart from them (hk-runs.js: the housekeeping rounds), and
+/// what Tasks' buttons and a new message do to them. Nothing that picks, resumes or waits on jobs sees them.
+pub trait Beside: Send + Sync {
+    /// The rows, in the shape of the desk's own (queueView adds them after its jobs).
+    fn view(&self) -> Vec<Value>;
+    /// Stop on one of them (brain-queue.js cancelJob for an id that isn't a job).
+    fn cancel(&self, id: &str) -> bool;
+    /// Remove on one of them (removeJob for an id that isn't a job).
+    fn remove(&self, id: &str) -> bool;
+    /// Clear completed (clearCompleted).
+    fn clear_finished(&self);
+    /// A new job came in: anything asking the brain gives way at once (enqueue's housekeeper.pause()).
+    fn pause(&self);
+}
+
+/// The model shop as the queue sees it (brain.shop): a job told to wait for its downloads starts once they are in.
+pub trait Downloads: Send + Sync {
+    /// Each download on the list, (id, state).
+    fn states(&self) -> Vec<(String, String)>;
+    /// What a download is called (shop.describe(id).name), or the id.
+    fn name_of(&self, id: &str) -> String;
+}
+
+/// A Set it up card waiting for its answer (setup-offer.js SetupOffers): the switch it turns on, or the model shop's
+/// plan, and the job that carries on after the press. Kept a day while Bob runs.
+#[derive(Debug, Clone)]
+pub struct Offer {
+    pub id: String,
+    pub sw: Option<String>,
+    pub plan: Option<Value>,
+    pub job: Option<String>,
+    pub at: i64,
+}
+
+/// SetupOffers.add: cards older than a day go first.
+fn add_offer(list: &Mutex<Vec<Offer>>, o: Offer) {
+    let mut l = list.lock().unwrap();
+    l.retain(|x| o.at - x.at <= 86_400_000);
+    l.push(o);
+}
+
 /// What came back from an OK card: the answer, the words typed, and the steps ticked on a combined card (`items`, at
 /// most 200; None when the card was answered whole).
 type Said = (Answer, String, Option<Vec<Value>>);
@@ -289,6 +330,11 @@ struct Job {
     resumed: u64,
     /// The job's record (handoff.js Ledger view), saved with it in queue.json.
     handoff: Option<Value>,
+    /// Set it up pressed while this job's reply was still going: the note it carries on with once the reply ends
+    /// (job.again).
+    again: Option<String>,
+    /// The downloads it waits for ({ id, ids, name }: brain-queue.js waitForDownload); pump skips it until they are in.
+    after: Option<Value>,
     /// What it was last doing (meanwhile.js watch): the alarm word's line names it.
     last_step: String,
     /// Pictures the message came with (ids).
@@ -300,7 +346,7 @@ struct Job {
 }
 
 /// The fields `Job::saved` writes; the rest of a loaded job's fields are kept in `extra`.
-const JOB_FIELDS: &[&str] = &["id", "sessionId", "text", "refs", "state", "at", "kind", "effort", "home", "startedAt", "steps", "doneAt", "error", "pausedFrom", "pausedAt", "resumeAt", "carryOn", "before", "cutStep", "pickUp", "resumed", "handoff"];
+const JOB_FIELDS: &[&str] = &["id", "sessionId", "text", "refs", "state", "at", "kind", "effort", "home", "startedAt", "steps", "doneAt", "error", "pausedFrom", "pausedAt", "resumeAt", "carryOn", "before", "cutStep", "pickUp", "resumed", "handoff", "again", "after"];
 
 impl Job {
     fn waiting(&self) -> bool {
@@ -374,6 +420,9 @@ impl Job {
         if let Some(t) = self.resume_at {
             v["resumeAt"] = json!(t);
         }
+        if let Some(a) = &self.after {
+            v["after"] = a.clone();
+        }
         if let Some(c) = &self.carry_on {
             v["carryOn"] = json!(c);
             v["before"] = Value::Array(self.before.clone());
@@ -387,6 +436,9 @@ impl Job {
         }
         if let Some(h) = &self.handoff {
             v["handoff"] = h.clone();
+        }
+        if let Some(a) = &self.again {
+            v["again"] = json!(a);
         }
         for (k, x) in &self.extra {
             v[k.as_str()] = x.clone();
@@ -425,6 +477,8 @@ impl Job {
             pick_up: j.get("pickUp") == Some(&Value::Bool(true)),
             resumed: j.get("resumed").and_then(Value::as_u64).unwrap_or(0),
             handoff: j.get("handoff").filter(|h| h.is_object()).cloned(),
+            again: j.get("again").and_then(Value::as_str).map(str::to_string),
+            after: j.get("after").filter(|a| a.is_object()).cloned(),
             refs: j.get("refs").and_then(Value::as_array).cloned().unwrap_or_default(),
             no_home: home.is_none(),
             extra,
@@ -526,6 +580,29 @@ pub fn resave_queue(data_dir: &Path, cfg: &Value, now: i64) {
     write_queue(&file, &mut queue, now);
 }
 
+/// A finished job (done, failed or cancelled) and its time: doneAt, else at (housekeeping.js `j.doneAt || j.at || 0`).
+fn finished_at(j: &Job) -> Option<i64> {
+    ["done", "failed", "cancelled"].contains(&j.state.as_str()).then(|| j.done_at.filter(|t| *t != 0).unwrap_or(j.at))
+}
+
+/// Housekeeping's look at Tasks while the chat desk isn't running here: the finished jobs' times in queue.json as Node
+/// holds it since its start (loadQueue).
+pub fn finished_times_in(data_dir: &Path, cfg: &Value, now: i64) -> Vec<i64> {
+    load_queue_file(&data_dir.join("queue.json"), cfg.get("resumeJobs") == Some(&Value::Bool(true)), now).iter().filter_map(finished_at).collect()
+}
+
+/// Housekeeping's tidy of Tasks while the chat desk isn't running here: the finished jobs `old` picks leave queue.json,
+/// saved as saveQueue writes it. How many went.
+pub fn drop_finished_in(data_dir: &Path, cfg: &Value, now: i64, old: &dyn Fn(i64) -> bool) -> usize {
+    let file = data_dir.join("queue.json");
+    let mut queue = load_queue_file(&file, cfg.get("resumeJobs") == Some(&Value::Bool(true)), now);
+    let before = queue.len();
+    queue.retain(|j| !finished_at(j).is_some_and(old));
+    let gone = before - queue.len();
+    write_queue(&file, &mut queue, now);
+    gone
+}
+
 /// stop-words.js targetJob: the job the words are about. The one running in this chat; else the newest waiting there;
 /// else its newest paused one; else, the only job of yours running anywhere. A resume is about the newest paused job in
 /// this chat.
@@ -607,10 +684,16 @@ struct Inner {
     st: Mutex<State>,
     /// Bob's state as the status line shows it (brain.js setState): state, detail, model, and how a brain loads.
     status: Mutex<Value>,
-    /// Switches offered on a Set it up card, and when (Node's brain.offers; kept while Bob runs).
-    offers: Mutex<Vec<(String, i64)>>,
+    /// Set it up cards waiting for an answer (Node's brain.offers; kept while Bob runs).
+    offers: Mutex<Vec<Offer>>,
     /// Each chat's tool groups kept from its last messages (brain.stickyGroups; the newest 50 chats).
     sticky: Mutex<Vec<(String, flow::Sticky)>>,
+    /// The rows beside the jobs (the housekeeping rounds), when the app put them there.
+    beside: Mutex<Option<Arc<dyn Beside>>>,
+    /// The model shop, when the app put it there.
+    downloads: Mutex<Option<Arc<dyn Downloads>>>,
+    /// brain.lastActivity: the last message, turn end, session switch or click (any POST), for the idle round.
+    last_activity: std::sync::atomic::AtomicI64,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -622,7 +705,8 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0) }) };
+        desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
         let (waiting, delayed): (bool, Vec<(String, i64)>) = {
@@ -644,6 +728,143 @@ impl Desk {
 
     pub fn subscribe(&self) -> Receiver<Value> {
         self.inner.bus.subscribe()
+    }
+
+    /// A Set it up card waiting for its answer, by id.
+    pub fn offer(&self, id: &str) -> Option<Offer> {
+        self.inner.offers.lock().unwrap().iter().find(|o| o.id == id).cloned()
+    }
+
+    /// SetupOffers.add: a Set it up card kept for its answer (the offer_setup tool shows them; tests too).
+    pub fn add_offer(&self, o: Offer) {
+        add_offer(&self.inner.offers, o);
+    }
+
+    /// SetupOffers.take: the card's offer, which can be answered once.
+    pub fn take_offer(&self, id: &str) -> Option<Offer> {
+        let mut l = self.inner.offers.lock().unwrap();
+        let i = l.iter().position(|o| o.id == id)?;
+        Some(l.remove(i))
+    }
+
+    /// brain-queue.js carryOnNow: the job runs again with a note for the brain (a Set it up card was pressed). One
+    /// still running takes the note when its reply ends. False when the job isn't there.
+    pub fn carry_on_now(&self, id: &str, note: &str) -> bool {
+        let mut st = self.inner.st.lock().unwrap();
+        let Some(i) = st.queue.iter().position(|j| j.id == id) else { return false };
+        if st.queue[i].state == "working" {
+            st.queue[i].again = Some(note.to_string());
+            return true;
+        }
+        let mut j = st.queue.remove(i);
+        j.carry_on = Some(note.to_string());
+        j.before.clear();
+        j.cut_step = None;
+        j.pick_up = false;
+        j.state = "waiting".into();
+        j.error = None;
+        j.done_at = None;
+        j.extra.shift_remove("sentTo");
+        j.steps.clear();
+        j.at = (self.inner.setup.now)();
+        st.queue.push(j);
+        self.save_queue(&mut st);
+        self.start_worker(&mut st);
+        true
+    }
+
+    /// Lets the queue see the model shop's downloads (shop.rs).
+    pub fn set_downloads(&self, d: Arc<dyn Downloads>) {
+        *self.inner.downloads.lock().unwrap() = Some(d);
+    }
+
+    fn downloads(&self) -> Option<Arc<dyn Downloads>> {
+        self.inner.downloads.lock().unwrap().clone()
+    }
+
+    /// brain.js log, for the desk's own lines (outside a turn).
+    fn log(&self, kind: &str, text: &str) {
+        if let Ok(env) = (self.inner.setup.env)() {
+            crate::logbook::log(&env.cfg, kind, text);
+        }
+    }
+
+    /// brain-queue.js waitForDownload (1.5.38, 1.5.91): the job waits in Tasks for these downloads (the chat's "Download
+    /// it", a Set it up card), then runs with a note that they are in. A job still running goes back in line when its
+    /// turn ends. False when the job isn't there or nothing was named.
+    pub fn wait_for_download(&self, id: &str, ids: &[String]) -> bool {
+        if ids.is_empty() || !self.inner.st.lock().unwrap().queue.iter().any(|j| j.id == id) {
+            return false;
+        }
+        let name = match self.downloads() {
+            Some(d) => ids.iter().map(|x| d.name_of(x)).collect::<Vec<_>>().join(" and "),
+            None => ids.join(" and "),
+        };
+        let now = (self.inner.setup.now)();
+        let mut st = self.inner.st.lock().unwrap();
+        let Some(i) = st.queue.iter().position(|j| j.id == id) else { return false };
+        let chars = {
+            let j = &mut st.queue[i];
+            j.after = Some(json!({ "id": ids[ids.len() - 1], "ids": ids, "name": name }));
+            j.carry_on = Some(format!("[Bob note, not from the user: the {name} the user downloaded for this are on the PC now. Do what they asked.]"));
+            j.before.clear();
+            j.cut_step = None;
+            j.pick_up = false;
+            j.text.encode_utf16().count()
+        };
+        if st.queue[i].state != "working" {
+            let mut j = st.queue.remove(i);
+            j.state = "waiting".into();
+            j.error = None;
+            j.done_at = None;
+            j.extra.shift_remove("sentTo");
+            j.steps.clear();
+            j.at = now;
+            st.queue.push(j);
+        }
+        self.log("queue", &format!("waits for the {name} download: a job ({chars} characters)"));
+        self.save_queue(&mut st);
+        true
+    }
+
+    /// Something the user did (brain.lastActivity = Date.now()): a message, a click in the window (any POST but
+    /// quitting), the end of a turn, a session switch.
+    pub fn touch(&self) {
+        self.inner.last_activity.store((self.inner.setup.now)(), Ordering::SeqCst);
+    }
+
+    /// housekeeping.js idle: no job running, none waiting, and `ms` quiet since the last activity.
+    pub fn quiet_for(&self, ms: i64) -> bool {
+        let quiet = (self.inner.setup.now)() - self.inner.last_activity.load(Ordering::SeqCst) >= ms;
+        let st = self.inner.st.lock().unwrap();
+        quiet && st.running.is_none() && !st.queue.iter().any(|j| j.state == "waiting" || j.state == "working")
+    }
+
+    /// brain-queue.js downloadsChanged: the shop's list changed, so a job waiting for a download may go now.
+    pub fn downloads_changed(&self) {
+        let mut st = self.inner.st.lock().unwrap();
+        if st.queue.iter().any(|j| j.waiting() && j.after.is_some()) {
+            self.start_worker(&mut st);
+        }
+    }
+
+    /// Puts rows beside the jobs on Tasks (the housekeeping rounds, hk_brain.rs).
+    pub fn set_beside(&self, b: Arc<dyn Beside>) {
+        *self.inner.beside.lock().unwrap() = Some(b);
+    }
+
+    fn beside(&self) -> Option<Arc<dyn Beside>> {
+        self.inner.beside.lock().unwrap().clone()
+    }
+
+    /// The desk's clock (milliseconds since 1970): the real one in the app, the test's in a test.
+    pub fn now(&self) -> i64 {
+        (self.inner.setup.now)()
+    }
+
+    /// Bob's own engine as the desk reaches it.
+    pub fn link(&self) -> Arc<dyn Link> {
+        self.inner.setup.link.clone()
     }
 
     /// GET /api/events (server.js): Bob's state first, then the OK cards still waiting (marked replay), then the events.
@@ -719,6 +940,7 @@ impl Desk {
             }
         }
         let session = body.get("sessionId").map(text_of).unwrap_or_else(|| "main".into());
+        self.touch();
         // Nov 13: stop and wait words ("stop", "no no", "hold on", "wait 10 minutes", "go on"), as a whole short
         // message while a job of yours runs, waits or is paused: the app acts at once (stop-words.js).
         if let Some(r) = self.heed(&session, &text) {
@@ -732,6 +954,10 @@ impl Desk {
         let title = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str::<Vec<Value>>(t.trim_start_matches('\u{feff}')).ok()).map(|m| crate::chats::chat_title(&m.iter().collect::<Vec<_>>())).unwrap_or_default();
         let folder = [cfg.get("saveDir"), cfg.get("painterDir")].into_iter().flatten().find(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_default();
         let effort = if ["low", "medium", "high", "extreme"].contains(&effort.as_str()) { effort } else { "low".to_string() };
+        // Anything the housekeeper was asking the brain gives way at once.
+        if let Some(b) = self.beside() {
+            b.pause();
+        }
         let job = Job { id: id.clone(), session, kind: guess_kind(&text).into(), text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: super::who(&cfg), ..Job::default() };
         let mut st = self.inner.st.lock().unwrap();
         st.queue.push(job);
@@ -759,6 +985,7 @@ impl Desk {
     /// brain-loading.js setSession's part on the queue: saveQueue (the Gaming wait tags change with the session), then
     /// pump, so jobs that waited for Gaming to end can start.
     pub fn session_switched(&self) {
+        self.touch();
         let mut st = self.inner.st.lock().unwrap();
         self.save_queue(&mut st);
         self.start_worker(&mut st);
@@ -974,7 +1201,9 @@ impl Desk {
     /// GET /api/queue (queue-routes.js): Bob's jobs as Tasks shows them.
     pub fn queue_view(&self) -> Value {
         let st = self.inner.st.lock().unwrap();
-        Value::Array(st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect())
+        let mut jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
+        jobs.extend(self.beside().map(|b| b.view()).unwrap_or_default());
+        Value::Array(jobs)
     }
 
     /// POST /api/queue/cancel, retry, pause, resume, move, remove and clear (queue-routes.js): { ok }, 404 when the
@@ -982,6 +1211,12 @@ impl Desk {
     pub fn queue_button(&self, what: &str, body: &Value) -> Reply {
         let id = body.get("id").map(text_of).unwrap_or_default();
         let mut st = self.inner.st.lock().unwrap();
+        // Stop or Remove on a row beside the jobs (a housekeeping round).
+        if (what == "cancel" || what == "remove") && !st.queue.iter().any(|j| j.id == id) {
+            drop(st);
+            let ok = self.beside().is_some_and(|b| if what == "cancel" { b.cancel(&id) } else { b.remove(&id) });
+            return Reply::json(if ok { 200 } else { 404 }, json!({ "ok": ok }));
+        }
         let ok = match what {
             "cancel" => self.cancel_in(&mut st, &id),
             "retry" => self.retry_in(&mut st, &id),
@@ -994,12 +1229,18 @@ impl Desk {
             "remove" => self.remove_in(&mut st, &id),
             "clear" => {
                 st.queue.retain(|j| j.state != "done" && j.state != "cancelled");
+                // The housekeeping rounds clear with them (their own queue event first), then the queue is saved.
+                if let Some(b) = self.beside() {
+                    drop(st);
+                    b.clear_finished();
+                    st = self.inner.st.lock().unwrap();
+                }
                 self.save_queue(&mut st);
                 return Reply::ok(json!({ "ok": true }));
             }
             _ => return Reply::err(404, "not found"),
         };
-        Reply::with(if ok { 200 } else { 404 }, json!({ "ok": ok }))
+        Reply::json(if ok { 200 } else { 404 }, json!({ "ok": ok }))
     }
 
     /// brain-queue.js retryJob: an interrupted job carries on from where it stopped; a failed or cancelled one starts
@@ -1085,7 +1326,7 @@ impl Desk {
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
         let ok = tx.is_some_and(|t| t.send((answer, note, items)).is_ok());
-        Reply::with(if ok { 200 } else { 404 }, json!({ "ok": true }))
+        Reply::json(if ok { 200 } else { 404 }, json!({ "ok": true }))
     }
 
     /// POST /api/stop: the running job stops. { stopped }.
@@ -1101,6 +1342,21 @@ impl Desk {
         let st = self.inner.st.lock().unwrap();
         let running = st.running.as_ref().is_some_and(|(id, _)| st.queue.iter().any(|j| &j.id == id && j.session == session));
         running || st.queue.iter().any(|j| j.session == session && states.map_or(j.state != "done", |s| s.contains(&j.state.as_str())))
+    }
+
+    /// The finished jobs' times (housekeeping.js scan's "finished tasks").
+    pub fn finished_times(&self) -> Vec<i64> {
+        self.inner.st.lock().unwrap().queue.iter().filter_map(finished_at).collect()
+    }
+
+    /// The finished jobs `old` picks leave the queue, which is saved (housekeeping.js doItem "tasks"). How many went.
+    pub fn drop_finished(&self, old: &dyn Fn(i64) -> bool) -> usize {
+        let mut st = self.inner.st.lock().unwrap();
+        let before = st.queue.len();
+        st.queue.retain(|j| !finished_at(j).is_some_and(old));
+        let gone = before - st.queue.len();
+        self.save_queue(&mut st);
+        gone
     }
 
     /// Whether a job runs or waits.
@@ -1131,7 +1387,8 @@ impl Desk {
         if let Some(dir) = self.inner.setup.sessions.parent() {
             write_queue(&dir.join("queue.json"), &mut st.queue, (self.inner.setup.now)());
         }
-        let jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
+        let mut jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
+        jobs.extend(self.beside().map(|b| b.view()).unwrap_or_default());
         self.inner.bus.send(json!({ "type": "queue", "jobs": jobs }));
     }
 
@@ -1160,13 +1417,33 @@ impl Desk {
 
     fn pump(&self) {
         loop {
+            // The shop's list first, so the queue is never held while the shop is asked.
+            let dl = self.downloads().map(|d| d.states()).unwrap_or_default();
             let job = {
                 let mut st = self.inner.st.lock().unwrap();
                 let now = (self.inner.setup.now)();
-                let Some(j) = st.queue.iter_mut().find(|j| j.waiting() && !j.drop_after) else {
+                let mut gave_up = false;
+                let mut pick = None;
+                for (i, j) in st.queue.iter_mut().enumerate() {
+                    if !j.waiting() || j.drop_after {
+                        continue;
+                    }
+                    // 1.5.38: waits for the download it needs.
+                    if j.after.is_some() && !download_ready(j, &dl) {
+                        gave_up |= j.state == "interrupted";
+                        continue;
+                    }
+                    pick = Some(i);
+                    break;
+                }
+                if gave_up {
+                    self.save_queue(&mut st);
+                }
+                let Some(i) = pick else {
                     st.worker = false;
                     return;
                 };
+                let j = &mut st.queue[i];
                 j.state = "working".into();
                 j.started_at = Some(now);
                 j.steps.clear();
@@ -1180,7 +1457,7 @@ impl Desk {
             let more = {
                 let mut st = self.inner.st.lock().unwrap();
                 st.running = None;
-                st.queue.iter().any(|j| j.waiting() && !j.drop_after)
+                st.queue.iter().any(|j| j.waiting() && !j.drop_after && j.after.is_none())
             };
             // brain-turns.js: pump first, then settle, so a waiting job keeps its brain.
             if !more {
@@ -1353,7 +1630,7 @@ impl Desk {
             // Carried on (or not) once; the note isn't used again. Pause pressed just as the reply finished: it simply
             // finished.
             j.pausing = false;
-            if state != "paused" && state != "interrupted" {
+            if state != "paused" && state != "interrupted" && j.after.is_none() {
                 j.carry_on = None;
                 j.before.clear();
                 j.cut_step = None;
@@ -1364,8 +1641,30 @@ impl Desk {
             for step in j.steps.iter_mut().filter(|x| x["state"] == "in progress") {
                 step["state"] = json!(after);
             }
+            // Set it up pressed while this reply was still going: back in line, carrying on with its note.
+            if let Some(note) = j.again.take().filter(|_| j.state != "cancelled") {
+                j.carry_on = Some(note);
+                j.state = "waiting".into();
+                j.error = None;
+                j.done_at = None;
+                j.steps.clear();
+                j.at = (s.now)();
+                let i = st.queue.iter().position(|x| x.id == job.id).unwrap();
+                let j = st.queue.remove(i);
+                st.queue.push(j);
+            }
+        }
+        // Told to wait for a download while it ran: back in line (its doneAt and steps stay, as in Node).
+        if let Some(i) = st.queue.iter().position(|x| x.id == job.id && x.after.is_some() && x.state != "cancelled") {
+            let mut j = st.queue.remove(i);
+            j.state = "waiting".into();
+            j.error = None;
+            j.at = (s.now)();
+            st.queue.push(j);
         }
         self.save_queue(&mut st);
+        drop(st);
+        self.touch();
     }
 
     /// brain-queue.js pauseHere: the running job was stopped for Pause; what it finished is noted, so Resume can carry
@@ -1428,6 +1727,162 @@ pub fn post_turn_undo(b: &crate::Brain, c: &crate::Call) -> Reply {
     let ask = body.get("askId").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_default();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
     turn_changes::undo_reply(&b.home.data_dir, &session, &ask, now)
+}
+
+/// brain-queue.js downloadReady: true once every download the job waits for is done. One that failed or was
+/// cancelled (or left the list) sends the job to Tasks as interrupted with a plain reason; queued, running or paused,
+/// it keeps waiting.
+fn download_ready(job: &mut Job, dl: &[(String, String)]) -> bool {
+    let Some(after) = job.after.clone() else { return true };
+    let ids: Vec<String> = match after.get("ids").and_then(Value::as_array) {
+        Some(a) => a.iter().map(|x| js::string(Some(x))).collect(),
+        None => vec![js::string(after.get("id"))],
+    };
+    let ds: Vec<Option<&str>> = ids.iter().map(|id| dl.iter().find(|d| d.0 == *id).map(|d| d.1.as_str())).collect();
+    if ds.iter().all(|d| *d == Some("done")) {
+        job.after = None;
+        return true;
+    }
+    if ds.iter().any(|d| matches!(d, Some("queued" | "downloading" | "paused"))) && !ds.iter().any(|d| matches!(d, None | Some("failed" | "cancelled"))) {
+        return false;
+    }
+    let d = ds.iter().find(|d| **d != Some("done")).copied().flatten();
+    job.state = "interrupted".into();
+    let how = match d {
+        Some("cancelled") => "was cancelled",
+        Some("failed") => "failed",
+        _ => "isn't in Downloads any more",
+    };
+    job.error = Some(format!("The {} download {how}, so this didn't run. Get it again in Downloads, then press Carry on.", js::string(after.get("name"))));
+    job.after = None;
+    false
+}
+
+/// POST /api/setup/answer { id, yes } (server.js, brain-setup-offers.js answerSetup): a Set it up card pressed (the
+/// phone's too: the card's id is the permission). Not now: { ok, done: "none" }. Switch it on: the setting saved (a
+/// Hand through the Hands settings, with the hands event), the job carries on, settings-changed. Web search shows its
+/// privacy card first (428) until the press comes again with x-bob-privacy-ok: web-search. A card that downloads or
+/// equips a model answers 501 by name before it is taken (the shop's equip plan and a job waiting for its download
+/// are not ported).
+pub fn post_setup_answer(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let id = body.get("id").filter(|v| js::truthy(Some(v))).map(text_of).unwrap_or_default();
+    let yes = body.get("yes") == Some(&Value::Bool(true));
+    let desk = b.desk();
+    let peek = desk.offer(&id);
+    // A download this port can't make yet (an engine, a pull through Ollama...) answers 501 before the card is taken.
+    if let Some(plan) = peek.as_ref().filter(|o| yes && o.sw.is_none()).and_then(|o| o.plan.as_ref()).filter(|p| p.get("kind").and_then(Value::as_str) != Some("equip")) {
+        let ids: Vec<String> = js::concat_list(plan.get("ids")).iter().map(|x| js::string(Some(x))).collect();
+        if let Some(why) = b.shop().refused(&ids) {
+            return Reply::err(501, &format!("not ported yet: {why}"));
+        }
+    }
+    let mut s = crate::config::Settings::open(&b.home, &b.machine);
+    if yes && peek.as_ref().and_then(|o| o.sw.as_deref()) == Some("web") {
+        if let Some(stop) = crate::settings_write::privacy_gate(&json!({ "webSearch": true }), &s.cfg, &c.privacy_ok) {
+            return stop;
+        }
+    }
+    let Some(o) = desk.take_offer(&id) else { return Reply::ok(json!({ "ok": false, "why": "That card is too old now. Ask me again." })) };
+    if !yes {
+        crate::logbook::log(&s.cfg, "setup", "Not now");
+        return Reply::ok(json!({ "ok": true, "done": "none" }));
+    }
+    let Some(sw) = o.sw else {
+        return match o.plan {
+            Some(plan) => setup_plan(b, desk, &s.cfg, &plan, o.job.as_deref()),
+            None => Reply::ok(json!({ "ok": false, "why": "That card is too old now. Ask me again." })),
+        };
+    };
+    // setup-offer.js applySwitch, with switchFor read from the settings as they are now.
+    let cfg = s.cfg.clone();
+    let yes_at = |p: &str| cfg.pointer(p) == Some(&json!(true));
+    let refused = || Reply::ok(json!({ "ok": false, "why": "That setting couldn't be switched on from here. It's in Settings." }));
+    let (name, saved) = match sw.as_str() {
+        "web" if !yes_at("/webSearch") => ("Web search".to_string(), s.save(&json!({ "webSearch": true }))),
+        "workshop" if !yes_at("/workshop/enabled") => {
+            let mut w = js::spread(cfg.get("workshop"));
+            w.insert("enabled".into(), json!(true));
+            ("Advanced workshop (ComfyUI)".to_string(), s.save(&json!({ "workshop": w })))
+        }
+        k => {
+            let Some(hand) = k.strip_prefix("hand:") else { return refused() };
+            let Some(off) = tools_switch(&cfg, b, k) else { return refused() };
+            let h = crate::hands::settings(&cfg);
+            if h.get("held") == Some(&json!(true)) || (h.get("enabled") == Some(&json!(true)) && h.pointer(&format!("/{hand}/on")) == Some(&json!(true))) {
+                return refused();
+            }
+            let mut next = js::spread(Some(&h));
+            next.insert("enabled".into(), json!(true));
+            next.insert(hand.to_string(), json!({ "on": true }));
+            let next = crate::config::clean_hands(&Value::Object(next));
+            let r = s.save(&json!({ "hands": next }));
+            if r.is_ok() {
+                desk.broadcast(json!({ "type": "hands", "settings": next }));
+            }
+            (off, r)
+        }
+    };
+    if saved.is_err() {
+        return refused();
+    }
+    crate::logbook::log(&s.cfg, "setup", &format!("switched on {sw} (your click)"));
+    if let Some(job) = &o.job {
+        desk.carry_on_now(job, &format!("[Bob note, not from the user: the user switched on {name} for this. Do what they asked.]"));
+    }
+    desk.broadcast(json!({ "type": "settings-changed" }));
+    Reply::ok(json!({ "ok": true, "done": "switch" }))
+}
+
+/// answerSetup for a card with the model shop's plan: a model already here goes into its slot (equip) and the job
+/// carries on; otherwise the downloads go on the list (when the disk has room for them and 2 GB more), the slots they
+/// fill are planned, and the job waits in Tasks for all of them. A download refused by the shop answers ok: false
+/// with its reason, as Node's catch does.
+fn setup_plan(b: &crate::Brain, desk: &Desk, cfg: &Value, plan: &Value, job: Option<&str>) -> Reply {
+    let kind = plan.get("kind").and_then(Value::as_str).unwrap_or("");
+    let shop = b.shop();
+    if kind == "download" {
+        let hw = crate::models::hardware(cfg, &b.machine);
+        let size = js::number(plan.get("sizeGB"));
+        if let Some(free) = hw.get("freeGB").and_then(Value::as_f64) {
+            if free < size + 2.0 {
+                return Reply::ok(json!({ "ok": false, "why": format!("Not enough free disk: free up {} GB, then ask me again.", js::num_text((size + 2.0 - free).ceil())) }));
+            }
+        }
+    }
+    shop.plan_equip(plan.get("equip").filter(|v| js::truthy(Some(v))).unwrap_or(&json!({})));
+    if kind == "equip" {
+        shop.apply_equip();
+        crate::logbook::log(cfg, "setup", &format!("put {} in its slot (your click)", js::string(plan.pointer("/model/id"))));
+        if let Some(job) = job {
+            desk.carry_on_now(job, &format!("[Bob note, not from the user: {} is in its slot now. Do what they asked.]", js::string(plan.pointer("/model/name"))));
+        }
+        return Reply::ok(json!({ "ok": true, "done": "equip" }));
+    }
+    let mut ids: Vec<String> = js::concat_list(plan.get("ids")).iter().map(|x| js::string(Some(x))).collect();
+    if ids.is_empty() {
+        ids.push("undefined".into()); // shop.download(plan.ids[0]) with nothing named
+    }
+    if let Err((_, why)) = shop.download(&ids) {
+        return Reply::ok(json!({ "ok": false, "why": why }));
+    }
+    if let Some(job) = job {
+        desk.wait_for_download(job, &ids);
+    }
+    crate::logbook::log(cfg, "setup", &format!("downloading {} (your click)", ids.join(", ")));
+    let names: Vec<Value> = js::concat_list(plan.get("items")).iter().map(|i| i.get("name").cloned().unwrap_or(Value::Null)).collect();
+    let mut out = json!({ "ok": true, "done": "download", "names": names });
+    if let Some(size) = plan.get("size") {
+        out["size"] = size.clone();
+    }
+    Reply::ok(out)
+}
+
+/// setup-offer.js switchFor's name for a Hand that is off and can be offered here (None: on, held, a trial, or not on
+/// this system). switchFor({}, key).name, as the carry-on note names it.
+fn tools_switch(cfg: &Value, b: &crate::Brain, key: &str) -> Option<String> {
+    let env = Env { cfg: cfg.clone(), home: b.home.clone(), os: super::Os::from_platform(&b.machine.platform), home_dir: b.machine.home_dir.display().to_string(), ram_total: 0, ram_free: 0, can: super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(b.machine.clone()) };
+    tools::switches_off(&env).into_iter().find(|s| s.key == key).map(|s| s.name.to_string())
 }
 
 /// GET /api/queue (queue-routes.js): the jobs as Tasks shows them.
@@ -1585,8 +2040,8 @@ struct Live<'a> {
     offered: Vec<String>,
     /// The chat this turn is in (made.json names it).
     session: String,
-    /// Switches offered on a card, and when (brain-setup-offers.js pendingSwitches).
-    offers: &'a Mutex<Vec<(String, i64)>>,
+    /// The Set it up cards waiting for an answer (brain-setup-offers.js offers, pendingSwitches).
+    offers: &'a Mutex<Vec<Offer>>,
     /// The desk, for the status line and the job's line in Tasks.
     desk: &'a Desk,
     job: String,
@@ -1765,7 +2220,7 @@ impl Live<'_> {
         let folders = hand == Some("files") && cfg.pointer("/hands/folders").and_then(Value::as_array).is_none_or(|a| a.is_empty());
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(what.clone());
-        self.offers.lock().unwrap().push((what.clone(), (self.now)()));
+        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)() });
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
@@ -1782,6 +2237,7 @@ impl Live<'_> {
         }
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(n.key.to_string());
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), job: Some(self.job.clone()), at: (self.now)() });
         let or = |k: &str, d: Value| plan.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or(d);
         self.emit(json!({
             "type": "offer-setup", "id": id, "need": n.key, "kind": plan["kind"], "say": n.say, "what": n.what,
@@ -1894,7 +2350,7 @@ impl Driver for Live<'_> {
 
     fn pending(&self) -> Vec<String> {
         let now = (self.now)();
-        self.offers.lock().unwrap().iter().filter(|(_, at)| now - at < 7_200_000).map(|(k, _)| k.clone()).collect()
+        self.offers.lock().unwrap().iter().filter(|o| now - o.at < 7_200_000).filter_map(|o| o.sw.clone()).collect()
     }
 
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
@@ -2208,6 +2664,79 @@ mod tests {
         // The pump has stopped and dropped its receiver: the bus forgets that window at the next event.
         bus.send(json!({ "type": "brain" }));
         assert_eq!(bus.listeners(), 0);
+    }
+
+    struct FakeShop(Mutex<Vec<(String, String)>>);
+    impl Downloads for FakeShop {
+        fn states(&self) -> Vec<(String, String)> {
+            self.0.lock().unwrap().clone()
+        }
+        fn name_of(&self, id: &str) -> String {
+            if id == "img" { "Painter".into() } else { id.into() }
+        }
+    }
+
+    /// waitForDownload and downloadReady: the job waits in line with its note while the download is on its way, and
+    /// goes to Tasks as interrupted, with Node's reason, once the download failed.
+    #[test]
+    fn a_job_waits_for_its_download() {
+        let root = std::env::temp_dir().join(format!("ls-wait-dl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let sessions = root.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let job = json!({ "id": "j1", "sessionId": "main", "text": "Paint a boat", "refs": [], "state": "done", "at": 1, "kind": "picture", "effort": "low", "startedAt": 2, "steps": [], "doneAt": 3 });
+        std::fs::write(root.join("queue.json"), serde_json::to_string(&json!([job])).unwrap()).unwrap();
+        let book = root.join("logbook.md");
+        let cfg = json!({ "dataDir": root.to_string_lossy(), "logbook": book.to_string_lossy(), "timeZone": "UTC" });
+        let c2 = cfg.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: c2.clone(), home: crate::Home::new(PathBuf::from("/none/config.json"), None, &c2), os: super::super::Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: super::super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None })),
+            link: Arc::new(FixedLink { port: 9, wait: Wait::default() }),
+            now: Box::new(|| 1_000),
+            zone: "UTC".into(),
+            sessions,
+        });
+        let shop = Arc::new(FakeShop(Mutex::new(vec![("engine:sdcpp".into(), "downloading".into()), ("img".into(), "queued".into())])));
+        desk.set_downloads(shop.clone());
+        assert!(!desk.wait_for_download("nope", &["img".into()]));
+        assert!(desk.wait_for_download("j1", &["engine:sdcpp".into(), "img".into()]));
+        let saved = || -> Value { serde_json::from_str(&std::fs::read_to_string(root.join("queue.json")).unwrap()).unwrap() };
+        let j = &saved()[0];
+        assert_eq!((j["state"].clone(), j["at"].clone(), j.get("doneAt").cloned()), (json!("waiting"), json!(1000), None));
+        assert_eq!(j["after"], json!({ "id": "img", "ids": ["engine:sdcpp", "img"], "name": "engine:sdcpp and Painter" }));
+        assert_eq!(j["carryOn"], "[Bob note, not from the user: the engine:sdcpp and Painter the user downloaded for this are on the PC now. Do what they asked.]");
+        assert!(std::fs::read_to_string(&book).unwrap().ends_with("| queue | waits for the engine:sdcpp and Painter download: a job (12 characters)\n"));
+        // Still on its way: the pump leaves it waiting.
+        desk.downloads_changed();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(saved()[0]["state"], "waiting");
+        *shop.0.lock().unwrap() = vec![("engine:sdcpp".into(), "done".into()), ("img".into(), "failed".into())];
+        desk.downloads_changed();
+        let t0 = std::time::Instant::now();
+        while saved()[0]["state"] != "interrupted" {
+            assert!(t0.elapsed() < Duration::from_secs(10), "{}", saved());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let j = &saved()[0];
+        assert_eq!(j["error"], "The engine:sdcpp and Painter download failed, so this didn't run. Get it again in Downloads, then press Carry on.");
+        assert!(j.get("after").is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn download_ready_reads_the_list_as_node_does() {
+        let mut j = Job { after: Some(json!({ "id": "b", "ids": ["a", "b"], "name": "A and B" })), state: "waiting".into(), ..Job::default() };
+        let l = |a: &str, b: &str| vec![("a".to_string(), a.to_string()), ("b".to_string(), b.to_string())];
+        assert!(!download_ready(&mut j, &l("done", "paused")));
+        assert!(j.after.is_some());
+        assert!(download_ready(&mut j, &l("done", "done")));
+        assert!(j.after.is_none());
+        let mut j = Job { after: Some(json!({ "id": "b", "name": "B" })), state: "waiting".into(), ..Job::default() };
+        assert!(!download_ready(&mut j, &l("done", "cancelled")));
+        assert_eq!(j.error.as_deref(), Some("The B download was cancelled, so this didn't run. Get it again in Downloads, then press Carry on."));
+        let mut j = Job { after: Some(json!({ "id": "c", "name": "C" })), state: "waiting".into(), ..Job::default() };
+        assert!(!download_ready(&mut j, &l("queued", "queued")));
+        assert_eq!((j.state.as_str(), j.error.as_deref()), ("interrupted", Some("The C download isn't in Downloads any more, so this didn't run. Get it again in Downloads, then press Carry on.")));
     }
 
     #[test]

@@ -38,6 +38,10 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("queue-pickup", "a job queue.json held from the last run, which the desk picks up by itself when it starts"),
     ("queue-resume", "a job cut off by the last run, carried on from its finished step when the desk starts"),
     ("effort-mix","the memory the engine holds the brain with carries over from the last job and its settling"),
+    ("hk-compact", "Sum up and carry on asks the housekeeping brain outside a turn (POST /api/chat/compact)"),
+    ("hk-run", "Tidy up now asks the housekeeping brain outside a turn (POST /api/hk/run)"),
+    ("setup-answer", "a Set it up card answered outside a turn (POST /api/setup/answer), its job carrying on"),
+    ("setup-answer-web", "a Set it up card answered outside a turn (POST /api/setup/answer)"),
 ];
 
 fn read(p: &Path) -> Value {

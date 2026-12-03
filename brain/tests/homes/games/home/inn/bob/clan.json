@@ -1,0 +1,12 @@
+{
+ "copies": [
+  {
+   "key": "adventure-1",
+   "name": "Bobbin"
+  },
+  {
+   "key": "tinker",
+   "name": "Bobcat"
+  }
+ ]
+}

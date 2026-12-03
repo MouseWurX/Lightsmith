@@ -1,0 +1,122 @@
+{
+  "GET /api/checkins": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "how": "daily",
+      "at": "08:15",
+      "hours": 4,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": false
+      },
+      "own": [
+        "did the build finish?",
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "says": "every day at 08:15",
+      "next": "2025-05-07T08:15:00.000Z",
+      "last": {
+        "at": "2025-05-06T08:15:00.000Z",
+        "found": [
+          {
+            "title": "A download stopped moving"
+          },
+          "Disk space is low",
+          "",
+          {
+            "title": ""
+          },
+          5,
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "ownWaiting": true,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": "qwen3:8b"
+    }
+  },
+  "GET /api/everyday/focus": {
+    "status": 200,
+    "body": {
+      "on": false
+    }
+  },
+  "GET /api/everyday/profiles": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "ownerName": "Alexandra Constantinopolous-Sm",
+      "lockOn": false,
+      "ownerLocked": false,
+      "list": [],
+      "current": "main",
+      "currentPasscode": false,
+      "currentCodeAsked": false,
+      "currentName": "",
+      "guest": false,
+      "max": 8,
+      "minLength": 4
+    }
+  },
+  "GET /api/everyday/spending": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "rows": [],
+      "count": 0,
+      "byCat": {},
+      "byMonth": {}
+    }
+  },
+  "GET /api/everyday/today": {
+    "status": 200,
+    "body": {
+      "checkin": {
+        "at": "2025-05-06T08:15:00.000Z",
+        "found": [
+          "A download stopped moving",
+          "Disk space is low",
+          "[object Object]",
+          "5",
+          "a"
+        ]
+      },
+      "weather": null,
+      "reminders": [],
+      "schedules": []
+    }
+  },
+  "GET /api/weekly": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "week": {
+        "chats": 0,
+        "jobs": 0,
+        "words": 0,
+        "secs": 0,
+        "days": 0,
+        "brains": []
+      },
+      "before": {
+        "chats": 0,
+        "jobs": 0,
+        "words": 0,
+        "secs": 0,
+        "days": 0,
+        "brains": []
+      },
+      "since": "2024-12-30"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+ "receipts": true,
+ "moreTools": {
+  "email": true,
+  "emailHost": "Imap.GMail.com",
+  "emailPort": "993",
+  "emailUser": " someone@example.org ",
+  "emailFolder": "Bob \"mail\"",
+  "calendars": [
+   {
+    "id": "cal1",
+    "name": "Mine",
+    "kind": "link"
+   }
+  ],
+  "apis": [
+   {
+    "id": "api9",
+    "name": "Svc",
+    "base": "https://example.org"
+   }
+  ]
+ },
+ "backup": {
+  "auto": true,
+  "every": "day",
+  "folder": "/no/such/backups",
+  "keep": 7
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "id": "a1b2c3d4e5",
+ "kind": "hangman",
+ "status": "playing",
+ "won": "",
+ "log": [
+  {
+   "who": "app",
+   "text": "A new game.",
+   "at": 1764700000000
+  },
+  {
+   "who": "bob",
+   "text": "Good luck.",
+   "at": 1764700001000
+  }
+ ],
+ "started": 1764700000000,
+ "hints": 1,
+ "level": "normal",
+ "daily": "",
+ "shelf": "animals",
+ "word": "otter",
+ "guessed": [
+  "t",
+  "e",
+  "x"
+ ],
+ "wrong": 1,
+ "lives": 7
+}

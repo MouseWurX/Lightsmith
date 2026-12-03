@@ -1,0 +1,91 @@
+{
+  "GET /api/coding-agents": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "total": 0,
+      "working": 0,
+      "needsYou": 0,
+      "here": true,
+      "handOff": false,
+      "claudeStatus": false,
+      "custom": {
+        "cmd": "",
+        "args": []
+      },
+      "kinds": [
+        {
+          "id": "claude",
+          "name": "Claude Code",
+          "maker": "Anthropic",
+          "cmd": "claude",
+          "accounts": true
+        },
+        {
+          "id": "codex",
+          "name": "Codex",
+          "maker": "OpenAI",
+          "cmd": "codex",
+          "accounts": true
+        },
+        {
+          "id": "gemini",
+          "name": "Gemini CLI",
+          "maker": "Google",
+          "cmd": "gemini",
+          "accounts": true
+        },
+        {
+          "id": "qwen",
+          "name": "Qwen Code",
+          "maker": "Alibaba",
+          "cmd": "qwen",
+          "accounts": true
+        },
+        {
+          "id": "opencode",
+          "name": "OpenCode",
+          "maker": "SST",
+          "cmd": "opencode",
+          "accounts": true
+        },
+        {
+          "id": "custom",
+          "name": "Another program",
+          "maker": "",
+          "cmd": "",
+          "accounts": true
+        }
+      ],
+      "found": {
+        "claude": false,
+        "codex": false,
+        "gemini": false,
+        "qwen": false,
+        "opencode": false,
+        "custom": false
+      },
+      "agents": [],
+      "outside": [],
+      "hooks": false
+    }
+  },
+  "GET /api/telegram": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "paired": false,
+      "pairLocked": false,
+      "ownerName": "",
+      "ownerUser": "",
+      "approve": false,
+      "pictures": false,
+      "tokenEnv": "BOB_TELEGRAM_TOKEN",
+      "tokenFound": false,
+      "status": "off",
+      "botName": "",
+      "pairCode": "",
+      "pairUntil": ""
+    }
+  }
+}

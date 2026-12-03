@@ -318,5 +318,26 @@
         }
       ]
     }
+  },
+  "POST /api/speak {\"text\":\"Hello\"}": {
+    "status": 409,
+    "body": {
+      "error": "Bob's own voice isn't set up. Pick one in Settings, Brains (Senses and tools, Voice)."
+    },
+    "files": {}
+  },
+  "POST /api/talk/say {\"text\":\"Hello\"}": {
+    "status": 409,
+    "body": {
+      "error": "Bob's own voice isn't set up. Pick one in Settings, Brains (Senses and tools, Voice)."
+    },
+    "files": {}
+  },
+  "POST /api/voice/sample {}": {
+    "status": 409,
+    "body": {
+      "error": "No such voice."
+    },
+    "files": {}
   }
 }

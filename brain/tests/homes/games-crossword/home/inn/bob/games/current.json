@@ -1,0 +1,91 @@
+{
+ "id": "a1b2c3d4e5",
+ "kind": "crossword",
+ "status": "playing",
+ "won": "",
+ "log": [
+  {
+   "who": "app",
+   "text": "A new game.",
+   "at": 1764700000000
+  },
+  {
+   "who": "bob",
+   "text": "Good luck.",
+   "at": 1764700001000
+  }
+ ],
+ "started": 1764700000000,
+ "hints": 0,
+ "level": "normal",
+ "daily": "",
+ "day": "",
+ "words": {
+  "1a": "apple"
+ },
+ "answer": [
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a",
+  "a"
+ ],
+ "letters": [
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "clues": {
+  "1a": "A fruit",
+  "2d": ""
+ },
+ "checks": 2,
+ "reveals": 1,
+ "wrong": [
+  3,
+  4
+ ],
+ "kid": true
+}

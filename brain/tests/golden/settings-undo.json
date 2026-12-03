@@ -1418,7 +1418,8 @@
     },
     "files": {
       "home/inn/bob/settings-undo.json": "[\n {\n  \"id\": \"k3x9m2pq\",\n  \"at\": 1767225600000,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Rex\",\n    \"after\": \"Tom\"\n   }\n  }\n },\n {\n  \"id\": \"w7zt4nvy\",\n  \"at\": 1767229200000,\n  \"keys\": {\n   \"tray\": {\n    \"before\": true,\n    \"after\": false\n   },\n   \"language\": {\n    \"before\": null,\n    \"after\": \"a very long setting value that goes well past the sixty characters the list shows\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Tom\",\n    \"after\": \"Felix the cat\"\n   }\n  }\n }\n]",
-      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Felix the cat\",\n  \"tray\": false,\n  \"personality\": {\n    \"wit\": 3\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}"
+      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Felix the cat\",\n  \"tray\": false,\n  \"personality\": {\n    \"wit\": 3\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | changed: catName\n"
     }
   },
   "POST /api/settings {\"catName\":\"Felix\"}": {
@@ -1428,7 +1429,8 @@
     },
     "files": {
       "home/inn/bob/settings-undo.json": "[\n {\n  \"id\": \"k3x9m2pq\",\n  \"at\": 1767225600000,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Rex\",\n    \"after\": \"Tom\"\n   }\n  }\n },\n {\n  \"id\": \"w7zt4nvy\",\n  \"at\": 1767229200000,\n  \"keys\": {\n   \"tray\": {\n    \"before\": true,\n    \"after\": false\n   },\n   \"language\": {\n    \"before\": null,\n    \"after\": \"a very long setting value that goes well past the sixty characters the list shows\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Tom\",\n    \"after\": \"Felix\"\n   }\n  }\n }\n]",
-      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Felix\",\n  \"tray\": false,\n  \"personality\": {\n    \"wit\": 3\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}"
+      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Felix\",\n  \"tray\": false,\n  \"personality\": {\n    \"wit\": 3\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | changed: catName\n"
     }
   },
   "POST /api/settings {\"catName\":\"Rex again\"}": {
@@ -1438,13 +1440,16 @@
     },
     "files": {
       "home/inn/bob/settings-undo.json": "[\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Tom\",\n    \"after\": \"Felix the cat\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"personality\": {\n    \"before\": {\n     \"wit\": 3\n    },\n    \"after\": {\n     \"wit\": 1,\n     \"puns\": 2,\n     \"tangents\": 2,\n     \"mood\": 2,\n     \"nerd\": 2,\n     \"length\": 2,\n     \"formality\": 2,\n     \"musing\": 2,\n     \"tinker\": 2,\n     \"curiosity\": 2,\n     \"drive\": 2\n    }\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"tray\": {\n    \"before\": false,\n    \"after\": true\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Rex\",\n    \"after\": \"Rex again\"\n   }\n  }\n }\n]",
-      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Rex again\",\n  \"tray\": true,\n  \"personality\": {\n    \"wit\": 1,\n    \"puns\": 2,\n    \"tangents\": 2,\n    \"mood\": 2,\n    \"nerd\": 2,\n    \"length\": 2,\n    \"formality\": 2,\n    \"musing\": 2,\n    \"tinker\": 2,\n    \"curiosity\": 2,\n    \"drive\": 2\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}"
+      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Rex again\",\n  \"tray\": true,\n  \"personality\": {\n    \"wit\": 1,\n    \"puns\": 2,\n    \"tangents\": 2,\n    \"mood\": 2,\n    \"nerd\": 2,\n    \"length\": 2,\n    \"formality\": 2,\n    \"musing\": 2,\n    \"tinker\": 2,\n    \"curiosity\": 2,\n    \"drive\": 2\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | changed: catName\n"
     }
   },
   "POST /api/settings {\"settingsUndo\":false}": {
     "status": 200,
     "body": {},
-    "files": {}
+    "files": {
+      "home/inn/logbook.md": "- <NOW> | settings | changed: settingsUndo\n"
+    }
   },
   "POST /api/settings {\"tray\":true,\"personality\":{\"wit\":1}}": {
     "status": 200,
@@ -1466,7 +1471,8 @@
     },
     "files": {
       "home/inn/bob/settings-undo.json": "[\n {\n  \"id\": \"k3x9m2pq\",\n  \"at\": 1767225600000,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Rex\",\n    \"after\": \"Tom\"\n   }\n  }\n },\n {\n  \"id\": \"w7zt4nvy\",\n  \"at\": 1767229200000,\n  \"keys\": {\n   \"tray\": {\n    \"before\": true,\n    \"after\": false\n   },\n   \"language\": {\n    \"before\": null,\n    \"after\": \"a very long setting value that goes well past the sixty characters the list shows\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Tom\",\n    \"after\": \"Felix the cat\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"personality\": {\n    \"before\": {\n     \"wit\": 3\n    },\n    \"after\": {\n     \"wit\": 1,\n     \"puns\": 2,\n     \"tangents\": 2,\n     \"mood\": 2,\n     \"nerd\": 2,\n     \"length\": 2,\n     \"formality\": 2,\n     \"musing\": 2,\n     \"tinker\": 2,\n     \"curiosity\": 2,\n     \"drive\": 2\n    }\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"tray\": {\n    \"before\": false,\n    \"after\": true\n   }\n  }\n }\n]",
-      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Felix the cat\",\n  \"tray\": true,\n  \"personality\": {\n    \"wit\": 1,\n    \"puns\": 2,\n    \"tangents\": 2,\n    \"mood\": 2,\n    \"nerd\": 2,\n    \"length\": 2,\n    \"formality\": 2,\n    \"musing\": 2,\n    \"tinker\": 2,\n    \"curiosity\": 2,\n    \"drive\": 2\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}"
+      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Felix the cat\",\n  \"tray\": true,\n  \"personality\": {\n    \"wit\": 1,\n    \"puns\": 2,\n    \"tangents\": 2,\n    \"mood\": 2,\n    \"nerd\": 2,\n    \"length\": 2,\n    \"formality\": 2,\n    \"musing\": 2,\n    \"tinker\": 2,\n    \"curiosity\": 2,\n    \"drive\": 2\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | changed: tray, personality\n"
     }
   },
   "POST /api/settings-undo {\"id\":\"k3x9m2pq\"}": {
@@ -1520,7 +1526,8 @@
     },
     "files": {
       "home/inn/bob/settings-undo.json": "[\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Tom\",\n    \"after\": \"Felix the cat\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"personality\": {\n    \"before\": {\n     \"wit\": 3\n    },\n    \"after\": {\n     \"wit\": 1,\n     \"puns\": 2,\n     \"tangents\": 2,\n     \"mood\": 2,\n     \"nerd\": 2,\n     \"length\": 2,\n     \"formality\": 2,\n     \"musing\": 2,\n     \"tinker\": 2,\n     \"curiosity\": 2,\n     \"drive\": 2\n    }\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"tray\": {\n    \"before\": false,\n    \"after\": true\n   }\n  }\n }\n]",
-      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Rex\",\n  \"tray\": true,\n  \"personality\": {\n    \"wit\": 1,\n    \"puns\": 2,\n    \"tangents\": 2,\n    \"mood\": 2,\n    \"nerd\": 2,\n    \"length\": 2,\n    \"formality\": 2,\n    \"musing\": 2,\n    \"tinker\": 2,\n    \"curiosity\": 2,\n    \"drive\": 2\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}"
+      "home/inn/bob/settings.json": "{\n  \"settingsUndo\": true,\n  \"catName\": \"Rex\",\n  \"tray\": true,\n  \"personality\": {\n    \"wit\": 1,\n    \"puns\": 2,\n    \"tangents\": 2,\n    \"mood\": 2,\n    \"nerd\": 2,\n    \"length\": 2,\n    \"formality\": 2,\n    \"musing\": 2,\n    \"tinker\": 2,\n    \"curiosity\": 2,\n    \"drive\": 2\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"avatar\": \"cube\",\n    \"look\": \"classic\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | put back: Bob's cat (your click)\n"
     }
   },
   "POST /api/settings-undo {\"id\":\"nope\"}": {
@@ -1629,7 +1636,8 @@
       }
     },
     "files": {
-      "home/inn/bob/settings-undo.json": "[\n {\n  \"id\": \"k3x9m2pq\",\n  \"at\": 1767225600000,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Rex\",\n    \"after\": \"Tom\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Tom\",\n    \"after\": \"Felix the cat\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"personality\": {\n    \"before\": {\n     \"wit\": 3\n    },\n    \"after\": {\n     \"wit\": 1,\n     \"puns\": 2,\n     \"tangents\": 2,\n     \"mood\": 2,\n     \"nerd\": 2,\n     \"length\": 2,\n     \"formality\": 2,\n     \"musing\": 2,\n     \"tinker\": 2,\n     \"curiosity\": 2,\n     \"drive\": 2\n    }\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"tray\": {\n    \"before\": false,\n    \"after\": true\n   }\n  }\n }\n]"
+      "home/inn/bob/settings-undo.json": "[\n {\n  \"id\": \"k3x9m2pq\",\n  \"at\": 1767225600000,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Rex\",\n    \"after\": \"Tom\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"catName\": {\n    \"before\": \"Tom\",\n    \"after\": \"Felix the cat\"\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"personality\": {\n    \"before\": {\n     \"wit\": 3\n    },\n    \"after\": {\n     \"wit\": 1,\n     \"puns\": 2,\n     \"tangents\": 2,\n     \"mood\": 2,\n     \"nerd\": 2,\n     \"length\": 2,\n     \"formality\": 2,\n     \"musing\": 2,\n     \"tinker\": 2,\n     \"curiosity\": 2,\n     \"drive\": 2\n    }\n   }\n  }\n },\n {\n  \"id\": \"<NEWID>\",\n  \"at\": <NOW>,\n  \"keys\": {\n   \"tray\": {\n    \"before\": false,\n    \"after\": true\n   }\n  }\n }\n]",
+      "home/inn/logbook.md": "- <NOW> | settings | put back: Minimise to tray, Language (your click)\n"
     }
   },
   "POST /api/settings-undo {}": {

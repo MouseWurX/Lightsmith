@@ -6,6 +6,7 @@
 // Node gives GitHub 30 seconds in all). Lightsmith has no TLS library of its own, so `Real` asks curl, which ships
 // with Windows 10 and newer, macOS and nearly every Linux, and keeps the computer's own proxy settings.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 /// A web answer: its status and body text.
@@ -19,8 +20,22 @@ pub trait Outside: Send + Sync {
     /// Runs a program and gives its standard output when it ends well, or None when it is missing, fails or takes
     /// longer than `timeout` (Node's execFile with a timeout, null on any error).
     fn run(&self, file: &str, args: &[String], timeout: Duration) -> Option<String>;
+    /// Runs a program with `input` on its standard input (execFileSync's `input`): the locked box's key keepers. A fake
+    /// that doesn't say otherwise has no such programs.
+    fn run_input(&self, _file: &str, _args: &[String], _input: &[u8], _timeout: Duration) -> Option<String> {
+        None
+    }
     /// GETs a web address with these headers. Err(why) when no answer came back at all (Node's fetch throwing).
     fn get(&self, url: &str, headers: &[(String, String)]) -> Result<WebReply, String>;
+    /// Runs a voice or picture program to its end with this environment and `input` (runner.rs). Err is Node's words
+    /// when it couldn't start; a fake that doesn't say otherwise has no such programs.
+    fn start(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>, _input: &[u8], _timeout: Duration) -> Result<crate::runner::Ran, String> {
+        Err(format!("spawn {exe} ENOENT"))
+    }
+    /// Starts a program to keep (the voice worker, sd-server).
+    fn keep(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
+        Err(format!("spawn {exe} ENOENT"))
+    }
 }
 
 /// The real computer and the real network.
@@ -33,6 +48,19 @@ impl Outside for Real {
     fn run(&self, file: &str, args: &[String], timeout: Duration) -> Option<String> {
         let a: Vec<&str> = args.iter().map(String::as_str).collect();
         crate::host::run(file, &a, timeout)
+    }
+
+    fn run_input(&self, file: &str, args: &[String], input: &[u8], timeout: Duration) -> Option<String> {
+        let a: Vec<&str> = args.iter().map(String::as_str).collect();
+        crate::host::run_input(file, &a, input, timeout)
+    }
+
+    fn start(&self, exe: &str, args: &[String], env: &BTreeMap<String, String>, input: &[u8], timeout: Duration) -> Result<crate::runner::Ran, String> {
+        crate::runner::start(exe, args, env, input, timeout)
+    }
+
+    fn keep(&self, exe: &str, args: &[String], env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
+        crate::runner::keep(exe, args, env)
     }
 
     fn get(&self, url: &str, headers: &[(String, String)]) -> Result<WebReply, String> {

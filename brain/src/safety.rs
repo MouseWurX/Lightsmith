@@ -20,7 +20,7 @@ fn not_here(msg: &str) -> Reply {
 }
 
 /// lock.js lockOn: switched on and a passcode set.
-fn lock_on(cfg: &Value) -> bool {
+pub fn lock_on(cfg: &Value) -> bool {
     let l = get(cfg, "lock");
     is_true(l.and_then(|l| get(l, "enabled"))) && js::truthy(l.and_then(|l| get(l, "wrapped")))
 }
@@ -90,9 +90,15 @@ fn lower_name(c: &Value) -> Result<String, String> {
 /// on the next call. Err is the TypeError Node answers 500 with for a roll it can't read the names of.
 /// Ok(None) is a roll entry with no name (undefined in Node).
 pub fn copy_name(data_dir: &Path, key: &str) -> Result<Option<Value>, String> {
+    Ok(copy_names(data_dir, &[key])?.remove(0))
+}
+
+/// copyName called for each key in turn, as Node does when one answer asks for several copies' names (Adventure's
+/// players): a name given to one key is on the roll when the next is named. Nothing is written.
+pub fn copy_names(data_dir: &Path, keys: &[&str]) -> Result<Vec<Option<Value>>, String> {
     // readRoll: JSON.parse, or { copies: [] } when the file can't be read or parsed.
     let roll = js::read_json_strict(&data_dir.join("clan.json")).unwrap_or_else(|| json!({ "copies": [] }));
-    let copies = match &roll {
+    let mut copies = match &roll {
         Value::Null => return Err("Cannot read properties of null (reading 'copies')".into()),
         Value::Object(o) => match o.get("copies") {
             Some(Value::Array(a)) => a.clone(),
@@ -103,6 +109,12 @@ pub fn copy_name(data_dir: &Path, key: &str) -> Result<Option<Value>, String> {
         // A number, text or list read as the roll: its .copies is undefined.
         _ => return Err("Cannot read properties of undefined (reading 'find')".into()),
     };
+    keys.iter().map(|k| name_on_roll(&mut copies, k)).collect()
+}
+
+/// One copyName on a roll held in memory: the name, with the roll changed as Node changes it (a retired entry's key
+/// moved aside, the new name added).
+fn name_on_roll(copies: &mut Vec<Value>, key: &str) -> Result<Option<Value>, String> {
     let t = clan();
     let model_names: Vec<String> = strs(&t["modelNames"]);
     let is_model_name = |n: &Value| {
@@ -110,24 +122,27 @@ pub fn copy_name(data_dir: &Path, key: &str) -> Result<Option<Value>, String> {
         model_names.iter().any(|m| m.to_lowercase() == s)
     };
     let mut have = None;
-    for c in &copies {
+    for (i, c) in copies.iter().enumerate() {
         if c.is_null() {
             return Err("Cannot read properties of null (reading 'key')".into());
         }
         if c.get("key").and_then(Value::as_str) == Some(key) {
-            have = Some(c);
+            have = Some(i);
             break;
         }
     }
-    if let Some(h) = have {
-        let name = h.get("name").cloned();
+    if let Some(i) = have {
+        let name = copies[i].get("name").cloned();
         let retired = name.as_ref().is_some_and(|n| t["retired"].get(key).and_then(Value::as_array).is_some_and(|r| r.contains(n)));
         if !retired && !is_model_name(name.as_ref().unwrap_or(&Value::Null)) {
             return Ok(name);
         }
+        if let Some(o) = copies[i].as_object_mut() {
+            o.insert("key".into(), Value::String(format!("{key}:retired")));
+        }
     }
     let mut used = std::collections::HashSet::new();
-    for c in &copies {
+    for c in copies.iter() {
         used.insert(lower_name(c)?);
     }
     for f in t["founders"].as_object().into_iter().flat_map(|o| o.values()) {
@@ -158,6 +173,7 @@ pub fn copy_name(data_dir: &Path, key: &str) -> Result<Option<Value>, String> {
         }
         n += 1;
     }
+    copies.push(json!({ "key": key, "name": name }));
     Ok(name.map(Value::String))
 }
 
@@ -275,6 +291,42 @@ pub fn log_files(cfg: &Value) -> Value {
     json!({ "files": files.len(), "bytes": bytes_of(&files), "keptFiles": kept.len(), "keptBytes": bytes_of(&kept) })
 }
 
+/// trace-log.js logTail: the end of the live log file (its last 256 KB, from the first turn that starts in them), or ""
+/// when there is none.
+pub fn log_tail(cfg: &Value, max_bytes: u64) -> String {
+    let base = [get(cfg, "dataDir"), get(cfg, "innDir")].into_iter().find(|v| js::truthy(*v)).map(|v| js::string(v)).unwrap_or_else(|| ".".into());
+    let live = Path::new(&base).join("monitoring-log").join("bob-monitoring.txt");
+    let Ok(st) = std::fs::metadata(&live) else { return String::new() };
+    if st.len() <= max_bytes {
+        return std::fs::read(&live).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    }
+    let mut buf = vec![0u8; max_bytes as usize];
+    let read = std::fs::File::open(&live).and_then(|mut f| {
+        use std::io::{Read, Seek, SeekFrom};
+        f.seek(SeekFrom::Start(st.len() - max_bytes))?;
+        f.read_exact(&mut buf)
+    });
+    if read.is_err() {
+        return String::new();
+    }
+    let t = String::from_utf8_lossy(&buf).into_owned();
+    let t = match t.find("\n=== ") {
+        Some(at) => t[at + 1..].to_string(),
+        None => t,
+    };
+    format!("(showing the last {} KB; the whole file is bob-monitoring.txt in the monitoring-log folder)\n\n{t}", js::num_text(js::round(max_bytes as f64 / 1024.0)))
+}
+
+/// GET /api/trace-log/text: the end of the live log as plain text (the "Show the log" button opens it in a tab).
+pub fn get_trace_log_text(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return not_here("The monitoring log is on this replicant matrix itself.");
+    }
+    let t = log_tail(&b.cfg(), 256 * 1024);
+    let t = if t.is_empty() { "The monitoring log is empty. Turn it on in Settings, then ask me something.".to_string() } else { t };
+    Reply::bytes(200, "text/plain; charset=utf-8", t.into_bytes())
+}
+
 /// GET /api/trace-log: traceLogView. recent (the last turns for the timeline) is Node's memory; Rust gives Node's
 /// answer before any turn was logged.
 pub fn get_trace_log(b: &Brain, c: &Call) -> Reply {
@@ -302,6 +354,21 @@ pub fn get_trace_log(b: &Brain, c: &Call) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_log_shows_its_end_from_the_first_whole_turn() {
+        let dir = std::env::temp_dir().join(format!("ls-log-tail-{}", std::process::id()));
+        let logs = dir.join("monitoring-log");
+        std::fs::create_dir_all(&logs).unwrap();
+        let cfg = json!({ "dataDir": dir.to_string_lossy() });
+        assert_eq!(log_tail(&cfg, 64), "");
+        std::fs::write(logs.join("bob-monitoring.txt"), "=== one\nfirst turn here\n=== two\nsecond é\n").unwrap();
+        assert_eq!(log_tail(&cfg, 1024), "=== one\nfirst turn here\n=== two\nsecond é\n");
+        assert_eq!(log_tail(&cfg, 28), "(showing the last 0 KB; the whole file is bob-monitoring.txt in the monitoring-log folder)\n\n=== two\nsecond é\n");
+        // Cut inside a turn with no turn after: the whole end, a letter cut in half shown as Node shows it.
+        assert_eq!(log_tail(&cfg, 2), "(showing the last 0 KB; the whole file is bob-monitoring.txt in the monitoring-log folder)\n\n\u{fffd}\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn stamped_log_names() {

@@ -1,5 +1,5 @@
 {
-  "_": "Parity cases: each home under tests/homes/ is copied twice; Bob's Node brain (BOB_APP) answers the calls on one copy and lightsmith-brain on the other, in order. Calls whose route isn't ported yet are skipped. 'ignore' lists JSON pointers left out of the comparison, each with its reason.",
+  "_": "Parity cases: each home under tests/homes/ is copied twice; Bob's Node brain (BOB_APP) answers the calls on one copy and lightsmith-brain on the other, in order. Calls whose route isn't ported yet are skipped. 'ignore' lists JSON pointers left out of the comparison, each with its reason. 'masks' lists, per path, regular expressions replaced by <MASKED> in a raw answer's text and Content-Disposition (each with its reason after the list), for downloads that say when they were made.",
   "ignore": {
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"
@@ -33,7 +33,43 @@
     },
     "/api/prompts": {
       "/prompts/3/id": "a repeated id gets a new one made of the time and two random characters (its shape is unit-tested in helpers.rs)"
+    },
+    "/api/games": {
+      "/day": "today on the clock when the answer was made (the daily puzzles' streaks are unit-tested in games.rs)",
+      "/game/log/2/at": "the time Node picked the kept game up, written into its log",
+      "/stories/0/at": "when the copied home's story file was written (each copy is new)",
+      "/stories/1/at": "when the copied home's story file was written (each copy is new)"
+    },
+    "/api/everyday/today": {
+      "/date": "the time the card was made (the day's reminders and schedules are unit-tested in everyday.rs)"
+    },
+    "/api/everyday/spending": {
+      "/month": "this month on the clock when the answer was made"
+    },
+    "/api/made": {
+      "/0/at": "the painter folder's picture is dated by when the copied home was written (each copy is new)"
+    },
+    "/api/file/info": {
+      "/5/bytes": "made.json in the files home names the copy's temporary folder, so its size changes with that folder's name"
+    },
+    "/api/chats/save": {
+      "/saved": "when the chat was saved: a clock"
+    },
+    "/api/adventure/export/camp-one": {
+      "/made": "when the campaign file was made: a clock"
+    },
+    "/api/adventure/export/camp-two": {
+      "/made": "when the campaign file was made: a clock"
     }
+  },
+  "masks": {
+    "_": "Each path's list of regular expressions; the reasons: the day and minute a chat was saved (Markdown's line, the PDF's 9-point line, the file name's day).",
+    "/api/chats/save": [
+      "Saved from Bob on [0-9NaN: -]+",
+      "BT /F1 9 Tf 54 [0-9.]+ Td <[0-9a-f]+> Tj ET",
+      " - [0-9NaN-]{10}\\.(md|json|pdf)",
+      "%20-%20[0-9NaN-]{10}\\.(md|json|pdf)"
+    ]
   },
   "homes": {
     "fresh": [
@@ -82,7 +118,25 @@
       "GET /api/lab/teach",
       "GET /api/lab/watch",
       "GET /api/lab/best",
-      "GET /api/lab/plus"
+      "GET /api/lab/plus",
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/everyday/today",
+      "GET /api/everyday/focus",
+      "GET /api/everyday/profiles",
+      "GET /api/everyday/spending",
+      "GET /api/checkins",
+      "GET /api/weekly",
+      "GET /api/made",
+      "GET /api/home",
+      "GET /api/file/peek?path=notes.txt",
+      "POST /api/file/info {\"paths\":[\"inn/bob/settings.json\",\"x.png\"]}",
+      "GET /api/update/status",
+      "POST /api/activity {}",
+      "GET /api/telegram",
+      "GET /api/coding-agents",
+      "GET /api/email-account",
+      "GET /api/backup"
     ],
     "chatty": [
       "GET /api/history",
@@ -499,6 +553,8 @@
       "POST /api/models/download {\"ids\":[]}",
       "POST /api/models/download {\"ids\":[\"nope\"]}",
       "POST /api/models/download {\"id\":\"engine:nope\"}",
+      "POST /api/models/download {\"ids\":[\"nope\"],\"equip\":{\"qwen3-4b\":[\"bob\",\"nope\",\"embed\"],\"not-here\":[\"bob\"],\"z-image-turbo\":\"image\"}}",
+      "POST /api/models/download {\"ids\":[\"nope\"],\"equip\":{\"qwen3-4b\":[\"tinker\",\"bob\"]},\"thenJob\":\"j1\"}",
       "POST /api/models/role {\"job\":\"nope\",\"value\":\"x\"}",
       "POST /api/models/role {\"job\":\"tinker\",\"value\":\"\"}",
       "POST /api/models/role {\"job\":\"bob\",\"value\":\"nope-brain\"}",
@@ -538,11 +594,20 @@
     ],
     "voice": [
       "GET /api/talk",
-      "GET /api/voice/samples"
+      "GET /api/voice/samples",
+      "POST /api/transcribe @audio/wav:home/inn/voices/bob.wav",
+      "POST /api/voice/sample {\"engine\":\"kokoro\",\"voice\":\"af_heart\"}",
+      "POST /api/voice/sample {\"engine\":\"piper\",\"voice\":\"alan-medium\"}",
+      "POST /api/voice/sample {\"engine\":\"chatterbox\",\"voice\":\"bob\"}",
+      "POST /api/voice/sample {\"engine\":\"kokoro\",\"voice\":\"zz_none\"}",
+      "POST /api/voice/sample {\"engine\":\"../x\",\"voice\":\"a\"}"
     ],
     "voice-bare": [
       "GET /api/talk",
-      "GET /api/voice/samples"
+      "GET /api/voice/samples",
+      "POST /api/speak {\"text\":\"Hello\"}",
+      "POST /api/talk/say {\"text\":\"Hello\"}",
+      "POST /api/voice/sample {}"
     ],
     "lab": [
       "GET /api/lab/recipes",
@@ -586,7 +651,25 @@
       "GET /api/lab/steps",
       "GET /api/lab/protocol",
       "GET /api/lab/pipelines",
-      "GET /api/lab/senses"
+      "GET /api/lab/senses",
+      "POST /api/lab/mode {\"mode\":\"pro\"}",
+      "POST /api/lab/mode {\"mode\":\"Pro\"}",
+      "POST /api/lab/recheck {\"on\":true}",
+      "POST /api/lab/recheck {\"on\":\"yes\"}",
+      "POST /api/lab/pipeline/save {}",
+      "POST /api/lab/pipeline/save {\"pipeline\":{\"name\":\"  \",\"steps\":[{\"id\":\"nope\"},{\"id\":\"lora\",\"form\":{\"set\":\"@prev\"}}]}}",
+      "POST /api/lab/pipeline/save {\"pipeline\":{\"name\":\"My Run! 2\",\"notes\":\"first try\",\"steps\":[{\"id\":\"lora\",\"form\":{\"set\":\"a\",\"apiKey\":\"x\",\"n\":3,\"Bad\":\"y\",\"on\":true,\"deep\":{\"a\":1},\"tok\":\"hf_abcdefghijklmnopqrstuvwxyz\"}},{\"id\":\"baseline-eval\",\"form\":{\"set\":\"@prev\"}}]}}",
+      "POST /api/lab/pipeline/save {\"pipeline\":{\"name\":\"my run 2\",\"steps\":[{\"id\":\"harm-eval\"}]}}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"My Run 2\",\"step\":0}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":3}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":1}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":3,\"skip\":false}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":99}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"alpha\"}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"alpha\",\"step\":\"2\"}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"nope\",\"step\":0}",
+      "POST /api/lab/pipeline/skip {\"slug\":\"bad\",\"step\":0}",
+      "GET /api/lab/pipelines?after=writes"
     ],
     "forge-missing": [
       "GET /api/lab/steps",
@@ -673,9 +756,236 @@
       "GET /api/lab/watch",
       "GET /api/lab/best",
       "GET /api/lab/plus"
+    ],
+    "forget": [
+      "GET /api/topics/forget-preview?id=t1",
+      "GET /api/topics/forget-preview?id=t3&mode=all",
+      "GET /api/topics/forget-preview?id=nope",
+      "POST /api/topics/forget {\"id\":\"t2\"}",
+      "POST /api/topics/forget {\"id\":\"nope\"}",
+      "POST /api/topics/forget {\"id\":\"t1\",\"pictures\":true}",
+      "POST /api/topics/forget {\"id\":\"t3\",\"mode\":\"all\",\"pictures\":true}",
+      "POST /api/topics/forget {\"id\":\"t4\",\"mode\":\"note\"}",
+      "GET /api/history?session=main&all=1",
+      "GET /api/topics",
+      "GET /api/chats"
+    ],
+    "tidy": [
+      "GET /api/hk?look=1",
+      "POST /api/hk/scan {}",
+      "POST /api/pin {\"kind\":\"pictures\",\"id\":\"keep-me.png\",\"pinned\":true}",
+      "POST /api/pin {\"kind\":\"pictures\",\"id\":\"old.wav\",\"pinned\":true}",
+      "GET /api/hk?look=2",
+      "POST /api/hk/tidy {\"choices\":[{\"key\":\"chat:old-chat\",\"action\":\"delete\"},{\"key\":\"chat:old-sum\"},{\"key\":\"file:old.png\",\"action\":\"bogus\"},{\"key\":\"memory-repeats\"},{\"key\":\"folder:<HOME>/home/extra/a.txt\",\"action\":\"keep\"},{\"key\":\"nope\"},{\"key\":\"voice-samples\"},{\"key\":\"ref:r1\"},{\"key\":\"ref:r4\"},{\"key\":\"topic:t4\"},{\"key\":\"file:update-2020.log\"},{\"key\":\"chat:empty-old\"}]}",
+      "POST /api/hk/tidy {\"choices\":[{\"key\":\"folder:<HOME>/home/extra/a.txt\"},{\"key\":\"folder:<HOME>/home/extra/sub/b.txt\",\"action\":\"keep\"}]}",
+      "POST /api/hk/scan {\"again\":1}",
+      "POST /api/hk/tidy {\"choices\":{\"key\":\"file:old.wav\"}}",
+      "GET /api/hk?look=3",
+      "GET /api/topics",
+      "GET /api/chats"
+    ],
+    "games": [
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/adventure/players"
+    ],
+    "games-fleet": [
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/adventure/players"
+    ],
+    "games-trivia": [
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/adventure/players"
+    ],
+    "games-crossword": [
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/adventure/players"
+    ],
+    "games-codes": [
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/adventure/players"
+    ],
+    "games-riddles": [
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/adventure/players"
+    ],
+    "games-off": [
+      "GET /api/games",
+      "GET /api/adventure",
+      "GET /api/adventure/players"
+    ],
+    "everyday": [
+      "GET /api/everyday/today",
+      "GET /api/everyday/focus",
+      "GET /api/everyday/profiles",
+      "GET /api/everyday/spending",
+      "GET /api/checkins",
+      "GET /api/weekly"
+    ],
+    "everyday-weekdays": [
+      "GET /api/everyday/today",
+      "GET /api/checkins",
+      "GET /api/weekly",
+      "GET /api/everyday/profiles"
+    ],
+    "everyday-hours": [
+      "GET /api/everyday/today",
+      "GET /api/checkins",
+      "GET /api/weekly"
+    ],
+    "files": [
+      "POST /api/file/info {\"paths\":[\"inn/notes/todo.md\",\"inn\\\\notes\\\\data.bin\",\"sunset.png\",\"/images/sunset.png?x=1\",\"inn/bob/settings.json\",\"inn/bob/made.json\",\"inn/notes/.env\",\"inn/missing.txt\",\"\\\"inn/notes/todo.md\\\".\",\"/etc/hostname\",\"inn/notes\",\"inn/song.mp3\",\"inn/notes/part.stl\",\"inn/notes/clip.mp4\",42,\"\"]}",
+      "POST /api/file/info {\"paths\":\"inn/notes/report.pdf\"}",
+      "POST /api/file/info {}",
+      "POST /api/file/info {\"paths\":[\"/images/sun%zz.png\"]}",
+      "GET /api/file/peek?path=inn/notes/todo.md",
+      "GET /api/file/peek?path=inn/notes/todo.md&max=3",
+      "GET /api/file/peek?path=inn/notes/todo.md&max=-4",
+      "GET /api/file/peek?path=inn/notes/utf.txt&max=2",
+      "GET /api/file/peek?path=inn/notes/data.bin",
+      "GET /api/file/peek?path=/images/sunset.png",
+      "GET /api/file/peek?path=inn/notes",
+      "GET /api/file/peek",
+      "GET /api/made",
+      "GET /api/made?kind=document",
+      "GET /api/made?kind=audio",
+      "GET /api/made?q=TODO%20md",
+      "GET /api/made?limit=2",
+      "GET /api/made?limit=-3",
+      "GET /api/made?limit=abc",
+      "GET /api/home",
+      "GET /api/update/status",
+      "POST /api/activity {}"
+    ],
+    "files-odd": [
+      "GET /api/made",
+      "GET /api/update/status",
+      "GET /api/home"
+    ],
+    "rooms": [
+      "GET /api/telegram",
+      "GET /api/coding-agents",
+      "GET /api/email-account",
+      "GET /api/backup"
+    ],
+    "rooms-off": [
+      "GET /api/telegram",
+      "GET /api/coding-agents"
+    ],
+    "rooms-odd": [
+      "GET /api/telegram",
+      "GET /api/coding-agents"
+    ],
+    "rooms-paired-off": [
+      "GET /api/coding-agents"
+    ],
+    "raw": [
+      "GET /api/file?path=inn/notes/page.html",
+      "GET /api/file?path=inn/notes/todo.md",
+      "GET /api/file?path=inn/notes/data.bin",
+      "GET /api/file?path=inn/notes/table.csv",
+      "GET /api/file?path=inn/notes/model.glb",
+      "GET /api/file?path=inn/notes/odd.XYZ",
+      "GET /api/file?path=inn/notes",
+      "GET /api/file?path=inn/missing.txt",
+      "GET /api/file?path=/images/sunset.png",
+      "GET /api/file?path=inn/bob/made.json",
+      "GET /api/file?path=inn/bob/settings.json",
+      "GET /api/file?path=/etc/hostname",
+      "GET /api/file?path=/images/sun%25zz.png",
+      "GET /api/file?path=",
+      "GET /api/file",
+      "GET /images/sunset.png",
+      "GET /images/sun%20set.png",
+      "GET /images/note.txt",
+      "GET /images/missing.png",
+      "GET /images/",
+      "GET /images/sun%zz.png",
+      "GET /images/..%2Fnotes%2Ftodo.md",
+      "GET /images/sub/sunset.png",
+      "GET /api/song?path=inn/notes/tone.wav",
+      "GET /api/song?path=inn/notes/tone24.wav",
+      "GET /api/song?path=inn/notes/float.wav",
+      "GET /api/song?path=inn/notes/byte.wav",
+      "GET /api/song?path=inn/notes/silent.wav",
+      "GET /api/song?path=inn/notes/short.wav",
+      "GET /api/song?path=inn/notes/broken.wav",
+      "GET /api/song?path=inn/notes/song.mp3",
+      "GET /api/song?path=inn/notes/todo.md",
+      "GET /api/song?path=inn/missing.wav",
+      "GET /api/song?path=inn/notes/tone.wav&bars=4",
+      "GET /api/song?path=inn/notes/tone.wav&bars=500",
+      "GET /api/song?path=inn/notes/tone.wav&bars=abc",
+      "GET /api/song?path=inn/notes/tone.wav&bars=33.5",
+      "GET /api/thumb?path=inn/painter/sunset.png",
+      "GET /api/thumb?path=inn/notes/clip.mp4",
+      "GET /api/thumb?path=inn/notes/todo.md",
+      "GET /api/thumb?path=inn/notes",
+      "GET /api/thumb?path=inn/missing.png",
+      "GET /api/trace-log/text",
+      "GET /api/everyday/spending.csv",
+      "GET /api/adventure/storybook/camp-one",
+      "GET /api/adventure/storybook/camp-one/save",
+      "GET /api/adventure/storybook/camp-two/save",
+      "GET /api/adventure/storybook/camp-bom",
+      "GET /api/adventure/storybook/nope",
+      "GET /api/adventure/storybook/AB",
+      "GET /api/adventure/storybook/camp-one/x",
+      "GET /api/adventure/export/camp-one",
+      "GET /api/adventure/export/camp-two",
+      "GET /api/adventure/export/nope",
+      "GET /api/adventure/export/a",
+      "GET /api/chats/save?id=talk",
+      "GET /api/chats/save?id=talk&as=json",
+      "GET /api/chats/save?id=talk&as=pdf",
+      "GET /api/chats/save?id=talk&as=constructor",
+      "GET /api/chats/save?id=titled&as=pdf",
+      "GET /api/chats/save?id=titled",
+      "GET /api/chats/save?id=bare&as=pdf",
+      "GET /api/chats/save?id=bare&as=json",
+      "GET /api/chats/save?id=t.a/lk",
+      "GET /api/chats/save?id=nope",
+      "GET /api/chats/save"
+    ],
+    "raw-odd": [
+      "GET /api/song?path=inn/notes/tone.wav",
+      "GET /api/thumb?path=inn/notes/clip.mp4",
+      "GET /api/trace-log/text",
+      "GET /api/chats/save?id=talk",
+      "GET /api/adventure/storybook/camp-one"
+    ],
+    "box": [
+      "GET /api/everyday/spending",
+      "GET /api/everyday/spending.csv",
+      "GET /api/telegram",
+      "GET /api/email-account",
+      "GET /api/backup"
+    ],
+    "box-stuck": [
+      "GET /api/everyday/spending",
+      "GET /api/everyday/spending.csv",
+      "GET /api/telegram",
+      "GET /api/email-account",
+      "GET /api/backup"
+    ],
+    "box-plain": [
+      "GET /api/everyday/spending",
+      "GET /api/everyday/spending.csv",
+      "GET /api/telegram",
+      "GET /api/email-account",
+      "GET /api/backup"
+    ],
+    "voice-run": [
+      "POST /api/transcribe @audio/wav:home/inn/talk.wav",
+      "POST /api/talk/hear @audio/wav:home/inn/talk.wav",
+      "POST /api/speak {\"text\":\"Hello\",\"bob\":\"Other\"}",
+      "POST /api/talk/say {\"text\":\"Hello\"}"
     ]
   },
-  "ignoreFiles": {
-    "home/inn/logbook.md": "the logbook is not ported yet (every write adds a line with the time)"
-  }
+  "ignoreFiles": {}
 }

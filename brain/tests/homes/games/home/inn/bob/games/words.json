@@ -1,0 +1,15 @@
+{
+ "hangman": {
+  "animals": [
+   "badger",
+   "heron"
+  ],
+  "food": "pie"
+ },
+ "twenty": {
+  "animal": [
+   "newt"
+  ],
+  "thing": 5
+ }
+}

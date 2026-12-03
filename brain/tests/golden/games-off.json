@@ -1,0 +1,488 @@
+{
+  "GET /api/adventure": {
+    "status": 200,
+    "body": {
+      "game": null,
+      "busy": "",
+      "rules": {
+        "map": {
+          "name": "A map that grows",
+          "what": "Draws the places the party has been and how they join up."
+        },
+        "coins": {
+          "name": "Coins and shops",
+          "what": "A gold count for the party, and shops to spend it in."
+        },
+        "breath": {
+          "name": "Catch your breath",
+          "what": "Spend a turn to get one heart back, once a scene."
+        },
+        "secrets": {
+          "name": "Secret notes",
+          "what": "Tell the game master something the other players don't see."
+        },
+        "riddles": {
+          "name": "Riddle rooms",
+          "what": "Riddles whose answers only the app knows."
+        },
+        "badges": {
+          "name": "Badges",
+          "what": "First natural 20, first enemy down, a dragon slain, and more, kept on the character."
+        }
+      },
+      "difficulties": {
+        "easy": {
+          "name": "Easy",
+          "foes": 0.75,
+          "what": "Enemies have fewer hearts, and a miss never costs more than one heart."
+        },
+        "normal": {
+          "name": "Normal",
+          "foes": 1,
+          "what": "The usual game."
+        },
+        "hard": {
+          "name": "Hard",
+          "foes": 1.25,
+          "what": "Enemies have more hearts, and a hit at a cost in a fight costs a heart too."
+        }
+      },
+      "badges": {
+        "nat20": {
+          "icon": "🎯",
+          "name": "First natural 20"
+        },
+        "firstDown": {
+          "icon": "⚔",
+          "name": "First enemy down"
+        },
+        "dragon": {
+          "icon": "🐉",
+          "name": "Dragon slayer"
+        },
+        "riddle": {
+          "icon": "🧩",
+          "name": "Riddle solver"
+        },
+        "shopper": {
+          "icon": "🪙",
+          "name": "First purchase"
+        },
+        "style": {
+          "icon": "🎭",
+          "name": "Went out in style"
+        },
+        "lastHeart": {
+          "icon": "❤",
+          "name": "Hanging on by one heart"
+        }
+      },
+      "saved": [],
+      "characters": [],
+      "met": [],
+      "enemies": [
+        {
+          "id": "goblin",
+          "name": "Goblin",
+          "hearts": 2,
+          "attack": "a rusty dagger, from behind if it can",
+          "trick": "runs when the fight turns",
+          "flavour": "Small, loud, and always in a group. Never the real problem; always the first one.",
+          "look": "c:alien.regular.6.short.1.0.none.0.tee.5.none.dagger.none"
+        },
+        {
+          "id": "skeleton",
+          "name": "Skeleton",
+          "hearts": 2,
+          "attack": "a notched sword, tirelessly",
+          "trick": "gets up again unless the bones are scattered",
+          "flavour": "All the bad posture of a person, none of the conversation.",
+          "look": "odd-1"
+        },
+        {
+          "id": "wolf",
+          "name": "Wolf",
+          "hearts": 2,
+          "attack": "teeth, and then more teeth",
+          "trick": "hunts in a pack and circles the weakest",
+          "flavour": "The woods are fine. The woods are fine. The woods have eyes.",
+          "look": "c:beast.regular.3.short.1.1.none.0.tee.0.none.none.none"
+        },
+        {
+          "id": "bandit",
+          "name": "Bandit",
+          "hearts": 3,
+          "attack": "a short sword and a lot of threats",
+          "trick": "can be talked to, or bought",
+          "flavour": "Not evil, just badly managed. Will share a fire if you share the bread.",
+          "look": "c:m.regular.0.tied.2.3.stubble.0.jacket.1.leather.sword.none"
+        },
+        {
+          "id": "rat",
+          "name": "Giant rat",
+          "hearts": 1,
+          "attack": "a bite that gets infected",
+          "trick": "there is never just one",
+          "flavour": "A rat the size of a dog. It has opinions about your rations.",
+          "look": "c:beast.regular.1.short.1.2.none.0.tee.0.none.none.none"
+        },
+        {
+          "id": "spider",
+          "name": "Giant spider",
+          "hearts": 3,
+          "attack": "a venomous bite and sticky webs",
+          "trick": "drops from above; fire frightens it",
+          "flavour": "Eight legs, eight eyes, and a web in the one corridor you need.",
+          "look": "c:crawler.regular.2.short.1.4.none.0.tee.0.none.none.none"
+        },
+        {
+          "id": "orc",
+          "name": "Orc",
+          "hearts": 4,
+          "attack": "a two-handed axe, with enthusiasm",
+          "trick": "respects a good hit and a better insult",
+          "flavour": "Big, green and honest about wanting to fight you. Refreshing, in a way.",
+          "look": "c:giant.regular.6.short.1.0.none.0.tee.0.leather.axe.none"
+        },
+        {
+          "id": "cultist",
+          "name": "Cultist",
+          "hearts": 2,
+          "attack": "a curved knife and a chant",
+          "trick": "the chant is the dangerous part; stop it",
+          "flavour": "Robes, candles, a plan that ends badly for everyone including them.",
+          "look": "c:m.regular.0.bald.0.2.none.0.tee.0.robe.dagger.none"
+        },
+        {
+          "id": "slime",
+          "name": "Slime",
+          "hearts": 3,
+          "attack": "engulfs and dissolves",
+          "trick": "cutting it makes two; burn it or freeze it",
+          "flavour": "Friendly-looking right up until your boots start to fizz.",
+          "look": "c:blob.regular.4.short.1.0.none.0.tee.0.none.none.none"
+        },
+        {
+          "id": "ghost",
+          "name": "Ghost",
+          "hearts": 2,
+          "attack": "a touch that chills to the bone",
+          "trick": "wants something finished; magic and words work, steel does not",
+          "flavour": "Unfinished business with a dress code.",
+          "look": "odd-0"
+        },
+        {
+          "id": "troll",
+          "name": "Troll",
+          "hearts": 5,
+          "attack": "a club, and a reach longer than yours",
+          "trick": "heals unless burned",
+          "flavour": "Under the bridge, as advertised. Charges a toll in teeth.",
+          "look": "c:giant.regular.7.short.1.1.none.0.tee.0.none.hammer.none"
+        },
+        {
+          "id": "dragon",
+          "name": "Dragon",
+          "hearts": 6,
+          "attack": "fire, then claws, then fire again",
+          "trick": "vain; flattery buys a turn, greed buys two",
+          "flavour": "There is always a dragon somewhere. Today it is here.",
+          "look": "c:beast.regular.2.short.1.3.none.0.tee.0.none.none.none"
+        }
+      ],
+      "lastParty": null,
+      "settings": {
+        "gm": "biggest",
+        "players": "own",
+        "extras": {
+          "dice": false,
+          "sounds": false,
+          "voice": false,
+          "pictures": false,
+          "scenePics": false,
+          "portraits": false,
+          "music": false
+        },
+        "rules": {
+          "map": false,
+          "coins": false,
+          "breath": false,
+          "secrets": false,
+          "riddles": false,
+          "badges": false
+        },
+        "difficulty": "normal"
+      },
+      "refusal": "No brain is equipped yet. Equip a Brain on Get models first.",
+      "starts": [
+        {
+          "id": "miller",
+          "setting": "fantasy",
+          "name": "The miller's daughter",
+          "hook": "A village miller's daughter vanished on the night the mill wheel turned backwards."
+        },
+        {
+          "id": "invoice",
+          "setting": "fantasy",
+          "name": "The dragon sends a bill",
+          "hook": "A dragon has sent the town a bill. The town is fairly sure it doesn't owe one."
+        },
+        {
+          "id": "market",
+          "setting": "fantasy",
+          "name": "The market under the hill",
+          "hook": "Once a year the goblins open a market under the hill. This year someone stole the market."
+        },
+        {
+          "id": "freighter",
+          "setting": "space",
+          "name": "The quiet freighter",
+          "hook": "A freighter drifts into your lane with every light on, and nobody answers the hail."
+        },
+        {
+          "id": "vault",
+          "setting": "space",
+          "name": "The station job",
+          "hook": "The richest man on the station keeps one thing in his safe. The party has been hired to borrow it."
+        },
+        {
+          "id": "manor",
+          "setting": "spooky",
+          "name": "One night in the manor",
+          "hook": "An aunt nobody remembers left the party her manor, on one condition: spend a night in it."
+        },
+        {
+          "id": "train",
+          "setting": "spooky",
+          "name": "The last train",
+          "hook": "The midnight train stops at a station that isn't on any map."
+        },
+        {
+          "id": "lighthouse",
+          "setting": "spooky",
+          "name": "The inland light",
+          "hook": "Every night the lighthouse turns its beam inland, toward the woods."
+        }
+      ],
+      "extras": {
+        "dice": false,
+        "sounds": false,
+        "voice": false,
+        "pictures": false,
+        "scenePics": false,
+        "portraits": false,
+        "music": false
+      },
+      "can": {
+        "dice": true,
+        "sounds": true,
+        "voice": true,
+        "pictures": false,
+        "scenePics": false,
+        "portraits": false,
+        "music": false,
+        "madeSounds": false
+      }
+    }
+  },
+  "GET /api/adventure/players": {
+    "status": 200,
+    "body": {
+      "players": [
+        {
+          "who": "bob",
+          "name": "Bobby Tables",
+          "note": "a copy of me, played by the game master brain"
+        },
+        {
+          "who": "bob",
+          "name": "Bob++",
+          "note": "a copy of me, played by the game master brain"
+        }
+      ]
+    }
+  },
+  "GET /api/games": {
+    "status": 200,
+    "body": {
+      "game": null,
+      "busy": false,
+      "scores": {},
+      "settings": {
+        "brain": "main",
+        "talk": "every",
+        "keep": false,
+        "kid": false
+      },
+      "refusal": "No brain is equipped yet. Equip a Brain on Get models first.",
+      "games": {
+        "twenty": {
+          "icon": "❓",
+          "name": "Twenty questions",
+          "what": "One of us thinks of something, the other asks yes-or-no questions. Twenty at most."
+        },
+        "hangman": {
+          "icon": "🪢",
+          "name": "Hangman",
+          "what": "I pick a word from a shelf; you guess it a letter at a time. Seven wrong guesses and it drops."
+        },
+        "ladder": {
+          "icon": "🪜",
+          "name": "Word ladder",
+          "what": "Climb from one four-letter word to another, changing one letter a step. Every rung must be a real word."
+        },
+        "letters": {
+          "icon": "🟩",
+          "name": "Five letters",
+          "what": "Guess my five-letter word in six tries. Each try colours the letters: right spot, wrong spot, not in the word."
+        },
+        "story": {
+          "icon": "🎲",
+          "name": "Story dice",
+          "what": "Six picture dice come up. We tell a story a line each until every die is in it."
+        },
+        "four": {
+          "icon": "🪙",
+          "name": "Four in a row",
+          "what": "Drop counters into seven columns, turn about. Four of yours in a line, across, down or slanting, wins."
+        },
+        "fleet": {
+          "icon": "⚓",
+          "name": "Hidden fleet",
+          "what": "Five ships each, hidden on a ten by ten sea. Call a square a turn; sink all of mine before I sink yours."
+        },
+        "liar": {
+          "icon": "🤥",
+          "name": "Liar's dice",
+          "what": "Five hidden dice each. Bid how many of a face are on the table, or call my bid a lie. Wrong costs a die."
+        },
+        "trivia": {
+          "icon": "💡",
+          "name": "Trivia night",
+          "what": "Ten questions, four choices each. We both answer; the app marks them. Bring the Bobs on your Bob-Net if you like."
+        },
+        "chess": {
+          "icon": "♟️",
+          "name": "Chess",
+          "what": "A game of chess. I check every move and play at the strength you pick; Bob chats about the game."
+        },
+        "sudoku": {
+          "icon": "🔢",
+          "name": "Sudoku",
+          "what": "Fill the grid so every row, column and box holds 1 to 9. Hints show the next step and why it works."
+        },
+        "crossword": {
+          "icon": "📰",
+          "name": "Mini crossword",
+          "what": "A small 5 by 5 crossword, a new one each day. Bob writes the clues; I check your letters."
+        },
+        "grid": {
+          "icon": "🔠",
+          "name": "Letter grid",
+          "what": "Find words in a 4 by 4 grid of letters by joining squares that touch, before the timer runs out. Bob hunts too."
+        },
+        "noughts": {
+          "icon": "⭕",
+          "name": "Noughts and crosses",
+          "what": "Three in a row wins. Gentle levels for little ones, or one that never loses."
+        },
+        "codes": {
+          "icon": "🎨",
+          "name": "Code breaker",
+          "what": "Guess a row of four colours. Black pegs for right colour, right place; white for right colour, wrong place."
+        },
+        "riddles": {
+          "icon": "🦉",
+          "name": "Riddles",
+          "what": "Bob asks five riddles. Three guesses each; hints if you need them."
+        }
+      },
+      "talk": {
+        "every": "After every move",
+        "some": "Now and then",
+        "end": "Only at the end"
+      },
+      "levels": {
+        "easy": "Easy",
+        "normal": "Normal",
+        "hard": "Hard"
+      },
+      "hasLevel": [
+        "hangman",
+        "ladder",
+        "letters",
+        "four",
+        "fleet",
+        "liar",
+        "trivia",
+        "sudoku",
+        "grid"
+      ],
+      "hasDaily": [
+        "letters",
+        "ladder",
+        "crossword"
+      ],
+      "daily": {
+        "letters": {
+          "today": "",
+          "streak": 0,
+          "best": 0
+        },
+        "ladder": {
+          "today": "",
+          "streak": 0,
+          "best": 0
+        },
+        "crossword": {
+          "today": "",
+          "streak": 0,
+          "best": 0
+        }
+      },
+      "stories": [
+        {
+          "file": "a.html"
+        }
+      ],
+      "extra": {
+        "hangman": {
+          "animals": 0,
+          "food": 0,
+          "house": 0,
+          "outside": 0,
+          "jobs": 0,
+          "moves": 0
+        },
+        "twenty": {
+          "animal": 0,
+          "thing": 0,
+          "food": 0,
+          "place": 0
+        }
+      },
+      "shelves": {
+        "animals": "Animals",
+        "food": "Food and drink",
+        "house": "Around the house",
+        "outside": "Out of doors",
+        "jobs": "Jobs people do",
+        "moves": "Things that move"
+      },
+      "kinds": {
+        "animal": "an animal",
+        "thing": "a thing",
+        "food": "something to eat",
+        "place": "a place"
+      },
+      "bobNet": 0,
+      "twoPlayer": [
+        "hangman",
+        "letters",
+        "ladder",
+        "noughts",
+        "riddles"
+      ]
+    }
+  }
+}

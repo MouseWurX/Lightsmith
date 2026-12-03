@@ -82,9 +82,23 @@ pub struct Machine {
     /// platform.js freeMemNow: the memory free right now, or None where it can't be read here (the agent's "Right now"
     /// line needs it).
     pub free_mem: fn() -> Option<u64>,
+    /// The computer's own clock: minutes ahead of UTC at a moment (milliseconds since 1970), as Node's Date reads local
+    /// time (getDate, getHours, new Date(y, m, d)). Tests pass a fixed one.
+    pub local_offset: fn(i64) -> i64,
 }
 
 impl Machine {
+    /// A path as this computer's Node writes it: with / unless the computer is Windows. The same as the path itself on
+    /// the computer it runs on; on a recorded Linux computer read on Windows, Path's \ becomes /.
+    pub fn path_text(&self, p: &Path) -> String {
+        let t = p.to_string_lossy().into_owned();
+        if self.platform == "win32" || !cfg!(windows) {
+            t
+        } else {
+            t.replace('\\', "/")
+        }
+    }
+
     /// This computer, read now. Only for the running program; tests build one by hand.
     pub fn this_computer() -> Machine {
         let env: BTreeMap<String, String> = std::env::vars().collect();
@@ -114,6 +128,7 @@ impl Machine {
             outside_exists: |p| p.exists(),
             outside_read: |p| std::fs::read_to_string(p).ok(),
             free_mem: mem_available,
+            local_offset,
             time_zone: local_zone(&env),
             app_dir: std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default(),
             platform,
@@ -129,7 +144,8 @@ impl Machine {
         Machine {
             platform: "linux".into(),
             arch: "x64".into(),
-            env: BTreeMap::new(),
+            // Under a test, as Node's BOB_TEST: nothing reaches the computer's real Recycle Bin or Trash (recycle.rs).
+            env: BTreeMap::from([("BOB_TEST".to_string(), "1".to_string())]),
             home_dir: PathBuf::from("/nonexistent-home"),
             user_name: "tester".into(),
             total_mem: Some(32 << 30),
@@ -141,6 +157,7 @@ impl Machine {
             outside_exists: |_| false,
             outside_read: |_| None,
             free_mem: || Some(20 << 30),
+            local_offset: |_| 0,
         }
     }
 
@@ -297,6 +314,44 @@ fn vm_stat_free(text: &str) -> u64 {
         text.split(key.as_str()).nth(1).and_then(|r| r.split_whitespace().next()).and_then(|v| v.trim_end_matches('.').parse().ok()).unwrap_or(0)
     };
     (n("free") + n("inactive") + n("speculative") + n("purgeable")) * page
+}
+
+/// Minutes ahead of UTC on this computer's clock at `ms`: localtime_r's tm_gmtoff on Mac and Linux, and on Windows the
+/// UTC time turned into local time by the system's own zone rules (SystemTimeToTzSpecificLocalTime). 0 when it can't
+/// be read. The Windows reader is unproven in our lab, as we have yet to test it on that system.
+#[cfg(unix)]
+fn local_offset(ms: i64) -> i64 {
+    let t = ms.div_euclid(1000) as libc::time_t;
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    // SAFETY: localtime_r writes only into tm, which lives here.
+    let ok = !unsafe { libc::localtime_r(&t, &mut tm) }.is_null();
+    if ok {
+        tm.tm_gmtoff as i64 / 60
+    } else {
+        0
+    }
+}
+#[cfg(windows)]
+fn local_offset(ms: i64) -> i64 {
+    use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows_sys::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime};
+    // FILETIME counts 100 ns steps from 1601.
+    let ticks = (ms + 11_644_473_600_000) * 10_000;
+    let ft = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let mut utc: SYSTEMTIME = unsafe { std::mem::zeroed() };
+    let mut here: SYSTEMTIME = unsafe { std::mem::zeroed() };
+    let mut back = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+    // SAFETY: each call reads and writes only the structs above.
+    let ok = unsafe { FileTimeToSystemTime(&ft, &mut utc) != 0 && SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut here) != 0 && SystemTimeToFileTime(&here, &mut back) != 0 };
+    if !ok {
+        return 0;
+    }
+    let local = ((back.dwHighDateTime as i64) << 32 | back.dwLowDateTime as i64) / 10_000 - 11_644_473_600_000;
+    (local - ms.div_euclid(1000) * 1000).div_euclid(60_000)
+}
+#[cfg(not(any(unix, windows)))]
+fn local_offset(_ms: i64) -> i64 {
+    0
 }
 
 fn local_zone(env: &BTreeMap<String, String>) -> String {
@@ -2528,7 +2583,7 @@ fn clean_search_backup(x: Option<&Value>) -> Value {
     }
     json!({ "use": use_, "order": order, "caps": caps })
 }
-fn clean_backup(b: Option<&Value>) -> Value {
+pub fn clean_backup(b: Option<&Value>) -> Value {
     let v = b.filter(|x| matches!(x, Value::Object(_) | Value::Array(_))).cloned().unwrap_or(json!({}));
     let raw = js::string_or_empty(get(&v, "folder"));
     let folder = js::slice(trim(&raw.chars().filter(|c| !js::is_control(*c)).collect::<String>()), 500);

@@ -1,0 +1,145 @@
+{
+  "GET /api/backup": {
+    "status": 200,
+    "body": {
+      "settings": {
+        "auto": true,
+        "every": "day",
+        "folder": "/no/such/backups",
+        "keep": 7
+      },
+      "state": {
+        "7": "seven",
+        "lastAuto": 1763600000000,
+        "lastFile": "/no/such/backups/Bob backup.zip",
+        "lastError": "",
+        "extra": true
+      },
+      "lastRestore": {
+        "ok": true,
+        "placed": 12,
+        "from": "Bob backup.zip"
+      },
+      "canRestart": false,
+      "waiting": false,
+      "parts": [
+        {
+          "id": "chats",
+          "label": "Chats",
+          "what": "Every chat, its summary and which ones are pinned."
+        },
+        {
+          "id": "settings",
+          "label": "Settings",
+          "what": "Everything set in Settings, check-ins, reminders, scheduled jobs, routines, apps you connected, his voice sample and what he calls you."
+        },
+        {
+          "id": "memory",
+          "label": "Memory",
+          "what": "What Bob remembers about you, his how-tos, the notice board and his logbook."
+        },
+        {
+          "id": "notes",
+          "label": "Notes and records",
+          "what": "Quick notes, Sunday digests and the records (ledgers) he keeps for you."
+        },
+        {
+          "id": "tools",
+          "label": "Tools Bob made",
+          "what": "The little tools he wrote himself. They come back switched off until you OK them again."
+        },
+        {
+          "id": "made",
+          "label": "List of things Bob made",
+          "what": "The Made by Bob list (names, dates, song words). The pictures, clips and songs themselves stay where they are: copy that folder yourself."
+        }
+      ],
+      "keysHere": 9,
+      "minPasscode": 8
+    }
+  },
+  "GET /api/email-account": {
+    "status": 200,
+    "body": {
+      "host": "Imap.GMail.com",
+      "port": 993,
+      "user": "someone@example.org",
+      "folder": "Bob mail",
+      "sendHost": "smtp.gmail.com",
+      "sendPort": 465,
+      "sendAuto": true,
+      "passwordSaved": true,
+      "readOn": true,
+      "canSend": true,
+      "forUser": ""
+    }
+  },
+  "GET /api/everyday/spending": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "rows": [
+        {
+          "id": "a1",
+          "date": "2025-03-04",
+          "shop": "Corner shop",
+          "total": 12.5,
+          "currency": "EUR",
+          "category": "food",
+          "note": "=SUM(A1)",
+          "added": "2025-03-04T10:00:00Z"
+        },
+        {
+          "id": "a2",
+          "date": "2025-03-01",
+          "shop": "Shop, \"big\"",
+          "total": 7.25,
+          "currency": "EUR",
+          "category": "home",
+          "note": "two\nlines",
+          "added": "2025-03-01T10:00:00Z"
+        },
+        {
+          "id": "a3",
+          "date": "2025-02-11",
+          "shop": "Bakery",
+          "total": 3,
+          "currency": "USD",
+          "category": "food",
+          "note": "",
+          "added": "2025-02-11T10:00:00Z"
+        }
+      ],
+      "count": 3,
+      "byCat": {},
+      "byMonth": {
+        "2025-03 EUR": 19.75,
+        "2025-02 USD": 3
+      }
+    }
+  },
+  "GET /api/everyday/spending.csv": {
+    "status": 200,
+    "type": "text/csv; charset=utf-8",
+    "disposition": "attachment; filename=\"spending.csv\"",
+    "text": "﻿Date,Shop,Total,Currency,Category,Note\r\n2025-03-04,Corner shop,12.50,EUR,food,'=SUM(A1)\r\n2025-03-01,\"Shop, \"\"big\"\"\",7.25,EUR,home,\"two\nlines\"\r\n2025-02-11,Bakery,3.00,USD,food,\r\n"
+  },
+  "GET /api/telegram": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "paired": false,
+      "pairLocked": false,
+      "ownerName": "",
+      "ownerUser": "",
+      "approve": false,
+      "pictures": false,
+      "tokenEnv": "BOB_TELEGRAM_TOKEN",
+      "tokenFound": true,
+      "status": "off",
+      "botName": "",
+      "pairCode": "",
+      "pairUntil": ""
+    }
+  }
+}

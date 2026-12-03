@@ -1,0 +1,51 @@
+[
+ {
+  "path": "<ROOT>/home/inn/notes/todo.md",
+  "at": 1764700000000,
+  "tool": "write_file",
+  "chat": "main"
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/report.pdf",
+  "at": 1764600000000,
+  "tool": "office_make"
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/todo.md",
+  "at": 1764500000000,
+  "tool": "edit_file"
+ },
+ {
+  "path": "<ROOT>/home/inn/song.mp3",
+  "at": 1764650000000,
+  "tool": "make_music",
+  "song": {
+   "title": "Rain",
+   "sound": "music",
+   "lyrics": "la"
+  }
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/part.stl",
+  "at": "1764640000000"
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/gone.png",
+  "at": 1764630000000
+ },
+ {
+  "path": "/etc/hosts",
+  "at": 1764620000000
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/.env",
+  "at": 1764610000000
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/clip.mp4"
+ },
+ {
+  "path": "<ROOT>/home/inn/folder",
+  "at": 1764000000000
+ }
+]

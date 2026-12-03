@@ -24,6 +24,11 @@
 // A turn may send a message or press a Tasks button while it runs (`during`, once an event of the turn comes, or once
 // the status line says Bob is thinking on a loaded brain), be a message the app acts on itself (no job: its answer is
 // compared), or `follow` the last job when it runs again (after "go on", Resume, or a delay that ran out).
+// A turn may instead `post` a route outside a turn ("Sum up and carry on", "Tidy up now", a Set it up card's answer:
+// `offer` puts the last card's id in the body, `follow` waits for the job it sets going), through a Brain on the same
+// desk: its answer, its requests, its queue events and its own events ("tidy", "tidy-done", "hands",
+// "settings-changed"), and the files it names (`look`) as they are afterwards, are compared (new ids, and times
+// stamped from the computer's clock, normalised).
 //
 // Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
 
@@ -33,7 +38,7 @@ mod mask;
 use lightsmith_brain::agent::live::{Desk, Link, Setup};
 use lightsmith_brain::agent::stream::Wait;
 use lightsmith_brain::agent::{Can, Env, Os};
-use lightsmith_brain::{config, Home, Machine};
+use lightsmith_brain::{config, Brain, Call, Home, Machine};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -53,7 +58,9 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
     let (Ok(w), Ok(g)) = (serde_json::from_str::<Value>(want), serde_json::from_str::<Value>(got)) else { return false };
     let off = json!({ "enable_thinking": false });
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
-    if !(solo_max && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
+    // The housekeeping brain's questions (hk_brain.rs): Node leaves thinking to the brain.
+    let note_taker = w.pointer("/messages/0/content") == Some(&json!(lightsmith_brain::hk_brain::NOTE_TAKER));
+    if !((solo_max || note_taker) && w.get("chat_template_kwargs") != Some(&off) && g.get("chat_template_kwargs") == Some(&off)) {
         return false;
     }
     let strip = |v: &Value| {
@@ -275,6 +282,34 @@ fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
         .collect()
 }
 
+/// A file a `post` turn names, as compared: a JSON file as its value (and whether it was written spread out), with the
+/// times stamped from the computer's clock as 0, the housekeeping rounds' ids and new topics' ids numbered; any other
+/// file as its text.
+fn norm_file(name: &str, text: Option<&str>, ids: &mut Ids) -> Value {
+    let Some(t) = text else { return Value::Null };
+    let Ok(mut v) = serde_json::from_str::<Value>(t) else { return json!(t) };
+    fn walk(v: &mut Value, runs: bool, ids: &mut Ids) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m.iter_mut() {
+                    let stamped = ["updated", "created", "lastScan", "lastAsk", "lastRun", "startedAt", "doneAt", "removed"].contains(&k.as_str()) || (runs && k == "at");
+                    if stamped && x.as_f64().is_some_and(|n| n != 0.0) {
+                        *x = json!(1);
+                    } else if k == "id" && x.as_str().is_some_and(|s| s.starts_with("hk-") || (s.len() == 8 && s.chars().all(|c| c.is_ascii_hexdigit()))) {
+                        *x = ids.of(x);
+                    } else {
+                        walk(x, runs, ids);
+                    }
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| walk(x, runs, ids)),
+            _ => {}
+        }
+    }
+    walk(&mut v, name.ends_with("housekeeping-runs.json"), ids);
+    json!({ "spread": t.starts_with("{\n") || t.starts_with("[\n"), "value": v })
+}
+
 fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
     let mut s = saved.clone();
     for m in s.as_array_mut().into_iter().flatten() {
@@ -300,11 +335,12 @@ fn scrub(v: &Value, root: &str) -> Value {
     serde_json::from_str(&scrub_text(&serde_json::to_string(v).unwrap(), root)).unwrap()
 }
 
-/// New reminders' ids (random in Node and here), numbered by where each first appears on its side.
+/// New reminders' ids, and new topics' ids as the housekeeping brain is shown them ("<id>: <project> > <name>" in its
+/// list of topics), random in Node and here, numbered by where each first appears on its side.
 fn rands(t: &str, seen: &mut Vec<String>) -> String {
-    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for").unwrap();
+    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): ").unwrap();
     for c in re.captures_iter(t) {
-        let id = c[1].to_string();
+        let id = c.get(1).or(c.get(2)).map(|m| m.as_str().to_string()).unwrap_or_default();
         if !seen.contains(&id) {
             seen.push(id);
         }
@@ -561,6 +597,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         sessions: home.data_dir.join("sessions"),
     });
     let rx = desk.subscribe();
+    // The routes a `post` turn sends, on a Brain whose desk is this one.
+    let brain = Brain::with_machine(home.clone(), machine.clone());
+    let _ = brain.agent.set(desk.clone());
+    lightsmith_brain::hk_brain::attach(&brain);
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
     let (mut n_req, mut n_ev, mut n_saved, mut n_others) = (0, 0, 0, 0);
@@ -570,6 +610,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let mut want_turns: Vec<(String, String)> = Vec::new();
     let mut got_turns: Vec<(String, String)> = Vec::new();
     let mut last_id = String::new();
+    // The last Set it up card's id on this side (a `post` turn with `offer` answers it).
+    let mut last_offer = String::new();
     // What a POST answered, as the recorder keeps it: the chat route's JSON, or { status, body } for a Tasks button.
     let act = |a: &Value, job: &str| -> Value {
         if let Some(t) = a.get("chat").and_then(Value::as_str) {
@@ -584,7 +626,41 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let mut reply: Option<Value> = None;
         // startup: a job queue.json held from before, which the desk picks up by itself 1.5 s after it starts.
         let (mut early_got, mut early_others) = (Vec::new(), Vec::new());
-        let id = if turn["startup"] == true {
+        let id = if let Some(path) = turn.get("post").and_then(Value::as_str) {
+            let on: Vec<String> = lightsmith_brain::groups().iter().map(|g| g.to_string()).collect();
+            let route = lightsmith_brain::find(&on, "POST", path).ok_or_else(|| format!("{name} turn {i}: no route {path}"))?;
+            let mut body = turn.get("body").cloned().unwrap_or(json!({}));
+            if turn["offer"] == true {
+                body["id"] = json!(last_offer);
+            }
+            let r = (route.handle)(&brain, &Call::post(path, body));
+            reply = Some(json!({ "status": r.status, "body": r.body }));
+            // waitFor: the event that says the work behind the answer is over.
+            if let Some(w) = turn.get("waitFor").and_then(Value::as_str) {
+                let until = Instant::now() + Duration::from_secs(60);
+                loop {
+                    let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else {
+                        if Instant::now() > until {
+                            return Err(format!("{name} turn {i}: no \"{w}\" after {path}"));
+                        }
+                        continue;
+                    };
+                    let done = ev["type"] == w;
+                    if ev.get("turnId").is_none() {
+                        early_others.push(ev);
+                    }
+                    if done {
+                        break;
+                    }
+                }
+            }
+            // follow: the job the answer set going again, under its own id.
+            if turn["follow"] == true {
+                last_id.clone()
+            } else {
+                String::new()
+            }
+        } else if turn["startup"] == true {
             let until = Instant::now() + Duration::from_secs(30);
             loop {
                 let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else {
@@ -667,6 +743,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             if ev["turnId"] != id.as_str() {
                 continue;
             }
+            if ev["type"] == "offer-setup" {
+                last_offer = ev["id"].as_str().unwrap_or("").to_string();
+            }
             got.push(ev.clone());
             if turn.get("stopOn").and_then(Value::as_str) == Some(ev["type"].as_str().unwrap_or("")) && !stopped {
                 stopped = true;
@@ -727,6 +806,31 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
             return Ok((n_req, n_ev, n_saved, n_others));
         }
+        // The events a `post` turn's route sends itself, and the files it names.
+        let hk_events = |evs: &Value| -> Vec<Value> { evs.as_array().into_iter().flatten().filter(|e| ["tidy", "tidy-done", "hands", "settings-changed"].contains(&e["type"].as_str().unwrap_or(""))).cloned().collect() };
+        let (want_hk, got_hk) = (hk_events(&turn["others"]), hk_events(&scrub(&Value::Array(others.clone()), &root_s)));
+        if want_hk != got_hk {
+            return Err(format!("{name} turn {i}: housekeeping events differ\n  want {want_hk:?}\n  got  {got_hk:?}"));
+        }
+        n_others += got_hk.len();
+        let (mut wf, mut gf) = (Ids(Vec::new()), Ids(Vec::new()));
+        for (f, want) in turn.get("looked").and_then(Value::as_object).into_iter().flatten() {
+            let got = std::fs::read_to_string(home_dir.join(f)).ok().map(|t| scrub_text(&t, &root_s));
+            let (w, g) = (norm_file(f, want.as_str(), &mut wf), norm_file(f, got.as_deref(), &mut gf));
+            if w != g {
+                return Err(format!("{name} turn {i}: {f} differs\n  want {w}\n  got  {g}"));
+            }
+            n_saved += 1;
+        }
+        // rustRefuses: the turn runs into something the Rust agent refuses by name (a Set it up card switched on Hands,
+        // which the agent doesn't run yet). Its answer, events and files are compared above; the job's requests are not.
+        if let Some(why) = turn.get("rustRefuses").and_then(Value::as_str) {
+            let err = got.iter().find(|e| e["type"] == "error").and_then(|e| e["text"].as_str()).unwrap_or("");
+            if !err.contains(why) {
+                return Err(format!("{name} turn {i}: should be refused naming \"{why}\", got {err:?}"));
+            }
+            continue;
+        }
         // the requests
         let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| rands(&scrub_text(b, &root_s), &mut got_rands)).collect();
         let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| rands(&serde_json::to_string(&r["body"]).unwrap(), &mut want_rands)).collect();
@@ -751,7 +855,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         }
         n_ev += got_ev.len();
         let (want_q, want_st, want_n) = norm_others(&rands_v(&turn["others"], &mut want_rands).as_array().cloned().unwrap_or_default(), &mut wi);
-        let (got_q, got_st, got_n) = norm_others(&rands_v(&scrub(&Value::Array(others), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
+        let (got_q, got_st, got_n) = norm_others(&rands_v(&scrub(&Value::Array(others.clone()), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
         if want_n != got_n {
             return Err(format!("{name} turn {i}: notes differ at {}", first_diff("note", &want_n, &got_n)));
         }

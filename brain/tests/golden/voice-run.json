@@ -1,0 +1,30 @@
+{
+  "POST /api/speak {\"text\":\"Hello\",\"bob\":\"Other\"}": {
+    "status": 409,
+    "body": {
+      "error": "Bob's own voice isn't set up. Pick one in Settings, Brains (Senses and tools, Voice)."
+    },
+    "files": {}
+  },
+  "POST /api/talk/hear @audio/wav:home/inn/talk.wav": {
+    "status": 502,
+    "body": {
+      "error": "Couldn't hear that (whisper.cpp: spawn <HOME>/home/whisper.cpp/whisper-cli ENOENT)"
+    },
+    "files": {}
+  },
+  "POST /api/talk/say {\"text\":\"Hello\"}": {
+    "status": 409,
+    "body": {
+      "error": "Bob's own voice isn't set up. Pick one in Settings, Brains (Senses and tools, Voice)."
+    },
+    "files": {}
+  },
+  "POST /api/transcribe @audio/wav:home/inn/talk.wav": {
+    "status": 502,
+    "body": {
+      "error": "Couldn't hear that (whisper.cpp: spawn <HOME>/home/whisper.cpp/whisper-cli ENOENT)"
+    },
+    "files": {}
+  }
+}

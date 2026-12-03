@@ -141,7 +141,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
         return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" }));
     }
     // Node's refuseForeign (src/guard.js): Origin is this address, not marked as another site, and a body a plain web
-    // form can't send. The Rust routes take JSON only, so only JSON passes here.
+    // form can't send (JSON, plain bytes, audio or a picture: OK_TYPES).
     if method != "GET" && method != "HEAD" {
         let h = |n: &str| req.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
         let (origin, site, host) = (h("origin"), h("sec-fetch-site"), h("host"));
@@ -150,8 +150,7 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
         if foreign {
             return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "refused (other website)" }));
         }
-        let ct = h("content-type");
-        if !(ct == "application/json" || ct.starts_with("application/json;") || ct.starts_with("application/json ")) {
+        if !ok_type(&h("content-type")) {
             return json(StatusCode::UNSUPPORTED_MEDIA_TYPE, &serde_json::json!({ "error": "refused (content type)" }));
         }
     }
@@ -160,25 +159,57 @@ pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hy
     call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
     call.method = method;
     call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     if call.method == "POST" {
         let Ok(bytes) = req.into_body().collect().await.map(|b| b.to_bytes()) else {
             return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" }));
         };
         call.body = serde_json::from_slice(&bytes).ok();
+        call.raw = bytes.to_vec();
     }
     let brain = ctx.brain.as_ref().expect("rust_route checked");
+    brain.activity(&call.method, &call.path);
     let reply = (r.handle)(brain, &call);
-    if let (Some(f), Some(text)) = (&reply.file, reply.body.as_str()) {
-        // A file (a chat saved as Markdown or JSON): its own type and headers, as Node's send(res, 200, body, type, extra).
-        let mut b = Response::builder().status(StatusCode::from_u16(reply.status).unwrap_or(StatusCode::OK)).header(header::CONTENT_TYPE, f.content_type.as_str()).header(header::CACHE_CONTROL, "no-store").header("x-content-type-options", "nosniff");
-        for (k, v) in &f.headers {
-            b = b.header(k.as_str(), v.as_str());
-        }
-        if let Ok(resp) = b.body(Full::new(Bytes::from(text.to_string())).map_err(|never| match never {}).boxed()) {
-            return resp;
+    answer(reply)
+}
+
+/// A handler's answer as it goes out: JSON with send()'s headers, or raw bytes with their own type and headers.
+/// Node packs text answers with gzip when the browser asks for it (pack-send.js); these go out unpacked, which every
+/// browser takes the same.
+pub fn answer(reply: lightsmith_brain::Reply) -> Response<Body> {
+    let code = StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let Some(raw) = reply.raw.map(|r| *r) else { return json(code, &reply.body) };
+    let mut b = Response::builder().status(code).header(header::CONTENT_TYPE, raw.content_type.as_str());
+    for (k, v) in &raw.headers {
+        match (header::HeaderName::from_bytes(k.as_bytes()), header::HeaderValue::from_str(v)) {
+            (Ok(k), Ok(v)) => b = b.header(k, v),
+            _ => return json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "bad header" })),
         }
     }
-    json(StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR), &reply.body)
+    b.body(Full::new(Bytes::from(raw.bytes)).map_err(|never| match never {}).boxed()).unwrap_or_else(|_| json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "bad header" })))
+}
+
+/// guard.js OK_TYPES: /^(application\/json|application\/octet-stream|audio\/[\w.+-]+|image\/[\w.+-]+)(\s*;.*)?$/i, on a
+/// Content-Type already in lower case.
+pub fn ok_type(ct: &str) -> bool {
+    let sub = |rest: &str| -> Option<usize> {
+        let n = rest.bytes().take_while(|c| c.is_ascii_alphanumeric() || b"_.+-".contains(c)).count();
+        (n > 0).then_some(n)
+    };
+    let end = if let Some(r) = ct.strip_prefix("application/json") {
+        Some(ct.len() - r.len())
+    } else if let Some(r) = ct.strip_prefix("application/octet-stream") {
+        Some(ct.len() - r.len())
+    } else if let Some(r) = ct.strip_prefix("audio/").or_else(|| ct.strip_prefix("image/")) {
+        sub(r).map(|n| ct.len() - r.len() + n)
+    } else {
+        None
+    };
+    let Some(end) = end else { return false };
+    let rest = &ct[end..];
+    // JavaScript's \s, then ";" and anything (. stops at a line end).
+    let rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    rest.is_empty() || (rest.starts_with(';') && !rest.contains(['\n', '\r', '\u{2028}', '\u{2029}']))
 }
 
 /// The brain's own rule (src/server.js localHosts): only pages on this computer's own address. A web page elsewhere
@@ -231,6 +262,33 @@ mod tests {
         let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let Ok(server) = std::fs::read_to_string(here.join("../../src/server.js")) else { return };
         assert!(!server.contains("/api/core"), "src/server.js now has an /api/core route: bob-core would shadow it");
+    }
+
+    #[test]
+    fn a_raw_answer_goes_out_with_its_own_type_and_headers() {
+        let r = answer(lightsmith_brain::Reply::bytes(200, "image/png", vec![0x89, b'P', b'N', b'G', 0, 255]).header("Cache-Control", "private, max-age=86400"));
+        assert_eq!(r.status(), StatusCode::OK);
+        let h = |n: &str| r.headers().get(n).map(|v| v.to_str().unwrap().to_string());
+        assert_eq!(h("content-type").as_deref(), Some("image/png"));
+        assert_eq!(h("cache-control").as_deref(), Some("private, max-age=86400"), "Node's extra replaces send()'s own");
+        assert_eq!(h("x-content-type-options").as_deref(), Some("nosniff"));
+        let body = tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(r.into_body().collect()).unwrap().to_bytes();
+        assert_eq!(&body[..], &[0x89, b'P', b'N', b'G', 0, 255]);
+        let r = answer(lightsmith_brain::Reply::bytes_with_head(200, "text/csv; charset=utf-8", b"a".to_vec(), &[("content-disposition", "attachment; filename=\"x.csv\""), ("cache-control", "no-store")]));
+        assert!(r.headers().get("x-content-type-options").is_none(), "a writeHead of its own has only its own headers");
+        assert_eq!(r.headers().get("content-disposition").unwrap(), "attachment; filename=\"x.csv\"");
+        let r = answer(lightsmith_brain::Reply::err(404, "not found"));
+        assert_eq!(r.headers().get("content-type").unwrap(), "application/json");
+    }
+
+    #[test]
+    fn content_types_pass_as_guard_js_lets_them() {
+        for ok in ["application/json", "application/json; charset=utf-8", "application/json ;x", "application/octet-stream", "audio/webm", "audio/webm;codecs=opus", "image/png", "audio/x-wav", "image/svg+xml"] {
+            assert!(ok_type(ok), "{ok}");
+        }
+        for bad in ["", "text/plain", "application/jsonx", "audio/", "audio/webm x", "multipart/form-data", "application/x-www-form-urlencoded", "image/png;\nx"] {
+            assert!(!ok_type(bad), "{bad}");
+        }
     }
 
     #[test]
