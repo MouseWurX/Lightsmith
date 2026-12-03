@@ -603,7 +603,7 @@ its card to the routine's own event list, which nobody reads; the port keeps nei
 | query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite; why SQL stays unported is under Tools below) |
 | make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. In a chat its diagram event goes out as Node sends it and is kept with the answer (media) and in the ledger (recorded turn make-chart). Node's quirk kept: asked to "draw" a chart, the answer still gets "Bob didn't make a picture you asked for", as a diagram doesn't count as a picture |
 | fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link is read whole up to 20 MB and turned into its words (doc_text.rs), checked on 10 more cases in the same golden (a PDF, a scan, a .docx sent as octet-stream, an untyped .pptx, find and part 2 in a document, a broken one, an empty one, one that turned Bob away); Private web's own route fails closed as in Node outside the desktop app |
-| web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services with a key answer Unsupported |
+| web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services (Marginalia, Brave Search, Mojeek, Tavily, Firecrawl; each off until turned on) are ported too: see Backup search below |
 | office_read, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
 
 Deliberate difference from Bob (security fix): Bob's home-network check (security-web.js isPrivateHost) misses an
@@ -623,6 +623,23 @@ there (no globalThis.bobRoute, and Bob ships no undici for a plain proxy), so wi
 tools stops with Node's words ("A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of
 going direct. ..." or the proxy's), nothing goes direct, and no catch along the way swallows it (e.route); checked
 against Node's webGet and in web.rs (a_private_web_route_fails_closed).
+
+Backup search (web-search.js askBackups, ASK, searchBackup's counts) is ported: the services turned on, in the chosen
+order, a service already answering a search side by side asked last; each one's key read as secret-box.js keyValue
+reads it (the environment's, else the one saved in Settings; the Lab's keys handed in with the settings); the monthly
+counts, the caps and the "enough for today" rests in search-backup-count.json in the data folder; with Private web on,
+or with another search under way, the services are asked before the free pages. A key never goes in what Bob says
+back (it is cut out of a service's words), and never on a command line: a request with a key or a body goes to curl
+on its standard input (Fetch::send_web, --config -), which no test runs, so that path is unproven in our lab, as we
+have yet to test it against a real service; the tests use a fake web. Checked against Node's searchOnce on 10 made-up
+cases in tests/golden/web.json (each service's answer shapes, the order and the Lab's keys, a cap of 0 and a "too
+many", a rest kept to the next day, Private web first, a key in a service's error, every service finding nothing,
+robot checks with no key), with each request's method, headers and body and the counts file after each case. Node's
+quirks kept: a POST that meets a 301 or 302 (and any 303) goes on as a GET with no body, as fetch does; Firecrawl's
+"too many" is not tried again after the usual pause (opts.once), and it rests the service for the day. Searches under way and the services busy are kept
+with the web state the desk and the routines share (Node keeps them at module level). Difference: an answer that isn't
+JSON reads "the answer isn't JSON" where Node gives V8's SyntaxError words; an empty answer gives Node's "Unexpected
+end of JSON input".
 
 fetch_page and web_search, as Node runs them, kept: a link Node's URL reads as an address on the home network is
 refused; the search for the same facts drops the link's numbers and short words ("2026", "story"), so a link may give no

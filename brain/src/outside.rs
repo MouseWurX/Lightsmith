@@ -167,6 +167,12 @@ pub trait Fetch: Send + Sync {
     fn open_web(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
         self.open(method, url, headers, cut)
     }
+    /// A request for Bob's web tools that has a body (a POST) or carries a key (the backup search services): the
+    /// address, headers and body never go on a command line. Err when this way to the web can't send one.
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
+        let _ = (method, url, headers, body, cut);
+        Err("fetch failed".into())
+    }
 }
 
 /// Status line and headers, up to the blank line. HTTP/2 ("HTTP/2 200") and HTTP/1.x alike; a 1xx block is skipped.
@@ -243,6 +249,42 @@ impl Fetch for Curl {
         }
         curl_open("=http,https", method, url, headers, cut)
     }
+
+    /// The address, the headers and the body go to curl on its standard input (--config -), so a key in them is never
+    /// on its command line, where other programs on the computer could read it.
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            return Err("fetch failed".into());
+        }
+        let q = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t"));
+        let mut conf = format!("url = {}\nrequest = {}\n", q(url), q(method));
+        for (k, v) in headers {
+            conf.push_str(&format!("header = {}\n", q(&format!("{k}: {v}"))));
+        }
+        if !body.is_empty() {
+            conf.push_str(&format!("data-raw = {}\n", q(&String::from_utf8_lossy(body))));
+        }
+        let mut c = std::process::Command::new("curl");
+        c.args(["-sS", "--proto", "=http,https", "--connect-timeout", &CONNECT.as_secs().to_string(), "-D", "-", "--config", "-"]);
+        let mut child = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+        {
+            let mut stdin = child.stdin.take().ok_or("fetch failed")?;
+            if stdin.write_all(conf.as_bytes()).is_err() {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("fetch failed".into());
+            }
+        }
+        let out = child.stdout.take().ok_or("fetch failed")?;
+        let child = Arc::new(Mutex::new(child));
+        let k = child.clone();
+        cut.on_cut(move || {
+            let _ = k.lock().unwrap().kill();
+        });
+        let mut body = CurlBody { child, out: BufReader::new(out) };
+        let (status, headers) = read_head(&mut body.out)?;
+        Ok(Opened { status, headers, body: Box::new(body) })
+    }
 }
 
 fn curl_open(protos: &str, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
@@ -297,6 +339,10 @@ impl Read for PlainBody {
 
 impl Fetch for Plain {
     fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        self.send_web(method, url, headers, &[], cut)
+    }
+
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
         let rest = url.strip_prefix("http://").ok_or("only http addresses here")?;
         let (host, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));
         if !(host.starts_with("127.0.0.1:") || host.starts_with("localhost:")) {
@@ -312,8 +358,13 @@ impl Fetch for Plain {
         for (k, v) in headers {
             req.push_str(&format!("{k}: {v}\r\n"));
         }
+        if !body.is_empty() {
+            req.push_str(&format!("Content-Length: {}\r\n", body.len()));
+        }
         req.push_str("\r\n");
-        s.write_all(req.as_bytes()).map_err(|_| "fetch failed".to_string())?;
+        let mut all = req.into_bytes();
+        all.extend_from_slice(body);
+        s.write_all(&all).map_err(|_| "fetch failed".to_string())?;
         let mut r = BufReader::new(s);
         let (status, headers) = read_head(&mut r)?;
         let left = if method == "HEAD" { Some(0) } else { headers.iter().rev().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse().ok()) };

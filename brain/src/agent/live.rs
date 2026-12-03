@@ -706,6 +706,8 @@ struct Inner {
     /// The way to the web for fetch_page and web_search, and the state the web tools keep (web-search.js pacing, the
     /// sites that blocked a job), when the app put them there.
     web: Mutex<Option<WebWay>>,
+    /// The keys the backup search services use (secret-box.js keyValue); none until the brain hands them over.
+    web_keys: Mutex<Option<super::web::KeyFn>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -717,7 +719,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -794,6 +796,11 @@ impl Desk {
     /// Node keeps it at module level; a fresh one in a test, as a fresh Node has).
     pub fn set_web(&self, fetch: Arc<dyn crate::outside::Fetch>, state: Arc<Mutex<super::web::State>>) {
         *self.inner.web.lock().unwrap() = Some((fetch, state));
+    }
+
+    /// The keys for the backup search services.
+    pub fn set_web_keys(&self, key: super::web::KeyFn) {
+        *self.inner.web_keys.lock().unwrap() = Some(key);
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -946,6 +953,7 @@ impl Desk {
             sessions,
         });
         desk.set_web(b.fetch.clone(), super::web::shared_state());
+        desk.set_web_keys(super::web::brain_keys(b));
         desk
     }
 
@@ -2571,6 +2579,9 @@ impl Live<'_> {
         let cut = crate::outside::Cut::new();
         let mut w = super::web::Web::real(fetch, cut.clone(), &self.job, Some(self.free_searches.clone()));
         w.state = state;
+        if let Some(k) = self.desk.inner.web_keys.lock().unwrap().clone() {
+            w.key = k;
+        }
         let stop: &AtomicBool = self.stop;
         let done = AtomicBool::new(false);
         std::thread::scope(|sc| {
