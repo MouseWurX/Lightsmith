@@ -2176,6 +2176,31 @@ impl Live<'_> {
         Ok(Ok(together::answer_text(&items, &ok_ns)))
     }
 
+    /// A picture, clip, sound or diagram the chat shows (/images/...): kept with the answer once (brain-turns.js keep),
+    /// noted in the ledger under the tool that made it, and sent on.
+    fn media_event(&mut self, ev: Value, tool: &str) {
+        let kind = ev["type"].as_str().unwrap_or("").to_string();
+        let url = ev["url"].as_str().unwrap_or("").to_string();
+        if ["image", "video", "audio", "diagram"].contains(&kind.as_str()) && url.starts_with("/images/") {
+            if self.media.iter().any(|m| m["url"] == url.as_str()) {
+                return;
+            }
+            let name = super::web::decode_uri_component(&url[8..]).unwrap_or_else(|_| url[8..].to_string());
+            let name = name.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+            let mut m = json!({ "type": kind, "url": url, "name": name });
+            if kind == "diagram" {
+                m["title"] = json!(if js::truthy(ev.get("title")) { js::string(ev.get("title")) } else { String::new() });
+                if js::truthy(ev.get("format")) {
+                    m["format"] = ev["format"].clone();
+                }
+            }
+            self.media.push(m);
+            let file = ev["file"].as_str().filter(|f| !f.is_empty());
+            self.ledger.output(&kind, file, Some(url.as_str()), Some(tool), (self.now)());
+        }
+        self.emit(ev);
+    }
+
     /// The made event (made.js): saved files on a card in the chat, kept with the answer (brain-turns.js media).
     fn made(&mut self, items: Vec<Value>, show: bool) {
         for x in &items {
@@ -2595,7 +2620,10 @@ impl Live<'_> {
         }
         let today = run_tools::ymd((self.now)());
         let before = if name == "edit_file" { file_tools::file_before(&args) } else { None };
-        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None };
+        // The tool's own events (make_chart's diagram), caught to be kept with the answer and then sent on.
+        let caught = std::cell::RefCell::new(Vec::<Value>::new());
+        let catch = |ev: Value| caught.borrow_mut().push(ev);
+        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch) };
         let ran = match name.as_str() {
             "ask_user" => self.ask_user(&args, &who),
             "ask_together" => self.ask_together(&env, &args)?,
@@ -2610,6 +2638,9 @@ impl Live<'_> {
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             _ => run_tools::run(&ctx, &name, &args)?,
         };
+        for ev in caught.take() {
+            self.media_event(ev, &name);
+        }
         let mut text = match ran {
             Ok(t) => t,
             Err(m) => format!("Error: {m}"),
