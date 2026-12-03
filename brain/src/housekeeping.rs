@@ -787,7 +787,7 @@ pub fn scan(b: &Brain, at: f64) -> Result<Vec<Value>, String> {
     let folders: Vec<String> = hk["extraFolders"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
     if !folders.is_empty() {
         for (file, root, touched) in old_folder_files(&folders, at - age_ms(hk.get("folders"))) {
-            let rel = file.strip_prefix(&root).map(js::ps).unwrap_or_default();
+            let rel = file.strip_prefix(&root).map(|r| b.machine.path_text(r)).unwrap_or_default();
             add(item(vec![
                 ("key", json!(format!("folder:{}", js::ps(&file)))),
                 ("kind", json!("folders")),

@@ -88,6 +88,17 @@ pub struct Machine {
 }
 
 impl Machine {
+    /// A path as this computer's Node writes it: with / unless the computer is Windows. The same as the path itself on
+    /// the computer it runs on; on a recorded Linux computer read on Windows, Path's \ becomes /.
+    pub fn path_text(&self, p: &Path) -> String {
+        let t = p.to_string_lossy().into_owned();
+        if self.platform == "win32" || !cfg!(windows) {
+            t
+        } else {
+            t.replace('\\', "/")
+        }
+    }
+
     /// This computer, read now. Only for the running program; tests build one by hand.
     pub fn this_computer() -> Machine {
         let env: BTreeMap<String, String> = std::env::vars().collect();

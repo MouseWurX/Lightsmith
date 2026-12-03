@@ -830,7 +830,7 @@ pub fn get_home(b: &Brain, c: &Call) -> Reply {
     let root = Path::new(&dir);
     let (models, partial) = folder_bytes(&root.join("models"), 20000);
     let engines: u64 = ["llama.cpp", "sd.cpp", "whisper.cpp", "piper", "python", "audio-workshop"].iter().map(|f| folder_bytes(&root.join(f), 4000).0).sum();
-    let suggested = js::ps(&b.machine.home_dir.join("Bob"));
+    let suggested = b.machine.path_text(&b.machine.home_dir.join("Bob"));
     let cloud = synced(&dir);
     Reply::ok(json!({
         "folder": dir,
