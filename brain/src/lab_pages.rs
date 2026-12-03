@@ -403,3 +403,53 @@ pub fn get_pipelines(b: &Brain, c: &Call) -> Reply {
     }
     Reply::ok(v)
 }
+
+// ---------------------------------------------------------------- the Playground's Diffusion page (lab-diffusion.js)
+
+/// llama-tools.js findTool: the first folder holding one of the tool's names (the built-in engine's folder, then
+/// Brain Engine's), as { found, path }.
+pub fn find_tool(cfg: &Value, m: &Machine, id: &str) -> (bool, PathBuf) {
+    let tool = &crate::voice::tables()["labTools"][id];
+    let exe = |n: &str| if m.platform == "win32" { format!("{n}.exe") } else { n.to_string() };
+    let agent = Some(js::string_or_empty(get(cfg, "agentDir"))).filter(|a| !a.is_empty()).unwrap_or_else(|| ".".into());
+    let server = js::at(cfg, &["llamacpp", "exe"]).filter(|v| truthy(Some(v))).map(|v| PathBuf::from(js::string(Some(v)))).unwrap_or_else(|| Path::new(&agent).join("llama.cpp").join(exe("llama-server")));
+    let mut dirs = vec![server.parent().map(Path::to_path_buf).unwrap_or_default()];
+    let be = Path::new(&agent).join("brain-engine");
+    if !dirs.contains(&be) {
+        dirs.push(be);
+    }
+    let names: Vec<String> = tool["names"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    for d in &dirs {
+        for n in &names {
+            let p = d.join(exe(n));
+            if js::exists(&p) {
+                return (true, p);
+            }
+        }
+    }
+    (false, dirs[0].join(exe(names.first().map(String::as_str).unwrap_or(""))))
+}
+
+/// GET /api/lab/diffusion: the runner found or not, the brains that write a whole block at once, the step and length
+/// picks. now (what is writing, or the last one written) is Node's memory: Rust gives nothing written yet.
+pub fn get_diffusion(b: &Brain, _c: &Call) -> Reply {
+    let cfg = b.cfg();
+    if !crate::lab::lab_on(&cfg) {
+        return Reply::err(403, "The Computer Science Lab is off.");
+    }
+    let d = &crate::voice::tables()["diffusion"];
+    let archs: Vec<&str> = d["archs"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let (found, _) = find_tool(&cfg, &b.machine, "diffusion");
+    let mut brains = vec![];
+    for x in crate::lab::lab_brains(&cfg, &b.machine) {
+        let g = PathBuf::from(js::string_or_empty(get(&x, "gguf")));
+        let Some(info) = crate::engine::gguf::info(&g) else { continue };
+        if !archs.contains(&info.arch.to_lowercase().as_str()) {
+            continue;
+        }
+        let size = std::fs::metadata(&g).map(|m| js::num(js::round(m.len() as f64 / 1e8) / 10.0)).unwrap_or(Value::Null);
+        brains.push(json!({ "id": x["id"], "name": x["name"], "arch": info.arch, "sizeGB": size }));
+    }
+    let why = if found { String::new() } else { js::string_or_empty(crate::voice::tables()["labTools"]["diffusion"].get("missing")) };
+    Reply::ok(json!({ "tool": found, "toolWhy": why, "brains": brains, "steps": d["steps"], "lengths": d["lengths"], "now": null }))
+}

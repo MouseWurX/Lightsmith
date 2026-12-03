@@ -34,6 +34,8 @@ const noInternet = await load('src/no-internet.js');
 const lock = await load('src/lock.js');
 const traceLog = await load('src/trace-log.js');
 const clan = await load('src/clan.js');
+const llamaTools = await load('src/llama-tools.js');
+const labDiffusion = await load('src/lab-diffusion.js');
 // clan.js keeps its last list of names (GENERAL) to itself: read from its source text.
 const clanSrc = fs.readFileSync(path.join(app, 'src', 'clan.js'), 'utf8');
 const clanGeneral = eval(clanSrc.slice(clanSrc.indexOf('const GENERAL = ') + 16, clanSrc.indexOf('];', clanSrc.indexOf('const GENERAL = ')) + 1));
@@ -93,6 +95,8 @@ const tables = {
     lockMaxIdle: lock.MAX_IDLE,
     traceSizes: traceLog.SIZES_MB.map((mb) => ({ mb, label: traceLog.sizeLabel(mb) }))
   },
+  labTools: Object.fromEntries(Object.keys(llamaTools.TOOLS).map((id) => [id, { ...llamaTools.TOOLS[id], missing: llamaTools.missingWords(id) }])),
+  diffusion: { archs: llamaTools.DIFFUSION_ARCHS, steps: labDiffusion.STEPS, lengths: labDiffusion.LENGTHS },
   lab: {
     recipes: recipes.RECIPES.map(({ id, title, for: f, help, later, measureOnly, tiny }) => ({ id, title, for: f, help, later: Boolean(later), measureOnly: Boolean(measureOnly), tiny: Boolean(tiny) })),
     usageBase,

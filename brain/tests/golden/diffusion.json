@@ -1,0 +1,35 @@
+{
+  "GET /api/lab/diffusion": {
+    "status": 200,
+    "body": {
+      "tool": true,
+      "toolWhy": "",
+      "brains": [
+        {
+          "id": "own-dream",
+          "name": "Dream",
+          "arch": "dream",
+          "sizeGB": 0
+        },
+        {
+          "id": "own-llada",
+          "name": "Llada",
+          "arch": "LLaDA-MoE",
+          "sizeGB": 0
+        }
+      ],
+      "steps": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "lengths": [
+        128,
+        256,
+        512
+      ],
+      "now": null
+    }
+  }
+}

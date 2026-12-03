@@ -74,7 +74,8 @@
       "GET /api/no-internet",
       "GET /api/private-web",
       "GET /api/trace-log",
-      "GET /api/memory/text"
+      "GET /api/memory/text",
+      "GET /api/lab/diffusion"
     ],
     "chatty": [
       "GET /api/history",
@@ -404,6 +405,12 @@
     ],
     "memory-sealed": [
       "GET /api/memory/text"
+    ],
+    "diffusion": [
+      "GET /api/lab/diffusion"
+    ],
+    "diffusion-off": [
+      "GET /api/lab/diffusion"
     ]
   }
 }

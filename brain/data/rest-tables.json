@@ -1938,6 +1938,57 @@
    }
   ]
  },
+ "labTools": {
+  "bench": {
+   "names": [
+    "llama-bench"
+   ],
+   "what": "the standard speed test (llama-bench)",
+   "missing": "the standard speed test (llama-bench) isn't here. It comes with the built-in engine and with Brain Engine (Settings > Engines). Get either one again to have it."
+  },
+  "split": {
+   "names": [
+    "llama-gguf-split"
+   ],
+   "what": "the split and join tool (llama-gguf-split)",
+   "missing": "the split and join tool (llama-gguf-split) isn't here. It comes with the built-in engine and with Brain Engine (Settings > Engines). Get either one again to have it."
+  },
+  "rpc": {
+   "names": [
+    "ggml-rpc-server",
+    "rpc-server"
+   ],
+   "what": "the card-sharing server (ggml-rpc-server)",
+   "missing": "the card-sharing server (ggml-rpc-server) isn't here. It comes with the built-in engine and with Brain Engine (Settings > Engines). Get either one again to have it."
+  },
+  "diffusion": {
+   "names": [
+    "llama-diffusion-cli"
+   ],
+   "what": "the diffusion brain runner (llama-diffusion-cli)",
+   "brainEngineOnly": true,
+   "missing": "the diffusion brain runner (llama-diffusion-cli) isn't here. It comes with Brain Engine (Settings > Engines), from its next build. The official llama.cpp download doesn't have it."
+  }
+ },
+ "diffusion": {
+  "archs": [
+   "dream",
+   "llada",
+   "llada-moe",
+   "rnd1"
+  ],
+  "steps": [
+   32,
+   64,
+   128,
+   256
+  ],
+  "lengths": [
+   128,
+   256,
+   512
+  ]
+ },
  "lab": {
   "recipes": [
    {

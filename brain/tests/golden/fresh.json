@@ -494,6 +494,26 @@
       "scores": {}
     }
   },
+  "GET /api/lab/diffusion": {
+    "status": 200,
+    "body": {
+      "tool": false,
+      "toolWhy": "the diffusion brain runner (llama-diffusion-cli) isn't here. It comes with Brain Engine (Settings > Engines), from its next build. The official llama.cpp download doesn't have it.",
+      "brains": [],
+      "steps": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "lengths": [
+        128,
+        256,
+        512
+      ],
+      "now": null
+    }
+  },
   "GET /api/lab/guard": {
     "status": 200,
     "body": {

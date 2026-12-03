@@ -190,6 +190,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
     Route { group: "lab-live", method: "GET", path: "/api/lab/lessons", handle: lab::get_lessons },
+    // The Diffusion page (lab_pages.rs), cut-over: what is writing now is Node's memory, and Node lists the brains it
+    // found at start.
+    Route { group: "lab-live", method: "GET", path: "/api/lab/diffusion", handle: lab_pages::get_diffusion },
     // The Hands page (hands.rs). Cut-over: what is running, the made-tools sandbox check and the started connected apps
     // are Node's memory (Rust gives a Bob that has started nothing).
     Route { group: "hands", method: "GET", path: "/api/hands", handle: hands::get_hands },
