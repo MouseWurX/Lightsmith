@@ -1,0 +1,6 @@
+{"idea": 27, "job": "files", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there.", "set": "files"}]}
+{"idea": 59, "job": "files", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there.", "set": "nope"}]}
+{"idea": 60, "job": "web", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there.", "set": "web"}]}
+{"idea": 63, "job": "web", "messages": [{"role": "assistant", "content": "first"}]}
+{"idea": 1, "job": "files", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there.", "set": "files"}]}
+{"idea": 2, "job": "chat", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}

@@ -61,7 +61,7 @@ fn total_mem(m: &Machine) -> f64 {
 // ---------------------------------------------------------------- the Lab's tools (lab.js tools, engineView)
 
 /// lab-measure.js exeName (by process.platform).
-fn exe(m: &Machine, n: &str) -> String {
+pub(crate) fn exe(m: &Machine, n: &str) -> String {
     if m.platform == "win32" {
         format!("{n}.exe")
     } else {
@@ -70,13 +70,13 @@ fn exe(m: &Machine, n: &str) -> String {
 }
 
 /// One of the Lab's programs: where it is (or would be) and whether it's there.
-struct Tool {
-    path: PathBuf,
-    found: bool,
+pub(crate) struct Tool {
+    pub path: PathBuf,
+    pub found: bool,
 }
 
 /// lab.js tools(): each program in the Lab's engine folder first, then the others; Brain Engine's own server.
-fn tool(cfg: &Value, m: &Machine, name: &str) -> Tool {
+pub(crate) fn tool(cfg: &Value, m: &Machine, name: &str) -> Tool {
     let dirs = crate::place::lab_engine_dirs(cfg);
     let n = exe(m, name);
     for d in &dirs {
@@ -88,7 +88,7 @@ fn tool(cfg: &Value, m: &Machine, name: &str) -> Tool {
     Tool { path: dirs[0].join(&n), found: false }
 }
 
-fn brain_engine(cfg: &Value, m: &Machine) -> Tool {
+pub(crate) fn brain_engine(cfg: &Value, m: &Machine) -> Tool {
     let p = PathBuf::from(js::string_or_empty(get(cfg, "agentDir"))).join("brain-engine").join(exe(m, "llama-server"));
     let found = js::exists(&p);
     Tool { path: p, found }
@@ -184,7 +184,7 @@ fn last_runs(cfg: &Value, kind: &str) -> Vec<Value> {
 
 // ---------------------------------------------------------------- a brain's facts (lab-measure.js inspect)
 
-fn inspect(b: &Value) -> Result<Option<Map<String, Value>>, String> {
+pub(crate) fn inspect(b: &Value) -> Result<Option<Map<String, Value>>, String> {
     let g = js::string_or_empty(get(b, "gguf"));
     let mm = get(b, "mmproj").filter(|v| truthy(Some(v))).map(|v| js::string(Some(v)));
     lab_gguf::inspect(&g, mm.as_deref())

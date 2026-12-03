@@ -1,0 +1,14 @@
+{
+ "name": "One skill",
+ "teacher": "own-dense",
+ "done": true,
+ "items": [
+  {
+   "path": "/notes",
+   "skill": "Notes"
+  }
+ ],
+ "kinds": [
+  "material"
+ ]
+}

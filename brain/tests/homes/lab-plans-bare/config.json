@@ -1,0 +1,42 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ },
+ "forgeDir": "<ROOT>/home/no-forge-here",
+ "ownModels": [
+  {
+   "id": "own-dense-full",
+   "name": "Dense Full",
+   "gguf": "<ROOT>/home/own/dense-f16.gguf"
+  },
+  {
+   "id": "own-experts",
+   "name": "Experts Q4",
+   "gguf": "<ROOT>/home/own/experts-q4.gguf"
+  }
+ ]
+}

@@ -9203,5 +9203,372 @@
    "max": 20,
    "judgeMin": 20
   }
+ },
+ "labPlans": {
+  "parts": {
+   "general": "General knowledge",
+   "tools": "Picking the right tool",
+   "coding": "Coding",
+   "following": "Following instructions"
+  },
+  "templates": [
+   {
+    "template": "lab-local-cut",
+    "title": "Lab local cut",
+    "where": "here",
+    "needs": [
+     "experts"
+    ],
+    "help": "Everything the Lab can do here, for free: cut down to the experts your chats use, take out sight or hearing if you like, make the running files, and test it next to the brain it came from.",
+    "lab": {
+     "lessons": {
+      "kind": "chats"
+     },
+     "smaller": {
+      "cut": {
+       "how": "busiest"
+      },
+      "files": [
+       "Q4_K_M"
+      ],
+      "measure": true
+     },
+     "test": {
+      "compare": true
+     }
+    },
+    "forge": null
+   },
+   {
+    "template": "plain-cut",
+    "title": "Plain cut",
+    "where": "either",
+    "needs": [
+     "experts"
+    ],
+    "help": "Keep the busiest experts in every layer, counted on one lesson set, and nothing else: no teaching back. The quickest way to a smaller brain.",
+    "lab": {
+     "lessons": {
+      "kind": "chats"
+     },
+     "smaller": {
+      "cut": {
+       "how": "busiest"
+      },
+      "files": []
+     },
+     "test": {
+      "compare": true
+     }
+    },
+    "forge": {
+     "rung": {
+      "keep": "N",
+      "from": "<teacher>",
+      "counts": "<counts file>"
+     }
+    }
+   },
+   {
+    "template": "coverage-cut-heal",
+    "title": "Coverage cut and heal",
+    "where": "rented",
+    "needs": [
+     "experts"
+    ],
+    "help": "Keeps the experts every skill needs (95% of its routing, 99% for tools, coding and formats), cuts, then teaches it back against the teacher's odds: 70% odds, 30% words, one full pass.",
+    "lab": null,
+    "forge": {
+     "rung": {
+      "keep": "cover",
+      "cover": 0.95,
+      "strong": [
+       "tools",
+       "coding",
+       "formats"
+      ],
+      "strong_cover": 0.99
+     },
+     "heal": {
+      "experts": "lora",
+      "epochs": 1,
+      "alpha": 0.7
+     }
+    }
+   },
+   {
+    "template": "train-teacher",
+    "title": "Train the teacher",
+    "where": "rented",
+    "needs": [],
+    "help": "No cut. The full brain learns every lesson by plain next-word training, and stays on your storage drive at the service as the teacher for every cut after it.",
+    "lab": null,
+    "forge": {
+     "train_teacher": {
+      "name": "<name>",
+      "nickname": "<nickname>",
+      "hours": 8,
+      "experts": "lora",
+      "epochs": 1
+     }
+    }
+   },
+   {
+    "template": "outside-traces",
+    "title": "Learn from outside traces",
+    "where": "rented",
+    "needs": [],
+    "help": "Lessons written by other, bigger teachers (published trace sets), checked and matched to the number of lessons you picked, then taught by their words only, since there are no odds from those teachers.",
+    "lab": null,
+    "forge": {
+     "extra_lessons": [
+      {
+       "file": "<lessons-ext-*.jsonl>",
+       "odds": false
+      }
+     ]
+    }
+   },
+   {
+    "template": "merge-experts",
+    "title": "Merge experts",
+    "where": "either",
+    "needs": [
+     "experts"
+    ],
+    "help": "Fold, don't drop: each expert that isn't kept is blended into the kept expert most like it, so some of what it knew stays. The fold runs here, for free, on a full-size file. It still wants teaching back afterwards, and that part needs a rented card.",
+    "lab": {
+     "lessons": {
+      "kind": "chats"
+     },
+     "smaller": {
+      "cut": {
+       "how": "cover",
+       "fold": true
+      },
+      "files": []
+     },
+     "test": {
+      "compare": true
+     }
+    },
+    "forge": {
+     "rung": {
+      "keep": "cover",
+      "cover": 0.95,
+      "fold": true
+     },
+     "heal": {
+      "experts": "lora",
+      "epochs": 1,
+      "alpha": 0.7
+     }
+    }
+   },
+   {
+    "template": "layer-width-cut",
+    "title": "Layer or width cut",
+    "where": "rented",
+    "needs": [],
+    "later": true,
+    "help": "Fewer layers, or a narrower brain. It hurts most and needs the longest teaching back.",
+    "lab": null,
+    "forge": null
+   }
+  ],
+  "recipes": [
+   {
+    "id": "everything",
+    "title": "Everything, smaller",
+    "for": "The next size down for the device you pick, with every skill kept as evenly as it can be.",
+    "protect": [
+     "tools",
+     "coding",
+     "codefix",
+     "formats",
+     "Picking the right tool",
+     "Coding",
+     "Following instructions"
+    ],
+    "cover": 0.95,
+    "heal": "Bob's whole lesson set, 70% the teacher's odds and 30% the words.",
+    "help": "Every skill keeps 95% of the work it does, and tools, coding and exact formats keep 99%. It's how Bob's own brains are cut."
+   },
+   {
+    "id": "coding",
+    "title": "Coding helper",
+    "for": "A brain for writing, fixing and explaining code.",
+    "protect": [
+     "coding",
+     "codefix",
+     "tools",
+     "formats",
+     "thinking",
+     "Coding",
+     "Picking the right tool",
+     "Following instructions"
+    ],
+    "cover": 0.95,
+    "heal": "Leans on the coding and run-and-fix lessons, with thinking on.",
+    "help": "Protects coding, fixing code from an error, tools, exact formats and thinking it through at 99%."
+   },
+   {
+    "id": "chat",
+    "title": "Everyday chat",
+    "for": "Talk, writing help, advice and help about Bob.",
+    "protect": [
+     "chat",
+     "writing",
+     "help",
+     "refuse",
+     "refusals",
+     "memory",
+     "languages",
+     "General knowledge"
+    ],
+    "cover": 0.95,
+    "heal": "Leans on the chat, writing and help lessons.",
+    "help": "Protects chat, writing, remembering notes, other languages and saying no politely at 99%."
+   },
+   {
+    "id": "game",
+    "title": "Game master",
+    "for": "Adventure mode, games and stories.",
+    "protect": [
+     "game",
+     "gamemaster",
+     "chat",
+     "writing"
+    ],
+    "cover": 0.95,
+    "heal": "Leans on the game master lessons, thinking off.",
+    "help": "Protects running a game and chat at 99%."
+   },
+   {
+    "id": "tiny",
+    "title": "Tiny and fast",
+    "for": "Phones and small graphics cards.",
+    "tiny": true,
+    "protect": [
+     "tools",
+     "chat",
+     "Picking the right tool"
+    ],
+    "cover": 0.9,
+    "heal": "Bob's whole lesson set. Small brains need the teaching back most.",
+    "help": "Keeps 90% of each skill's work and 99% for tools and chat, takes out sight and hearing, and makes a Q3 file for devices with 8 GB or less. General knowledge goes first at this size."
+   },
+   {
+    "id": "fold",
+    "title": "Fold instead of drop",
+    "for": "Small sizes that lose too much when experts are dropped.",
+    "fold": true,
+    "protect": [
+     "tools",
+     "coding",
+     "codefix",
+     "formats",
+     "Picking the right tool",
+     "Coding",
+     "Following instructions"
+    ],
+    "cover": 0.95,
+    "heal": "Bob's whole lesson set, 70% the teacher's odds and 30% the words. A folded brain needs the teaching back as much as a cut one.",
+    "help": "Blends each expert that isn't kept into the kept expert most like it, instead of dropping it. The fold runs here on a full-size file; the teaching back needs a rented card."
+   },
+   {
+    "id": "measure",
+    "title": "Just measure",
+    "for": "No cut: see which experts this brain uses for what.",
+    "measureOnly": true,
+    "protect": [],
+    "cover": 0.95,
+    "heal": "",
+    "help": "Opens the usage map below. Nothing is cut and nothing is made."
+   }
+  ],
+  "devices": [
+   {
+    "id": "here",
+    "label": "This replicant matrix",
+    "here": true
+   },
+   {
+    "id": "card24",
+    "label": "A 24 GB graphics card",
+    "gb": 22
+   },
+   {
+    "id": "card16",
+    "label": "A 16 GB graphics card",
+    "gb": 14.5
+   },
+   {
+    "id": "handheld16",
+    "label": "A 16 GB handheld (the graphics share its memory)",
+    "gb": 10
+   },
+   {
+    "id": "card12",
+    "label": "A 12 GB graphics card",
+    "gb": 10.5
+   },
+   {
+    "id": "card8",
+    "label": "An 8 GB graphics card",
+    "gb": 6.5,
+    "q3": true
+   },
+   {
+    "id": "card6",
+    "label": "A 6 GB graphics card",
+    "gb": 4.8,
+    "q3": true
+   },
+   {
+    "id": "phone12",
+    "label": "A phone with 12 GB",
+    "gb": 5,
+    "q3": true
+   },
+   {
+    "id": "phone8",
+    "label": "A phone with 8 GB",
+    "gb": 3.4,
+    "q3": true
+   }
+  ],
+  "typeShare": {
+   "Q4_K_M": 0.3,
+   "Q3_K_M": 0.25
+  },
+  "rentedRates": {
+   "healHoursPer1000": 0.6,
+   "healAtExperts": 208,
+   "scoreHoursPer27000": 2.5,
+   "setupHours": 0.75,
+   "fileHours": 0.25,
+   "benchmarkHours": 1,
+   "driveMonthly": 7
+  },
+  "bobLessons": 27000,
+  "cards": {
+   "24": {
+    "name": "24 GB card",
+    "perHour": 0.7
+   },
+   "48": {
+    "name": "48 GB card",
+    "perHour": 1.2
+   },
+   "80": {
+    "name": "80 GB card",
+    "perHour": 3.5
+   },
+   "141": {
+    "name": "141 GB card",
+    "perHour": 5
+   }
+  }
  }
 }

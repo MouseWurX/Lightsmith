@@ -1,0 +1,12 @@
+{
+ "files": {
+  "tools": [
+   "read_file"
+  ]
+ },
+ "web": {
+  "tools": [
+   "web_search"
+  ]
+ }
+}

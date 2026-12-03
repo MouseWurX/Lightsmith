@@ -87,7 +87,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | lab-writes | POST /api/lab/mode, /api/lab/recheck, /api/lab/pipeline/save, /api/lab/pipeline/skip (lab_writes.rs) | ported, parity on the forge home (Pro and Simple, the recheck switch with a value that is not true, pipelines with no name, no steps, unknown steps, a first step taking from the one before, key-named fields and key-shaped words left out, saved again keeping when it was made; skipping and unskipping steps, a step by its digits, steps past the end, no step, no pipeline, and a pipeline whose steps are text); off by default (group "lab-writes"). Node behaviour kept: the skip answer lists the skipped steps in the order they were added while the file keeps them sorted; the skip file is spaced by one and the save by two; a pipeline file with no slug is written again as pipelines/undefined.json; a pipeline whose steps are text counts each letter as a step |
 | 4 | lab-writes: file jobs | POST /api/lab/recipe, /save, /compare, /engine, /forge/allow, /mypack/import, /mypack/delete, /challenge/log, /set, /set/remove, /ladder/delete, /use (lab_jobs.rs) | ported, parity on the lab-jobs home (74 answers: recipes cleaned every way and saved over one of the same name, Save as Markdown, CSV, JSON and a picture, Compare of two and three records with and without a saved copy, the engine pick, the Forge switch, packs with every kind of check and every problem, a Challenges log read and saved, the lesson viewer's search, filters and pages, lessons taken out by key and by file, ladders deleted, Use in Bob for a plain, a mixed and a refusals-out brain); off by default (group "lab-writes", cut-over: /challenge/log and /use read the run list Node holds in memory). See "The Lab's file jobs" below for the Node behaviour kept and what answers 501 |
 | 4 | lab-jobs: stopping | POST /api/lab/stop, /peek/stop, /step/stop, /protocol/stop (lab_jobs.rs) | ported with nothing running, parity on the lab-jobs home; cut-over (group "lab-jobs"): the Lab's job and Peek inside's engine are Node's memory, and a running step or protocol step answers 501 by name (stopping it means ending a program Node started) |
-| 4 | lab: jobs | POST /api/lab/* (about 50 left: plan, start, write, write/plan, build, build/plan, build/survey, build/sample, set/export, challenge, ladder, ladder/plan, ladder/ask, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save, home/plan, home/start, refusals/try, peek, peek/ask, peek/keep, peek/switch, step/check, step/run, pipeline/go, protocol/check, protocol/run, queue, mistakes, library/add, guard/chat, guard/save, learn/*, senses, full, diffusion, lessons, usage, usage/start, estimate, recipes/apply) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter; the plans read brain files and the Forge) |
+| 4 | lab-plans | POST /api/lab/plan, /estimate, /write/plan, /build/plan, /ladder/plan, /step/check, /protocol/check (lab_plans.rs) | ported, parity on 2 plan homes (lab-plans: brains made of experts at full size and as running files, one that groups its experts, dense ones, a reader that sees and hears and one that only sees, a file that isn't a brain, lesson sets of several skills and one, a set the sweep can score and sets it can't, a Forge with some of its scripts, a Lab brain whose name is taken, past runs and rented runs measured; lab-plans-bare: no engine, no Forge); off by default (group "lab-plans", cut-over: the estimate reads the run list Node holds in memory). See "The Lab's plans" below |
+| 4 | lab: jobs | POST /api/lab/* (left: start, write, build, build/survey, build/sample, set/export, challenge, ladder, ladder/ask, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save, home/plan, home/start, refusals/try, peek, peek/ask, peek/keep, peek/switch, step/run, pipeline/go, protocol/run, queue, mistakes, library/add, guard/chat, guard/save, learn/*, senses, full, diffusion, lessons, usage, usage/start, recipes/apply) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent (rent.rs) | ported, parity on 6 rent homes (rentals of every service and card, a card named after an object's own names, repeated and broken rentals, limits as text, a ledger with rows this month and before, times and dollars as text, rows that aren't rows; switches, limits and lists of the wrong shapes; a null rental, null limits and a null ledger row; a locked-box home whose key a rental names); cut-over: the machines running, the leftovers found at start, the Hire it approval and the ledger are Node's memory (Rust gives a Node that has hired nothing since it started). A saved rental without a good id answers 501 (Node gives it a new random id on every read) |
 | 4 | rent-writes | POST /api/rent/{settings,add,find,price,edit,remove,stop,stop-leftover,check,answer,forget} (rent.rs) | ported, parity on the same homes (each privacy card before a service goes on, adds refused and made with and without the slot, Find it and Check the price without a key or at a plain address, edits refused and made, removing the slotted rental); off by default (cut-over group). Find it and Check the price ask the service's model list through `Outside` only with that service's key (unit-tested with a fake; tests never reach a service). Rust starts and stops no machine: Stop answers with nothing stopped, Stop on a leftover answers 404, Look again answers 501 when a machine service is on with its key (Node asks the service), and the Hire it card is always too old (the cards are made in an agent turn on Node) |
@@ -770,6 +771,37 @@ Writes that stay Node's, and what each would take:
 - The parity test's file mask also hides a new 8-hex id in "current" (a new rental put in the slot).
 - Untested here: Check the price and Find it against a real service's model list, and Node's plain-http model lists
   (Rust answers 501 for an address that isn't https); unproven in our lab, as we have yet to test.
+
+## The Lab's plans (lab_plans.rs)
+
+The plans say what a Lab job would do and what stands in its way, before anything runs. The fixed lists (the Lab
+test's parts, the templates with their Forge fields, the cut recipes and devices, the estimate's rates and the rented
+cards' prices) come from Bob's source through rest-tables.mjs (`labPlans`). Paths in a plan's text are the computer's
+own (`Machine::path_text`). Node behaviour kept:
+
+- POST /api/lab/plan is lab.js plan with lab-plan.js planRecipe. The recipe is cleaned twice (plan, then planRecipe),
+  so a lesson set picked by name reads as its file. A brain file the Lab can't read stops the plan with "Couldn't read
+  <name>'s file" and no `text` at all (Node's plan has none then); a brain whose file isn't there plans with no facts,
+  so its problems say "(undefined)" where the file type would be. Show the recipe's text is left out ('') for another
+  device, as are the commands. A template's Forge fields are printed as JSON.stringify spaces them (by one).
+- POST /api/lab/estimate is lab-recipes.js estimateFor with lab-estimate.js. It plans first, then reads the brain
+  again without a catch, so a file the Lab can't read answers 400 with the reader's words. Past step times come from
+  the run list as Node holds it right after a start (a run left running counts as failed); a step time written as text
+  counts. A cut planned on a brain whose file isn't there has no size, so spaceGB is null (NaN in Node).
+- POST /api/lab/write/plan and /build/plan are planWrite with cleanWrite and planBuild with cleanBuild:
+  `Math.round(Number(count) || 500)` (so 0.3 rounds to 0 and the floor of 100 applies), a write.json or build.json read
+  with JSON.parse (a byte-order mark makes it missing), the builder's samples shown as the lesson viewer shows them
+  (a sample whose messages aren't a list answers 400 "msgs.find is not a function"). The builder's file is named even
+  for another device, which gets 403 there before it.
+- POST /api/lab/ladder/plan makes <Bob's models>/lab/playground first (fs.mkdirSync) to read the disk's free space
+  there, as Node does; none picked or an empty list means every size; a brain the Lab can't read adds the reader's
+  words as a problem and plans on.
+- POST /api/lab/step/check and /protocol/check: a step or tool named after something every JavaScript object has
+  (toString and the like) finds no step form, as in Node; for the protocol it answers 501, since Node then hands a
+  function to path.join. The sweep picks held-out lessons by MD5 as expert-sweep.mjs does (hash.rs md5_hex); a
+  toolsets.json that isn't an object or a list, or is empty, is "empty"; a tool set named in a lesson is looked up as
+  a property, so names like toString count as there; a lesson that is null answers 400 as Node's TypeError does, and
+  a held-out lesson whose messages aren't a list answers 501.
 
 ## Hands (hands.rs)
 
