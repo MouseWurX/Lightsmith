@@ -172,6 +172,10 @@ impl Opened {
 pub trait Fetch: Send + Sync {
     /// One request (GET or HEAD), redirects not followed. Err(why) when no answer came at all (Node's fetch throwing).
     fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String>;
+    /// The same for Bob's web tools (fetch_page, web_search), which read http links as well as https ones.
+    fn open_web(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        self.open(method, url, headers, cut)
+    }
 }
 
 /// Status line and headers, up to the blank line. HTTP/2 ("HTTP/2 200") and HTTP/1.x alike; a 1xx block is skipped.
@@ -239,29 +243,40 @@ impl Fetch for Curl {
         if !url.starts_with("https://") {
             return Err("only https addresses are asked".into());
         }
-        let mut c = std::process::Command::new("curl");
-        c.args(["-sS", "--proto", "=https", "--connect-timeout", &CONNECT.as_secs().to_string()]);
-        // The headers come first on standard output: -I for a HEAD, -D - (dump them, then the body) for a GET.
-        if method == "HEAD" {
-            c.arg("-I");
-        } else {
-            c.args(["-D", "-"]);
-        }
-        for (k, v) in headers {
-            c.arg("-H").arg(format!("{k}: {v}"));
-        }
-        c.arg("--").arg(url);
-        let mut child = c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
-        let out = child.stdout.take().ok_or("fetch failed")?;
-        let child = Arc::new(Mutex::new(child));
-        let k = child.clone();
-        cut.on_cut(move || {
-            let _ = k.lock().unwrap().kill();
-        });
-        let mut body = CurlBody { child, out: BufReader::new(out) };
-        let (status, headers) = read_head(&mut body.out)?;
-        Ok(Opened { status, headers, body: Box::new(body) })
+        curl_open("=https", method, url, headers, cut)
     }
+
+    fn open_web(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            return Err("fetch failed".into());
+        }
+        curl_open("=http,https", method, url, headers, cut)
+    }
+}
+
+fn curl_open(protos: &str, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+    let mut c = std::process::Command::new("curl");
+    c.args(["-sS", "--proto", protos, "--connect-timeout", &CONNECT.as_secs().to_string()]);
+    // The headers come first on standard output: -I for a HEAD, -D - (dump them, then the body) for a GET.
+    if method == "HEAD" {
+        c.arg("-I");
+    } else {
+        c.args(["-D", "-"]);
+    }
+    for (k, v) in headers {
+        c.arg("-H").arg(format!("{k}: {v}"));
+    }
+    c.arg("--").arg(url);
+    let mut child = c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+    let out = child.stdout.take().ok_or("fetch failed")?;
+    let child = Arc::new(Mutex::new(child));
+    let k = child.clone();
+    cut.on_cut(move || {
+        let _ = k.lock().unwrap().kill();
+    });
+    let mut body = CurlBody { child, out: BufReader::new(out) };
+    let (status, headers) = read_head(&mut body.out)?;
+    Ok(Opened { status, headers, body: Box::new(body) })
 }
 
 /// Plain HTTP/1.1 to a server on this computer (http://127.0.0.1:port/...): tests and their fake servers.

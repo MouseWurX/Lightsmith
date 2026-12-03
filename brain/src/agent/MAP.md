@@ -14,6 +14,7 @@ This covers what Bob's Node brain (app/src) sends to its model server during one
 | Hidden notes before the first step | stale-asks.js `settleOld`; loop-help.js `PASTED_NOTE`; job-steps.js `planLine`; the part's own note (`job.soloStep`) | prompt.rs `settle_old`; flow.rs (the others refused) |
 | Per-step tail note | loop-help.js `onTrackNote`, `LAST_ROUND_NOTE` | prompt.rs `on_track_note`; words.rs |
 | Tool list | brain-prompting.js `offTools`, `usable`, `frontDeskTools`, `toolSchemas`; toolbox.js `groupsFor`, `guessGroups`, `toolboxPrompt`, `fillUseTools`, `tidySchema`, `use_tools`; tool-sets.js; more-tools.js; hands-settings.js `toolsOff`; tools.js and the other tool files (schemas) | tools.rs; toolbox.json |
+| Web tools | tools.js `fetch_page`, `web_search`, `fetchRetry`, `pieceOf`; page-text.js; private-web.js; web-search.js `searchOnce`, `freePage`, `robotsAllows`; security-web.js `isPrivateHost` | web.rs; tests/golden/web.json (tests/prompts/gen-web.mjs) |
 | Thinking per step | step-thinking.js `stepThink`; solo-effort.js `soloThink` | flow.rs `step_think` |
 | Which brain, and its memory size | moot.js `draftBrain`, `reviewBrain`; brain-lanes.js `modelFor`; solo-effort.js `soloBrain` | flow.rs `run_on`, `reviewer` |
 | Body: messages shape, tools, stream, max_tokens, sampling, thinking switch | llamacpp.js `post`, `toOpenAI`; model-family.js `familyOf`, `samplingFor`, `thinkKwargs` | request.rs |

@@ -610,7 +610,22 @@ its card to the routine's own event list, which nobody reads; the port keeps nei
 | compare_files | ported (compare-files.js: Myers' difference walked as Bob walks it, word changes, readRoots and the secret files); unit-tested against Bob's compareText. Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files (doc-text.js) answer Unsupported |
 | query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite) |
 | make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. The chat's diagram event is the live loop's to send, not wired yet |
-| office_read, fetch_page, web_search, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
+| fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link (doc-text.js) and Private web's own route (a proxy or Tor) answer Unsupported |
+| web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services with a key answer Unsupported |
+| office_read, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
+
+fetch_page and web_search, as Node runs them, kept: a link Node's URL reads as an address on the home network is
+refused, but `[::ffff:127.0.0.1]` is not, as URL writes it `[::ffff:7f00:1]` and isPrivateHost only knows the dotted
+form; the search for the same facts drops the link's numbers and short words ("2026", "story"), so a link may give no
+search at all and only the Internet Archive is tried; a link whose path has a bad %-escape throws "URI malformed" when
+it is blocked (sameFactsQuery's decodeURIComponent is outside its try); a link inside a longer text is taken up to the
+first space or quote; with "Let me finish robot checks" on, a search page resting after a robot check counts as
+blocking (the person path), though nothing can be handed over without the desktop app's window. Differences: no
+20-second limit on a look-up (connect timeout only, and Stop); the address parser is WHATWG's for http and https, with
+a host in other scripts sent as written (no xn-- form), unproven in our lab, as we have yet to test against curl; a
+character code naming half a surrogate pair becomes U+FFFD. In a routine there is no job and no answer, so the blocked
+sites are kept under "no-job" and there is no cap on free-page searches, as in Node's callTool. The chat still refuses
+Web search (check_settings): the link prefetch and Facts first around it are not ported.
 
 Node's quirks kept (a routine's tool box sends only the table's fields, which for some tools are not the names the
 tool reads):

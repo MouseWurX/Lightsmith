@@ -10,7 +10,8 @@
 //
 // Differences: a brain step has no time limit and its question none of its own (Lightsmith never puts a whole-request
 // timeout on a brain call; the reply streams, and /health is asked before the engine counts as lost). The tools Bob's
-// Rust tool runner has not ported (fetch_page, web_search, e-mail and the rest) fail their step with "not ported yet".
+// Rust tool runner has not ported (e-mail and the rest) fail their step with "not ported yet". fetch_page and
+// web_search go through the brain's Fetch (agent/web.rs).
 // E-mail and web page starts never fire (email-read.js and page-watch.js are not ported).
 
 use crate::agent::request::{self, Ask, Think};
@@ -1152,7 +1153,7 @@ pub fn is_quiet(m: &crate::Machine, cfg: &Value, now: i64) -> bool {
 
 /// The tools the Rust tool runner can run (run_tools.rs, file_tools.rs).
 /// The routine tools the Rust runner has (brain/PORT.md lists the rest).
-const RUST_TOOLS: &[&str] = &["read_file", "list_folder", "search_files", "write_file", "notice_board", "reminders", "calculate", "compare_files", "query_data", "make_chart"];
+const RUST_TOOLS: &[&str] = &["read_file", "list_folder", "search_files", "write_file", "notice_board", "reminders", "calculate", "compare_files", "query_data", "make_chart", "web_search", "fetch_page"];
 
 pub fn tap(b: &Brain, text: &str) {
     let cfg = b.cfg();
@@ -1215,7 +1216,10 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value) -> String {
     }
     let now = js::now_ms() as i64;
     let before = if name == "edit_file" { file_tools::file_before(args) } else { None };
-    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now };
+    // hands-routines.js callTool: no job and no answer, so the blocked sites go under "no-job" and there is no cap on
+    // free-page searches; its signal is never aborted.
+    let web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
+    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web) };
     let mut text = match run_tools::run(&ctx, name, args) {
         Ok(Ok(t)) => t,
         Ok(Err(m)) => format!("Error: {m}"),
