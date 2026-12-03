@@ -41,6 +41,7 @@ pub mod lab_gguf;
 pub mod lab_jobs;
 pub mod lab_pages;
 pub mod lab_plans;
+pub mod lab_usage;
 pub mod lab_writes;
 pub mod lab_view;
 pub mod memory;
@@ -394,7 +395,14 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-plans", method: "POST", path: "/api/lab/build/plan", handle: lab_plans::build_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/ladder/plan", handle: lab_plans::ladder_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/step/check", handle: lab_plans::step_check },
-    Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },    // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },
+    // The usage map's counts read back (lab_usage.rs): the lists, Peek inside's map and the cut recipes. Cut-over: Peek
+    // inside's live switch reads what Node learned from its last question. A recipe built from the usage map writes its
+    // keep file and Keep only these writes one, so those two go with the Lab's other writes.
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/usage", handle: lab_usage::usage },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/peek", handle: lab_usage::peek },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/recipes/apply", handle: lab_usage::recipes_apply },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/peek/keep", handle: lab_usage::peek_keep },    // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
     // context, speed and fNRI pages read files only (can switch on now). The Lab page, Give it eyes, Teach it, Best
     // answers and More ways also show Node's run list, job, queue and full-size download (cut-over: Rust gives Node's
     // answer right after a start, with nothing running).

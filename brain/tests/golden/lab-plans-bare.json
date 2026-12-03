@@ -125,6 +125,24 @@
     },
     "files": {}
   },
+  "POST /api/lab/peek {\"brain\":\"own-experts\"}": {
+    "status": 200,
+    "body": {
+      "brain": "own-experts",
+      "have": false,
+      "experts": 128,
+      "layers": 48,
+      "live": {
+        "ok": false,
+        "why": "The live view needs Brain Engine, the Lab's engine. Get it in Settings, Engines: Brain Engine."
+      },
+      "switch": {
+        "can": false,
+        "state": null
+      }
+    },
+    "files": {}
+  },
   "POST /api/lab/plan {\"recipe\":{\"name\":\"Bare full\",\"from\":\"own-dense-full\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"files\":[\"Q4_K_M\"],\"measure\":true}}}": {
     "status": 200,
     "body": {
@@ -224,6 +242,82 @@
     },
     "files": {}
   },
+  "POST /api/lab/recipes/apply {\"id\":\"coding\",\"recipe\":{\"from\":\"own-experts\"}}": {
+    "status": 200,
+    "body": {
+      "recipe": {
+        "template": "",
+        "name": "Experts Q4 Coding helper",
+        "from": "own-experts",
+        "lessons": {
+          "kind": "chats",
+          "file": "",
+          "set": "",
+          "chunks": 200
+        },
+        "smaller": {
+          "sight": false,
+          "hearing": false,
+          "cut": {
+            "how": "cover",
+            "keep": 104,
+            "cover": 0.95,
+            "strong": [],
+            "file": ""
+          },
+          "files": [],
+          "measure": false,
+          "try": false,
+          "tryStop": false
+        },
+        "test": {
+          "compare": true
+        }
+      },
+      "notes": [
+        "These lessons have one skill, so there's nothing to protect more than the rest. A lesson set with several skills, or the usage map below, makes the recipe count.",
+        "Experts Q4's file is already a running file (Q4_K_M), so the cut brain stays at that type. Start from the full-size copy for the smallest file.",
+        "Every goal at the same device size is about the same size: most experts work on every kind of job. What changes is what it protects and what it relearns when it's taught back."
+      ],
+      "size": {
+        "keep": 104,
+        "gb": 14.4,
+        "type": "",
+        "whole": false,
+        "tooBig": false,
+        "device": "This replicant matrix"
+      },
+      "source": "lessons",
+      "forge": {
+        "rungs": [
+          {
+            "name": "Experts Q4 Coding helper",
+            "from": "teacher",
+            "keep": 104,
+            "cover": 0.95
+          }
+        ],
+        "strong": [
+          "coding",
+          "codefix",
+          "tools",
+          "formats",
+          "thinking"
+        ],
+        "strong_cover": 0.99,
+        "heal": {
+          "experts": "lora",
+          "epochs": 1,
+          "hours": 22
+        },
+        "hours_max": 0,
+        "dollars_max": 0,
+        "note": "Leans on the coding and run-and-fix lessons, with thinking on."
+      },
+      "recipeId": "coding"
+    },
+    "files": {}
+  },
   "POST /api/lab/step/check {\"id\":\"pii-scrub\",\"form\":{\"set\":\"x\"}}": {
     "status": 200,
     "body": {
@@ -232,6 +326,15 @@
         "Pick a lesson set."
       ],
       "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/usage {\"brain\":\"own-experts\"}": {
+    "status": 200,
+    "body": {
+      "brain": "own-experts",
+      "have": false,
+      "experts": 128
     },
     "files": {}
   },
