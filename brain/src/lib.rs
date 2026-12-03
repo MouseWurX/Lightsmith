@@ -23,6 +23,7 @@ pub mod home;
 pub mod host;
 pub mod js;
 pub mod lab;
+pub mod lab_gguf;
 pub mod lab_pages;
 pub mod memory;
 pub mod models;

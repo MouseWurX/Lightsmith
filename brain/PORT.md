@@ -254,6 +254,18 @@ Writes that stay Node's, and what each would take:
   are read with JSON.parse, so a file that starts with a byte-order mark counts as missing, except the Lessons done
   list, which drops the mark.
 
+- The Lab's own GGUF reader is lab_gguf.rs (lab-gguf.js readGguf, brainFacts, readerFacts, tensorBytes,
+  isExpertTensor; lab-measure.js inspect, cutSizes, fitWords): every setting with where it sits, every tensor's name,
+  shape, type, place, room and bytes. tests/lab_gguf.rs compares it with Bob's own code on 19 fixture files written by
+  the test (brains shaped like real ones stretched to their real size, readers, every value type, files that aren't
+  brains or end too soon); tests/lab/node-gguf.mjs runs Bob's side. Node behaviour kept: general.file_type is named
+  by its text, so a file type written as the text "1" reads as F16 but doesn't count as full size (that test is by
+  number). A tensor with no sizes has NaN bytes (written as null) rather than its room. A brain whose reader file
+  changes keeps its old senses until the brain file itself changes (the facts are cached by the brain file's time).
+  An array's items are skipped, never kept: the value is { array: <count> }. A key that comes twice keeps the last
+  value in the first one's place; keys that look like whole numbers would come first in Node's objects, which Rust
+  doesn't copy (no brain has such keys). Read errors carry Node's words, including ENOENT and EACCES as fs gives them.
+
 - GET /api/lab/pipelines is lab-step-run.js pipelinesView with lab-pipelines.js (listPipelines, pipelineProgress,
   pipelineScores, packBlocks, blockDraft, protocolPipeline). Node behaviour kept: a step whose name Bob doesn't know is
   left out of the blocks, so the rented steps on either side of it are packed into one rental. A run counts for a step
