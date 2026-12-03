@@ -19,7 +19,7 @@ pub(crate) fn user_name(m: &crate::Machine) -> String {
 }
 
 /// The text of a RegExp source that matches `s` literally (Node's `replace(/[.*+?^${}()|[\]\\]/g, '\\$&')`).
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     let mut o = String::new();
     for c in s.chars() {
         if ".*+?^${}()|[]\\".contains(c) {

@@ -103,7 +103,7 @@ fn uuid() -> String {
 }
 
 /// config.js unpackedDir: Bob's program files, outside app.asar.
-fn unpacked(m: &Machine) -> PathBuf {
+pub(crate) fn unpacked(m: &Machine) -> PathBuf {
     let s = js::ps(&m.app_dir);
     let re = regex::Regex::new(r"app\.asar($|[\\/])").expect("a fixed pattern");
     PathBuf::from(re.replace(&s, "app.asar.unpacked$1").into_owned())

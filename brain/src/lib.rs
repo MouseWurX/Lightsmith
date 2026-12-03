@@ -45,6 +45,7 @@ pub mod lab_gguf;
 pub mod lab_guard;
 pub mod lab_home;
 pub mod lab_home_run;
+pub mod lab_survey;
 pub mod lab_merge;
 pub mod lab_jobs;
 pub mod lab_library;
@@ -432,6 +433,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/build/survey", handle: lab_survey::build_survey },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_peek::peek_stop },
     // Peek inside's questions on a held Brain Engine, the expert switch in the brain file, and the usage map's job
     // (lab_peek.rs).
