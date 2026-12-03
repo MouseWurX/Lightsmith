@@ -1,0 +1,4 @@
+[
+ { "id": "lab-made-small", "name": "Made Small (made in the Lab)", "fromName": "Small Dense", "family": "Qwen", "category": "small", "jobs": ["bob"], "license": "apache-2.0", "gguf": "<ROOT>/home/models/bob/lab/made-small.gguf", "sizeGB": 2 },
+ { "id": "lab-gone", "name": "Gone", "gguf": "<ROOT>/home/models/bob/lab/gone.gguf", "sizeGB": 1 }
+]

@@ -26,7 +26,9 @@ pub mod js;
 pub mod maestro;
 pub mod model_writes;
 pub mod lab;
+pub mod lab_gguf;
 pub mod lab_pages;
+pub mod lab_view;
 pub mod memory;
 pub mod models;
 pub mod painter;
@@ -251,6 +253,18 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-pages", method: "GET", path: "/api/lab/steps", handle: lab_pages::get_steps },
     Route { group: "lab-pages", method: "GET", path: "/api/lab/protocol", handle: lab_pages::get_protocol },
     Route { group: "lab-pages", method: "GET", path: "/api/lab/pipelines", handle: lab_pages::get_pipelines },
+    // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
+    // context, speed and fNRI pages read files only (can switch on now). The Lab page, Give it eyes, Teach it, Best
+    // answers and More ways also show Node's run list, job, queue and full-size download (cut-over: Rust gives Node's
+    // answer right after a start, with nothing running).
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/context", handle: lab_view::get_context },
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/turbo", handle: lab_view::get_turbo },
+    Route { group: "lab-pages", method: "GET", path: "/api/lab/watch", handle: lab_view::get_watch },
+    Route { group: "lab-live", method: "GET", path: "/api/lab", handle: lab_view::get_lab },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/senses", handle: lab_view::get_senses },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/teach", handle: lab_view::get_teach },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/best", handle: lab_view::get_best },
+    Route { group: "lab-live", method: "GET", path: "/api/lab/plus", handle: lab_view::get_plus },
     // Bob's own kit and keepsakes (helpers.rs): files only (can switch on now). Node also clears how-tos and made
     // tools past their 30 days on the shelf while answering; Rust leaves them out without touching the files.
     Route { group: "helpers", method: "GET", path: "/api/howtos", handle: helpers::get_howtos },
