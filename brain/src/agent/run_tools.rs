@@ -116,6 +116,8 @@ pub struct Ctx<'a> {
     pub today: String,
     /// Milliseconds since 1970 (Date.now): a reminder's time is checked against it.
     pub now: i64,
+    /// The way to the web for fetch_page and web_search, where the caller gives one.
+    pub web: Option<&'a super::web::Web>,
 }
 
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
@@ -134,6 +136,10 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),
         "query_data" => super::data::query(c.env, args, super::self_help::tool_on(&c.env.cfg, "dataQuery")),
         "make_chart" => super::data::chart(c.env, args, super::self_help::tool_on(&c.env.cfg, "charts"), c.now),
+        "web_search" | "fetch_page" => match c.web {
+            Some(w) => super::web::run(w, &c.env.cfg, name, args),
+            None => unsupported(format!("running the {name} tool without a way to the web")),
+        },
         other => unsupported(format!("running the {other} tool")),
     }
 }

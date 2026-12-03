@@ -716,3 +716,47 @@ fn loops_start_with_their_group_and_stop_with_the_brain() {
     assert!(fake.outs.lock().unwrap().is_empty());
     assert_eq!(view(&h, &id)["lastRun"], Value::Null);
 }
+
+/// The brain's way to the web, faked: made-up sites only, and every address asked is written down.
+struct FakeWeb(Mutex<Vec<String>>);
+
+impl lightsmith_brain::outside::Fetch for FakeWeb {
+    fn open(&self, _method: &str, url: &str, _headers: &[(String, String)], _cut: &Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        self.0.lock().unwrap().push(url.to_string());
+        let (status, kind, body) = match url {
+            "https://lights.example/page" => (200, "text/html", "<html><head><title>Lamps</title></head><body><nav>Menu</nav><p>The harbour lamps are lit at dusk.</p></body></html>".to_string()),
+            u if u.starts_with("https://html.duckduckgo.com/html/?q=harbour%20lamps") => (200, "text/html", r#"<a rel="nofollow" class="result__a" href="https://lights.example/page">Harbour <b>lamps</b></a><a class="result__snippet" href="x">Lit at dusk.</a>"#.to_string()),
+            _ => (404, "text/plain", "no such fake page".to_string()),
+        };
+        Ok(lightsmith_brain::outside::Opened { status, headers: vec![("content-type".into(), kind.into())], body: Box::new(std::io::Cursor::new(body.into_bytes())) })
+    }
+}
+
+/// fetch_page and web_search as routine steps, with Web search on: through the brain's Fetch (here a fake), the page's
+/// own words and the search results in Node's words, and the home-network check.
+#[test]
+fn web_steps_read_through_the_brains_fetch() {
+    let mut h = home("web", json!({ "webSearch": true }));
+    let web = Arc::new(FakeWeb(Mutex::new(Vec::new())));
+    h.brain.fetch = web.clone();
+    let step = |name: &str, tool: &str, f: Value| {
+        let mut f = f;
+        f["tool"] = json!(tool);
+        let nodes = json!([{ "id": "n1", "kind": "trigger.manual", "f": {} }, { "id": "n2", "kind": "tool", "f": f }]);
+        let id = routine(&h.brain, name, nodes, json!([wire("n1", "then", "n2")]));
+        let r = post(&h.brain, json!({ "runNow": id }));
+        ended_run(&h, &id, r.body["run"]["id"].as_str().unwrap())
+    };
+    let run = step("Page", "fetch_page", json!({ "url": "https://lights.example/page" }));
+    assert_eq!(run["status"], "done", "{run}");
+    let text = run["steps"][1]["out"]["text"].as_str().unwrap_or("").to_string();
+    assert!(text.contains("# Lamps\n\nThe harbour lamps are lit at dusk.") && !text.contains("Menu"), "{text}");
+    let run = step("Search", "web_search", json!({ "query": "harbour lamps" }));
+    assert_eq!(run["status"], "done", "{run}");
+    let text = run["steps"][1]["out"]["text"].as_str().unwrap_or("").to_string();
+    assert!(text.contains("1. Harbour lamps\n   https://lights.example/page\n   Lit at dusk."), "{text}");
+    let run = step("Home", "fetch_page", json!({ "url": "http://192.168.1.1/" }));
+    assert_eq!((run["status"].clone(), run["error"].clone()), (json!("failed"), json!("I don't open addresses on the home network.")), "{run}");
+    let asked = web.0.lock().unwrap().clone();
+    assert_eq!(asked, ["https://lights.example/page", "https://html.duckduckgo.com/robots.txt", "https://html.duckduckgo.com/html/?q=harbour%20lamps"], "{asked:?}");
+}

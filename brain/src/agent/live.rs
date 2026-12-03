@@ -2595,7 +2595,7 @@ impl Live<'_> {
         }
         let today = run_tools::ymd((self.now)());
         let before = if name == "edit_file" { file_tools::file_before(&args) } else { None };
-        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)() };
+        let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None };
         let ran = match name.as_str() {
             "ask_user" => self.ask_user(&args, &who),
             "ask_together" => self.ask_together(&env, &args)?,
