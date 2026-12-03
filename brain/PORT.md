@@ -584,8 +584,18 @@ Differences and not ported:
 
 The routine tool table (public/routine-nodes.js ROUTINE_TOOLS) beyond the first six, in the order a routine most likely
 uses them. Each is ported from Bob's tool code into the agent's tool runner (run_tools::run), which the routine runner
-calls, so the agent has the same tool (it offers it once its tool group is ported). Off by default as in Bob: each
-needs its More tools switch, Web search or its Hand, and the "routines-run" group.
+calls, so the agent has the same tool. Off by default as in Bob: each needs its More tools switch, Web search or its
+Hand, and the "routines-run" group.
+
+The chat agent offers every tool group as Bob builds it (agent/tools.rs, agent/toolbox.json from
+tests/prompts/gen-toolbox.mjs): offTools for any settings, groupsFor with the Hands' groups and the shared Undo,
+guessGroups, toolboxPrompt, use_tools (its words, its chip, and handOffWhy for a Hand that is off), frontDeskTools
+(ask_together with any tool that has a check of its own, show_plan with Plan before big jobs) and every schema,
+including the ones Bob words from the settings (projects, the gap fixes, quick notes, Python in the sandbox, saved web
+services, the memory switches) and the per-system words of the Apps and Security Hands. Checked against Node on 22 sets
+of settings (tests/golden/toolbox.json). The More tools switches no longer stop a chat (check_settings), except
+forgetMemory, realXlsx and honestNothing, which change more than the tool list. A tool whose run isn't ported answers
+Unsupported by name when called.
 
 Before a tool runs, runToolNow's `usable` check (run_tools::unusable, routine_run.rs run_tool): a More tools switch
 that is off answers "Error: <tool> can't be used on this replicant matrix right now."; a Hand's tool whose Hand is off

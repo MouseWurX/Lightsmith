@@ -585,7 +585,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
 
     let clock = Arc::new(AtomicI64::new(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock))));
-    let m = mock(case["replies"].as_array().cloned().unwrap_or_default(), clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
+    // <HOME> in a scripted reply is the temp folder, as record.mjs writes it.
+    let replies: Vec<Value> = serde_json::from_str(&serde_json::to_string(&case["replies"]).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap_or_default();
+    let m = mock(replies, clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
     let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();

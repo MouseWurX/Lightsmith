@@ -3913,6 +3913,124 @@
           "content": "Web search is off; the card under the chat turns it on."
         }
       ]
+    },
+    "use-tools": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Can you help me plan my week?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "use_tools",
+              "arguments": {
+                "group": "Diagrams"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "use_tools",
+              "arguments": {
+                "group": "files"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "use_tools",
+              "arguments": {
+                "group": "nothing"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Happy to. What does your week look like so far?"
+        }
+      ]
+    },
+    "more-tools": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "dataQuery": true,
+          "charts": true,
+          "compareFiles": true,
+          "passwords": true
+        }
+      },
+      "files": {
+        "Documents/sales.csv": "region,total\nNorth,12\nSouth,30\nEast,7\n",
+        "Documents/a.txt": "one\ntwo\nthree\n",
+        "Documents/b.txt": "one\n2\nthree\nfour\n"
+      },
+      "turns": [
+        {
+          "text": "Look at the csv in my Documents, then compare a.txt and b.txt there.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "query_data",
+              "arguments": {
+                "file": "<HOME>/home/Documents/sales.csv",
+                "action": "look"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "compare_files",
+              "arguments": {
+                "first": "<HOME>/home/Documents/a.txt",
+                "second": "<HOME>/home/Documents/b.txt"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "use_tools",
+              "arguments": {
+                "group": "calc"
+              }
+            }
+          ]
+        },
+        {
+          "content": "sales.csv has 3 rows; b.txt changed the second line and added a fourth."
+        }
+      ]
     }
   }
 }

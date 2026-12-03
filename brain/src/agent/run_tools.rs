@@ -105,6 +105,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "compare_files" => super::compare::summary(args),
         "query_data" => super::data::query_summary(args),
         "make_chart" => super::data::chart_summary(args),
+        "use_tools" => super::tools::use_tools_summary(args.get("group")),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -569,6 +570,9 @@ pub fn shape_board(old_text: &str, content: &str, day: &str) -> String {
 fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let file = PathBuf::from(cfg_str(c.env, "noticeBoard"));
     let action = arg(args, "action").and_then(Value::as_str).unwrap_or("");
+    if matches!(action, "note" | "notes" | "unnote") && super::is_true(&c.env.cfg, "/quickNotes") {
+        return unsupported("quick notes on the notice board (notes.js withNotes)");
+    }
     if matches!(action, "add" | "done" | "write") && super::is_true(&c.env.cfg, "/lock/encrypt") && super::is_true(&c.env.cfg, "/lock/enabled") {
         return unsupported("a locked notice board (Lock my chats and memory)");
     }

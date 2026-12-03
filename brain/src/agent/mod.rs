@@ -211,7 +211,10 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/model3d"), "Pictures to 3D models"),
         (on("/howtos"), "Learn how-tos"),
         (on("/selfWork/enabled"), "Work on repositories"),
-        (set("/moreTools"), "More tools switches"),
+        // More tools: the switches only change which tools are offered (tools.rs), except these three.
+        (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
+        (self_help::tool_on(cfg, "forgetMemory"), "Let Bob forget one memory"),
+        (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
         (on("/memoryRecall"), "Relevant memories only"),
         (on("/memoryExpiry"), "Expiring memories"),
         (on("/pinMessages"), "Pin messages"),

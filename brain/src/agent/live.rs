@@ -1553,7 +1553,7 @@ impl Desk {
         let env = (s.env)();
         // saveSession's historyKeep, by the chat brain's context (brain-mode.js chatBrain).
         let keep = env.as_ref().map(|e| chats::history_keep(crate::status::model_for(&e.cfg, "bob").2.unwrap_or(0))).unwrap_or(chats::MAX_HISTORY);
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -2037,6 +2037,8 @@ struct Live<'a> {
     stats: Option<(u64, u64)>,
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
+    /// The turn's tool groups just before the call that runs now (flow.rs `Driver::groups_now`).
+    loaded: Vec<String>,
     ask_id: Option<String>,
     env: Option<Env>,
     model: String,
@@ -2267,6 +2269,10 @@ impl Live<'_> {
 }
 
 impl Driver for Live<'_> {
+    fn groups_now(&mut self, loaded: &[String]) {
+        self.loaded = loaded.to_vec();
+    }
+
     fn asked(&mut self, user: &mut Value) {
         let id = new_msg_id();
         user["at"] = json!((self.now)());
@@ -2601,6 +2607,7 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             _ => run_tools::run(&ctx, &name, &args)?,
         };
         let mut text = match ran {
