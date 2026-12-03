@@ -450,12 +450,23 @@ fn logged_read(p: &Path) -> Option<String> {
 
 static RECORDED_OUTSIDE: std::sync::OnceLock<BTreeMap<String, Option<String>>> = std::sync::OnceLock::new();
 
+/// The recorded computer's path as a key: on Windows a Linux path joined with Path::join gets \ before its last
+/// parts ("/usr/lib/libreoffice\program"), which still names the same recorded file.
+fn outside_key(p: &Path) -> String {
+    let s = p.to_string_lossy().into_owned();
+    if cfg!(windows) && s.starts_with('/') {
+        s.replace('\\', "/")
+    } else {
+        s
+    }
+}
+
 fn recorded_exists(p: &Path) -> bool {
-    RECORDED_OUTSIDE.get().is_some_and(|m| m.contains_key(p.to_string_lossy().as_ref()))
+    RECORDED_OUTSIDE.get().is_some_and(|m| m.contains_key(&outside_key(p)))
 }
 
 fn recorded_read(p: &Path) -> Option<String> {
-    RECORDED_OUTSIDE.get().and_then(|m| m.get(p.to_string_lossy().as_ref()).cloned().flatten())
+    RECORDED_OUTSIDE.get().and_then(|m| m.get(&outside_key(p)).cloned().flatten())
 }
 
 /// What the answers depend on about the computer they were recorded on.
