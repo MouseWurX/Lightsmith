@@ -663,6 +663,11 @@ pub fn offer_needed(env: &Env) -> bool {
     !env.can.hearing || !env.can.voice || !switches_off(env).is_empty()
 }
 
+/// The Hands' ids in HANDS order (their tool groups have the same ids).
+pub fn hand_ids() -> Vec<String> {
+    crate::hands::hands_here("win").as_array().into_iter().flatten().filter_map(|h| h["id"].as_str().map(str::to_string)).collect()
+}
+
 /// Bob's Hand tools (brain.js HAND_TOOLS), for the old-results check.
 pub fn hand_tool(name: &str) -> bool {
     data()["hands"].as_object().expect("hands").values().any(|h| strs(&h["tools"]).iter().any(|t| t == name))

@@ -157,6 +157,48 @@ pub fn facts_first_for(cfg: &Value, effort: super::Effort, text: &str, search_re
     ask_kind(text, 0) == "fact"
 }
 
+/// facts-first.js readFirstOn: Read what you were given, off unless switched on.
+pub fn read_first_on(cfg: &Value) -> bool {
+    cfg.get("readFirst") == Some(&Value::Bool(true))
+}
+
+/// facts-first.js readFirstAsk: Some(named) when the ask hands him something to read on this computer (a path or file
+/// name: named; "my documents" without one: not named); None for an ask to make a new file.
+pub fn read_first_ask(text: &str) -> Option<bool> {
+    const CREATE: &str = r"^\s*(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:write|save|create|make|draft|start|new|put|add|jot|note down|record|log)\b";
+    const READS: &str = r"\b(?:read|open|look at|check|from|based on|using|summary|summari[sz]e|review|translate|according to)\b";
+    if test(CREATE, "i", text) && !test(READS, "i", text) {
+        return None;
+    }
+    local_ask(text, 0).map(|(named, _)| named)
+}
+
+/// facts-first.js FILE_LOOKS and FILE_WORK: tools that touched the files.
+const FILE_LOOKS: &[&str] = &["read_file", "list_folder", "search_files", "inspect_file", "office_read", "find_in_documents", "code_map", "compare_files", "query_data", "git_look"];
+const FILE_WORK: &[&str] = &["write_file", "edit_file", "office_edit", "office_make", "convert_file", "sort_files", "save_as", "save_spreadsheet", "strip_metadata", "undo_files", "run_command", "work_on_repo", "file_hands"];
+
+/// facts-first.js lookedLocal: a tool this turn looked at the files or did a job on them.
+pub fn looked_local(turn: &[Value]) -> bool {
+    turn.iter().filter(|m| m["role"] == "tool").map(tool_name).any(|n| FILE_LOOKS.contains(&n.as_str()) || FILE_WORK.contains(&n.as_str()))
+}
+
+/// facts-first.js READ_FIRST_NUDGE, LOOK_FIRST_NUDGE, READ_FIRST_BOUNCE and LOOK_FIRST_BOUNCE.
+pub fn read_first_nudge(named: bool, who: &str) -> String {
+    if named {
+        let at = "a file or folder in the ask";
+        format!("{who} gave you {at}. Read it with your tools first (read_file, office_read, list_folder or search_files), then answer from what it says. Don't ask {who} about it before you've looked.")
+    } else {
+        format!("{who} means files on this computer. Look first: search_files or list_folder in the folders you can read (Documents, Desktop, Downloads, notes). Ask {who} only if you still can't tell which one after looking.")
+    }
+}
+pub fn read_first_bounce(named: bool) -> String {
+    if named {
+        "Not run: read the file or folder in the ask first. The file or folder in the ask was given with the ask, so look at it with read_file, office_read or list_folder before asking a question about it.".to_string()
+    } else {
+        "Not run: look first. Search the folders you can read (search_files or list_folder) before asking which file is meant.".to_string()
+    }
+}
+
 /// facts-first.js WEB_LOOKS.
 const WEB_LOOKS: &[&str] = &["web_search", "fetch_page", "browser_read", "watch_page", "osint_lookup"];
 

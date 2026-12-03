@@ -16,7 +16,7 @@
 // <HOME> in a scripted reply (a tool call naming a file by its full path) is the temp folder too.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
-// items: the steps ticked on a combined card, as [{ n }];
+// items: the steps ticked on a combined card, as [{ n }]; rows: the rows ticked on a plan card (the Files Hand), as ids;
 // POST /api/approve) and press Stop when an event of
 // a given type first arrives (stopOn, POST /api/stop; stopDelayMs later, when given).
 // A turn with post sends that route instead of a chat message (POST <post> with body; its answer kept as reply), waits
@@ -72,8 +72,10 @@ async function recordCase(name, c) {
     brains.forEach((m, i) => addModel(models, m, `${(i + 1).toString(16).padStart(3, '0')}abc`));
     const example = JSON.parse(fs.readFileSync(path.join(app, 'config.example.json'), 'utf8'));
     const enginePort = await freePort();
-    const cfg = { ...example, ...(c.settings || {}) };
-    cfg.llamacpp = { ...example.llamacpp, ...(c.settings?.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
+    // <HOME> in the settings (a folder ticked for Hands) is the temp folder.
+    const settings = JSON.parse(JSON.stringify(c.settings || {}).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1)));
+    const cfg = { ...example, ...settings };
+    cfg.llamacpp = { ...example.llamacpp, ...(settings.llamacpp || {}), exe: process.execPath, preArgs: [path.join(here, 'mock-model.mjs')], ollamaModelsDir: models, port: enginePort };
     fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg, null, 2));
     const home = path.join(tmp, 'home');
     fs.mkdirSync(path.join(home, 'inn', 'bob'), { recursive: true });
@@ -201,7 +203,7 @@ async function recordCase(name, c) {
           // request is about to go out).
           const seen = (d) => (d.on === 'brain-ready' ? events.slice(from).some((e) => e.type === 'status' && e.state === 'thinking' && e.model) : mine.some((e) => e.type === d.on));
           for (const d of during) if (!d.sent && seen(d)) { d.sent = true; if (d.delayMs) await sleep(d.delayMs); duringReplies.push(await act(d, id)); }
-          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && (typeof t.approve === 'boolean' || typeof t.approve === 'string') && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}), ...(Array.isArray(t.items) ? { items: t.items } : {}) }); }
+          for (const e of mine) if (e.type === 'approval' && !answered.has(e.id) && (typeof t.approve === 'boolean' || typeof t.approve === 'string') && !stopped) { answered.add(e.id); await post('/api/approve', { id: e.id, allow: t.approve, ...(typeof t.note === 'string' ? { note: t.note } : {}), ...(Array.isArray(t.items) ? { items: t.items } : {}), ...(Array.isArray(t.rows) ? { rows: t.rows } : {}) }); }
           if (mine.some((e) => e.type === 'done')) break;
           if (Date.now() > deadline) throw new Error(`${name}: no "done" for "${t.text}"`);
           await sleep(50);

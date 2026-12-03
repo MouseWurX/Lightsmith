@@ -22,9 +22,11 @@ pub mod flow;
 pub mod guards;
 pub mod chats;
 pub mod handoff;
+pub mod hands_files;
 pub mod hats;
 pub mod jsre;
 pub mod live;
+pub mod my_docs;
 pub mod prompt;
 pub mod request;
 pub mod run_tools;
@@ -176,6 +178,12 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
+/// The first Hand switched on other than Files (the only Hand whose tools and prompt line are ported).
+fn hands_other_on(cfg: &Value) -> Option<String> {
+    let h = cfg.get("hands")?;
+    ["sort", "run", "schedules", "apps", "office", "security", "maker", "browser", "mcp", "routines", "packs"].iter().find(|id| h.pointer(&format!("/{id}/on")) == Some(&Value::Bool(true))).map(|s| s.to_string())
+}
+
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
 /// gets Unsupported naming it, never a request that differs from Node's.
 pub fn check_settings(cfg: &Value) -> Built<()> {
@@ -200,15 +208,17 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
         (set("/rentals"), "rented brains"),
-        (on("/hands/enabled"), "Hands"),
+        (on("/hands/enabled") && hands_other_on(cfg).is_some(), "a Hand other than Files (its tools and its line in the prompt)"),
+        (on("/hands/enabled") && on("/hands/free"), "Work without asking (hands.js handsPrompt's line and the auto-approved steps)"),
         (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/planFirst"), "Plan before big jobs"),
-        (on("/readFirst"), "Read what you were given (facts-first.js readFirst)"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/receipts"), "Receipt tracker"),
         (on("/discord/enabled"), "Discord"),
-        (on("/docTools"), "Find in my documents"),
+        (on("/docTools") && on("/docMeaning"), "Semantic document search (doc-index.js)"),
+        (on("/docTools") && on("/docPlaces"), "Cite page and line (doc-more.js)"),
+        (set("/notesFolders"), "notes folders (Search notes apps, doc-more.js)"),
         (on("/sandboxCode"), "Code sandbox"),
         (on("/parts3d"), "3D parts"),
         (on("/model3d"), "Pictures to 3D models"),

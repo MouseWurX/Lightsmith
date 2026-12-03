@@ -118,6 +118,8 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             };
             format!("read page: {}{tail}", tpl(args.get("url")))
         }
+        "file_hands" | "undo_files" => super::hands_files::summary(name, args),
+        "find_in_documents" => super::my_docs::summary(args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -144,6 +146,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        "find_in_documents" => super::my_docs::find(c.env, args),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
         "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
@@ -235,10 +238,7 @@ pub(crate) fn is_inside(root: &Path, target: &Path) -> bool {
 }
 
 pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
-    if super::is_true(&env.cfg, "/hands/enabled") {
-        return unsupported("the Hands' folders as readable folders");
-    }
-    Ok(env.cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect())
+    Ok(super::hands_files::readable_roots(env))
 }
 
 /// tools.js isSensitive with the secrets limit on (its default).
@@ -285,12 +285,6 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if arg(args, "line").is_some_and(|l| js::number(Some(l)) > 0.0) {
         return unsupported("read_file around a line (code-map.js linesAround)");
     }
-    if arg(args, "find").is_some_and(|f| js::truthy(Some(f))) || js::number(arg(args, "part")) > 1.0 {
-        return unsupported("read_file with find or a later part");
-    }
-    if super::is_true(&env.cfg, "/docTools") {
-        return unsupported("reading documents as text (Read and search documents)");
-    }
     let p = args.get("path").and_then(Value::as_str);
     let roots = readable_roots(env)?;
     let bare = p.is_some_and(|p| !js::trim(p).is_empty() && !p.contains(['/', '\\']) && !js::trim(p).starts_with('~'));
@@ -317,6 +311,23 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         Ok(m) => m,
         Err(_) => return unsupported("read_file on a path that isn't there (Node's error names the system's code)"),
     };
+    // "Read and search documents" (my-docs.js): Word, Excel, PowerPoint, OpenDocument, e-books, RTF and PDF as text.
+    let name = js::ps(&file);
+    let ext = super::doc_text::ext_of(&name);
+    let again = "read_file again with the same path and";
+    let (part, find) = (args.get("part"), args.get("find"));
+    if super::my_docs::on(&env.cfg) && super::doc_text::is_doc(&name) {
+        if meta.len() > super::doc_text::MAX_DOC_BYTES {
+            return Ok(Err(format!("That file is {} MB. I read documents up to {} MB.", (meta.len() as f64 / 1048576.0).round(), super::doc_text::MAX_DOC_BYTES / 1048576)));
+        }
+        let words = match super::doc_text::doc_text(&file) {
+            Ok(w) => w,
+            Err(e) if e.plain => return Ok(Err(e.message)),
+            Err(_) => return unsupported("a document Node fails to read with an error of the system's (its words name the system's code)"),
+        };
+        let words = if words.is_empty() { "(That document has no words in it.)".to_string() } else { words };
+        return Ok(Ok(super::web::piece_of(&words, part, find, MAX_READ, again)));
+    }
     if meta.len() > MAX_READ_BYTES {
         return Ok(Err(format!("That file is {} MB, too big to read as text. I read files up to 20 MB.", (meta.len() as f64 / 1048576.0).round())));
     }
@@ -324,21 +335,20 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         Ok(b) => b,
         Err(_) => return unsupported("read_file on a file that can't be read"),
     };
-    let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    const DOCS: &[&str] = &["pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "epub", "rtf", "doc", "xls", "ppt"];
-    if buf[..buf.len().min(4096)].contains(&0) || DOCS.contains(&ext.as_str()) {
-        return unsupported("read_file on a document or binary file");
+    let is_doc = super::doc_text::is_doc(&name);
+    let old = super::doc_text::OLD_EXT.contains(&ext.as_str());
+    if buf[..buf.len().min(4096)].contains(&0) || (is_doc && ext != "rtf") || old {
+        if is_doc && !super::my_docs::on(&env.cfg) {
+            return Ok(Ok(format!("(That's a document, not plain text. To read it, {} can turn on \"Read and search documents\" in Settings, How Bob works, or the Office documents Hand; say so in one line.)", super::who(&env.cfg))));
+        }
+        if old {
+            return Ok(Ok("(That's an old Office file, which needs the Office documents Hand (office_read) to read.)".into()));
+        }
+        return Ok(Ok("(That looks like a binary file, so I can't read it as text.)".into()));
     }
+    // A Rich Text file with the switch off is read as it is, codes and all (Node's isDoc check skips rtf).
     let text = String::from_utf8_lossy(&buf).to_string();
-    Ok(Ok(piece_of(&text)?))
-}
-
-/// tools.js pieceOf for part 1 with no word to find.
-fn piece_of(text: &str) -> Built<String> {
-    if js::len16(text) <= MAX_READ {
-        return Ok(text.to_string());
-    }
-    unsupported("a file long enough to come in parts")
+    Ok(Ok(super::web::piece_of(&text, part, find, MAX_READ, again)))
 }
 
 /// tools.js LIST_MAX.
