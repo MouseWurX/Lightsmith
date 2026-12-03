@@ -47,6 +47,7 @@ pub mod lab_plans;
 pub mod lab_quiz;
 pub mod lab_packs;
 pub mod lab_challenge;
+pub mod lab_export;
 pub mod lab_ladder;
 pub mod lab_run;
 pub mod lab_usage;
@@ -397,6 +398,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/challenge", handle: lab_challenge::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder", handle: lab_ladder::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },

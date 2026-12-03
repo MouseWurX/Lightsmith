@@ -916,6 +916,62 @@ fn a_ladder_stopped_and_its_checks() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- a lesson set as a zip (lab_export.rs)
+
+/// The stored entries of a zip: (name, data), read from the local headers.
+fn unzip(b: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let (mut out, mut i) = (vec![], 0);
+    let u16_at = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]) as usize;
+    let u32_at = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as usize;
+    while u32_at(i) == 0x0403_4b50 {
+        assert_eq!(u16_at(i + 8), 0, "stored");
+        let (size, n, extra) = (u32_at(i + 18), u16_at(i + 26), u16_at(i + 28));
+        let name = String::from_utf8(b[i + 30..i + 30 + n].to_vec()).unwrap();
+        let at = i + 30 + n + extra;
+        out.push((name, b[at..at + size].to_vec()));
+        i = at + size;
+    }
+    assert_eq!(u32_at(b.len() - 22), 0x0605_4b50);
+    assert_eq!(u16_at(b.len() - 12), out.len());
+    out
+}
+
+fn a_lesson_set_exported() {
+    let lab = lab_home("export", json!({}), json!({}));
+    let dir = lab.lab_dir().join("lessons").join("my-notes");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("build.json"), json!({ "name": "My notes", "items": [{ "path": "x", "skill": "Notes" }], "kinds": ["material"], "teacherName": "Teacher", "done": true }).to_string()).unwrap();
+    let l1 = json!({ "idea": "a", "job": "Notes", "kind": "material", "source": { "name": "/Users/home/docs/plan.md", "at": 2 }, "messages": [{ "role": "user", "content": "Mail me at pat@example.org from 192.168.4.4 and /Users/home/x" }] });
+    let l2 = json!({ "idea": "b", "job": "Notes", "messages": [{ "role": "user", "content": "nothing to hide" }] });
+    std::fs::write(dir.join("lessons.jsonl"), format!("{l1}\r\n{l2}\r\n")).unwrap();
+    let changes = json!([{ "what": "your user folder to \"you\"", "n": 1 }, { "what": "home-network addresses to 192.168.0.10", "n": 1 }, { "what": "e-mail addresses to you@example.com", "n": 1 }]);
+    let r = lab.post("/api/lab/set/export", json!({ "id": "My Notes", "check": true }));
+    assert_eq!(r.body, json!({ "lessons": 2, "changes": changes }));
+    let post = |b: Value| {
+        let r = lab.post("/api/lab/set/export", b);
+        (r.status, r.body["error"].clone())
+    };
+    assert_eq!(post(json!({ "id": "nobody" })), (400, json!("That lesson set isn't here any more.")));
+    assert_eq!(post(json!({ "id": "my-notes" })), (400, json!("Pick the folder to save the zip in.")));
+    let out = lab.root.join("out");
+    assert_eq!(post(json!({ "id": "my-notes", "folder": out.to_string_lossy() })), (400, json!("Pick the folder to save the zip in.")));
+    std::fs::create_dir_all(&out).unwrap();
+    let r = lab.post("/api/lab/set/export", json!({ "id": "my-notes", "folder": out.to_string_lossy() }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let zip = out.join("my-notes-lessons.zip");
+    assert_eq!(r.body, json!({ "file": lab.brain.machine.path_text(&zip), "lessons": 2, "changes": changes }));
+    let files = unzip(&std::fs::read(&zip).unwrap());
+    assert_eq!(files.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["lessons.jsonl", "README.txt", "skills.json"]);
+    let text = |i: usize| String::from_utf8(files[i].1.clone()).unwrap();
+    let want1 = r#"{"idea":"a","job":"Notes","kind":"material","source":{"name":"plan.md","at":2},"messages":[{"role":"user","content":"Mail me at you@example.com from 192.168.0.10 and /Users/you/x"}]}"#;
+    assert_eq!(text(0), format!("{want1}\n{l2}\n"));
+    assert!(text(1).starts_with("My notes: a lesson set built in Bob's Computer Science Lab from the owner's own files.\n\n2 lessons."), "{}", text(1));
+    assert_eq!(serde_json::from_str::<Value>(&text(2)).unwrap(), json!({ "name": "My notes", "skills": ["Notes"], "kinds": ["material"], "lessons": 2, "teacher": "Teacher" }));
+    assert!(!out.join("my-notes-lessons.zip.part").exists());
+    assert_eq!(post(json!({ "id": "my-notes", "folder": out.to_string_lossy() })), (400, json!("There's already a my-notes-lessons.zip in that folder. Move it first.")));
+    lab.all_stopped();
+}
+
 /// The cutters, byte for byte against Bob's.
 fn the_cutters_match_bob() {
     let root = std::env::temp_dir().join(format!("ls-labcut-{}", std::process::id()));
@@ -1029,13 +1085,14 @@ fn main() {
         ("a server on the processor, and one that never starts", a_server_on_the_processor_and_one_that_never_starts),
         ("Try it first", try_it_first),
     ];
-    let more: [(&str, fn()); 6] = [
+    let more: [(&str, fn()); 7] = [
         ("a coverage cut, folded", a_coverage_cut_folded),
         ("the checks before a challenge", the_checks_before_a_challenge),
         ("a challenge run", a_challenge_run),
         ("a wobble run, and a stopped one", a_wobble_run_and_a_stopped_one),
         ("a ladder and its question", a_ladder_and_its_question),
         ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
+        ("a lesson set exported", a_lesson_set_exported),
     ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
