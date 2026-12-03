@@ -8,7 +8,7 @@
       "/scannedAt": "when Node last walked the model folders (it walks them at every start); Rust reads the scan Node wrote"
     },
     "/api/idle": {
-      "/quietForSeconds": "seconds since the last chat in Node, since the first ask in Rust: a clock, not a setting"
+      "/quietForSeconds": "seconds since each brain's own start or last POST (server.js quietFor): a clock, not a setting"
     },
     "/api/hardware": {
       "/freeGB": "the disk's free space when the answer was recorded: it changes with every build on the computer that runs the test"
@@ -1080,6 +1080,34 @@
       "GET /api/models",
       "POST /api/engines/remove {\"id\":\"brainengine\"}",
       "POST /api/engines/remove {\"id\":\"brainengine\",\"again\":1}"
+    ],
+    "routines": [
+      "GET /api/routines",
+      "GET /api/routines?brief=1",
+      "GET /api/routines?id=daily",
+      "GET /api/routines?id=daily&run=aaaaaaaa-1111-4111-8111-111111111111",
+      "GET /api/routines?id=daily&run=nope",
+      "GET /api/routines?id=nope",
+      "GET /api/routines?id=ugly",
+      "GET /api/routines?id=broken",
+      "POST /api/routines {}",
+      "POST /api/routines {\"save\":{\"bobRoutine\":1,\"id\":\"daily\",\"name\":\"Daily notes\",\"what\":\"Writes a note each time.\",\"nodes\":[{\"id\":\"n1\",\"kind\":\"trigger.manual\",\"x\":80,\"y\":120,\"f\":{}},{\"id\":\"n2\",\"kind\":\"text\",\"x\":300,\"y\":120,\"f\":{\"text\":\"Ran on {{n1.at}}\"}},{\"id\":\"n3\",\"kind\":\"out.file\",\"x\":520,\"y\":120,\"f\":{\"name\":\"notes.md\",\"text\":\"{{n2.text}}\",\"add\":true}},{\"id\":\"n4\",\"kind\":\"note\",\"x\":80,\"y\":300,\"f\":{\"text\":\"A note for me\"}}],\"wires\":[{\"from\":\"n1\",\"out\":\"then\",\"to\":\"n2\"},{\"from\":\"n2\",\"out\":\"then\",\"to\":\"n3\"}]}}",
+      "POST /api/routines {\"approve\":\"daily\",\"hash\":\"wrong\"}",
+      "POST /api/routines {\"approve\":\"daily\",\"hash\":\"5e5374f7ea\"}",
+      "POST /api/routines {\"id\":\"daily\",\"on\":false}",
+      "POST /api/routines {\"id\":\"daily\",\"on\":true}",
+      "POST /api/routines {\"id\":\"broken\",\"on\":true}",
+      "POST /api/routines {\"approve\":\"broken\",\"hash\":\"x\"}",
+      "POST /api/routines {\"id\":\"nope\",\"on\":false}",
+      "POST /api/routines {\"rollback\":\"daily\",\"version\":2}",
+      "POST /api/routines {\"rollback\":\"daily\",\"version\":9}",
+      "POST /api/routines {\"rollback\":\"daily\",\"version\":\"1.4\"}",
+      "POST /api/routines {\"stop\":\"daily\"}",
+      "POST /api/routines {\"remove\":\"changed\"}",
+      "POST /api/routines {\"remove\":\"nope\"}",
+      "POST /api/routines {\"save\":{\"id\":\"bad id\"}}",
+      "POST /api/routines {\"save\":{\"id\":\"fresh\",\"name\":\"  A fresh one  \",\"nodes\":[{\"id\":\"n1\",\"kind\":\"trigger.manual\"}]}}",
+      "GET /api/routines?again=1"
     ]
   },
   "ignoreFiles": {}

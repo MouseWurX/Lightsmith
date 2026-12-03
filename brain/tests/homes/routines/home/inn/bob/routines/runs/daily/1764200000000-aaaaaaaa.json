@@ -1,0 +1,29 @@
+{
+ "id": "aaaaaaaa-1111-4111-8111-111111111111",
+ "routine": "daily",
+ "name": "Daily notes",
+ "hash": "1f00e60bea",
+ "dry": false,
+ "startedAt": 1764200000000,
+ "trigger": {
+  "at": "then"
+ },
+ "status": "done",
+ "steps": [
+  {
+   "key": "n1",
+   "node": "n1",
+   "label": "Run now",
+   "at": 1764200000000,
+   "ms": 0,
+   "ok": true,
+   "pin": "then",
+   "out": {
+    "at": "then"
+   }
+  }
+ ],
+ "done": {},
+ "resumed": 0,
+ "endedAt": 1764200000500
+}

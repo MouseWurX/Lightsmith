@@ -1,0 +1,94 @@
+{
+ "bobRoutine": 1,
+ "id": "watch",
+ "name": "Watch downloads",
+ "what": "",
+ "nodes": [
+  {
+   "id": "n1",
+   "kind": "trigger.file",
+   "x": 0,
+   "y": 0,
+   "f": {
+    "folder": "/srv/scans",
+    "pattern": "*.pdf"
+   }
+  },
+  {
+   "id": "n2",
+   "kind": "tool",
+   "x": 200,
+   "y": 0,
+   "f": {
+    "tool": "read_file",
+    "path": "{{n1.path}}"
+   }
+  },
+  {
+   "id": "n3",
+   "kind": "brain",
+   "x": 400,
+   "y": 0,
+   "f": {
+    "question": "Is this a bill?",
+    "input": "{{n2.text}}",
+    "answer": "yesno"
+   }
+  },
+  {
+   "id": "n4",
+   "kind": "if",
+   "x": 600,
+   "y": 0,
+   "f": {
+    "value": "{{n3.yes}}",
+    "test": "yes"
+   }
+  },
+  {
+   "id": "n5",
+   "kind": "out.tap",
+   "x": 800,
+   "y": 0,
+   "f": {
+    "text": "A bill came: {{n1.name}}"
+   }
+  },
+  {
+   "id": "n6",
+   "kind": "out.notice",
+   "x": 800,
+   "y": 200,
+   "f": {
+    "text": "Look at {{n1.name}}"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "from": "n1",
+   "out": "then",
+   "to": "n2"
+  },
+  {
+   "from": "n2",
+   "out": "then",
+   "to": "n3"
+  },
+  {
+   "from": "n3",
+   "out": "then",
+   "to": "n4"
+  },
+  {
+   "from": "n4",
+   "out": "yes",
+   "to": "n5"
+  },
+  {
+   "from": "n4",
+   "out": "no",
+   "to": "n6"
+  }
+ ]
+}
