@@ -41,17 +41,23 @@ fn sub(v: &Value, root: &str) -> Value {
     }
 }
 
+/// A folder as JSON text writes it (a Windows folder's \ doubled), for what a program is sent on its stdin.
+fn escaped(p: &str) -> String {
+    let e = serde_json::to_string(p).unwrap();
+    e[1..e.len() - 1].to_string()
+}
+
 fn scrub(v: &mut Value, root: &str, app: &str) {
     match v {
         Value::String(s) => {
-            if !app.is_empty() && s.contains(app) {
-                *s = s.replace(app, "<APP>");
-            }
-            if s.contains(root) {
-                *s = s.replace(root, "<ROOT>");
+            // JSON text first (a worker's stdin), where Windows' \ is written \\, then the plain folders.
+            for (folder, mark) in [(app, "<APP>"), (root, "<ROOT>")] {
+                if !folder.is_empty() {
+                    *s = s.replace(&escaped(folder), mark).replace(folder, mark);
+                }
             }
             if s.contains('\\') {
-                *s = s.replace('\\', "/");
+                *s = s.replace("\\\\", "/").replace('\\', "/");
             }
         }
         Value::Array(a) => a.iter_mut().for_each(|x| scrub(x, root, app)),
