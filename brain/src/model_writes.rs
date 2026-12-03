@@ -51,6 +51,20 @@ pub fn downloads(b: &Brain, c: &Call) -> Reply {
     }
 }
 
+/// POST /api/models/scan: the model folders walked again (ModelShop.scan) and what was found kept in
+/// inn/bob/model-scan.json, as the shop and the brain pages read it.
+pub fn scan(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return not_local();
+    }
+    let cfg = b.cfg();
+    let files = models::scan(&cfg);
+    let n = files.len();
+    let found = json!({ "at": js::iso_time(js::now_ms()), "files": files });
+    let _ = std::fs::write(Path::new(&js::string(get(&cfg, "dataDir"))).join("model-scan.json"), crate::saving::spaced(&found, 1));
+    Reply::ok(json!({ "found": n }))
+}
+
 /// POST /api/models/download: the downloads put on the list and started when their turn comes (shop.rs). The equip
 /// plan (equip) and a chat job waiting for the download (thenJob) are not ported yet.
 pub fn download(b: &Brain, c: &Call) -> Reply {

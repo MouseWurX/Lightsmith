@@ -120,6 +120,8 @@ fn free_port() -> u16 {
 
 fn start_node(app: &Path, cfg: &Path, home: &Path) -> (Kid, u16) {
     let port = free_port();
+    // A second back, as some file systems keep times to the second.
+    let t0 = std::time::SystemTime::now() - Duration::from_secs(1);
     let mut kid = Command::new(node_exe())
         .arg(app.join("src/server.js"))
         .env("BOB_TEST", "1")
@@ -139,7 +141,25 @@ fn start_node(app: &Path, cfg: &Path, home: &Path) -> (Kid, u16) {
     let mut line = String::new();
     BufReader::new(kid.stdout.as_mut().unwrap()).read_line(&mut line).unwrap();
     assert!(line.contains("open for business"), "Bob's brain said {line:?}");
+    wait_for_first_scan(home, t0);
     (Kid(kid), port)
+}
+
+/// Node walks the model folders once at start and writes inn/bob/model-scan.json when the walk ends, which could fall
+/// inside any early call (a GET /api/models before it, or a write's files after it). The calls wait for that walk, so
+/// every call sees the same scan and no call is charged with its file.
+fn wait_for_first_scan(home: &Path, started: std::time::SystemTime) {
+    let f = home.join("inn").join("bob").join("model-scan.json");
+    let t0 = std::time::Instant::now();
+    loop {
+        let fresh = std::fs::metadata(&f).and_then(|m| m.modified()).is_ok_and(|t| t >= started);
+        let whole = std::fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).is_some();
+        if fresh && whole {
+            return;
+        }
+        assert!(t0.elapsed() < Duration::from_secs(30), "Node's first walk of the model folders didn't end ({})", f.display());
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// One plain HTTP/1.1 request, read to the end (Connection: close). No client crate needed.

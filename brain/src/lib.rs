@@ -264,6 +264,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/presets", handle: model_writes::presets },
     Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
     Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
+    Route { group: "model-writes", method: "POST", path: "/api/models/scan", handle: model_writes::scan },
     Route { group: "settings-writes", method: "POST", path: "/api/settings-undo", handle: settings_undo::post },
 ];
 

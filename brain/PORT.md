@@ -75,8 +75,9 @@ copy before and after each call that isn't a GET, on Node's copy and on Rust's, 
 deleted (`files` in the recordings). The temp folder reads <HOME>; a time the call stamped (milliseconds, an ISO time
 or a saved chat's "2026-11-11 09:30", within a day of the call) reads <NOW>, in answers too; a new message id (eight
 random hex digits not in the home already) reads <NEWID>. `ignoreFiles` in cases.json lists the files left out, each
-with its reason: the logbook (inn/logbook.md), which no Rust route writes yet, and model-scan.json, which Node writes
-when its start-up folder walk ends, whatever call that falls in. A call written "POST!web-search /api/..." sends
+with its reason: the logbook (inn/logbook.md), which no Rust route writes yet. Node's start-up walk of the model
+folders writes inn/bob/model-scan.json when it ends, so the harness waits for that file to be fresh and whole before the
+first call (`wait_for_first_scan`); the file is compared like any other. A call written "POST!web-search /api/..." sends
 x-bob-privacy-ok: web-search, as the page does once a privacy card is confirmed. Files are written as Node
 writes them (saving.rs: compact or spaced JSON as JSON.stringify gives it, whole, through a temp file).
 
@@ -190,6 +191,8 @@ downloads over https from Hugging Face, ModelScope and GitHub, so it can't be po
 - Maestro's models are asked over plain HTTP on this computer only (maestro.url in config.json; settings.json never
   keeps it) while Maestro is switched on, with a connect timeout and a five-second wait for each read (Node allows
   five seconds in all); a Maestro pick is checked against them. Chatterbox is picked once the voice workshop has it.
+- POST /api/models/scan walks the model folders as models.js scan does and writes inn/bob/model-scan.json
+  ({at, files}, one space), answering `found`, the number of files. It tells no engine.
 - A video pick saves maestro.video '' before it checks the model, so a refused pick still changes settings.json.
 - A brain picked for a job notes its file for Bob's engine (llamacpp.models) and answers needsEngine "llamacpp" when
   that engine isn't the one in use; Bob never switches engines by himself.
@@ -219,7 +222,7 @@ are left to their own port (/api/lab/*, /api/hands/*, /api/speak, /api/talk*, /a
 | Harness switches | /api/harness, /api/harness/clear, /api/harness/show, /api/quiet, /api/weekly, /api/guest, /api/crash/report | harness.js records, clearing Settings undo's list, quiet hours, the weekly report, guest chats, crash reports |
 | Settings and this computer | /api/everyday/spending, /api/everyday/seen, /api/everyday/focus, /api/everyday/profiles, /api/users/switch, /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/backup, /api/backup/save, /api/backup/now, /api/backup/restore, /api/backup/pick, /api/backup/browse, /api/backup/restart, /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/clipboard, /api/open, /api/home, /api/file/info, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
 | The app itself | /api/window-front, /api/window-bar, /api/watchdog/restart, /api/update/start, /api/update/restart, /api/uninstall, /api/quit | the Lightsmith shell (window, updates, quitting), not the brain |
-| Brains and engines | /api/models/scan, /api/models/download of an engine, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/engines/back, /api/engines/remove, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | engine installs, Hugging Face search, engine folders, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
+| Brains and engines | /api/models/download of an engine, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/engines/back, /api/engines/remove, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | engine installs, Hugging Face search, engine folders, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
 | Games | /api/adventure/*, /api/games/* | the adventure and word games with their saved stories |
 
 ## Settings (config.rs, settings.rs)
@@ -289,7 +292,6 @@ Writes that stay Node's, and what each would take:
 | Route | What it would take |
 |---|---|
 | POST /api/models/download of an engine, a pull through Ollama, a brain behind a Hugging Face account, with equip or thenJob | engines.js installEngine (unpacking, stopping llama-server), Ollama's /api/pull stream, reading HF_TOKEN from the locked secrets (signedFetch), the equip plan (planEquip, applyEquip and server.js equipHook) and waitForDownload on the chat queue. Model downloads themselves are ported (shop.rs) |
-| POST /api/models/scan | the folder walk (ported, in memory) plus writing model-scan.json and telling the running engine |
 | POST /api/setup/answer | the first-run plan: equip choices, settings writes and the downloads they start |
 | POST /api/engines/back, /remove | swapping engine folders with their .previous copy and stopping the running engine |
 
@@ -350,5 +352,5 @@ and Mac readers are unproven in our lab, as we have yet to test them on those co
 Known: one live parity run (BOB_APP set, two Node-backed tests at once, first build on a busy machine) failed once and
 didn't repeat in 11 runs, so its message wasn't kept. The likely cause is Node's first walk of the model folders racing
 GET /api/models (the brains homes call it late for this reason). Runs against the recorded answers are not affected.
-The same walk ends by writing model-scan.json, which can land inside an early write call, so the write tests leave
-that file out (ignoreFiles).
+The harness now waits for that walk's model-scan.json before the first call, which should close this race; unproven
+in our lab, as we have yet to test it over many runs.

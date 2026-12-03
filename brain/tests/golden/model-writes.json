@@ -10125,6 +10125,15 @@
     },
     "files": {}
   },
+  "POST /api/models/scan {}": {
+    "status": 200,
+    "body": {
+      "found": 5
+    },
+    "files": {
+      "home/inn/bob/model-scan.json": "{\n \"at\": \"<NOW>\",\n \"files\": [\n  {\n   \"path\": \"<HOME>/home/models/bob/chat/Qwen3-4B-Instruct-2507-Q4_K_M.gguf\",\n   \"name\": \"Qwen3-4B-Instruct-2507-Q4_K_M.gguf\",\n   \"size\": 21000000,\n   \"kind\": \"chat\",\n   \"owner\": \"Bob\"\n  },\n  {\n   \"path\": \"<HOME>/home/models/bob/other/mystery-7b.gguf\",\n   \"name\": \"mystery-7b.gguf\",\n   \"size\": 22000000,\n   \"kind\": \"chat\",\n   \"owner\": \"Bob\"\n  },\n  {\n   \"path\": \"<HOME>/home/ComfyUI/models/LLM/Qwen3.8-Flash-Next-Heretic-Q4_K_M-00002-of-00005.gguf\",\n   \"name\": \"Qwen3.8-Flash-Next-Heretic-Q4_K_M-00002-of-00005.gguf\",\n   \"size\": 20000009,\n   \"kind\": \"chat\",\n   \"owner\": \"ComfyUI\"\n  },\n  {\n   \"path\": \"<HOME>/home/ComfyUI/models/checkpoints/sdxl_base_1.0.safetensors\",\n   \"name\": \"sdxl_base_1.0.safetensors\",\n   \"size\": 40000000,\n   \"kind\": \"images\",\n   \"owner\": \"ComfyUI\"\n  },\n  {\n   \"path\": \"<HOME>/home/ComfyUI/models/text_encoders/umt5-xxl-encoder-Q5_K_M.gguf\",\n   \"name\": \"umt5-xxl-encoder-Q5_K_M.gguf\",\n   \"size\": 20000007,\n   \"kind\": \"images\",\n   \"owner\": \"ComfyUI\"\n  }\n ]\n}"
+    }
+  },
   "POST /api/models/use {\"id\":\"gpt-oss-20b\"}": {
     "status": 200,
     "body": {

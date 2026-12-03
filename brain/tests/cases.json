@@ -431,6 +431,7 @@
       "POST /api/models/cancel {}",
       "POST /api/models/cancel {\"again\":1}",
       "POST /api/models/clear {}",
+      "POST /api/models/scan {}",
       "POST /api/models/download {}",
       "POST /api/models/download {\"ids\":[]}",
       "POST /api/models/download {\"ids\":[\"nope\"]}",
@@ -486,7 +487,6 @@
     ]
   },
   "ignoreFiles": {
-    "home/inn/logbook.md": "the logbook is not ported yet (every write adds a line with the time)",
-    "home/inn/bob/model-scan.json": "Node walks the model folders once at start and writes what it found when that walk ends, which can fall inside any early call; no route writes it"
+    "home/inn/logbook.md": "the logbook is not ported yet (every write adds a line with the time)"
   }
 }
