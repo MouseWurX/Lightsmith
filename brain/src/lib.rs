@@ -26,6 +26,7 @@ pub mod place;
 pub mod releases;
 pub mod saving;
 pub mod settings;
+pub mod settings_undo;
 pub mod settings_write;
 pub mod setup;
 pub mod speed;
@@ -251,6 +252,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/models/clear", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/presets", handle: model_writes::presets },
     Route { group: "model-writes", method: "POST", path: "/api/presets/pick", handle: model_writes::preset_pick },
+    Route { group: "model-writes", method: "POST", path: "/api/catalog/latest", handle: catalog::check_now },
+    Route { group: "settings-writes", method: "POST", path: "/api/settings-undo", handle: settings_undo::post },
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.

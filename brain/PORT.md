@@ -55,7 +55,7 @@ not see a change made to a chat it holds in memory.
 | 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 170 requests in 60 recorded cases byte-identical, 7 more Max steps deliberately without thinking, 13 cases replayed only live (tests/prompts.rs); unported settings refused by name |
 | 3 | agent: live loop | POST /api/chat, /api/approve, /api/stop, /api/events, GET /api/queue and POST /api/queue/{cancel,retry,pause,resume,move,remove,clear}, GET /api/turn-changes, POST /api/turn-undo (src/agent/live.rs, stream.rs, run_tools.rs, file_tools.rs, together.rs, stop_words.rs, handoff.rs, turn_changes.rs, chats.rs, self_help.rs) | cut-over: 74 recordings replayed live with the same requests, turn events, saved chat, older file and Undo records (tests/live.rs: every Effort and a mix of them in one chat, the core tools, write_file and edit_file with their diff cards, Allow all, the combined card with some steps ticked, reminders, search_files, show_made, offer_setup for a setting and for something to download, bob_help, Stop on a card and mid-reply, Pause and Resume, stop, wait and wrap words, Undo, history trimming, jobs picked up from the last run, a slow healthy server), with queue.json, the queue events, the status line and the wake after a job as Node's; left: park for Gaming, mid-job messages and the rest in MAP.md |
 | 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
-| 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are Node's last check in memory (Rust gives the never-checked answer), the rest reads files |
+| 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are the last check this brain made while it runs (Check now, POST /api/catalog/latest in model-writes); before one, the never-checked answer. Node's daily check stays Node's |
 | 4 | setup | GET /api/engines/check, /api/capabilities | ported, parity-tested; can switch on now (they read files and run `<engine> --help`). Bob has no GET /api/setup routes |
 | 4 | ctx | GET /api/brain-ctx | ported, parity on 3 place homes; can switch on now (reads the brain files' headers, the engine's --help, Ollama and the `Machine`) |
 | 4 | place | GET /api/brain-place, /api/guppi-cal | ported, parity on 3 place homes; cut-over: job, busy and run are Node's Lab job in memory (Rust gives nothing running) |
@@ -104,10 +104,11 @@ rewound, chat-cleared, chat-faded) go out on the desk's stream when the desk is 
 - Fading in delete mode runs once a minute on its own thread while the desk runs (the agent group), skipping a chat
   Bob is working in, as sweepAll does.
 
-**settings-writes** (settings_write.rs): POST /api/settings, every key in Node's order, each saved as Node saves it
-and answered with the field Node gives back (read from the settings view after the last change, which gives the
-same value). 65 calls on the settings-writes home (a copy of "many", with its odd saved values) compare the answer and
-settings.json after each. Node behaviour kept:
+**settings-writes** (settings_write.rs, settings_undo.rs): POST /api/settings, every key in Node's order, each saved
+as Node saves it and answered with the field Node gives back (read from the settings view after the last change, which
+gives the same value), and POST /api/settings-undo (Put it back). 109 calls on the settings-writes home (a copy of
+"many", with its odd saved values) and 10 on settings-undo compare the answer and the files after each. A folder in a
+call's body is written <HOME>/..., the home copy it is sent to. Node behaviour kept:
 
 - Turning on web search or a cloud helper answers 428 with the privacy card (privacy-services.js, the cards copied
   into bob-tables.json) until the change comes again with x-bob-privacy-ok naming it; bob-core passes that header to
@@ -118,19 +119,48 @@ settings.json after each. Node behaviour kept:
 - Picking a name (callMe) sets userName in memory only: the name, or the Windows name when emptied.
 - A project list with a folder that isn't there saves nothing and answers projectError with the projects as they were.
 - tts.voice is answered only when one is saved (Node's undefined), unlike GET /api/settings, which gives the default.
-- Settings undo on (settingsUndo) answers 501: its last-20 record is Node's settings watcher.
+- autostart: the Start-up shortcut older builds made (APPDATA's Startup\Bob.lnk) is deleted either way; turning it
+  on answers 409 "works when Bob runs as Bob.exe" (Bob.exe's login item, the Lightsmith shell's), before anything
+  later in the change is saved, as Node's throw does.
+- saveDir is checked as saveDirProblem does (missing, a file, a whole drive, Bob's own folders, a test file written
+  and deleted) and saved whole (replaceSettings) with the last ten folders used.
+- session: Node saves the new session before setSession reads where it came from, so a pick from Settings never gets
+  the Gaming aside (sleepySwitch sees the same session on both sides). An unknown id is saved as given, then answers
+  the current session (Normal). The queue is saved either way (queue.json, as saveQueue writes it): by the chat desk
+  when Rust runs the chats, else read and written back as Node's loadQueue and saveQueue leave it. Node also unloads
+  its brains when nothing runs; Lightsmith's engine loads the session's brain with the next job.
+- Settings undo (settingsUndo, turned on from the Health page): every change through config::Settings, from any
+  route, is recorded as config.js tellWatcher does (keys compared as JSON.stringify compares them, so key order
+  counts; the same keys again within a minute fold into one line, which goes when they are back where they were).
+  Put it back saves the old values whole and is not recorded itself.
+- notesFolders answers each folder with missing and vault; housekeeping folders are refused as folderRefusal says
+  (a system folder, Bob's own, the whole home folder, one that isn't there).
+
+What only a running part of Node does after a save is not done, and needs nothing on disk: the housekeeper filling
+memory and document vectors (memoryRecall, docMeaning on) and watching documents (docFresh, notesFolders), the
+engine's memory modes (brainMode, ollamaKeepAlive, quickOnCpu), the idle check (autoSession), the queue's pump
+(chatWhileBusy), the second download slot (downloads), the battery look and the one-minute test on a new card
+(laptopMode, newCardTest: card-seen.json is written as cardCheck writes it), the engine keeper's check
+(engineUpdates turned on: Settings, Engines asks GET /api/engines/latest). Turned off, the document switches delete
+the meaning index (doc-index.json), the tool record goes (tool-record.jsonl), and toolLearningForget deletes
+tool-learning.json. Turning catalogUpdates on fetches the newest brain list through `Outside` as POST
+/api/catalog/latest does (the parity homes never turn it on, as Node would ask GitHub; unit-tested with a fake);
+a list that isn't JSON says so in Lightsmith's words, not V8's.
+
+sandboxCode on answers sandboxWhy ("The sandbox doesn't hold on this replicant matrix (Lightsmith has no sandbox for
+code yet), so this stays off.") and saves nothing: Node's sandbox is its own permission model (selftools.js
+sandboxHolds runs a probe tool under node --permission). Off saves as Node does.
 
 What Node then hands to its window (tray, lookIcon, ownBar, style, look and the tray dot through applyWindowState,
 the focus timer stopped by focusTimer false) is the Lightsmith shell's, as are the engine's own reactions (perWordSent
-cleared by expertsPerWord, the tool-set cache cleared by toolSets, the chat-file import dropped by chatFiles false). A
-change Lightsmith can't make in full yet answers 501 before anything is saved, naming the key: autostart, saveDir,
-session, ollamaKeepAlive and brainMode, memoryRecall, pictureFit, autoSession, catalogUpdates, laptopMode,
-newCardTest on, quickNotes and smartNotes, toolRecord off, toolLearningForget, docTools, docMeaning, docFresh,
-notesFolders, sandboxCode, selfWork, chatWhileBusy, quickOnCpu, housekeeping, engineUpdates, downloads, workshop,
-brainsEngine, labEngine and looks made on the character screen ("c:" ids).
+cleared by expertsPerWord, the tool-set cache cleared by toolSets, the chat-file import dropped by chatFiles false).
+Looks made on the character screen ("c:" ids) are worded as public/avatars.js words them (bob-tables.json keeps
+Node's words for a set of them as the unit test's answers).
 
 **model-writes** (model_writes.rs): POST /api/models/role, /use, /cancel, /pause, /resume, /move, /remove, /clear,
-/download, and POST /api/presets, /api/presets/pick. 49 calls on the model-writes home (a copy of "brains") compare
+/download, and POST /api/presets, /api/presets/pick, /api/catalog/latest (Check now: the newest brain list read from
+GitHub through `Outside` with a connect timeout only, checked as catalog-update.js checks it and kept in
+catalog-latest.json; unit-tested with a fake, never in parity). 49 calls on the model-writes home (a copy of "brains") compare
 the answer, settings.json, downloads.json and chat-presets.json after each. Node behaviour kept:
 
 - downloads.json is Node's list as loadDownloads leaves it at start: an unfinished download is paused ("Bob was
@@ -164,10 +194,10 @@ are left to their own port (/api/lab/*, /api/hands/*, /api/speak, /api/talk*, /a
 | Chats | /api/chat/compact, /api/chat/try, /api/chat/save-test, /api/chats/share, /api/chats/look, /api/chats/bring-in, /api/topics/forget, /api/hk/scan, /api/hk/tidy, /api/hk/run, /api/fade, /api/amnesia | the housekeeping brain's summary, the Recycle Bin (recycle.js), share links, importing other apps' chats, the fade switch's sweep settings |
 | Jobs and the agent | /api/stop-after, /api/jobs/undo, /api/wake, /api/activity, /api/open-at, /api/setup/answer, /api/coding-agents, /api/coding-agents/ask, /api/coding-agents/hook, /api/prompts, /api/checkins | the desk's Stop after, undoing a finished job's files, waking the brain, the first-run plan and the download it starts, coding agents outside Bob, the / menu's saved prompts, check-ins |
 | Memory and documents | /api/memory/forget, /api/memory/recall, /api/memory/text, /api/digest/now, /api/howtos/answer, /api/howtos/edit, /api/howtos/delete, /api/own-kit/delete, /api/own-kit/restore, /api/own-kit/purge, /api/refs, /api/refs/update, /api/refs/delete, /api/refs/upright, /api/save-as, /api/diagram/save | memory files and their vectors, the weekly digest, how-tos and Bob's own kit (with their shelf), attached files, Save as through FFmpeg |
-| Harness switches | /api/harness, /api/harness/clear, /api/harness/show, /api/settings-undo, /api/quiet, /api/weekly, /api/guest, /api/crash/report | harness.js records, Settings undo's last 20, quiet hours, the weekly report, guest chats, crash reports |
+| Harness switches | /api/harness, /api/harness/clear, /api/harness/show, /api/quiet, /api/weekly, /api/guest, /api/crash/report | harness.js records, clearing Settings undo's list, quiet hours, the weekly report, guest chats, crash reports |
 | Settings and this computer | /api/everyday/spending, /api/everyday/seen, /api/everyday/focus, /api/everyday/profiles, /api/users/switch, /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/backup, /api/backup/save, /api/backup/now, /api/backup/restore, /api/backup/pick, /api/backup/browse, /api/backup/restart, /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/clipboard, /api/open, /api/home, /api/file/info, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
 | The app itself | /api/window-front, /api/window-bar, /api/watchdog/restart, /api/update/start, /api/update/restart, /api/uninstall, /api/quit | the Lightsmith shell (window, updates, quitting), not the brain |
-| Brains and engines | /api/models/scan, /api/models/download (a real one), /api/models/resume, /api/catalog/latest, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/engines/back, /api/engines/remove, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | the download manager, the signed list fetch, Hugging Face search, engine folders, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
+| Brains and engines | /api/models/scan, /api/models/download (a real one), /api/models/resume, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/engines/back, /api/engines/remove, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | the download manager, the signed list fetch, Hugging Face search, engine folders, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
 | Games | /api/adventure/*, /api/games/* | the adventure and word games with their saved stories |
 
 ## Settings (config.rs, settings.rs)
@@ -213,7 +243,7 @@ running; they move to Rust's own state at cut-over.
 | passcodeLock.open | false | the vault key held after the passcode is typed |
 | computerLabRoom, openscadHere, platform, os, features, autostart | from `Machine` | the computer itself |
 
-Not ported in the view: looks made on the character screen ("c:" ids) read as the default look's words.
+Looks made on the character screen ("c:" ids) are worded as public/avatars.js words them.
 
 ## Brains, catalogue and setup (models.rs, catalog.rs, setup.rs, brains.rs, host.rs)
 
@@ -239,7 +269,6 @@ Writes that stay Node's, and what each would take:
 | POST /api/models/download (a real one), /resume, /move while one waits its turn | the download manager: queue and retries, resume from pieces, Hugging Face sign-in, sha256 checks, the engine installs it starts, the equip plan (b.equip) and a waiting chat job (b.thenJob). The checks before a download and the rest of the list changes are ported (model-writes) |
 | POST /api/models/role and /use for Maestro or Chatterbox | asking Maestro what it has, and the voice workshop's check |
 | POST /api/models/scan | the folder walk (ported, in memory) plus writing model-scan.json and telling the running engine |
-| POST /api/catalog/latest | the signed fetch of the newest list, its checks (ported) and writing catalog-latest.json |
 | POST /api/setup/answer | the first-run plan: equip choices, settings writes and the downloads they start |
 | POST /api/engines/back, /remove | swapping engine folders with their .previous copy and stopping the running engine |
 

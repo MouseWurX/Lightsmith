@@ -298,9 +298,106 @@ pub(crate) fn lab_room(total: Option<u64>) -> Value {
 }
 
 /// look.js lookText. Looks made on the character screen ("c:" ids) are not ported: they read as the default look.
-fn look_text(id: Option<&Value>) -> String {
+pub(crate) fn look_text(id: Option<&Value>) -> String {
+    if let Some(what) = id.and_then(Value::as_str).and_then(own_design_words) {
+        return format!("\"Your own design\": {}", what.trim_end_matches('.'));
+    }
     let t = &tables()["lookTexts"];
     id.and_then(Value::as_str).and_then(|i| t.get(i)).and_then(Value::as_str).unwrap_or_else(|| tables()["defaultLookText"].as_str().unwrap_or("")).to_string()
+}
+
+/// public/avatars.js decodeParts and compose's words: what a look made on the character screen ("c:" then the parts in
+/// order, dotted) is, or None when the id isn't one.
+pub(crate) fn own_design_words(id: &str) -> Option<String> {
+    const FACE_WORDS: [&str; 8] = ["calm", "keen", "wide-eyed", "squinting", "bright", "sleepy", "fierce", "friendly"];
+    const HAIR_WORDS: &[(&str, &str)] = &[("short", "short * hair"), ("buzz", "buzz-cut * hair"), ("spiky", "spiky * hair"), ("sidepart", "side-parted * hair"), ("bald", "a bald top and * sides"), ("mohawk", "a * mohawk"), ("curly", "curly * hair"), ("tied", "tied-back * hair"), ("long", "long * hair"), ("bob", "bobbed * hair"), ("ponytail", "* hair in a ponytail"), ("bun", "* hair in a bun"), ("pixie", "pixie-cut * hair"), ("curls", "curly * hair"), ("braids", "braided * hair"), ("swept", "swept * hair")];
+    let av = &tables()["avatar"];
+    let rest = id.strip_prefix("c:")?;
+    if rest.is_empty() || rest.len() > 80 || !rest.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'.') {
+        return None;
+    }
+    let order: Vec<&str> = av["partOrder"].as_array()?.iter().filter_map(Value::as_str).collect();
+    let vals: Vec<&str> = rest.split('.').collect();
+    if vals.len() != order.len() {
+        return None;
+    }
+    let mut p = std::collections::HashMap::new();
+    for (k, v) in order.iter().zip(&vals) {
+        if !av["parts"][*k].as_array().is_some_and(|l| l.iter().any(|x| x.as_str() == Some(v))) {
+            return None;
+        }
+        p.insert(*k, *v);
+    }
+    let n_of = |k: &str| p[k].parse::<usize>().unwrap_or(0);
+    let colour = |group: &str, i: usize| {
+        let list = av["colourNames"][group].as_array().cloned().unwrap_or_default();
+        list.get(i % list.len().max(1)).and_then(Value::as_str).unwrap_or("").to_string()
+    };
+    let an = |w: &str| format!("{} {w}", if w.starts_with(|c: char| "aeiouAEIOU".contains(c)) { "an" } else { "a" });
+    let cap = |s: String| {
+        let mut c = s.chars();
+        c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    };
+    let face = FACE_WORDS[n_of("face") % 8];
+    let body = p["body"];
+    let words;
+    let monsters = ["beast", "crawler", "blob", "giant"];
+    if monsters.contains(&body) {
+        let kind = if body == "giant" { "big humanoid" } else { body };
+        words = format!("{} with {face} eyes", an(&format!("{}-coloured {kind}", colour("monster", n_of("skin")).to_lowercase())));
+        if body != "giant" {
+            return Some(cap(words));
+        }
+    } else if body == "robot" {
+        words = format!("{} robot with a {face} face", an(&colour("metal", n_of("skin")).to_lowercase()));
+    } else if body == "alien" {
+        words = format!("{} alien with a {face} face", an(&colour("alien", n_of("skin")).to_lowercase()));
+    } else {
+        let hc = colour("hair", n_of("hc")).to_lowercase();
+        let hair = if p["hair"] == "none" {
+            "no hair".to_string()
+        } else {
+            let w = HAIR_WORDS.iter().find(|(k, _)| *k == p["hair"]).map(|(_, w)| w.to_string()).unwrap_or_else(|| format!("{} * hair", p["hair"])).replacen('*', &hc, 1);
+            match w.strip_prefix("a ") {
+                Some(r) if r.starts_with(|c: char| "aeiouAEIOU".contains(c)) => format!("an {r}"),
+                _ => w,
+            }
+        };
+        let build = match p["build"] {
+            "regular" => "a",
+            "slim" => "a slim",
+            _ => "a broad",
+        };
+        let beard = match p["beard"] {
+            "none" => String::new(),
+            "full" => " and a full beard".into(),
+            "mustache" => " and a moustache".into(),
+            b => format!(" and a {b}"),
+        };
+        words = format!("{build} {} with {hair}{beard}{}", if body == "f" { "woman" } else { "man" }, if p["glasses"] == "1" { ", glasses" } else { "" });
+    }
+    let mut kit = Vec::new();
+    if body == "giant" && p["armour"] == "none" {
+        kit.push("bare-chested".to_string());
+    } else if p["armour"] == "none" {
+        kit.push(format!("in {}", match p["outfit"] {
+            "labcoat" => "a lab coat".to_string(),
+            "armor" => "armour".to_string(),
+            o => format!("a {o}"),
+        }));
+    } else {
+        kit.push(format!("in {}", match p["armour"] {
+            "chain" => "chain mail".to_string(),
+            "robe" => "a robe".to_string(),
+            a => format!("{a} armour"),
+        }));
+    }
+    if p["weapon"] != "none" {
+        kit.push(format!("with a{} {}{}", if p["weapon"] == "axe" { "n" } else { "" }, p["weapon"], if p["shield"] != "none" { " and a shield" } else { "" }));
+    } else if p["shield"] != "none" {
+        kit.push("with a shield".into());
+    }
+    Some(cap(format!("{words}, {}", kit.join(", "))))
 }
 
 /// public/personality.js cleanPersonality.
@@ -658,7 +755,7 @@ fn keep_time(cfg: &Value) -> String {
     }
 }
 /// brain-mode.js brainMode.
-fn brain_mode(cfg: &Value) -> &'static str {
+pub(crate) fn brain_mode(cfg: &Value) -> &'static str {
     let keep = get(cfg, "ollamaKeepAlive");
     if get(cfg, "brainMode").and_then(Value::as_str) == Some("always") || (keep.is_some() && string(keep) == "-1") {
         "always"
@@ -754,7 +851,7 @@ fn real(p: &Path) -> PathBuf {
         _ => p.to_path_buf(),
     }
 }
-fn is_inside(root: &Path, target: &Path) -> bool {
+pub(crate) fn is_inside(root: &Path, target: &Path) -> bool {
     let (r, t) = (real(&js::resolve(root)), real(&js::resolve(target)));
     t == r || t.starts_with(&r)
 }
@@ -1149,6 +1246,15 @@ fn profiles_view(cfg: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_design_looks_read_as_node_words_them() {
+        let samples = tables()["avatar"]["samples"].as_object().unwrap();
+        assert!(samples.len() > 20);
+        for (id, want) in samples {
+            assert_eq!(&look_text(Some(&json!(id))), want.as_str().unwrap(), "{id}");
+        }
+    }
 
     #[test]
     fn memory_lines_count_per_project() {

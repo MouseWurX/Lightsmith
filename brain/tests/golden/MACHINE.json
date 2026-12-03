@@ -7,11 +7,11 @@
   "arch": "x64",
   "homeDir": "/root",
   "userName": "root",
-  "totalMem": 16868556800,
-  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "totalMem": 16868655104,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
   "gpu": null,
-  "appDir": "/home/user/lightsmith/target/release/deps",
-  "diskFree": 60001628160,
+  "appDir": "/home/user/lightsmith/.claude/worktrees/agent-a2fe1deb140d3a7c1/target/release/deps",
+  "diskFree": 57127153664,
   "env": {
     "HOME": "/root"
   }

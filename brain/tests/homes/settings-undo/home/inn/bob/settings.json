@@ -1,0 +1,14 @@
+{
+  "settingsUndo": true,
+  "catName": "Tom",
+  "tray": false,
+  "personality": {
+    "wit": 3
+  },
+  "defaultsSeen": [
+    "tesseract-icon",
+    "scut-400",
+    "stock-qwen-brains",
+    "native-hearing"
+  ]
+}

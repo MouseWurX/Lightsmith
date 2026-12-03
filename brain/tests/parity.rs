@@ -185,6 +185,19 @@ fn parse_call(c: &str) -> (String, String, Option<Value>) {
     (m, p, b)
 }
 
+/// <HOME> in a call's body is the home copy it is sent to (a folder for the Save folder, say), in every string.
+fn at_home(body: Option<Value>, root: &Path) -> Option<Value> {
+    fn walk(v: Value, root: &str) -> Value {
+        match v {
+            Value::String(s) => Value::String(s.replace("<HOME>", root)),
+            Value::Array(a) => Value::Array(a.into_iter().map(|x| walk(x, root)).collect()),
+            Value::Object(o) => Value::Object(o.into_iter().map(|(k, x)| (k, walk(x, root))).collect()),
+            x => x,
+        }
+    }
+    body.map(|b| walk(b, &root.to_string_lossy()))
+}
+
 /// "POST!web-search /api/settings ..." sends x-bob-privacy-ok: web-search, as the page does once its privacy card
 /// is confirmed.
 fn privacy_ok(method: &str) -> (&str, &str) {
@@ -305,11 +318,12 @@ fn masked(text: &str, root: &str, w: Window) -> String {
     }).into_owned();
     // A message stamped with a new id (chats.js newMsgId: eight random hex digits); ids the home came with stay.
     static ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let id = ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"[0-9a-f]{8}""#).unwrap());
-    id.replace_all(&t, |c: &regex::Captures| {
-        let v = &c[0][c[0].len() - 9..c[0].len() - 1];
-        if known_id(v) { c[0].to_string() } else { format!(r#""id":{}"<NEWID>""#, &c[1]) }
-    }).into_owned()
+    let id = ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"([0-9a-f]{8})""#).unwrap());
+    t = id.replace_all(&t, |c: &regex::Captures| if known_id(&c[2]) { c[0].to_string() } else { format!(r#""id":{}"<NEWID>""#, &c[1]) }).into_owned();
+    // A Settings undo line's new id (eight random letters and digits, then its time).
+    static UNDO_ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let undo = UNDO_ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"([0-9a-z]{8})"(,\s*"at":)"#).unwrap());
+    undo.replace_all(&t, |c: &regex::Captures| if known_id(&c[2]) { c[0].to_string() } else { format!(r#""id":{}"<NEWID>"{}"#, &c[1], &c[3]) }).into_owned()
 }
 
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
@@ -321,7 +335,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146097 + doe - 719468
 }
 
-/// The eight-hex-digit words already in the home being tested: ids the home came with, never masked as new.
+/// The eight-letter-or-digit words already in the home being tested: ids the home came with, never masked as new.
 static KNOWN_IDS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 fn known_id(s: &str) -> bool {
@@ -329,7 +343,7 @@ fn known_id(s: &str) -> bool {
 }
 
 fn learn_ids(root: &Path) {
-    let re = regex::Regex::new(r"\b[0-9a-f]{8}\b").unwrap();
+    let re = regex::Regex::new(r"\b[0-9a-z]{8}\b").unwrap();
     let mut known = KNOWN_IDS.lock().unwrap();
     known.clear();
     for b in snapshot(root).values() {
@@ -371,7 +385,18 @@ fn masked_value(v: Value, root: &Path, w: Window) -> Value {
             Value::String(s) if s.len() == 8 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) && !known_id(&s) => json!("<NEWID>"),
             Value::String(s) => Value::String(masked(&s, root, w)),
             Value::Array(a) => Value::Array(a.into_iter().map(|x| walk(x, root, w)).collect()),
-            Value::Object(o) => Value::Object(o.into_iter().map(|(k, x)| (k, walk(x, root, w))).collect()),
+            // A Settings undo line (id, at, changes): its new id is eight random letters and digits.
+            Value::Object(o) => {
+                let undo_line = o.contains_key("at") && o.contains_key("changes");
+                Value::Object(
+                    o.into_iter()
+                        .map(|(k, x)| match x {
+                            Value::String(s) if undo_line && k == "id" && !known_id(&s) => (k, json!("<NEWID>")),
+                            x => (k, walk(x, root, w)),
+                        })
+                        .collect(),
+                )
+            }
             other => other,
         }
     }
@@ -482,6 +507,7 @@ fn rust_answers_as_node_does() {
                 let mut m = BTreeMap::new();
                 for c in &calls {
                     let (method, path, body) = parse_call(c);
+                    let body = at_home(body, &t.0);
                     let write = method != "GET";
                     let before = if write { snapshot(&t.0) } else { BTreeMap::new() };
                     let t0 = now_ms();
@@ -544,6 +570,7 @@ fn rust_answers_as_node_does() {
         let brain = Brain::with_machine(home_dir, machine);
         for c in &calls {
             let (method, path, body) = parse_call(c);
+            let body = at_home(body, &t.0);
             let write = method != "GET";
             let before = if write { snapshot(&t.0) } else { BTreeMap::new() };
             let t0 = now_ms();
