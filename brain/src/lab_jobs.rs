@@ -1203,29 +1203,6 @@ pub fn stop(_b: &Brain, c: &Call) -> Reply {
     Reply::ok(json!({ "stopped": false }))
 }
 
-/// A step's job file (protocol/step-job.json or protocol/job.json): not running means nothing to stop. A running one
-/// is a program Node started; stopping it (its process, its run record, its half-made files) is not ported yet.
-fn stop_file(b: &Brain, c: &Call, name: &str, what: &str) -> Reply {
-    if !c.local {
-        return not_local();
-    }
-    let job = js::read_json_strict(&lab_dir(&b.cfg()).join("protocol").join(name)).filter(|j| !j.is_null());
-    match job {
-        Some(j) if get(&j, "state") == Some(&json!("running")) => Reply::err(501, &format!("not ported yet: stopping a running {what} (its process)")),
-        _ => Reply::ok(json!({ "stopped": false })),
-    }
-}
-
-/// POST /api/lab/step/stop: lab-step-run.js stepStop.
-pub fn step_stop(b: &Brain, c: &Call) -> Reply {
-    stop_file(b, c, "step-job.json", "Lab step")
-}
-
-/// POST /api/lab/protocol/stop: lab-protocol.js protocolStop.
-pub fn protocol_stop(b: &Brain, c: &Call) -> Reply {
-    stop_file(b, c, "job.json", "protocol step")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
