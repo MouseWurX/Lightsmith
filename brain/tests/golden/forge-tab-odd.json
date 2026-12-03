@@ -1,4 +1,93 @@
 {
+  "GET /api/lab/console": {
+    "status": 200,
+    "body": {
+      "allowed": false,
+      "local": true,
+      "next": 0,
+      "first": 0,
+      "lines": [],
+      "server": {
+        "state": "off"
+      },
+      "target": "",
+      "bob": {
+        "on": false,
+        "ready": false,
+        "name": "",
+        "why": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+      },
+      "relay": "",
+      "job": null,
+      "replying": false,
+      "hold": false,
+      "toJob": true,
+      "labJobs": [],
+      "pending": [],
+      "rental": null,
+      "setup": {
+        "temperature": 0.7,
+        "top_p": 0.95,
+        "top_k": 40,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "none",
+        "system": ""
+      },
+      "talkRev": 0,
+      "talk": [],
+      "waiting": [],
+      "buttons": [],
+      "brains": [],
+      "history": {
+        "server": [],
+        "chat": []
+      }
+    }
+  },
+  "GET /api/lab/console/choices": {
+    "status": 200,
+    "body": {
+      "engines": [
+        {
+          "id": "",
+          "name": "The one Bob's brains use",
+          "found": false
+        },
+        {
+          "id": "brainengine",
+          "name": "Brain Engine",
+          "found": false
+        },
+        {
+          "id": "llamacpp",
+          "name": "Plain llama.cpp",
+          "found": false
+        }
+      ],
+      "brains": [],
+      "rental": {
+        "brains": [],
+        "cards": [],
+        "usual": [],
+        "engines": [
+          {
+            "id": "plain",
+            "name": "Plain llama.cpp"
+          }
+        ],
+        "plans": []
+      }
+    }
+  },
   "GET /api/lab/forge": {
     "status": 400,
     "body": {
@@ -10,6 +99,42 @@
     "body": {
       "error": "Cannot read properties of null (reading 'category')"
     }
+  },
+  "POST /api/lab/console/allow {\"on\":true}": {
+    "status": 200,
+    "body": {
+      "allowed": true
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"labForgeStart\": true,\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labConsole\": true\n}"
+    }
+  },
+  "POST /api/lab/console/rental/plan {\"form\":{\"brain\":\"hf:a/b:c.gguf\",\"hours\":30,\"dollars\":0}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Bob can't find the Forge: the model-lab folder of Bob's source."
+      ],
+      "notes": [],
+      "summary": [],
+      "card": null
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"status\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/stop {}": {
+    "status": 200,
+    "body": {
+      "stopped": [],
+      "cardUp": false
+    },
+    "files": {}
   },
   "POST /api/lab/forge/card {\"id\":\"p\"}": {
     "status": 400,

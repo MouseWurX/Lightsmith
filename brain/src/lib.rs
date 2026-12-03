@@ -24,6 +24,7 @@ pub mod everyday;
 pub mod files;
 pub mod forge;
 pub mod forge_run;
+pub mod lab_console;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -208,18 +209,20 @@ pub struct Brain {
     pub box_cache: std::sync::Arc<secret_box::BoxCache>,
     /// The kept voice workers (Kokoro, Chatterbox), stopped after ten quiet minutes.
     pub voices: std::sync::Arc<voice_run::Workers>,
+    /// The Lab's Forge console (group "forge-console"): its record, relay, command and Chat, made on first use.
+    pub console: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<lab_console::Console>>>,
 }
 
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), console: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -267,8 +270,13 @@ impl Brain {
         }
     }
 
+    /// The Forge console for this brain (lab.labConsole()), made on first use and kept while a brain holds it.
+    pub fn console(&self) -> std::sync::Arc<lab_console::Console> {
+        self.console.get_or_init(|| lab_console::Console::new(self)).clone()
+    }
+
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), console: self.console.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -383,6 +391,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "forge-run", method: "POST", path: "/api/lab/forge/start", handle: forge_run::post_start },
     Route { group: "forge-run", method: "POST", path: "/api/lab/forge/stop", handle: forge_run::post_stop },
     Route { group: "forge-run", method: "POST", path: "/api/lab/forge/hf", handle: forge_run::post_hf },
+    Route { group: "forge-console", method: "GET", path: "/api/lab/console", handle: lab_console::get_console },
+    Route { group: "forge-console", method: "GET", path: "/api/lab/console/choices", handle: lab_console::get_choices },
+    Route { group: "forge-console", method: "GET", path: "/api/lab/console/*", handle: lab_console::get_other },
+    Route { group: "forge-console", method: "POST", path: "/api/lab/console/*", handle: lab_console::post_console },
     // Bob-Net's reads (bob_net.rs). "bob-net" answers from files (can switch on now); "bob-net-live" is cut-over: the
     // other Bobs' hellos, introductions, pairings and a lent card are Node's memory, and Rust holds none (501 where the
     // answer needs another Bob or this computer's networks).

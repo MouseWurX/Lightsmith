@@ -1,4 +1,1102 @@
 {
+  "GET /api/lab/console": {
+    "status": 200,
+    "body": {
+      "allowed": false,
+      "local": true,
+      "next": 25,
+      "first": 1,
+      "lines": [
+        {
+          "seq": 1,
+          "ch": "tool",
+          "text": "— following Forge run 2026-11-06 —",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 2,
+          "ch": "server",
+          "text": "rented pod abc123def on NVIDIA H200 $3.99/h",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 3,
+          "ch": "model",
+          "text": "  [hidden]",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 4,
+          "ch": "server",
+          "text": "downloaded Riker-Q4_K_M.gguf",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 5,
+          "ch": "server",
+          "text": "downloaded Riker-Q4_K_M.gguf",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 6,
+          "ch": "server",
+          "text": "downloaded Data-Q8_0.gguf.gguf",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 7,
+          "ch": "tool",
+          "text": "cost so far $3.50",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 8,
+          "ch": "tool",
+          "text": "",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 9,
+          "ch": "tool",
+          "text": "$12.25 total, [hidden] used",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 10,
+          "ch": "server",
+          "text": "all Bobs downloaded",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 11,
+          "ch": "tool",
+          "text": "— following Forge run 2026-11-07 —",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 12,
+          "ch": "tool",
+          "text": "started",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 13,
+          "ch": "tool",
+          "text": "[hidden] shown",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 14,
+          "ch": "model",
+          "text": "step 1",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 15,
+          "ch": "model",
+          "text": "step 2",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 16,
+          "ch": "model",
+          "text": "step 3",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 17,
+          "ch": "model",
+          "text": "step 4",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 18,
+          "ch": "model",
+          "text": "step 5",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 19,
+          "ch": "model",
+          "text": "step 6",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 20,
+          "ch": "model",
+          "text": "step 7",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 21,
+          "ch": "server",
+          "text": "hours cap reached, stopped",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 22,
+          "ch": "tool",
+          "text": "— following Forge run 2026-11-08 —",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 23,
+          "ch": "tool",
+          "text": "",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 24,
+          "ch": "tool",
+          "text": "hello",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 25,
+          "ch": "tool",
+          "text": "",
+          "nl": true,
+          "kind": ""
+        }
+      ],
+      "server": {
+        "state": "off"
+      },
+      "target": "",
+      "bob": {
+        "on": false,
+        "ready": false,
+        "name": "",
+        "why": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+      },
+      "relay": "",
+      "job": null,
+      "replying": false,
+      "hold": false,
+      "toJob": true,
+      "labJobs": [],
+      "pending": [],
+      "rental": null,
+      "setup": {
+        "temperature": 0.7,
+        "top_p": 0.95,
+        "top_k": 40,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "none",
+        "system": ""
+      },
+      "talkRev": 0,
+      "talk": [],
+      "waiting": [],
+      "buttons": [],
+      "brains": [],
+      "history": {
+        "server": [],
+        "chat": []
+      }
+    }
+  },
+  "GET /api/lab/console/choices": {
+    "status": 200,
+    "body": {
+      "engines": [
+        {
+          "id": "",
+          "name": "The one Bob's brains use",
+          "found": false
+        },
+        {
+          "id": "brainengine",
+          "name": "Brain Engine",
+          "found": false
+        },
+        {
+          "id": "llamacpp",
+          "name": "Plain llama.cpp",
+          "found": false
+        }
+      ],
+      "brains": [],
+      "rental": {
+        "brains": [],
+        "cards": [
+          "NVIDIA H200"
+        ],
+        "usual": [
+          "NVIDIA H200"
+        ],
+        "engines": [
+          {
+            "id": "plain",
+            "name": "Plain llama.cpp"
+          }
+        ],
+        "plans": [
+          {
+            "id": "empty",
+            "note": "",
+            "hours": 0,
+            "dollars": 0,
+            "cards": []
+          },
+          {
+            "id": "zeta",
+            "note": "123",
+            "hours": 0,
+            "dollars": 0,
+            "cards": []
+          },
+          {
+            "id": "bench-bobert",
+            "note": "Bench plan.",
+            "hours": 5,
+            "dollars": 9,
+            "cards": [
+              "NVIDIA H200"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "GET /api/lab/console/nope": {
+    "status": 404,
+    "body": {
+      "error": "no"
+    }
+  },
+  "GET /api/lab/console?since=3&talk=0": {
+    "status": 200,
+    "body": {
+      "allowed": true,
+      "local": true,
+      "next": 89,
+      "first": 1,
+      "lines": [
+        {
+          "seq": 4,
+          "ch": "server",
+          "text": "downloaded Riker-Q4_K_M.gguf",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 5,
+          "ch": "server",
+          "text": "downloaded Riker-Q4_K_M.gguf",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 6,
+          "ch": "server",
+          "text": "downloaded Data-Q8_0.gguf.gguf",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 7,
+          "ch": "tool",
+          "text": "cost so far $3.50",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 8,
+          "ch": "tool",
+          "text": "",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 9,
+          "ch": "tool",
+          "text": "$12.25 total, [hidden] used",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 10,
+          "ch": "server",
+          "text": "all Bobs downloaded",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 11,
+          "ch": "tool",
+          "text": "— following Forge run 2026-11-07 —",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 12,
+          "ch": "tool",
+          "text": "started",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 13,
+          "ch": "tool",
+          "text": "[hidden] shown",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 14,
+          "ch": "model",
+          "text": "step 1",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 15,
+          "ch": "model",
+          "text": "step 2",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 16,
+          "ch": "model",
+          "text": "step 3",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 17,
+          "ch": "model",
+          "text": "step 4",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 18,
+          "ch": "model",
+          "text": "step 5",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 19,
+          "ch": "model",
+          "text": "step 6",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 20,
+          "ch": "model",
+          "text": "step 7",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 21,
+          "ch": "server",
+          "text": "hours cap reached, stopped",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 22,
+          "ch": "tool",
+          "text": "— following Forge run 2026-11-08 —",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 23,
+          "ch": "tool",
+          "text": "",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 24,
+          "ch": "tool",
+          "text": "hello",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 25,
+          "ch": "tool",
+          "text": "",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 26,
+          "ch": "server",
+          "text": "> help",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 27,
+          "ch": "server",
+          "text": "Server side. Commands:",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 28,
+          "ch": "server",
+          "text": "  load <brain> [--ctx 8192] [--unload]   load a brain here (--unload: unload Bob's brain from the card first)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 29,
+          "ch": "server",
+          "text": "  unload                                 stop the brain loaded here",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 30,
+          "ch": "server",
+          "text": "  target <https link> | target off       send the relay to a server somewhere else, like a rented card's brain",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 31,
+          "ch": "server",
+          "text": "  health | props | slots | models        ask the server, through the relay",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 32,
+          "ch": "server",
+          "text": "  get <path>   post <path> <json>        any request, through the relay",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 33,
+          "ch": "server",
+          "text": "  hold on | hold off                     hold each request from a tool, to read, fix or drop it first",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 34,
+          "ch": "server",
+          "text": "  pods                                   list the Forge's rented cards (forge --status)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 35,
+          "ch": "server",
+          "text": "  kill <podId>                           delete that one rented card (forge --kill <podId>)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 36,
+          "ch": "server",
+          "text": "  watch | watch <number> | watch off     follow another log from the model-lab out folder",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 37,
+          "ch": "server",
+          "text": "  node <script.mjs> [words…]             a model-lab script; {url} is the server loaded here (through the relay)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 38,
+          "ch": "server",
+          "text": "  python <script.py> [words…]            the same, for Python",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 39,
+          "ch": "server",
+          "text": "  forge --status | --places | --kill <podId>",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 40,
+          "ch": "server",
+          "text": "  stop                                   stop the running command and everything it started (never a rental)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 41,
+          "ch": "server",
+          "text": "  status | clear | help",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 42,
+          "ch": "server",
+          "text": "While a command runs, what you type goes to it, as if typed in its window. Untick \"to the command\" to talk to the server.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 43,
+          "ch": "server",
+          "text": "> health",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 44,
+          "ch": "server",
+          "text": "> health",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 45,
+          "ch": "server",
+          "text": "No server is loaded. load <brain> first, or target <link>.",
+          "nl": true,
+          "kind": "error"
+        },
+        {
+          "seq": 46,
+          "ch": "server",
+          "text": "> target http://192.0.2.7:8080",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 47,
+          "ch": "server",
+          "text": "> target off",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 48,
+          "ch": "server",
+          "text": "The relay has no server now.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 49,
+          "ch": "tool",
+          "text": "> node nope.mjs",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 50,
+          "ch": "tool",
+          "text": "> node ../x.mjs",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 51,
+          "ch": "tool",
+          "text": "> python",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 52,
+          "ch": "server",
+          "text": "> forge --kill",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 53,
+          "ch": "server",
+          "text": "> forge --places eu;x y",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 54,
+          "ch": "server",
+          "text": "> forge --start",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 55,
+          "ch": "server",
+          "text": "> kill",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 56,
+          "ch": "server",
+          "text": "> get props",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 57,
+          "ch": "server",
+          "text": "> post /x {oops",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 58,
+          "ch": "server",
+          "text": "> status",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 59,
+          "ch": "server",
+          "text": "No brain is loaded here.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 60,
+          "ch": "server",
+          "text": "Relay: not started.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 61,
+          "ch": "server",
+          "text": "No command is running.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 62,
+          "ch": "server",
+          "text": "> watch",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 63,
+          "ch": "server",
+          "text": "  1  notes.txt  (0 min ago)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 64,
+          "ch": "server",
+          "text": "  2  file.txt  (0 min ago)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 65,
+          "ch": "server",
+          "text": "  3  forge-2026-11-06T09-00-00.log  (0 min ago)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 66,
+          "ch": "server",
+          "text": "  4  forge-x.log  (0 min ago)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 67,
+          "ch": "server",
+          "text": "  5  other.log  (0 min ago)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 68,
+          "ch": "server",
+          "text": "  6  forge-2026-11-08T11-00-00.log  (0 min ago)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 69,
+          "ch": "server",
+          "text": "  7  forge-2026-11-07T10-00-00.log  (0 min ago)",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 70,
+          "ch": "server",
+          "text": "> watch 4",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 71,
+          "ch": "tool",
+          "text": "— following Watching forge-x.log —",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 72,
+          "ch": "tool",
+          "text": "not a timeline",
+          "nl": true,
+          "kind": ""
+        },
+        {
+          "seq": 73,
+          "ch": "server",
+          "text": "> watch off",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 74,
+          "ch": "server",
+          "text": "Not following another log.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 75,
+          "ch": "server",
+          "text": "> load",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 76,
+          "ch": "server",
+          "text": "No brains here yet. Get one in Get models.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 77,
+          "ch": "server",
+          "text": "> load nope --ctx 4096",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 78,
+          "ch": "server",
+          "text": "> load x --ctx 9",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 79,
+          "ch": "server",
+          "text": "Nothing is running.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 80,
+          "ch": "server",
+          "text": "> rm -rf x",
+          "nl": true,
+          "kind": "cmd"
+        },
+        {
+          "seq": 81,
+          "ch": "server",
+          "text": "Bob has no brain loaded right now. Say anything to him in the chat, then come back.",
+          "nl": true,
+          "kind": "error"
+        },
+        {
+          "seq": 82,
+          "ch": "server",
+          "text": "The Chat and tools no longer use Bob's brain.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 83,
+          "ch": "server",
+          "text": "There's no RUNPOD_API_KEY for the rental service, so the Lab can't ask which cards are up. Settings > Rented brains says how to add it.",
+          "nl": true,
+          "kind": "error"
+        },
+        {
+          "seq": 84,
+          "ch": "server",
+          "text": "There's no RUNPOD_API_KEY for the rental service.",
+          "nl": true,
+          "kind": "error"
+        },
+        {
+          "seq": 85,
+          "ch": "server",
+          "text": "Look for rented cards again first: the list is more than ten minutes old.",
+          "nl": true,
+          "kind": "error"
+        },
+        {
+          "seq": 86,
+          "ch": "server",
+          "text": "The Forge run is stopped. It hadn't rented a card yet.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 87,
+          "ch": "server",
+          "text": "Nothing is loaded here.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 88,
+          "ch": "server",
+          "text": "Nothing was running.",
+          "nl": true,
+          "kind": "note"
+        },
+        {
+          "seq": 89,
+          "ch": "server",
+          "text": "Pick a brain.",
+          "nl": true,
+          "kind": "error"
+        }
+      ],
+      "server": {
+        "state": "off"
+      },
+      "target": "",
+      "bob": {
+        "on": false,
+        "ready": false,
+        "name": "",
+        "why": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+      },
+      "relay": "",
+      "job": null,
+      "replying": false,
+      "hold": false,
+      "toJob": false,
+      "labJobs": [],
+      "pending": [],
+      "rental": null,
+      "setup": {
+        "temperature": 0.33,
+        "top_p": 0.95,
+        "top_k": 200,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "bob",
+        "system": "Be brief."
+      },
+      "talkRev": 5,
+      "talk": [
+        {
+          "n": 1,
+          "who": "error",
+          "text": "That tool call has its answer already.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        }
+      ],
+      "waiting": [],
+      "buttons": [
+        {
+          "label": "Hi there",
+          "side": "chat",
+          "line": "help"
+        }
+      ],
+      "brains": [],
+      "history": {
+        "server": [
+          "help",
+          "health",
+          "target http://192.0.2.7:8080",
+          "target off",
+          "node nope.mjs",
+          "node ../x.mjs",
+          "python",
+          "forge --kill",
+          "forge --places eu;x y",
+          "forge --start",
+          "kill",
+          "get props",
+          "post /x {oops",
+          "status",
+          "watch",
+          "watch 4",
+          "watch off",
+          "load",
+          "load nope --ctx 4096",
+          "load x --ctx 9",
+          "a \"b",
+          "stop",
+          "rm -rf x"
+        ],
+        "chat": [
+          "hi",
+          "hi there",
+          "help"
+        ]
+      }
+    }
+  },
+  "GET /api/lab/console?talk=x": {
+    "status": 200,
+    "body": {
+      "allowed": true,
+      "local": true,
+      "next": 89,
+      "first": 0,
+      "lines": [],
+      "server": {
+        "state": "off"
+      },
+      "target": "",
+      "bob": {
+        "on": false,
+        "ready": false,
+        "name": "",
+        "why": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+      },
+      "relay": "",
+      "job": null,
+      "replying": false,
+      "hold": false,
+      "toJob": false,
+      "labJobs": [],
+      "pending": [],
+      "rental": null,
+      "setup": {
+        "temperature": 0.33,
+        "top_p": 0.95,
+        "top_k": 200,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "bob",
+        "system": "Be brief."
+      },
+      "talkRev": 5,
+      "talk": [
+        {
+          "n": 1,
+          "who": "error",
+          "text": "That tool call has its answer already.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        }
+      ],
+      "waiting": [],
+      "buttons": [
+        {
+          "label": "Hi there",
+          "side": "chat",
+          "line": "help"
+        }
+      ],
+      "brains": [],
+      "history": {
+        "server": [
+          "help",
+          "health",
+          "target http://192.0.2.7:8080",
+          "target off",
+          "node nope.mjs",
+          "node ../x.mjs",
+          "python",
+          "forge --kill",
+          "forge --places eu;x y",
+          "forge --start",
+          "kill",
+          "get props",
+          "post /x {oops",
+          "status",
+          "watch",
+          "watch 4",
+          "watch off",
+          "load",
+          "load nope --ctx 4096",
+          "load x --ctx 9",
+          "a \"b",
+          "stop",
+          "rm -rf x"
+        ],
+        "chat": [
+          "hi",
+          "hi there",
+          "help"
+        ]
+      }
+    }
+  },
   "GET /api/lab/forge": {
     "status": 200,
     "body": {
@@ -1350,6 +2448,744 @@
         "tools"
       ]
     }
+  },
+  "POST /api/lab/console/allow {\"on\":\"yes\"}": {
+    "status": 200,
+    "body": {
+      "allowed": false
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labForgeStart\": true,\n  \"labConsole\": false\n}"
+    }
+  },
+  "POST /api/lab/console/allow {\"on\":true}": {
+    "status": 200,
+    "body": {
+      "allowed": true
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labForgeStart\": true,\n  \"labConsole\": true\n}"
+    }
+  },
+  "POST /api/lab/console/answer {\"id\":\"x\",\"text\":\"y\"}": {
+    "status": 400,
+    "body": {
+      "error": "That tool call has its answer already."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/button {\"add\":{\"label\":\"\",\"line\":\"help\"}}": {
+    "status": 400,
+    "body": {
+      "error": "Give the button a name."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/button {\"add\":{\"label\":\"Hi\\nthere\",\"line\":\" help \",\"side\":\"model\"}}": {
+    "status": 200,
+    "body": {
+      "buttons": [
+        {
+          "label": "Hi there",
+          "side": "chat",
+          "line": "help"
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob/lab/console/buttons.json": "[\n {\n  \"label\": \"Hi there\",\n  \"side\": \"chat\",\n  \"line\": \"help\"\n }\n]"
+    }
+  },
+  "POST /api/lab/console/button {\"add\":{\"label\":\"x\",\"line\":\"\"}}": {
+    "status": 400,
+    "body": {
+      "error": "Type the command the button runs."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/button {\"press\":0}": {
+    "status": 400,
+    "body": {
+      "error": "No brain is loaded. Press Load model locally, or Open rental."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/button {\"press\":1.5}": {
+    "status": 200,
+    "body": {
+      "allowed": true,
+      "local": true,
+      "next": 80,
+      "first": 1,
+      "lines": [],
+      "server": {
+        "state": "off"
+      },
+      "target": "",
+      "bob": {
+        "on": false,
+        "ready": false,
+        "name": "",
+        "why": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+      },
+      "relay": "",
+      "job": null,
+      "replying": false,
+      "hold": false,
+      "toJob": true,
+      "labJobs": [],
+      "pending": [],
+      "rental": null,
+      "setup": {
+        "temperature": 0.33,
+        "top_p": 0.95,
+        "top_k": 200,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "bob",
+        "system": "Be brief."
+      },
+      "talkRev": 3,
+      "talk": [
+        {
+          "n": 1,
+          "who": "error",
+          "text": "Running things from the console is off. Turn on \"Let the Lab run commands here\" first.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        },
+        {
+          "n": 2,
+          "who": "error",
+          "text": "Running things from the console is off. Turn on \"Let the Lab run commands here\" first.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        },
+        {
+          "n": 3,
+          "who": "error",
+          "text": "No brain is loaded. Press Load model locally, or Open rental.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        }
+      ],
+      "waiting": [],
+      "buttons": [
+        {
+          "label": "Hi there",
+          "side": "chat",
+          "line": "help"
+        }
+      ],
+      "brains": [],
+      "history": {
+        "server": [
+          "help",
+          "health",
+          "target http://192.0.2.7:8080",
+          "target off",
+          "node nope.mjs",
+          "node ../x.mjs",
+          "python",
+          "forge --kill",
+          "forge --places eu;x y",
+          "forge --start",
+          "kill",
+          "get props",
+          "post /x {oops",
+          "status",
+          "watch",
+          "watch 4",
+          "watch off",
+          "load",
+          "load nope --ctx 4096",
+          "load x --ctx 9",
+          "a \"b",
+          "stop",
+          "rm -rf x"
+        ],
+        "chat": [
+          "hi",
+          "hi there",
+          "help"
+        ]
+      }
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/button {\"remove\":3}": {
+    "status": 400,
+    "body": {
+      "error": "There's no such button."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/button {}": {
+    "status": 200,
+    "body": {
+      "allowed": true,
+      "local": true,
+      "next": 80,
+      "first": 1,
+      "lines": [],
+      "server": {
+        "state": "off"
+      },
+      "target": "",
+      "bob": {
+        "on": false,
+        "ready": false,
+        "name": "",
+        "why": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+      },
+      "relay": "",
+      "job": null,
+      "replying": false,
+      "hold": false,
+      "toJob": true,
+      "labJobs": [],
+      "pending": [],
+      "rental": null,
+      "setup": {
+        "temperature": 0.33,
+        "top_p": 0.95,
+        "top_k": 200,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "bob",
+        "system": "Be brief."
+      },
+      "talkRev": 3,
+      "talk": [
+        {
+          "n": 1,
+          "who": "error",
+          "text": "Running things from the console is off. Turn on \"Let the Lab run commands here\" first.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        },
+        {
+          "n": 2,
+          "who": "error",
+          "text": "Running things from the console is off. Turn on \"Let the Lab run commands here\" first.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        },
+        {
+          "n": 3,
+          "who": "error",
+          "text": "No brain is loaded. Press Load model locally, or Open rental.",
+          "think": "",
+          "calls": [],
+          "to": "",
+          "live": false
+        }
+      ],
+      "waiting": [],
+      "buttons": [
+        {
+          "label": "Hi there",
+          "side": "chat",
+          "line": "help"
+        }
+      ],
+      "brains": [],
+      "history": {
+        "server": [
+          "help",
+          "health",
+          "target http://192.0.2.7:8080",
+          "target off",
+          "node nope.mjs",
+          "node ../x.mjs",
+          "python",
+          "forge --kill",
+          "forge --places eu;x y",
+          "forge --start",
+          "kill",
+          "get props",
+          "post /x {oops",
+          "status",
+          "watch",
+          "watch 4",
+          "watch off",
+          "load",
+          "load nope --ctx 4096",
+          "load x --ctx 9",
+          "a \"b",
+          "stop",
+          "rm -rf x"
+        ],
+        "chat": [
+          "hi",
+          "hi there",
+          "help"
+        ]
+      }
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/clear {}": {
+    "status": 200,
+    "body": {
+      "cleared": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/decide {\"id\":1,\"send\":true}": {
+    "status": 400,
+    "body": {
+      "error": "That request isn't held any more."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/hold {\"on\":false}": {
+    "status": 200,
+    "body": {
+      "hold": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/hold {\"on\":true}": {
+    "status": 200,
+    "body": {
+      "hold": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/load {\"brain\":\"nope\"}": {
+    "status": 400,
+    "body": {
+      "error": "Pick a brain."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/newchat {}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/nope {}": {
+    "status": 404,
+    "body": {
+      "error": "no"
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/rental/end {}": {
+    "status": 200,
+    "body": {
+      "stopped": true,
+      "pod": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/rental/endpod {\"pod\":\"abc123xyz\"}": {
+    "status": 400,
+    "body": {
+      "error": "Look for rented cards again first: the list is more than ten minutes old."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/rental/plan {\"form\":{\"brain\":\"hf:a/b:c.gguf\",\"hours\":2,\"dollars\":5,\"cards\":[\"A100 80GB\"]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "lab-door.mjs isn't in this model-lab folder yet. Update Bob's source."
+      ],
+      "notes": [],
+      "summary": [],
+      "card": null
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/rental/plan {\"form\":{\"kind\":\"plan\",\"plan\":\"bench-bobert\",\"hours\":1,\"dollars\":3}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "Everything it prints shows in the Server panel. It ends by itself when it finishes or at a cap. END RENTAL ends it sooner. STOP never ends it."
+      ],
+      "summary": [
+        "Forge plan: bench-bobert",
+        "Cards: NVIDIA H200",
+        "Caps: 1 hour or $3"
+      ],
+      "card": {
+        "id": "console-rental",
+        "brains": [
+          {
+            "name": "r1",
+            "nickname": "Riker"
+          },
+          {
+            "name": "r2",
+            "nickname": ""
+          }
+        ],
+        "quants": "",
+        "cards": [
+          "NVIDIA H200"
+        ],
+        "hours": 1,
+        "dollars": 3,
+        "volume": 0,
+        "problems": [
+          "There's no RUNPOD_API_KEY for the rental service. Settings > Rented brains says how to add it; it stays in your environment, never in Bob's files.",
+          "Every brain in the plan needs a time limit; save the plan again from the form.",
+          "The Forge's record of its drive doesn't show the full weights of x there, and a run that starts without them would rent a card and stop at once. Pick another brain, or wait for the Forge to rebuild them.",
+          "This plan starts from a brain on this replicant matrix or at a link, and the Forge can't take one of those yet. Pick a brain the Forge made or one on Hugging Face, or wait for the Forge update."
+        ]
+      }
+    },
+    "files": {
+      "home/inn/bob/lab/forge-plans/console-rental.json": "{\n \"run\": \"bench\",\n \"note\": \"Bench plan.\",\n \"teacher\": \"Qwen/Qwen3.6-35B-A3B\",\n \"skills\": {\n  \"2\": 1,\n  \"coding\": 0.3,\n  \"tools\": 0.2\n },\n \"rungs\": [\n  {\n   \"name\": \"r1\",\n   \"nickname\": \"Riker\"\n  },\n  {\n   \"name\": \"r2\"\n  }\n ],\n \"hours_max\": 1,\n \"dollars_max\": 3,\n \"benchmark\": {\n  \"models\": []\n },\n \"heal\": {\n  \"experts\": \"full\"\n },\n \"extra_lessons\": [\n  \"/x/a\",\n  \"/x/a\",\n  3,\n  3\n ],\n \"teacher_model\": \"bobs/x/model\",\n \"gpus\": [\n  \"NVIDIA H200\"\n ],\n \"publish\": true,\n \"pref\": \"/old\",\n \"teacher_url\": \"https://old.example/x\"\n}"
+    }
+  },
+  "POST /api/lab/console/rental/plan {\"form\":{}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Type the most hours it may run (up to 24).",
+        "Type the most it may cost, in dollars (up to 500).",
+        "lab-door.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "Pick a brain, or type one on Hugging Face as hf:owner/repo:file.gguf.",
+        "Tick at least one kind of card."
+      ],
+      "notes": [],
+      "summary": [],
+      "card": null
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/rental/takeover {\"pod\":\"abc123xyz\",\"hours\":1,\"dollars\":2}": {
+    "status": 400,
+    "body": {
+      "error": "There's no RUNPOD_API_KEY for the rental service."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/rentals {}": {
+    "status": 400,
+    "body": {
+      "error": "There's no RUNPOD_API_KEY for the rental service, so the Lab can't ask which cards are up. Settings > Rented brains says how to add it."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"side\":\"chat\",\"text\":\"hi there\"}": {
+    "status": 400,
+    "body": {
+      "error": "No brain is loaded. Press Load model locally, or Open rental."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"side\":\"chat\",\"text\":\"hi\"}": {
+    "status": 400,
+    "body": {
+      "error": "Running things from the console is off. Turn on \"Let the Lab run commands here\" first."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"side\":\"model\",\"text\":\"  \"}": {
+    "status": 400,
+    "body": {
+      "error": "Running things from the console is off. Turn on \"Let the Lab run commands here\" first."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"side\":\"server\",\"text\":\"health\"}": {
+    "status": 400,
+    "body": {
+      "error": "No server is loaded. load <brain> first, or target <link>."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"a \\\"b\"}": {
+    "status": 400,
+    "body": {
+      "error": "A quote is left open."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"forge --kill\"}": {
+    "status": 400,
+    "body": {
+      "error": "Name the pod: \"forge --kill <podId>\". A bare --kill would delete every Forge card."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"forge --places eu;x y\"}": {
+    "status": 400,
+    "body": {
+      "error": "From here the Forge only lists cards (--status), looks for free ones (--places) or deletes one by name (--kill <podId>). A run starts from its purchase card."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"forge --start\"}": {
+    "status": 400,
+    "body": {
+      "error": "From here the Forge only lists cards (--status), looks for free ones (--places) or deletes one by name (--kill <podId>). A run starts from its purchase card."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"get props\"}": {
+    "status": 400,
+    "body": {
+      "error": "get /path, like get /props."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"health\"}": {
+    "status": 400,
+    "body": {
+      "error": "Running things from the console is off. Turn on \"Let the Lab run commands here\" first."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"help\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"kill\"}": {
+    "status": 400,
+    "body": {
+      "error": "Name the pod: kill <podId>. \"pods\" lists them."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"load nope --ctx 4096\"}": {
+    "status": 400,
+    "body": {
+      "error": "No brain here is called \"nope\". Type load to list them."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"load x --ctx 9\"}": {
+    "status": 400,
+    "body": {
+      "error": "--ctx is a number from 512 to 262144."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"load\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"node ../x.mjs\"}": {
+    "status": 400,
+    "body": {
+      "error": "Only scripts in the model-lab folder run here."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"node nope.mjs\"}": {
+    "status": 400,
+    "body": {
+      "error": "nope.mjs isn't in the model-lab folder."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"post /x {oops\"}": {
+    "status": 400,
+    "body": {
+      "error": "That body isn't readable JSON."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"python\"}": {
+    "status": 400,
+    "body": {
+      "error": "Name the script, like \"node tool-pick.mjs --help\"."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"rm -rf x\"}": {
+    "status": 400,
+    "body": {
+      "error": "\"rm\" isn't a command here. Type help: server commands, and node, python or forge."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"status\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"stop\"}": {
+    "status": 200,
+    "body": {
+      "stopped": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"target http://192.0.2.7:8080\"}": {
+    "status": 400,
+    "body": {
+      "error": "A target is an https link, or http on this computer (127.0.0.1)."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"target off\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"watch 4\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"watch off\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"watch\"}": {
+    "status": 200,
+    "body": {
+      "logs": 7
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/setup {\"setup\":{\"top_k\":900,\"temperature\":\"0.333\",\"system\":\"Be brief.\",\"tools\":\"bob\",\"think\":\"yes\"}}": {
+    "status": 200,
+    "body": {
+      "setup": {
+        "temperature": 0.33,
+        "top_p": 0.95,
+        "top_k": 200,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "bob",
+        "system": "Be brief."
+      }
+    },
+    "files": {
+      "home/inn/bob/lab/console/setup.json": "{\n \"temperature\": 0.33,\n \"top_p\": 0.95,\n \"top_k\": 200,\n \"min_p\": 0.05,\n \"repeat_penalty\": 1,\n \"max_tokens\": 2048,\n \"seed\": -1,\n \"ctx\": 8192,\n \"think\": false,\n \"showThink\": true,\n \"stream\": true,\n \"toolReplies\": true,\n \"cpuOk\": true,\n \"tools\": \"bob\",\n \"system\": \"Be brief.\"\n}"
+    }
+  },
+  "POST /api/lab/console/setup {}": {
+    "status": 200,
+    "body": {
+      "setup": {
+        "temperature": 0.33,
+        "top_p": 0.95,
+        "top_k": 200,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "bob",
+        "system": "Be brief."
+      }
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/stop {\"what\":\"command\"}": {
+    "status": 200,
+    "body": {
+      "stopped": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/stop {\"what\":\"reply\"}": {
+    "status": 200,
+    "body": {
+      "stopped": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/stop {\"what\":\"server\"}": {
+    "status": 200,
+    "body": {
+      "stopped": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/stop {}": {
+    "status": 200,
+    "body": {
+      "stopped": [],
+      "cardUp": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/tojob {\"on\":false}": {
+    "status": 200,
+    "body": {
+      "toJob": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/usebob {\"on\":false}": {
+    "status": 200,
+    "body": {
+      "bob": false
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/usebob {}": {
+    "status": 400,
+    "body": {
+      "error": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+    },
+    "files": {}
   },
   "POST /api/lab/forge/allow {\"on\":\"yes\"}": {
     "status": 200,

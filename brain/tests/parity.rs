@@ -665,8 +665,8 @@ fn learn_ids(root: &Path) {
 /// What a call changed on disk: each file made or changed, with its text (masked), and each one deleted as null.
 /// Files in "ignoreFiles" (cases.json) are left out, each with its reason.
 fn changes(before: &BTreeMap<String, Vec<u8>>, after: &BTreeMap<String, Vec<u8>>, root: &Path, w: Window, ignore: &Value) -> Value {
-    let skip = |p: &str| ignore.as_object().is_some_and(|o| o.keys().any(|pat| match pat.strip_prefix('*') {
-        Some(end) => p.ends_with(end),
+    let skip = |p: &str| ignore.as_object().is_some_and(|o| o.keys().any(|pat| match pat.split_once('*') {
+        Some((start, end)) => p.len() >= start.len() + end.len() && p.starts_with(start) && p.ends_with(end),
         None => p == pat,
     }));
     let root_s = root.to_string_lossy();

@@ -1,4 +1,93 @@
 {
+  "GET /api/lab/console": {
+    "status": 200,
+    "body": {
+      "allowed": false,
+      "local": true,
+      "next": 0,
+      "first": 0,
+      "lines": [],
+      "server": {
+        "state": "off"
+      },
+      "target": "",
+      "bob": {
+        "on": false,
+        "ready": false,
+        "name": "",
+        "why": "Bob has no brain loaded right now. Say anything to him in the chat, then come back."
+      },
+      "relay": "",
+      "job": null,
+      "replying": false,
+      "hold": false,
+      "toJob": true,
+      "labJobs": [],
+      "pending": [],
+      "rental": null,
+      "setup": {
+        "temperature": 0.7,
+        "top_p": 0.95,
+        "top_k": 40,
+        "min_p": 0.05,
+        "repeat_penalty": 1,
+        "max_tokens": 2048,
+        "seed": -1,
+        "ctx": 8192,
+        "think": false,
+        "showThink": true,
+        "stream": true,
+        "toolReplies": true,
+        "cpuOk": true,
+        "tools": "none",
+        "system": ""
+      },
+      "talkRev": 0,
+      "talk": [],
+      "waiting": [],
+      "buttons": [],
+      "brains": [],
+      "history": {
+        "server": [],
+        "chat": []
+      }
+    }
+  },
+  "GET /api/lab/console/choices": {
+    "status": 200,
+    "body": {
+      "engines": [
+        {
+          "id": "",
+          "name": "The one Bob's brains use",
+          "found": false
+        },
+        {
+          "id": "brainengine",
+          "name": "Brain Engine",
+          "found": false
+        },
+        {
+          "id": "llamacpp",
+          "name": "Plain llama.cpp",
+          "found": false
+        }
+      ],
+      "brains": [],
+      "rental": {
+        "brains": [],
+        "cards": [],
+        "usual": [],
+        "engines": [
+          {
+            "id": "plain",
+            "name": "Plain llama.cpp"
+          }
+        ],
+        "plans": []
+      }
+    }
+  },
   "GET /api/lab/forge": {
     "status": 200,
     "body": {
@@ -190,6 +279,53 @@
       "lessonSets": [],
       "skills": []
     }
+  },
+  "POST /api/lab/console/allow {\"on\":true}": {
+    "status": 200,
+    "body": {
+      "allowed": true
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labConsole\": true\n}"
+    }
+  },
+  "POST /api/lab/console/rental/plan {\"form\":{}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Type the most hours it may run (up to 24).",
+        "Type the most it may cost, in dollars (up to 500).",
+        "lab-door.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "Pick a brain, or type one on Hugging Face as hf:owner/repo:file.gguf.",
+        "Tick at least one kind of card."
+      ],
+      "notes": [],
+      "summary": [],
+      "card": null
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/rentals {}": {
+    "status": 400,
+    "body": {
+      "error": "There's no RUNPOD_API_KEY for the rental service, so the Lab can't ask which cards are up. Settings > Rented brains says how to add it."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/send {\"text\":\"node x.mjs\"}": {
+    "status": 400,
+    "body": {
+      "error": "x.mjs isn't in the model-lab folder."
+    },
+    "files": {}
+  },
+  "POST /api/lab/console/stop {}": {
+    "status": 200,
+    "body": {
+      "stopped": [],
+      "cardUp": false
+    },
+    "files": {}
   },
   "POST /api/lab/forge/card {\"id\":\"eyes\"}": {
     "status": 200,

@@ -79,7 +79,7 @@ fn run_file(lab: &Path, id: &str) -> PathBuf {
 }
 
 /// lab-runs.js startRun for a whole Forge plan (RUN_KINDS 'forge-plan': no smoke test, so it starts "running").
-fn start_run(lab: &Path, settings: &Value, now: f64) -> Option<String> {
+pub fn start_run(lab: &Path, settings: &Value, now: f64) -> Option<String> {
     let iso = js::iso_time(now);
     let stamp: String = iso.replace(['-', ':'], "").split('.').next().unwrap_or("").to_string();
     let hex: String = crate::agent::live::random_bytes(3).iter().map(|b| format!("{b:02x}")).collect();
@@ -120,7 +120,7 @@ pub fn run_cost(dir: &str, run: &str, end_ms: f64) -> Option<Value> {
 }
 
 /// lab-runs.js finishRun for a forge-plan run (it makes no outputs): the record's end, state, cost and message.
-fn finish_run(lab: &Path, id: &str, state: &str, cost: Option<Value>, message: &str, now: f64) {
+pub fn finish_run(lab: &Path, id: &str, state: &str, cost: Option<Value>, message: &str, now: f64) {
     let f = run_file(lab, id);
     let Some(Value::Object(mut r)) = js::read_json(&f) else { return };
     r.insert("state".into(), json!(state));
@@ -180,7 +180,7 @@ pub fn forge_live(b: &Brain, cfg: &Value) -> Result<Value, Reply> {
 }
 
 /// lab.js forgeKeys: the rental key alone, for the Forge's environment. Its value goes nowhere else.
-fn forge_keys(b: &Brain, cfg: &Value) -> BTreeMap<String, String> {
+pub fn forge_keys(b: &Brain, cfg: &Value) -> BTreeMap<String, String> {
     let v = crate::rooms::rent_key(cfg, &b.machine, &b.locked_box(), FORGE_KEY);
     if v.is_empty() {
         BTreeMap::new()
@@ -203,7 +203,7 @@ fn node(b: &Brain) -> String {
 /// lab-forge.js launchForge: forge.mjs --plan <file> (or --resume <pod> --plan <file>), detached, its output added to
 /// the log, and "yes" typed for the owner unless it resumes. The process id, or None when it couldn't start (Node's
 /// child then has no pid, and writing it leaves the key out).
-fn launch_forge(b: &Brain, dir: &str, plan_file: &Path, keys: &BTreeMap<String, String>, log: &Path, resume: &str) -> Option<u32> {
+pub fn launch_forge(b: &Brain, dir: &str, plan_file: &Path, keys: &BTreeMap<String, String>, log: &Path, resume: &str) -> Option<u32> {
     let forge = Path::new(dir).join("forge");
     let mut args = vec![js::ps(&forge.join("forge.mjs"))];
     if !resume.is_empty() {

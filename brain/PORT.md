@@ -85,6 +85,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | forge | GET /api/lab/forge, POST /api/lab/forge/card (forge.rs, lab_library.rs) | ported, parity on 3 forge-tab homes (the Forge with plans of every shape, logs with keys in them, made Bobs, keep files, mixed and plain lesson sets, a run on record that stopped; the Forge named but missing with a lesson set holding a null lesson; the Forge with its import and senses scripts and nothing made yet); can switch on now: Node reads these files on each call, asks the computer whether a run's process still runs, and closes an ended run's record, as Rust now does (forge_run.rs forge_live). The rental key is looked up as rent does (rooms::rent_key) |
 | 4 | forge-writes | POST /api/lab/forge/{plan,save,allow} (forge.rs) | ported, parity on the same homes (every brain source, lesson sets with parts ticked off, ways of teaching, targets, surgery edits, caps, saved and refused plans, the start switch); off by default (cut-over group) |
 | 4 | forge-run | POST /api/lab/forge/{start,stop,hf} (forge_run.rs, procs.rs) | ported, parity on the 3 forge-tab homes (each refusal on the purchase card's checks, Stop on a halted run, on a failed one and with nothing started, Hugging Face names and links that don't read and a malformed escape); off by default (cut-over group). Starting, stopping and the importer against a fake computer and Hugging Face against a fake server on 127.0.0.1 (tests/forge_run.rs); the real process calls against Lightsmith's stand-in program |
+| 4 | forge-console | GET /api/lab/console{,/choices}, POST /api/lab/console/* (lab_console.rs) | ported, parity on the 3 forge-tab homes (the record and its view, help, status, watch, load's lookups, every command refused, Set up, buttons, Use Bob's brain, Open rental's plans, rentals without a key, STOP); off by default (cut-over group). The relay and the Chat against a fake brain on 127.0.0.1, commands and rentals against a fake computer (tests/lab_console.rs) |
 | 4 | lab-writes | POST /api/lab/mode, /api/lab/recheck, /api/lab/pipeline/save, /api/lab/pipeline/skip (lab_writes.rs) | ported, parity on the forge home (Pro and Simple, the recheck switch with a value that is not true, pipelines with no name, no steps, unknown steps, a first step taking from the one before, key-named fields and key-shaped words left out, saved again keeping when it was made; skipping and unskipping steps, a step by its digits, steps past the end, no step, no pipeline, and a pipeline whose steps are text); off by default (group "lab-writes"). Node behaviour kept: the skip answer lists the skipped steps in the order they were added while the file keeps them sorted; the skip file is spaced by one and the save by two; a pipeline file with no slug is written again as pipelines/undefined.json; a pipeline whose steps are text counts each letter as a step |
 | 4 | lab: jobs | POST /api/lab/* (about 66 left: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline/go, protocol, queue, mistakes, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
@@ -137,7 +138,8 @@ copy before and after each call that isn't a GET, on Node's copy and on Rust's, 
 deleted (`files` in the recordings). The temp folder reads <HOME>; a time the call stamped (milliseconds, an ISO time
 or a saved chat's "2026-11-11 09:30" or a logbook line's "2026-11-11, 09:30", within a day of the call) reads <NOW>, in
 answers too; a new message id (eight random hex digits not in the home already) reads <NEWID>. `ignoreFiles` in
-cases.json lists the files left out, each with its reason (none today). The logbook (inn/logbook.md) is compared by
+cases.json lists the files left out, each with its reason (a pattern may hold one *, for the part that changes, such as a
+day in a file name). The logbook (inn/logbook.md) is compared by
 the lines each call added, not its whole text: Node writes lines of its own as it starts (its one-time fixes, "Bob
 started on port N"), which the Rust copy never gets; its "start" line and its engine's "model" lines (waking a brain
 after a session change, which Lightsmith's engine does at the next job) are left out. Node's start-up walk of the model
@@ -654,6 +656,36 @@ Writes that stay Node's, and what each would take:
   number), and for a licence tag that isn't text.
 - The forge-tab-odd home's forge-live.json names a log file that is missing. A log given as a number would make Node
   read that file descriptor and hang, which no test should do.
+- The console (lab_console.rs, group "forge-console", cut-over): lab-console.js with lab-forge-jobs.js forgeLook,
+  forgeResume, forgeEndPod and forgeHalt, and the Lab step's and protocol step's stop (stepStop, protocolStop). It is
+  memory held while the brain runs (the record, the relay, the running command, the Chat), made on first use as
+  lab.labConsole() is, and it ends with the last brain holding it: its relay stops listening and its command stops.
+  Commands run through `Outside::start_job` (all three streams piped, detached outside Windows) and stop with
+  `kill_tree` (taskkill /T /F on Windows, unproven in our lab, as we have yet to test on Windows; elsewhere SIGTERM to
+  the group, then SIGKILL after three seconds). The rentals' forge.mjs --status and --kill go through `run_in` with
+  Node's 90-second and ten-minute limits, which are a program's, not a brain call's.
+- The relay listens on 127.0.0.1 only, on a port the system picks. It forwards with a connect timeout and no
+  whole-request timeout: to 127.0.0.1 or localhost over plain HTTP (chunked answers read), to an https target through
+  curl with the request, headers and body in curl's config on standard input, so a tool's key never shows in the
+  process list. Deliberate differences: the console's own ask (health, props, post...) has no 60-second limit, as no
+  brain call may; and when a request fails, /health is asked (a connect timeout only) and the record says whether the
+  server still answers, before anything is called lost.
+- Node behaviour kept: help, clear, status and watch answer while running things is off; everything else is refused
+  in Node's words, and a refusal shows in the Server panel (the Chat's in a turn of its own). Typed words are a list,
+  never a shell; a backslash is an ordinary letter. Old buttons that say tool or model are the server and the Chat.
+  The view's rental "resumed" is always false, since forgeLive's answer has no resumed. The Load window keeps its
+  context and processor choice in Set up before it loads. Quotes belong to the command line, so post's JSON is typed
+  inside single quotes (the help's own example, post /tokenize {"content":"hello"}, reads as unreadable JSON). While a
+  command runs, a node, python or forge line goes to it as typed even with "to the command" unticked; only pods and
+  kill are refused as one command at a time. hidePaths' drive-path pattern runs on past spaces to the last slash, so
+  a second path on the same line goes with the first.
+- Not ported, answered 501 by name: loading a brain here (lab-test.js startServer, and the preflight before it), the
+  Chat's "Bob's tools" set (Node's tool table), Use Bob's brain while he has one loaded (the engine is the chat desk's,
+  so it reads as not loaded), and Open rental's lists from a plan whose cards or benchmark models aren't a list. Node's
+  in-memory Lab job (lab.job, a cut or a mix running in Node) is not seen, so its lab.log is not followed and STOP
+  does not stop it.
+- The console's day record (console/console-<day>.log) is written a second after a line, on a timer, in both; the
+  parity test leaves it out of a call's files.
 
 ## Bob-Net (bob_net.rs)
 
