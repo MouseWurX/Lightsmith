@@ -1023,12 +1023,12 @@ fn inside_dir(f: &str, root: &Path, windows: bool) -> Option<bool> {
     if !js::is_abs(f) {
         return None;
     }
-    let (fp, rp) = (js::resolve(Path::new(f)), js::resolve(root));
-    let low = |p: &Path| if windows { js::ps(p).to_lowercase() } else { js::ps(p) };
-    let (fs_, rs_) = (low(&fp), low(&rp));
-    let sep = if windows { '\\' } else { '/' };
-    let Some(rest) = fs_.strip_prefix(&rs_) else { return Some(false) };
-    let rest = if rs_.ends_with(sep) { rest } else if let Some(r) = rest.strip_prefix(sep) { r } else { return Some(false) };
+    // Compared part by part, so a folder joined with \ on Windows matches the same folder written with / (the
+    // recorded Linux computer a test reads there); Windows compares without case, as path.relative does there.
+    let low = |p: &Path| if windows { PathBuf::from(js::ps(p).to_lowercase()) } else { p.to_path_buf() };
+    let (fp, rp) = (low(&js::resolve(Path::new(f))), low(&js::resolve(root)));
+    let Ok(rest) = fp.strip_prefix(&rp) else { return Some(false) };
+    let rest = js::ps(rest);
     Some(!rest.is_empty() && !rest.starts_with(".."))
 }
 
