@@ -136,13 +136,17 @@ const NOT_RUNNABLE: [&str; 1] = ["status-coding/home/brain-engine/llama-server"]
 
 /// On Windows a home's program, a small shell script on Linux, can't run. In its place goes the stand-in program
 /// (tests/support/stand_in.rs) with what the script does added to its end, so Rust sees the same output and exit code
-/// Node saw on Linux. One that a call tries to run though Linux can't becomes a folder, which Windows refuses to start
-/// with "access denied", as Linux refuses the file. A script Linux can't run is copied as it is. False for any other
+/// Node saw on Linux. One that a call tries to run though Linux can't is kept, with running it denied, so Windows
+/// refuses to start it with "access denied" as Linux refuses the file. A script Linux can't run is copied as it is. False for any other
 /// file.
 fn stand_in(from: &Path, to: &Path) -> bool {
     let rel = from.strip_prefix(Path::new(HERE).join("tests/homes")).map(|r| r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")).unwrap_or_default();
     if NOT_RUNNABLE.contains(&rel.as_str()) {
-        std::fs::create_dir_all(to).unwrap();
+        // Copied as it is, with running it denied to everyone (Windows' own icacls), so starting it fails with access
+        // denied as Linux's start fails on a file with no x. Reading it and seeing it as a file still work.
+        std::fs::copy(from, to).unwrap();
+        let st = std::process::Command::new("icacls").arg(to).args(["/deny", "*S-1-1-0:(X)"]).stdout(std::process::Stdio::null()).status();
+        assert!(st.is_ok_and(|s| s.success()), "icacls could not deny running {}", to.display());
         return true;
     }
     let Ok(script) = std::fs::read_to_string(from) else { return false };
