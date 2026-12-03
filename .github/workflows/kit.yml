@@ -3,7 +3,8 @@
 # brain program it runs until the Rust brain replaces it: Bob's app files (public repository MouseWurX/Bob, at
 # `bob_ref`), which need no packages. Unzip anywhere and open lightsmith; it uses the same home, chats and settings
 # as an installed Bob, and joins Bob's brain instead if Bob is already open.
-# Only by hand (Actions > Kit > Run workflow). It never publishes a release.
+# Only by hand (Actions > Kit > Run workflow). With `preview` ticked, and only when every kit's tests pass, it also
+# publishes the three kits as a GitHub pre-release named preview-<commit> (for testing, never a finished release).
 name: Kit
 
 on:
@@ -19,6 +20,11 @@ on:
         description: 'Bob commit or branch for the brain program'
         required: false
         default: claude/project-thread-ozgyip
+      preview:
+        description: 'Also publish the kits as a pre-release (only if every test passes)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -120,3 +126,37 @@ jobs:
           name: lightsmith-kit-${{ matrix.name }}
           path: dist/lightsmith
           retention-days: 14
+
+  preview:
+    needs: kit
+    if: ${{ inputs.preview }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: lightsmith-kit-*
+          path: kits
+      - name: Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse --short=7 HEAD)
+          cd kits
+          for d in lightsmith-kit-*; do (cd "$d" && zip -qr -9 "../$d.zip" .); done
+          sha256sum lightsmith-kit-*.zip > SHA256SUMS.txt
+          cat > notes.md <<NOTES
+          Preview build of Lightsmith from $sha, for testing. Not a finished release.
+
+          Unzip anywhere and open lightsmith (Windows: lightsmith\\lightsmith.exe; Mac: Lightsmith.app, right-click > Open the first time). It uses the same home folder, chats and settings as Bob. Close Bob fully first, or Lightsmith joins Bob's running brain. The programs are not signed yet.
+
+          Brain files from Bob ${{ inputs.bob_ref }}. Checksums in SHA256SUMS.txt.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "preview-$sha" lightsmith-kit-*.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --prerelease --title "Lightsmith preview $sha" --notes-file notes.md
