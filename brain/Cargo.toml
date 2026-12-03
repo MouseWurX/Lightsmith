@@ -25,6 +25,11 @@ fancy-regex = "0.14"
 # zip.rs reads the zip itself as zip.js does and needs only raw inflate, with a cap on the size it gives. Pure Rust, and
 # already in the workspace's lock file (the shell's picture decoders use it).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# Why flate2 with zlib-rs: the Files Hand's zip action (zip.js writeZip) deflates with Node's zlib at level 6, and the
+# zip's size is on the card the chat shows (made.js). zlib-rs, a port of zlib, gives the same bytes as Node's on the
+# recorded turn hands-zip, where miniz_oxide's are a byte longer. Pure Rust, and already in the workspace's lock file
+# (the png crate's encoder uses it).
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
 # memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
 [target.'cfg(unix)'.dependencies]

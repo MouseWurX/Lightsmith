@@ -77,6 +77,22 @@ fn name_ext(p: &Path) -> (String, String) {
     (base[..base.len() - ext.len()].to_string(), ext)
 }
 
+/// freeName: the path, or "name (2).ext" and on, the first that isn't there.
+fn free_name(p: &Path) -> Result<PathBuf, String> {
+    if !p.exists() {
+        return Ok(p.to_path_buf());
+    }
+    let (name, ext) = name_ext(p);
+    let dir = p.parent().unwrap_or(Path::new(""));
+    for n in 2..1000 {
+        let c = dir.join(format!("{name} ({n}){ext}"));
+        if !c.exists() {
+            return Ok(c);
+        }
+    }
+    Err("Too many files with that name already.".into())
+}
+
 fn base_of(p: &Path) -> String {
     p.file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -212,6 +228,8 @@ pub struct Row {
     pub blocked: String,
     /// read_only and writable: whether the row makes the file read-only (not on the card).
     pub ro: bool,
+    /// zip: the things that go in (not on the card).
+    pub sources: Vec<String>,
 }
 
 /// A planned file job (planFiles, or sort-library.js planSort).
@@ -253,7 +271,7 @@ impl Rows {
         if self.rows.len() >= MAX_ROWS {
             return Err(format!("That is more than {MAX_ROWS} files in one go. Please split it up."));
         }
-        self.rows.push(Row { id: (self.rows.len() + 1).to_string(), op: op.into(), from: from.into(), to: to.into(), note: note.into(), blocked: blocked.into(), ro: false });
+        self.rows.push(Row { id: (self.rows.len() + 1).to_string(), op: op.into(), from: from.into(), to: to.into(), note: note.into(), blocked: blocked.into(), ..Default::default() });
         Ok(())
     }
     /// target: a name already used, on the drive or by an earlier row.
@@ -453,6 +471,61 @@ pub fn plan_files(env: &Env, m: &crate::Machine, args: &Value, now: i64) -> Buil
             }
             let k = from.len();
             Ok(Ok(Plan { label: format!("Put {k} item{} in the Recycle Bin", plural(k)), action, rows: rows.rows, ..Default::default() }))
+        }
+        "zip" => {
+            let mut from = Vec::new();
+            for f in list_arg(args.get("paths")) {
+                from.push(tryr!(guard(env, m, Some(&json!(f)), true, "that")));
+            }
+            if from.is_empty() {
+                return Ok(Err("Which files or folder? Give their full paths.".into()));
+            }
+            let first = from[0].clone();
+            let base = first.parent().unwrap_or(Path::new("")).to_path_buf();
+            let given = js::truthy(args.get("to"));
+            let mut to = if given { tryr!(guard(env, m, args.get("to"), false, "that")) } else { base.join(format!("{}.zip", if from.len() == 1 { name_ext(&first).0 } else { base_of(&base) })) };
+            if to.is_dir() {
+                to = to.join(format!("{}.zip", name_ext(&first).0));
+            }
+            if extname(&js::ps(&to)).to_lowercase() != ".zip" {
+                to = PathBuf::from(format!("{}.zip", js::ps(&to)));
+            }
+            if !given {
+                to = tryr!(free_name(&to));
+            }
+            if from.iter().any(|f| f.parent() != Some(base.as_path())) {
+                return Ok(Err("Zip things from one folder at a time.".into()));
+            }
+            let c = cx(env, m);
+            let Ok(entries) = crate::zip::collect(&from, &base, &|p| hands::is_sensitive(&c, &js::ps(p))) else { return unsupported("zipping something the system can't read (Node's error names the system's code)") };
+            let secrets: usize = from.iter().map(|f| if f.is_dir() { secrets_inside(env, m, f) } else { 0 }).sum();
+            let bytes: u64 = entries.iter().map(|e| e.size).sum();
+            let files = entries.iter().filter(|e| !e.dir).count();
+            let note = format!("{files} files, {}{}", mb(bytes), if secrets > 0 { format!("; {secrets} file{} with keys or passwords left out", plural(secrets)) } else { String::new() });
+            let from_s = if from.len() == 1 { js::ps(&first) } else { format!("{} items in {}", from.len(), js::ps(&base)) };
+            let blocked = rows.target(&to);
+            tryr!(rows.push("zip", &from_s, &js::ps(&to), &note, &blocked));
+            if let Some(r) = rows.rows.last_mut() {
+                r.sources = from.iter().map(|f| js::ps(f)).collect();
+            }
+            let label = format!("Zip {} into {}", if from.len() == 1 { base_of(&first) } else { format!("{} items", from.len()) }, base_of(&to));
+            Ok(Ok(Plan { label, action, rows: rows.rows, ..Default::default() }))
+        }
+        "unzip" => {
+            let pick = [args.get("path")].into_iter().flatten().find(|v| js::truthy(Some(v))).cloned().or_else(|| list_arg(args.get("paths")).into_iter().next().map(Value::String));
+            let zip_file = tryr!(guard(env, m, pick.as_ref(), true, "That zip"));
+            let stem = name_ext(&zip_file).0;
+            let given = js::truthy(args.get("to"));
+            let mut to = if given { tryr!(guard(env, m, args.get("to"), false, "that")) } else { tryr!(free_name(&zip_file.parent().unwrap_or(Path::new("")).join(&stem))) };
+            if given && to.is_dir() {
+                to = tryr!(free_name(&to.join(&stem)));
+            }
+            // Throws for unsafe or oversized zips.
+            let (entries, total) = tryr!(crate::zip::read_list(&zip_file));
+            let files = entries.iter().filter(|e| !e.dir).count();
+            let blocked = rows.target(&to);
+            tryr!(rows.push("unzip", &js::ps(&zip_file), &js::ps(&to), &format!("{files} files, {} unpacked, into a new folder", mb(total)), &blocked));
+            Ok(Ok(Plan { label: format!("Unzip {} into {}", base_of(&zip_file), js::ps(&to)), action, rows: rows.rows, ..Default::default() }))
         }
         // Nov 30 gap fixes (tool-gaps.js). A new folder, one item per path.
         "make_folder" => {
@@ -717,6 +790,39 @@ pub fn apply_files(env: &Env, m: &crate::Machine, plan: &Plan, picked: Option<&[
                 };
             }
             match r.op.as_str() {
+                "zip" => {
+                    let _ = g!(r.to, false);
+                    let to = PathBuf::from(&r.to);
+                    if to.exists() {
+                        return Ok(Err("Something with that name is there now.".into()));
+                    }
+                    let mut srcs = Vec::new();
+                    for x in if r.sources.is_empty() { vec![r.from.clone()] } else { r.sources.clone() } {
+                        srcs.push(g!(x, true));
+                    }
+                    if let Some(parent) = to.parent() {
+                        mkdirs(parent, &mut steps, &mut made)?;
+                    }
+                    let c = cx(env, m);
+                    let base = srcs[0].parent().unwrap_or(Path::new("")).to_path_buf();
+                    let items = sys(crate::zip::collect(&srcs, &base, &|p| hands::is_sensitive(&c, &js::ps(p))))?;
+                    if let Err(e) = sys(crate::zip::write_zip(&to, &items, m.local_offset))? {
+                        return Ok(Err(e));
+                    }
+                    steps.push(json!({ "op": "create", "path": r.to }));
+                }
+                "unzip" => {
+                    let _ = g!(r.from, true);
+                    let _ = g!(r.to, false);
+                    let to = PathBuf::from(&r.to);
+                    if let Some(parent) = to.parent() {
+                        mkdirs(parent, &mut steps, &mut made)?;
+                    }
+                    if let Err(e) = crate::zip::unzip(Path::new(&r.from), &to) {
+                        return Ok(Err(e));
+                    }
+                    steps.push(json!({ "op": "create", "path": r.to }));
+                }
                 "mkdir" => {
                     let dir = g!(r.to, false);
                     if dir.exists() {
@@ -843,7 +949,7 @@ pub fn run_result(plan: &Plan, a: &Applied) -> (String, Value, Vec<String>) {
         "done": a.done.len(),
         "failed": a.failed.iter().map(|(r, why)| json!({ "from": r.from, "why": why })).collect::<Vec<_>>(),
     });
-    let made = a.done.iter().filter(|r| r.op == "copy" && !r.to.is_empty()).map(|r| r.to.clone()).collect();
+    let made = a.done.iter().filter(|r| ["copy", "zip", "unzip"].contains(&r.op.as_str()) && !r.to.is_empty()).map(|r| r.to.clone()).collect();
     (lines.join("\n"), ev, made)
 }
 
