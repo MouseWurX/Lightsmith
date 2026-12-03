@@ -25,6 +25,7 @@ const mine = await load('src/lab-mypacks.js');
 const bench = await load('src/lab-bench.js');
 const measure = await load('src/lab-measure.js');
 const play = await load('src/lab-playground.js');
+const refusals = await load('src/lab-refusals.js');
 
 // Any value with its patterns as { source, flags } and its functions as null (ported by hand in lab_packs.rs, by
 // their place in the list).
@@ -89,7 +90,10 @@ const tables = {
   bench: bench.BENCH,
   wobble: { runs: measure.WOBBLE_RUNS, temperature: measure.WOBBLE_TEMP },
   // The ladder's texts (lab-playground.js ladderTexts, from Bob's Help): the tuning part and the scoring part.
-  ladder: { steps: play.LADDER, texts: play.ladderTexts() }
+  ladder: { steps: play.LADDER, texts: play.ladderTexts() },
+  // Take out the refusal habit (lab-refusals.js): the two prompt lists the direction is found from, the five kept
+  // refusals with their probes, and the teach-back lessons.
+  refusals: { plain: refusals.PLAIN_PROMPTS, reluctant: refusals.RELUCTANT_PROMPTS, kept: refusals.KEPT, teachBack: refusals.TEACH_BACK, teachBackSet: refusals.TEACH_BACK_SET }
 };
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'lab-run-tables.json'), JSON.stringify(tables, null, 1) + '\n');
