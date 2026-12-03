@@ -199,6 +199,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "helpers", method: "GET", path: "/api/howtos", handle: helpers::get_howtos },
     Route { group: "helpers", method: "GET", path: "/api/own-kit", handle: helpers::get_own_kit },
     Route { group: "helpers", method: "GET", path: "/api/adventure/journey/trophies", handle: helpers::get_trophies },
+    // Saved prompts and honesty scores (helpers.rs), cut-over: canPick is Bob's own window's file picker (Electron, in
+    // Node's memory), and Node reads honesty.json once and keeps it.
+    Route { group: "prompts", method: "GET", path: "/api/prompts", handle: helpers::get_prompts },
+    Route { group: "prompts", method: "GET", path: "/api/honesty", handle: helpers::get_honesty },
     // The agent (cut-over): the chat loop, its cards and Stop. Its events stream (GET /api/events) is bob-core's own
     // streaming route over Desk::events, switched on with this group.
     Route { group: "agent", method: "POST", path: "/api/chat", handle: agent::live::post_chat },

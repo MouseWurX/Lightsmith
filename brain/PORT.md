@@ -88,7 +88,8 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | memory | /api/memory/text, /memory/sources, /memory/forget, /memory/recall, /api/fade, /api/amnesia, /api/refs* | not started |
 | 4 | safety | /api/lock, /lock/state, /lock/now, /lock/reset, /lock/spare/*, /api/spares, /api/secrets, /api/phone-access, /phone-access/firewall, /api/apps-door, /api/quarantine*, /api/private-web, /api/no-internet, /api/net-log, /api/trace-log* | not started |
 | 4 | helpers | GET /api/howtos, /api/own-kit, /api/adventure/journey/trophies (helpers.rs) | ported, parity on 2 kit homes (how-tos live, on the shelf and past their 30 days, made tools live and shelved, trophies cleaned and kept; a null how-to and a trophies file that isn't a list); can switch on now (Node reads these files on each call) |
-| 4 | helpers: more | /api/howtos (POST), /api/own-kit (POST), /api/more-tools, /api/prompts, /api/search-backup, /api/harness*, /api/crash*, /api/health, /api/quiet, /api/settings-undo, /api/chat/try, /api/guest, /api/honesty, /api/gpu, /api/downloads | not started |
+| 4 | prompts | GET /api/prompts, /api/honesty (helpers.rs) | ported, parity on 2 homes (saved prompts cleaned, named from their words, ids kept, repeated or made; honesty scores before and after ten answers, corrections over the answers, kinds of every shape; nothing saved); cut-over: canPick is whether Bob's own window has the file picker (Electron, Node's memory), and Node reads honesty.json once and keeps it in memory |
+| 4 | helpers: more | POST /api/howtos, /api/own-kit, /api/prompts; /api/more-tools, /api/search-backup, /api/harness*, /api/crash*, /api/health, /api/quiet, /api/settings-undo, /api/chat/try, /api/guest, /api/gpu, /api/downloads | not started (GET /api/more-tools needs the locked store; /api/quiet and /api/harness need the computer's own time zone) |
 | 4 | files | /api/file, /file/info, /file/peek, /file/doc, /file/pdf, /api/thumb, /api/song, /api/made, /api/home, /api/open, /api/clipboard, /api/save-as, /api/diagram/save, /api/help-bundle, /api/chats/share, /chats/look, /chats/bring-in, /api/open-at, /api/jobs/undo | not started |
 | 4 | app | /api/backup*, /api/update/*, /api/quit, /api/uninstall, /api/watchdog/restart, /api/window-front, /api/window-bar, /api/activity, /api/wake, /api/stop-after, /api/gaming-lock, /api/pick-folder, /api/self-work/copy | not started |
 | 4 | (other worker) | POST /api/settings, /api/models/*, /api/own-models*, /api/catalog-find, /api/catalog-added/*, /api/catalog/latest, /api/engines/*, /api/presets*, /api/setup/answer, the chat writes (/api/chat/*, /api/topics/*, /api/hk/*, /api/pin), offer_setup | the general write routes, ported in parallel |
@@ -280,6 +281,11 @@ Writes that stay Node's, and what each would take:
   trophies file drops the mark. A trophy keeps its first copy and its duplicates alike (ids are not made unique).
 - Node's GETs also write: they clear how-tos and made tools past their 30 days on the shelf. Rust leaves those out
   of the answer without touching the files, so the answer is the same.
+- GET /api/prompts is prompts.js promptsView with prompt-words.js cleanList; GET /api/honesty is honesty-score.js
+  HonestyScores view. Node behaviour kept: a prompt with a missing or repeated id gets a new one from the clock and
+  two random characters on every read (it is only written when the list changes), so the id changes from one look to
+  the next. A text kinds record counts each of its characters as a kind, and the most frequent kind names only the
+  ten Bob knows ("was corrected" for the rest).
 
 ## Pictures (painter.rs)
 

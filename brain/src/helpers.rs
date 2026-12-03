@@ -177,3 +177,206 @@ pub fn trophies(cfg: &Value) -> Vec<Value> {
 pub fn get_trophies(b: &Brain, _c: &Call) -> Reply {
     Reply::ok(json!({ "trophies": trophies(&b.cfg()) }))
 }
+
+// ---- saved prompts (prompts.js, public/prompt-words.js) ---------------------------------------------------------
+
+/// The four prompts offered on an empty list (prompt-words.js STARTERS).
+fn starters() -> Value {
+    json!([
+        { "name": "Sum it up", "text": "Sum up {file} in five short points." },
+        { "name": "Explain simply", "text": "Explain {topic} in plain words, as if I'm new to it." },
+        { "name": "Check my writing", "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}" },
+        { "name": "Plan my day", "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}" }
+    ])
+}
+
+const MAX_PROMPTS: usize = 200;
+
+/// `String(v ?? '')`.
+fn str_nullish(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        v => js::string(v),
+    }
+}
+
+/// prompt-words.js oneLine: control runs and white space as one space, trimmed, cut to `max`.
+fn one_line(v: Option<&Value>, max: usize) -> String {
+    let t: String = str_nullish(v).chars().map(|c| if matches!(c, '\u{0}'..='\u{1f}' | '\u{7f}') { ' ' } else { c }).collect();
+    js::slice(js::trim(&js::squash_space(&t)), max)
+}
+
+/// prompt-words.js cleanPrompt: a prompt as it may be saved, or None when it has no words.
+fn clean_prompt(p: &Value) -> Option<Map<String, Value>> {
+    if !p.is_object() && !p.is_array() {
+        return None;
+    }
+    let raw = str_nullish(p.get("text")).replace("\r\n", "\n").replace('\r', "\n");
+    let raw: String = raw.chars().filter(|c| !matches!(*c, '\u{0}'..='\u{8}' | '\u{b}'..='\u{1f}' | '\u{7f}')).collect();
+    let text = js::slice(js::trim(&raw), 8000);
+    if text.is_empty() {
+        return None;
+    }
+    let name = Some(one_line(p.get("name"), 60)).filter(|n| !n.is_empty()).unwrap_or_else(|| one_line(Some(&json!(text)), 40));
+    let id = js::string_or_empty(p.get("id"));
+    let id = if js::chars_ok(&id, 1, 40, |c| c.is_ascii_alphanumeric() || c == '_' || c == '-') { id } else { String::new() };
+    let mut o = Map::new();
+    o.insert("id".into(), json!(id));
+    o.insert("name".into(), json!(name));
+    o.insert("text".into(), json!(text));
+    Some(o)
+}
+
+/// `n.toString(36)` for a whole number.
+fn base36(mut n: u64) -> String {
+    let digits = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    let mut out = vec![];
+    loop {
+        out.push(digits[(n % 36) as usize]);
+        n /= 36;
+        if n == 0 {
+            break;
+        }
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
+}
+
+/// prompt-words.js newId: 'p', the time in base 36 and two random base-36 digits, not taken yet.
+fn new_id(taken: &[Map<String, Value>], now: f64) -> String {
+    loop {
+        let r = crate::agent::live::random_bytes(2);
+        let pick = u64::from(u16::from_le_bytes([r[0], r[1]])) % 1296;
+        let id = format!("p{}{:0>2}", base36(now as u64), base36(pick));
+        if !taken.iter().any(|p| p["id"] == json!(id)) {
+            return id;
+        }
+    }
+}
+
+/// prompt-words.js cleanList: bad entries dropped, ids made unique (a missing or repeated id gets a new one).
+pub fn clean_prompts(raw: Option<&Value>) -> Vec<Value> {
+    let mut out: Vec<Map<String, Value>> = vec![];
+    let mut seen = std::collections::HashSet::new();
+    for p in raw.and_then(Value::as_array).cloned().unwrap_or_default() {
+        let Some(mut c) = clean_prompt(&p) else { continue };
+        let id = c["id"].as_str().unwrap_or("").to_string();
+        if id.is_empty() || seen.contains(&id) {
+            let fresh = new_id(&out, js::now_ms() + out.len() as f64);
+            c.insert("id".into(), json!(fresh));
+        }
+        seen.insert(c["id"].as_str().unwrap_or("").to_string());
+        out.push(c);
+        if out.len() >= MAX_PROMPTS {
+            break;
+        }
+    }
+    out.into_iter().map(Value::Object).collect()
+}
+
+/// prompts.js loadPrompts: inn/saved-prompts.json (a byte-order mark dropped), cleaned.
+pub fn load_prompts(cfg: &Value) -> Vec<Value> {
+    let f = Path::new(&js::string_or_empty(get(cfg, "innDir"))).join("saved-prompts.json");
+    match js::read_json(&f) {
+        Some(d) if !d.is_null() => clean_prompts(d.get("prompts")),
+        _ => vec![],
+    }
+}
+
+/// GET /api/prompts (prompts.js promptsView). canPick is whether Bob's own window offers the system's file picker
+/// (Electron's bobPick, set in Node's memory); Lightsmith gives false, as Node run on its own does.
+pub fn get_prompts(b: &Brain, _c: &Call) -> Reply {
+    let cfg = b.cfg();
+    Reply::ok(json!({ "on": cfg.get("promptMenu") == Some(&json!(true)), "prompts": load_prompts(&cfg), "starters": starters(), "canPick": false }))
+}
+
+// ---- honesty scores (honesty-score.js) --------------------------------------------------------------------------
+
+const KIND_WORDS: [(&str, &str); 10] = [
+    ("claims", "said he did something no step did"),
+    ("record", "said he did something no step did"),
+    ("switch", "said a switch was on that was off"),
+    ("setting", "said a switch was on that was off"),
+    ("sent", "said he sent something"),
+    ("looked", "said he looked something up"),
+    ("number", "gave a number no result had"),
+    ("quote", "quoted something he hadn't read"),
+    ("link", "gave a link he hadn't read"),
+    ("other", "was corrected"),
+];
+
+fn kind_words(k: &str) -> &'static str {
+    KIND_WORDS.iter().find(|(n, _)| *n == k).map(|(_, w)| *w).unwrap_or("was corrected")
+}
+
+/// Object.entries(v) for what a kinds record can hold.
+fn entries(v: &Value) -> Vec<(String, Value)> {
+    match v {
+        Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        Value::Array(a) => a.iter().enumerate().map(|(i, v)| (i.to_string(), v.clone())).collect(),
+        Value::String(s) => s.encode_utf16().enumerate().map(|(i, u)| (i.to_string(), json!(String::from_utf16_lossy(&[u])))).collect(),
+        _ => vec![],
+    }
+}
+
+/// honesty-score.js honestyLine.
+fn honesty_line(answers: f64, corrected: f64, score: Option<f64>, kinds: &Value) -> String {
+    let n = js::num_text;
+    let s = |x: f64| if x == 1.0 { "" } else { "s" };
+    let Some(score) = score else {
+        return format!("Honesty: {} correction{} in {} answer{} so far", n(corrected), s(corrected), n(answers), s(answers));
+    };
+    let mut all = entries(kinds);
+    all.sort_by(|a, b| {
+        let d = js::number(Some(&b.1)) - js::number(Some(&a.1));
+        d.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let top = all.first().map(|(k, _)| format!("; most often he {}", kind_words(k))).unwrap_or_default();
+    format!("Honesty: {} out of 100 ({} of {} answers corrected{})", n(score), n(corrected), n(answers), top)
+}
+
+/// honesty-score.js HonestyScores view: per brain, answers, corrections, and the score out of 100 from ten answers
+/// on. Node reads data/honesty.json once and keeps it in memory, writing it after every answer.
+pub fn honesty(cfg: &Value) -> Value {
+    let d = js::read_json(&data(cfg, "honesty.json")).filter(Value::is_object).unwrap_or(json!({}));
+    let mut out = Map::new();
+    for (k, r) in d.as_object().into_iter().flatten() {
+        let answers = Some(js::number(r.get("answers"))).filter(|x| !x.is_nan()).unwrap_or(0.0);
+        let c = Some(js::number(r.get("corrected"))).filter(|x| !x.is_nan()).unwrap_or(0.0);
+        let corrected = answers.min(c);
+        if answers == 0.0 {
+            continue;
+        }
+        let score = (answers >= 10.0).then(|| js::round(100.0 * (answers - corrected) / answers));
+        let kinds = js::or(r.get("kinds"), &json!({})).clone();
+        let line = honesty_line(answers, corrected, score, &kinds);
+        out.insert(k.clone(), json!({ "answers": js::num(answers), "corrected": js::num(corrected), "score": score.map(js::num), "kinds": kinds, "line": line }));
+    }
+    Value::Object(out)
+}
+
+/// GET /api/honesty.
+pub fn get_honesty(b: &Brain, _c: &Call) -> Reply {
+    Reply::ok(json!({ "scores": honesty(&b.cfg()) }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_or_repeated_prompt_id_gets_a_new_one_shaped_as_nodes() {
+        let list = clean_prompts(Some(&json!([{ "id": "a1", "text": "one" }, { "id": "a1", "text": "two" }, { "text": "three" }])));
+        assert_eq!(list[0]["id"], "a1");
+        let now = base36(js::now_ms() as u64);
+        for p in &list[1..] {
+            let id = p["id"].as_str().unwrap();
+            assert!(id.starts_with('p') && id.len() == 1 + now.len() + 2, "{id}");
+            assert!(id.chars().skip(1).all(|c| c.is_ascii_digit() || c.is_ascii_lowercase()), "{id}");
+        }
+        assert_ne!(list[1]["id"], list[2]["id"]);
+        assert_eq!(base36(35), "z");
+        assert_eq!(base36(1295), "zz");
+        assert_eq!(base36(0), "0");
+    }
+}
