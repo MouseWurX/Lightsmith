@@ -154,6 +154,10 @@ pub(crate) struct RecipePlan {
     pub skills: Vec<String>,
     /// None when the plan stopped at a brain file it couldn't read (Node's plan then has no text).
     pub text: Option<String>,
+    /// Where the new brain's files go, the running files it ends with and its reader (real paths, for the job).
+    pub dir: Option<PathBuf>,
+    pub finals: Vec<String>,
+    pub reader: Option<String>,
 }
 
 fn step(fields: &[(&str, Value)]) -> Value {
@@ -174,7 +178,7 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
     let mut problems: Vec<String> = vec![];
     let mut notes: Vec<String> = vec![];
     let mut steps: Vec<Value> = vec![];
-    let done = |r: Value, problems, notes, steps| RecipePlan { recipe: r, problems, notes, steps, slug: None, skills: vec![], text: Some(String::new()) };
+    let done = |r: Value, problems, notes, steps| RecipePlan { recipe: r, problems, notes, steps, slug: None, skills: vec![], text: Some(String::new()), dir: None, finals: vec![], reader: None };
     let Some(brain) = brain else {
         return done(r, vec!["Pick a brain to start from.".into()], notes, steps);
     };
@@ -186,6 +190,8 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
     let slug = slug_of(Some(&json!(if name.is_empty() { js::string_or_empty(brain.get("name")) } else { name.clone() })));
     let dir = out_dir.join(&slug);
     let dirp = |f: &str| m.path_text(&dir.join(f));
+    // The same paths as the job uses them (the shown ones follow the computer's own way of writing paths).
+    let real = |f: &str| js::ps(&dir.join(f));
     let s = &r["smaller"];
     let cut = s.get("cut").filter(|c| !c.is_null());
     let how = cut.map(|c| js::string(c.get("how"))).unwrap_or_default();
@@ -262,24 +268,28 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
 
     let gguf = js::string(brain.get("gguf"));
     let mut file = gguf.clone();
+    let mut real_file = gguf.clone();
     let imx = tools.path("imatrix").to_string();
     if how == "busiest" {
         let corpus = dirp("lessons.txt");
         let counts = dirp("counts.gguf");
         let label = if lkind == "chats" { "Gather your chats with Bob as lessons" } else { "Read the lesson set" };
-        steps.push(step(&[("id", json!("lessons")), ("label", json!(label)), ("cmd", json!(format!("# Bob writes the lessons as one text file: {}", q(&corpus)))), ("corpus", json!(corpus))]));
+        steps.push(step(&[("id", json!("lessons")), ("label", json!(label)), ("cmd", json!(format!("# Bob writes the lessons as one text file: {}", q(&corpus)))), ("corpus", json!(corpus)), ("run", json!({ "corpus": real("lessons.txt") }))]));
         steps.push(step(&[
             ("id", json!("count")),
             ("label", json!("Count which experts the lessons use")),
             ("cmd", json!(format!("{} -m {} -f {} -o {} -c 4096 --chunks {chunks} --fit on", q(&imx), q(&gguf), q(&corpus), q(&counts)))),
             ("card", json!(true)),
+            ("run", json!({ "corpus": real("lessons.txt"), "counts": real("counts.gguf") })),
         ]));
     } else if how == "cover" && !skills.is_empty() {
         let corpus = dirp("lessons.txt");
+        let corpora: Vec<Value> = skills.iter().map(|sk| json!({ "skill": sk, "file": real(&format!("lessons-{}.txt", slug_of(Some(&json!(sk))))) })).collect();
         steps.push(step(&[
             ("id", json!("lessons")),
             ("label", json!("Sort the lessons by skill")),
             ("cmd", json!(format!("# Bob writes one text file per skill ({}) and one with them all: {}", skills.join(", "), q(&corpus)))),
+            ("run", json!({ "corpus": real("lessons.txt"), "corpora": corpora })),
         ]));
         for sk in &skills {
             let cf = dirp(&format!("lessons-{}.txt", slug_of(Some(&json!(sk)))));
@@ -289,6 +299,7 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
                 ("label", json!(format!("Count which experts {sk} uses"))),
                 ("cmd", json!(format!("{} -m {} -f {} -o {} -c 4096 --chunks {chunks} --fit on", q(&imx), q(&gguf), q(&cf), q(&counts)))),
                 ("card", json!(true)),
+                ("run", json!({ "corpus": real(&format!("lessons-{}.txt", slug_of(Some(&json!(sk))))), "counts": real(&format!("counts-{}.gguf", slug_of(Some(&json!(sk))))), "skill": sk })),
             ]));
         }
     }
@@ -304,11 +315,13 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
             ("label", json!("Try it first: test with only the kept experts switched on")),
             ("cmd", json!(format!("{} -m {} -c 8192 --jinja --fit on\n# the Lab test with every expert on, then POST /expert-mask {{\"keep\": <the keep list>}} and the Lab test again{stop}", q(be), q(&gguf)))),
             ("card", json!(true)),
+            ("run", json!({ "gguf": gguf })),
         ]));
     }
     let keep_text = if keep != 0.0 && !keep.is_nan() { js::num_text(keep) } else { String::new() };
     if let Some(c) = cut {
         let out = dirp(&format!("{slug}-{}x.gguf", if keep_text.is_empty() { "cover".to_string() } else { keep_text.clone() }));
+        let real_out = real(&format!("{slug}-{}x.gguf", if keep_text.is_empty() { "cover".to_string() } else { keep_text.clone() }));
         let n = if keep_text.is_empty() { "the coverage number of".to_string() } else { keep_text.clone() };
         let label = format!("{}{}", if keep_text.is_empty() { "Cut to the experts every skill needs".to_string() } else { format!("Cut to {keep_text} experts per layer") }, if fold { ", folding the rest in" } else { "" });
         let fold_text = if fold { "\n#   fold, don't drop: each other expert is blended into the kept expert whose router row is most alike,\n#   neurons lined up first, each weighing what it's used" } else { "" };
@@ -325,19 +338,23 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
             ("fold", json!(fold)),
             ("label", json!(label)),
             ("cmd", json!(format!("# Bob's own cutter (no command-line tool does this yet): keep {n} of {} experts per layer{fold_text}\n#   from {}\n#   to   {}{file_text}{cover_text}", tpl(facts.get("experts")), q(&gguf), q(&out)))),
+            ("run", json!({ "src": real_file, "out": real_out })),
         ]));
         file = out;
+        real_file = real_out;
     }
     let mmproj = brain.get("mmproj").filter(|v| truthy(Some(v))).map(|v| js::string(Some(v)));
     let mut reader = mmproj.clone();
+    let mut real_reader = mmproj.clone();
     let drop_sight = sight && f_truthy(facts, "sight");
     let drop_hearing = hearing && f_truthy(facts, "hearing");
     if let (Some(mm), true) = (&mmproj, drop_sight || drop_hearing) {
         let keeps_one = (f_truthy(facts, "sight") && !drop_sight) || (f_truthy(facts, "hearing") && !drop_hearing);
         if !keeps_one {
             let label = if drop_sight && drop_hearing { "Take out sight and hearing" } else if drop_sight { "Take out sight" } else { "Take out hearing" };
-            steps.push(step(&[("id", json!("reader")), ("label", json!(label)), ("cmd", json!(format!("# The new brain leaves the reader file behind: {}", q(mm))))]));
+            steps.push(step(&[("id", json!("reader")), ("label", json!(label)), ("cmd", json!(format!("# The new brain leaves the reader file behind: {}", q(mm)))), ("run", json!({ "drop": "all" }))]));
             reader = None;
+            real_reader = None;
         } else {
             let out = dirp(&format!("{slug}-reader.gguf"));
             let label = if drop_sight { "Take out sight (hearing stays)" } else { "Take out hearing (sight stays)" };
@@ -345,15 +362,19 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
                 ("id", json!("reader")),
                 ("label", json!(label)),
                 ("cmd", json!(format!("# Bob's own cutter: copy the reader without its {} part\n#   from {}\n#   to   {}", if drop_sight { "picture" } else { "sound" }, q(mm), q(&out)))),
+                ("run", json!({ "src": mm, "out": real(&format!("{slug}-reader.gguf")), "drop": if drop_sight { "sight" } else { "hearing" } })),
             ]));
             reader = Some(out);
+            real_reader = Some(real(&format!("{slug}-reader.gguf")));
         }
     } else if let (Some(mm), true) = (&mmproj, cut.is_some() || !files.is_empty()) {
         let out = dirp(&format!("{slug}-reader.gguf"));
-        steps.push(step(&[("id", json!("reader")), ("label", json!("Copy the picture and sound reader")), ("cmd", json!(format!("# copy {} to {}", q(mm), q(&out))))]));
+        steps.push(step(&[("id", json!("reader")), ("label", json!("Copy the picture and sound reader")), ("cmd", json!(format!("# copy {} to {}", q(mm), q(&out)))), ("run", json!({ "src": mm, "out": real(&format!("{slug}-reader.gguf")), "drop": "none" }))]));
         reader = Some(out);
+        real_reader = Some(real(&format!("{slug}-reader.gguf")));
     }
     let mut imatrix: Option<String> = None;
+    let mut real_imatrix: Option<String> = None;
     if s["measure"] == json!(true) && !files.is_empty() {
         if lkind == "none" {
             problems.push("Measuring before making the running files needs lessons to measure on. Pick a lesson set in step 2, or untick Measure.".into());
@@ -361,7 +382,7 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
             let corpus = dirp("lessons.txt");
             if !steps.iter().any(|x| x["id"] == "lessons") {
                 let label = if lkind == "chats" { "Gather your chats with Bob as lessons" } else { "Read the lesson set" };
-                steps.insert(0, step(&[("id", json!("lessons")), ("label", json!(label)), ("cmd", json!(format!("# Bob writes the lessons as one text file: {}", q(&corpus))))]));
+                steps.insert(0, step(&[("id", json!("lessons")), ("label", json!(label)), ("cmd", json!(format!("# Bob writes the lessons as one text file: {}", q(&corpus)))), ("run", json!({ "corpus": real("lessons.txt") }))]));
             }
             let im = dirp("imatrix.gguf");
             steps.push(step(&[
@@ -369,7 +390,9 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
                 ("label", json!("Measure which weights matter most")),
                 ("cmd", json!(format!("{} -m {} -f {} -o {} -c 4096 --chunks {chunks} --fit on", q(&imx), q(&file), q(&corpus), q(&im)))),
                 ("card", json!(true)),
+                ("run", json!({ "src": real_file, "corpus": real("lessons.txt"), "out": real("imatrix.gguf") })),
             ]));
+            real_imatrix = Some(real("imatrix.gguf"));
             let name = basename(&imx);
             if !tools.found("imatrix") && !problems.iter().any(|x| x.contains(&name)) {
                 problems.push(engine_missing(&imx));
@@ -378,31 +401,35 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
         }
     }
     let mut finals: Vec<String> = vec![];
+    let mut real_finals: Vec<String> = vec![];
     let qz = tools.path("quantize").to_string();
     for t in &files {
         let out = dirp(&format!("{slug}-{t}.gguf"));
         let im = imatrix.as_ref().map(|i| format!("--imatrix {} ", q(i))).unwrap_or_default();
-        steps.push(step(&[("id", json!("quantize")), ("label", json!(format!("Make the {t} running file"))), ("cmd", json!(format!("{} {im}{} {} {t}", q(&qz), q(&file), q(&out))))]));
+        let real_out = real(&format!("{slug}-{t}.gguf"));
+        steps.push(step(&[("id", json!("quantize")), ("label", json!(format!("Make the {t} running file"))), ("cmd", json!(format!("{} {im}{} {} {t}", q(&qz), q(&file), q(&out)))), ("run", json!({ "src": real_file, "out": real_out, "type": t, "imatrix": real_imatrix }))]));
         finals.push(out);
+        real_finals.push(real_out);
     }
     if finals.is_empty() {
         finals.push(file.clone());
+        real_finals.push(real_file.clone());
     }
     let server = tools.path("server").to_string();
     let parts: Vec<String> = plans()["parts"].as_object().into_iter().flatten().map(|(_, v)| js::string(Some(v))).collect();
     let rd = reader.as_ref().map(|r| format!(" --mmproj {}", q(r))).unwrap_or_default();
-    steps.push(step(&[("id", json!("test")), ("label", json!("Test the new brain")), ("cmd", json!(format!("{} -m {}{rd} -c 8192 --jinja --fit on\n# then the Lab test: {}", q(&server), q(&finals[0]), parts.join(", ")))), ("card", json!(true))]));
+    steps.push(step(&[("id", json!("test")), ("label", json!("Test the new brain")), ("cmd", json!(format!("{} -m {}{rd} -c 8192 --jinja --fit on\n# then the Lab test: {}", q(&server), q(&finals[0]), parts.join(", ")))), ("card", json!(true)), ("run", json!({ "gguf": real_finals[0], "mmproj": real_reader }))]));
     let compare = r["test"]["compare"] == json!(true);
     if compare && tries {
         notes.push(format!("Try it first already tests {bname} with every expert on, so that's the score to compare with."));
     }
     if compare && !tries {
-        steps.push(step(&[("id", json!("compare")), ("label", json!(format!("Test {bname} too, to compare"))), ("cmd", json!(format!("{} -m {} -c 8192 --jinja --fit on", q(&server), q(&gguf)))), ("card", json!(true))]));
+        steps.push(step(&[("id", json!("compare")), ("label", json!(format!("Test {bname} too, to compare"))), ("cmd", json!(format!("{} -m {} -c 8192 --jinja --fit on", q(&server), q(&gguf)))), ("card", json!(true)), ("run", json!({ "gguf": gguf, "mmproj": null }))]));
     }
     if finals[0] == gguf && cut.is_none() && files.is_empty() {
         notes.push(format!("The new brain uses {bname}'s own brain file; only the reader changes. Nothing big is copied."));
     }
-    RecipePlan { recipe: r, problems, notes, steps, slug: Some(slug), skills: vec![], text: Some(String::new()) }
+    RecipePlan { recipe: r, problems, notes, steps, slug: Some(slug), skills: vec![], text: Some(String::new()), dir: Some(dir), finals: real_finals, reader: real_reader }
 }
 
 /// lab.js plan: a lesson set picked by its name, the brain's facts, the plan, its skills and Show the recipe's text.
@@ -434,7 +461,7 @@ pub(crate) fn lab_plan(b: &Brain, recipe: Option<&Value>) -> Result<RecipePlan, 
         match inspect(br) {
             Ok(f) => facts = f.unwrap_or_default(),
             Err(e) => {
-                return Ok(RecipePlan { recipe: r, problems: vec![format!("Couldn't read {}'s file: {e}", tpl(br.get("name")))], notes: vec![], steps: vec![], slug: None, skills: vec![], text: None });
+                return Ok(RecipePlan { recipe: r, problems: vec![format!("Couldn't read {}'s file: {e}", tpl(br.get("name")))], notes: vec![], steps: vec![], slug: None, skills: vec![], text: None, dir: None, finals: vec![], reader: None });
             }
         }
     }
@@ -675,7 +702,7 @@ pub fn estimate(b: &Brain, c: &Call) -> Reply {
     let size = f_num(&facts, "sizeGB");
     let size0 = if size.is_nan() { 0.0 } else { size };
     let out_gb = (if p.steps.iter().any(|s| s["id"] == "cut") { size * 0.6 } else { 0.0 }) + files.len() as f64 * size0 * 0.3;
-    let runs = crate::lab_view::lab_runs(&cfg);
+    let runs = crate::lab_view::lab_runs(b);
     let here = if p.steps.is_empty() {
         Value::Null
     } else {

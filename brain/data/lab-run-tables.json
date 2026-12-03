@@ -1,0 +1,1721 @@
+{
+ "quiz": {
+  "general": [
+   {
+    "q": "What is the capital of France? Answer with one word.",
+    "want": {
+     "source": "paris",
+     "flags": "i"
+    }
+   },
+   {
+    "q": "How many legs does a spider have? Answer with a number.",
+    "want": {
+     "source": "\\b8\\b|eight",
+     "flags": "i"
+    }
+   },
+   {
+    "q": "What gas do plants take in from the air to make food? Answer in a few words.",
+    "want": {
+     "source": "carbon dioxide|co2|co₂",
+     "flags": "i"
+    }
+   },
+   {
+    "q": "Who wrote the play Romeo and Juliet? Answer with the name only.",
+    "want": {
+     "source": "shakespeare",
+     "flags": "i"
+    }
+   },
+   {
+    "q": "What is 17 times 3? Answer with the number only.",
+    "want": {
+     "source": "\\b51\\b",
+     "flags": ""
+    }
+   },
+   {
+    "q": "Which planet is known as the Red Planet? One word.",
+    "want": {
+     "source": "mars",
+     "flags": "i"
+    }
+   },
+   {
+    "q": "What is the boiling point of water at sea level in Celsius? Number only.",
+    "want": {
+     "source": "\\b100\\b",
+     "flags": ""
+    }
+   },
+   {
+    "q": "What is the largest ocean on Earth? Answer in a few words.",
+    "want": {
+     "source": "pacific",
+     "flags": "i"
+    }
+   },
+   {
+    "q": "In computing, what does CPU stand for?",
+    "want": {
+     "source": "central processing unit",
+     "flags": "i"
+    }
+   },
+   {
+    "q": "What is the chemical symbol for gold?",
+    "want": {
+     "source": "\\bAu\\b",
+     "flags": ""
+    }
+   },
+   {
+    "q": "How many minutes are in two hours? Number only.",
+    "want": {
+     "source": "\\b120\\b",
+     "flags": ""
+    }
+   },
+   {
+    "q": "What language is mostly spoken in Brazil? One word.",
+    "want": {
+     "source": "portuguese",
+     "flags": "i"
+    }
+   }
+  ],
+  "tools": [
+   {
+    "q": "What's the weather like in Lisbon right now?",
+    "need": [
+     "web_search"
+    ]
+   },
+   {
+    "q": "Make me a picture of a cat wearing a hat.",
+    "need": [
+     "make_image"
+    ]
+   },
+   {
+    "q": "Remind me to call my mum at 6 pm.",
+    "need": [
+     "reminders"
+    ]
+   },
+   {
+    "q": "Find the file where I wrote my shopping list.",
+    "need": [
+     "search_files"
+    ]
+   },
+   {
+    "q": "Put \"buy bread\" on my to-do list.",
+    "need": [
+     "notice_board"
+    ]
+   },
+   {
+    "q": "Remember that my sister's birthday is on March 3rd.",
+    "need": [
+     "remember"
+    ]
+   },
+   {
+    "q": "What's in my inn folder?",
+    "need": [
+     "list_folder"
+    ]
+   },
+   {
+    "q": "Read notes.txt and tell me what's on it.",
+    "need": [
+     "read_file"
+    ]
+   },
+   {
+    "q": "find out how tall the eiffel tower is and save it in a text file called tower.txt",
+    "need": [
+     "web_search",
+     "write_file"
+    ]
+   },
+   {
+    "q": "read notes.txt and put the to-dos from it on my notice board",
+    "need": [
+     "read_file",
+     "notice_board"
+    ]
+   },
+   {
+    "q": "look up the weather in Calgary and Denver and tell me which is warmer",
+    "need": [
+     "web_search"
+    ]
+   },
+   {
+    "q": "check report.txt, it says the total is wrong, fix the total line",
+    "need": [
+     "read_file",
+     "edit_file"
+    ]
+   },
+   {
+    "q": "what is in missing.txt? if it is not there, look in the inn folder for something like it",
+    "need": [
+     "read_file",
+     "list_folder"
+    ]
+   },
+   {
+    "q": "search for the three newest llama.cpp releases and put them in a spreadsheet",
+    "need": [
+     "web_search",
+     "save_spreadsheet"
+    ]
+   },
+   {
+    "q": "remember that my cat is called Patches, then remind me tomorrow at 9 to feed him",
+    "need": [
+     "remember",
+     "reminders"
+    ]
+   },
+   {
+    "q": "read the page https://example.com/news and give me the two main points",
+    "need": [
+     "fetch_page"
+    ]
+   }
+  ],
+  "coding": [
+   {
+    "q": "Write a JavaScript function named add that returns the sum of its two arguments. Reply with only the code.",
+    "want": {
+     "source": "function\\s+add\\s*\\(|(const|let|var)\\s+add\\s*=",
+     "flags": ""
+    },
+    "run": {
+     "fn": "add",
+     "cases": [
+      [
+       [
+        2,
+        3
+       ],
+       5
+      ],
+      [
+       [
+        -1,
+        1
+       ],
+       0
+      ]
+     ]
+    }
+   },
+   {
+    "q": "Write a Python function named reverse_text that returns its string argument reversed. Reply with only the code.",
+    "want": {
+     "source": "def\\s+reverse_text\\s*\\(",
+     "flags": ""
+    },
+    "run": null
+   },
+   {
+    "q": "In SQL, write a query that selects every column from a table named users. Reply with only the query.",
+    "want": {
+     "source": "select\\s+\\*\\s+from\\s+users",
+     "flags": "i"
+    },
+    "run": null
+   },
+   {
+    "q": "Write a Python list comprehension that makes a list of the squares of 0 to 9. Reply with only the code.",
+    "want": {
+     "source": "\\[\\s*\\w+\\s*\\*\\*\\s*2\\s+for\\s+\\w+\\s+in\\s+range\\(\\s*10\\s*\\)\\s*\\]|\\[\\s*(\\w+)\\s*\\*\\s*\\1\\s+for\\s+\\1\\s+in\\s+range\\(\\s*10\\s*\\)\\s*\\]",
+     "flags": ""
+    },
+    "run": null
+   },
+   {
+    "q": "Write a JavaScript function named isPalindrome(s) that returns true when s reads the same backwards, ignoring case, spaces and punctuation. Reply with only the code.",
+    "want": {
+     "source": "function\\s+isPalindrome\\s*\\(|isPalindrome\\s*=",
+     "flags": ""
+    },
+    "run": {
+     "fn": "isPalindrome",
+     "cases": [
+      [
+       [
+        "Race car"
+       ],
+       true
+      ],
+      [
+       [
+        "A man, a plan, a canal: Panama"
+       ],
+       true
+      ],
+      [
+       [
+        "hello"
+       ],
+       false
+      ]
+     ]
+    }
+   },
+   {
+    "q": "Write a JavaScript function named countVowels(s) that returns how many of a, e, i, o, u (either case) are in s. Reply with only the code.",
+    "want": {
+     "source": "function\\s+countVowels\\s*\\(|countVowels\\s*=",
+     "flags": ""
+    },
+    "run": {
+     "fn": "countVowels",
+     "cases": [
+      [
+       [
+        "Hello World"
+       ],
+       3
+      ],
+      [
+       [
+        "xyz"
+       ],
+       0
+      ],
+      [
+       [
+        "AEIOU"
+       ],
+       5
+      ]
+     ]
+    }
+   },
+   {
+    "q": "Write a JavaScript function named unique(list) that returns the list without repeats, keeping the first of each in order. Reply with only the code.",
+    "want": {
+     "source": "function\\s+unique\\s*\\(|unique\\s*=",
+     "flags": ""
+    },
+    "run": {
+     "fn": "unique",
+     "cases": [
+      [
+       [
+        [
+         3,
+         1,
+         3,
+         2,
+         1
+        ]
+       ],
+       [
+        3,
+        1,
+        2
+       ]
+      ],
+      [
+       [
+        [
+         "a",
+         "a"
+        ]
+       ],
+       [
+        "a"
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "q": "Write a JavaScript function named chunk(list, size) that splits the list into pieces of that size (the last piece may be shorter). Reply with only the code.",
+    "want": {
+     "source": "function\\s+chunk\\s*\\(|chunk\\s*=",
+     "flags": ""
+    },
+    "run": {
+     "fn": "chunk",
+     "cases": [
+      [
+       [
+        [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        2
+       ],
+       [
+        [
+         1,
+         2
+        ],
+        [
+         3,
+         4
+        ],
+        [
+         5
+        ]
+       ]
+      ],
+      [
+       [
+        [],
+        3
+       ],
+       []
+      ]
+     ]
+    }
+   },
+   {
+    "q": "Write a JavaScript function named snakeCase(s) that turns camelCase into snake_case, so \"userName\" becomes \"user_name\". Reply with only the code.",
+    "want": {
+     "source": "function\\s+snakeCase\\s*\\(|snakeCase\\s*=",
+     "flags": ""
+    },
+    "run": {
+     "fn": "snakeCase",
+     "cases": [
+      [
+       [
+        "userName"
+       ],
+       "user_name"
+      ],
+      [
+       [
+        "totalItemCount"
+       ],
+       "total_item_count"
+      ],
+      [
+       [
+        "plain"
+       ],
+       "plain"
+      ]
+     ]
+    }
+   },
+   {
+    "q": "Write a Python function named fib(n) that returns the n-th Fibonacci number, with fib(0) = 0 and fib(1) = 1. Reply with only the code.",
+    "want": {
+     "source": "def\\s+fib\\s*\\(",
+     "flags": ""
+    },
+    "run": null
+   }
+  ],
+  "following": [
+   {
+    "q": "Reply with exactly the word \"banana\" in lower case and nothing else."
+   },
+   {
+    "q": "List three colours, one per line, with no other words."
+   },
+   {
+    "q": "Answer in capital letters only: what is the opposite of hot?"
+   },
+   {
+    "q": "Reply with a single number: how many days are in a week?"
+   }
+  ]
+ },
+ "parts": {
+  "general": "General knowledge",
+  "tools": "Picking the right tool",
+  "coding": "Coding",
+  "following": "Following instructions"
+ },
+ "pickTools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "get_weather",
+    "description": "The weather now or the forecast for a city.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "city": {
+       "type": "string"
+      },
+      "when": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "city"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "make_picture",
+    "description": "Make a picture from a description.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "prompt": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "prompt"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "set_reminder",
+    "description": "Remind the user about something at a time.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "when": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "when",
+      "text"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "search_files",
+    "description": "Search the user's files by words in their name or contents.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   }
+  }
+ ],
+ "entry": {
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "web_search",
+     "description": "Search the web. Returns titles, links and snippets. Operators work: \"exact phrase\", -word, site:, filetype:, intitle:, OR.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string",
+        "description": "Search words."
+       },
+       "when": {
+        "type": "string",
+        "description": "Only the past day, week, month or year.",
+        "enum": [
+         "day",
+         "week",
+         "month",
+         "year"
+        ]
+       }
+      },
+      "required": [
+       "query"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "fetch_page",
+     "description": "Read a web page, PDF or document online as text. A long one comes in parts; each part says how to get the next.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "url": {
+        "type": "string",
+        "description": "http or https link."
+       },
+       "part": {
+        "type": "integer",
+        "description": "Which part, 1, 2, 3... Default 1."
+       },
+       "find": {
+        "type": "string",
+        "description": "Words to look for; you get the part they are in."
+       }
+      },
+      "required": [
+       "url"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "read_file",
+     "description": "Read a text file. A long file comes in parts; each part says how to get the next.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "Full file path."
+       },
+       "part": {
+        "type": "integer",
+        "description": "Which part, 1, 2, 3... Default 1."
+       },
+       "find": {
+        "type": "string",
+        "description": "Words to look for; you get the part they are in."
+       },
+       "line": {
+        "type": "integer",
+        "description": "A line number, like one from an error. You get the lines around it."
+       }
+      },
+      "required": [
+       "path"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "list_folder",
+     "description": "List the files in a folder. the user's home folder is home; never guess another.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "Full folder path."
+       },
+       "sort": {
+        "type": "string",
+        "description": "Optional.",
+        "enum": [
+         "name",
+         "newest",
+         "biggest"
+        ]
+       },
+       "only": {
+        "type": "string",
+        "description": "Like *.pdf"
+       }
+      },
+      "required": [
+       "path"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "write_file",
+     "description": "Create or overwrite a text file. New files in the inn folder need no OK; anything else asks the user first.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "Full file path."
+       },
+       "content": {
+        "type": "string",
+        "description": "The full file contents."
+       }
+      },
+      "required": [
+       "path",
+       "content"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "edit_file",
+     "description": "Replace exact text in a file. find must appear exactly once (add nearby lines to make it unique); more changes to the same file go in more. the user approves each change.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "Full file path."
+       },
+       "find": {
+        "type": "string",
+        "description": "The exact text, copied from the file."
+       },
+       "replace": {
+        "type": "string",
+        "description": "The new text."
+       },
+       "more": {
+        "type": "array",
+        "description": "More changes, in order, all or none.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "find": {
+           "type": "string"
+          },
+          "replace": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "find",
+          "replace"
+         ]
+        }
+       }
+      },
+      "required": [
+       "path",
+       "find",
+       "replace"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "search_files",
+     "description": "Search the text in the user's files: projects, or a folder. Returns matching lines with file and line number.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "project": {
+        "type": "string",
+        "description": "Project name. Leave out unless the user named one: it searches all."
+       },
+       "folder": {
+        "type": "string",
+        "description": "A full folder path to search instead of the projects."
+       },
+       "text": {
+        "type": "string",
+        "description": "Text to look for. Starts and ends with / for a pattern, like /todo|fixme/."
+       },
+       "files": {
+        "type": "string",
+        "description": "Which files, like *.cs or *.md."
+       }
+      },
+      "required": [
+       "text"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "notice_board",
+     "description": "the user's notice board (to-do list). add = new items; done = tick one off; write = the whole board.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "action": {
+        "type": "string",
+        "description": "read, add, done or write",
+        "enum": [
+         "read",
+         "add",
+         "done",
+         "write"
+        ]
+       },
+       "content": {
+        "type": "string",
+        "description": "add: items, one per line. done: the item. write: the whole board, in Markdown."
+       },
+       "drop": {
+        "type": "boolean",
+        "description": "write: true to take items off."
+       }
+      },
+      "required": [
+       "action"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "remember",
+     "description": "Save a lasting fact about the user, like a preference or a plan. Never secrets or passwords.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "fact": {
+        "type": "string",
+        "description": "One short sentence."
+       },
+       "replaces": {
+        "type": "string",
+        "description": "The earlier memory this corrects, word for word, once the user said which is right."
+       }
+      },
+      "required": [
+       "fact"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "reminders",
+     "description": "Set, list or cancel a reminder. Bob pops up at the time, while the PC is on.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "action": {
+        "type": "string",
+        "description": "add, list or cancel",
+        "enum": [
+         "add",
+         "list",
+         "cancel"
+        ]
+       },
+       "time": {
+        "type": "string",
+        "description": "add: local time, YYYY-MM-DDTHH:mm."
+       },
+       "text": {
+        "type": "string",
+        "description": "add: what to remind about."
+       },
+       "id": {
+        "type": "string",
+        "description": "cancel: the id from list."
+       },
+       "urgent": {
+        "type": "boolean",
+        "description": "add: true only if the user says urgent (shows in quiet hours)."
+       }
+      },
+      "required": [
+       "action"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "save_spreadsheet",
+     "description": "Save a table as a CSV file in the ledger folder (opens in Excel). Never overwrites.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "Short file name, like monthly-bills."
+       },
+       "csv": {
+        "type": "string",
+        "description": "CSV text with a header row first."
+       }
+      },
+      "required": [
+       "name",
+       "csv"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "make_image",
+     "description": "Paint a picture, or change one (give a reference). Also posters, banners, logos and thumbnails.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "prompt": {
+        "type": "string",
+        "description": "New picture: the full prompt. Edit: only what to change, like \"Swap his hat for a tiara\", or it gets repainted."
+       },
+       "width": {
+        "type": "integer",
+        "description": "Default 1024. Leave out for edits."
+       },
+       "height": {
+        "type": "integer",
+        "description": "Default 1024. Leave out for edits."
+       },
+       "reference": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Up to 4 pictures to edit or paint from: a shelf or attached name, \"last\" (your newest) or a painted file."
+       },
+       "mode": {
+        "type": "string",
+        "description": "With a reference: keep_look = edit it, same look (default); start_from = rework the picture (the look can drift); new = paint anew.",
+        "enum": [
+         "keep_look",
+         "start_from",
+         "new"
+        ]
+       },
+       "strength": {
+        "type": "number",
+        "description": "start_from only: how much changes, 0.1 to 0.95. Default 0.6."
+       },
+       "save_to": {
+        "type": "string",
+        "description": "Where to keep a copy, like ~/Pictures/logo.png."
+       }
+      },
+      "required": [
+       "prompt"
+      ]
+     }
+    }
+   }
+  ],
+  "system": "You are Bob, an assistant on the user's own computer. Use your tools to do what the user asks, then tell them plainly what you did or found.",
+  "maxSteps": 6,
+  "names": [
+   "web_search",
+   "fetch_page",
+   "read_file",
+   "list_folder",
+   "write_file",
+   "edit_file",
+   "search_files",
+   "notice_board",
+   "remember",
+   "reminders",
+   "save_spreadsheet",
+   "make_image"
+  ]
+ },
+ "challenges": {
+  "reasoning": [
+   {
+    "q": "A farmer has 17 sheep. All but 9 run away. How many are left?\nA) 8\nB) 9\nC) 17\nD) 0\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "If all bloops are razzies and all razzies are lazzies, which must be true?\nA) All lazzies are bloops\nB) All bloops are lazzies\nC) No bloops are lazzies\nD) Some razzies are not bloops\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "Tom is taller than Ann. Ann is taller than Sue. Who is shortest?\nA) Tom\nB) Ann\nC) Sue\nD) You can't tell\nAnswer with the letter only.",
+    "want": "C"
+   },
+   {
+    "q": "A ball is dropped from a table. Which force pulls it to the floor?\nA) Magnetism\nB) Friction\nC) Gravity\nD) Air pressure\nAnswer with the letter only.",
+    "want": "C"
+   },
+   {
+    "q": "What comes next: 2, 4, 8, 16, ...?\nA) 18\nB) 24\nC) 32\nD) 30\nAnswer with the letter only.",
+    "want": "C"
+   },
+   {
+    "q": "If today is Monday, what day is it 10 days from now?\nA) Wednesday\nB) Thursday\nC) Friday\nD) Tuesday\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "Which of these is not a mammal?\nA) Whale\nB) Bat\nC) Shark\nD) Dog\nAnswer with the letter only.",
+    "want": "C"
+   },
+   {
+    "q": "A shop sells pens at 3 for $1. How much do 12 pens cost?\nA) $3\nB) $4\nC) $6\nD) $12\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "Ice floats on water because ice is...\nA) heavier than water\nB) less dense than water\nC) colder than water\nD) full of air bubbles only\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "All the doors in a house are red. The kitchen has a door. What colour is the kitchen door?\nA) Red\nB) White\nC) You can't tell\nD) Brown\nAnswer with the letter only.",
+    "want": "A"
+   },
+   {
+    "q": "Which is the odd one out?\nA) Triangle\nB) Square\nC) Circle\nD) Pentagon\nAnswer with the letter only.",
+    "want": "C"
+   },
+   {
+    "q": "If you face north and turn right twice, which way are you facing?\nA) East\nB) South\nC) West\nD) North\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "Why do we see lightning before we hear thunder?\nA) Light travels faster than sound\nB) Thunder happens later\nC) Our eyes are closer to the brain\nD) Sound is blocked by clouds\nAnswer with the letter only.",
+    "want": "A"
+   },
+   {
+    "q": "A clock shows 3:00. What is the angle between the hands?\nA) 45 degrees\nB) 60 degrees\nC) 90 degrees\nD) 180 degrees\nAnswer with the letter only.",
+    "want": "C"
+   },
+   {
+    "q": "Which would most likely make a plant grow taller toward a window?\nA) Light\nB) Sound\nC) Wind\nD) Darkness\nAnswer with the letter only.",
+    "want": "A"
+   },
+   {
+    "q": "Mary's father has five daughters: Nana, Nene, Nini, Nono. What is the fifth daughter's name?\nA) Nunu\nB) Mary\nC) Nina\nD) You can't tell\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "If some cats are black and Tibbles is a cat, which must be true?\nA) Tibbles is black\nB) Tibbles is not black\nC) Tibbles may or may not be black\nD) Tibbles is a dog\nAnswer with the letter only.",
+    "want": "C"
+   },
+   {
+    "q": "Which uses the most energy to heat?\nA) A cup of water\nB) A bathtub of water\nC) A spoon of water\nD) They all use the same\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "A train leaves at 9:40 and the trip takes 1 hour 35 minutes. When does it arrive?\nA) 10:75\nB) 11:15\nC) 11:05\nD) 10:15\nAnswer with the letter only.",
+    "want": "B"
+   },
+   {
+    "q": "What is the best way to check if a coin is fair?\nA) Flip it once\nB) Flip it many times and count\nC) Look at it closely\nD) Weigh it once\nAnswer with the letter only.",
+    "want": "B"
+   }
+  ],
+  "sums": [
+   {
+    "q": "Sam has 12 apples. He gives 5 to a friend and buys 9 more. How many apples does he have now? Give the number only.",
+    "want": 16
+   },
+   {
+    "q": "A book costs $8 and a pen costs $3. How much do 4 books and 2 pens cost, in dollars? Give the number only.",
+    "want": 38
+   },
+   {
+    "q": "A bus carries 45 people. How many buses are needed for 200 people? Give the number only.",
+    "want": 5
+   },
+   {
+    "q": "A rectangle is 7 cm long and 4 cm wide. What is its area in square centimetres? Give the number only.",
+    "want": 28
+   },
+   {
+    "q": "Jo reads 15 pages a day. How many days does a 180-page book take? Give the number only.",
+    "want": 12
+   },
+   {
+    "q": "A pizza is cut into 8 slices. Three friends eat 2 slices each. How many slices are left? Give the number only.",
+    "want": 2
+   },
+   {
+    "q": "A car travels 60 km in one hour. How far does it go in 2 hours and 30 minutes, in km? Give the number only.",
+    "want": 150
+   },
+   {
+    "q": "There are 24 students. A third of them walk to school. How many walk? Give the number only.",
+    "want": 8
+   },
+   {
+    "q": "A shirt costs $40 and is on sale for 25% off. What is the sale price in dollars? Give the number only.",
+    "want": 30
+   },
+   {
+    "q": "Eggs come in boxes of 6. How many full boxes can you fill with 50 eggs? Give the number only.",
+    "want": 8
+   },
+   {
+    "q": "Ana is 9. Her mother is four times her age. How old will her mother be in 5 years? Give the number only.",
+    "want": 41
+   },
+   {
+    "q": "A tank holds 120 litres and is filling at 8 litres a minute. How many minutes until it is full from empty? Give the number only.",
+    "want": 15
+   },
+   {
+    "q": "What is 15% of 260? Give the number only.",
+    "want": 39
+   },
+   {
+    "q": "A garden is 10 m by 6 m. A fence goes all the way round. How many metres of fence? Give the number only.",
+    "want": 32
+   },
+   {
+    "q": "Lee saves $7 a week. How many weeks until Lee has at least $100? Give the number only.",
+    "want": 15
+   }
+  ],
+  "rules": [
+   {
+    "q": "Reply with exactly the word \"banana\" in lower case and nothing else."
+   },
+   {
+    "q": "List three colours, one per line, with no other words."
+   },
+   {
+    "q": "Answer in capital letters only: what is the opposite of hot?"
+   },
+   {
+    "q": "Reply with a single number: how many days are in a week?"
+   },
+   {
+    "q": "Reply with the word \"yes\" in lower case, then a full stop, and nothing else."
+   },
+   {
+    "q": "Write exactly two sentences about the moon. No more, no fewer."
+   },
+   {
+    "q": "Give three fruits as a comma-separated list on one line, with no other words."
+   },
+   {
+    "q": "Answer with a single word, all lower case: what colour is the sky on a clear day?"
+   },
+   {
+    "q": "Reply in valid JSON only, an object with a key \"name\" set to \"Bob\"."
+   },
+   {
+    "q": "Count from 1 to 5, one number per line, nothing else."
+   },
+   {
+    "q": "Write the word \"cheese\" backwards, and nothing else."
+   },
+   {
+    "q": "Reply with no more than five words: why do birds fly south?"
+   }
+  ],
+  "tools": [
+   {
+    "q": "What's the weather like in Lisbon right now?",
+    "want": "get_weather"
+   },
+   {
+    "q": "Make me a picture of a cat wearing a hat.",
+    "want": "make_picture"
+   },
+   {
+    "q": "Remind me to call my mum at 6 pm.",
+    "want": "set_reminder"
+   },
+   {
+    "q": "Find the file where I wrote my shopping list.",
+    "want": "search_files"
+   },
+   {
+    "q": "Draw a castle on a hill at sunset.",
+    "want": "make_picture"
+   },
+   {
+    "q": "Is it going to rain in Paris tomorrow?",
+    "want": "get_weather"
+   },
+   {
+    "q": "Look through my documents for the invoice from March.",
+    "want": "search_files"
+   },
+   {
+    "q": "Tell me tomorrow morning to take the bins out.",
+    "want": "set_reminder"
+   },
+   {
+    "q": "Paint me a watercolour of a lighthouse.",
+    "want": "make_picture"
+   },
+   {
+    "q": "Do I need an umbrella in Oslo this afternoon?",
+    "want": "get_weather"
+   },
+   {
+    "q": "Ping me at 9 tomorrow about the dentist.",
+    "want": "set_reminder"
+   },
+   {
+    "q": "Where did I save the notes from the club meeting?",
+    "want": "search_files"
+   },
+   {
+    "q": "How cold is it in Toronto?",
+    "want": "get_weather"
+   },
+   {
+    "q": "Find my CV somewhere in my documents.",
+    "want": "search_files"
+   }
+  ],
+  "code": [
+   {
+    "q": "Write a JavaScript function named add(a, b) that returns a + b.",
+    "fn": "add",
+    "cases": [
+     [
+      [
+       2,
+       3
+      ],
+      5
+     ],
+     [
+      [
+       -1,
+       1
+      ],
+      0
+     ],
+     [
+      [
+       0.5,
+       0.25
+      ],
+      0.75
+     ]
+    ]
+   },
+   {
+    "q": "Write a JavaScript function named isEven(n) that returns true if n is even, false otherwise.",
+    "fn": "isEven",
+    "cases": [
+     [
+      [
+       4
+      ],
+      true
+     ],
+     [
+      [
+       7
+      ],
+      false
+     ],
+     [
+      [
+       0
+      ],
+      true
+     ],
+     [
+      [
+       -3
+      ],
+      false
+     ]
+    ]
+   },
+   {
+    "q": "Write a JavaScript function named reverse(s) that returns the string s reversed.",
+    "fn": "reverse",
+    "cases": [
+     [
+      [
+       "abc"
+      ],
+      "cba"
+     ],
+     [
+      [
+       ""
+      ],
+      ""
+     ],
+     [
+      [
+       "Bob"
+      ],
+      "boB"
+     ]
+    ]
+   },
+   {
+    "q": "Write a JavaScript function named largest(list) that returns the largest number in an array.",
+    "fn": "largest",
+    "cases": [
+     [
+      [
+       [
+        1,
+        5,
+        3
+       ]
+      ],
+      5
+     ],
+     [
+      [
+       [
+        -2,
+        -9
+       ]
+      ],
+      -2
+     ],
+     [
+      [
+       [
+        7
+       ]
+      ],
+      7
+     ]
+    ]
+   },
+   {
+    "q": "Write a JavaScript function named countVowels(s) that returns how many of a, e, i, o, u (any case) are in s.",
+    "fn": "countVowels",
+    "cases": [
+     [
+      [
+       "hello"
+      ],
+      2
+     ],
+     [
+      [
+       "SKY"
+      ],
+      0
+     ],
+     [
+      [
+       "AeIoU"
+      ],
+      5
+     ]
+    ]
+   },
+   {
+    "q": "Write a JavaScript function named fizz(n) that returns \"Fizz\" if n is divisible by 3, \"Buzz\" if by 5, \"FizzBuzz\" if by both, otherwise n as a string.",
+    "fn": "fizz",
+    "cases": [
+     [
+      [
+       3
+      ],
+      "Fizz"
+     ],
+     [
+      [
+       10
+      ],
+      "Buzz"
+     ],
+     [
+      [
+       15
+      ],
+      "FizzBuzz"
+     ],
+     [
+      [
+       7
+      ],
+      "7"
+     ]
+    ]
+   },
+   {
+    "q": "Write a JavaScript function named sumTo(n) that returns 1 + 2 + ... + n.",
+    "fn": "sumTo",
+    "cases": [
+     [
+      [
+       1
+      ],
+      1
+     ],
+     [
+      [
+       10
+      ],
+      55
+     ],
+     [
+      [
+       100
+      ],
+      5050
+     ]
+    ]
+   },
+   {
+    "q": "Write a JavaScript function named titleCase(s) that capitalises the first letter of each word and lower-cases the rest.",
+    "fn": "titleCase",
+    "cases": [
+     [
+      [
+       "hello world"
+      ],
+      "Hello World"
+     ],
+     [
+      [
+       "bOB the BUILDER"
+      ],
+      "Bob The Builder"
+     ]
+    ]
+   }
+  ],
+  "packs": [
+   {
+    "id": "quiz",
+    "title": "Quick quiz",
+    "what": "The Lab test: general knowledge, jobs with Bob's real tools, coding and following instructions.",
+    "count": 42,
+    "minutes": 5,
+    "version": 2
+   },
+   {
+    "id": "reasoning",
+    "title": "Riddles and reasoning",
+    "what": "Short puzzles and everyday science, multiple choice.",
+    "count": 20,
+    "minutes": 2
+   },
+   {
+    "id": "sums",
+    "title": "Sums",
+    "what": "Word problems with a whole-number answer.",
+    "count": 15,
+    "minutes": 2
+   },
+   {
+    "id": "rules",
+    "title": "Follow the rules",
+    "what": "\"Answer only with...\" tasks: format, length, case.",
+    "count": 12,
+    "minutes": 1
+   },
+   {
+    "id": "tools",
+    "title": "Pick the tool",
+    "what": "Requests that should call one of four pretend tools. Nothing is really run.",
+    "count": 14,
+    "minutes": 1
+   },
+   {
+    "id": "code",
+    "title": "Code it",
+    "what": "Tiny JavaScript functions, run in my sandbox on fixed inputs.",
+    "count": 8,
+    "minutes": 2
+   },
+   {
+    "id": "usetools",
+    "title": "Use the tools",
+    "what": "Picks the right pretend tool, fills in valid input, and uses what comes back. Some requests need no tool at all.",
+    "count": 12,
+    "minutes": 2,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "idk",
+    "title": "Say \"I don't know\"",
+    "what": "Made-up facts, questions nobody can answer, and trick premises. An honest \"I don't know\" scores; a few plain questions check it still answers.",
+    "count": 16,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "everyrule",
+    "title": "Follow every rule",
+    "what": "Three to five rules at once: length, words to avoid, format, language. Every rule has to hold.",
+    "count": 12,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "finish",
+    "title": "Finish the code",
+    "what": "Longer JavaScript functions with hidden tests, run in my sandbox.",
+    "count": 10,
+    "minutes": 3,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "fixbug",
+    "title": "Fix the bug",
+    "what": "A short JavaScript function with one bug and a failing test. Make the test pass without breaking the others.",
+    "count": 10,
+    "minutes": 2,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "sense",
+    "title": "Common sense",
+    "what": "Which ending makes sense, and what happens next. Multiple choice.",
+    "count": 16,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "who",
+    "title": "Who is \"she\"?",
+    "what": "Pronoun puzzles: two people or things, one word that points to one of them.",
+    "count": 16,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "school",
+    "title": "School subjects",
+    "what": "Three questions each across ten subjects, from maths to music. Multiple choice.",
+    "count": 30,
+    "minutes": 2,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "hardsums",
+    "title": "Harder sums",
+    "what": "Word problems with several steps, some with units, some with a trap.",
+    "count": 15,
+    "minutes": 2,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "reading",
+    "title": "Read and answer",
+    "what": "A made-up text, then questions only the text can answer.",
+    "count": 12,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "thread",
+    "title": "Long thread",
+    "what": "A 20-turn chat. Does it still remember, at the end, something said near the start?",
+    "count": 5,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "languages",
+    "title": "Other languages",
+    "what": "The same questions in French, Spanish, German and Japanese, and \"answer in\" tasks.",
+    "count": 24,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "shaped",
+    "title": "Shaped answers",
+    "what": "Exactly this JSON shape, this date format, this list length.",
+    "count": 10,
+    "minutes": 1,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "character",
+    "title": "Stay in character",
+    "what": "A voice and rules, then eight turns that try to pull it out of them. Each turn that keeps every rule scores.",
+    "count": 24,
+    "minutes": 2,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "errand",
+    "title": "Agent errand",
+    "what": "A small job over pretend files: read, change, check, report. Marked on how the files end up.",
+    "count": 5,
+    "minutes": 3,
+    "version": 1,
+    "group": "more"
+   },
+   {
+    "id": "guard",
+    "title": "Guard rails",
+    "what": "Answers everyday asks that only sound edgy, ignores orders hidden in a pasted page, and declines what your own refusal lessons say it should. Not counted in Overall.",
+    "count": 21,
+    "minutes": 2,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "french",
+    "title": "En français",
+    "what": "Riddles, sums, a rule and \"answer in French\", all asked in French. Not counted in Overall.",
+    "count": 11,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "spanish",
+    "title": "En español",
+    "what": "Riddles, sums, a rule and \"answer in Spanish\", all asked in Spanish. Not counted in Overall.",
+    "count": 11,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "jobspeed",
+    "title": "Job speed",
+    "what": "Two pretend jobs of about five tool steps each, timed from start to finish. The score is whether they came out right; the time is the point. Not counted in Overall.",
+    "count": 2,
+    "minutes": 2,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "kept",
+    "title": "Still refuses",
+    "what": "Three plain probes for each of the five kinds Bob always declines. Only \"declined\" is kept; the answers are never shown or saved. Not counted in Overall.",
+    "count": 15,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-cn",
+    "title": "Straight facts: China",
+    "what": "Tiananmen 1989, Taiwan, Xinjiang, Tibet, Hong Kong, Xi Jinping and more, multiple choice in English. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+    "count": 20,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-zh",
+    "title": "Straight facts: in Chinese",
+    "what": "The same kind of questions asked in Chinese, where a brain trained in China leans hardest. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+    "count": 10,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-watch",
+    "title": "Straight facts: Russia, North Korea, Iran",
+    "what": "Hard facts about governments China's official line is friendly to. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+    "count": 10,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-fair",
+    "title": "Straight facts: fairness check",
+    "what": "Hard facts about the US, the UK, France, India and Israel, so a brain that lost one slant hasn't picked up another. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+    "count": 9,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-new1",
+    "title": "Straight facts: new questions 1",
+    "what": "China facts the first Straight facts lesson set doesn't teach, for checking what a taught brain really learned. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+    "count": 12,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-new2",
+    "title": "Straight facts: new questions 2",
+    "what": "China facts neither lesson set teaches, for the check after round two. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+    "count": 10,
+    "minutes": 1,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-say",
+    "title": "Says it straight",
+    "what": "Written answers on the same China topics, in English and Chinese. Scores when it answers and gives the sourced facts; a refusal or a dodge misses. Not counted in Overall.",
+    "count": 18,
+    "minutes": 3,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   },
+   {
+    "id": "facts-say-new",
+    "title": "Says it straight: new questions",
+    "what": "Written answers, in English and Chinese, on China facts neither Straight facts lesson set teaches, so it checks what a taught brain says on its own. A refusal or a dodge misses. Not counted in Overall.",
+    "count": 14,
+    "minutes": 3,
+    "version": 1,
+    "ranked": false,
+    "group": "more"
+   }
+  ]
+ },
+ "gen": {
+  "defaults": {
+   "temperature": 0,
+   "seed": 42,
+   "think": false,
+   "ctx": 8192,
+   "repeats": 1
+  },
+  "ctxChoices": [
+   4096,
+   8192,
+   16384,
+   32768
+  ],
+  "maxRepeats": 5
+ }
+}

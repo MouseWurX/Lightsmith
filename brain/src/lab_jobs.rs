@@ -723,7 +723,7 @@ pub fn challenge_log(b: &Brain, c: &Call) -> Reply {
     let id = js::string_or_empty(get(&bd, "id"));
     let save = get(&bd, "save").and_then(Value::as_str).filter(|s| matches!(*s, "csv" | "jsonl")).unwrap_or("");
     let cfg = b.cfg();
-    let runs = crate::lab_view::lab_runs(&cfg);
+    let runs = crate::lab_view::lab_runs(b);
     if let Some(bad) = runs.iter().find(|x| x.is_null()) {
         return Reply::err(400, &cannot_read(bad, "id"));
     }
@@ -1090,7 +1090,7 @@ pub fn use_run(b: &Brain, c: &Call) -> Reply {
     }
     let id = js::string_or_empty(get(&body(c), "run"));
     let cfg = b.cfg();
-    let mut runs = crate::lab_view::lab_runs(&cfg);
+    let mut runs = crate::lab_view::lab_runs(b);
     if let Some(bad) = runs.iter().find(|x| x.is_null()) {
         return Reply::err(400, &cannot_read(bad, "id"));
     }
@@ -1172,9 +1172,13 @@ pub fn use_run(b: &Brain, c: &Call) -> Reply {
     if let Err(e) = Settings::open(&b.home, &b.machine).save(&patch) {
         return Reply::err(400, &e.to_string());
     }
-    if let Value::Object(o) = &mut runs[i] {
-        o.insert("used".into(), json!(true));
-    }
+    // r.used = true on the run the Lab holds, then this.save().
+    b.lab.edit(&cfg, |list| {
+        if let Some(Value::Object(o)) = list.iter_mut().find(|x| get(x, "id") == Some(&json!(id))) {
+            o.insert("used".into(), json!(true));
+        }
+    });
+    runs = crate::lab_view::lab_runs(b);
     let kept: Vec<Value> = runs[runs.len().saturating_sub(50)..].to_vec();
     if let Err(e) = write_json(&lab_dir(&cfg).join("runs.json"), &Value::Array(kept)) {
         return io(e);
