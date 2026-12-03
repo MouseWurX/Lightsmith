@@ -1,0 +1,9 @@
+[
+ {
+  "id": "lab-taken",
+  "name": "Taken (made in the Lab)",
+  "fromName": "Dense Q4",
+  "gguf": "<ROOT>/home/models/bob/lab/taken/taken.gguf",
+  "sizeGB": 1
+ }
+]

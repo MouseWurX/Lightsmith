@@ -9,12 +9,25 @@ fn uri(s: &str) -> String {
         .collect()
 }
 
+/// A Windows folder as Machine::path_text writes it for the recorded Linux computer: with / for each \.
+fn slashed(s: &str, root: &str) -> String {
+    if root.contains('\\') {
+        s.replace(&root.replace('\\', "/"), "<HOME>")
+    } else {
+        s.to_string()
+    }
+}
+
 /// In a plain string: the folder as <HOME>, and \ as / in the path after it.
 pub fn raw(s: &str, root: &str) -> String {
-    if root.is_empty() || !s.contains(root) {
+    if root.is_empty() {
         return s.to_string();
     }
-    after_home(&s.replace(root, "<HOME>"), false)
+    let s2 = slashed(s, root);
+    if !s2.contains(root) && s2 == s {
+        return s2;
+    }
+    after_home(&s2.replace(root, "<HOME>"), false)
 }
 
 /// In JSON text (a request body, or a value written out): the folder as it is, as JSON escapes it and as a link
@@ -25,7 +38,7 @@ pub fn json(t: &str, root: &str) -> String {
     }
     let escaped = serde_json::to_string(root).unwrap();
     let escaped = &escaped[1..escaped.len() - 1];
-    let mut out = t.replace(escaped, "<HOME>").replace(root, "<HOME>").replace(&uri(root), "<HOME>").replace(&root.replace('/', "%2F"), "<HOME>");
+    let mut out = slashed(&t.replace(escaped, "<HOME>").replace(root, "<HOME>"), root).replace(&uri(root), "<HOME>").replace(&root.replace('/', "%2F"), "<HOME>");
     if out.contains("<HOME>") {
         out = after_home(&out, true);
     }
@@ -42,7 +55,7 @@ pub fn text(t: &str, root: &str) -> String {
     }
     let escaped = serde_json::to_string(root).unwrap();
     let escaped = &escaped[1..escaped.len() - 1];
-    let t = t.replace(escaped, "<HOME>").replace(root, "<HOME>");
+    let t = slashed(&t.replace(escaped, "<HOME>").replace(root, "<HOME>"), root);
     let mut out = String::with_capacity(t.len());
     let mut rest = t.as_str();
     while let Some(i) = rest.find("<HOME>") {
@@ -99,5 +112,9 @@ fn a_windows_folder_reads_as_the_linux_recording() {
     let plan = serde_json::to_string(&serde_json::json!({ "dir": r"C:\Temp\ls-1\home\a", "n": "x" })).unwrap();
     assert_eq!(text(&plan, root), r#"{"dir":"<HOME>/home/a","n":"x"}"#);
     assert_eq!(text(r"saved C:\Temp\ls-1\x.txt", root), "saved <HOME>/x.txt");
+    // A path the brain wrote with / for the recorded Linux computer (Machine::path_text).
+    assert_eq!(raw("C:/Temp/ls-1/home/a.txt", root), "<HOME>/home/a.txt");
+    assert_eq!(json(r#"{"f":"C:/Temp/ls-1/home/a.txt"}"#, root), r#"{"f":"<HOME>/home/a.txt"}"#);
+    assert_eq!(text("--tool C:/Temp/ls-1/home/x -m C:\\Temp\\ls-1\\home\\own", root), "--tool <HOME>/home/x -m <HOME>/home/own");
     assert_eq!(text("/tmp/x/a.txt\\n", "/tmp/x"), raw("/tmp/x/a.txt\\n", "/tmp/x")); // a Linux folder: as before
 }

@@ -640,6 +640,10 @@ fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
     static ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let id = ID.get_or_init(|| regex::Regex::new(r#""(id|current)":(\s*)"([0-9a-f]{8})""#).unwrap());
     t = id.replace_all(&t, |c: &regex::Captures| if known_id(&c[3]) { c[0].to_string() } else { format!(r#""{}":{}"<NEWID>""#, &c[1], &c[2]) }).into_owned();
+    // A Guard rails practice lesson's id: "guard-" and the time in base 36 (lab-guard.js guardLesson).
+    static GUARD_ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let guard = GUARD_ID.get_or_init(|| regex::Regex::new(r"\bguard-([0-9a-z]{7,9})\b").unwrap());
+    t = guard.replace_all(&t, |c: &regex::Captures| if u128::from_str_radix(&c[1], 36).is_ok_and(near) { "guard-<NOW>".to_string() } else { c[0].to_string() }).into_owned();
     // A Settings undo line's new id (eight random letters and digits, then its time).
     static UNDO_ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let undo = UNDO_ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"([0-9a-z]{8})"(,\s*"at":)"#).unwrap());

@@ -1,0 +1,1 @@
+{"idea": 27, "job": "files", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there.", "set": "files"}]}
