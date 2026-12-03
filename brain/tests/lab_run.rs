@@ -136,6 +136,31 @@ fn moe_brain(path: &Path, kind: u32, ft: u32) {
     write_gguf_file(path, &kv, &ts);
 }
 
+/// A brain whose router carries a bias (as gpt-oss's does): the same shape as moe_brain, with one F32 bias row of
+/// 4 experts per layer.
+fn bias_brain(path: &Path) {
+    let kv = vec![
+        k("general.architecture", W::Str("qwen3moe".into())),
+        k("general.name", W::Str("Bias Experts".into())),
+        k("general.file_type", W::U32(1)),
+        k("qwen3moe.block_count", W::U32(LAYERS as u32)),
+        k("qwen3moe.embedding_length", W::U32(H as u32)),
+        k("qwen3moe.expert_count", W::U32(E as u32)),
+        k("qwen3moe.expert_used_count", W::U32(2)),
+        k("qwen3moe.expert_feed_forward_length", W::U32(I as u32)),
+    ];
+    let mut ts = vec![t("token_embd.weight", &[H, 16], 0, 1)];
+    for li in 0..LAYERS as u32 {
+        let s = 10 * (li + 1);
+        ts.push(t(&format!("blk.{li}.ffn_gate_inp.weight"), &[H, E], 0, s + 1));
+        ts.push(t(&format!("blk.{li}.ffn_gate_inp.bias"), &[E], 0, s + 5));
+        ts.push(t(&format!("blk.{li}.ffn_gate_exps.weight"), &[H, I, E], 1, s + 2));
+        ts.push(t(&format!("blk.{li}.ffn_up_exps.weight"), &[H, I, E], 1, s + 3));
+        ts.push(t(&format!("blk.{li}.ffn_down_exps.weight"), &[I, H, E], 1, s + 4));
+    }
+    write_gguf_file(path, &kv, &ts);
+}
+
 /// A picture and sound reader with both senses.
 fn reader(path: &Path) {
     let kv = vec![k("general.architecture", W::Str("clip".into())), k("clip.has_vision_encoder", W::Bool(true)), k("clip.has_audio_encoder", W::Bool(true))];
@@ -290,6 +315,31 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     masked.store(!v["keep"].is_null(), std::sync::atomic::Ordering::SeqCst);
                     answer(&mut c, "200 OK", "{\"ok\":true}")
                 }
+                ("POST", "/apply-template") => {
+                    let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    note(&dir, &format!("template\t{}", req["chat_template_kwargs"]["enable_thinking"]));
+                    let q = req["messages"][0]["content"].as_str().unwrap_or("");
+                    answer(&mut c, "200 OK", &json!({ "prompt": format!("<|im_start|>user\n{q}<|im_end|>\n<|im_start|>assistant\n") }).to_string())
+                }
+                ("POST", "/experts-per-word") if be => {
+                    note(&dir, &format!("perword\t{body}"));
+                    answer(&mut c, "200 OK", "{\"live\":true}")
+                }
+                ("POST", "/completion") => {
+                    let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    note(&dir, &format!("complete\t{}\t{}\t{}\t{}", req["stream"], req["expert_trace"], req["n_predict"], req["prompt"].as_str().unwrap_or("").starts_with("<|im_start|>user")));
+                    let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
+                    let ev = |v: Value| format!("data: {v}\n\n");
+                    let mut out = ev(json!({ "content": "<think>hm</think>Paris", "stop": false }));
+                    out += &ev(json!({ "content": " it is.", "stop": false }));
+                    let mut last = json!({ "content": "", "stop": true, "timings": { "predicted_per_second": 42.46 } });
+                    if s["noTrace"] != json!(true) {
+                        last["expert_trace"] = json!({ "kind": "experts", "n_prompt": 2, "last": ".", "n_layer": 2, "n_expert": 4, "n_expert_used": 2,
+                            "rows": [{ "t": "Q", "e": [[0, 1], [2, 3]] }, { "t": "?", "e": [[1, 2], [3, 0]] }, { "t": "Paris", "e": [[1, 3], [0, 1]] }] });
+                    }
+                    out += &ev(last);
+                    let _ = c.write_all(out.as_bytes());
+                }
                 ("POST", "/v1/chat/completions") => {
                     let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
                     if s["chatHang"] == json!(true) {
@@ -372,16 +422,28 @@ fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
     }
     std::fs::write(tools.join("fake.json"), fake_script.to_string()).unwrap();
     moe_brain(&home.join("own/moe-f16.gguf"), 1, 1);
+    bias_brain(&home.join("own/bias-f16.gguf"));
     reader(&home.join("own/moe-mmproj.gguf"));
     lessons_file(&home.join("lessons.jsonl"));
     let p = |x: &Path| x.to_string_lossy().into_owned();
     let cfg = json!({
         "gpuVramGB": 16,
         "labEngine": "brainengine",
-        "ownModels": [{ "id": "own-moe", "name": "Test Experts", "gguf": p(&home.join("own/moe-f16.gguf")), "mmproj": p(&home.join("own/moe-mmproj.gguf")) }],
+        "ownModels": [
+            { "id": "own-moe", "name": "Test Experts", "gguf": p(&home.join("own/moe-f16.gguf")), "mmproj": p(&home.join("own/moe-mmproj.gguf")) },
+            { "id": "own-bias", "name": "Bias Experts", "gguf": p(&home.join("own/bias-f16.gguf")) },
+        ],
     });
     std::fs::write(root.join("config.json"), cfg.to_string()).unwrap();
     std::fs::write(home.join("inn/bob/settings.json"), settings.to_string()).unwrap();
+    let brain = brain_at(&root);
+    Lab { root, tools, brain }
+}
+
+/// A brain on a test home (a new one is a new Lab: its own run list, its own held engines).
+fn brain_at(root: &Path) -> Brain {
+    let home = root.join("home");
+    let p = |x: &Path| x.to_string_lossy().into_owned();
     let h = Home::from_env(&|k| match k {
         "BOB_CONFIG" => Some(p(&root.join("config.json"))),
         "BOB_AGENT_DIR" => Some(p(&home)),
@@ -392,7 +454,7 @@ fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
     if cfg!(windows) {
         m.platform = "win32".into();
     }
-    Lab { root, tools, brain: Brain::with_machine(h, m) }
+    Brain::with_machine(h, m)
 }
 
 impl Lab {
@@ -972,6 +1034,234 @@ fn a_lesson_set_exported() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- Peek inside, the switch, the usage map (lab_peek.rs)
+
+const NO_TRACE: &str = "This Brain Engine build doesn't report which experts it picked yet. The map still shows what the usage map counted; the live view comes with the next Brain Engine build.";
+
+impl Lab {
+    fn servers_started(&self) -> usize {
+        self.log().iter().filter(|l| l.starts_with("llama-server\t")).count()
+    }
+    fn usage_dir(&self, id: &str) -> PathBuf {
+        self.root.join("home/inn/bob/lab/usage").join(id)
+    }
+    fn held(&self) -> Option<String> {
+        self.brain.lab.peek_held()
+    }
+}
+
+fn peek_inside_asked() {
+    let lab = lab_home("peek", json!({ "brainEngine": true }), json!({}));
+    let gguf = lab.root.join("home/own/moe-f16.gguf");
+    let ask = json!({ "brain": "own-moe", "question": "  What is\n the capital  of France? ", "tally": true, "maskCounts": [[0, 5, 0, 9], [3, 0, 0, 1]], "perWord": "1" });
+    let r = lab.post("/api/lab/peek/ask", ask);
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = &r.body;
+    assert_eq!(v["answer"], "Paris it is.");
+    assert_eq!(v["words"], json!([{ "text": "Paris", "layers": [[1, 2], [3, 0]] }, { "text": ".", "layers": [[1, 3], [0, 1]] }]));
+    assert_eq!(v["lit"], json!([[1, 2, 3], [0, 1, 3]]));
+    assert_eq!(v["counts"], json!([[0, 2, 1, 1], [2, 1, 0, 1]]));
+    assert_eq!((v["used"].clone(), v["share"].clone(), v["tps"].clone()), (json!(6), json!(75), json!(42.5)));
+    assert_eq!((v["where"].clone(), v["masked"].clone(), v["perWord"].clone(), v["ownPerWord"].clone()), (json!("card"), json!(true), json!(1), json!(2)));
+    assert!(v["perWordGuess"].as_str().unwrap().contains("faster at writing (a guess)"), "{v}");
+    assert_eq!(v["tallied"], json!({ "tokens": 2, "keepFile": "test-experts-keep.json" }));
+    // The count first, then the mask; the question streamed with the trace on and thinking off; both put back after.
+    let engine: Vec<String> = lab.log().into_iter().filter(|l| ["perword", "mask", "template", "complete"].iter().any(|p| l.starts_with(p))).collect();
+    assert_eq!(engine, ["perword\t{\"used\":1}", "mask\t{\"keep\":[[1,3],[0,3]]}", "template\tfalse", "complete\ttrue\ttrue\t240\ttrue", "mask\t{\"keep\":null}", "perword\t{\"used\":null}"]);
+    let dir = lab.usage_dir("own-moe");
+    let peek = read(&dir.join("peek-counts.json"));
+    assert_eq!(peek["things"], json!([{ "name": "Peek inside", "source": "peek", "tokens": 2, "counts": [[0, 2, 1, 1], [2, 1, 0, 1]] }]));
+    assert_eq!((peek["engine"].clone(), peek["source"].clone(), peek["total"].clone()), (json!("Brain Engine"), json!("peek"), json!([[0, 2, 1, 1], [2, 1, 0, 1]])));
+    assert_eq!(peek["brain"]["sha256"].as_str().unwrap().len(), 64);
+    assert_eq!((peek["brain"]["experts"].clone(), peek["brain"]["expertUsed"].clone(), peek["brain"]["layers"].clone()), (json!(4), json!(2), json!(2)));
+    let keep = read(&dir.join("test-experts-keep.json"));
+    assert_eq!((keep["experts"].clone(), keep["layers"].clone(), keep["things"].clone()), (json!(3), json!([[1, 2, 3], [0, 1, 3]]), json!(["Peek inside"])));
+    // Brain Engine stays loaded: the second question uses the same one, and adds to the tally.
+    assert_eq!(lab.held(), Some(gguf.to_string_lossy().into_owned()));
+    let r = lab.post("/api/lab/peek/ask", json!({ "brain": "own-moe", "question": "Again?", "tally": true }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!((r.body["masked"].clone(), r.body["perWord"].clone(), r.body["perWordGuess"].clone()), (json!(false), Value::Null, json!("")));
+    assert_eq!(r.body["tallied"]["tokens"], 4);
+    assert_eq!(read(&dir.join("peek-counts.json"))["total"], json!([[0, 4, 2, 2], [4, 2, 0, 2]]));
+    assert_eq!(lab.servers_started(), 1);
+    // The map reads the tally back, and the live view is open.
+    let m = lab.post("/api/lab/peek", json!({ "brain": "own-moe" })).body;
+    assert_eq!((m["have"].clone(), m["file"].clone(), m["live"].clone()), (json!(true), json!("peek"), json!({ "ok": true, "why": "" })));
+    // A count that is the brain's own is not sent.
+    let r = lab.post("/api/lab/peek/ask", json!({ "brain": "own-moe", "question": "Own?", "perWord": 2 }));
+    assert_eq!(r.body["perWord"], Value::Null);
+    assert_eq!(lab.log().iter().filter(|l| l.starts_with("perword")).count(), 2);
+    // Stop lets the engine go.
+    assert_eq!(lab.post("/api/lab/peek/stop", json!({})).body, json!({ "stopped": true }));
+    assert_eq!(lab.held(), None);
+    assert!(!lab.brain.lab.busy());
+    lab.all_stopped();
+}
+
+fn peek_inside_let_go() {
+    let mut lab = lab_home("peekidle", json!({ "brainEngine": true }), json!({}));
+    let ask = || json!({ "brain": "own-moe", "question": "Hi" });
+    // Three idle minutes in Bob; a short while here.
+    lab.brain.lab.set_peek_idle(Duration::from_millis(300));
+    assert_eq!(lab.post("/api/lab/peek/ask", ask()).status, 200);
+    assert!(lab.held().is_some());
+    let end = Instant::now() + Duration::from_secs(10);
+    while lab.held().is_some() {
+        assert!(Instant::now() < end, "the idle engine was never let go");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    lab.all_stopped();
+    // Another Lab job lets it go first (the switch, here).
+    lab.brain.lab.set_peek_idle(Duration::from_secs(600));
+    assert_eq!(lab.post("/api/lab/peek/ask", ask()).status, 200);
+    assert!(lab.held().is_some());
+    assert_eq!(lab.post("/api/lab/peek/switch", json!({ "brain": "own-bias", "back": true })).status, 200);
+    assert_eq!(lab.held(), None);
+    lab.all_stopped();
+    // The brain stops: the engine it holds stops with it.
+    assert_eq!(lab.post("/api/lab/peek/ask", ask()).status, 200);
+    assert!(lab.held().is_some());
+    assert_eq!(lab.servers_started(), 3);
+    let old = std::mem::replace(&mut lab.brain, brain_at(&lab.root));
+    drop(old);
+    lab.all_stopped();
+}
+
+fn peek_inside_checks() {
+    let lab = lab_home("peekno", json!({ "brainEngine": true, "noTrace": true }), json!({}));
+    let e = |b: Value| {
+        let r = lab.post("/api/lab/peek/ask", b);
+        (r.status, r.body["error"].clone())
+    };
+    assert_eq!(e(json!({ "brain": "own-moe", "question": " \n " })), (400, json!("Type a question to ask.")));
+    assert_eq!(e(json!({ "brain": "nope", "question": "Hi" })), (400, json!("Pick a brain to peek inside.")));
+    assert_eq!(e(json!({ "brain": "own-moe", "question": "Hi", "perWord": "6,x" })), (400, json!("Experts per word is a whole number, or one per layer with commas (for example 6,6,4,4).")));
+    assert_eq!(e(json!({ "brain": "own-moe", "question": "Hi", "perWord": 9 })), (400, json!("Experts per word goes from 1 to 4, the experts this brain has in a layer.")));
+    assert_eq!(e(json!({ "brain": "own-moe", "question": "Hi", "perWord": [1, 2, 3] })), (400, json!("That list has 3 counts, this brain has 2 layers. Give one count, or one per layer.")));
+    assert_eq!(lab.servers_started(), 0);
+    // An engine without the trace: said, the engine let go, and not started again for the next question.
+    assert_eq!(e(json!({ "brain": "own-moe", "question": "Hi" })), (400, json!(NO_TRACE)));
+    assert_eq!(lab.held(), None);
+    assert_eq!(e(json!({ "brain": "own-moe", "question": "Hi" })), (400, json!(NO_TRACE)));
+    assert_eq!(lab.servers_started(), 1);
+    assert_eq!(lab.post("/api/lab/peek", json!({ "brain": "own-moe" })).body["live"], json!({ "ok": false, "why": NO_TRACE }));
+    assert!(!lab.brain.lab.busy());
+    lab.all_stopped();
+}
+
+/// The router bias of each layer, as numbers.
+fn bias_rows(file: &Path) -> Vec<Vec<f32>> {
+    let g = lightsmith_brain::lab_gguf::read_gguf(file).unwrap();
+    let b = std::fs::read(file).unwrap();
+    (0..LAYERS)
+        .map(|li| {
+            let t = g.tensors.iter().find(|t| t.name == format!("blk.{li}.ffn_gate_inp.bias")).unwrap();
+            let at = g.data_start as usize + t.offset as usize;
+            (0..E as usize).map(|e| f32::from_le_bytes(b[at + 4 * e..at + 4 * e + 4].try_into().unwrap())).collect()
+        })
+        .collect()
+}
+
+fn experts_switched_off_in_the_file() {
+    let lab = lab_home("switch", json!({}), json!({}));
+    let file = lab.root.join("home/own/bias-f16.gguf");
+    let before = std::fs::read(&file).unwrap();
+    let first = bias_rows(&file);
+    let side = PathBuf::from(format!("{}.experts-off.json", file.display()));
+    let sw = |b: Value| lab.post("/api/lab/peek/switch", b);
+    let lit = json!([[5, 0, 0, 9], [0, 3, 3, 0]]);
+    let r = sw(json!({ "brain": "own-moe", "counts": lit }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("This brain's router has no bias, so experts can't be switched off in the file. Use Cut these out, or Brain Engine's live switch.")));
+    let r = sw(json!({ "brain": "own-bias" }));
+    assert_eq!(r.body["error"], "There's no tally for this brain yet. Tick Keep count and ask it a few things first, or run the usage map.");
+    assert_eq!(sw(json!({ "brain": "nope" })).body["error"], "Pick a brain first.");
+    // The lit-up set's keep file: layer 0 keeps 0 and 3, layer 1 keeps 1 and 2.
+    let r = sw(json!({ "brain": "own-bias", "counts": lit }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["switch"]["can"], true);
+    assert_eq!(r.body["switch"]["state"]["off"], 4);
+    assert_eq!(r.body["switch"]["state"]["perLayer"], json!([{ "layer": 0, "off": 2 }, { "layer": 1, "off": 2 }]));
+    assert!(lab.usage_dir("own-bias").join("bias-experts-lit-keep.json").is_file());
+    let now = bias_rows(&file);
+    assert_eq!((now[0][0], now[0][3], now[1][1], now[1][2]), (first[0][0], first[0][3], first[1][1], first[1][2]));
+    assert!([now[0][1], now[0][2], now[1][0], now[1][3]].iter().all(|x| *x == -1e30), "{now:?}");
+    assert_eq!(std::fs::metadata(&file).unwrap().len() as usize, before.len());
+    let note = read(&side);
+    assert_eq!((note["v"].clone(), note["off"].clone()), (json!(1), json!({ "0": [1, 2], "1": [0, 3] })));
+    assert_eq!(note["first"].as_object().unwrap().keys().collect::<Vec<_>>(), ["0", "1"]);
+    // A list that keeps every expert fails after the brain was put back as it came (Node switches on first).
+    let r = sw(json!({ "brain": "own-bias", "counts": [[1, 1, 1, 1], [1, 1, 1, 1]] }));
+    assert_eq!(r.body["error"], "That keep list keeps every expert, so there's nothing to switch off.");
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    assert!(!side.exists());
+    // Switched off again, then all back on: exactly what was there.
+    assert_eq!(sw(json!({ "brain": "own-bias", "counts": lit })).status, 200);
+    assert_ne!(std::fs::read(&file).unwrap(), before);
+    let r = sw(json!({ "brain": "own-bias", "back": true }));
+    assert_eq!(r.body, json!({ "switch": { "can": true, "state": null } }));
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    assert!(!side.exists());
+}
+
+fn a_usage_map() {
+    let lab = lab_home("usage", json!({ "brainEngine": true, "reply": "Paris" }), json!({}));
+    let set = lab.root.join("home/inn/bob/lab/lessons/mine");
+    std::fs::create_dir_all(&set).unwrap();
+    lessons_file(&set.join("lessons.jsonl"));
+    let rx = lab.brain.lab.listen();
+    assert_eq!(lab.post("/api/lab/usage/start", json!({ "brain": "own-moe", "things": [] })).body["error"], "Tick at least one thing to test it on.");
+    assert_eq!(lab.post("/api/lab/usage/start", json!({ "brain": "nope", "things": ["chats"] })).body["error"], "Pick a brain to measure.");
+    let r = lab.post("/api/lab/usage/start", json!({ "brain": "own-moe", "things": ["quiz:general", "set:mine", "quiz:general"], "tryWithout": true, "chunks": 15 }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let st = &r.body["started"];
+    assert_eq!((st["kind"].clone(), st["name"].clone()), (json!("usage"), json!("Usage map of Test Experts")));
+    let labels: Vec<&str> = st["steps"].as_array().unwrap().iter().map(|s| s["label"].as_str().unwrap()).collect();
+    assert_eq!(labels, ["Fingerprint Test Experts", "Count which experts General knowledge uses", "Count which experts talk uses", "Count which experts sums uses", "Try it without the cold and faint experts"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Usage map of Test Experts", "ok": true }));
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "done");
+    assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done" && s["ms"].is_number()), "{run}");
+    assert_eq!(run["notes"], json!(["General knowledge was short, so Bob read it several times over. The map shows which experts it uses, not how much."]));
+    assert_eq!(run["report"]["usage"]["things"], 3);
+    let tried = &run["report"]["tried"];
+    assert!(tried["full"].is_number() && tried["masked"].is_number() && tried["off"].is_number(), "{run}");
+    let dir = lab.usage_dir("own-moe");
+    let peek = read(&dir.join("peek-counts.json"));
+    assert_eq!(peek["things"].as_array().unwrap().iter().map(|t| t["name"].clone()).collect::<Vec<_>>(), [json!("General knowledge"), json!("talk"), json!("sums")]);
+    assert_eq!((peek["engine"].clone(), peek["source"].clone(), peek["tried"].clone()), (json!("llama.cpp"), json!("imatrix"), tried.clone()));
+    assert!(dir.join("test-experts-keep.json").is_file() && dir.join("usage.log").is_file());
+    assert!(!dir.join("text-general-knowledge.txt").exists(), "the text read is removed");
+    // The short text is read at 512 words of room; the counter on the card first, as Node runs it.
+    let im: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-imatrix")).collect();
+    assert_eq!(im.len(), 3, "{im:?}");
+    assert!(im[0].contains("\t-c\t512\t--chunks\t") && im[0].ends_with("--fit\ton"), "{im:?}");
+    // Try it without them ran on Brain Engine with the cold and faint experts masked.
+    assert_eq!(lab.log().iter().filter(|l| l.starts_with("mask\t")).count(), 2);
+    assert!(!lab.brain.lab.busy());
+    lab.all_stopped();
+}
+
+fn a_usage_map_stopped() {
+    let lab = lab_home("usagestop", json!({ "imatrixHang": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    assert_eq!(lab.post("/api/lab/usage/start", json!({ "brain": "own-moe", "things": ["quiz:coding"] })).status, 200);
+    let end = Instant::now() + Duration::from_secs(30);
+    while !lab.log().iter().any(|l| l.starts_with("llama-imatrix")) {
+        assert!(Instant::now() < end, "llama-imatrix never started");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(lab.post("/api/lab/stop", json!({})).body, json!({ "stopped": true }));
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Usage map of Test Experts", "ok": false, "error": "You stopped it. Nothing was saved." }));
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!((run["state"].clone(), run["steps"][1]["state"].clone()), (json!("stopped"), json!("failed")));
+    assert!(!lab.usage_dir("own-moe").join("peek-counts.json").exists());
+    lab.all_stopped();
+}
+
 /// The cutters, byte for byte against Bob's.
 fn the_cutters_match_bob() {
     let root = std::env::temp_dir().join(format!("ls-labcut-{}", std::process::id()));
@@ -1085,6 +1375,14 @@ fn main() {
         ("a server on the processor, and one that never starts", a_server_on_the_processor_and_one_that_never_starts),
         ("Try it first", try_it_first),
     ];
+    let peek: [(&str, fn()); 6] = [
+        ("Peek inside asked", peek_inside_asked),
+        ("Peek inside let go", peek_inside_let_go),
+        ("Peek inside's checks", peek_inside_checks),
+        ("experts switched off in the file", experts_switched_off_in_the_file),
+        ("a usage map", a_usage_map),
+        ("a usage map stopped", a_usage_map_stopped),
+    ];
     let more: [(&str, fn()); 7] = [
         ("a coverage cut, folded", a_coverage_cut_folded),
         ("the checks before a challenge", the_checks_before_a_challenge),
@@ -1097,7 +1395,7 @@ fn main() {
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }

@@ -30,7 +30,7 @@ fn lv() -> &'static Value {
     &crate::voice::tables()["labView"]
 }
 
-fn lab_table() -> &'static Value {
+pub(crate) fn lab_table() -> &'static Value {
     &crate::voice::tables()["lab"]
 }
 
@@ -778,7 +778,7 @@ fn server_missing(tools: &Tools) -> String {
 }
 
 /// `Math.round(Number(v) || d)`.
-fn round_or(v: Option<&Value>, d: f64) -> f64 {
+pub(crate) fn round_or(v: Option<&Value>, d: f64) -> f64 {
     let n = js::number(v);
     js::round(if n == 0.0 || n.is_nan() { d } else { n })
 }
@@ -1069,7 +1069,7 @@ pub(crate) fn proto_name(k: &str) -> bool {
     )
 }
 
-fn forge(cfg: &Value, m: &Machine) -> String {
+pub(crate) fn forge(cfg: &Value, m: &Machine) -> String {
     crate::lab_pages::forge_dir(cfg, m)
 }
 
@@ -1141,13 +1141,13 @@ pub fn step_check(b: &Brain, c: &Call) -> Reply {
 
 // ---------------------------------------------------------------- the training protocol (lab-protocol.js planProtocol)
 
-fn local_url() -> &'static Regex {
+pub(crate) fn local_url() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"^http://(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}$").unwrap())
 }
 
 /// lab-protocol.js nums: the text without spaces when it matches, else ''.
-fn nums(v: Option<&Value>, re: &Regex) -> String {
+pub(crate) fn nums(v: Option<&Value>, re: &Regex) -> String {
     let t: String = js::string_or_empty(v).chars().filter(|c| !js::is_js_space(*c)).collect();
     if !t.is_empty() && re.is_match(&t) {
         t
@@ -1174,7 +1174,7 @@ const ARRAY_METHODS: [&str; 37] = [
 
 /// lab-protocol.js sweepReadiness: Err is a problem to show; Ok the held-out lessons to score. A lesson Node can't
 /// read the way it expects answers 501.
-fn sweep_readiness(dir: &Path) -> Result<Result<usize, String>, Reply> {
+pub(crate) fn sweep_readiness(dir: &Path) -> Result<Result<usize, String>, Reply> {
     let sets = match std::fs::read(dir.join("toolsets.json")) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Err("This set has no toolsets.json (Bob's prompt and tools for each lesson), so the sweep can't ask the brain anything. Pick a set written by the Lab's lesson writer, or a cleaned copy of one.".into())),
         Err(_) => return Ok(Err("This set's toolsets.json can't be read. Write the set again, or clean a copy of it.".into())),

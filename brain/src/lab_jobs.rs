@@ -1203,15 +1203,6 @@ pub fn stop(_b: &Brain, c: &Call) -> Reply {
     Reply::ok(json!({ "stopped": false }))
 }
 
-/// POST /api/lab/peek/stop: lab.js freePeek. Peek inside's engine is Node's memory; Rust holds none, and the answer
-/// says stopped either way, as Node's does.
-pub fn peek_stop(_b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_local();
-    }
-    Reply::ok(json!({ "stopped": true }))
-}
-
 /// A step's job file (protocol/step-job.json or protocol/job.json): not running means nothing to stop. A running one
 /// is a program Node started; stopping it (its process, its run record, its half-made files) is not ported yet.
 fn stop_file(b: &Brain, c: &Call, name: &str, what: &str) -> Reply {
