@@ -107,6 +107,74 @@ fn roots(env: &Env, m: &crate::Machine) -> Vec<String> {
     hands::hands_roots(&cx(env, m))
 }
 
+/// folder-offer.js FOLDER_REFUSED: the words the Files and Office Hands refuse a folder with.
+pub const FOLDER_REFUSED: &str = r"^(?:I can only (?:work with files|save) in:|No folders are ticked for the Files Hand)";
+
+/// The ticked folders, the read-only ones and Bob's data folder (the offer never names those), for refused_folder.
+pub fn offer_roots(env: &Env, m: &crate::Machine) -> (Vec<String>, Vec<String>) {
+    let mut never = hands::read_only_roots(&env.cfg);
+    let data = cfg_s(env, "dataDir");
+    if !data.is_empty() {
+        never.push(data);
+    }
+    (roots(env, m), never)
+}
+
+/// folder-offer.js refusedFolder: the folder to offer, the nearest folder that exists above (or at) the first full
+/// path in the call that isn't inside a ticked folder. Never a drive or the top of the disk, never a folder Bob may not
+/// have (his own, the read-only ones). "" when there is none.
+pub fn refused_folder(args: &Value, roots: &[String], never: &[String], exists: &dyn Fn(&str) -> bool) -> String {
+    fn walk(v: &Value, d: usize, out: &mut Vec<String>) {
+        if d > 2 {
+            return;
+        }
+        match v {
+            Value::String(s) => out.push(js::trim(s).to_string()),
+            Value::Array(a) => a.iter().for_each(|x| walk(x, d + 1, out)),
+            Value::Object(o) => o.values().for_each(|x| walk(x, d + 1, out)),
+            _ => {}
+        }
+    }
+    let is_abs = |p: &str| jsre::test(r"^[A-Za-z]:[\\/]", "", p) || p.starts_with('/') || p.starts_with("\\\\");
+    let norm = |p: &str| jsre::replace(r"[\\/]+$", "", &js::ps(&js::resolve(Path::new(p))), "").to_lowercase();
+    let inside = |list: &[String], p: &str| {
+        let b = norm(p);
+        list.iter().any(|r| {
+            let a = norm(r);
+            b == a || b.starts_with(&format!("{a}{}", std::path::MAIN_SEPARATOR)) || b.starts_with(&format!("{a}\\")) || b.starts_with(&format!("{a}/"))
+        })
+    };
+    let mut vals = Vec::new();
+    walk(args, 0, &mut vals);
+    for v in vals {
+        if v.is_empty() || js::len16(&v) > 400 || !is_abs(&v) || inside(roots, &v) {
+            continue;
+        }
+        let mut f = jsre::replace(r"[\\/]+$", "", &v, "");
+        for _ in 0..40 {
+            if f.is_empty() || exists(&f) {
+                break;
+            }
+            match Path::new(&f).parent() {
+                Some(up) if !up.as_os_str().is_empty() => f = js::ps(up),
+                _ => {
+                    f = String::new();
+                    break;
+                }
+            }
+        }
+        // The top of a disk: "/" (trimmed to "" above), "C:\\" or "C:".
+        if f.is_empty() || Path::new(&f).parent().is_none() || jsre::test(r"^[A-Za-z]:[\\/]?$", "", &f) {
+            continue;
+        }
+        if inside(never, &f) {
+            continue;
+        }
+        return f;
+    }
+    String::new()
+}
+
 /// hands-files.js shortPath: ~ is the home folder; a short name that exists in exactly one ticked folder is that one.
 fn short_path(env: &Env, m: &crate::Machine, p: &str, must_exist: bool) -> String {
     let s = js::trim(p);
@@ -1164,6 +1232,27 @@ pub fn readable_roots(env: &Env) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_folder_offered_is_the_nearest_one_there() {
+        let home = std::env::temp_dir().join(format!("ls-offer-{}", std::process::id()));
+        let docs = home.join("Docs");
+        std::fs::create_dir_all(docs.join("inner")).unwrap();
+        let (h, d) = (js::ps(&home), js::ps(&docs));
+        let roots = vec![js::ps(&home.join("Downloads"))];
+        let there = |p: &str| Path::new(p).is_dir();
+        // A file that isn't there yet: its folder; past the first value that's inside a ticked folder.
+        let args = json!({ "action": "move", "paths": [js::ps(&home.join("Downloads").join("a.txt")), js::ps(&docs.join("inner").join("new").join("b.txt"))] });
+        assert_eq!(refused_folder(&args, &roots, &[], &there), js::ps(&docs.join("inner")));
+        // A trailing / goes; a folder Bob may not have is never offered; nor is the top of the disk.
+        assert_eq!(refused_folder(&json!({ "to": format!("{d}/") }), &roots, &[], &there), d);
+        assert_eq!(refused_folder(&json!({ "to": d.clone() }), &roots, std::slice::from_ref(&h), &there), "");
+        assert_eq!(refused_folder(&json!({ "to": "/" }), &roots, &[], &there), "");
+        assert_eq!(refused_folder(&json!({ "to": "notes/a.txt" }), &roots, &[], &there), "");
+        // Deeper than two levels is not looked at.
+        assert_eq!(refused_folder(&json!({ "a": { "b": [d.clone()] } }), &roots, &[], &there), "");
+        let _ = std::fs::remove_dir_all(&home);
+    }
 
     #[test]
     fn extname_as_node() {
