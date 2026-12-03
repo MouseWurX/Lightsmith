@@ -104,7 +104,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | everyday-live | GET /api/everyday/focus (everyday.rs) | ported, parity on the same 4 homes; cut-over: a running focus timer is Node's memory (Rust gives none running) |
 | 4 | everyday: more | POST /api/everyday/{focus,spending,profiles,seen}, /api/checkins, /api/users/switch, /api/digest/now | not started. GET /api/everyday/spending and spending.csv are ported (everyday group; parity on 2 raw homes and 3 locked-box homes); routines are their own group (below) |
 | 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. An n8n workflow answers 501 |
-| 5 | routines-run | GET and POST /api/routines with Run now, Test and Stop, plus the once-a-minute look, carrying on a cut-off run and pausing after two failed runs (routine_run.rs) | cut-over, off by default: its background work starts only when bob-core runs the group. 11 tests in tests/routine_runs.rs against fakes and a fake model server; see Running routines below |
+| 5 | routines-run | GET and POST /api/routines with Run now, Test and Stop, plus the once-a-minute look, carrying on a cut-off run and pausing after two failed runs (routine_run.rs), and the routine tools calculate, compare_files, query_data and make_chart (agent/run_tools.rs) | cut-over, off by default: its background work starts only when bob-core runs the group. 14 tests in tests/routine_runs.rs against fakes and a fake model server; see Running routines below |
 | 4 | games | GET /api/games, /api/adventure, /api/adventure/players (games.rs) | ported, parity on 7 games homes (a kept game of each of hangman, Hidden fleet, Trivia night with two players, Mini crossword, Code breaker, Riddles picked up again; scores, Bob's new words of every shape, daily streaks, kept stories; saved campaigns, characters, beasts met, the clan roll; Gaming on, nothing equipped, keeping off) and the fresh home; cut-over: the game being played, Adventure's live game and the Bobs on Bob-Net are Node's memory (Rust gives the game kept on file or none, and no game at the table) |
 | 4 | games: files | GET /api/adventure/storybook/<id>, .../<id>/save, /api/adventure/export/<id> (storybook.rs) | ported, parity on 2 raw homes (a campaign with scenes before, between and after the log, pictures from the painter put inside, a missing one, every kind of log line, the party from you, a friend and Bob-Net, quests done and not; one with nothing; a file with a byte-order mark; ids missing and malformed; scenes saved as an object, 409 as in Node); cut-over: Node shows the game at the table from its memory, Rust the saved one |
 | 4 | games: more | GET /api/adventure/journey, /api/games/story; POST /api/games/*, /api/adventure/* | not started: the journey is checked against its land, made by journey-world.js (not ported); the story is a page of its own; the POSTs play the games with a brain |
@@ -572,13 +572,53 @@ Differences and not ported:
   when Node's process ends; Stop, switching a routine off and Remove end it as "stopped".
 - A folder's files are looked at in name order (Node takes the folder's order), so several new files start their
   runs in name order.
-- The tools the Rust runner has are read_file, list_folder, search_files, write_file, notice_board and reminders;
-  any other tool fails its step with "not ported yet: running the <tool> tool". The file tools refuse while the Hands
-  are on ("not ported yet: the Hands' folders as readable folders"), and the Routines Hand needs the Hands on, so in
-  practice only the notice board and reminders work in a routine for now.
+- The tools the Rust runner has are listed under "Routine tools" below; any other tool fails its step with "not ported
+  yet: running the <tool> tool". read_file, list_folder, search_files and write_file refuse while the Hands are on
+  ("not ported yet: the Hands' folders as readable folders"), and the Routines Hand needs the Hands on, so those four
+  don't work in a routine yet.
 - E-mail and web page triggers never fire (mail and page watching are not ported); Ollama as the small brain fails
   the step with "not ported yet". besidePlace (putting the small brain on the graphics card) is not ported: the
   second engine always runs on the CPU. Unproven in our lab, as we have yet to test, with a real Lamplight build.
+
+### Routine tools (agent/run_tools.rs, calc.rs, compare.rs, data.rs)
+
+The routine tool table (public/routine-nodes.js ROUTINE_TOOLS) beyond the first six, in the order a routine most likely
+uses them. Each is ported from Bob's tool code into the agent's tool runner (run_tools::run), which the routine runner
+calls, so the agent has the same tool (it offers it once its tool group is ported). Off by default as in Bob: each
+needs its More tools switch, Web search or its Hand, and the "routines-run" group.
+
+Before a tool runs, runToolNow's `usable` check (run_tools::unusable, routine_run.rs run_tool): a More tools switch
+that is off answers "Error: <tool> can't be used on this replicant matrix right now."; a Hand's tool whose Hand is off
+answers handOffWhy's words, without "Error:"; a web tool with Web search off answers the Set it up card's words
+("Not on yet: "Web search" stays off until ...") and logs "offered to switch on web". Neither of the last two is an
+error, so the step succeeds with those words, as in Node. Node also keeps the offer in memory (brain.offers) and sends
+its card to the routine's own event list, which nobody reads; the port keeps neither.
+
+| Tool | State |
+|---|---|
+| calculate | ported (calc.js: exact fractions of big whole numbers, bigint.rs; the parser, functions, units, Node's number text); unit-tested against answers from Bob's calc.js. On unless switched off |
+| compare_files | ported (compare-files.js: Myers' difference walked as Bob walks it, word changes, readRoots and the secret files); unit-tested against Bob's compareText. Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files (doc-text.js) answer Unsupported |
+| query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite) |
+| make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. The chat's diagram event is the live loop's to send, not wired yet |
+| office_read, fetch_page, web_search, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
+
+Node's quirks kept (a routine's tool box sends only the table's fields, which for some tools are not the names the
+tool reads):
+
+- calculate gets `expression`, but reads `sum` or `value`, so a routine's calculate step always fails with "There was
+  no sum to work out." (after its second try, as a look).
+- compare_files gets `a` and `b`, but reads `first` and `second`, so it always fails with "Give the full path to both
+  files."
+- query_data gets `path`, but reads `file`, so it always answers "Give the full path to the file." without an error,
+  and the step goes on with those words; make_chart likewise answers "Give a file or a table of numbers to draw."
+- The calculator's word "constructor" is a function (Object): constructor(x) gives an exact x back, and a decimal inside
+  it fails with "Cannot mix BigInt and other types, use explicit conversions" (in Node, often at the next step); a unit
+  named "constructor" or "__proto__" counts as a temperature.
+- make_chart's "Chart" in the words and file name when no title is given, though the drawing's title is the file's
+  name; a chart's file is named by the UTC day.
+- sin, log and the other Math functions come from this computer's maths library, which may differ from V8's in the
+  last bit; answers are rounded to 15 digits, so the shown digits agree, unproven in our lab, as we have yet to test,
+  for every input.
 
 ## Engine installs and updates (engine_install.rs)
 

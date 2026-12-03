@@ -1151,7 +1151,8 @@ pub fn is_quiet(m: &crate::Machine, cfg: &Value, now: i64) -> bool {
 // ---- The real steps (hands-routines.js) ---------------------------------------------------------------------------
 
 /// The tools the Rust tool runner can run (run_tools.rs, file_tools.rs).
-const RUST_TOOLS: &[&str] = &["read_file", "list_folder", "search_files", "write_file", "notice_board", "reminders"];
+/// The routine tools the Rust runner has (brain/PORT.md lists the rest).
+const RUST_TOOLS: &[&str] = &["read_file", "list_folder", "search_files", "write_file", "notice_board", "reminders", "calculate", "compare_files", "query_data", "make_chart"];
 
 pub fn tap(b: &Brain, text: &str) {
     let cfg = b.cfg();
@@ -1183,12 +1184,24 @@ pub fn call_tool(b: &Brain, name: &str, args: &Value) -> (String, bool) {
 /// brain-tool-runs.js runTool and runToolNow, for a routine step (no chat, no cards, no job).
 fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value) -> String {
     let log = |kind: &str, t: &str| crate::logbook::log(cfg, kind, t);
+    let env = env_of(b, cfg);
+    // runToolNow's first check, before any card or log line: a tool switched off answers at once.
+    match run_tools::unusable(&env, name) {
+        Some(run_tools::Unusable::Says(t)) => return t,
+        // Web search off: Node offers its Set it up card (the routine's events go nowhere) and answers the card's
+        // words, which aren't an error, so the step goes on with them.
+        Some(run_tools::Unusable::Web) => {
+            log("setup", "offered to switch on web");
+            let who = cfg.get("userName").filter(|v| truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "the user".into());
+            return format!("Not on yet: \"Web search\" stays off until {who} presses Switch it on on the card under this chat. Say what it does in one line; you can do it after the press. Don't say it's on.");
+        }
+        None => {}
+    }
     if !RUST_TOOLS.contains(&name) {
         let t = format!("Error: not ported yet: running the {name} tool");
         log("error", &format!("{name}: {}", js::slice(&t[7..], 400)));
         return t;
     }
-    let env = env_of(b, cfg);
     if file_tools::has_check(name) {
         match file_tools::check(&env, name, args) {
             Ok(Ok(Some(need))) => log("approval", &format!("routine step, OK'd on the routine's card: {}", need.text)),

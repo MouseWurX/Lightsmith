@@ -11,6 +11,10 @@
 // request that is not byte for byte Node's would throw away the engine's prompt cache, or worse, say something else.
 // MAP.md maps the Node code, the step sequence per Effort, and what is left for the loop.
 
+pub mod bigint;
+pub mod calc;
+pub mod compare;
+pub mod data;
 pub mod file_tools;
 pub mod flow;
 pub mod guards;
