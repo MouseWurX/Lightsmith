@@ -48,6 +48,8 @@ pub mod lab_learn;
 pub mod lab_library;
 pub mod lab_library_add;
 pub mod lab_play;
+pub mod lab_senses;
+pub mod lab_turbo;
 pub mod lab_home;
 pub mod lab_home_run;
 pub mod lab_survey;
@@ -481,6 +483,17 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/library/add", handle: lab_library_add::library_add },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/match", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/check", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/attach", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/try", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/measure", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/noeyes", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/plan", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/save", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/lessons", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/forget", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/turbo/*", handle: lab_play::pages_post },
     // The Lab's plans (lab_plans.rs): what a job would do and what stands in its way, from the brain files, the lesson
     // sets and the Forge. Cut-over (group "lab-plans"): the estimate reads the run list Node holds in memory, and the
     // plans go with the jobs they plan.

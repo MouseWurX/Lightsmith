@@ -2106,6 +2106,215 @@ fn the_queue_timer_and_the_engine_check() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- Give it eyes / Give it ears (lab_senses.rs)
+
+/// A reader with eyes whose translator speaks `width`-wide (the test brains listen 8-wide).
+fn eyes_reader(path: &Path, width: u32) {
+    let kv = vec![k("general.architecture", W::Str("clip".into())), k("clip.has_vision_encoder", W::Bool(true)), k("clip.vision.projection_dim", W::U32(width))];
+    write_gguf_file(path, &kv, &[t("v.blk.0.attn.weight", &[4, 4], 0, 7)]);
+}
+
+/// A made-up key, never a real one.
+const HF_KEY: &str = "hf_madeUpKeyForTests000";
+
+/// Hugging Face and the address it sends a file on to, held in memory: (address, status, headers, body), and every
+/// request noted with whether it carried the key.
+type HubPage = (String, u16, Vec<(String, String)>, Vec<u8>);
+struct FakeHub {
+    pages: Vec<HubPage>,
+    asked: std::sync::Mutex<Vec<(String, bool)>>,
+}
+
+impl lightsmith_brain::outside::Fetch for FakeHub {
+    fn open(&self, _method: &str, url: &str, headers: &[(String, String)], _cut: &std::sync::Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        let keyed = headers.iter().any(|(k, v)| k == "authorization" && v == &format!("Bearer {HF_KEY}"));
+        self.asked.lock().unwrap().push((url.to_string(), keyed));
+        let (_, status, h, body) = self.pages.iter().find(|p| p.0 == url).cloned().unwrap_or((String::new(), 404, vec![], vec![]));
+        Ok(lightsmith_brain::outside::Opened { status, headers: h, body: Box::new(std::io::Cursor::new(body)) })
+    }
+}
+
+/// A senses job's end: its lab-done event, then the run saved as it ended (Node tells it after the broadcast).
+fn finished(rx: &Receiver<Value>) -> Value {
+    let done = until(rx, is_done).pop().unwrap();
+    until(rx, |e| e["type"] == "lab" && e["run"]["state"] != "running");
+    done
+}
+
+fn eyes_attached_tried_and_measured() {
+    let lab = lab_home("senses", json!({ "reply": "Purple and orange, 2, on the left." }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let eyes = lab.root.join("home/own/eyes-8.gguf");
+    eyes_reader(&eyes, 8);
+    let narrow = lab.root.join("home/own/eyes-16.gguf");
+    eyes_reader(&narrow, 16);
+
+    // A brain with no reader can't be tried.
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-bias" }));
+    assert_eq!(r.body["error"], "Bias Experts has no eyes or ears to try. Attach a reader first.");
+
+    // A reader that doesn't line up fails the job at its first step, and nothing is attached.
+    let r = lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": narrow.to_string_lossy() }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], false);
+    assert!(done["error"].as_str().unwrap().starts_with("Doesn't line up: its translator speaks 16-wide, and this brain listens 8-wide."), "{done}");
+    assert!(!lab.root.join("home/inn/bob/lab/senses/attached.json").exists());
+
+    // One that does: the pair goes into Bob as a brain of its own, the reader used where it is.
+    let r = lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": eyes.to_string_lossy() }));
+    let steps: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["label"].as_str().unwrap()).collect();
+    assert_eq!(steps, ["Check it lines up", "Use your file where it is", "Put the pair into Bob"]);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["report"]["attached"], json!({ "id": "lab-bias-experts-eyes", "name": "Bias Experts with eyes (made in the Lab)", "senses": ["sight"] }));
+    assert_eq!((run["state"].clone(), run["progress"].clone(), run["stepLabel"].clone()), (json!("done"), json!(100), json!("")));
+    let made = read(&lab.root.join("home/inn/bob/lab/made.json"));
+    let pair = made.as_array().unwrap().iter().find(|m| m["id"] == "lab-bias-experts-eyes").unwrap();
+    assert_eq!(pair["mmproj"], json!(eyes.to_string_lossy()));
+    // An own brain's jobs are [] (truthy, so not Node's fallback of ["bob"]), and eyes are added.
+    assert_eq!(pair["jobs"], json!(["eyes"]));
+    let settings = read(&lab.root.join("home/inn/bob/settings.json"));
+    assert_eq!(settings["llamacpp"]["models"]["lab-bias-experts-eyes"]["mmproj"], json!(eyes.to_string_lossy()));
+    // It is one of the Lab's brains now, with eyes.
+    let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+    let get = find(&groups, "GET", "/api/lab/senses").unwrap();
+    let v = (get.handle)(&lab.brain, &Call::get("/api/lab/senses")).body;
+    let b = v["brains"].as_array().unwrap().iter().find(|b| b["id"] == "lab-bias-experts-eyes").cloned().unwrap_or(Value::Null);
+    assert_eq!((b["sight"].clone(), b["madeInLab"].clone()), (json!(true), json!(true)), "{v}");
+    assert_eq!(v["attached"][0]["reader"], json!(eyes.to_string_lossy()));
+
+    // Try: the pack's own picture, at temperature 0 with thinking off, on a server of its own that stops after.
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-moe" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["answer"], "Purple and orange, 2, on the left.");
+    assert_eq!((r.body["question"].clone(), r.body["sample"].clone()), (json!("There are two squares. What colours are they? Name both."), json!(true)));
+    let asks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("ask\t")).collect();
+    assert_eq!(asks.last().unwrap(), "ask\t0\tnull\tfalse\ttrue");
+    // The person's own picture, and a question in their words; a file that isn't a picture is refused before anything starts.
+    let png = "iVBORw0KGgo=";
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-moe", "upload": format!("data:image/png;base64,{png}"), "question": "  What\n is   it? " }));
+    assert_eq!((r.body["question"].clone(), r.body["sample"].clone()), (json!("What is it?"), json!(false)), "{}", r.body);
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-moe", "sense": "hearing", "upload": png }));
+    assert_eq!(r.body["error"], "That isn't a sound the engine can read (WAV or MP3).");
+    // A brain with no reader can't be tried. The own brain the pair was made from has left the Lab's list: the pair
+    // uses the same file, and Node's labBrains lists one brain per file, the catalogue's (the pair) first.
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-bias" }));
+    assert_eq!(r.body["error"], "Pick a brain first.");
+    assert!(!lab.brain.lab.busy(), "Try left the Lab's job held");
+
+    // Measure: both packs and the quick quiz, as a Lab job, kept in senses/measures.json.
+    let r = lab.post("/api/lab/senses/measure", json!({ "brain": "own-moe" }));
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["serve", "sight", "hearing", "quiz"]);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    // The reply gets the count of two, the left side and both colours right in pictures, and two beeps in sounds.
+    assert_eq!(run["report"]["senses"]["packs"], json!({ "sight": { "score": 21, "right": 3, "of": 14 }, "hearing": { "score": 17, "right": 1, "of": 6 } }));
+    assert_eq!(run["report"]["misses"]["sight"].as_array().unwrap().len(), 6);
+    assert_eq!(run["step"], "quiz", "Measure's own runner leaves the last step named");
+    let kept = read(&lab.root.join("home/inn/bob/lab/senses/measures.json"));
+    assert_eq!(kept[0]["brain"], "own-moe");
+    assert!(kept[0]["quiz"].is_number(), "{kept}");
+    lab.all_stopped();
+}
+
+fn eyes_from_hugging_face_and_forgotten() {
+    let mut lab = lab_home("senses-hf", json!({}), json!({}));
+    let rx = lab.brain.lab.listen();
+    let tmp = lab.root.join("eyes.gguf");
+    eyes_reader(&tmp, 8);
+    let bytes = std::fs::read(&tmp).unwrap();
+    let file = "https://huggingface.co/someone/eyes/resolve/main/mmproj-eyes.gguf";
+    let cdn = "https://cdn.example.org/blobs/eyes";
+    let hub = std::sync::Arc::new(FakeHub {
+        pages: vec![
+            (file.into(), 302, vec![("location".into(), cdn.into())], vec![]),
+            (cdn.into(), 200, vec![("content-length".into(), bytes.len().to_string())], bytes.clone()),
+        ],
+        asked: Default::default(),
+    });
+    lab.brain.fetch = hub.clone();
+    lab.brain.machine.env.insert("HF_TOKEN".into(), HF_KEY.into());
+
+    // Checked from its start first, then downloaded into the Lab's own senses folder.
+    let r = lab.post("/api/lab/senses/check", json!({ "brain": "own-bias", "source": "hf:someone/eyes:mmproj-eyes.gguf" }));
+    assert_eq!((r.body["ok"].clone(), r.body["where"].clone(), r.body["bytes"].clone()), (json!(true), json!("someone/eyes, mmproj-eyes.gguf on Hugging Face"), json!(bytes.len())), "{}", r.body);
+    let r = lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": "someone/eyes" }));
+    assert_eq!(r.body["error"], "Pick which file in that repo is the reader.");
+    lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": "hf:someone/eyes:mmproj-eyes.gguf" }));
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let got = lab.root.join("home/models/bob/lab/senses/someone-eyes/mmproj-eyes.gguf");
+    assert_eq!(std::fs::read(&got).unwrap(), bytes);
+    let senses = lab.root.join("home/inn/bob/lab/senses");
+    let left: Vec<String> = std::fs::read_dir(&senses).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(left, ["attached.json"], "a peek file was left behind");
+    // The key went to huggingface.co only, never on to the address the file was sent to.
+    for (url, keyed) in hub.asked.lock().unwrap().iter() {
+        assert_eq!(*keyed, url.starts_with("https://huggingface.co/"), "{url}");
+    }
+    for f in ["home/inn/bob/lab/made.json", "home/inn/bob/lab/senses/attached.json", "home/inn/bob/lab/runs.json", "home/inn/bob/settings.json"] {
+        assert!(!std::fs::read_to_string(lab.root.join(f)).unwrap().contains(HF_KEY), "{f} holds the key");
+    }
+
+    // Forgetting the pair takes it out of Bob and deletes the reader the Lab downloaded.
+    let r = lab.post("/api/lab/senses/forget", json!({ "id": "lab-bias-experts-eyes" }));
+    assert_eq!(r.body, json!({ "forgot": "lab-bias-experts-eyes" }));
+    assert!(!got.exists());
+    assert_eq!(read(&lab.root.join("home/inn/bob/lab/made.json")), json!([]));
+    // Its row is kept as null, as Node's saveSettings keeps it.
+    assert_eq!(read(&lab.root.join("home/inn/bob/settings.json"))["llamacpp"]["models"]["lab-bias-experts-eyes"], Value::Null);
+    // A reader of your own is never deleted.
+    let mine = lab.root.join("home/own/moe-mmproj.gguf");
+    std::fs::write(lab.root.join("home/inn/bob/lab/senses/attached.json"), json!([{ "id": "lab-x-eyes", "reader": mine.to_string_lossy() }]).to_string()).unwrap();
+    lab.post("/api/lab/senses/forget", json!({ "id": "lab-x-eyes" }));
+    assert!(mine.exists());
+}
+
+// ---------------------------------------------------------------- MTP (lab_turbo.rs)
+
+fn mtp_tried_with_a_draft() {
+    let lab = lab_home("turbo", json!({ "reply": "def average(path): ..." }), json!({}));
+    let rx = lab.brain.lab.listen();
+    // A brain of the same family a third of the size or less guesses for the main one.
+    let tiny = lab.root.join("home/own/tiny.gguf");
+    write_gguf_file(&tiny, &[k("general.architecture", W::Str("qwen3moe".into()))], &[]);
+    let mut cfg = read(&lab.root.join("config.json"));
+    cfg["ownModels"].as_array_mut().unwrap().push(json!({ "id": "own-tiny", "name": "Tiny", "gguf": tiny.to_string_lossy() }));
+    std::fs::write(lab.root.join("config.json"), cfg.to_string()).unwrap();
+
+    let r = lab.post("/api/lab/turbo/plan", json!({ "brain": "own-moe", "draft": "own-tiny" }));
+    assert_eq!(r.body["problems"], json!([]), "{}", r.body);
+    let r = lab.post("/api/lab/turbo/start", json!({ "brain": "own-moe", "draft": "own-tiny", "guess": [4, 2] }));
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["off", "g2", "g4"], "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let rec = &runs.as_array().unwrap().last().unwrap()["report"]["turbo"];
+    let rows: Vec<Value> = rec["rows"].as_array().unwrap().iter().map(|r| json!([r["label"], r["tps"], r["accept"], r["same"]])).collect();
+    assert_eq!(rows, [json!(["Off", 20, null, true]), json!(["2 ahead", 20, null, true]), json!(["4 ahead", 20, null, true])]);
+    assert_eq!((rec["best"].clone(), rec["guesser"].clone()), (Value::Null, json!({ "id": "own-tiny", "name": "Tiny" })));
+    assert!(rec["saw"].as_str().unwrap().starts_with("MTP didn't make Test Experts faster here."), "{rec}");
+    // Off on its own (a processor-only try allowed), then the draft beside it with the engine's new flag names.
+    let servers: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-server\t")).collect();
+    assert_eq!(servers.len(), 3, "{servers:#?}");
+    assert!(!servers[0].contains("\t-md\t"));
+    assert!(servers[1].contains(&format!("\t-md\t{}\t--spec-draft-n-max\t2\t--spec-draft-n-min\t0\t-ngld\t99\t", tiny.to_string_lossy())), "{}", servers[1]);
+    let kept = read(&lab.root.join("home/inn/bob/lab/turbo/own-moe.json"));
+    assert_eq!(kept[0]["brain"]["id"], "own-moe");
+    // Use this in Bob: the brain's MTP row.
+    let r = lab.post("/api/lab/turbo/use", json!({ "brain": "own-moe", "draft": "own-tiny", "guess": 4 }));
+    assert!(r.body["line"].as_str().unwrap().starts_with("MTP is on for Test Experts, with Tiny guessing 4 words ahead."), "{}", r.body);
+    assert_eq!(read(&lab.root.join("home/inn/bob/settings.json"))["llamacpp"]["turbo"]["own-moe"], json!({ "on": true, "mtp": false, "draft": "own-tiny", "max": 4 }));
+    lab.all_stopped();
+}
+
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -2160,10 +2369,15 @@ fn main() {
         ("a protocol step and its stop", a_protocol_step_and_its_stop),
         ("a pipeline goes on", a_pipeline_goes_on),
     ];
+    let senses: [(&str, fn()); 3] = [
+        ("eyes attached, tried and measured", eyes_attached_tried_and_measured),
+        ("eyes from Hugging Face, and forgotten", eyes_from_hugging_face_and_forgotten),
+        ("MTP tried with a draft", mtp_tried_with_a_draft),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }

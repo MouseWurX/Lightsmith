@@ -14,7 +14,7 @@ use crate::lab::lab_dir;
 use crate::lab_cut::{Signal, STOPPED};
 use crate::lab_run::{dir_log, new_run_id, Job, JobEnd};
 use crate::lab_view::run_view;
-use crate::{Brain, Reply};
+use crate::{Brain, Call, Reply};
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::time::Instant;
@@ -24,6 +24,26 @@ pub fn reply(r: Result<Value, String>) -> Reply {
     match r {
         Ok(v) => Reply::ok(v),
         Err(e) => Reply::err(400, &e),
+    }
+}
+
+/// lab-pages.js pagesRoute, its POST half: the Lab must be on; each page answers its own requests, and a request no
+/// page knows is 404 "no". A page's answer is (status, error) when it refuses.
+pub fn pages_post(b: &Brain, c: &Call) -> Reply {
+    if !crate::lab::lab_on(&b.cfg()) {
+        return Reply::err(403, "The Lab is off.");
+    }
+    let bd = crate::lab_jobs::body(c);
+    let rest = c.path.strip_prefix("/api/lab/").unwrap_or("");
+    let (page, what) = rest.split_once('/').unwrap_or((rest, ""));
+    let r = match page {
+        "turbo" => crate::lab_turbo::post(b, what, &bd, c.local),
+        _ => None,
+    };
+    match r {
+        Some(Ok(v)) => Reply::ok(v),
+        Some(Err((status, e))) => Reply::err(status, &e),
+        None => Reply::err(404, "no"),
     }
 }
 
@@ -41,11 +61,13 @@ pub struct Spec {
     pub steps: Vec<(String, String)>,
     /// The error a stopped run shows (runJob's `stopped`, "You stopped it." by default).
     pub stopped: String,
+    /// runJob names no step once the run is done; a page's own runner (Measure) leaves the last one named.
+    pub clear_step: bool,
 }
 
 impl Spec {
     pub fn new(kind: &str, name: String, from: Value, from_name: Value, steps: Vec<(String, String)>) -> Spec {
-        Spec { kind: kind.into(), name, from, from_name, steps, stopped: "You stopped it.".into() }
+        Spec { kind: kind.into(), name, from, from_name, steps, stopped: "You stopped it.".into(), clear_step: true }
     }
 }
 
@@ -126,10 +148,13 @@ where
             let lab = twin.lab.clone();
             let done = match res {
                 Ok(report) => {
+                    let clear = spec.clear_step;
                     lab.update(&cfg2, &rid, |r| {
                         r["report"] = report;
                         r["state"] = json!("done");
-                        r["step"] = json!("");
+                        if clear {
+                            r["step"] = json!("");
+                        }
                         r["stepLabel"] = json!("");
                         r["progress"] = json!(100);
                     });
