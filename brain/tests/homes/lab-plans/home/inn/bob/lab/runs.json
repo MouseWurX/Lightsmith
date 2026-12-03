@@ -1,0 +1,94 @@
+[
+ {
+  "id": "lab-a",
+  "name": "A",
+  "slug": "a",
+  "from": "own-experts",
+  "fromGB": 17.3,
+  "state": "done",
+  "at": 1,
+  "steps": [
+   {
+    "id": "lessons",
+    "label": "Read the lesson set",
+    "state": "done",
+    "ms": 30000
+   },
+   {
+    "id": "count",
+    "label": "Count",
+    "state": "done",
+    "ms": 600000
+   },
+   {
+    "id": "cut",
+    "label": "Cut",
+    "state": "done",
+    "ms": 120000
+   },
+   {
+    "id": "test",
+    "label": "Test",
+    "state": "done",
+    "ms": "240000"
+   }
+  ]
+ },
+ {
+  "id": "lab-b",
+  "name": "B",
+  "slug": "b",
+  "from": "own-experts",
+  "fromGB": 8.6,
+  "state": "done",
+  "at": 2,
+  "steps": [
+   {
+    "id": "count",
+    "label": "Count",
+    "state": "done",
+    "ms": 400000
+   },
+   {
+    "id": "cut",
+    "label": "Cut",
+    "state": "failed",
+    "ms": 5000
+   },
+   {
+    "id": "test",
+    "label": "Test",
+    "state": "done",
+    "ms": 0
+   }
+  ]
+ },
+ {
+  "id": "lab-c",
+  "name": "C",
+  "slug": "c",
+  "fromGB": 0,
+  "state": "done",
+  "steps": [
+   {
+    "id": "count",
+    "state": "done",
+    "ms": 99999999
+   }
+  ]
+ },
+ {
+  "id": "lab-d",
+  "name": "D",
+  "slug": "d",
+  "fromGB": 5,
+  "state": "running",
+  "steps": [
+   {
+    "id": "count",
+    "state": "done",
+    "ms": 99999999
+   }
+  ]
+ }
+]

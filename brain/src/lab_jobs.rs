@@ -16,13 +16,13 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-fn body(c: &Call) -> Value {
+pub(crate) fn body(c: &Call) -> Value {
     let mut b = c.body.clone().filter(Value::is_object).unwrap_or_else(|| json!({}));
     js::normalize(&mut b);
     b
 }
 
-fn not_local() -> Reply {
+pub(crate) fn not_local() -> Reply {
     Reply::err(403, "Lab jobs can only be started on this replicant matrix itself for now.")
 }
 
@@ -35,7 +35,7 @@ fn view_table() -> &'static Value {
 }
 
 /// What a JavaScript TypeError says when a field is read off null or undefined.
-fn cannot_read(what: &Value, field: &str) -> String {
+pub(crate) fn cannot_read(what: &Value, field: &str) -> String {
     format!("Cannot read properties of {} (reading '{field}')", if what.is_null() { "null" } else { "undefined" })
 }
 
@@ -53,12 +53,12 @@ pub fn slug_of(v: Option<&Value>) -> String {
 }
 
 /// `new Date(ms).toISOString().replace(/[:T]/g, '-').slice(0, 19)`: a file name's time stamp.
-fn stamp(ms: f64) -> String {
+pub(crate) fn stamp(ms: f64) -> String {
     js::iso_time(ms).replace([':', 'T'], "-").chars().take(19).collect()
 }
 
 /// lab-measure.js writeJson: spaced by one, through a .part file.
-fn write_json(f: &Path, v: &Value) -> std::io::Result<()> {
+pub(crate) fn write_json(f: &Path, v: &Value) -> std::io::Result<()> {
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d)?;
     }
@@ -67,12 +67,12 @@ fn write_json(f: &Path, v: &Value) -> std::io::Result<()> {
     std::fs::rename(&part, f)
 }
 
-fn io(e: std::io::Error) -> Reply {
+pub(crate) fn io(e: std::io::Error) -> Reply {
     Reply::err(400, &e.to_string())
 }
 
 /// `[...new Set(list)]`: the first of each value, in order.
-fn unique(list: Vec<Value>) -> Vec<Value> {
+pub(crate) fn unique(list: Vec<Value>) -> Vec<Value> {
     let mut out: Vec<Value> = vec![];
     for x in list {
         if !out.contains(&x) {
@@ -316,7 +316,7 @@ pub fn save(b: &Brain, c: &Call) -> Reply {
 // ---------------------------------------------------------------- Compare (lab.js compare, lab-measure.js compareTable)
 
 /// lab.js measures with each record: <lab models>/<brain>/measure.json and measure-parent.json.
-fn measures_with_records(cfg: &Value) -> Vec<(String, Value)> {
+pub(crate) fn measures_with_records(cfg: &Value) -> Vec<(String, Value)> {
     let root = lab_models_dir(cfg);
     let mut dirs: Vec<String> = std::fs::read_dir(&root).map(|r| r.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
     dirs.sort();
@@ -807,7 +807,7 @@ fn tpl(v: Option<&Value>) -> String {
 }
 
 /// lab-measure.js readJsonl: each line that parses to something truthy.
-fn read_jsonl(f: &Path) -> Vec<Value> {
+pub(crate) fn read_jsonl(f: &Path) -> Vec<Value> {
     let Ok(b) = std::fs::read(f) else { return vec![] };
     let text = String::from_utf8_lossy(&b).into_owned();
     text.split('\n')
@@ -836,7 +836,7 @@ fn clip(v: Option<&Value>, n: usize) -> String {
 }
 
 /// lab-measure.js lessonCard: one lesson as the page shows it. Err for a lesson whose messages Node can't read.
-fn lesson_card(l: &Value) -> Result<Value, String> {
+pub(crate) fn lesson_card(l: &Value) -> Result<Value, String> {
     let empty = vec![];
     let msgs = match get(l, "messages").filter(|m| truthy(Some(m))) {
         None => &empty,

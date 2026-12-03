@@ -1,0 +1,71 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ },
+ "forgeDir": "<ROOT>/home/model lab",
+ "gpuVramGB": 16,
+ "labEngine": "brainengine",
+ "ownModels": [
+  {
+   "id": "own-experts",
+   "name": "Experts Q4",
+   "gguf": "<ROOT>/home/own/experts-q4.gguf",
+   "mmproj": "<ROOT>/home/own/experts-mmproj.gguf"
+  },
+  {
+   "id": "own-small-experts",
+   "name": "Small Experts",
+   "gguf": "<ROOT>/home/own/small-experts-f16.gguf",
+   "mmproj": "<ROOT>/home/own/small-experts-mmproj.gguf"
+  },
+  {
+   "id": "own-big",
+   "name": "Big Experts",
+   "gguf": "<ROOT>/home/own/big-experts-bf16.gguf"
+  },
+  {
+   "id": "own-grouped",
+   "name": "Grouped",
+   "gguf": "<ROOT>/home/own/grouped-q4.gguf"
+  },
+  {
+   "id": "own-dense-full",
+   "name": "Dense Full",
+   "gguf": "<ROOT>/home/own/dense-f16.gguf"
+  },
+  {
+   "id": "own-dense",
+   "name": "Dense Q4",
+   "gguf": "<ROOT>/home/own/dense-q4.gguf"
+  },
+  {
+   "id": "own-broken",
+   "name": "Broken",
+   "gguf": "<ROOT>/home/own/broken.gguf"
+  }
+ ]
+}

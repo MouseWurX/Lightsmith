@@ -1,0 +1,253 @@
+{
+  "POST /api/lab/build/plan {\"build\":{\"name\":\"B\",\"teacher\":\"own-dense-full\",\"items\":[{\"path\":\"/x\"}],\"kinds\":[\"voice\"]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it."
+      ],
+      "notes": [
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "Your files are read in place and never copied. Only the passages that become lessons are kept, here, in the Lab folder."
+      ],
+      "hours": 2,
+      "skills": [
+        "X"
+      ],
+      "sample": [],
+      "file": "<HOME>/home/inn/bob/lab/lessons/b/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {\"recipe\":{\"name\":\"Bare\",\"from\":\"own-experts\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"cut\":{\"how\":\"busiest\",\"keep\":64}}}}": {
+    "status": 200,
+    "body": {
+      "here": {
+        "steps": [
+          {
+            "id": "lessons",
+            "label": "Gather your chats with Bob as lessons",
+            "minutes": 0.5
+          },
+          {
+            "id": "count",
+            "label": "Count which experts the lessons use",
+            "minutes": 6.9
+          },
+          {
+            "id": "cut",
+            "label": "Cut to 64 experts per layer",
+            "minutes": 1.2
+          },
+          {
+            "id": "test",
+            "label": "Test the new brain",
+            "minutes": 6.2
+          },
+          {
+            "id": "compare",
+            "label": "Test Experts Q4 too, to compare",
+            "minutes": 6.2
+          }
+        ],
+        "minutes": [
+          15,
+          30
+        ],
+        "from": "size",
+        "spaceGB": 12
+      },
+      "rented": {
+        "card": "141 GB card",
+        "perHour": 5,
+        "parts": [
+          {
+            "what": "Start the card and fetch the brain",
+            "hours": 0.8
+          },
+          {
+            "what": "The teacher scores the lessons",
+            "hours": 2.5
+          },
+          {
+            "what": "Teach it back: one full pass over 27,000 lessons",
+            "hours": 10
+          },
+          {
+            "what": "Measure and make the running files",
+            "hours": 0.3
+          },
+          {
+            "what": "Benchmark it on the card",
+            "hours": 1
+          }
+        ],
+        "hours": [
+          12.5,
+          18
+        ],
+        "dollars": [
+          61,
+          91
+        ],
+        "drive": 7,
+        "scoresCached": false
+      },
+      "last": null,
+      "recipeId": "",
+      "words": [
+        "Here: about 15 to 30 minutes on this replicant matrix, free. A first guess from the brain's size; it gets better after your first Lab job.",
+        "Rented: about 12.5 to 18 hours on a 141 GB card, about $61 to $91. The service's bill is the real number.",
+        "The teaching back needs a rented card, which the Lab can't start yet. The Forge plan for it is under the table. Its cap starts at $0, and nothing rents until you set one."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {\"from\":\"own-dense-full\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-quantize isn't in the built-in engine's folder. Settings > Engines: the built-in engine has it; download the engine again if it's missing.",
+        "llama-imatrix isn't in the built-in engine's folder. Settings > Engines: the built-in engine has it; download the engine again if it's missing.",
+        "llama-server isn't in the built-in engine's folder. Settings > Engines: the built-in engine has it; download the engine again if it's missing."
+      ],
+      "notes": [
+        "llama-perplexity isn't in the built-in engine's folder, so the ladder skips the surprise score and uses the Lab test alone."
+      ],
+      "diskGB": 15.5,
+      "steps": [
+        "Q8",
+        "Q6",
+        "Q5",
+        "Q4",
+        "Q3",
+        "Q2"
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Bare full\",\"from\":\"own-dense-full\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"files\":[\"Q4_K_M\"],\"measure\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it; download the engine again if it's missing.",
+        "llama-quantize isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it; download the engine again if it's missing.",
+        "llama-imatrix isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it; download the engine again if it's missing."
+      ],
+      "notes": [],
+      "skills": [
+        "your chats"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Gather your chats with Bob as lessons"
+        },
+        {
+          "id": "imatrix",
+          "label": "Measure which weights matter most"
+        },
+        {
+          "id": "quantize",
+          "label": "Make the Q4_K_M running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Dense Full too, to compare"
+        }
+      ],
+      "text": "# 1. Gather your chats with Bob as lessons\n# Bob writes the lessons as one text file: <HOME>/home/models/bob/lab/bare-full/lessons.txt\n\n# 2. Measure which weights matter most\n<HOME>/home/llama.cpp/llama-imatrix -m <HOME>/home/own/dense-f16.gguf -f <HOME>/home/models/bob/lab/bare-full/lessons.txt -o <HOME>/home/models/bob/lab/bare-full/imatrix.gguf -c 4096 --chunks 200 --fit on\n\n# 3. Make the Q4_K_M running file\n<HOME>/home/llama.cpp/llama-quantize --imatrix <HOME>/home/models/bob/lab/bare-full/imatrix.gguf <HOME>/home/own/dense-f16.gguf <HOME>/home/models/bob/lab/bare-full/bare-full-Q4_K_M.gguf Q4_K_M\n\n# 4. Test the new brain\n<HOME>/home/llama.cpp/llama-server -m <HOME>/home/models/bob/lab/bare-full/bare-full-Q4_K_M.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 5. Test Dense Full too, to compare\n<HOME>/home/llama.cpp/llama-server -m <HOME>/home/own/dense-f16.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Bare\",\"from\":\"own-experts\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"cut\":{\"how\":\"busiest\",\"keep\":64},\"files\":[\"Q4_K_M\"],\"measure\":true,\"try\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Experts Q4's file is already a running file (Q4_K_M). Making running files needs the full-size copy (F16 or BF16). Untick Make the running files, or start from a full-size copy.",
+        "llama-server isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it; download the engine again if it's missing.",
+        "llama-imatrix isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it; download the engine again if it's missing.",
+        "llama-quantize isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it; download the engine again if it's missing.",
+        "Try it first needs Brain Engine, Bob's Lab engine, on this replicant matrix. Get it in Settings > Engines: Brain Engine, or untick Try it first."
+      ],
+      "notes": [
+        "Try it first already tests Experts Q4 with every expert on, so that's the score to compare with."
+      ],
+      "skills": [
+        "your chats"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Gather your chats with Bob as lessons"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts the lessons use"
+        },
+        {
+          "id": "try",
+          "label": "Try it first: test with only the kept experts switched on"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to 64 experts per layer"
+        },
+        {
+          "id": "imatrix",
+          "label": "Measure which weights matter most"
+        },
+        {
+          "id": "quantize",
+          "label": "Make the Q4_K_M running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        }
+      ],
+      "text": "# 1. Gather your chats with Bob as lessons\n# Bob writes the lessons as one text file: <HOME>/home/models/bob/lab/bare/lessons.txt\n\n# 2. Count which experts the lessons use\n<HOME>/home/llama.cpp/llama-imatrix -m <HOME>/home/own/experts-q4.gguf -f <HOME>/home/models/bob/lab/bare/lessons.txt -o <HOME>/home/models/bob/lab/bare/counts.gguf -c 4096 --chunks 200 --fit on\n\n# 3. Try it first: test with only the kept experts switched on\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/experts-q4.gguf -c 8192 --jinja --fit on\n# the Lab test with every expert on, then POST /expert-mask {\"keep\": <the keep list>} and the Lab test again\n# stop here if it scores more than 10 points lower on the Lab test\n\n# 4. Cut to 64 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 64 of 128 experts per layer\n#   from <HOME>/home/own/experts-q4.gguf\n#   to   <HOME>/home/models/bob/lab/bare/bare-64x.gguf\n\n# 5. Measure which weights matter most\n<HOME>/home/llama.cpp/llama-imatrix -m <HOME>/home/models/bob/lab/bare/bare-64x.gguf -f <HOME>/home/models/bob/lab/bare/lessons.txt -o <HOME>/home/models/bob/lab/bare/imatrix.gguf -c 4096 --chunks 200 --fit on\n\n# 6. Make the Q4_K_M running file\n<HOME>/home/llama.cpp/llama-quantize --imatrix <HOME>/home/models/bob/lab/bare/imatrix.gguf <HOME>/home/models/bob/lab/bare/bare-64x.gguf <HOME>/home/models/bob/lab/bare/bare-Q4_K_M.gguf Q4_K_M\n\n# 7. Test the new brain\n<HOME>/home/llama.cpp/llama-server -m <HOME>/home/models/bob/lab/bare/bare-Q4_K_M.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions"
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"pairs\",\"form\":{\"set\":\"x\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Bob can't find the Forge's tools: the model-lab folder of Bob's source.",
+        "Pick a lesson set."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/step/check {\"id\":\"pii-scrub\",\"form\":{\"set\":\"x\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Bob can't find the model-lab folder.",
+        "Pick a lesson set."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/write/plan {\"write\":{\"name\":\"W\",\"teacher\":\"own-dense-full\",\"skills\":[\"chat\"]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it."
+      ],
+      "notes": [
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "A teacher teaches best when it's at least as good as the brain you'll teach: the brain you're going to cut is often the best teacher here."
+      ],
+      "hours": 3,
+      "file": "<HOME>/home/inn/bob/lab/lessons/w/lessons.jsonl"
+    },
+    "files": {}
+  }
+}

@@ -1,0 +1,9 @@
+{"idea": 1, "job": "coding", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+{"idea": 2, "job": "chat", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+
+{"idea": 3, "job": "tools", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+{"idea": 4, "skill": "writing", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+null
+5
+{broken
+{"idea": 6, "job": "coding", "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}

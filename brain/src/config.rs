@@ -88,6 +88,17 @@ pub struct Machine {
 }
 
 impl Machine {
+    /// A path as the page shows it: as the system writes it, with / for a backslash when a test's made-up computer isn't
+    /// Windows but the program runs on Windows.
+    pub fn path_text(&self, p: &Path) -> String {
+        let s = p.to_string_lossy();
+        if cfg!(windows) && self.platform != "win32" {
+            s.replace('\\', "/")
+        } else {
+            s.into_owned()
+        }
+    }
+
     /// This computer, read now. Only for the running program; tests build one by hand.
     pub fn this_computer() -> Machine {
         let env: BTreeMap<String, String> = std::env::vars().collect();

@@ -40,6 +40,7 @@ pub mod lab;
 pub mod lab_gguf;
 pub mod lab_jobs;
 pub mod lab_pages;
+pub mod lab_plans;
 pub mod lab_writes;
 pub mod lab_view;
 pub mod memory;
@@ -384,7 +385,16 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
-    // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
+    // The Lab's plans (lab_plans.rs): what a job would do and what stands in its way, from the brain files, the lesson
+    // sets and the Forge. Cut-over (group "lab-plans"): the estimate reads the run list Node holds in memory, and the
+    // plans go with the jobs they plan.
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/plan", handle: lab_plans::plan },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/estimate", handle: lab_plans::estimate },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/write/plan", handle: lab_plans::write_plan },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/build/plan", handle: lab_plans::build_plan },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/ladder/plan", handle: lab_plans::ladder_plan },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/step/check", handle: lab_plans::step_check },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },    // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
     // context, speed and fNRI pages read files only (can switch on now). The Lab page, Give it eyes, Teach it, Best
     // answers and More ways also show Node's run list, job, queue and full-size download (cut-over: Rust gives Node's
     // answer right after a start, with nothing running).
