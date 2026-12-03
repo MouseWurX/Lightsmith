@@ -1061,6 +1061,25 @@
       "GET /api/lab/runs?after=use",
       "GET /api/settings?after=use",
       "GET /api/lab?after=writes"
+    ],
+    "engines": [
+      "POST /api/engines/back {\"id\":\"nope\"}",
+      "POST /api/engines/back {}",
+      "POST /api/engines/back {\"id\":\"uv\"}",
+      "POST /api/engines/back {\"id\":\"brainengine\"}",
+      "POST /api/engines/back {\"id\":\"openscad\"}",
+      "POST /api/engines/back {\"id\":\"llamacpp\"}",
+      "POST /api/engines/back {\"id\":\"llamacpp\",\"again\":1}",
+      "POST /api/engines/back {\"id\":\"llamacpp\",\"again\":2}",
+      "POST /api/engines/remove {\"id\":\"ffmpeg\"}",
+      "POST /api/engines/remove {\"id\":\"libreoffice\"}",
+      "POST /api/engines/remove {\"id\":\"kokoro\"}",
+      "POST /api/engines/remove {\"id\":\"nope\"}",
+      "POST /api/engines/remove {\"id\":\"whispercpp\"}",
+      "POST /api/engines/remove {\"id\":\"sdcpp\"}",
+      "GET /api/models",
+      "POST /api/engines/remove {\"id\":\"brainengine\"}",
+      "POST /api/engines/remove {\"id\":\"brainengine\",\"again\":1}"
     ]
   },
   "ignoreFiles": {}

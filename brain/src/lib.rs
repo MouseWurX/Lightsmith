@@ -63,6 +63,7 @@ pub mod painter_run;
 pub mod runner;
 pub mod wave;
 pub mod engine;
+pub mod engine_install;
 pub mod status;
 pub mod zone;
 pub mod storybook;
@@ -226,7 +227,7 @@ impl Brain {
     /// The model shop's downloads: the list read once as Node reads it at start, then held while this brain runs.
     pub fn shop(&self) -> &shop::Shop {
         self.shop.get_or_init(|| {
-            let shop = shop::Shop::new(self.home.clone(), self.machine.clone(), self.fetch.clone(), self.agent.clone());
+            let shop = shop::Shop::new(self.home.clone(), self.machine.clone(), self.fetch.clone(), self.outside.clone(), self.agent.clone());
             // server.js: anything finished while Bob was closed goes into its slots.
             shop.apply_equip();
             shop
@@ -259,6 +260,15 @@ impl Brain {
             if let Some(d) = self.agent.get() {
                 d.touch();
             }
+        }
+    }
+
+    /// Stops Bob's own engine wherever this brain runs one (the status engine and the chat desk's), as server.js's
+    /// brain.engine.stopServer before an engine's folder changes.
+    pub fn stop_engines(&self) {
+        self.engine.main.stop();
+        if let Some(d) = self.agent.get() {
+            d.link().stop();
         }
     }
 
@@ -329,6 +339,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "speed", method: "GET", path: "/api/pc-check", handle: speed::pc_check },
     Route { group: "speed-log", method: "GET", path: "/api/speed-log", handle: speed::speed_log },
     Route { group: "releases", method: "GET", path: "/api/engines/latest", handle: releases::latest },
+    // Go back and Remove on Settings, Engines (engine_install.rs), cut-over: Node's engine holds the files of the build
+    // it runs, and it is stopped first.
+    Route { group: "engine-writes", method: "POST", path: "/api/engines/back", handle: engine_install::post_back_or_remove },
+    Route { group: "engine-writes", method: "POST", path: "/api/engines/remove", handle: engine_install::post_back_or_remove },
     // Voice (voice.rs): Talk with Bob's switches and the voice samples list. They read files only (can switch on now).
     Route { group: "voice", method: "GET", path: "/api/talk", handle: voice::get_talk },
     Route { group: "voice", method: "GET", path: "/api/voice/samples", handle: voice::get_samples },

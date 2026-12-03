@@ -12,14 +12,15 @@
 //
 // The web is asked through `outside::Fetch` (curl for real, a fake server in tests). With Ollama as the engine
 // (config.json), a brain with an Ollama name is pulled through Ollama on this computer (pullOllama). Each download can
-// say which slots it fills once it is in (the equip plan, equip-plan.json). What isn't ported yet answers 501 before
-// anything is added: engines (engines.js installEngine), brains that need a Hugging Face account (the key is in the
-// locked secrets, which Lightsmith never reads), ACE-Step's checkpoints, and a brain that comes only through Ollama
-// while Ollama isn't the engine.
+// say which slots it fills once it is in (the equip plan, equip-plan.json). Engines ("engine:<id>") come from their
+// release pages (engine_install.rs), one at a time. What isn't ported yet answers 501 before anything is added:
+// engines Bob installs his own way or sets up after their download (engine_install.rs), brains that need a Hugging
+// Face account (the key is in the locked secrets, which Lightsmith never reads), ACE-Step's checkpoints, and a brain
+// that comes only through Ollama while Ollama isn't the engine.
 
 use crate::config::{self, Machine};
 use crate::js::{self, get, truthy};
-use crate::outside::{Cut, Fetch, Opened};
+use crate::outside::{Cut, Fetch, Opened, Outside};
 use crate::{agent, models, Home};
 use serde_json::{json, Map, Value};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -48,6 +49,14 @@ struct Active {
     cut: Arc<Cut>,
     why: Arc<Mutex<Option<Stop>>>,
     pubv: Arc<Mutex<Value>>,
+    /// An engine (one runs at a time: they unpack into shared folders and may stop llama-server).
+    engine: bool,
+}
+
+/// What a download fetches: a catalogue brain (with its files looked up, or None through Ollama), or an engine.
+enum What {
+    Model(Value, Option<Vec<Value>>),
+    Engine(String),
 }
 
 struct St {
@@ -59,6 +68,8 @@ struct Inner {
     home: Home,
     machine: Machine,
     fetch: Arc<dyn Fetch>,
+    /// The release lists and the programs an engine install runs (tar, unzip, the Windows trial).
+    outside: Arc<dyn Outside>,
     agent: Arc<OnceLock<agent::live::Desk>>,
     st: Mutex<St>,
     /// The size from which a file comes in pieces (ModelShop.pieceMin; tests lower it).
@@ -96,7 +107,7 @@ pub fn model_host_allowed(u: &str) -> bool {
 }
 
 /// (scheme, host with port, path and query) of an absolute address, or None.
-fn url_parts(u: &str) -> Option<(String, String, String)> {
+pub(crate) fn url_parts(u: &str) -> Option<(String, String, String)> {
     let (scheme, rest) = u.split_once("://")?;
     if scheme.is_empty() || !scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
         return None;
@@ -111,7 +122,7 @@ fn url_parts(u: &str) -> Option<(String, String, String)> {
 }
 
 /// The host without its port (URL.hostname).
-fn host_name(host: &str) -> String {
+pub(crate) fn host_name(host: &str) -> String {
     if let Some(end) = host.strip_prefix('[').and_then(|h| h.find(']')) {
         return host[..end + 2].to_string();
     }
@@ -122,7 +133,7 @@ fn host_name(host: &str) -> String {
 }
 
 /// new URL(loc, base).href for the redirects a download meets: absolute, scheme-relative, from the root, or relative.
-fn resolve_url(base: &str, loc: &str) -> String {
+pub(crate) fn resolve_url(base: &str, loc: &str) -> String {
     if url_parts(loc).is_some() {
         return loc.to_string();
     }
@@ -217,14 +228,14 @@ impl From<String> for Failed {
 }
 
 /// The two-minute quiet guard on one request: poked by every byte, it cuts the request when nothing came for QUIET.
-struct Quiet {
+pub(crate) struct Quiet {
     last: Arc<Mutex<Instant>>,
     quiet: Arc<AtomicBool>,
     over: Arc<AtomicBool>,
 }
 
 impl Quiet {
-    fn new(cut: Arc<Cut>, limit: Duration) -> Quiet {
+    pub(crate) fn new(cut: Arc<Cut>, limit: Duration) -> Quiet {
         let q = Quiet { last: Arc::new(Mutex::new(Instant::now())), quiet: Arc::new(AtomicBool::new(false)), over: Arc::new(AtomicBool::new(false)) };
         let (last, quiet, over) = (q.last.clone(), q.quiet.clone(), q.over.clone());
         std::thread::spawn(move || {
@@ -239,10 +250,10 @@ impl Quiet {
         });
         q
     }
-    fn poke(&self) {
+    pub(crate) fn poke(&self) {
         *self.last.lock().unwrap() = Instant::now();
     }
-    fn quiet(&self) -> bool {
+    pub(crate) fn quiet(&self) -> bool {
         self.quiet.load(Ordering::SeqCst)
     }
 }
@@ -254,7 +265,7 @@ impl Drop for Quiet {
 }
 
 /// A request's own cut: cut when the download is stopped, or by its own guard.
-fn child_cut(parent: &Arc<Cut>) -> Arc<Cut> {
+pub(crate) fn child_cut(parent: &Arc<Cut>) -> Arc<Cut> {
     let c = Cut::new();
     let k = c.clone();
     parent.on_cut(move || k.cut());
@@ -311,14 +322,14 @@ impl Ticker {
 }
 
 impl Shop {
-    pub fn new(home: Home, machine: Machine, fetch: Arc<dyn Fetch>, agent: Arc<OnceLock<agent::live::Desk>>) -> Shop {
-        Shop::with_piece_min(home, machine, fetch, agent, PIECE_MIN_BYTES)
+    pub fn new(home: Home, machine: Machine, fetch: Arc<dyn Fetch>, outside: Arc<dyn Outside>, agent: Arc<OnceLock<agent::live::Desk>>) -> Shop {
+        Shop::with_piece_min(home, machine, fetch, outside, agent, PIECE_MIN_BYTES)
     }
 
-    pub fn with_piece_min(home: Home, machine: Machine, fetch: Arc<dyn Fetch>, agent: Arc<OnceLock<agent::live::Desk>>, piece_min: u64) -> Shop {
+    pub fn with_piece_min(home: Home, machine: Machine, fetch: Arc<dyn Fetch>, outside: Arc<dyn Outside>, agent: Arc<OnceLock<agent::live::Desk>>, piece_min: u64) -> Shop {
         let cfg = config::load(&home, &machine);
         let dl = models::load_downloads(&cfg);
-        Shop { inner: Arc::new(Inner { home, machine, fetch, agent, st: Mutex::new(St { dl, active: Vec::new() }), piece_min, retry_gen: AtomicU64::new(0) }) }
+        Shop { inner: Arc::new(Inner { home, machine, fetch, outside, agent, st: Mutex::new(St { dl, active: Vec::new() }), piece_min, retry_gen: AtomicU64::new(0) }) }
     }
 
     fn cfg(&self) -> Value {
@@ -387,10 +398,27 @@ impl Shop {
         crate::catalog::current(cfg)["models"].as_array()?.iter().find(|m| m["id"] == *id).cloned()
     }
 
+    /// Why this port can't install an engine yet, or None: Bob's own installers (LibreOffice and OpenSCAD, where the
+    /// computer has them) and the Python workshops set up after their download. An engine with no build for this
+    /// computer fails as Node's does, with its reason.
+    fn engine_not_ported(m: &Machine, id: &str) -> Option<&'static str> {
+        let e = crate::engine_install::engine(m, engine_id(id))?;
+        if truthy(get(&e, "unavailable")) {
+            return None;
+        }
+        if e["install"] == true && (m.os() == "win" || e["anyOS"] == true) {
+            return Some("an engine Bob installs his own way (engines.js installLibreOffice, installOpenscad)");
+        }
+        if e["after"] == true {
+            return Some("an engine set up after its download (the Python workshop: audio.js setupWorkshop, setupVoice, model3d.js setupModel3d)");
+        }
+        None
+    }
+
     /// Why this port can't download an entry yet, or None.
     fn not_ported(cfg: &Value, d_kind: &str, entry: Option<&Value>) -> Option<&'static str> {
         if d_kind == "engine" {
-            return Some("downloading an engine (engines.js installEngine)");
+            return None;
         }
         let entry = entry?;
         if truthy(get(entry, "gated")) {
@@ -409,10 +437,13 @@ impl Shop {
     fn describe(&self, cfg: &Value, id: &str) -> Result<Value, (u16, String)> {
         if let Some(eid) = id.strip_prefix("engine:") {
             let eid = eid.strip_suffix("@newest").or_else(|| eid.strip_suffix("@missing")).unwrap_or(eid);
-            if !crate::setup::engines_for(&self.inner.machine).iter().any(|e| e["id"] == *eid) {
+            let Some(e) = crate::setup::engines_for(&self.inner.machine).into_iter().find(|e| e["id"] == *eid) else {
                 return Err((409, "No such engine.".into()));
+            };
+            if let Some(why) = Shop::engine_not_ported(&self.inner.machine, id) {
+                return Err((501, format!("not ported yet: {why}")));
             }
-            return Err((501, format!("not ported yet: {}", Shop::not_ported(cfg, "engine", None).unwrap_or(""))));
+            return Ok(json!({ "id": id, "name": e["name"], "kind": "engine" }));
         }
         let entry = Shop::entry(cfg, id).ok_or((409, "No such model in the catalog.".to_string()))?;
         let blocked = models::gated_block(cfg, &self.inner.machine, &entry);
@@ -492,14 +523,24 @@ impl Shop {
                 i += 1;
                 continue;
             }
-            // Downloads Lightsmith can't make yet stay on the list, waiting (engines, Ollama pulls...).
             let id = st(d, "id");
+            // One engine at a time: they unpack into shared folders and may stop llama-server.
+            if st(d, "kind") == "engine" {
+                if s.active.iter().any(|a| a.engine) || Shop::engine_not_ported(&self.inner.machine, &id).is_some() || crate::engine_install::engine(&self.inner.machine, engine_id(&id)).is_none() {
+                    i += 1;
+                    continue;
+                }
+                self.start(&mut s, i, None, &cfg);
+                i += 1;
+                continue;
+            }
+            // Downloads Lightsmith can't make yet stay on the list, waiting (Ollama pulls...).
             let entry = Shop::entry(&cfg, &id);
             if entry.is_none() || Shop::not_ported(&cfg, &st(d, "kind"), entry.as_ref()).is_some() {
                 i += 1;
                 continue;
             }
-            self.start(&mut s, i, entry.unwrap(), &cfg);
+            self.start(&mut s, i, entry, &cfg);
             i += 1;
         }
         drop(s);
@@ -518,20 +559,22 @@ impl Shop {
     /// ModelShop.startDownload: the line goes to downloading, its progress starts, and the files are looked up (the
     /// part Node runs before its first wait, so the answer to the click already says "links"); the rest runs on its
     /// own thread.
-    fn start(&self, s: &mut St, i: usize, entry: Value, cfg: &Value) {
+    fn start(&self, s: &mut St, i: usize, entry: Option<Value>, cfg: &Value) {
         let id = st(&s.dl[i], "id");
         let queue: Vec<String> = s.dl.iter().filter(|x| st(x, "state") == "queued" && st(x, "id") != id).map(|x| st(x, "id")).collect();
         let d = &mut s.dl[i];
+        let engine = entry.is_none();
+        let ollama = entry.as_ref().is_some_and(|e| via_ollama(cfg, e));
         let pubv = Arc::new(Mutex::new(json!({
             "id": id, "name": d["name"], "done": 0, "total": if truthy(get(d, "total")) { d["total"].clone() } else { json!(0) }, "file": "",
-            "phase": "starting", "kind": d["kind"], "queue": queue,
-            "steps": if via_ollama(cfg, &entry) { json!(["starting", "downloading", "checking", "done"]) } else { json!(["starting", "links", "downloading", "checking", "done"]) }
+            "phase": if engine { "finding" } else { "starting" }, "kind": d["kind"], "queue": queue,
+            "steps": if engine { json!(["finding", "downloading", "checking", "unpacking", "done"]) } else if ollama { json!(["starting", "downloading", "checking", "done"]) } else { json!(["starting", "links", "downloading", "checking", "done"]) }
         })));
         d["state"] = json!("downloading");
         d["error"] = config::undef();
         d["note"] = config::undef();
         d["startedAt"] = js::num(now());
-        let a = Active { id: id.clone(), cut: Cut::new(), why: Arc::new(Mutex::new(None)), pubv: pubv.clone() };
+        let a = Active { id: id.clone(), cut: Cut::new(), why: Arc::new(Mutex::new(None)), pubv: pubv.clone(), engine };
         s.active.push(a.clone());
         let started = now();
         pubv.lock().unwrap()["startedAt"] = js::num(started);
@@ -539,20 +582,47 @@ impl Shop {
         self.save(s);
         // The list is held here, so the queue line is the one just worked out.
         ticker.lock().unwrap().tick(self, Some(queue.clone()));
-        // Through Ollama, Node asks Ollama for its list first, so the answer still says "starting".
-        let todo = if via_ollama(cfg, &entry) {
-            None
-        } else {
-            let todo = links_step(cfg, &entry, &pubv);
-            ticker.lock().unwrap().tick(self, Some(queue));
-            Some(todo)
+        // Through Ollama, Node asks Ollama for its list first, so the answer still says "starting"; an engine says
+        // "finding" (Node asks for the computer's hardware first).
+        let what = match entry {
+            None => What::Engine(id.strip_prefix("engine:").unwrap_or(&id).to_string()),
+            Some(entry) if ollama => What::Model(entry, None),
+            Some(entry) => {
+                let todo = links_step(cfg, &entry, &pubv);
+                ticker.lock().unwrap().tick(self, Some(queue));
+                What::Model(entry, Some(todo))
+            }
         };
         let me = self.clone();
-        std::thread::spawn(move || me.run(a, entry, todo, ticker));
+        std::thread::spawn(move || me.run(a, what, ticker));
+    }
+
+    /// ModelShop.runEngine: an engine installed, its tested build unless "@newest", or only the files a kept update
+    /// lacks with "@missing". A brain engine is let go of first (a newer build can't replace files it holds open).
+    fn run_engine(&self, cfg: &Value, eid0: &str, a: &Active, tick: &(dyn Fn() + Sync)) -> Result<(), String> {
+        let newest = eid0.ends_with("@newest");
+        let missing = eid0.ends_with("@missing");
+        let eid = engine_id(eid0);
+        if eid == "llamacpp" || eid == "brainengine" {
+            if let Some(d) = self.inner.agent.get() {
+                d.link().stop();
+            }
+        }
+        let m = &self.inner.machine;
+        let job = crate::engine_install::Job { cfg, m, outside: self.inner.outside.as_ref(), fetch: self.inner.fetch.as_ref(), cut: &a.cut, pubv: &a.pubv, tick, nvidia: crate::releases::has_nvidia(m) };
+        let (version, asset) = if missing {
+            crate::engine_install::fetch_missing(&job, eid)?
+        } else {
+            let (v, a) = crate::engine_install::install_engine(&job, eid, newest)?;
+            (json!(v), a)
+        };
+        let version = if version.is_null() { "null".to_string() } else { js::string(Some(&version)) };
+        a.pubv.lock().unwrap()["note"] = json!(format!("{asset} ({version})"));
+        Ok(())
     }
 
     /// The rest of startDownload, on its own thread.
-    fn run(&self, a: Active, entry: Value, todo: Option<Vec<Value>>, ticker: Arc<Mutex<Ticker>>) {
+    fn run(&self, a: Active, what: What, ticker: Arc<Mutex<Ticker>>) {
         let beat_over = Arc::new(AtomicBool::new(false));
         {
             let (me, t, over) = (self.clone(), ticker.clone(), beat_over.clone());
@@ -567,12 +637,13 @@ impl Shop {
         }
         let tick = || ticker.lock().unwrap().tick(self, None);
         let cfg = self.cfg();
-        let r = match todo {
-            Some(todo) => self.fetch_files(&cfg, &entry, &a, todo, &tick),
-            None => self.run_model_via_ollama(&cfg, &entry, &a, &tick),
+        let (r, entry) = match what {
+            What::Model(entry, Some(todo)) => (self.fetch_files(&cfg, &entry, &a, todo, &tick), Some(entry)),
+            What::Model(entry, None) => (self.run_model_via_ollama(&cfg, &entry, &a, &tick), Some(entry)),
+            What::Engine(eid) => (self.run_engine(&cfg, &eid, &a, &tick), None),
         };
         // 1.5.91: into its slots now, window open or not, and before "done" goes out (a job waiting for it starts then).
-        if r.is_ok() {
+        if r.is_ok() && entry.is_some() {
             self.apply_equip();
         }
         let why = *a.why.lock().unwrap();
@@ -588,6 +659,9 @@ impl Shop {
                         let total = if truthy(get(&p, "total")) { p["total"].clone() } else { p["done"].clone() };
                         d["total"] = total.clone();
                         d["done"] = total;
+                        if truthy(get(&p, "note")) {
+                            d["note"] = p["note"].clone();
+                        }
                     }
                     (Err(_), Some(stop)) => {
                         d["done"] = p["done"].clone();
@@ -595,7 +669,7 @@ impl Shop {
                         if stop == Stop::Pause {
                             d["state"] = json!("paused");
                             a.pubv.lock().unwrap()["phase"] = json!("paused");
-                            d["note"] = json!("Paused. Resume picks up where it stopped.");
+                            d["note"] = json!(if a.engine { "Paused. An engine starts over when resumed." } else { "Paused. Resume picks up where it stopped." });
                         } else {
                             d["state"] = json!("cancelled");
                             d["doneAt"] = js::num(now());
@@ -603,7 +677,9 @@ impl Shop {
                             pv["phase"] = json!("cancelled");
                             pv["error"] = json!("Cancelled.");
                             drop(pv);
-                            drop_parts(&cfg, &entry);
+                            if let Some(entry) = &entry {
+                                drop_parts(&cfg, entry);
+                            }
                             d["done"] = json!(0);
                         }
                     }
@@ -1180,7 +1256,8 @@ impl Shop {
         {
             let mut s = self.inner.st.lock().unwrap();
             let Some(d) = s.dl.iter_mut().find(|d| st(d, "id") == id && matches!(st(d, "state").as_str(), "paused" | "failed")) else { return Ok(false) };
-            if let Some(why) = Shop::not_ported(&cfg, &st(d, "kind"), Shop::entry(&cfg, id).as_ref()) {
+            let why = if st(d, "kind") == "engine" { Shop::engine_not_ported(&self.inner.machine, id) } else { Shop::not_ported(&cfg, &st(d, "kind"), Shop::entry(&cfg, id).as_ref()) };
+            if let Some(why) = why {
                 return Err(why.to_string());
             }
             d["state"] = json!("queued");
@@ -1580,6 +1657,12 @@ pub fn drop_parts(cfg: &Value, entry: &Value) {
         let dest = models::models_dir(cfg).join(st(entry, "category")).join(models::save_name_of(&f));
         drop_pieces(Path::new(&format!("{}.part", js::ps(&dest))));
     }
+}
+
+/// The engine's id in a download id: "engine:llamacpp@newest" is llamacpp.
+fn engine_id(id: &str) -> &str {
+    let e = id.strip_prefix("engine:").unwrap_or(id);
+    e.strip_suffix("@newest").or_else(|| e.strip_suffix("@missing")).unwrap_or(e)
 }
 
 /// The errors not worth another try: a damaged file, a missing link, a full disk...
