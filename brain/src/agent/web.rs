@@ -9,8 +9,10 @@
 // then Mojeek's, with their manners kept (a 5 to 10 second gap per page, robots.txt read once a day, a rest after a
 // "slow down" or a robot check, at most 6 free-page searches for one answer).
 //
-// A PDF or Office link is read whole up to 20 MB and turned into its words (doc_text.rs, doc-text.js). Refused by name
-// (Unsupported): the backup search services with a key (search-backup). Private web's own route (a proxy or Tor) stops every request as Node does outside the desktop app. "Let me finish robot checks" is kept as Node runs
+// A PDF or Office link is read whole up to 20 MB and turned into its words (doc_text.rs, doc-text.js). The backup
+// search services (Settings, Connections, Search API keys; each off until turned on) are asked as Node asks them, with
+// their monthly counts and caps in search-backup-count.json; their keys go to the web without ever being on a command
+// line (Fetch::send_web). Private web's own route (a proxy or Tor) stops every request as Node does outside the desktop app. "Let me finish robot checks" is kept as Node runs
 // it without the desktop app: there is no browser window here, so nothing is handed over (whyNot says so).
 //
 // Security difference (deliberate, PORT.md): an IPv4 address inside an IPv6 one (::ffff:127.0.0.1, ::7f00:1 and the
@@ -28,6 +30,7 @@ use fancy_regex::{Captures, Regex, RegexBuilder};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -1010,6 +1013,10 @@ pub struct State {
     robots: HashMap<String, (Option<String>, f64)>,
     checked: HashSet<String>,
     blocked: Vec<(String, Vec<(String, String)>)>,
+    /// web-search.js running: searches under way at once.
+    running: u32,
+    /// web-search.js busy: the services answering a search right now (searches side by side each take another one).
+    busy: Vec<&'static str>,
 }
 
 impl State {
@@ -1043,6 +1050,8 @@ pub fn shared_state() -> Arc<Mutex<State>> {
 }
 
 type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
+/// secret-box.js keyValue: a key by its name (the environment's, else the one saved in Settings), "" when none.
+pub type KeyFn = Arc<dyn Fn(&str) -> String + Send + Sync>;
 type Wait = Arc<dyn Fn(f64, &Cut) -> Result<(), String> + Send + Sync>;
 
 /// What a web tool call runs with: the way to the web, Stop, the shared state, the job (for the blocked sites), the
@@ -1059,6 +1068,7 @@ pub struct Web {
     pub retry_rand: Clock,
     pub wait: Wait,
     pub pause: Wait,
+    pub key: KeyFn,
 }
 
 /// A real wait that Stop ends ("Stopped."), checked every 50 ms.
@@ -1086,8 +1096,25 @@ fn random() -> f64 {
 impl Web {
     /// The real clock, waits and randomness, and the brain's shared state.
     pub fn real(fetch: Arc<dyn Fetch>, cut: Arc<Cut>, job: &str, free: Option<Arc<AtomicU32>>) -> Web {
-        Web { fetch, cut, state: shared_state(), job: job.to_string(), free, now: Arc::new(js::now_ms), rand: Arc::new(random), retry_rand: Arc::new(random), wait: Arc::new(sleep), pause: Arc::new(sleep) }
+        Web { fetch, cut, state: shared_state(), job: job.to_string(), free, now: Arc::new(js::now_ms), rand: Arc::new(random), retry_rand: Arc::new(random), wait: Arc::new(sleep), pause: Arc::new(sleep), key: no_keys() }
     }
+}
+
+/// No keys at all.
+pub fn no_keys() -> KeyFn {
+    Arc::new(|_| String::new())
+}
+
+/// The brain's keys as secret-box.js keyValue reads them: the environment's first, else the one saved in Settings
+/// (keys.json, opened with the locked box). Read only when a backup search service is asked.
+pub fn brain_keys(b: &crate::Brain) -> KeyFn {
+    let env = b.machine.env.clone();
+    let data = b.home.data_dir.clone();
+    let bx = b.locked_box();
+    Arc::new(move |name: &str| match env.get(name).filter(|v| !v.is_empty()) {
+        Some(v) => v.clone(),
+        None => crate::secret_box::saved_key(&data, &bx, name),
+    })
 }
 
 /// One answer as it comes.
@@ -1141,9 +1168,10 @@ impl Web {
     }
 
     /// One request, redirects followed as fetch follows them (at most 20) unless `manual`.
-    fn fetch_once(&self, url: &Url, headers: &[(String, String)], manual: bool) -> R<Resp> {
+    fn fetch_once(&self, req: &Req, url: &Url, headers: &[(String, String)], manual: bool) -> R<Resp> {
         let mut u = url.clone();
         let mut hop = 0;
+        let (mut method, mut body) = (req.method.to_string(), req.body.to_vec());
         loop {
             if self.cut.is_cut() {
                 return thrown(ABORTED);
@@ -1151,7 +1179,8 @@ impl Web {
             if !matches!(u.scheme.as_str(), "http" | "https") {
                 return thrown("fetch failed");
             }
-            let o = match self.fetch.open_web("GET", &u.request_target(), headers, &self.cut) {
+            let sent = if req.keyed || method != "GET" || !body.is_empty() { self.fetch.send_web(&method, &u.request_target(), headers, &body, &self.cut) } else { self.fetch.open_web("GET", &u.request_target(), headers, &self.cut) };
+            let o = match sent {
                 Ok(o) => o,
                 Err(e) => return thrown(if self.cut.is_cut() { ABORTED.to_string() } else { e }),
             };
@@ -1167,17 +1196,23 @@ impl Web {
                 Some(n) => n,
                 None => return thrown("fetch failed"),
             };
+            // fetch: a 303 (and a 301 or 302 after a POST) goes on as a GET with no body.
+            if (r.status == 303 && method != "HEAD") || ([301, 302].contains(&r.status) && method == "POST") {
+                method = "GET".into();
+                body.clear();
+            }
             hop += 1;
         }
     }
 
     /// tools.js fetchRetry: once more after a dropped connection or a 429, 502, 503 or 504 (after its Retry-After, at
     /// most 5 seconds, or retry.js backoffMs(0, { base: 1500 })).
-    fn fetch_retry(&self, url: &Url, headers: &[(String, String)], manual: bool) -> R<Resp> {
+    /// opts.once: a service that says "too many" is never asked again (web-search.js Firecrawl).
+    fn fetch_retry(&self, req: &Req, url: &Url, headers: &[(String, String)], manual: bool) -> R<Resp> {
         let backoff = || js::round(750.0 + (self.retry_rand)() * 750.0);
         let mut i = 0;
         loop {
-            let r = match self.fetch_once(url, headers, manual) {
+            let r = match self.fetch_once(req, url, headers, manual) {
                 Ok(r) => r,
                 Err(Thrown::Error(e)) => {
                     if self.cut.is_cut() || i > 0 || !dropped(&e) {
@@ -1189,7 +1224,7 @@ impl Web {
                 }
                 Err(e) => return Err(e),
             };
-            if i == 0 && [429, 502, 503, 504].contains(&r.status) {
+            if i == 0 && !req.once && [429, 502, 503, 504].contains(&r.status) {
                 let after = js::str_number(r.header("retry-after").unwrap_or(""));
                 drop(r);
                 (self.pause)(if after.is_finite() && after > 0.0 { (after * 1000.0).min(5000.0) } else { backoff() }, &self.cut).map_err(Thrown::Error)?;
@@ -1204,6 +1239,15 @@ impl Web {
     /// routed fetch (routedFetcher: no globalThis.bobRoute, and Bob ships no undici for a plain proxy), so the request
     /// stops there and never goes direct (fails closed); Lightsmith does the same.
     fn get(&self, pw: &PrivateWeb, url: &Url, headers: &[(&str, &str)], manual: bool) -> R<Resp> {
+        self.request(pw, &Req { method: "GET", body: &[], keyed: false, once: false }, url, headers, manual)
+    }
+
+    /// webGet for a backup search service: its method and body, and its key kept off any command line.
+    fn send(&self, pw: &PrivateWeb, method: &str, url: &Url, headers: &[(&str, &str)], body: &[u8], once: bool) -> R<Resp> {
+        self.request(pw, &Req { method, body, keyed: true, once }, url, headers, false)
+    }
+
+    fn request(&self, pw: &PrivateWeb, req: &Req, url: &Url, headers: &[(&str, &str)], manual: bool) -> R<Resp> {
         if !pw.route.is_empty() {
             let socks = test("^socks", "i", &pw.route);
             return Err(Thrown::Route(if socks { "A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web." } else { "Your proxy route works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web." }.into()));
@@ -1214,8 +1258,16 @@ impl Web {
             h.push(("accept-language".into(), "en".into()));
             h.push(("sec-gpc".into(), "1".into()));
         }
-        self.fetch_retry(url, &h, manual)
+        self.fetch_retry(req, url, &h, manual)
     }
+}
+
+/// One request: its method and body, whether it carries a key, and whether a "too many" is never asked again.
+struct Req<'a> {
+    method: &'a str,
+    body: &'a [u8],
+    keyed: bool,
+    once: bool,
 }
 
 // ---------- web_search ----------
@@ -1319,8 +1371,20 @@ impl Search<'_> {
         Ok(Free::Got { status: res.status, ok: res.ok(), html })
     }
 
-    /// web-search.js searchOnce on the free pages (the backup services are not ported).
-    fn once(&self, cfg: &Value, query: &str, when: &str, person: bool) -> R<String> {
+    /// web-search.js webSearch: searches under way at once are side by side.
+    fn search(&self, cfg: &Value, query: &str, when: &str, person: bool) -> R<String> {
+        let side_by_side = {
+            let mut st = self.w.state.lock().unwrap();
+            st.running += 1;
+            st.running > 1
+        };
+        let out = self.once(cfg, query, when, person, side_by_side);
+        self.w.state.lock().unwrap().running -= 1;
+        out
+    }
+
+    /// web-search.js searchOnce: the free pages, and the backup services when they're on.
+    fn once(&self, cfg: &Value, query: &str, when: &str, person: bool, side_by_side: bool) -> R<String> {
         let w = when.to_lowercase();
         let df = match w.as_str() {
             "day" => "d",
@@ -1333,9 +1397,15 @@ impl Search<'_> {
         if q.is_empty() {
             return Ok("Give me some words to search for.".into());
         }
-        let backup_on = cfg.pointer("/searchBackup/use").and_then(Value::as_object).map(|o| ["marginalia", "brave", "mojeek", "tavily", "firecrawl"].iter().any(|k| o.get(*k) == Some(&Value::Bool(true)))).unwrap_or(false);
-        if backup_on {
-            return Err(Thrown::Un(Unsupported("the backup search services (web-search.js askBackups)".into())));
+        let mut tried: Vec<String> = Vec::new();
+        // Private web: the services turned on go first, since they only get the search words; side by side with
+        // another search, the same (each takes a service of its own); the free pages come last.
+        let backup = backup_on(cfg);
+        let backup_first = backup && (self.pw.on || side_by_side);
+        if backup_first {
+            if let Some((id, list)) = self.ask_backups(cfg, &q, &w, &mut tried)? {
+                return Ok(format!("(From {}, {}.)\n{}", service(id).name, if self.pw.on { "first because Private web is on" } else { "side by side with your other searches" }, result_lines(&list)));
+            }
         }
         let enc = crate::files::encode_uri_component;
         let ddg_url = format!("https://html.duckduckgo.com/html/?q={}{}", enc(&q), if df.is_empty() { String::new() } else { format!("&df={df}") });
@@ -1394,6 +1464,20 @@ impl Search<'_> {
         if !list.is_empty() {
             return Ok(format!("(From Mojeek: {}{}.)\n{}", if why.is_empty() { "DuckDuckGo found nothing" } else { &why }, if df.is_empty() { "" } else { "; no date filter there" }, result_lines(&list)));
         }
+        // The backup, only when it's on: the services in the chosen order that are ready and under their caps.
+        if backup && !backup_first {
+            if let Some((id, list)) = self.ask_backups(cfg, &q, &w, &mut tried)? {
+                let s = service(id);
+                let lead = if !blocked.is_empty() {
+                    format!("the search pages are blocking this computer ({})", blocked.join(", "))
+                } else if !why.is_empty() {
+                    why.clone()
+                } else {
+                    "the free search pages found nothing".into()
+                };
+                return Ok(format!("(From {}, the backup search{}: {lead}{}.)\n{}", s.name, if s.keyless { " (no key)" } else { " with your key" }, if !w.is_empty() && !s.dates { "; no date filter there" } else { "" }, result_lines(&list)));
+            }
+        }
         // human-check.js: with "Let me finish robot checks" on, the first page's check would go to the person; there is
         // no browser window here, so whyNot says so and nothing is handed over.
         let mut seen = Vec::new();
@@ -1404,14 +1488,389 @@ impl Search<'_> {
         }
         let politely = if skipped.is_empty() { String::new() } else { format!(" {}.", seen.join("; ")) };
         if !blocked.is_empty() {
-            return Ok(format!("The search pages are blocking this computer right now ({} showed a robot check). I don't get round those.{politely} A search service with your own key can stand in: Settings, Connections, Search API keys (each off unless you turn it on). fetch_page still works for a link you already have.", blocked.join(" and ")));
+            let more = if !backup {
+                " A search service with your own key can stand in: Settings, Connections, Search API keys (each off unless you turn it on).".to_string()
+            } else if !tried.is_empty() {
+                format!(" The backup search didn't help: {}.", tried.join("; "))
+            } else {
+                " The search service you turned on has no key yet: Settings, Connections, Search API keys.".to_string()
+            };
+            return Ok(format!("The search pages are blocking this computer right now ({} showed a robot check). I don't get round those.{politely}{more} fetch_page still works for a link you already have.", blocked.join(" and ")));
         }
-        if !skipped.is_empty() {
+        if !skipped.is_empty() && !backup {
             return Ok(format!("No results: I keep to the free search pages' manners.{politely} A search service with your own key can stand in: Settings, Connections, Search API keys."));
         }
-        Ok(format!("No results (or the search pages changed). Try different words.{politely}"))
+        Ok(format!("No results (or the search pages changed). Try different words.{politely}{}", if tried.is_empty() { String::new() } else { format!(" The backup search: {}.", tried.join("; ")) }))
     }
 }
+
+// ---------- the backup search services (web-search.js) ----------
+
+/// One backup search service: its id, name, the name its key is kept under, its free amount a month, whether it
+/// takes a date filter, keyless (Firecrawl), and its daily allowance.
+struct Service {
+    id: &'static str,
+    name: &'static str,
+    key: &'static str,
+    free: f64,
+    dates: bool,
+    keyless: bool,
+    per_day: f64,
+}
+
+/// web-search.js SERVICES, in ORDER.
+const SERVICES: [Service; 5] = [
+    Service { id: "marginalia", name: "Marginalia", key: "MARGINALIA_API_KEY", free: 1000.0, dates: false, keyless: false, per_day: 0.0 },
+    Service { id: "brave", name: "Brave Search", key: "BRAVE_SEARCH_API_KEY", free: 1000.0, dates: true, keyless: false, per_day: 0.0 },
+    Service { id: "mojeek", name: "Mojeek", key: "MOJEEK_API_KEY", free: 1000.0, dates: true, keyless: false, per_day: 0.0 },
+    Service { id: "tavily", name: "Tavily", key: "TAVILY_API_KEY", free: 1000.0, dates: true, keyless: false, per_day: 0.0 },
+    Service { id: "firecrawl", name: "Firecrawl", key: "", free: 1500.0, dates: true, keyless: true, per_day: 50.0 },
+];
+const MAX_CAP: f64 = 100000.0;
+
+fn service(id: &str) -> &'static Service {
+    SERVICES.iter().find(|s| s.id == id).expect("a known service")
+}
+
+/// cleanSearchBackup: which services are on, in what order, and each one's monthly cap.
+struct Backup {
+    on: HashSet<&'static str>,
+    order: Vec<&'static str>,
+    caps: HashMap<&'static str, f64>,
+}
+
+fn clean_search_backup(x: Option<&Value>) -> Backup {
+    let o = x.filter(|v| v.is_object());
+    let field = |k: &str| o.and_then(|o| o.get(k));
+    let on = SERVICES.iter().map(|s| s.id).filter(|id| field("use").and_then(|u| u.get(*id)) == Some(&Value::Bool(true))).collect();
+    let mut order: Vec<&'static str> = Vec::new();
+    for v in js::concat_list(field("order").filter(|v| js::truthy(Some(v)))) {
+        if let Some(s) = SERVICES.iter().find(|s| v.as_str() == Some(s.id)) {
+            if !order.contains(&s.id) {
+                order.push(s.id);
+            }
+        }
+    }
+    for s in &SERVICES {
+        if !order.contains(&s.id) {
+            order.push(s.id);
+        }
+    }
+    let caps = SERVICES
+        .iter()
+        .map(|s| {
+            let n = js::round(js::number(field("caps").and_then(|c| c.get(s.id))));
+            (s.id, if n.is_finite() && n >= 0.0 { n.min(MAX_CAP) } else { s.free })
+        })
+        .collect();
+    Backup { on, order, caps }
+}
+
+/// backupOn.
+fn backup_on(cfg: &Value) -> bool {
+    SERVICES.iter().any(|s| cfg.pointer(&format!("/searchBackup/use/{}", s.id)) == Some(&Value::Bool(true)))
+}
+
+/// keyFor: the key handed in for this run (the Lab's cfg.searchBackup.keys), else the saved key or the environment's
+/// (secret-box.js keyValue), else "". Firecrawl needs none ("keyless").
+fn key_for(w: &Web, cfg: &Value, s: &Service) -> String {
+    if s.keyless {
+        return "keyless".into();
+    }
+    if let Some(Value::String(given)) = cfg.pointer(&format!("/searchBackup/keys/{}", s.id)) {
+        if !js::trim(given).is_empty() {
+            return js::trim(given).to_string();
+        }
+    }
+    js::trim(&(w.key)(s.key)).to_string()
+}
+
+/// The month and the day of a time, as toISOString writes them.
+fn month_day(ms: f64) -> (String, String) {
+    let iso = js::iso_time(ms);
+    (iso[..7].to_string(), iso[..10].to_string())
+}
+
+fn count_file(cfg: &Value) -> Option<PathBuf> {
+    let d = js::string_or_empty(cfg.get("dataDir"));
+    (!d.is_empty()).then(|| Path::new(&d).join("search-backup-count.json"))
+}
+
+/// counts: the month's count per service, the day's count and the services resting until tomorrow.
+fn counts(cfg: &Value, now: f64) -> Value {
+    let c: Value = count_file(cfg).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    let (month, day) = month_day(now);
+    let ok = c.get("month").and_then(Value::as_str) == Some(month.as_str()) && c.get("used").is_some_and(|u| js::truthy(Some(u)) && (u.is_object() || u.is_array()));
+    let mut out = if ok { c } else { serde_json::json!({ "month": month, "used": {} }) };
+    let fresh = out.get("day").and_then(Value::as_str) != Some(day.as_str()) || !out.get("today").is_some_and(|t| js::truthy(Some(t)) && (t.is_object() || t.is_array()));
+    if fresh {
+        out["day"] = Value::String(day);
+        out["today"] = serde_json::json!({});
+        out["resting"] = serde_json::json!({});
+    }
+    if !out.get("resting").is_some_and(|r| js::truthy(Some(r)) && (r.is_object() || r.is_array())) {
+        out["resting"] = serde_json::json!({});
+    }
+    out
+}
+
+fn save_counts(cfg: &Value, c: &Value) {
+    if let Some(f) = count_file(cfg) {
+        let _ = std::fs::write(f, c.to_string());
+    }
+}
+
+/// `x[id]` of a count; an array (a hand-edited file) has no such field.
+fn count_of(c: &Value, field: &str, id: &str) -> f64 {
+    js::number(c.get(field).and_then(|x| x.as_object()).and_then(|x| x.get(id)))
+}
+
+fn set_count(c: &mut Value, field: &str, id: &str, v: Value) {
+    if let Some(o) = c.get_mut(field).and_then(Value::as_object_mut) {
+        o.insert(id.to_string(), v);
+    }
+}
+
+/// countOne: counted when asked, whatever comes back.
+fn count_one(cfg: &Value, id: &str, now: f64) {
+    let mut c = counts(cfg, now);
+    let used = or_zero(count_of(&c, "used", id)) + 1.0;
+    let today = or_zero(count_of(&c, "today", id)) + 1.0;
+    set_count(&mut c, "used", id, js::num(used));
+    set_count(&mut c, "today", id, js::num(today));
+    save_counts(cfg, &c);
+}
+
+fn or_zero(n: f64) -> f64 {
+    if n.is_nan() {
+        0.0
+    } else {
+        n
+    }
+}
+
+/// restToday: a service that said "too many" rests until tomorrow.
+fn rest_today(cfg: &Value, id: &str, now: f64) {
+    let mut c = counts(cfg, now);
+    set_count(&mut c, "resting", id, Value::Bool(true));
+    save_counts(cfg, &c);
+}
+
+/// heldBack: why a service can't be asked now ("" when it can).
+fn held_back(cfg: &Value, b: &Backup, s: &Service, now: f64) -> String {
+    let c = counts(cfg, now);
+    let cap = b.caps[s.id];
+    if or_zero(count_of(&c, "used", s.id)) >= cap {
+        return format!("{} is at its monthly cap ({})", s.name, js::num_text(cap));
+    }
+    if js::truthy(c.get("resting").and_then(|r| r.as_object()).and_then(|r| r.get(s.id))) {
+        return format!("{} said it had enough for today", s.name);
+    }
+    if s.per_day > 0.0 && or_zero(count_of(&c, "today", s.id)) >= s.per_day {
+        return format!("{} is at its {} a day", s.name, js::num_text(s.per_day));
+    }
+    String::new()
+}
+
+/// short: spaces squeezed, trimmed, cut to n.
+fn short(v: Option<&Value>, n: usize) -> String {
+    let s = match v {
+        None | Some(Value::Null) => String::new(),
+        x => js::string(x),
+    };
+    js::slice(js::trim(&rep(r"\s+", "g", &s, " ")), n)
+}
+
+/// listOf: up to `max` results with an http or https link.
+fn list_of(arr: Option<&Value>, map: impl Fn(&Value) -> Found, max: usize) -> Vec<Found> {
+    js::concat_list(arr.filter(|v| js::truthy(Some(v)))).iter().map(map).filter(|r| test(r"^https?:\/\/", "", &r.url)).take(max).collect()
+}
+
+/// `a || b` on two answer fields.
+fn either<'a>(a: Option<&'a Value>, b: Option<&'a Value>) -> Option<&'a Value> {
+    if js::truthy(a) {
+        a
+    } else {
+        b
+    }
+}
+
+/// A service's own failure: its words, and whether it said "too many" (e.limit).
+enum Asked {
+    Got(Vec<Found>),
+    Failed { why: String, limit: bool },
+}
+
+/// `await r.json()`: the answer as JSON, or the SyntaxError's words.
+fn json_of(r: &mut Resp) -> Result<Value, String> {
+    let t = r.text_or_empty();
+    if js::trim(&t).is_empty() {
+        return Err("Unexpected end of JSON input".into());
+    }
+    serde_json::from_str(&t).map_err(|_| "the answer isn't JSON".to_string())
+}
+
+impl Search<'_> {
+    /// One backup request through webGet and fetchRetry, the key never on a command line.
+    fn ask_service(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &str, once: bool) -> R<Resp> {
+        let u = Url::parse(url).ok_or(Thrown::Error("Invalid URL".into()))?;
+        self.w.send(self.pw, method, &u, headers, body.as_bytes(), once)
+    }
+
+    /// web-search.js ASK: each service's search, as { title, url, snippet }.
+    fn ask(&self, id: &str, query: &str, when: &str, key: &str, max: usize) -> R<Asked> {
+        let enc = crate::files::encode_uri_component;
+        let failed = |why: String| Ok(Asked::Failed { why, limit: false });
+        macro_rules! json_or_fail {
+            ($r:expr) => {
+                match json_of(&mut $r) {
+                    Ok(j) => j,
+                    Err(e) => return failed(e),
+                }
+            };
+        }
+        let get = |x: &Value, k: &str| x.get(k).cloned();
+        match id {
+            "marginalia" => {
+                let mut r = self.ask_service("GET", &format!("https://api2.marginalia-search.com/search?query={}&count={max}", enc(query)), &[("API-Key", key), ("accept", "application/json")], "", false)?;
+                if !r.ok() {
+                    return failed(format!("answered {}", r.status));
+                }
+                let j = json_or_fail!(r);
+                Ok(Asked::Got(list_of(j.get("results"), |x| Found { title: short(get(x, "title").as_ref(), 200), url: js::string_or_empty(x.get("url")), snippet: short(get(x, "description").as_ref(), 400) }, max)))
+            }
+            "brave" => {
+                let fresh = match when {
+                    "day" => "&freshness=pd",
+                    "week" => "&freshness=pw",
+                    "month" => "&freshness=pm",
+                    "year" => "&freshness=py",
+                    _ => "",
+                };
+                let mut r = self.ask_service("GET", &format!("https://api.search.brave.com/res/v1/web/search?q={}&count={max}{fresh}", enc(query)), &[("X-Subscription-Token", key), ("accept", "application/json")], "", false)?;
+                if !r.ok() {
+                    return failed(format!("answered {}", r.status));
+                }
+                let j = json_or_fail!(r);
+                // Brave marks the matching words in bold.
+                let bare = |v: Option<&Value>| Value::String(rep("<[^>]+>", "g", &js::string_or_empty(v), ""));
+                Ok(Asked::Got(list_of(j.pointer("/web/results"), |x| Found { title: short(Some(&bare(x.get("title"))), 200), url: js::string_or_empty(x.get("url")), snippet: short(Some(&bare(x.get("description"))), 400) }, max)))
+            }
+            "mojeek" => {
+                let since = match when {
+                    "day" | "month" | "year" => format!("&since={when}"),
+                    _ => String::new(),
+                };
+                let mut r = self.ask_service("GET", &format!("https://www.mojeek.com/search?q={}&fmt=json&t={max}&api_key={}{since}", enc(query), enc(key)), &[("accept", "application/json")], "", false)?;
+                if !r.ok() {
+                    return failed(format!("answered {}", r.status));
+                }
+                let j = json_or_fail!(r);
+                let status = j.pointer("/response/status");
+                if js::truthy(status) && status != Some(&Value::String("OK".into())) {
+                    return failed(short(status, 120));
+                }
+                Ok(Asked::Got(list_of(j.pointer("/response/results"), |x| Found { title: short(get(x, "title").as_ref(), 200), url: js::string_or_empty(x.get("url")), snippet: short(get(x, "desc").as_ref(), 400) }, max)))
+            }
+            "tavily" => {
+                let mut body = serde_json::json!({ "query": query, "max_results": max, "search_depth": "basic" });
+                if !when.is_empty() {
+                    body["time_range"] = Value::String(when.to_string());
+                }
+                let auth = format!("Bearer {key}");
+                let mut r = self.ask_service("POST", "https://api.tavily.com/search", &[("authorization", &auth), ("content-type", "application/json")], &body.to_string(), false)?;
+                if !r.ok() {
+                    return failed(format!("answered {}", r.status));
+                }
+                let j = json_or_fail!(r);
+                Ok(Asked::Got(list_of(j.get("results"), |x| Found { title: short(get(x, "title").as_ref(), 200), url: js::string_or_empty(x.get("url")), snippet: short(get(x, "content").as_ref(), 400) }, max)))
+            }
+            _ => {
+                // Firecrawl's keyless search: only the words (and the date filter) go out.
+                let mut body = serde_json::json!({ "query": query, "limit": max });
+                let tbs = match when {
+                    "day" => "qdr:d",
+                    "week" => "qdr:w",
+                    "month" => "qdr:m",
+                    "year" => "qdr:y",
+                    _ => "",
+                };
+                if !tbs.is_empty() {
+                    body["tbs"] = Value::String(tbs.into());
+                }
+                let mut r = self.ask_service("POST", "https://api.firecrawl.dev/v2/search", &[("content-type", "application/json"), ("accept", "application/json")], &body.to_string(), true)?;
+                let j = json_of(&mut r).unwrap_or(Value::Null);
+                let err = js::string_or_empty(j.get("error"));
+                let limit_words = test("limit|quota|too many", "i", &err);
+                if r.status == 429 || (!r.ok() && limit_words) {
+                    return Ok(Asked::Failed { why: "said it had enough for today".into(), limit: true });
+                }
+                if !r.ok() {
+                    return failed(format!("answered {}", r.status));
+                }
+                if js::truthy(Some(&j)) && j.get("success") == Some(&Value::Bool(false)) {
+                    let why = if js::truthy(j.get("error")) { short(j.get("error"), 120) } else { "said no".into() };
+                    return Ok(Asked::Failed { why, limit: limit_words });
+                }
+                let web = match j.get("data") {
+                    Some(Value::Array(_)) => j.get("data"),
+                    _ => j.pointer("/data/web"),
+                };
+                Ok(Asked::Got(list_of(
+                    web,
+                    |x| Found { title: short(either(x.get("title"), x.pointer("/metadata/title")), 200), url: js::string_or_empty(x.get("url")), snippet: short(either(x.get("description"), x.pointer("/metadata/description")), 400) },
+                    max,
+                )))
+            }
+        }
+    }
+
+    /// askBackups: the services turned on, in the chosen order (one already busy with a search side by side goes
+    /// last), the first that answers with results; what happened goes in `tried`.
+    fn ask_backups(&self, cfg: &Value, q: &str, w: &str, tried: &mut Vec<String>) -> R<Option<(&'static str, Vec<Found>)>> {
+        let b = clean_search_backup(cfg.get("searchBackup"));
+        let order: Vec<&'static str> = {
+            let busy = &self.w.state.lock().unwrap().busy;
+            b.order.iter().filter(|id| !busy.contains(*id)).chain(b.order.iter().filter(|id| busy.contains(*id))).copied().collect()
+        };
+        for id in order {
+            if !b.on.contains(id) {
+                continue;
+            }
+            let s = service(id);
+            let k = key_for(self.w, cfg, s);
+            if k.is_empty() {
+                continue;
+            }
+            let held = held_back(cfg, &b, s, self.w.now());
+            if !held.is_empty() {
+                tried.push(held);
+                continue;
+            }
+            count_one(cfg, id, self.w.now());
+            self.w.state.lock().unwrap().busy.push(id);
+            let got = self.ask(id, q, w, &k, 8);
+            self.w.state.lock().unwrap().busy.retain(|x| *x != id);
+            // A key, a status or a long answer never goes in what Bob says back.
+            let plain = |why: &str| js::slice(js::trim(&rep(r"\s+", "g", &why.split(k.as_str()).collect::<Vec<_>>().join("…"), " ")), 120);
+            match got {
+                Ok(Asked::Got(list)) if !list.is_empty() => return Ok(Some((id, list))),
+                Ok(Asked::Got(_)) => tried.push(format!("{} found nothing", s.name)),
+                Ok(Asked::Failed { why, limit }) => {
+                    if limit {
+                        rest_today(cfg, id, self.w.now());
+                    }
+                    tried.push(format!("{} {}", s.name, plain(&why)));
+                }
+                Err(Thrown::Error(m)) if m == ABORTED || m == "Stopped." => return thrown(m),
+                Err(Thrown::Error(m)) => tried.push(format!("{} {}", s.name, plain(&m))),
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(None)
+    }
+}
+
 
 // ---------- fetch_page ----------
 
@@ -1493,7 +1952,7 @@ impl Page<'_> {
         let q = same_facts_query(link).map_err(Thrown::Error)?;
         if !q.is_empty() {
             let s = Search { w: self.w, pw: self.pw, turn: None };
-            match s.once(self.cfg, &q, "", false) {
+            match s.search(self.cfg, &q, "", false) {
                 Ok(found) => {
                     for m in all(r"^ {3}(https?://\S+)$", "gm", &found) {
                         if site_of(&m[1]) != site && self.w.state.lock().unwrap().blocked_why(&self.w.job, &m[1]).is_empty() {
@@ -1602,7 +2061,7 @@ pub fn run(w: &Web, cfg: &Value, name: &str, args: &Value) -> Built<Result<Strin
             let s = Search { w, pw: &pw, turn: w.free.as_deref() };
             let q = if js::truthy(args.get("query")) { js::string(args.get("query")) } else { String::new() };
             let when = if js::truthy(args.get("when")) { js::string(args.get("when")) } else { String::new() };
-            s.once(cfg, &q, &when, pw.human_check)
+            s.search(cfg, &q, &when, pw.human_check)
         }
     };
     match out {
@@ -1626,10 +2085,17 @@ mod tests {
     }
 
     impl Fetch for Fake {
-        fn open(&self, method: &str, url: &str, headers: &[(String, String)], _cut: &Arc<Cut>) -> Result<Opened, String> {
+        fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+            self.send_web(method, url, headers, &[], cut)
+        }
+        fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], _cut: &Arc<Cut>) -> Result<Opened, String> {
             let mut h: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_lowercase(), v.clone())).collect();
             h.sort();
-            self.asked.lock().unwrap().push(json!([method, url, h.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>()]));
+            let mut rec = vec![json!(method), json!(url), Value::Array(h.iter().map(|(k, v)| json!([k, v])).collect())];
+            if !body.is_empty() {
+                rec.push(json!(String::from_utf8_lossy(body)));
+            }
+            self.asked.lock().unwrap().push(Value::Array(rec));
             let routes = self.routes.lock().unwrap();
             let mut r = routes.get(url).cloned();
             if let Some(Value::Array(list)) = &r {
@@ -1661,6 +2127,10 @@ mod tests {
         let waits = Arc::new(Mutex::new(Vec::<f64>::new()));
         let (c1, c2, w1) = (clock.clone(), clock.clone(), waits.clone());
         let state = Arc::new(Mutex::new(State::default()));
+        // Node's dataDir for the backup search counts: a fresh folder, as gen-web.mjs makes one.
+        let data = std::env::temp_dir().join(format!("ls-web-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(&data).unwrap();
         let mut checked = 0;
         for c in g["cases"].as_array().unwrap() {
             let name = c["name"].as_str().unwrap();
@@ -1686,10 +2156,17 @@ mod tests {
                     Ok(())
                 }),
                 pause: Arc::new(|_, _| Ok(())),
+                key: {
+                    let env = c["env"].clone();
+                    Arc::new(move |name: &str| env.get(name).and_then(Value::as_str).unwrap_or("").to_string())
+                },
             };
-            let mut cfg = json!({ "webSearch": true });
+            let mut cfg = json!({ "webSearch": true, "dataDir": data.to_string_lossy() });
             if !c["privateWeb"].is_null() {
                 cfg["privateWeb"] = c["privateWeb"].clone();
+            }
+            if !c["searchBackup"].is_null() {
+                cfg["searchBackup"] = c["searchBackup"].clone();
             }
             let said = match run(&web, &cfg, c["tool"].as_str().unwrap(), &c["args"]) {
                 Ok(Ok(t)) => json!({ "ok": t }),
@@ -1712,21 +2189,17 @@ mod tests {
             if let Some(f) = free {
                 assert_eq!(json!(f.load(Ordering::SeqCst)), c["freeAfter"], "{name}: free-page searches");
             }
+            let counted: Value = std::fs::read_to_string(data.join("search-backup-count.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+            assert_eq!(counted, c["counts"], "{name}: the backup search counts");
             checked += 1;
         }
-        assert!(checked >= 50, "{checked} cases");
+        let _ = std::fs::remove_dir_all(&data);
+        assert!(checked >= 60, "{checked} cases");
     }
 
     fn quiet_web(routes: Value) -> Web {
         let fake = Arc::new(Fake { routes: Mutex::new(routes), used: Mutex::new(HashMap::new()), asked: Mutex::new(Vec::new()) });
-        Web { fetch: fake, cut: Cut::new(), state: Arc::new(Mutex::new(State::default())), job: String::new(), free: None, now: Arc::new(|| 0.0), rand: Arc::new(|| 0.0), retry_rand: Arc::new(|| 0.0), wait: Arc::new(|_, _| Ok(())), pause: Arc::new(|_, _| Ok(())) }
-    }
-
-    #[test]
-    fn what_is_not_ported_says_so() {
-        let w = quiet_web(json!({}));
-        let backup = json!({ "webSearch": true, "searchBackup": { "use": { "brave": true } } });
-        assert!(run(&w, &backup, "web_search", &json!({ "query": "lamps" })).unwrap_err().0.contains("backup search"));
+        Web { fetch: fake, cut: Cut::new(), state: Arc::new(Mutex::new(State::default())), job: String::new(), free: None, now: Arc::new(|| 0.0), rand: Arc::new(|| 0.0), retry_rand: Arc::new(|| 0.0), wait: Arc::new(|_, _| Ok(())), pause: Arc::new(|_, _| Ok(())), key: no_keys() }
     }
 
     /// private-web.js webGet without the desktop app: a route set means every request stops (fails closed), with the

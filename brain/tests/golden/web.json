@@ -36,7 +36,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "no-main",
@@ -73,7 +76,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "plain-text",
@@ -110,7 +116,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "raw-github",
@@ -147,7 +156,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "long-part-1",
@@ -184,7 +196,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "long-part-2",
@@ -222,7 +237,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "long-part-9",
@@ -260,7 +278,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "long-find",
@@ -298,7 +319,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "long-find-many",
@@ -336,7 +360,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "long-find-none",
@@ -374,7 +401,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "short-find",
@@ -412,7 +442,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "redirects",
@@ -483,7 +516,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "redirect-home",
@@ -520,7 +556,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "redirect-loop",
@@ -607,7 +646,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "home-number",
@@ -625,7 +667,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "home-names",
@@ -643,7 +688,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "home-v6",
@@ -661,7 +709,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "home-v6-long",
@@ -679,7 +730,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "home-short-v4",
@@ -697,7 +751,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "home-hex-v4",
@@ -715,7 +772,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "v4-mapped",
@@ -752,7 +812,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "bad-host",
@@ -781,7 +844,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "bad-number-host",
@@ -799,7 +865,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "spaced",
@@ -836,7 +905,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "redirect-mailto",
@@ -873,7 +945,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "redirect-query",
@@ -944,7 +1019,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "json-blob",
@@ -981,7 +1059,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "not-a-link",
@@ -999,7 +1080,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "picture",
@@ -1036,7 +1120,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "no-type",
@@ -1071,7 +1158,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "not-found",
@@ -1108,7 +1198,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "dropped-twice",
@@ -1151,7 +1244,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "dropped-once",
@@ -1203,7 +1299,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "busy-then-ok",
@@ -1259,7 +1358,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "captcha-200",
@@ -1298,7 +1400,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "blocked-other-sources",
@@ -1386,7 +1491,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "blocked-before",
@@ -1486,7 +1594,10 @@
    "waits": [
     6250
    ],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "blocked-nothing-else",
@@ -1551,7 +1662,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "blocked-short-copies",
@@ -1660,7 +1774,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "bad-escape",
@@ -1695,7 +1812,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "private-web",
@@ -1742,7 +1862,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search",
@@ -1779,7 +1902,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-week-mojeek",
@@ -1841,7 +1967,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-paced",
@@ -1880,7 +2009,10 @@
    "waits": [
     6250
    ],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-blocked",
@@ -1934,7 +2066,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-resting",
@@ -1952,7 +2087,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-slow-down",
@@ -2067,7 +2205,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-robots",
@@ -2119,7 +2260,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-empty",
@@ -2137,7 +2281,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-cap",
@@ -2155,7 +2302,10 @@
    },
    "asked": [],
    "waits": [],
-   "freeAfter": 6
+   "freeAfter": 6,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-cap-last",
@@ -2216,7 +2366,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": 6
+   "freeAfter": 6,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-ddg-error",
@@ -2280,7 +2433,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-ddg-down",
@@ -2338,7 +2494,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-person",
@@ -2394,7 +2553,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-person-resting",
@@ -2433,7 +2595,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "search-private",
@@ -2480,7 +2645,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-pdf",
@@ -2517,7 +2685,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-scan",
@@ -2554,7 +2725,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-octet-docx",
@@ -2593,7 +2767,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-untyped-pptx",
@@ -2630,7 +2807,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-docx-find",
@@ -2670,7 +2850,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-pdf-part-2",
@@ -2710,7 +2893,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-broken",
@@ -2747,7 +2933,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-empty-rtf",
@@ -2784,7 +2973,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-xlsx-octet-no-ext",
@@ -2823,7 +3015,10 @@
     ]
    ],
    "waits": [],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
   },
   {
    "name": "doc-blocked",
@@ -2882,7 +3077,986 @@
    "waits": [
     6250
    ],
-   "freeAfter": null
+   "freeAfter": null,
+   "searchBackup": null,
+   "env": null,
+   "counts": null
+  },
+  {
+   "name": "backup-brave-env",
+   "tool": "web_search",
+   "args": {
+    "query": "lamp oil",
+    "when": "week"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=lamp%20oil&df=w": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=lamp%20oil": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    },
+    "https://api.search.brave.com/res/v1/web/search?q=lamp%20oil&count=8&freshness=pw": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"web\":{\"results\":[{\"title\":\"<strong>Lamp</strong> oil\",\"url\":\"https://oil.example/a\",\"description\":\"Oil   for <b>lamps</b>\\nand wicks\"},{\"title\":\"not a web link\",\"url\":\"ftp://files.example/oil\"},{\"title\":5,\"url\":\"https://n.example/\",\"description\":null}]}}"
+    }
+   },
+   "said": {
+    "ok": "(From Brave Search, the backup search with your key: DuckDuckGo showed a robot check, so I'm leaving it alone for 14 more minutes.)\n1. Lamp oil\n   https://oil.example/a\n   Oil for lamps and wicks\n2. 5\n   https://n.example/\n   "
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=lamp%20oil",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "GET",
+     "https://api.search.brave.com/res/v1/web/search?q=lamp%20oil&count=8&freshness=pw",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "x-subscription-token",
+       "made-up-brave-key"
+      ]
+     ]
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "brave": true
+    }
+   },
+   "env": {
+    "BRAVE_SEARCH_API_KEY": "made-up-brave-key"
+   },
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 1
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 1
+    },
+    "resting": {}
+   }
+  },
+  {
+   "name": "backup-order-lab-keys",
+   "tool": "web_search",
+   "args": {
+    "query": "wick trimming",
+    "when": "day"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=wick%20trimming&df=d": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=wick%20trimming": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    },
+    "https://api.tavily.com/search": {
+     "status": 500,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"error\":\"busy\"}"
+    },
+    "https://api2.marginalia-search.com/search?query=wick%20trimming&count=8": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"results\":[{\"title\":\"Wicks\",\"url\":\"https://wick.example/\",\"description\":\"Trim them\"}]}"
+    }
+   },
+   "said": {
+    "ok": "(From Marginalia, the backup search with your key: DuckDuckGo showed a robot check, so I'm leaving it alone for 13 more minutes; no date filter there.)\n1. Wicks\n   https://wick.example/\n   Trim them"
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=wick%20trimming",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "POST",
+     "https://api.tavily.com/search",
+     [
+      [
+       "authorization",
+       "Bearer made-up-tavily-key"
+      ],
+      [
+       "content-type",
+       "application/json"
+      ]
+     ],
+     "{\"query\":\"wick trimming\",\"max_results\":8,\"search_depth\":\"basic\",\"time_range\":\"day\"}"
+    ],
+    [
+     "GET",
+     "https://api2.marginalia-search.com/search?query=wick%20trimming&count=8",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "api-key",
+       "made-up-marginalia-key"
+      ]
+     ]
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "marginalia": true,
+     "tavily": true
+    },
+    "order": [
+     "tavily",
+     "nope",
+     "marginalia"
+    ],
+    "keys": {
+     "tavily": " made-up-tavily-key ",
+     "marginalia": "made-up-marginalia-key"
+    }
+   },
+   "env": null,
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1
+    },
+    "resting": {}
+   }
+  },
+  {
+   "name": "backup-cap-and-limit",
+   "tool": "web_search",
+   "args": {
+    "query": "harbour"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=harbour": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=harbour": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    },
+    "https://api.firecrawl.dev/v2/search": {
+     "status": 429,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"error\":\"Too many requests\"}"
+    }
+   },
+   "said": {
+    "ok": "No results (or the search pages changed). Try different words. DuckDuckGo showed a robot check, so I'm leaving it alone for 13 more minutes. The backup search: Brave Search is at its monthly cap (0); Firecrawl said it had enough for today."
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=harbour",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "POST",
+     "https://api.firecrawl.dev/v2/search",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "content-type",
+       "application/json"
+      ]
+     ],
+     "{\"query\":\"harbour\",\"limit\":8}"
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "brave": true,
+     "firecrawl": true
+    },
+    "caps": {
+     "brave": 0,
+     "firecrawl": "7"
+    }
+   },
+   "env": {
+    "BRAVE_SEARCH_API_KEY": "made-up-brave-key"
+   },
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1
+    },
+    "resting": {
+     "firecrawl": true
+    }
+   }
+  },
+  {
+   "name": "backup-resting",
+   "tool": "web_search",
+   "args": {
+    "query": "harbour two"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=harbour%20two": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=harbour%20two": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    }
+   },
+   "said": {
+    "ok": "No results (or the search pages changed). Try different words. DuckDuckGo showed a robot check, so I'm leaving it alone for 12 more minutes. The backup search: Firecrawl said it had enough for today."
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=harbour%20two",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "firecrawl": true
+    }
+   },
+   "env": null,
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1
+    },
+    "resting": {
+     "firecrawl": true
+    }
+   }
+  },
+  {
+   "name": "backup-private-first",
+   "tool": "web_search",
+   "args": {
+    "query": "beacon",
+    "when": "month"
+   },
+   "job": "",
+   "privateWeb": {
+    "on": true
+   },
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://www.mojeek.com/search?q=beacon&fmt=json&t=8&api_key=made-up-mojeek-key&since=month": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"response\":{\"status\":\"OK\",\"results\":[{\"title\":\"Beacon\",\"url\":\"https://beacon.example/\",\"desc\":\"A  light\"}]}}"
+    }
+   },
+   "said": {
+    "ok": "(From Mojeek, first because Private web is on.)\n1. Beacon\n   https://beacon.example/\n   A light"
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=beacon&fmt=json&t=8&api_key=made-up-mojeek-key&since=month",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "accept-language",
+       "en"
+      ],
+      [
+       "sec-gpc",
+       "1"
+      ]
+     ]
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "mojeek": true
+    },
+    "keys": {
+     "mojeek": "made-up-mojeek-key"
+    }
+   },
+   "env": null,
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1,
+     "mojeek": 1
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1,
+     "mojeek": 1
+    },
+    "resting": {
+     "firecrawl": true
+    }
+   }
+  },
+  {
+   "name": "backup-key-kept-out",
+   "tool": "web_search",
+   "args": {
+    "query": "masts"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=masts": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=masts": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    },
+    "https://www.mojeek.com/search?q=masts&fmt=json&t=8&api_key=made-up-mojeek-key": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"response\":{\"status\":\"Bad key: made-up-mojeek-key is not known\"}}"
+    }
+   },
+   "said": {
+    "ok": "No results (or the search pages changed). Try different words. DuckDuckGo showed a robot check, so I'm leaving it alone for 11 more minutes. The backup search: Mojeek Bad key: … is not known."
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=masts",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=masts&fmt=json&t=8&api_key=made-up-mojeek-key",
+     [
+      [
+       "accept",
+       "application/json"
+      ]
+     ]
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "mojeek": true
+    },
+    "keys": {
+     "mojeek": "made-up-mojeek-key"
+    }
+   },
+   "env": null,
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1,
+     "mojeek": 2
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 1,
+     "tavily": 1,
+     "marginalia": 1,
+     "firecrawl": 1,
+     "mojeek": 2
+    },
+    "resting": {
+     "firecrawl": true
+    }
+   }
+  },
+  {
+   "name": "backup-found-nothing",
+   "tool": "web_search",
+   "args": {
+    "query": "buoys"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=buoys": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=buoys": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    },
+    "https://api.tavily.com/search": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"results\":[]}"
+    },
+    "https://api.search.brave.com/res/v1/web/search?q=buoys&count=8": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": ""
+    },
+    "https://api2.marginalia-search.com/search?query=buoys&count=8": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"results\":[{\"title\":\"Only one\",\"url\":\"https://only.example/\",\"description\":\"\"}]}"
+    }
+   },
+   "said": {
+    "ok": "(From Marginalia, the backup search with your key: DuckDuckGo showed a robot check, so I'm leaving it alone for 11 more minutes.)\n1. Only one\n   https://only.example/\n   "
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=buoys",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "POST",
+     "https://api.tavily.com/search",
+     [
+      [
+       "authorization",
+       "Bearer made-up-tavily-key"
+      ],
+      [
+       "content-type",
+       "application/json"
+      ]
+     ],
+     "{\"query\":\"buoys\",\"max_results\":8,\"search_depth\":\"basic\"}"
+    ],
+    [
+     "GET",
+     "https://api.search.brave.com/res/v1/web/search?q=buoys&count=8",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "x-subscription-token",
+       "made-up-brave-key"
+      ]
+     ]
+    ],
+    [
+     "GET",
+     "https://api2.marginalia-search.com/search?query=buoys&count=8",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "api-key",
+       "made-up-marginalia-key"
+      ]
+     ]
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "tavily": true,
+     "brave": true,
+     "marginalia": true
+    },
+    "order": [
+     "tavily",
+     "brave"
+    ],
+    "keys": {
+     "tavily": "made-up-tavily-key",
+     "marginalia": "made-up-marginalia-key"
+    }
+   },
+   "env": {
+    "BRAVE_SEARCH_API_KEY": "made-up-brave-key"
+   },
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 2,
+     "tavily": 2,
+     "marginalia": 2,
+     "firecrawl": 1,
+     "mojeek": 2
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 2,
+     "tavily": 2,
+     "marginalia": 2,
+     "firecrawl": 1,
+     "mojeek": 2
+    },
+    "resting": {
+     "firecrawl": true
+    }
+   }
+  },
+  {
+   "name": "backup-blocked-no-key",
+   "tool": "web_search",
+   "args": {
+    "query": "fog horn"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=fog%20horn": {
+     "status": 202,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "body": "<div class=\"anomaly-modal\">bots use DuckDuckGo too</div>"
+    },
+    "https://www.mojeek.com/search?q=fog%20horn": {
+     "status": 403,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "body": "Captcha"
+    }
+   },
+   "said": {
+    "ok": "The search pages are blocking this computer right now (Mojeek showed a robot check). I don't get round those. DuckDuckGo showed a robot check, so I'm leaving it alone for 10 more minutes. The search service you turned on has no key yet: Settings, Connections, Search API keys. fetch_page still works for a link you already have."
+   },
+   "asked": [
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=fog%20horn",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "brave": true
+    }
+   },
+   "env": null,
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 2,
+     "tavily": 2,
+     "marginalia": 2,
+     "firecrawl": 1,
+     "mojeek": 2
+    },
+    "day": "2026-12-06",
+    "today": {
+     "brave": 2,
+     "tavily": 2,
+     "marginalia": 2,
+     "firecrawl": 1,
+     "mojeek": 2
+    },
+    "resting": {
+     "firecrawl": true
+    }
+   }
+  },
+  {
+   "name": "backup-firecrawl-next-day",
+   "tool": "web_search",
+   "args": {
+    "query": "pier lights"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 86400000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=pier%20lights": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=pier%20lights": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    },
+    "https://api.firecrawl.dev/v2/search": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"success\":true,\"data\":{\"web\":[{\"url\":\"https://pier.example/\",\"metadata\":{\"title\":\"From the page\",\"description\":\"Its own words\"}},{\"title\":\"Plain\",\"url\":\"http://plain.example/\"}]}}"
+    }
+   },
+   "said": {
+    "ok": "(From Firecrawl, the backup search (no key): the free search pages found nothing.)\n1. From the page\n   https://pier.example/\n   Its own words\n2. Plain\n   http://plain.example/\n   "
+   },
+   "asked": [
+    [
+     "GET",
+     "https://html.duckduckgo.com/robots.txt",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "GET",
+     "https://html.duckduckgo.com/html/?q=pier%20lights",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "GET",
+     "https://www.mojeek.com/robots.txt",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=pier%20lights",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "POST",
+     "https://api.firecrawl.dev/v2/search",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "content-type",
+       "application/json"
+      ]
+     ],
+     "{\"query\":\"pier lights\",\"limit\":8}"
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "firecrawl": true
+    }
+   },
+   "env": null,
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 2,
+     "tavily": 2,
+     "marginalia": 2,
+     "firecrawl": 2,
+     "mojeek": 2
+    },
+    "day": "2026-12-07",
+    "today": {
+     "firecrawl": 1
+    },
+    "resting": {}
+   }
+  },
+  {
+   "name": "backup-firecrawl-said-no",
+   "tool": "web_search",
+   "args": {
+    "query": "pier lamps",
+    "when": "year"
+   },
+   "job": "",
+   "privateWeb": null,
+   "freeSearches": null,
+   "advance": 30000,
+   "routes": {
+    "https://html.duckduckgo.com/html/?q=pier%20lamps&df=y": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>DuckDuckGo</title><script>var x = \"<p>not this</p>\";</script></head><body></body></html>"
+    },
+    "https://www.mojeek.com/search?q=pier%20lamps": {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html; charset=utf-8"
+     },
+     "body": "<!doctype html><html><head><title>Mojeek</title><script>var x = \"<p>not this</p>\";</script></head><body><ul class=\"results-standard\"></ul></body></html>"
+    },
+    "https://api.firecrawl.dev/v2/search": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"success\":false,\"error\":\"Quota limit reached for this address\"}"
+    }
+   },
+   "said": {
+    "ok": "No results (or the search pages changed). Try different words. The backup search: Firecrawl Quota limit reached for this address."
+   },
+   "asked": [
+    [
+     "GET",
+     "https://html.duckduckgo.com/html/?q=pier%20lamps&df=y",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "GET",
+     "https://www.mojeek.com/search?q=pier%20lamps",
+     [
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1"
+      ]
+     ]
+    ],
+    [
+     "POST",
+     "https://api.firecrawl.dev/v2/search",
+     [
+      [
+       "accept",
+       "application/json"
+      ],
+      [
+       "content-type",
+       "application/json"
+      ]
+     ],
+     "{\"query\":\"pier lamps\",\"limit\":8,\"tbs\":\"qdr:y\"}"
+    ]
+   ],
+   "waits": [],
+   "freeAfter": null,
+   "searchBackup": {
+    "use": {
+     "firecrawl": true
+    },
+    "order": "firecrawl"
+   },
+   "env": null,
+   "counts": {
+    "month": "2026-12",
+    "used": {
+     "brave": 2,
+     "tavily": 2,
+     "marginalia": 2,
+     "firecrawl": 3,
+     "mojeek": 2
+    },
+    "day": "2026-12-07",
+    "today": {
+     "firecrawl": 2
+    },
+    "resting": {
+     "firecrawl": true
+    }
+   }
   }
  ]
 }

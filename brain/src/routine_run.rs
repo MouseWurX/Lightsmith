@@ -1218,7 +1218,8 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value) -> String {
     let before = if name == "edit_file" { file_tools::file_before(args) } else { None };
     // hands-routines.js callTool: no job and no answer, so the blocked sites go under "no-job" and there is no cap on
     // free-page searches; its signal is never aborted.
-    let web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
+    let mut web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
+    web.key = crate::agent::web::brain_keys(b);
     let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None };
     let mut text = match run_tools::run(&ctx, name, args) {
         Ok(Ok(t)) => t,

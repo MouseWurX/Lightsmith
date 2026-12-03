@@ -42,6 +42,17 @@ const b64 = (f) => ({ b64: fs.readFileSync(path.join(DOCS, f)).toString('base64'
 const DUMMY_PDF = '%PDF-1.4\n1 0 obj << /Length 44 >>\nstream\nBT /F1 12 Tf 72 712 Td (Dummy PDF file) Tj ET\nendstream\nendobj\n%%EOF';
 const SCAN_PDF = '%PDF-1.4\n1 0 obj << /Type /XObject /Subtype /Image /Length 3 >>\nstream\nabc\nendstream\nendobj\n%%EOF';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+// The backup search services (web-search.js ASK), with made-up keys: from the environment (env, set for the case
+// only) or handed in with the settings (searchBackup.keys, the Lab's way). Their counts live in dataDir.
+const backup = (args, routes, searchBackup, more = {}) => search(args, routes, { advance: 30000, searchBackup, ...more });
+const NOTHING_FREE = (q, df) => ({ [DDG(q, df)]: ok(ddg([])), [MOJ(q)]: ok(mojeek([])) });
+const J = (o, status = 200) => ({ status, headers: { 'content-type': 'application/json' }, body: typeof o === 'string' ? o : JSON.stringify(o) });
+const BRAVE = (q, more = '') => `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=8${more}`;
+const MARGINALIA = (q) => `https://api2.marginalia-search.com/search?query=${encodeURIComponent(q)}&count=8`;
+const MOJEEK_API = (q, key, more = '') => `https://www.mojeek.com/search?q=${encodeURIComponent(q)}&fmt=json&t=8&api_key=${encodeURIComponent(key)}${more}`;
+const TAVILY = 'https://api.tavily.com/search';
+const FIRECRAWL = 'https://api.firecrawl.dev/v2/search';
+const BRAVE_KEY = { BRAVE_SEARCH_API_KEY: 'made-up-brave-key' };
 const search = (args, routes, more = {}) => ({ tool: 'web_search', args, routes, ...more });
 const CASES = [
   ['article', page({ url: 'https://lights.example/harbour' }, { 'https://lights.example/harbour': ok(ARTICLE) })],
@@ -166,7 +177,30 @@ const CASES = [
   ['doc-broken', page({ url: 'https://docs.example/x' }, { 'https://docs.example/x': ok('PK but not a zip', DOCX) })],
   ['doc-empty-rtf', page({ url: 'https://docs.example/empty.rtf' }, { 'https://docs.example/empty.rtf': ok('{\\rtf1 }', 'text/rtf') })],
   ['doc-xlsx-octet-no-ext', page({ url: 'https://docs.example/download' }, { 'https://docs.example/download': ok(b64('tally.xlsx'), 'binary/octet-stream') })],
-  ['doc-blocked', page({ url: 'https://docs.example/locked.pdf' }, { 'https://docs.example/locked.pdf': { status: 403, headers: { 'content-type': 'application/pdf' }, body: DUMMY_PDF } })]
+  ['doc-blocked', page({ url: 'https://docs.example/locked.pdf' }, { 'https://docs.example/locked.pdf': { status: 403, headers: { 'content-type': 'application/pdf' }, body: DUMMY_PDF } })],
+  ['backup-brave-env', backup({ query: 'lamp oil', when: 'week' }, { ...NOTHING_FREE('lamp oil', 'w'), [BRAVE('lamp oil', '&freshness=pw')]: J({ web: { results: [
+    { title: '<strong>Lamp</strong> oil', url: 'https://oil.example/a', description: 'Oil   for <b>lamps</b>\nand wicks' },
+    { title: 'not a web link', url: 'ftp://files.example/oil' },
+    { title: 5, url: 'https://n.example/', description: null }] } }) }, { use: { brave: true } }, { env: BRAVE_KEY })],
+  ['backup-order-lab-keys', backup({ query: 'wick trimming', when: 'day' }, { ...NOTHING_FREE('wick trimming', 'd'), [TAVILY]: J({ error: 'busy' }, 500),
+    [MARGINALIA('wick trimming')]: J({ results: [{ title: 'Wicks', url: 'https://wick.example/', description: 'Trim them' }] }) },
+    { use: { marginalia: true, tavily: true }, order: ['tavily', 'nope', 'marginalia'], keys: { tavily: ' made-up-tavily-key ', marginalia: 'made-up-marginalia-key' } })],
+  ['backup-cap-and-limit', backup({ query: 'harbour' }, { ...NOTHING_FREE('harbour'), [FIRECRAWL]: J({ error: 'Too many requests' }, 429) },
+    { use: { brave: true, firecrawl: true }, caps: { brave: 0, firecrawl: '7' } }, { env: BRAVE_KEY })],
+  ['backup-resting', backup({ query: 'harbour two' }, NOTHING_FREE('harbour two'), { use: { firecrawl: true } })],
+  ['backup-private-first', backup({ query: 'beacon', when: 'month' }, { [MOJEEK_API('beacon', 'made-up-mojeek-key', '&since=month')]: J({ response: { status: 'OK', results: [{ title: 'Beacon', url: 'https://beacon.example/', desc: 'A  light' }] } }) },
+    { use: { mojeek: true }, keys: { mojeek: 'made-up-mojeek-key' } }, { privateWeb: { on: true } })],
+  ['backup-key-kept-out', backup({ query: 'masts' }, { ...NOTHING_FREE('masts'), [MOJEEK_API('masts', 'made-up-mojeek-key')]: J({ response: { status: 'Bad key: made-up-mojeek-key is not known' } }) },
+    { use: { mojeek: true }, keys: { mojeek: 'made-up-mojeek-key' } })],
+  ['backup-found-nothing', backup({ query: 'buoys' }, { ...NOTHING_FREE('buoys'), [TAVILY]: J({ results: [] }), [BRAVE('buoys')]: J(''),
+    [MARGINALIA('buoys')]: J({ results: [{ title: 'Only one', url: 'https://only.example/', description: '' }] }) },
+    { use: { tavily: true, brave: true, marginalia: true }, order: ['tavily', 'brave'], keys: { tavily: 'made-up-tavily-key', marginalia: 'made-up-marginalia-key' } }, { env: BRAVE_KEY })],
+  ['backup-blocked-no-key', backup({ query: 'fog horn' }, { [DDG('fog horn')]: { status: 202, headers: { 'content-type': 'text/html' }, body: '<div class="anomaly-modal">bots use DuckDuckGo too</div>' },
+    [MOJ('fog horn')]: { status: 403, headers: { 'content-type': 'text/html' }, body: 'Captcha' } }, { use: { brave: true } })],
+  ['backup-firecrawl-next-day', backup({ query: 'pier lights' }, { ...NOTHING_FREE('pier lights'), [FIRECRAWL]: J({ success: true, data: { web: [{ url: 'https://pier.example/', metadata: { title: 'From the page', description: 'Its own words' } }, { title: 'Plain', url: 'http://plain.example/' }] } }) },
+    { use: { firecrawl: true } }, { advance: 86400000 })],
+  ['backup-firecrawl-said-no', backup({ query: 'pier lamps', when: 'year' }, { ...NOTHING_FREE('pier lamps', 'y'), [FIRECRAWL]: J({ success: false, error: 'Quota limit reached for this address' }) },
+    { use: { firecrawl: true }, order: 'firecrawl' })]
 ];
 
 let code = 0;
@@ -195,7 +229,7 @@ try {
     for (let hop = 0; ; hop++) {
       const h = {};
       for (const [k, v] of Object.entries(opts.headers || {})) h[k.toLowerCase()] = String(v);
-      asked.push([opts.method || 'GET', u, Object.entries(h).sort()]);
+      asked.push([opts.method || 'GET', u, Object.entries(h).sort(), ...(opts.body ? [String(opts.body)] : [])]);
       let r = routes[u];
       if (Array.isArray(r)) { const i = used[u] || 0; used[u] = i + 1; r = r[Math.min(i, r.length - 1)]; }
       if (!r) r = { status: 404, headers: { 'content-type': 'text/plain' }, body: 'no such fake page' };
@@ -211,12 +245,16 @@ try {
     clock += c.advance || 0;
     waits = []; asked = []; used = {};
     routes = { ...c.routes, ...(c.more || {}) };
-    const cfg = { agentDir: tmp, dataDir: tmp, webSearch: true, ...(c.privateWeb ? { privateWeb: c.privateWeb } : {}) };
+    const cfg = { agentDir: tmp, dataDir: tmp, webSearch: true, ...(c.privateWeb ? { privateWeb: c.privateWeb } : {}), ...(c.searchBackup ? { searchBackup: c.searchBackup } : {}) };
+    for (const [k, v] of Object.entries(c.env || {})) process.env[k] = v;
     const tools = buildTools(cfg);
     const ctx = { job: c.job ? { id: c.job } : null, ...(c.freeSearches !== undefined ? { ledger: {}, freeSearches: c.freeSearches } : {}) };
     let said;
     try { said = { ok: await tools[c.tool].run(c.args, ctx) }; } catch (e) { said = { error: String(e?.message || e) }; }
-    out.push({ name, tool: c.tool, args: c.args, job: c.job || '', privateWeb: c.privateWeb || null, freeSearches: c.freeSearches ?? null, advance: c.advance || 0, routes, said, asked, waits, freeAfter: c.freeSearches !== undefined ? ctx.freeSearches : null });
+    for (const k of Object.keys(c.env || {})) delete process.env[k];
+    let counts = null;
+    try { counts = JSON.parse(fs.readFileSync(path.join(tmp, 'search-backup-count.json'), 'utf8')); } catch {}
+    out.push({ name, tool: c.tool, args: c.args, job: c.job || '', privateWeb: c.privateWeb || null, freeSearches: c.freeSearches ?? null, advance: c.advance || 0, routes, said, asked, waits, freeAfter: c.freeSearches !== undefined ? ctx.freeSearches : null, searchBackup: c.searchBackup || null, env: c.env || null, counts });
   }
   process.stdout.write(JSON.stringify({ start: Date.parse('2026-12-01T09:00:00Z'), cases: out }, null, 1) + '\n');
 } catch (e) {
