@@ -1,0 +1,5 @@
+[
+ { "id": "p1", "q": "Haiku?", "left": "a", "a": { "name": "Big Experts", "text": "Rain on glass" }, "b": { "name": "Small Dense", "text": "Monday rain" }, "pick": "a", "pickedAt": 10 },
+ { "id": "p2", "q": "Plan?", "left": "b", "a": { "name": "Big Experts", "text": "Run" }, "b": { "name": "Small Dense", "text": "Walk" }, "pick": "tie", "pickedAt": 20 },
+ { "id": "p3", "q": "Email?", "left": "b", "a": { "name": "Big Experts", "text": "Dear" }, "b": { "name": "Small Dense", "text": "Hi" } }
+]

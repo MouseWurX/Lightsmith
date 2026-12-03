@@ -73,7 +73,9 @@ Writes that stay Node's until the cut-over: POST /api/msg/edit and /api/msg/dele
 | 4 | lab-live | GET /api/lab/learn, /api/lab/guard, /api/lab/lessons | ported, parity on the same 7 homes; cut-over: ready, why, wake, busy, brain and ctx are Node's engine in memory (learnBrain); Rust gives Node's answer with no brain loaded |
 | 4 | lab-live: diffusion | GET /api/lab/diffusion (lab_pages.rs) | ported, parity on 2 diffusion homes (the runner in Brain Engine's folder; brains of the diffusion kinds in any case, others and a file that isn't GGUF left out; the Lab off, 403) and the fresh home; cut-over: now (what is writing, or was last) is Node's memory, and Node lists the brains its shop held at start; Rust gives nothing written yet |
 | 4 | lab-pages | GET /api/lab/steps, /api/lab/protocol, /api/lab/pipelines (lab_pages.rs) | ported, parity on 2 Forge homes (the Forge found with its scripts, lesson sets cleaned or not, a step job, a protocol job with its log, pairs and sweeps; the Forge named but missing; saved pipelines running, done and not started, with runs older and newer, skipped steps, a step name Bob doesn't know, rented steps packed into blocks, score charts, costs, a pipeline and a run written with a byte-order mark, files that aren't pipelines); can switch on now (Node reads these files on each call) |
-| 4 | lab: more reads | GET /api/lab, /api/lab/forge, /senses, /console, /console/choices, /context, /turbo, /teach, /watch, /best, /plus (lab-routes.js and the pages it hands on to) | not started: most need the Lab's GGUF reader (lab-gguf.js readGguf and brainFacts: every tensor's size, experts, layers, the guesser layers), the Lab's tools found (labEngineDirs) and its run list, which Node loads at start and keeps in memory |
+| 4 | lab: the Lab page and the Playground | GET /api/lab, /api/lab/senses, /teach, /best, /plus (lab_view.rs) | ported, parity on lab-brains (brains made of experts, dense, with their own guesser, full size, a reader, files that aren't brains or are empty, a Lab-made brain; runs, recipes, own packs, scores, ladders, scans, the queue, the check after engine updates, taste-test pairs, before-and-after and safety results, attached readers, the teaching kit), the forge homes (senses), fresh, lab and lab-off; cut-over: the run list, the job, the queue and the full-size download are Node's memory (Rust gives Node's answer right after a start, with nothing running), and cardGB is the card Node's hardware scan found at start (Rust reads the settings only) |
+| 4 | lab: Playground reads | GET /api/lab/context, /turbo, /watch (lab_view.rs) | ported, parity on the same homes; can switch on now (Node reads these files on each call) |
+| 4 | lab: Forge tab | GET /api/lab/forge (lab-forge.js forgeView) | not started: it reads whether the rental key (the Forge key) is saved and the Forge's live run |
 | 4 | lab: jobs | POST /api/lab/* (about 70: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline, protocol, queue, mistakes, recheck, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, mode, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests). GET /api/rent is cut-over: the running machines, the leftovers found at start, the Hire it approval and the cached ledger are Node's memory; it also needs the key lookup Node does (environment, ~/.config/bob/env on Mac and Linux, the Windows registry, the sealed key store) and the month's start in the computer's own time zone, which `Machine` does not carry yet |
@@ -242,7 +244,7 @@ Writes that stay Node's, and what each would take:
   them, then record again.
 - The brains the Lab can work on (labBrains) are the catalogue's chat, coding, vision, thinking, small and tiny
   brains found here, the Lab's own from lab/made.json, then the person's own brain files (ownModels), one per file.
-  The GGUF facts the big GET /api/lab shows for each are not read yet.
+  GET /api/lab shows each one's GGUF facts (lab_gguf.rs).
 - The Forge (the model-lab folder) is config.json's forgeDir (trimmed), else model-lab or bob-model-lab in Bob's home,
   else model-lab beside the program. For Node that is Bob's source; for Lightsmith it is its own folder, so a Forge
   that only sits in Bob's source is found by Node and not by Rust. The parity homes name their Forge in config.json.
@@ -266,6 +268,20 @@ Writes that stay Node's, and what each would take:
   value in the first one's place; keys that look like whole numbers would come first in Node's objects, which Rust
   doesn't copy (no brain has such keys). Read errors carry Node's words, including ENOENT and EACCES as fs gives them.
 
+- GET /api/lab and the Playground pages (lab_view.rs) read each brain with the Lab's reader (inspect) and, for the
+  context and speed pages, gguf.js too (engine/gguf.rs): the longest context, the chat memory's shape and the guesser
+  counted only with its tensors. The fixed lists are rest-tables.json's labView. Node behaviour kept: a brain file the
+  Lab can't read shows with its error and every field labBrains gave it (category, jobs, own), where a readable one
+  shows only the Lab page's fields; an empty file says it "ends too soon". The speed page offers any of the person's
+  own brains as a guesser for another (they all share the family "Your own"), a file that isn't a brain included, as
+  long as it is a third of the size or less. A pack of one's own whose questions are text counts its letters; one
+  whose questions are a number has no count and minutes null; one written with a byte-order mark is left out. A scan's
+  time written as text ("100") counts as a number. The teaching kit's state counts a computer as able unless it is
+  Linux on ARM (Android never comes up here). Repeated test asks count once, whatever their case. Before-and-after and
+  safety results are looked up by the run's id made into a file name (slugOf), and a run counts for the safety check
+  only with a brain file named. The Lab page's version is Bob's version label, from bob-tables.json. The lab-brains
+  home's brain files are GGUF headers with every tensor named and sized and no weights, written by
+  `node brain/tools/lab-fixtures.mjs` as "<name>.sparse-<bytes>" (stretched to their real size by the parity test).
 - GET /api/lab/pipelines is lab-step-run.js pipelinesView with lab-pipelines.js (listPipelines, pipelineProgress,
   pipelineScores, packBlocks, blockDraft, protocolPipeline). Node behaviour kept: a step whose name Bob doesn't know is
   left out of the blocks, so the rented steps on either side of it are packed into one rental. A run counts for a step

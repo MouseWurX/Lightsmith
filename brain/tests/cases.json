@@ -75,7 +75,14 @@
       "GET /api/private-web",
       "GET /api/trace-log",
       "GET /api/memory/text",
-      "GET /api/lab/diffusion"
+      "GET /api/lab/diffusion",
+      "GET /api/lab",
+      "GET /api/lab/context",
+      "GET /api/lab/turbo",
+      "GET /api/lab/teach",
+      "GET /api/lab/watch",
+      "GET /api/lab/best",
+      "GET /api/lab/plus"
     ],
     "chatty": [
       "GET /api/history",
@@ -330,7 +337,14 @@
       "GET /api/lab/runs",
       "GET /api/lab/learn",
       "GET /api/lab/guard",
-      "GET /api/lab/lessons"
+      "GET /api/lab/lessons",
+      "GET /api/lab",
+      "GET /api/lab/context",
+      "GET /api/lab/turbo",
+      "GET /api/lab/teach",
+      "GET /api/lab/watch",
+      "GET /api/lab/best",
+      "GET /api/lab/plus"
     ],
     "lab-off": [
       "GET /api/lab/recipes",
@@ -339,7 +353,14 @@
       "GET /api/lab/runs",
       "GET /api/lab/learn",
       "GET /api/lab/guard",
-      "GET /api/lab/lessons"
+      "GET /api/lab/lessons",
+      "GET /api/lab",
+      "GET /api/lab/context",
+      "GET /api/lab/turbo",
+      "GET /api/lab/teach",
+      "GET /api/lab/watch",
+      "GET /api/lab/best",
+      "GET /api/lab/plus"
     ],
     "hands": [
       "GET /api/hands"
@@ -350,12 +371,14 @@
     "forge": [
       "GET /api/lab/steps",
       "GET /api/lab/protocol",
-      "GET /api/lab/pipelines"
+      "GET /api/lab/pipelines",
+      "GET /api/lab/senses"
     ],
     "forge-missing": [
       "GET /api/lab/steps",
       "GET /api/lab/protocol",
-      "GET /api/lab/pipelines"
+      "GET /api/lab/pipelines",
+      "GET /api/lab/senses"
     ],
     "kit": [
       "GET /api/howtos",
@@ -411,6 +434,19 @@
     ],
     "diffusion-off": [
       "GET /api/lab/diffusion"
+    ],
+    "lab-brains": [
+      "GET /api/lab/recipes",
+      "GET /api/lab/brain-scores",
+      "GET /api/lab/diffusion",
+      "GET /api/lab",
+      "GET /api/lab/senses",
+      "GET /api/lab/context",
+      "GET /api/lab/turbo",
+      "GET /api/lab/teach",
+      "GET /api/lab/watch",
+      "GET /api/lab/best",
+      "GET /api/lab/plus"
     ]
   }
 }

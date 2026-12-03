@@ -1,0 +1,1 @@
+{ "brain": { "id": "own-moe", "name": "Big Experts", "experts": 128, "paramsB": 30.5, "activeB": 3.3 }, "when": "2026-11-21", "packs": { "quiz": { "score": 81 }, "jobspeed": { "score": 77, "seconds": 12.5 } }, "speed": { "tps": 90 } }

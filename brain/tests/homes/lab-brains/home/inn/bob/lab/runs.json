@@ -1,0 +1,10 @@
+[
+ { "id": "lab-1", "kind": "make", "name": "Smaller experts", "fromName": "Big Experts", "state": "done", "at": 1, "steps": [{ "id": "count", "label": "Count", "state": "done", "extra": 1 }], "progress": 100, "notes": ["kept 96"], "report": { "score": 71 }, "used": 1, "sizeGB": 14.1, "files": { "gguf": "<ROOT>/home/x.gguf" } },
+ { "id": "lab-2", "name": "Left running", "state": "running", "step": "cut", "stepLabel": "Cut the experts", "at": 2 },
+ { "id": "lab-3", "kind": "teach", "name": "Teach one", "state": "done", "at": 3, "before": { "q": 1 } },
+ { "id": "lab-4", "kind": "teach", "name": "Teach two", "state": "failed", "error": "No card.", "at": 4 },
+ { "id": "lab-5", "kind": "best", "name": "Best one", "state": "done", "at": 5, "naughty": false, "refusalsOut": true },
+ { "id": "lab-6", "kind": "refusals", "name": "No habit", "state": "done", "at": 6, "files": { "gguf": "<ROOT>/home/y.gguf" } },
+ { "id": "lab-7", "kind": "teach", "name": "Teach three", "state": "done", "at": 7 },
+ { "id": "Lab 8!", "kind": "mix", "state": "done", "files": { "gguf": "" } }
+]

@@ -36,6 +36,30 @@ const traceLog = await load('src/trace-log.js');
 const clan = await load('src/clan.js');
 const llamaTools = await load('src/llama-tools.js');
 const labDiffusion = await load('src/lab-diffusion.js');
+// The big Lab page and the Playground pages (GET /api/lab, /senses, /context, /turbo, /teach, /watch, /best, /plus).
+const labMeasure = await load('src/lab-measure.js');
+const labSkills = await load('src/lab-skills.js');
+const labPlan = await load('src/lab-plan.js');
+const labKinds = await load('src/lab-build-kinds.js');
+const labGen = await load('src/lab-gen.js');
+const labMyPacks = await load('src/lab-mypacks.js');
+const labMerge = await load('src/lab-merge.js');
+const labRefusals = await load('src/lab-refusals.js');
+const labPlay = await load('src/lab-playground.js');
+const labSenses = await load('src/lab-senses.js');
+const labContext = await load('src/lab-context.js');
+const ctxMath = await load('public/lab-context-math.js');
+const labTurbo = await load('src/lab-turbo.js');
+const labTeach = await load('src/lab-teach.js');
+const labWatch = await load('src/lab-watch.js');
+const watchMath = await load('public/lab-watch-math.js');
+const labBest = await load('src/lab-best.js');
+const engines = await load('src/engines.js');
+const labPlus = await load('src/lab-plus.js');
+const plusCore = await load('public/lab-plus-core.js');
+// lab-context.js keeps its forgetting window to itself: read from its source text.
+const ctxSrc = fs.readFileSync(path.join(app, 'src', 'lab-context.js'), 'utf8');
+const forgetWindow = Number(ctxSrc.match(/const FORGET_WINDOW = (\d+);/)[1]);
 // clan.js keeps its last list of names (GENERAL) to itself: read from its source text.
 const clanSrc = fs.readFileSync(path.join(app, 'src', 'clan.js'), 'utf8');
 const clanGeneral = eval(clanSrc.slice(clanSrc.indexOf('const GENERAL = ') + 16, clanSrc.indexOf('];', clanSrc.indexOf('const GENERAL = ')) + 1));
@@ -110,6 +134,56 @@ const tables = {
     stepForms: Object.fromEntries(Object.entries(labStepRun.STEP_FORMS).map(([id, f]) => [id, f.needs])),
     protocolSteps: labProtocol.PROTOCOL_STEPS,
     protocolTools: labProtocol.PROTOCOL_TOOLS
+  },
+  labView: {
+    runningTypes: labMeasure.RUNNING_TYPES,
+    minRamGB: labMeasure.MIN_RAM_GB,
+    lessonSkills: labSkills.LESSON_SKILLS.map(({ id, label, hint }) => ({ id, label, hint })),
+    secondsPerLesson: labPlan.SECONDS_PER_LESSON,
+    lessonKinds: labKinds.KINDS,
+    sampleCount: labKinds.SAMPLE_COUNT,
+    buildMax: labPlan.BUILD_MAX,
+    packs: chall.PACKS,
+    pro: { gen: { ...labGen.GEN_DEFAULT }, ctxChoices: labGen.CTX_CHOICES, maxRepeats: labGen.MAX_REPEATS, checks: labMyPacks.CHECKS, settings: guard.SETTINGS, styles: guard.STYLES },
+    classes: chall.CLASSES.map(([id, label, hint]) => ({ id, label, hint })),
+    playMaxGB: labPlay.PLAY_MAX_GB,
+    ladder: labPlay.LADDER,
+    verdicts: labPlay.VERDICTS.map(([lim, words]) => [lim === Infinity ? null : lim, words]),
+    mixWays: labMerge.MIX_WAYS,
+    layerChoices: labRefusals.LAYER_CHOICES.map(([id, label]) => ({ id, label })),
+    kept: labRefusals.KEPT.map(({ id, label }) => ({ id, label })),
+    plainPrompts: labRefusals.PLAIN_PROMPTS,
+    reluctantPrompts: labRefusals.RELUCTANT_PROMPTS,
+    labEngines: engines.LAB_ENGINES,
+    senses: labSenses.SENSES,
+    ways: labSenses.WAYS,
+    builtinLessons: labSenses.BUILTIN_LESSONS,
+    squeeze: ctxMath.SQUEEZE,
+    lengths: ctxMath.LENGTHS,
+    stretch: ctxMath.STRETCH,
+    work: ctxMath.WORK,
+    forgetWindow,
+    guess: labTurbo.GUESS,
+    turboCtx: labTurbo.TURBO_CTX,
+    turboPrompts: Object.keys(labTurbo.TURBO_PROMPTS),
+    trainer: labTeach.TRAINER,
+    fitRows: labTeach.FIT_ROWS,
+    squeezeTypes: labTeach.SQUEEZE_TYPES,
+    watchSkills: labWatch.WATCH_SKILLS.map((s) => ({ id: s.id, label: s.label, count: s.questions.length, questions: s.questions, extra: s.extra === true })),
+    maxSkills: watchMath.MAX_SKILLS,
+    watchFormat: watchMath.FORMAT,
+    perChoices: labWatch.PER_CHOICES,
+    perDefault: labWatch.PER_DEFAULT,
+    ownMax: labWatch.OWN_MAX,
+    watchWords: labWatch.WATCH_WORDS,
+    watchWordsThink: labWatch.WATCH_WORDS_THINK,
+    answers: labBest.ANSWERS,
+    answersDefault: labBest.ANSWERS_DEFAULT,
+    limits: labBest.LIMITS,
+    limitDefault: labBest.LIMIT_DEFAULT,
+    good: labBest.GOOD,
+    gap: labBest.GAP,
+    taste: { questions: labPlus.TASTE_QUESTIONS, min: labPlus.TASTE_MIN, max: labPlus.TASTE_MAX, judgeMin: plusCore.JUDGE_MIN }
   }
 };
 fs.mkdirSync(out, { recursive: true });

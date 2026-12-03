@@ -1,0 +1,81 @@
+// Writes the brain files of the parity home lab-brains (tests/homes/lab-brains/home/own/...): GGUF headers shaped
+// like real brains (made of experts, dense, with their own guesser, full size), a picture reader, with every tensor
+// named and sized but no weights. Each is saved as "<name>.sparse-<bytes>", which the parity test copies as <name>
+// stretched to the real file's size without writing it, so the Lab's facts and sizes read as for a real brain.
+//   node brain/tools/lab-fixtures.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const homes = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'homes');
+const T = { U32: 4, F32: 6, BOOL: 7, STRING: 8, ARRAY: 9 };
+// ggml types: [values per block, bytes per block], for laying the tensors out one after another.
+const BLOCK = { 0: [1, 4], 1: [1, 2], 8: [32, 34], 12: [256, 144], 14: [256, 210], 30: [1, 2] };
+
+function gguf(kv, tensors) {
+  const parts = [];
+  const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); parts.push(b); };
+  const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); parts.push(b); };
+  const str = (s) => { const b = Buffer.from(s, 'utf8'); u64(b.length); parts.push(b); };
+  parts.push(Buffer.from('GGUF', 'latin1'));
+  u32(3); u64(tensors.length); u64(kv.length);
+  for (const [k, type, v] of kv) {
+    str(k); u32(type);
+    if (type === T.STRING) str(v);
+    else if (type === T.U32) u32(v);
+    else if (type === T.F32) { const b = Buffer.alloc(4); b.writeFloatLE(v); parts.push(b); }
+    else if (type === T.BOOL) parts.push(Buffer.from([v ? 1 : 0]));
+    else if (type === T.ARRAY) { const [it, list] = v; u32(it); u64(list.length); for (const x of list) { if (it === T.STRING) str(x); else u32(x); } }
+  }
+  let off = 0;
+  for (const [name, dims, type] of tensors) {
+    str(name); u32(dims.length); for (const d of dims) u64(d); u32(type); u64(off);
+    const [per, bytes] = BLOCK[type];
+    off += Math.ceil(((dims[0] / per) * bytes * dims.slice(1).reduce((a, n) => a * n, 1)) / 32) * 32;
+  }
+  return Buffer.concat(parts);
+}
+const layers = (n, per) => Array.from({ length: n }, (_, i) => per.map(([name, dims, type]) => [`blk.${i}.${name}`, dims, type])).flat();
+function brain({ arch, name, ft, blocks, ctx = 40960, experts = 0, used = 0, nextn = 0, embd, tensors }) {
+  const a = (k, type, v) => [`${arch}.${k}`, type, v];
+  return gguf([
+    ['general.architecture', T.STRING, arch], ['general.name', T.STRING, name], ['general.file_type', T.U32, ft],
+    a('context_length', T.U32, ctx), a('block_count', T.U32, blocks), a('embedding_length', T.U32, embd),
+    a('attention.head_count_kv', T.U32, 4), a('attention.key_length', T.U32, 128),
+    ...(experts ? [a('expert_count', T.U32, experts), a('expert_used_count', T.U32, used)] : []),
+    ...(nextn ? [a('nextn_predict_layers', T.U32, nextn)] : []),
+    ['tokenizer.ggml.tokens', T.ARRAY, [T.STRING, ['<|endoftext|>', 'hello']]],
+    ['tokenizer.chat_template', T.STRING, '{{ messages }}']
+  ], tensors);
+}
+
+const MOE = brain({ arch: 'qwen3moe', name: 'Qwen3 30B A3B', ft: 15, blocks: 48, experts: 128, used: 8, embd: 2048, tensors: [
+  ['token_embd.weight', [2048, 151936], 12],
+  ...layers(48, [['attn_q.weight', [2048, 4096], 12], ['ffn_gate_inp.weight', [2048, 128], 0], ['ffn_gate_exps.weight', [2048, 768, 128], 12], ['ffn_up_exps.weight', [2048, 768, 128], 12], ['ffn_down_exps.weight', [768, 2048, 128], 14]]),
+  ['output.weight', [2048, 151936], 14]
+] });
+const DENSE = brain({ arch: 'qwen3', name: 'Qwen3 4B', ft: 15, blocks: 36, embd: 2560, tensors: [
+  ['token_embd.weight', [2560, 151936], 12],
+  ...layers(36, [['attn_q.weight', [2560, 4096], 12], ['ffn_up.weight', [2560, 9728], 12], ['ffn_down.weight', [9728, 2560], 14]])
+] });
+const MTP = brain({ arch: 'qwen35moe', name: 'Qwen3.6-35B-A3B', ft: 12, blocks: 41, ctx: 262144, experts: 256, used: 8, nextn: 1, embd: 2048, tensors: [
+  ['token_embd.weight', [2048, 248320], 14],
+  ...layers(40, [['ffn_gate_exps.weight', [2048, 512, 256], 12], ['ffn_down_exps.weight', [512, 2048, 256], 14]]),
+  ['blk.40.nextn.eh_proj.weight', [4096, 2048], 12]
+] });
+const FULL = brain({ arch: 'llama', name: 'Tiny Full', ft: 32, blocks: 2, embd: 64, tensors: [['token_embd.weight', [64, 32000], 30], ...layers(2, [['ffn_up.weight', [64, 256], 30]])] });
+const MADE = brain({ arch: 'qwen3', name: 'Made Small', ft: 7, blocks: 28, embd: 2048, tensors: [['token_embd.weight', [2048, 151936], 8], ...layers(28, [['ffn_up.weight', [2048, 6144], 8]])] });
+const READER = gguf([['general.architecture', T.STRING, 'clip'], ['clip.has_vision_encoder', T.BOOL, true], ['clip.has_audio_encoder', T.BOOL, false], ['general.file_type', T.U32, 1]], [['v.patch_embd.weight', [14, 14, 3, 1152], 1], ['mm.0.weight', [1152, 2048], 1]]);
+
+const put = (home, rel, buf, bytes) => {
+  const f = path.join(homes, home, 'home', `${rel}.sparse-${bytes}`);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, buf);
+};
+put('lab-brains', 'own/qwen3-30b-a3b-q4_k_m.gguf', MOE, 18556686752);
+put('lab-brains', 'own/qwen3-30b-a3b-mmproj-f16.gguf', READER, 880000000);
+put('lab-brains', 'own/qwen3-4b-q4_k_m.gguf', DENSE, 2497281120);
+put('lab-brains', 'own/qwen3.6-35b-a3b-q3.gguf', MTP, 16845511648);
+put('lab-brains', 'own/tiny-full-bf16.gguf', FULL, 1200000000);
+put('lab-brains', 'models/bob/lab/made-small.gguf', MADE, 2175000000);
+console.log('wrote the lab-brains home\'s brain files');

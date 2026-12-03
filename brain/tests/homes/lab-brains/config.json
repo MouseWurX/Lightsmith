@@ -1,0 +1,81 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "forgeDir": "<ROOT>/home/forge-here",
+ "gpuVramGB": 24,
+ "labEngine": "brainengine",
+ "labPro": true,
+ "labRecheck": true,
+ "labExtras": {
+  "tellPhone": true,
+  "hoverWords": "yes"
+ },
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {},
+  "noEyes": [
+   "own-moe"
+  ],
+  "turbo": {
+   "own-moe": {
+    "draft": "own-dense",
+    "n": 4
+   }
+  }
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "ownModels": [
+  {
+   "id": "own-moe",
+   "name": "Big Experts",
+   "gguf": "<ROOT>/home/own/qwen3-30b-a3b-q4_k_m.gguf",
+   "mmproj": "<ROOT>/home/own/qwen3-30b-a3b-mmproj-f16.gguf"
+  },
+  {
+   "id": "own-dense",
+   "name": "Small Dense",
+   "gguf": "<ROOT>/home/own/qwen3-4b-q4_k_m.gguf"
+  },
+  {
+   "id": "own-mtp",
+   "name": "Own Guesser",
+   "gguf": "<ROOT>/home/own/qwen3.6-35b-a3b-q3.gguf"
+  },
+  {
+   "id": "own-full",
+   "name": "Tiny Full",
+   "gguf": "<ROOT>/home/own/tiny-full-bf16.gguf"
+  },
+  {
+   "id": "own-broken",
+   "name": "Broken",
+   "gguf": "<ROOT>/home/own/broken.gguf"
+  },
+  {
+   "id": "own-empty",
+   "name": "Empty",
+   "gguf": "<ROOT>/home/own/empty.gguf",
+   "mmproj": "<ROOT>/home/own/broken.gguf"
+  }
+ ],
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ }
+}
