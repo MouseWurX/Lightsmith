@@ -1,0 +1,20 @@
+{
+ "thumbs": {
+  "hashes": {
+   "tool.json": "42d9c92aa707be480c7c0acd3f330dae0ea2703c13f847093bba84b6a6cff585",
+   "tool.mjs": "8c82a9fbc4d25d149821309f8ad2a57ec49665d53b27fb39284e314603f9d3e8"
+  },
+  "at": 2
+ },
+ "shelved": {
+  "hashes": {
+   "tool.mjs": "8c82a9fbc4d25d149821309f8ad2a57ec49665d53b27fb39284e314603f9d3e8"
+  },
+  "deleted": 4102444799997,
+  "what": "Old one"
+ },
+ "expired": {
+  "hashes": {},
+  "deleted": 5
+ }
+}

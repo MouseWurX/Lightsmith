@@ -1,0 +1,34 @@
+{
+  "GET /api/honesty": {
+    "status": 200,
+    "body": {
+      "scores": {}
+    }
+  },
+  "GET /api/prompts": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "prompts": [],
+      "starters": [
+        {
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "name": "Explain simply",
+          "text": "Explain {topic} in plain words, as if I'm new to it."
+        },
+        {
+          "name": "Check my writing",
+          "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}"
+        },
+        {
+          "name": "Plan my day",
+          "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}"
+        }
+      ],
+      "canPick": false
+    }
+  }
+}

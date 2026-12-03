@@ -1,0 +1,9 @@
+[
+ { "id": "qwen3-4b", "name": "Qwen3 4B Instruct 2507", "kind": "model", "state": "done", "addedAt": 1764000000000, "doneAt": 4102444800000, "done": 2497281120, "total": 2497281120, "tries": 1 },
+ { "id": "z-image-turbo", "name": "Z-Image Turbo", "kind": "model", "state": "downloading", "addedAt": 1764000001000, "done": 1200000000, "total": 20690153236, "tries": 2 },
+ { "id": "engine:sdcpp", "name": "stable-diffusion.cpp", "kind": "engine", "state": "queued", "addedAt": 1764000002000 },
+ { "id": "gpt-oss-20b", "name": "gpt-oss 20B", "kind": "model", "state": "error", "addedAt": 1764000003000, "error": "The download stopped (network).", "tries": 3, "retryAt": 4102444800000, "viaOllama": false },
+ { "id": "old-one", "name": "Old one", "kind": "model", "state": "cancelled", "addedAt": 1, "doneAt": 1 },
+ { "id": "no-name", "kind": "model", "state": "paused" },
+ { "id": 7, "name": "Number id", "state": "paused" }
+]

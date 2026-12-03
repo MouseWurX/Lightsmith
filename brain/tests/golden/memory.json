@@ -1,0 +1,9 @@
+{
+  "GET /api/memory/text": {
+    "status": 200,
+    "body": {
+      "text": "﻿# Memory\r\n- likes tea\r\n- bad byte: � here, and a zero: \u0000\n",
+      "locked": false
+    }
+  }
+}

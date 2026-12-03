@@ -1,0 +1,72 @@
+{
+ "howtos": [
+  {
+   "id": "h1",
+   "name": "Back up",
+   "when": "asked to back up",
+   "steps": [
+    "a",
+    "b",
+    "c"
+   ],
+   "made": 10,
+   "used": 1,
+   "vec": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "id": "h2",
+   "name": "Tidy",
+   "when": "",
+   "steps": [
+    "a",
+    "b",
+    "c"
+   ],
+   "made": 30,
+   "lastUsed": 5
+  },
+  {
+   "id": "h3",
+   "name": "Newest",
+   "steps": [
+    "a",
+    "b",
+    "c"
+   ],
+   "made": 20
+  },
+  {
+   "id": "h4",
+   "name": "On the shelf",
+   "when": "rarely",
+   "steps": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "made": 1,
+   "deleted": 4102444799995,
+   "vec": [
+    1
+   ]
+  },
+  {
+   "id": "h5",
+   "name": "Long gone",
+   "steps": [
+    "a"
+   ],
+   "deleted": 1000
+  },
+  {
+   "id": "h6",
+   "name": "Shelf two",
+   "steps": "abc",
+   "deleted": 4102444799999
+  }
+ ]
+}

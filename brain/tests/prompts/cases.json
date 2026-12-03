@@ -2494,6 +2494,61 @@
         }
       ]
     },
+    "offer-download": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "hardware": {
+        "freeGB": 500
+      },
+      "turns": [
+        {
+          "text": "Paint me a lighthouse at dusk, and read it out to me after.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "pictures"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "voice"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "offer_setup",
+              "arguments": {
+                "what": "pictures"
+              }
+            }
+          ]
+        },
+        {
+          "content": "I can't paint or speak yet: two cards under the chat set both up, and I carry on after."
+        }
+      ]
+    },
     "remember-saved": {
       "settings": {
         "userName": "Sam",

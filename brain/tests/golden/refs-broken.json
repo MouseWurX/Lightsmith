@@ -1,0 +1,8 @@
+{
+  "GET /api/refs": {
+    "status": 500,
+    "body": {
+      "error": "Cannot read properties of null (reading 'width')"
+    }
+  }
+}

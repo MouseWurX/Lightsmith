@@ -32,6 +32,15 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_
 
 [dev-dependencies]
 
+# The parity homes' small programs are shell scripts; on Windows the parity test puts this in their place (see it).
+# Only tests use it.
+[[bin]]
+name = "stand-in"
+path = "tests/support/stand_in.rs"
+test = false
+bench = false
+doc = false
+
 # The engine's life test is its own fake llama-server (see the test), so it runs without libtest.
 [[test]]
 name = "engine_life"

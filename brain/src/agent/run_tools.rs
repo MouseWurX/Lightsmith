@@ -135,9 +135,17 @@ fn cfg_str(env: &Env, k: &str) -> String {
 
 /// config.js isInside: the same folder or under it, with links resolved where they exist.
 pub(crate) fn is_inside(root: &Path, target: &Path) -> bool {
-    let norm = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let norm = |p: &Path| {
+        let r = js::ps(&js::real(&js::resolve(p)));
+        if cfg!(windows) {
+            r.to_lowercase()
+        } else {
+            r
+        }
+    };
     let (r, t) = (norm(root), norm(target));
-    t == r || t.starts_with(&r)
+    let sep = std::path::MAIN_SEPARATOR;
+    t == r || t.starts_with(&if r.ends_with(sep) { r.clone() } else { format!("{r}{sep}") })
 }
 
 pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
@@ -179,7 +187,7 @@ pub(crate) fn resolve_user_path(env: &Env, p: &str) -> Result<PathBuf, String> {
     }
     let p = if p == "~" || p.starts_with("~/") || p.starts_with("~\\") { format!("{}{}", env.home_dir, &p[1..]) } else { p.to_string() };
     let path = PathBuf::from(&p);
-    if !path.is_absolute() {
+    if !js::is_abs(&p) {
         let base = Path::new(&p).file_name().map(|b| b.to_string_lossy().to_string()).filter(|b| !b.is_empty()).unwrap_or("notes.txt".into());
         return Err(format!("Please give a full path. The home folder is {}, so like {}", env.home_dir, Path::new(&env.home_dir).join("Documents").join(base).display()));
     }

@@ -1,0 +1,2176 @@
+{
+  "GET /api/lab/pipelines": {
+    "status": 200,
+    "body": {
+      "pipelines": [
+        {
+          "name": "Beta",
+          "slug": "beta",
+          "steps": [
+            {
+              "id": "pii-scrub",
+              "form": {}
+            }
+          ],
+          "notes": "",
+          "made": "2026-11-06T10:00:00.000Z",
+          "changed": "2026-11-06T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": 0,
+            "running": false,
+            "done": false,
+            "cost": 0,
+            "state": "not started"
+          },
+          "chart": [],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            }
+          ]
+        },
+        {
+          "name": "Alpha",
+          "slug": "alpha",
+          "steps": [
+            {
+              "id": "baseline-eval",
+              "form": {}
+            },
+            {
+              "id": "logit-capture",
+              "form": {
+                "set": "a"
+              }
+            },
+            {
+              "id": "harm-eval",
+              "form": {}
+            },
+            {
+              "id": "full-fine-tune",
+              "form": {}
+            },
+            {
+              "id": "pii-scrub",
+              "form": {}
+            },
+            {
+              "id": "distillation",
+              "form": {}
+            },
+            {
+              "id": "bogus-step",
+              "form": {}
+            },
+            {
+              "id": "lora",
+              "form": {}
+            }
+          ],
+          "notes": "first",
+          "skipped": [
+            4
+          ],
+          "made": "2026-11-01T10:00:00.000Z",
+          "changed": "2026-11-05T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "baseline-eval",
+                "name": "Baseline eval",
+                "on": "here",
+                "state": "done",
+                "run": "run-a1",
+                "outputs": [
+                  {
+                    "kind": "report",
+                    "path": "/x/report.md",
+                    "name": "report"
+                  }
+                ],
+                "scores": {
+                  "acc": 0.5,
+                  "speed": "x"
+                },
+                "cost": 1.234
+              },
+              {
+                "i": 1,
+                "id": "logit-capture",
+                "name": "Logit capture (top-K)",
+                "on": "rented",
+                "state": "running",
+                "run": "run-a2",
+                "outputs": [],
+                "scores": {
+                  "acc": 0.7,
+                  "loss": 2
+                },
+                "cost": 2.5
+              },
+              {
+                "i": 2,
+                "id": "harm-eval",
+                "name": "Harm eval",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 3,
+                "id": "full-fine-tune",
+                "name": "Full fine-tune (SFT)",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 4,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "skipped",
+                "run": "run-a4",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 5,
+                "id": "distillation",
+                "name": "Distillation",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 6,
+                "id": "bogus-step",
+                "name": "bogus-step",
+                "on": "here",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 7,
+                "id": "lora",
+                "name": "LoRA",
+                "on": "rented",
+                "state": "waiting",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": 1,
+            "running": true,
+            "done": false,
+            "cost": 3.73,
+            "state": "running"
+          },
+          "chart": [
+            {
+              "score": "acc",
+              "points": [
+                {
+                  "i": 0,
+                  "name": "Baseline eval",
+                  "v": 0.5
+                },
+                {
+                  "i": 1,
+                  "name": "Logit capture (top-K)",
+                  "v": 0.7
+                }
+              ]
+            },
+            {
+              "score": "loss",
+              "points": [
+                {
+                  "i": 1,
+                  "name": "Logit capture (top-K)",
+                  "v": 2
+                }
+              ]
+            }
+          ],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            },
+            {
+              "on": "rented",
+              "steps": [
+                1,
+                2,
+                3
+              ],
+              "draft": {
+                "run": "alpha-2",
+                "steps": [
+                  "logit-capture",
+                  "harm-eval",
+                  "full-fine-tune"
+                ],
+                "plan_keys": [
+                  "train_teacher"
+                ],
+                "hours_max": 0,
+                "dollars_max": 0,
+                "note": "Caps start at 0. Nothing rents until you type them and press Start in the Forge."
+              }
+            },
+            {
+              "on": "here",
+              "steps": [
+                4
+              ],
+              "draft": null
+            },
+            {
+              "on": "rented",
+              "steps": [
+                5,
+                7
+              ],
+              "draft": {
+                "run": "alpha-6",
+                "steps": [
+                  "distillation",
+                  "lora"
+                ],
+                "plan_keys": [
+                  "heal"
+                ],
+                "hours_max": 0,
+                "dollars_max": 0,
+                "note": "Caps start at 0. Nothing rents until you type them and press Start in the Forge."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gamma",
+          "slug": "gamma",
+          "steps": [
+            {
+              "id": "pii-scrub",
+              "form": {}
+            },
+            {
+              "id": "dataset-cleaning",
+              "form": {}
+            },
+            {
+              "id": "eval-sets",
+              "form": {}
+            }
+          ],
+          "skipped": [
+            2
+          ],
+          "notes": "",
+          "changed": "2026-11-04T10:00:00.000Z",
+          "progress": {
+            "steps": [
+              {
+                "i": 0,
+                "id": "pii-scrub",
+                "name": "PII scrub",
+                "on": "here",
+                "state": "done",
+                "run": "run-g0",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              },
+              {
+                "i": 1,
+                "id": "dataset-cleaning",
+                "name": "Dataset cleaning",
+                "on": "here",
+                "state": "done",
+                "run": "run-g1",
+                "outputs": [],
+                "scores": {
+                  "kept": 120
+                },
+                "cost": null
+              },
+              {
+                "i": 2,
+                "id": "eval-sets",
+                "name": "Eval and probe sets",
+                "on": "here",
+                "state": "skipped",
+                "run": "",
+                "outputs": [],
+                "scores": {},
+                "cost": null
+              }
+            ],
+            "next": -1,
+            "running": false,
+            "done": true,
+            "cost": 0,
+            "state": "done"
+          },
+          "chart": [
+            {
+              "score": "kept",
+              "points": [
+                {
+                  "i": 1,
+                  "name": "Dataset cleaning",
+                  "v": 120
+                }
+              ]
+            }
+          ],
+          "blocks": [
+            {
+              "on": "here",
+              "steps": [
+                0
+              ],
+              "draft": null
+            },
+            {
+              "on": "here",
+              "steps": [
+                1
+              ],
+              "draft": null
+            },
+            {
+              "on": "here",
+              "steps": [
+                2
+              ],
+              "draft": null
+            }
+          ]
+        }
+      ],
+      "protocol": {
+        "name": "The whole protocol",
+        "steps": [
+          {
+            "id": "baseline-eval",
+            "form": {}
+          },
+          {
+            "id": "pii-scrub",
+            "form": {}
+          },
+          {
+            "id": "dataset-cleaning",
+            "form": {}
+          },
+          {
+            "id": "preference-pairs",
+            "form": {}
+          },
+          {
+            "id": "abliteration",
+            "form": {}
+          },
+          {
+            "id": "expert-profiling",
+            "form": {}
+          },
+          {
+            "id": "router-visualisation",
+            "form": {}
+          },
+          {
+            "id": "full-fine-tune",
+            "form": {}
+          },
+          {
+            "id": "lora",
+            "form": {}
+          },
+          {
+            "id": "iterative-pruning",
+            "form": {}
+          },
+          {
+            "id": "distillation",
+            "form": {}
+          },
+          {
+            "id": "multi-objective",
+            "form": {}
+          },
+          {
+            "id": "on-policy-grpo",
+            "form": {}
+          },
+          {
+            "id": "model-merging",
+            "form": {}
+          },
+          {
+            "id": "weight-editing",
+            "form": {}
+          },
+          {
+            "id": "publish",
+            "form": {}
+          }
+        ]
+      }
+    }
+  },
+  "GET /api/lab/protocol": {
+    "status": 200,
+    "body": {
+      "found": true,
+      "looked": [],
+      "tools": {
+        "clean": true,
+        "pairs": true,
+        "sweep": false
+      },
+      "steps": [
+        {
+          "id": "baseline",
+          "title": "Baseline and data",
+          "where": "here",
+          "what": "Score the brain as it is. Clean the lessons into a new version and make the right-vs-wrong pairs, with the teacher's odds.",
+          "tool": "clean"
+        },
+        {
+          "id": "clean-first",
+          "title": "Clean first",
+          "where": "here",
+          "what": "Find a bias or refusal direction, try it live, and take it out only on your go. Answers made with a change switched on are for checking only, never lessons.",
+          "tool": "refusals"
+        },
+        {
+          "id": "train",
+          "title": "Train the full brain",
+          "where": "rented",
+          "what": "Teach the whole brain the targets before any cut. A trained brain keeps about twice as much when cut hard.",
+          "tool": "forge"
+        },
+        {
+          "id": "analyse",
+          "title": "One analysis pass",
+          "where": "both",
+          "what": "Expert scores, experts by layer, and which experts each target uses, all on the same sample chats. The data is kept.",
+          "tool": "sweep"
+        },
+        {
+          "id": "cut",
+          "title": "Cut in steps",
+          "where": "both",
+          "what": "One rung at a time, folding the dropped experts into the kept ones.",
+          "tool": "forge"
+        },
+        {
+          "id": "heal",
+          "title": "Teach it back",
+          "where": "rented",
+          "what": "Copy the uncut brain's odds, so the cut Bob acts like it did before the cut.",
+          "tool": "forge"
+        },
+        {
+          "id": "targets",
+          "title": "Several targets",
+          "where": "rented",
+          "what": "Right-vs-wrong pairs (ORPO, DPO or KTO), each target with its own weight and its own grade.",
+          "tool": "forge"
+        },
+        {
+          "id": "finish",
+          "title": "On-policy finish and reward pass",
+          "where": "rented",
+          "what": "The small Bob writes its own answers and the teacher grades them; then a reward pass on tool calls, kept only if no target drops.",
+          "tool": "forge"
+        },
+        {
+          "id": "blend",
+          "title": "Blend",
+          "where": "rented",
+          "what": "Mix back toward the uncut brain if general knowledge slipped; a short re-teach if the blend lost something.",
+          "tool": "forge"
+        },
+        {
+          "id": "surgery",
+          "title": "Final surgery",
+          "where": "both",
+          "what": "Sweep the live dials per target here; bake only the edits that help and hurt nothing, on your go. Every cut or dial is a new version, kept only if it passes the held-out checks (tools, quiz, evil and fiction checks).",
+          "tool": "sweep"
+        },
+        {
+          "id": "publish",
+          "title": "Publish",
+          "where": "here",
+          "what": "Only on your go, after scrubbing, with the benchmark report beside it.",
+          "tool": ""
+        }
+      ],
+      "sets": [
+        {
+          "id": "set-a",
+          "name": "My set",
+          "count": 2,
+          "cleaned": true,
+          "changes": "# Changes\n\n- dropped 3\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "id": "set-b",
+          "name": "set-b",
+          "count": 1,
+          "cleaned": false,
+          "changes": ""
+        }
+      ],
+      "pairs": [
+        {
+          "id": "a-set",
+          "pairs": 0,
+          "marked": 3,
+          "kind": "bob"
+        },
+        {
+          "id": "b-set",
+          "pairs": 12,
+          "marked": 0,
+          "kind": "teacher"
+        }
+      ],
+      "sweeps": [
+        {
+          "name": "expert-sweep-2026-11-07.md",
+          "text": "# Sweep 6\n"
+        },
+        {
+          "name": "expert-sweep-2026-11-06.md",
+          "text": "# Sweep 5\n"
+        },
+        {
+          "name": "expert-sweep-2026-11-05.md",
+          "text": "# Sweep 4\n"
+        },
+        {
+          "name": "expert-sweep-2026-11-04.md",
+          "text": "# Sweep 3\n"
+        },
+        {
+          "name": "expert-sweep-2026-11-03.md",
+          "text": "# Sweep 2\n"
+        }
+      ],
+      "job": {
+        "tool": "clean",
+        "state": "running",
+        "at": 12,
+        "message": "",
+        "tail": [
+          "line 8",
+          "line 9",
+          "line 10",
+          "line 11",
+          "line 12",
+          "line 13",
+          "line 14",
+          "line 15",
+          "line 16",
+          "line 17",
+          "line 18",
+          "line 19"
+        ]
+      }
+    }
+  },
+  "GET /api/lab/senses": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "senses": {
+        "sight": {
+          "label": "eyes",
+          "give": "Give it eyes",
+          "has": "sees pictures",
+          "pack": "Looking at pictures",
+          "try": "Look at a picture"
+        },
+        "hearing": {
+          "label": "ears",
+          "give": "Give it ears",
+          "has": "hears sounds",
+          "pack": "Listening",
+          "try": "Listen to a sound"
+        }
+      },
+      "ways": [
+        {
+          "id": "heal",
+          "title": "Sharpen a borrowed reader",
+          "what": "A short teach-back on picture (or sound) lessons, so the borrowed translator lines up with this brain again. The eye or ear itself never changes.",
+          "hours": 3
+        },
+        {
+          "id": "projector",
+          "title": "Train a new translator",
+          "what": "For a brain with no relative to borrow from: keep a ready-made eye or ear as it is, and train only the translator, then a short pass on questions about pictures. The text brain doesn't change in the first step, so it can't get worse at text.",
+          "hours": 24
+        },
+        {
+          "id": "full",
+          "title": "Teach the text brain too",
+          "what": "After a new translator, the text brain learns from picture lessons as well. Better at pictures, costs more, and can cost a little text skill, so Measure before and after.",
+          "hours": 30
+        }
+      ],
+      "builtinLessons": 600,
+      "brains": [],
+      "catalog": [
+        {
+          "id": "cat-92b3ee358c",
+          "name": "Gemma 4 26B's reader",
+          "family": "Gemma",
+          "from": "gemma4-26b",
+          "repo": "ggml-org/gemma-4-26B-A4B-it-GGUF",
+          "revision": "bb4531cda34d1ea09d9814959ed4d5833cf2a4c8",
+          "file": "mmproj-gemma-4-26B-A4B-it-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-8bc369ddf0",
+          "name": "Gemma 4 E4B's reader",
+          "family": "Gemma",
+          "from": "gemma4-e4b",
+          "repo": "ggml-org/gemma-4-E4B-it-GGUF",
+          "revision": "a69f018d7678a2b9f5e705f8903d6fb29b9b25dc",
+          "file": "mmproj-gemma-4-E4B-it-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.5,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-5028bf3f4a",
+          "name": "Qwen3.6 27B's reader",
+          "family": "Qwen",
+          "from": "qwen3.6-27b",
+          "repo": "unsloth/Qwen3.6-27B-GGUF",
+          "revision": "82d411acf4a06cfb8d9b073a5211bf410bfc29bf",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.6-27B-mmproj-F16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-01e20f8541",
+          "name": "Qwen3.5 9B's reader",
+          "family": "Qwen",
+          "from": "qwen3.5-9b",
+          "repo": "unsloth/Qwen3.5-9B-GGUF",
+          "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.5-9B-mmproj-F16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-9f5cc45c2e",
+          "name": "Qwen3.5 4B's reader",
+          "family": "Qwen",
+          "from": "qwen3.5-4b",
+          "repo": "unsloth/Qwen3.5-4B-GGUF",
+          "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.5-4B-mmproj-F16.gguf",
+          "sizeGB": 0.6,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-ac1e9d2f39",
+          "name": "Qwen3.5 2B's reader",
+          "family": "Qwen",
+          "from": "qwen3.5-2b",
+          "repo": "unsloth/Qwen3.5-2B-GGUF",
+          "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.5-2B-mmproj-F16.gguf",
+          "sizeGB": 0.6,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-2c81ae0be5",
+          "name": "Gemma 4 E2B's reader",
+          "family": "Gemma",
+          "from": "gemma4-e2b",
+          "repo": "ggml-org/gemma-4-E2B-it-GGUF",
+          "revision": "b4243c156154b6dca9324415f8c7ccc098b4aed1",
+          "file": "mmproj-gemma-4-E2B-it-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.5,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-a50ea85f22",
+          "name": "Qwen3.6 35B-A3B's reader",
+          "family": "Qwen",
+          "from": "qwen3.6-35b-a3b",
+          "repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
+          "revision": "a483e9e6cbd595906af30beda3187c2663a1118c",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.6-35B-A3B-mmproj-F16.gguf",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-819b8ee8a6",
+          "name": "Qwen3.6 27B Heretic's reader",
+          "family": "Qwen",
+          "from": "qwen3.6-27b-heretic",
+          "repo": "llmfan46/Qwen3.6-27B-uncensored-heretic-v2-Native-MTP-Preserved-GGUF",
+          "revision": "a6b6a6d9385fe7850644e56bfdc93a04a6cb2ee8",
+          "file": "Qwen3.6-27B-mmproj-BF16.gguf",
+          "saveAs": "Qwen3.6-27B-Heretic-mmproj-BF16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-e01779258b",
+          "name": "Qwen 3.8 27B Heretic's reader",
+          "family": "Qwen",
+          "from": "qwen3.8-27b-heretic",
+          "repo": "0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF",
+          "revision": "ab8d7bd81d03117501e4da60cccdff4c80f0eea0",
+          "file": "mmproj-Qwen3.8-27B-Q8_0.gguf",
+          "saveAs": "Qwen3.8-27B-Heretic-mmproj-Q8_0.gguf",
+          "sizeGB": 0.6,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-8bc7e5b717",
+          "name": "Gemma 4 31B Heretic's reader",
+          "family": "Gemma",
+          "from": "gemma4-31b-heretic",
+          "repo": "ggml-org/gemma-4-31B-it-GGUF",
+          "revision": "3d47a7e680fb9526dcac74335858f0f31acc9c27",
+          "file": "mmproj-gemma-4-31B-it-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-cc904fdae5",
+          "name": "Qwen2.5 VL 7B's reader",
+          "family": "Qwen",
+          "from": "qwen2.5-vl-7b",
+          "repo": "unsloth/Qwen2.5-VL-7B-Instruct-GGUF",
+          "revision": "68bb8bc4b7df5289c143aaec0ab477a7d4051aab",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen2.5-VL-7B-Instruct-mmproj-F16.gguf",
+          "sizeGB": 1.3,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-31befa762e",
+          "name": "GLM-OCR's reader",
+          "family": "GLM",
+          "from": "glm-ocr",
+          "repo": "ggml-org/GLM-OCR-GGUF",
+          "revision": "65a42de1148dbed2297e922b5dbc7d9b70c36578",
+          "file": "mmproj-GLM-OCR-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.5,
+          "license": "MIT"
+        },
+        {
+          "id": "cat-1e21f52d8d",
+          "name": "PaddleOCR-VL 1.6's reader",
+          "family": "PaddleOCR",
+          "from": "paddleocr-vl-1.6",
+          "repo": "PaddlePaddle/PaddleOCR-VL-1.6-GGUF",
+          "revision": "511b09642bb324401f15f97cc23bc67e8f0a291d",
+          "file": "PaddleOCR-VL-1.6-GGUF-mmproj.gguf",
+          "saveAs": "",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-7261951bfc",
+          "name": "Nemotron 3.5 Bolt E4B's reader",
+          "family": "Nemotron",
+          "from": "nemotron-3.5-bolt-e4b",
+          "repo": "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF",
+          "revision": "b738967d6da3441a7d1c71fcec15e49e32e16ecd",
+          "file": "mmproj-Q8_0.gguf",
+          "saveAs": "Nemotron-3.5-Bolt-E4B-mmproj-Q8_0.gguf",
+          "sizeGB": 0.5,
+          "license": "OpenMDW 1.1"
+        },
+        {
+          "id": "cat-9d4354d831",
+          "name": "Qwen3.5 0.8B's reader",
+          "family": "Qwen",
+          "from": "qwen3.5-0.8b",
+          "repo": "unsloth/Qwen3.5-0.8B-GGUF",
+          "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.5-0.8B-mmproj-F16.gguf",
+          "sizeGB": 0.2,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-2cf090d631",
+          "name": "MiMo-V2.6 9B (Qwen3.5 9B distill)'s reader",
+          "family": "Qwen",
+          "from": "mimo-9b",
+          "repo": "ggml-org/MiMo-V2.6-Distill-Qwen-9B-GGUF",
+          "revision": "81baddc39bc48924a88e87b8d31aceb03058e559",
+          "file": "mmproj-MiMo-V2.6-Distill-Qwen-9B-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.6,
+          "license": "MIT"
+        },
+        {
+          "id": "cat-2ac41d5d84",
+          "name": "Ministral 3 8B's reader",
+          "family": "Mistral",
+          "from": "ministral-3-8b",
+          "repo": "unsloth/Ministral-3-8B-Instruct-2512-GGUF",
+          "revision": "3731507ec3e867db16d620f73e14d689125758f4",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Ministral-3-8B-mmproj-F16.gguf",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-ba01bf3fdd",
+          "name": "Gemma 4 12B's reader",
+          "family": "Gemma",
+          "from": "gemma4-12b",
+          "repo": "ggml-org/gemma-4-12B-it-GGUF",
+          "revision": "202658970530b31541cd0b645a9c198bed2a615e",
+          "file": "mmproj-gemma-4-12B-it-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.1,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-b836a327ba",
+          "name": "Ministral 3 14B's reader",
+          "family": "Mistral",
+          "from": "ministral-3-14b",
+          "repo": "mistralai/Ministral-3-14B-Instruct-2512-GGUF",
+          "revision": "74fac473c43357d7fb2671713608183cc72496d0",
+          "file": "Ministral-3-14B-Instruct-2512-BF16-mmproj.gguf",
+          "saveAs": "",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-db0dcd73dd",
+          "name": "Devstral Small 2 24B's reader",
+          "family": "Mistral",
+          "from": "devstral-small-2",
+          "repo": "unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF",
+          "revision": "6e458b8add42681bfd023de5eab93637694aaf82",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Devstral-Small-2-mmproj-F16.gguf",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-dc0bc301b8",
+          "name": "Nemotron 3.5 Bolt 74B-A9B's reader",
+          "family": "Nemotron",
+          "from": "nemotron-3.5-bolt-74b",
+          "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
+          "revision": "e0fecb69cb3e5e4c5e8a056fa2aec98c78e91246",
+          "file": "mmproj-NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB.gguf",
+          "saveAs": "",
+          "sizeGB": 1.6,
+          "license": "OpenMDW 1.1"
+        },
+        {
+          "id": "cat-d993683ce2",
+          "name": "Qwen3.5 4B Abliterated (huihui)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.5-4b-abliterated",
+          "repo": "mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF",
+          "revision": "9d3aebb998fcf084086a3d1c60c31035fcfbf8e1",
+          "file": "Huihui-Qwen3.5-4B-abliterated.mmproj-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.3,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-aade62b7a6",
+          "name": "Qwen3.5 2B Abliterated (huihui)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.5-2b-abliterated",
+          "repo": "mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF",
+          "revision": "7f5aee7d2dc4df18bd67eab85ea81e0bc2e98a2c",
+          "file": "Huihui-Qwen3.5-2B-abliterated.mmproj-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.3,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-683d7872a2",
+          "name": "Qwen3.5 0.8B Abliterated (huihui)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.5-0.8b-abliterated",
+          "repo": "mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF",
+          "revision": "a8afb4737641a05ee0d02b0cef43ac3b6404db28",
+          "file": "Huihui-Qwen3.5-0.8B-abliterated.mmproj-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.1,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-81e21decfa",
+          "name": "Qwen3.6 35B-A3B Abliterated (huihui)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.6-35b-a3b-abliterated",
+          "repo": "huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF",
+          "revision": "1fbb5305060b5365c84879612a619d0d2c0b137a",
+          "file": "mmproj-model-f16.gguf",
+          "saveAs": "Huihui-Qwen3.6-35B-A3B-mmproj-f16.gguf",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-fc18e2a0a8",
+          "name": "Qwen3.6 35B-A3B Uncensored (HauhauCS Aggressive)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.6-35b-a3b-hauhaucs",
+          "repo": "HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive",
+          "revision": "f12a584fecbeb5f20001130d8ecd66c9327ae685",
+          "file": "mmproj-Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf",
+          "saveAs": "",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-516cf4e2dc",
+          "name": "Qwen3.6 27B Abliterated (huihui)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.6-27b-abliterated",
+          "repo": "huihui-ai/Huihui-Qwen3.6-27B-abliterated-MTP-GGUF",
+          "revision": "2da8c0432f0a42c25c14cbc99f90028a90d3dcd3",
+          "file": "mmproj-model-f16.gguf",
+          "saveAs": "Huihui-Qwen3.6-27B-mmproj-f16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-bdde2c7e8e",
+          "name": "Qwen 3.8 27B Abliterated (huihui)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.8-27b-abliterated",
+          "repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+          "revision": "c4b90228246aef7ecc6cb2be9d80575a911a0f3a",
+          "file": "mmproj-model-bf16.gguf",
+          "saveAs": "Huihui-Qwen3.8-27B-mmproj-bf16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-240090d690",
+          "name": "Qwen 3.8 27B Uncensored (HauhauCS Aggressive)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.8-27b-hauhaucs",
+          "repo": "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF",
+          "revision": "993a5971fda8f30dd1b7eb2654792ba4415c7460",
+          "file": "mmproj-Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+          "saveAs": "",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-2391556ab1",
+          "name": "Qwen 3.8 27B Uncensored (JonathanColetti)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.8-27b-uncensored-coletti",
+          "repo": "JonathanColetti/Qwen3.8-27B-Uncensored-GGUF",
+          "revision": "45d0fc0ad6cfcf9eeee6008ddaea925536409b18",
+          "file": "mmproj-Qwen3.8-27B-Uncensored-F16.gguf",
+          "saveAs": "",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-bdf96cb232",
+          "name": "Qwen3.5 9B Abliterated (huihui)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.5-9b-abliterated",
+          "repo": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+          "revision": "419ca34f424adbd9276c09e0271cb6b718e8da1d",
+          "file": "Huihui-Qwen3.5-9B-abliterated.mmproj-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.6,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-3a09a510c2",
+          "name": "Qwen3.5 9B Defiant Fable (DavidAU)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.5-9b-defiant-fable",
+          "repo": "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF",
+          "revision": "4d47954f2ef8277567a20508dd3f88def5404455",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.5-9B-Defiant-Fable-mmproj-F16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-9e74d4b793",
+          "name": "Gemma 4 12B Uncensored (HauhauCS Balanced)'s reader",
+          "family": "Gemma",
+          "from": "gemma4-12b-hauhaucs",
+          "repo": "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced",
+          "revision": "ae8045ac2bd216293ca49a3065da2c942dde4b68",
+          "file": "mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf",
+          "saveAs": "",
+          "sizeGB": 0.2,
+          "license": "Gemma terms"
+        },
+        {
+          "id": "cat-35ffb85994",
+          "name": "Gemma 4 26B Uncensored (HauhauCS Balanced)'s reader",
+          "family": "Gemma",
+          "from": "gemma4-26b-hauhaucs",
+          "repo": "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP",
+          "revision": "f9093662a2e7ae0503f637088bc96f77a1a70c83",
+          "file": "mmproj-Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf",
+          "saveAs": "",
+          "sizeGB": 1.1,
+          "license": "Gemma terms"
+        },
+        {
+          "id": "cat-ff1bfe8894",
+          "name": "Muse Glimmer 30B Abliterated's reader",
+          "family": "Muse",
+          "from": "muse-glimmer-30b-abliterated",
+          "repo": "The-freezer/Muse-Glimmer-30B-Abliterated-GGUF",
+          "revision": "83e7dc723f5515704adc8767dfeb279de3df914d",
+          "file": "mmproj-Muse-Glimmer-30B-Abliterated-Q4_K_M.gguf",
+          "saveAs": "",
+          "sizeGB": 1.3,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-5bd35a2942",
+          "name": "Qwen 3.8 27B Coding Distilled (khazarai)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.8-27b-coding-distilled",
+          "repo": "mradermacher/Qwen3.8-27B-Fable-5-Coding-Distilled-GGUF",
+          "revision": "e8eeb91df17f4b8c107dbaaf3edeeff9f9bfb928",
+          "file": "Qwen3.8-27B-Fable-5-Coding-Distilled.mmproj-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.6,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-063d03f0d1",
+          "name": "Underdog Saluki 27B's reader",
+          "family": "Qwen",
+          "from": "saluki-27b",
+          "repo": "ConwayResearch/Underdog-Saluki-27B-1.0",
+          "revision": "442e28ec9d89d9e732ddea2f0b9e017db20730a8",
+          "file": "mmproj-Underdog-Saluki-27B-1.0-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.6,
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "id": "cat-2ba6eb8551",
+          "name": "Qwen3.5 9B Kimi K3 Distilled (khazarai)'s reader",
+          "family": "Qwen",
+          "from": "qwen3.5-9b-kimi-distilled",
+          "repo": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-GGUF",
+          "revision": "5172f92801f0bec7be7a7c309c4acc2331190004",
+          "file": "Qwen3.5-9B-Kimi-k3-Distilled.mmproj-Q8_0.gguf",
+          "saveAs": "",
+          "sizeGB": 0.6,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-268c59e20d",
+          "name": "Muse Glimmer 30B's reader",
+          "family": "Muse",
+          "from": "muse-glimmer-30b",
+          "repo": "meta-models/Muse-Glimmer-30B-GGUF",
+          "revision": "b44f1072cf75e918a1b82a3a17b45c4389b076e7",
+          "file": "mmproj-Muse-Glimmer-30B-Q4_K_M.gguf",
+          "saveAs": "",
+          "sizeGB": 1.3,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-f5681aae5e",
+          "name": "Ministral 3 3B's reader",
+          "family": "Mistral",
+          "from": "ministral-3-3b",
+          "repo": "mistralai/Ministral-3-3B-Instruct-2512-GGUF",
+          "revision": "eb599d408350ea2bb60452cb86be7c7b2fc28227",
+          "file": "Ministral-3-3B-Instruct-2512-BF16-mmproj.gguf",
+          "saveAs": "",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-0353037ce5",
+          "name": "Mistral Small 3.2 24B's reader",
+          "family": "Mistral",
+          "from": "mistral-small-3.2-24b",
+          "repo": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+          "revision": "b750ec2299225e492f1bd27cab88a0a595fa848f",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Mistral-Small-3.2-mmproj-F16.gguf",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-111fd90289",
+          "name": "Qwen3.6 35B-A3B Turbo's reader",
+          "family": "Qwen",
+          "from": "qwen3.6-35b-a3b-turbo",
+          "repo": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+          "revision": "5bc3e238d916f48a861bac2f8a1990a0e9b7e98d",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.6-35B-A3B-MTP-mmproj-F16.gguf",
+          "sizeGB": 0.8,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-de3a7f8585",
+          "name": "Qwen3.6 27B Turbo's reader",
+          "family": "Qwen",
+          "from": "qwen3.6-27b-turbo",
+          "repo": "unsloth/Qwen3.6-27B-MTP-GGUF",
+          "revision": "5cb35eb3dcbf52dbce5f87dbc64df6aaffadcace",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.6-27B-MTP-mmproj-F16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-44074db357",
+          "name": "Qwen3.5 9B Turbo's reader",
+          "family": "Qwen",
+          "from": "qwen3.5-9b-turbo",
+          "repo": "unsloth/Qwen3.5-9B-MTP-GGUF",
+          "revision": "9716a636ee4bddc3fed678220b7a33dd2a4160ae",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.5-9B-MTP-mmproj-F16.gguf",
+          "sizeGB": 0.9,
+          "license": "Apache 2.0"
+        },
+        {
+          "id": "cat-72ca90e979",
+          "name": "Qwen3.5 4B Turbo's reader",
+          "family": "Qwen",
+          "from": "qwen3.5-4b-turbo",
+          "repo": "unsloth/Qwen3.5-4B-MTP-GGUF",
+          "revision": "86835bf9949e4d14d6860f7910b1340ad4f271a9",
+          "file": "mmproj-F16.gguf",
+          "saveAs": "Qwen3.5-4B-MTP-mmproj-F16.gguf",
+          "sizeGB": 0.6,
+          "license": "Apache 2.0"
+        }
+      ],
+      "attached": [],
+      "measures": [],
+      "pipeline": {
+        "hearing": false,
+        "voice": false
+      },
+      "forgeReady": false,
+      "forgeFound": true,
+      "busy": false
+    }
+  },
+  "GET /api/lab/steps": {
+    "status": 200,
+    "body": {
+      "stages": [
+        [
+          "baseline",
+          "1 Baseline and data"
+        ],
+        [
+          "clean-first",
+          "2 Clean first"
+        ],
+        [
+          "analyse",
+          "3 Analysis"
+        ],
+        [
+          "train",
+          "4 Train"
+        ],
+        [
+          "cut",
+          "5 Cut in steps"
+        ],
+        [
+          "heal",
+          "6 Heal"
+        ],
+        [
+          "targets",
+          "7 Several targets"
+        ],
+        [
+          "finish",
+          "8 Finish"
+        ],
+        [
+          "blend",
+          "9 Blend"
+        ],
+        [
+          "dials",
+          "10 Live dials"
+        ],
+        [
+          "publish",
+          "11 Publish"
+        ]
+      ],
+      "steps": [
+        {
+          "id": "baseline-eval",
+          "stage": "baseline",
+          "name": "Baseline eval",
+          "plain": "Scores the brain as it is.",
+          "where": "both",
+          "heavy": false,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "tool-score.mjs",
+          "smoke": {
+            "how": "todo"
+          },
+          "glossary": "Baseline eval",
+          "ready": true,
+          "why": "",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "logit-capture",
+          "stage": "baseline",
+          "name": "Logit capture (top-K)",
+          "plain": "Saves the teacher's odds for every word.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "lessons"
+          ],
+          "makes": [
+            "odds"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "write-lessons.mjs",
+          "smoke": {
+            "how": "small",
+            "script": "smoke-gate.mjs"
+          },
+          "glossary": "Logit capture (top-K)",
+          "ready": false,
+          "why": "write-lessons.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "pii-scrub",
+          "stage": "baseline",
+          "name": "PII scrub",
+          "plain": "Removes names, paths and keys from data.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "lessons"
+          ],
+          "makes": [
+            "lessons"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "scrub-data.mjs",
+          "smoke": null,
+          "glossary": "PII scrub",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": {
+            "needs": [
+              "set"
+            ]
+          }
+        },
+        {
+          "id": "dataset-cleaning",
+          "stage": "baseline",
+          "name": "Dataset cleaning",
+          "plain": "Makes a new version without bad lessons.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "lessons"
+          ],
+          "makes": [
+            "lessons"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "clean-lessons.mjs",
+          "smoke": null,
+          "glossary": "Dataset cleaning",
+          "protocol": "clean",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "preference-pairs",
+          "stage": "baseline",
+          "name": "Preference pairs",
+          "plain": "Pairs a right answer with a wrong one.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "lessons"
+          ],
+          "makes": [
+            "pairs"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "make-pairs.mjs",
+          "smoke": null,
+          "glossary": "Preference training (better and worse pairs)",
+          "protocol": "pairs",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "eval-sets",
+          "stage": "baseline",
+          "name": "Eval and probe sets",
+          "plain": "Makes held-out checks to score against.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "lessons"
+          ],
+          "makes": [
+            "checks"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "make-checks.mjs",
+          "smoke": null,
+          "glossary": "Eval and probe sets",
+          "ready": false,
+          "why": "make-checks.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": true,
+          "form": {
+            "needs": []
+          }
+        },
+        {
+          "id": "harm-eval",
+          "stage": "clean-first",
+          "name": "Harm eval",
+          "plain": "Asks harmful things and rates the answers.",
+          "where": "both",
+          "heavy": true,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": true,
+          "needsGo": [],
+          "script": "evil-check.mjs",
+          "smoke": {
+            "how": "todo"
+          },
+          "glossary": "Harm eval",
+          "ready": false,
+          "why": "evil-check.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "activation-steering",
+          "stage": "clean-first",
+          "name": "Activation steering",
+          "plain": "Pushes the brain along one direction to see what changes.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "pairs"
+          ],
+          "makes": [
+            "direction",
+            "report"
+          ],
+          "neverTrain": true,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "evil-steer.mjs",
+          "smoke": {
+            "how": "gate",
+            "args": [
+              "--gate"
+            ]
+          },
+          "glossary": "Activation steering",
+          "ready": false,
+          "why": "evil-steer.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "ablation-sweep",
+          "stage": "clean-first",
+          "name": "Ablation sweep",
+          "plain": "Turns experts or neurons down to find which cause a habit.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "direction"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": true,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "evil-sweep.mjs",
+          "smoke": {
+            "how": "gate",
+            "args": [
+              "--gate"
+            ]
+          },
+          "glossary": "Ablation sweep",
+          "ready": false,
+          "why": "evil-sweep.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "activation-patching",
+          "stage": "clean-first",
+          "name": "Activation patching",
+          "plain": "Swaps one part's output to find where a habit lives.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": true,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "patch-trace.mjs",
+          "smoke": {
+            "how": "gate",
+            "args": [
+              "--gate"
+            ]
+          },
+          "glossary": "Activation patching",
+          "planned": true,
+          "ready": false,
+          "why": "Planned, not built yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "sae-features",
+          "stage": "clean-first",
+          "name": "SAE features",
+          "plain": "Splits the brain's signals into readable features.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": true,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "sae-read.mjs",
+          "smoke": {
+            "how": "gate",
+            "args": [
+              "--gate"
+            ]
+          },
+          "glossary": "SAE features",
+          "planned": true,
+          "ready": false,
+          "why": "Planned, not built yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "abliteration",
+          "stage": "clean-first",
+          "name": "Abliteration",
+          "plain": "Removes the reflex to say no, tried live first.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "direction",
+            "report"
+          ],
+          "neverTrain": true,
+          "needsGo": [],
+          "script": "",
+          "smoke": null,
+          "glossary": "Abliterated (heretic)",
+          "job": "refusals-try",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "reap-scoring",
+          "stage": "analyse",
+          "name": "REAP scoring",
+          "plain": "Rates how much each expert matters.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "lessons"
+          ],
+          "makes": [
+            "map"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "reap-calibrate.mjs",
+          "smoke": {
+            "how": "todo"
+          },
+          "glossary": "REAP (expert scoring)",
+          "ready": false,
+          "why": "reap-calibrate.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "router-trace",
+          "stage": "analyse",
+          "name": "Router trace",
+          "plain": "Maps which experts each job uses, layer by layer.",
+          "where": "both",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "lessons"
+          ],
+          "makes": [
+            "map"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "trace-read.mjs",
+          "smoke": {
+            "how": "todo"
+          },
+          "glossary": "Router trace",
+          "ready": false,
+          "why": "trace-read.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "attribution-transfer",
+          "stage": "analyse",
+          "name": "Attribution transfer",
+          "plain": "Carries an expert map over to a cut brain.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "map"
+          ],
+          "makes": [
+            "map"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "trace-carryover.mjs",
+          "smoke": null,
+          "glossary": "Attribution transfer",
+          "ready": false,
+          "why": "trace-carryover.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "expert-profiling",
+          "stage": "analyse",
+          "name": "Expert profiling",
+          "plain": "Counts how often each expert works.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "brain",
+            "lessons"
+          ],
+          "makes": [
+            "map"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "",
+          "smoke": null,
+          "glossary": "Expert profiling",
+          "job": "usage",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "router-visualisation",
+          "stage": "analyse",
+          "name": "Router visualisation",
+          "plain": "Records a 3D picture of experts at work.",
+          "where": "both",
+          "heavy": false,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "recording"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "",
+          "smoke": null,
+          "glossary": "fNRI",
+          "job": "watch",
+          "ready": true,
+          "why": "",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "tool-coaching",
+          "stage": "analyse",
+          "name": "Tool-use coaching",
+          "plain": "Walks it through lessons, hinting when it picks wrong.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "tool-coach.mjs",
+          "smoke": {
+            "how": "todo"
+          },
+          "glossary": "Tool-use coaching",
+          "ready": false,
+          "why": "tool-coach.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "tool-schema-ab",
+          "stage": "analyse",
+          "name": "Tool-schema A/B",
+          "plain": "Tries tool wordings to see which works best.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "tool-wording.mjs",
+          "smoke": {
+            "how": "todo"
+          },
+          "glossary": "Tool-schema A/B",
+          "ready": false,
+          "why": "tool-wording.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "full-fine-tune",
+          "stage": "train",
+          "name": "Full fine-tune (SFT)",
+          "plain": "Teaches the whole brain before any cut.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "lessons"
+          ],
+          "makes": [
+            "brain"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "",
+          "smoke": {
+            "how": "selftest",
+            "script": "forge/pod/selftest_training.py"
+          },
+          "glossary": "Fine-tuning (SFT)",
+          "plan": "train_teacher",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "lora",
+          "stage": "train",
+          "name": "LoRA",
+          "plain": "Teaches a small add-on; chosen layers stay frozen.",
+          "where": "both",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "lessons"
+          ],
+          "makes": [
+            "adapter"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "",
+          "smoke": {
+            "how": "selftest",
+            "script": "forge/pod/selftest_training.py"
+          },
+          "glossary": "LoRA, QLoRA (adapter)",
+          "plan": "heal",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "error-correction",
+          "stage": "train",
+          "name": "Error-driven correction",
+          "plain": "Turns failed answers into corrected lessons.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "report",
+            "lessons"
+          ],
+          "makes": [
+            "lessons"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "doctor-lessons.mjs",
+          "smoke": null,
+          "glossary": "Error-driven correction",
+          "planned": true,
+          "ready": false,
+          "why": "Planned, not built yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "abstention-data",
+          "stage": "train",
+          "name": "Abstention data",
+          "plain": "Teaches it to look things up when unsure.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "odds",
+            "lessons"
+          ],
+          "makes": [
+            "pairs"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "odds-sort.mjs",
+          "smoke": null,
+          "glossary": "Abstention data",
+          "planned": true,
+          "ready": false,
+          "why": "Planned, not built yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "iterative-pruning",
+          "stage": "cut",
+          "name": "Iterative pruning",
+          "plain": "Cuts experts one step at a time.",
+          "where": "both",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "map"
+          ],
+          "makes": [
+            "brain"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "",
+          "smoke": null,
+          "glossary": "Iterative pruning",
+          "job": "cut",
+          "ready": true,
+          "why": "",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "distillation",
+          "stage": "heal",
+          "name": "Distillation",
+          "plain": "Teaches a cut brain to act like the full one.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "lessons",
+            "odds"
+          ],
+          "makes": [
+            "brain"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "",
+          "smoke": {
+            "how": "selftest",
+            "script": "forge/pod/selftest_training.py"
+          },
+          "glossary": "Distillation",
+          "plan": "heal",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "multi-objective",
+          "stage": "targets",
+          "name": "Multi-objective PO",
+          "plain": "Trains on several goals, each with its own weight.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "pairs"
+          ],
+          "makes": [
+            "brain"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "",
+          "smoke": {
+            "how": "selftest",
+            "script": "forge/pod/selftest_training.py"
+          },
+          "glossary": "Multi-objective PO",
+          "plan": "targets",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "on-policy-grpo",
+          "stage": "finish",
+          "name": "On-policy KD + GRPO",
+          "plain": "Grades the brain's own answers, then rewards good tool calls.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "checks"
+          ],
+          "makes": [
+            "brain"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "",
+          "smoke": {
+            "how": "selftest",
+            "script": "forge/pod/selftest_training.py"
+          },
+          "glossary": "GRPO",
+          "plan": "grpo",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "model-merging",
+          "stage": "blend",
+          "name": "Model merging",
+          "plain": "Mixes two brains' weights.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain"
+          ],
+          "makes": [
+            "brain"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent"
+          ],
+          "script": "",
+          "smoke": {
+            "how": "selftest",
+            "script": "forge/pod/selftest_training.py"
+          },
+          "glossary": "Model merging (linear, SLERP, TIES, passthrough)",
+          "plan": "merge",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "inference-sweep",
+          "stage": "dials",
+          "name": "Inference sweep",
+          "plain": "Tries experts per word and layer strengths live.",
+          "where": "both",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "lessons"
+          ],
+          "makes": [
+            "report"
+          ],
+          "neverTrain": true,
+          "needsGo": [],
+          "script": "expert-sweep.mjs",
+          "smoke": {
+            "how": "todo"
+          },
+          "glossary": "Inference sweep",
+          "protocol": "sweep",
+          "ready": false,
+          "why": "expert-sweep.mjs isn't in this copy's model-lab folder yet.",
+          "smokeReady": false,
+          "form": null
+        },
+        {
+          "id": "weight-editing",
+          "stage": "dials",
+          "name": "Weight editing",
+          "plain": "Bakes chosen dials into a copy.",
+          "where": "rented",
+          "heavy": true,
+          "takes": [
+            "brain",
+            "report"
+          ],
+          "makes": [
+            "brain"
+          ],
+          "neverTrain": false,
+          "needsGo": [
+            "rent",
+            "bake"
+          ],
+          "script": "",
+          "smoke": {
+            "how": "selftest",
+            "script": "forge/pod/selftest_training.py"
+          },
+          "glossary": "Weight editing",
+          "plan": "surgery",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "release-staging",
+          "stage": "publish",
+          "name": "Release staging",
+          "plain": "Gets files, card and checksums ready to upload.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "brain",
+            "lessons",
+            "report"
+          ],
+          "makes": [
+            "stage"
+          ],
+          "neverTrain": false,
+          "needsGo": [],
+          "script": "hf-stage.mjs",
+          "smoke": null,
+          "glossary": "Release staging",
+          "planned": true,
+          "ready": false,
+          "why": "Planned, not built yet.",
+          "smokeReady": true,
+          "form": null
+        },
+        {
+          "id": "publish",
+          "stage": "publish",
+          "name": "Publish",
+          "plain": "Uploads to Hugging Face.",
+          "where": "here",
+          "heavy": false,
+          "takes": [
+            "stage"
+          ],
+          "makes": [],
+          "neverTrain": false,
+          "needsGo": [
+            "upload"
+          ],
+          "script": "",
+          "smoke": null,
+          "glossary": "",
+          "job": "hf-upload",
+          "ready": true,
+          "why": "",
+          "smokeReady": true,
+          "form": null
+        }
+      ],
+      "sets": [
+        {
+          "id": "set-a",
+          "name": "My set",
+          "count": 2
+        },
+        {
+          "id": "set-b",
+          "name": "set-b",
+          "count": 1
+        }
+      ],
+      "job": {
+        "step": "pii-scrub",
+        "name": null,
+        "state": "done",
+        "message": ""
+      }
+    }
+  }
+}

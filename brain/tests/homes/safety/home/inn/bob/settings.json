@@ -1,0 +1,1 @@
+{"quarantine": {"on": true}, "noInternet": {"on": true, "home": false, "allow": ["https://Www.Example.com:8443/path", "*.docs.example.org", "[fd00::1]:80", "bad site!", "example.com"]}, "privateWeb": {"on": true, "route": "SOCKS5h://127.0.0.1:9050/", "humanCheck": true}, "traceLog": {"on": true, "maxMB": 250, "details": true}}

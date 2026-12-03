@@ -19,7 +19,7 @@ use super::{unsupported, Built, Env};
 use crate::{js, Reply};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -447,9 +447,14 @@ impl Job {
 /// finished step by itself, at most twice; otherwise it waits in Tasks as interrupted, for Carry on.
 fn load_queue(setup: &Setup, now: i64) -> Vec<Job> {
     let Some(file) = setup.sessions.parent().map(|d| d.join("queue.json")) else { return Vec::new() };
-    let Ok(text) = std::fs::read_to_string(&file) else { return Vec::new() };
-    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else { return Vec::new() };
     let resume_on = (setup.env)().ok().is_some_and(|e| e.cfg.get("resumeJobs") == Some(&Value::Bool(true)));
+    load_queue_file(&file, resume_on, now)
+}
+
+/// brain-queue.js loadQueue on one queue file.
+fn load_queue_file(file: &Path, resume_on: bool, now: i64) -> Vec<Job> {
+    let Ok(text) = std::fs::read_to_string(file) else { return Vec::new() };
+    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else { return Vec::new() };
     let mut out = Vec::new();
     for j in list.iter().filter(|j| j.is_object()) {
         let mut job = Job::from_saved(j);
@@ -483,6 +488,42 @@ fn load_queue(setup: &Setup, now: i64) -> Vec<Job> {
         }
     }
     out
+}
+
+/// brain-queue.js saveQueue's file part: finished jobs kept a week (at most 200), queue.json written.
+fn write_queue(file: &Path, queue: &mut Vec<Job>, now: i64) {
+    let keep = now - 7 * 86_400_000;
+    // Remove pressed on a running job: it leaves the list once it has stopped. A paused job is kept like a waiting one.
+    queue.retain(|j| !(j.drop_after && j.state != "working"));
+    let open = |j: &Job| j.state == "waiting" || j.state == "working" || j.state == "paused";
+    queue.retain(|j| open(j) || j.done_at.unwrap_or(j.at) >= keep);
+    let finished = queue.iter().filter(|j| !open(j)).count();
+    let mut extra = finished.saturating_sub(200);
+    queue.retain(|j| {
+        if extra > 0 && !open(j) {
+            extra -= 1;
+            return false;
+        }
+        true
+    });
+    let all: Vec<Value> = queue.iter().map(Job::saved).collect();
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
+    turn_changes::before_change(file);
+    if std::fs::write(&tmp, super::file_tools::json_spaced(&Value::Array(all), 1)).is_ok() {
+        let _ = std::fs::rename(&tmp, file);
+    }
+    turn_changes::after_change(file);
+}
+
+/// saveQueue while the chat desk isn't running here (Node runs the chats): the queue as Node holds it since its start
+/// (loadQueue), written back as saveQueue writes it. A session switch saves the queue whoever runs the chats.
+pub fn resave_queue(data_dir: &Path, cfg: &Value, now: i64) {
+    let file = data_dir.join("queue.json");
+    let mut queue = load_queue_file(&file, cfg.get("resumeJobs") == Some(&Value::Bool(true)), now);
+    write_queue(&file, &mut queue, now);
 }
 
 /// stop-words.js targetJob: the job the words are about. The one running in this chat; else the newest waiting there;
@@ -623,6 +664,11 @@ impl Desk {
         (first, rx)
     }
 
+    /// brain.broadcast: one event to every open window (the write routes' msg-edited, rewound, chat-cleared...).
+    pub fn broadcast(&self, ev: Value) {
+        self.inner.bus.send(ev);
+    }
+
     /// How many windows listen to the events.
     pub fn listeners(&self) -> usize {
         self.inner.bus.listeners()
@@ -648,7 +694,7 @@ impl Desk {
                 let caps = crate::setup::capabilities(&cfg, &machine);
                 let c = |k: &str| caps.get(k) == Some(&Value::Bool(true));
                 let can = super::Can { hearing: c("hearing"), pictures: c("pictures"), video: c("video"), edits: c("edits"), voice: c("voice"), music: c("music"), sfx: c("sfx"), workshop: c("workshop") };
-                Ok(Env { cfg, home: home.clone(), os: super::Os::from_platform(&machine.platform), home_dir: machine.home_dir.display().to_string(), ram_total: machine.total_mem.unwrap_or(0), ram_free: free, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new() })
+                Ok(Env { cfg, home: home.clone(), os: super::Os::from_platform(&machine.platform), home_dir: machine.home_dir.display().to_string(), ram_total: machine.total_mem.unwrap_or(0), ram_free: free, can, max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(machine.clone()) })
             }),
             link,
             now: Box::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)),
@@ -707,6 +753,14 @@ impl Desk {
     /// brain-queue.js pump, from outside a call that holds the queue.
     fn kick(&self) {
         let mut st = self.inner.st.lock().unwrap();
+        self.start_worker(&mut st);
+    }
+
+    /// brain-loading.js setSession's part on the queue: saveQueue (the Gaming wait tags change with the session), then
+    /// pump, so jobs that waited for Gaming to end can start.
+    pub fn session_switched(&self) {
+        let mut st = self.inner.st.lock().unwrap();
+        self.save_queue(&mut st);
         self.start_worker(&mut st);
     }
 
@@ -945,7 +999,7 @@ impl Desk {
             }
             _ => return Reply::err(404, "not found"),
         };
-        Reply { status: if ok { 200 } else { 404 }, body: json!({ "ok": ok }) }
+        Reply::with(if ok { 200 } else { 404 }, json!({ "ok": ok }))
     }
 
     /// brain-queue.js retryJob: an interrupted job carries on from where it stopped; a failed or cancelled one starts
@@ -1031,7 +1085,7 @@ impl Desk {
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
         let ok = tx.is_some_and(|t| t.send((answer, note, items)).is_ok());
-        Reply { status: if ok { 200 } else { 404 }, body: json!({ "ok": true }) }
+        Reply::with(if ok { 200 } else { 404 }, json!({ "ok": true }))
     }
 
     /// POST /api/stop: the running job stops. { stopped }.
@@ -1039,6 +1093,14 @@ impl Desk {
         let mut st = self.inner.st.lock().unwrap();
         let hit = Self::stop_in(&mut st, None);
         Reply::ok(json!({ "stopped": hit }))
+    }
+
+    /// Whether a job of this chat runs now (brain.turns), or sits in the queue in one of `states` (with None: in any
+    /// state but done). redo.js chatBusy asks for waiting and working; compactChat and clearChat for anything not done.
+    pub fn chat_has(&self, session: &str, states: Option<&[&str]>) -> bool {
+        let st = self.inner.st.lock().unwrap();
+        let running = st.running.as_ref().is_some_and(|(id, _)| st.queue.iter().any(|j| &j.id == id && j.session == session));
+        running || st.queue.iter().any(|j| j.session == session && states.map_or(j.state != "done", |s| s.contains(&j.state.as_str())))
     }
 
     /// Whether a job runs or waits.
@@ -1066,31 +1128,8 @@ impl Desk {
 
     /// brain-queue.js saveQueue: queue.json written (finished jobs kept a week, at most 200), then the queue event.
     fn save_queue(&self, st: &mut State) {
-        let now = (self.inner.setup.now)();
-        let keep = now - 7 * 86_400_000;
-        // Remove pressed on a running job: it leaves the list once it has stopped. A paused job is kept like a waiting one.
-        st.queue.retain(|j| !(j.drop_after && j.state != "working"));
-        let open = |j: &Job| j.state == "waiting" || j.state == "working" || j.state == "paused";
-        st.queue.retain(|j| open(j) || j.done_at.unwrap_or(j.at) >= keep);
-        let finished = st.queue.iter().filter(|j| !open(j)).count();
-        let mut extra = finished.saturating_sub(200);
-        st.queue.retain(|j| {
-            if extra > 0 && !open(j) {
-                extra -= 1;
-                return false;
-            }
-            true
-        });
-        let all: Vec<Value> = st.queue.iter().map(Job::saved).collect();
         if let Some(dir) = self.inner.setup.sessions.parent() {
-            let _ = std::fs::create_dir_all(dir);
-            let file = dir.join("queue.json");
-            let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
-            turn_changes::before_change(&file);
-            if std::fs::write(&tmp, super::file_tools::json_spaced(&Value::Array(all), 1)).is_ok() {
-                let _ = std::fs::rename(&tmp, &file);
-            }
-            turn_changes::after_change(&file);
+            write_queue(&dir.join("queue.json"), &mut st.queue, (self.inner.setup.now)());
         }
         let jobs: Vec<Value> = st.queue.iter().filter(|j| !j.drop_after).map(Job::view).collect();
         self.inner.bus.send(json!({ "type": "queue", "jobs": jobs }));
@@ -1351,40 +1390,8 @@ impl Desk {
     /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat keeps its last
     /// `keep` messages (the older ones go to its older file, chats.rs), pictures stay on the shelf, and the file is
     /// written in one go.
-    fn save(&self, file: &PathBuf, msgs: &mut Vec<Value>, keep: usize, session: &str) {
-        let now = (self.inner.setup.now)();
-        for m in msgs.iter_mut() {
-            if m["role"] != "user" && m["role"] != "assistant" {
-                continue;
-            }
-            if !js::truthy(m.get("id")) {
-                m["id"] = json!(new_msg_id());
-            }
-            if !js::truthy(m.get("at")) {
-                m["at"] = json!(now);
-            }
-        }
-        let dropped = chats::trim(msgs, keep);
-        if !dropped.is_empty() {
-            chats::keep_older(&chats::older_file(&self.inner.setup.sessions, session), &dropped);
-        }
-        let keep: Vec<Value> = msgs
-            .iter()
-            .map(|m| {
-                let mut m = m.clone();
-                if let Some(o) = m.as_object_mut() {
-                    o.remove("images");
-                }
-                m
-            })
-            .collect();
-        if let Some(d) = file.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
-        if std::fs::write(&tmp, serde_json::to_string(&keep).unwrap_or_default()).is_ok() {
-            let _ = std::fs::rename(&tmp, file);
-        }
+    fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, keep: usize, session: &str) {
+        chats::save_session(file, &self.inner.setup.sessions, session, msgs, keep, (self.inner.setup.now)(), new_msg_id);
     }
 }
 
@@ -1725,9 +1732,12 @@ impl Live<'_> {
         if self.offered.contains(&what) {
             return Ok(Ok(format!("The card for this is already under the chat. Don't call offer_setup again and don't repeat what you said: if you've told {who} about the card, stop here.")));
         }
+        if let Some(n) = super::setup_offer::need(&what) {
+            return self.offer_download(env, n, &who);
+        }
         let hand = what.strip_prefix("hand:");
         if what != "web" && what != "workshop" && hand.is_none() {
-            return unsupported("offer_setup for something to download (the model shop isn't ported)");
+            return unsupported("offer_setup for a setting Bob has no switch for (its list of the settings he can offer)");
         }
         let cfg = &env.cfg;
         let yes = |p: &str| cfg.pointer(p) == Some(&json!(true));
@@ -1759,6 +1769,33 @@ impl Live<'_> {
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
+    }
+
+    /// brain-setup-offers.js offerSetup for a capability (NEEDS): the model shop's plan (setup-offer.js planFor) on
+    /// the card, from its list and the hardware. Nothing downloads until the card is answered (still Node's).
+    fn offer_download(&mut self, env: &Env, n: &super::setup_offer::Need, who: &str) -> Built<Result<String, String>> {
+        let Some(m) = env.machine.as_ref() else { return unsupported("offer_setup for something to download without the computer's readings") };
+        let plan = super::setup_offer::plan_for(n, &crate::models::list(&env.cfg, m), &crate::models::hardware(&env.cfg, m));
+        let s = |k: &str| plan.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        if plan["kind"] == "none" {
+            return Ok(Ok(format!("Not done: this replicant matrix can't {}: {} Tell {who} that in one line and offer to write the prompt instead. Don't call the tool again now.", n.say, s("why"))));
+        }
+        let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
+        self.offered.push(n.key.to_string());
+        let or = |k: &str, d: Value| plan.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or(d);
+        self.emit(json!({
+            "type": "offer-setup", "id": id, "need": n.key, "kind": plan["kind"], "say": n.say, "what": n.what,
+            "items": or("items", json!([])), "size": or("size", json!("")), "sizeGB": or("sizeGB", json!(0)),
+            "freeGB": plan.get("freeGB").cloned().unwrap_or(Value::Null), "short": or("short", json!(0)), "note": or("note", json!("")),
+            "model": or("model", Value::Null), "carryOn": true
+        }));
+        let say = if plan["kind"] == "equip" {
+            format!("{} is already on this replicant matrix but isn't in its slot. A card with a \"Use it\" button is now under this chat.", js::string(plan.pointer("/model/name")))
+        } else {
+            let names: Vec<String> = plan["items"].as_array().into_iter().flatten().map(|i| js::string(js::get(i, "name"))).collect();
+            format!("This replicant matrix can't {} yet: it needs {} ({}, about {}). A card with a \"Set it up\" button is now under this chat.", n.say, n.what, names.join(" and "), s("size"))
+        };
+        Ok(Ok(format!("Nothing made yet. {say} Tell {who} that in one or two short, friendly lines: what's missing, the size, and that one press sets it up and then you carry on with this job by yourself, no need to ask again. It isn't an error, so don't apologise for one, and don't call this tool again now.")))
     }
 }
 

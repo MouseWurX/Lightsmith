@@ -298,6 +298,20 @@ pub fn read_json(p: &Path) -> Option<Value> {
 
 /// path.normalize / path.resolve for a path that is already absolute: '.' and '..' worked out, no trailing slash.
 pub fn resolve(p: &Path) -> PathBuf {
+    // On Windows, path.resolve gives a path rooted without a drive ("/etc/x") the current folder's drive.
+    #[cfg(windows)]
+    {
+        use std::path::Prefix;
+        let mut c = p.components();
+        if matches!(c.next(), Some(Component::RootDir)) {
+            if let Some(Component::Prefix(d)) = std::env::current_dir().ok().as_deref().and_then(|d| d.components().next()) {
+                if matches!(d.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
+                    let drive = d.as_os_str().to_string_lossy().trim_start_matches(r"\\?\").to_string();
+                    return resolve(&Path::new(&format!("{drive}\\")).join(c.as_path()));
+                }
+            }
+        }
+    }
     let mut out = PathBuf::new();
     for c in p.components() {
         match c {
@@ -324,8 +338,37 @@ pub fn join(base: &Path, parts: &[&str]) -> PathBuf {
 pub fn ps(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
+/// path.isAbsolute: on Windows a path that starts with / or \ counts too ("/etc/hostname"), as Node's win32 rules
+/// say, though Rust's Path does not count it.
 pub fn is_abs(s: &str) -> bool {
+    if cfg!(windows) {
+        let b = s.as_bytes();
+        return b.first().is_some_and(|c| *c == b'/' || *c == b'\\') || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'/' || b[2] == b'\\'));
+    }
     Path::new(s).is_absolute()
+}
+
+/// fs.realpathSync where the path is there, else its nearest existing folder's real path with the rest added, as
+/// Bob's isInside works it out. On Windows the \\?\ that canonicalize puts in front is taken off, so the result
+/// compares with plain paths.
+pub fn real(p: &Path) -> PathBuf {
+    fn plain(r: PathBuf) -> PathBuf {
+        let s = r.to_string_lossy().into_owned();
+        if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{rest}"));
+        }
+        match s.strip_prefix(r"\\?\") {
+            Some(rest) => PathBuf::from(rest),
+            None => r,
+        }
+    }
+    if let Ok(r) = std::fs::canonicalize(p) {
+        return plain(r);
+    }
+    match (p.parent(), p.file_name()) {
+        (Some(parent), Some(name)) if parent != p && !parent.as_os_str().is_empty() => real(parent).join(name),
+        _ => resolve(p),
+    }
 }
 
 /// fs.existsSync.

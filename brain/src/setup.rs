@@ -57,7 +57,7 @@ fn path_dirs(m: &Machine) -> Vec<String> {
     let sep = if m.platform == "win32" { ';' } else { ':' };
     p.split(sep).filter(|d| !d.is_empty()).map(String::from).collect()
 }
-fn venv_python(m: &Machine, dir: &Path) -> PathBuf {
+pub(crate) fn venv_python(m: &Machine, dir: &Path) -> PathBuf {
     if m.os() == "win" {
         dir.join("Scripts").join("python.exe")
     } else {
@@ -67,7 +67,7 @@ fn venv_python(m: &Machine, dir: &Path) -> PathBuf {
 
 // ---------------------------------------------------------------- what is set up (audio.js, tts.js, model3d.js)
 
-fn workshop_dir(cfg: &Value) -> PathBuf {
+pub(crate) fn workshop_dir(cfg: &Value) -> PathBuf {
     agent_dir(cfg).join("audio-workshop")
 }
 fn workshop_marker(cfg: &Value) -> Option<Value> {
@@ -99,7 +99,7 @@ pub fn voices_ready(cfg: &Value, m: &Machine) -> (bool, bool) {
 }
 
 /// tts.js ttsReady.
-fn tts_ready(cfg: &Value, m: &Machine) -> bool {
+pub(crate) fn tts_ready(cfg: &Value, m: &Machine) -> bool {
     let t = &cfg["tts"];
     match s(t, "provider") {
         "kokoro" => voices_ready(cfg, m).0 && exists_str(get(t, "model")) && exists_str(get(t, "voices")),
@@ -127,16 +127,18 @@ fn model3d_ready(cfg: &Value, m: &Machine) -> bool {
 
 // ---------------------------------------------------------------- helpers found on the computer (office.js, parts3d.js)
 
-struct Found {
-    exe: String,
-    where_: &'static str,
-    name: String,
-    version: String,
+pub(crate) struct Found {
+    pub(crate) exe: String,
+    pub(crate) where_: &'static str,
+    pub(crate) name: String,
+    pub(crate) version: String,
+    /// The folder it was found in (office.js findOffice's dir; '' for the others).
+    pub(crate) dir: String,
 }
 
 /// office.js findFfmpeg.
-fn find_ffmpeg(cfg: &Value, m: &Machine) -> Option<Found> {
-    let f = |exe: String, w| Some(Found { exe, where_: w, name: String::new(), version: String::new() });
+pub(crate) fn find_ffmpeg(cfg: &Value, m: &Machine) -> Option<Found> {
+    let f = |exe: String, w| Some(Found { exe, where_: w, name: String::new(), version: String::new(), dir: String::new() });
     if let Some(e) = m.env("BOB_FFMPEG").filter(|e| !e.is_empty() && js::exists(Path::new(e))) {
         return f(e.into(), "set");
     }
@@ -169,10 +171,10 @@ fn office_version(dir: &Path, read: &dyn Fn(&Path) -> Option<String>) -> String 
 }
 
 /// office.js findOffice (name, version, where).
-fn find_office(cfg: &Value, m: &Machine) -> Option<Found> {
+pub(crate) fn find_office(cfg: &Value, m: &Machine) -> Option<Found> {
     let win = m.os() == "win";
     if let Some(e) = m.env("BOB_SOFFICE").filter(|e| !e.is_empty() && js::exists(Path::new(e))) {
-        return Some(Found { exe: e.into(), where_: "set", name: "LibreOffice".into(), version: String::new() });
+        return Some(Found { exe: e.into(), where_: "set", name: "LibreOffice".into(), version: String::new(), dir: js::ps(Path::new(e).parent().unwrap_or(Path::new(""))) });
     }
     let own = agent_dir(cfg).join("libreoffice");
     let mut list: Vec<(PathBuf, &'static str)> = Vec::new();
@@ -236,14 +238,14 @@ fn find_office(cfg: &Value, m: &Machine) -> Option<Found> {
             continue;
         }
         let open = js::ps(&dir).to_lowercase().contains("openoffice");
-        return Some(Found { exe: js::ps(&soffice), where_: w, name: if open { "Apache OpenOffice".into() } else { "LibreOffice".into() }, version: office_version(&dir, &read) });
+        return Some(Found { exe: js::ps(&soffice), where_: w, name: if open { "Apache OpenOffice".into() } else { "LibreOffice".into() }, version: office_version(&dir, &read), dir: js::ps(&dir) });
     }
     None
 }
 
 /// parts3d.js findOpenscad.
 fn find_openscad(cfg: &Value, m: &Machine) -> Option<Found> {
-    let f = |exe: PathBuf, w| Some(Found { exe: js::ps(&exe), where_: w, name: String::new(), version: String::new() });
+    let f = |exe: PathBuf, w| Some(Found { exe: js::ps(&exe), where_: w, name: String::new(), version: String::new(), dir: String::new() });
     if let Some(e) = m.env("BOB_OPENSCAD").filter(|e| !e.is_empty() && is_file(Path::new(e))) {
         return f(e.into(), "set");
     }
@@ -490,6 +492,8 @@ fn check_engine(cfg: &Value, m: &Machine, id: &str) -> Value {
             let code = match err.kind() {
                 std::io::ErrorKind::NotFound => "ENOENT".to_string(),
                 std::io::ErrorKind::PermissionDenied => "EACCES".to_string(),
+                // libuv's word on Windows for a file that is not a program (ERROR_BAD_EXE_FORMAT).
+                _ if cfg!(windows) && err.raw_os_error() == Some(193) => "EFTYPE".to_string(),
                 _ => err.to_string(),
             };
             return json!({ "id": id, "ok": false, "why": format!("it couldn't be started ({code})") });
@@ -556,7 +560,7 @@ pub fn stt_provider(cfg: &Value, m: &Machine) -> String {
 }
 
 /// hearing.js Ears.ready: the brain that hears, its reader file and the engine are all here.
-fn ears_ready(cfg: &Value, m: &Machine, model: &str) -> bool {
+pub(crate) fn ears_ready(cfg: &Value, m: &Machine, model: &str) -> bool {
     let Some(c) = cfg.as_object() else { return false };
     let files = catalog_file_for(c, model);
     let ok = files.is_some_and(|f| {

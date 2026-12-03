@@ -482,7 +482,9 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut stem = format!("ls-live-{}-{n}-{name}", std::process::id());
     if let Some(len) = case.get("homeLen").and_then(Value::as_u64).map(|n| n as usize) {
-        let room = len.saturating_sub(tmp.display().to_string().len() + 1);
+        // The joined path's length: a top folder like C:\ already ends with its separator.
+        let t = tmp.display().to_string();
+        let room = len.saturating_sub(t.len() + usize::from(!t.ends_with(std::path::MAIN_SEPARATOR)));
         let short = format!("{:x}-{n:x}", std::process::id());
         if room >= short.len() {
             stem = format!("{short}{}", "x".repeat(room - short.len()));
@@ -523,7 +525,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     for (rel, body) in case.get("files").and_then(Value::as_object).into_iter().flatten() {
         let f = home_dir.join(rel);
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        std::fs::write(&f, body.as_str().map(str::to_string).unwrap_or_else(|| serde_json::to_string_pretty(body).unwrap()).replace("<HOME>", &root.display().to_string())).unwrap();
+        // A JSON file gets the folder escaped, as a Windows folder's \ would otherwise break it.
+        let root_s = root.display().to_string();
+        let text = match body.as_str() {
+            Some(t) => t.replace("<HOME>", &root_s),
+            None => serde_json::to_string_pretty(body).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"')),
+        };
+        std::fs::write(&f, text).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
@@ -531,7 +539,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let config_file = root.join("config.json");
     std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
     let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
-    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let mut machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    // A case that names the hardware (the model shop's card): no graphics card, and the disk the recorder gave Bob.
+    if let Some(free) = case.pointer("/hardware/freeGB") {
+        assert_eq!(free, &json!(500), "{name}: the fake disk is 500 GB here (Machine::disk_free is a plain function)");
+        machine.disk_free = |_| Some(500_000_000_000);
+    }
     let loaded = config::load(&home, &machine);
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
 
@@ -541,7 +554,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
-        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new() })),
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
         link,
         now: Box::new(move || c2.load(Ordering::SeqCst)),
         zone: "UTC".into(),

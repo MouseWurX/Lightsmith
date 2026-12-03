@@ -309,7 +309,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
 /// What the file looked like just before an edit (brain-words.js fileBefore), to check the edit against.
 pub fn file_before(args: &Value) -> Option<(PathBuf, String)> {
     let p = args.get("path").and_then(Value::as_str)?;
-    if !Path::new(p).is_absolute() {
+    if !js::is_abs(p) {
         return None;
     }
     let file = js::resolve(Path::new(p));
@@ -541,7 +541,7 @@ fn allowed_file(env: &Env, file: &Path) -> Built<bool> {
 /// files.js describe for an absolute path, with made.js kindOf: what the chat shows for a file. None when it isn't
 /// there or isn't allowed.
 fn describe(env: &Env, p: &str) -> Built<Option<Value>> {
-    if !Path::new(p).is_absolute() {
+    if !js::is_abs(p) {
         return unsupported("a file named without its full path (files.js resolveMention looks in Bob's output folders)");
     }
     let file = js::resolve(Path::new(p));

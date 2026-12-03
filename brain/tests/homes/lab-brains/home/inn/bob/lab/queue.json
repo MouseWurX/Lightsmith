@@ -1,0 +1,1 @@
+{ "paused": true, "items": [ { "id": "q-1", "kind": "challenge", "label": "Quiz", "state": "running", "at": 1, "body": { "challenge": {} } }, { "id": "q-2", "kind": "ladder", "label": "Ladder", "state": "waiting", "at": 2, "idle": true, "body": {} } ] }

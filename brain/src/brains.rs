@@ -113,13 +113,13 @@ pub fn clean_preset_list(list: Option<&Value>) -> Vec<Value> {
     out
 }
 
-fn safe_chat(id: &str) -> String {
+pub(crate) fn safe_chat(id: &str) -> String {
     let s: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     s.chars().take(80).collect()
 }
 
 /// readPicks: inn/bob/chat-presets.json, { chatId: presetId }.
-fn read_picks(cfg: &Value) -> Value {
+pub(crate) fn read_picks(cfg: &Value) -> Value {
     let f = Path::new(cfg["dataDir"].as_str().unwrap_or("")).join("chat-presets.json");
     match js::read_json_strict(&f) {
         Some(v @ Value::Object(_)) => v,
@@ -209,7 +209,11 @@ pub fn key_found(cfg: &Value, m: &Machine, k: &str) -> bool {
 
 /// GET /api/cloud.
 pub fn cloud(b: &Brain, _c: &Call) -> Reply {
-    let cfg = b.cfg();
+    Reply::ok(cloud_status(&b.cfg(), &b.machine))
+}
+
+/// cloud.js cloudStatus.
+pub fn cloud_status(cfg: &Value, m: &Machine) -> Value {
     let on = cfg.get("cloudHelpers").filter(|v| truthy(Some(v))).cloned().unwrap_or(json!({}));
     let list: Vec<Value> = PROVIDERS
         .iter()
@@ -217,12 +221,12 @@ pub fn cloud(b: &Brain, _c: &Call) -> Reply {
             let s = get(&on, p.id);
             let model = s.and_then(|s| get(s, "model")).filter(|v| truthy(Some(v))).cloned().unwrap_or(json!(p.model));
             json!({
-                "id": p.id, "name": p.name, "keyFound": key_found(&cfg, &b.machine, p.key), "apiKeyEnv": p.key, "keyPage": p.page,
+                "id": p.id, "name": p.name, "keyFound": key_found(cfg, m, p.key), "apiKeyEnv": p.key, "keyPage": p.page,
                 "enabled": s.and_then(|s| get(s, "enabled")) == Some(&json!(true)), "model": model, "models": p.models
             })
         })
         .collect();
-    Reply::ok(Value::Array(list))
+    Value::Array(list)
 }
 
 #[cfg(test)]

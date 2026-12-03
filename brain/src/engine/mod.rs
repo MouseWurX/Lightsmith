@@ -45,9 +45,17 @@ pub fn platform() -> String {
 
 impl Default for Engines {
     fn default() -> Self {
+        Engines::on(platform())
+    }
+}
+
+impl Engines {
+    /// The live engines for a computer that says it is `platform` (process.platform): this one's, or the recorded one a
+    /// test runs on, so file names (llama-server or llama-server.exe) follow the same computer as the rest.
+    pub fn on(platform: String) -> Self {
         let templates = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("templates"))).unwrap_or_default();
-        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
-        Engines { main: Engine::new(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform: platform(), live: true, templates }
+        let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform.clone(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
+        Engines { main: Engine::new(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform, live: true, templates }
     }
 }
 

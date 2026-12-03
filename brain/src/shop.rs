@@ -1,0 +1,1316 @@
+// The model shop's downloads (models.js ModelShop: the download list, downloadModel's run, piece-download.js), part
+// of the cut-over group "model-writes". Every download starts from a click in Bob's window; Bob never downloads a
+// model on his own.
+//
+// The list is Node's: inn/bob/downloads.json read once as loadDownloads leaves it at start (models::load_downloads),
+// then held here while this brain runs and written back as saveDownloads writes it (one space). Downloads run on
+// their own threads, one at a time (two with downloads.concurrent 2), each file asked for its size and checksum
+// first, then fetched in one stream (resumed from its .part) or in 4 or 8 pieces at once (downloads.pieces), checked
+// against its pinned size and sha256, and moved into place. Network hiccups get two more tries, after about 15
+// seconds and a minute. A download stops on Pause or Cancel, or when nothing comes for two minutes (hang-guard.js
+// quietGuard); there is no whole-request timeout.
+//
+// The web is asked through `outside::Fetch` (curl for real, a fake server in tests). What isn't ported yet answers
+// 501 before anything is added: engines (engines.js installEngine), pulls through Ollama, brains that need a Hugging
+// Face account (the key is in the locked secrets, which Lightsmith never reads), ACE-Step's checkpoints, the equip
+// plan and a chat job waiting for the download.
+
+use crate::config::{self, Machine};
+use crate::js::{self, get, truthy};
+use crate::outside::{Cut, Fetch, Opened};
+use crate::{agent, models, Home};
+use serde_json::{json, Map, Value};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// hang-guard.js QUIET_DOWNLOAD_MS: two minutes with nothing coming and a download stops (it resumes from there).
+pub const QUIET: Duration = Duration::from_secs(120);
+/// piece-download.js PIECE_MIN_BYTES: smaller files gain little from pieces.
+pub const PIECE_MIN_BYTES: u64 = 256 * 1024 * 1024;
+const PIECE_CHOICES: [u64; 2] = [4, 8];
+const PIECE_DEFAULT: u64 = 4;
+
+/// Why a download stopped when someone stopped it (ac.abort(reason)).
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Stop {
+    Pause,
+    Cancel,
+}
+
+#[derive(Clone)]
+struct Active {
+    id: String,
+    cut: Arc<Cut>,
+    why: Arc<Mutex<Option<Stop>>>,
+    pubv: Arc<Mutex<Value>>,
+}
+
+struct St {
+    dl: Vec<Value>,
+    active: Vec<Active>,
+}
+
+struct Inner {
+    home: Home,
+    machine: Machine,
+    fetch: Arc<dyn Fetch>,
+    agent: Arc<OnceLock<agent::live::Desk>>,
+    st: Mutex<St>,
+    /// The size from which a file comes in pieces (ModelShop.pieceMin; tests lower it).
+    piece_min: u64,
+    /// pumpDownloads' retry timer: a newer pump makes an older timer do nothing (clearTimeout).
+    retry_gen: AtomicU64,
+}
+
+/// The download list and the downloads running now. Cheap to clone; clones share one list.
+#[derive(Clone)]
+pub struct Shop {
+    inner: Arc<Inner>,
+}
+
+fn st(d: &Value, k: &str) -> String {
+    d.get(k).and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+fn now() -> f64 {
+    js::now_ms()
+}
+
+/// retry.js jitter: a fixed wait, give or take a quarter.
+fn jitter(ms: f64) -> f64 {
+    let r = crate::agent::live::random_bytes(4);
+    let rand = u32::from_le_bytes([r[0], r[1], r[2], r[3]]) as f64 / (u32::MAX as f64 + 1.0);
+    (ms * (0.75 + rand * 0.5)).round().max(0.0)
+}
+
+/// models.js modelHostAllowed: https, and Hugging Face, ModelScope or GitHub.
+pub fn model_host_allowed(u: &str) -> bool {
+    static RE: OnceLock<regex::Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| regex::Regex::new(r"^(?:huggingface\.co|.+\.huggingface\.co|.+\.hf\.co|github\.com|.+\.githubusercontent\.com|(?:www\.)?modelscope\.cn)$").unwrap());
+    url_parts(u).is_some_and(|(scheme, host, _)| scheme == "https" && re.is_match(&host_name(&host)))
+}
+
+/// (scheme, host with port, path and query) of an absolute address, or None.
+fn url_parts(u: &str) -> Option<(String, String, String)> {
+    let (scheme, rest) = u.split_once("://")?;
+    if scheme.is_empty() || !scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
+        return None;
+    }
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let host = rest[..end].rsplit('@').next().unwrap_or("").to_ascii_lowercase();
+    if host.is_empty() {
+        return None;
+    }
+    let path = if end < rest.len() && rest.as_bytes()[end] == b'/' { rest[end..].to_string() } else { format!("/{}", &rest[end..]) };
+    Some((scheme.to_ascii_lowercase(), host, path))
+}
+
+/// The host without its port (URL.hostname).
+fn host_name(host: &str) -> String {
+    if let Some(end) = host.strip_prefix('[').and_then(|h| h.find(']')) {
+        return host[..end + 2].to_string();
+    }
+    match host.rsplit_once(':') {
+        Some((h, p)) if p.bytes().all(|b| b.is_ascii_digit()) => h.to_string(),
+        _ => host.to_string(),
+    }
+}
+
+/// new URL(loc, base).href for the redirects a download meets: absolute, scheme-relative, from the root, or relative.
+fn resolve_url(base: &str, loc: &str) -> String {
+    if url_parts(loc).is_some() {
+        return loc.to_string();
+    }
+    let Some((scheme, host, path)) = url_parts(base) else { return loc.to_string() };
+    if let Some(rest) = loc.strip_prefix("//") {
+        return format!("{scheme}://{rest}");
+    }
+    if loc.starts_with('/') {
+        return format!("{scheme}://{host}{loc}");
+    }
+    let path = path.split(['?', '#']).next().unwrap_or("/");
+    let dir = &path[..path.rfind('/').map(|i| i + 1).unwrap_or(0)];
+    format!("{scheme}://{host}{dir}{loc}")
+}
+
+/// decodeURIComponent, leaving a broken escape as it is.
+fn decode_uri(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    let hex = |c: u8| (c as char).to_digit(16).map(|d| d as u8);
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
+                out.push(h * 16 + l);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// encodeURIComponent.
+fn encode_uri(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+/// models.js linkError: what a failed link means, in plain words.
+fn link_error(name: &str, status: u16) -> String {
+    if status == 401 || status == 403 {
+        return format!("This model needs a Hugging Face account to download ({name}, {status}). Bob doesn't sign in for you.");
+    }
+    format!("The link for {name} is broken ({status}).")
+}
+
+/// piece-download.js pieceCount: 4 unless the setting says Off (0) or 8; 1 (one stream) for a small file.
+fn piece_count(cfg: &Value, size: u64, min: u64) -> u64 {
+    let v = js::at(cfg, &["downloads", "pieces"]);
+    let n = match v {
+        None | Some(Value::Null) => PIECE_DEFAULT as f64,
+        v => {
+            let x = js::number(v);
+            if x.is_nan() {
+                0.0
+            } else {
+                x
+            }
+        }
+    };
+    if !PIECE_CHOICES.iter().any(|c| *c as f64 == n) || size < min {
+        return 1;
+    }
+    n as u64
+}
+
+/// piece-download.js stateFileOf: the pieces note beside a .part file.
+fn state_file_of(part: &Path) -> PathBuf {
+    let s = js::ps(part);
+    PathBuf::from(format!("{}.pieces.part", s.strip_suffix(".part").unwrap_or(&s)))
+}
+
+/// piece-download.js dropPieces: the half-done file and its pieces note.
+pub fn drop_pieces(part: &Path) {
+    let _ = std::fs::remove_file(part);
+    let _ = std::fs::remove_file(state_file_of(part));
+}
+
+/// What stopped a fetch: an answer's status (a piece that got 404), or words.
+#[derive(Debug)]
+enum Failed {
+    Status(u16),
+    Words(String),
+}
+
+impl From<String> for Failed {
+    fn from(s: String) -> Self {
+        Failed::Words(s)
+    }
+}
+
+/// The two-minute quiet guard on one request: poked by every byte, it cuts the request when nothing came for QUIET.
+struct Quiet {
+    last: Arc<Mutex<Instant>>,
+    quiet: Arc<AtomicBool>,
+    over: Arc<AtomicBool>,
+}
+
+impl Quiet {
+    fn new(cut: Arc<Cut>, limit: Duration) -> Quiet {
+        let q = Quiet { last: Arc::new(Mutex::new(Instant::now())), quiet: Arc::new(AtomicBool::new(false)), over: Arc::new(AtomicBool::new(false)) };
+        let (last, quiet, over) = (q.last.clone(), q.quiet.clone(), q.over.clone());
+        std::thread::spawn(move || {
+            while !over.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(250).min(limit));
+                if last.lock().unwrap().elapsed() >= limit && !over.load(Ordering::SeqCst) {
+                    quiet.store(true, Ordering::SeqCst);
+                    cut.cut();
+                    return;
+                }
+            }
+        });
+        q
+    }
+    fn poke(&self) {
+        *self.last.lock().unwrap() = Instant::now();
+    }
+    fn quiet(&self) -> bool {
+        self.quiet.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for Quiet {
+    fn drop(&mut self) {
+        self.over.store(true, Ordering::SeqCst);
+    }
+}
+
+/// A request's own cut: cut when the download is stopped, or by its own guard.
+fn child_cut(parent: &Arc<Cut>) -> Arc<Cut> {
+    let c = Cut::new();
+    let k = c.clone();
+    parent.on_cut(move || k.cut());
+    c
+}
+
+/// Live progress for one download (models.js ticker): speed and time left, smoothed.
+struct Ticker {
+    pubv: Arc<Mutex<Value>>,
+    started: f64,
+    last_at: f64,
+    last_done: f64,
+    last_phase: String,
+}
+
+impl Ticker {
+    /// One progress event. `queue` is given while the list is held (start), else read from the list.
+    fn tick(&mut self, shop: &Shop, queue: Option<Vec<String>>) {
+        let now = now();
+        let ev = {
+            let mut p = self.pubv.lock().unwrap();
+            let phase = st(&p, "phase");
+            let done = js::number(p.get("done"));
+            if phase != self.last_phase {
+                self.last_phase = phase.clone();
+                p["phaseAt"] = js::num(now);
+                self.last_at = now;
+                self.last_done = done;
+                p["rate"] = json!(0);
+            }
+            let dt = (now - self.last_at) / 1000.0;
+            if dt >= 0.9 {
+                let r = ((done - self.last_done) / dt).max(0.0);
+                let rate = js::number(p.get("rate"));
+                p["rate"] = js::num(if rate > 0.0 { rate * 0.7 + r * 0.3 } else { r });
+                self.last_at = now;
+                self.last_done = done;
+            }
+            let (rate, total) = (js::number(p.get("rate")), js::number(p.get("total")));
+            p["eta"] = if phase == "downloading" && rate > 1e4 && total > done { js::num(((total - done) / rate).round()) } else { Value::Null };
+            p["elapsed"] = js::num(((now - self.started) / 1000.0).round());
+            let mut ev = json!({ "type": "download" });
+            for (k, v) in p.as_object().into_iter().flatten() {
+                ev[k] = v.clone();
+            }
+            ev
+        };
+        let queue: Vec<Value> = queue.unwrap_or_else(|| shop.after(&st(&ev, "id"))).into_iter().map(Value::String).collect();
+        self.pubv.lock().unwrap()["queue"] = json!(queue);
+        let mut ev = ev;
+        ev["queue"] = json!(queue);
+        shop.emit(ev);
+    }
+}
+
+impl Shop {
+    pub fn new(home: Home, machine: Machine, fetch: Arc<dyn Fetch>, agent: Arc<OnceLock<agent::live::Desk>>) -> Shop {
+        Shop::with_piece_min(home, machine, fetch, agent, PIECE_MIN_BYTES)
+    }
+
+    pub fn with_piece_min(home: Home, machine: Machine, fetch: Arc<dyn Fetch>, agent: Arc<OnceLock<agent::live::Desk>>, piece_min: u64) -> Shop {
+        let cfg = config::load(&home, &machine);
+        let dl = models::load_downloads(&cfg);
+        Shop { inner: Arc::new(Inner { home, machine, fetch, agent, st: Mutex::new(St { dl, active: Vec::new() }), piece_min, retry_gen: AtomicU64::new(0) }) }
+    }
+
+    fn cfg(&self) -> Value {
+        config::load(&self.inner.home, &self.inner.machine)
+    }
+
+    fn emit(&self, ev: Value) {
+        if let Some(d) = self.inner.agent.get() {
+            d.broadcast(ev);
+        }
+    }
+
+    /// The ids waiting their turn after this one (the window's queue line).
+    fn after(&self, id: &str) -> Vec<String> {
+        self.inner.st.lock().unwrap().dl.iter().filter(|x| st(x, "state") == "queued" && st(x, "id") != id).map(|x| st(x, "id")).collect()
+    }
+
+    /// ModelShop.downloadsView, with the live progress of the ones running.
+    fn view_of(s: &St) -> Vec<Value> {
+        let list: Vec<Value> = s.dl.iter().map(|d| {
+            let mut d = d.clone();
+            config::strip_undef(&mut d);
+            d
+        }).collect();
+        let mut out = models::downloads_view_of(list.clone());
+        for (o, d) in out.iter_mut().zip(&list) {
+            let Some(a) = s.active.iter().find(|a| d.get("id").and_then(Value::as_str) == Some(a.id.as_str())) else { continue };
+            let p = a.pubv.lock().unwrap();
+            o["phase"] = if truthy(get(&p, "phase")) { p["phase"].clone() } else { o["phase"].clone() };
+            o["done"] = js::nullish(get(&p, "done"), js::nullish(get(d, "done"), &json!(0))).clone();
+            o["total"] = js::nullish(get(&p, "total"), js::nullish(get(d, "total"), &json!(0))).clone();
+            o["rate"] = if truthy(get(&p, "rate")) { p["rate"].clone() } else { json!(0) };
+            o["eta"] = js::nullish(get(&p, "eta"), &Value::Null).clone();
+        }
+        out
+    }
+
+    pub fn view(&self) -> Vec<Value> {
+        Shop::view_of(&self.inner.st.lock().unwrap())
+    }
+
+    /// ModelShop.job: the first one running, for older callers (GET /api/models "job").
+    pub fn job(&self) -> Value {
+        self.inner.st.lock().unwrap().active.first().map(|a| a.pubv.lock().unwrap().clone()).unwrap_or(Value::Null)
+    }
+
+    /// ModelShop.saveDownloads: the list with one space, then the downloads event.
+    fn save(&self, s: &St) {
+        let cfg = self.cfg();
+        let list: Vec<Value> = s.dl.iter().map(|d| {
+            let mut d = d.clone();
+            config::strip_undef(&mut d);
+            d
+        }).collect();
+        let _ = crate::saving::save_file(&models::downloads_file(&cfg), &crate::saving::spaced(&Value::Array(list), 1));
+        self.emit(json!({ "type": "downloads", "items": Shop::view_of(s) }));
+    }
+
+    fn entry(cfg: &Value, id: &str) -> Option<Value> {
+        crate::catalog::current(cfg)["models"].as_array()?.iter().find(|m| m["id"] == *id).cloned()
+    }
+
+    /// Why this port can't download an entry yet, or None.
+    fn not_ported(cfg: &Value, d_kind: &str, entry: Option<&Value>) -> Option<&'static str> {
+        if d_kind == "engine" {
+            return Some("downloading an engine (engines.js installEngine)");
+        }
+        let entry = entry?;
+        if truthy(get(entry, "ollama")) && cfg.get("engine").and_then(Value::as_str) == Some("ollama") {
+            return Some("a download through Ollama (Ollama is the engine)");
+        }
+        if truthy(get(entry, "gated")) {
+            return Some("a brain that needs a Hugging Face account (its key is in the locked secrets)");
+        }
+        if truthy(get(entry, "into")) {
+            return Some("ACE-Step's checkpoints");
+        }
+        if !js::concat_list(get(entry, "files")).iter().any(|_| true) {
+            return Some("a brain that comes only through Ollama");
+        }
+        None
+    }
+
+    /// ModelShop.describe: what goes on the list for an id, or why it can't (409), or that Rust can't yet (501).
+    fn describe(&self, cfg: &Value, id: &str) -> Result<Value, (u16, String)> {
+        if let Some(eid) = id.strip_prefix("engine:") {
+            let eid = eid.strip_suffix("@newest").or_else(|| eid.strip_suffix("@missing")).unwrap_or(eid);
+            if !crate::setup::engines_for(&self.inner.machine).iter().any(|e| e["id"] == *eid) {
+                return Err((409, "No such engine.".into()));
+            }
+            return Err((501, format!("not ported yet: {}", Shop::not_ported(cfg, "engine", None).unwrap_or(""))));
+        }
+        let entry = Shop::entry(cfg, id).ok_or((409, "No such model in the catalog.".to_string()))?;
+        let blocked = models::gated_block(cfg, &self.inner.machine, &entry);
+        if !blocked.is_empty() {
+            return Err((409, blocked));
+        }
+        if let Some(why) = Shop::not_ported(cfg, "model", Some(&entry)) {
+            return Err((501, format!("not ported yet: {why}")));
+        }
+        let via = truthy(get(&entry, "ollama")) && cfg.get("engine").and_then(Value::as_str) == Some("ollama");
+        Ok(json!({ "id": id, "name": entry["name"], "kind": "model", "total": js::num((js::number(get(&entry, "sizeGB")) * 1e9).round()), "viaOllama": via }))
+    }
+
+    /// ModelShop.download: put downloads on the list (the user already confirmed each one) and start what may start.
+    /// The first one's progress, or its line on the list while it waits.
+    pub fn download(&self, ids: &[String]) -> Result<Value, (u16, String)> {
+        let cfg = self.cfg();
+        let mut items = Vec::new();
+        for id in ids {
+            items.push(self.describe(&cfg, id)?);
+        }
+        {
+            let mut s = self.inner.st.lock().unwrap();
+            for it in &items {
+                let id = st(it, "id");
+                if let Some(have) = s.dl.iter_mut().find(|d| st(d, "id") == id && matches!(st(d, "state").as_str(), "queued" | "downloading" | "paused" | "failed")) {
+                    if st(have, "state") != "downloading" {
+                        have["state"] = json!("queued");
+                        have["error"] = config::undef();
+                        have["note"] = config::undef();
+                        have["tries"] = json!(0);
+                        have["retryAt"] = json!(0);
+                    }
+                    continue;
+                }
+                s.dl.retain(|d| st(d, "id") != id);
+                let mut d = it.clone();
+                d["state"] = json!("queued");
+                d["addedAt"] = js::num(now());
+                d["tries"] = json!(0);
+                s.dl.push(d);
+            }
+            self.save(&s);
+        }
+        self.pump();
+        let first = st(&items[0], "id");
+        let s = self.inner.st.lock().unwrap();
+        if let Some(a) = s.active.iter().find(|a| a.id == first) {
+            return Ok(a.pubv.lock().unwrap().clone());
+        }
+        let mut v = Shop::view_of(&s).into_iter().find(|d| st(d, "id") == first).unwrap_or_else(|| json!({}));
+        v["phase"] = json!("queued");
+        v["queue"] = json!(ids[1..].to_vec());
+        Ok(v)
+    }
+
+    /// ModelShop.pumpDownloads: start what may start now (one at a time, or two), and wake again for a retry.
+    pub fn pump(&self) {
+        let gen = self.inner.retry_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let cfg = self.cfg();
+        let concurrent = if js::at(&cfg, &["downloads", "concurrent"]) == Some(&json!(2)) { 2 } else { 1 };
+        let mut soonest = f64::INFINITY;
+        let mut s = self.inner.st.lock().unwrap();
+        let mut i = 0;
+        while i < s.dl.len() {
+            if s.active.len() >= concurrent {
+                break;
+            }
+            let d = &s.dl[i];
+            if st(d, "state") != "queued" {
+                i += 1;
+                continue;
+            }
+            let retry = js::number(get(d, "retryAt"));
+            if retry > 0.0 && retry > now() {
+                soonest = soonest.min(retry);
+                i += 1;
+                continue;
+            }
+            // Downloads Lightsmith can't make yet stay on the list, waiting (engines, Ollama pulls...).
+            let id = st(d, "id");
+            let entry = Shop::entry(&cfg, &id);
+            if entry.is_none() || Shop::not_ported(&cfg, &st(d, "kind"), entry.as_ref()).is_some() {
+                i += 1;
+                continue;
+            }
+            self.start(&mut s, i, entry.unwrap(), &cfg);
+            i += 1;
+        }
+        drop(s);
+        if soonest.is_finite() {
+            let me = self.clone();
+            let wait = (soonest - now()).max(500.0);
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(wait as u64));
+                if me.inner.retry_gen.load(Ordering::SeqCst) == gen {
+                    me.pump();
+                }
+            });
+        }
+    }
+
+    /// ModelShop.startDownload: the line goes to downloading, its progress starts, and the files are looked up (the
+    /// part Node runs before its first wait, so the answer to the click already says "links"); the rest runs on its
+    /// own thread.
+    fn start(&self, s: &mut St, i: usize, entry: Value, cfg: &Value) {
+        let id = st(&s.dl[i], "id");
+        let queue: Vec<String> = s.dl.iter().filter(|x| st(x, "state") == "queued" && st(x, "id") != id).map(|x| st(x, "id")).collect();
+        let d = &mut s.dl[i];
+        let pubv = Arc::new(Mutex::new(json!({
+            "id": id, "name": d["name"], "done": 0, "total": if truthy(get(d, "total")) { d["total"].clone() } else { json!(0) }, "file": "",
+            "phase": "starting", "kind": d["kind"], "queue": queue, "steps": ["starting", "links", "downloading", "checking", "done"]
+        })));
+        d["state"] = json!("downloading");
+        d["error"] = config::undef();
+        d["note"] = config::undef();
+        d["startedAt"] = js::num(now());
+        let a = Active { id: id.clone(), cut: Cut::new(), why: Arc::new(Mutex::new(None)), pubv: pubv.clone() };
+        s.active.push(a.clone());
+        let started = now();
+        pubv.lock().unwrap()["startedAt"] = js::num(started);
+        let ticker = Arc::new(Mutex::new(Ticker { pubv: pubv.clone(), started, last_at: started, last_done: 0.0, last_phase: String::new() }));
+        self.save(s);
+        // The list is held here, so the queue line is the one just worked out.
+        ticker.lock().unwrap().tick(self, Some(queue.clone()));
+        let todo = links_step(cfg, &entry, &pubv);
+        ticker.lock().unwrap().tick(self, Some(queue));
+        let me = self.clone();
+        std::thread::spawn(move || me.run(a, entry, todo, ticker));
+    }
+
+    /// The rest of startDownload, on its own thread.
+    fn run(&self, a: Active, entry: Value, todo: Vec<Value>, ticker: Arc<Mutex<Ticker>>) {
+        let beat_over = Arc::new(AtomicBool::new(false));
+        {
+            let (me, t, over) = (self.clone(), ticker.clone(), beat_over.clone());
+            std::thread::spawn(move || {
+                while !over.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_secs(1));
+                    if !over.load(Ordering::SeqCst) {
+                        t.lock().unwrap().tick(&me, None);
+                    }
+                }
+            });
+        }
+        let tick = || ticker.lock().unwrap().tick(self, None);
+        let cfg = self.cfg();
+        let r = self.fetch_files(&cfg, &entry, &a, todo, &tick);
+        let why = *a.why.lock().unwrap();
+        {
+            let mut s = self.inner.st.lock().unwrap();
+            let p = a.pubv.lock().unwrap().clone();
+            if let Some(d) = s.dl.iter_mut().find(|d| st(d, "id") == a.id) {
+                match (&r, why) {
+                    (Ok(()), _) => {
+                        a.pubv.lock().unwrap()["phase"] = json!("done");
+                        d["state"] = json!("done");
+                        d["doneAt"] = js::num(now());
+                        let total = if truthy(get(&p, "total")) { p["total"].clone() } else { p["done"].clone() };
+                        d["total"] = total.clone();
+                        d["done"] = total;
+                    }
+                    (Err(_), Some(stop)) => {
+                        d["done"] = p["done"].clone();
+                        d["total"] = p["total"].clone();
+                        if stop == Stop::Pause {
+                            d["state"] = json!("paused");
+                            a.pubv.lock().unwrap()["phase"] = json!("paused");
+                            d["note"] = json!("Paused. Resume picks up where it stopped.");
+                        } else {
+                            d["state"] = json!("cancelled");
+                            d["doneAt"] = js::num(now());
+                            let mut pv = a.pubv.lock().unwrap();
+                            pv["phase"] = json!("cancelled");
+                            pv["error"] = json!("Cancelled.");
+                            drop(pv);
+                            drop_parts(&cfg, &entry);
+                            d["done"] = json!(0);
+                        }
+                    }
+                    (Err(e), None) => {
+                        d["done"] = p["done"].clone();
+                        d["total"] = p["total"].clone();
+                        let tries = js::number(get(d, "tries"));
+                        let tries = if tries.is_nan() { 1.0 } else { tries + 1.0 };
+                        d["tries"] = js::num(tries);
+                        let err = js::slice(e, 300);
+                        d["error"] = json!(err);
+                        let mut pv = a.pubv.lock().unwrap();
+                        if !hopeless(&err) && tries < 3.0 {
+                            d["state"] = json!("queued");
+                            d["retryAt"] = js::num(now() + jitter(if tries == 1.0 { 15e3 } else { 60e3 }));
+                            pv["phase"] = json!("retrying");
+                            pv["error"] = json!(format!("{err} Trying again in {}.", if tries == 1.0 { "15 seconds" } else { "a minute" }));
+                        } else {
+                            d["state"] = json!("failed");
+                            d["doneAt"] = js::num(now());
+                            pv["phase"] = json!("failed");
+                            pv["error"] = json!(err);
+                        }
+                    }
+                }
+            }
+        }
+        tick();
+        beat_over.store(true, Ordering::SeqCst);
+        {
+            let mut s = self.inner.st.lock().unwrap();
+            s.active.retain(|x| !Arc::ptr_eq(&x.pubv, &a.pubv));
+            self.save(&s);
+        }
+        self.pump();
+    }
+
+    /// ModelShop.fetchFiles from the links step on: each file asked for its size and checksum, the disk checked, then
+    /// each one fetched, checked and moved into place.
+    fn fetch_files(&self, cfg: &Value, entry: &Value, a: &Active, mut todo: Vec<Value>, tick: &(dyn Fn() + Sync)) -> Result<(), String> {
+        loop {
+            match self.fetch_round(cfg, entry, a, &todo, tick)? {
+                Round::Done => return Ok(()),
+                // The server ignored the Range request: this file starts again from nothing, and so does the round.
+                Round::Again => todo = links_step(cfg, entry, &a.pubv),
+            }
+        }
+    }
+
+    fn fetch_round(&self, cfg: &Value, entry: &Value, a: &Active, todo: &[Value], tick: &(dyn Fn() + Sync)) -> Result<Round, String> {
+        tick();
+        let mut heads: Vec<(Value, u64, Option<String>)> = Vec::new();
+        for f in todo {
+            let url = st(f, "url");
+            if !model_host_allowed(&url) {
+                return Err(format!("I only download from Hugging Face, ModelScope and GitHub. {url} isn't one of those."));
+            }
+            let r = self.head_file(&url, &a.cut)?;
+            let mut size = r.header("x-linked-size").map(js::str_number).filter(|n| *n != 0.0 && !n.is_nan())
+                .or_else(|| if r.status == 200 { r.header("content-length").map(js::str_number) } else { None })
+                .filter(|n| !n.is_nan()).unwrap_or(0.0);
+            if r.status >= 400 {
+                return Err(link_error(&config::file_name_of(&url), r.status));
+            }
+            let mut linked = r.header("x-linked-etag").unwrap_or("").trim_start_matches("W/").replace('"', "");
+            let bytes = js::number(get(f, "bytes"));
+            let sha = st(f, "sha256");
+            let is_sha = |s: &str| s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+            if (bytes > 0.0 && size > 0.0 && size != bytes) || (!sha.is_empty() && is_sha(&linked) && linked != sha) {
+                if let Some((s2, sha2)) = self.hf_file_info(&url, &a.cut) {
+                    size = s2;
+                    if let Some(x) = sha2 {
+                        linked = x;
+                    }
+                }
+            }
+            let name = config::file_name_of(&url);
+            if !sha.is_empty() && is_sha(&linked) && linked != sha {
+                return Err(format!("{name} has changed on the website since this Bob was made, so I didn't download it. A newer Bob will have the new one."));
+            }
+            if bytes > 0.0 && size > 0.0 && size != bytes {
+                return Err(format!("{name} is a different size on the website than this Bob expects, so I didn't download it. A newer Bob will have the new one."));
+            }
+            let want = if !sha.is_empty() { sha.clone() } else if js::is_true(get(f, "sizeOnly")) { String::new() } else { linked.clone() };
+            let size = if size > 0.0 { size } else if bytes > 0.0 { bytes } else { 0.0 };
+            heads.push((f.clone(), size as u64, Some(want).filter(|s| is_sha(s))));
+        }
+        let total: u64 = heads.iter().map(|h| h.1).sum();
+        if let Some(free) = (self.inner.machine.disk_free)(&models::agent_dir(cfg)) {
+            if total > 0 && (free as f64) < total as f64 * 1.05 {
+                return Err(format!("Not enough disk space: need {:.1} GB.", total as f64 / 1e9));
+            }
+        }
+        {
+            let mut p = a.pubv.lock().unwrap();
+            if total > 0 {
+                p["total"] = json!(total);
+            }
+            p["done"] = json!(0);
+        }
+        let mut found = scan_held(cfg);
+        for (i, (f, size, sha)) in heads.iter().enumerate() {
+            let name = models::save_name_of(f);
+            let url = st(f, "url");
+            {
+                let mut p = a.pubv.lock().unwrap();
+                p["file"] = json!(name);
+                p["fileIndex"] = json!(i + 1);
+                p["phase"] = json!("downloading");
+            }
+            let fin = models::models_dir(cfg).join(st(entry, "category")).join(&name);
+            if let Some(dir) = fin.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+            let part = PathBuf::from(format!("{}.part", js::ps(&fin)));
+            let base = js::number(a.pubv.lock().unwrap().get("done")).max(0.0) as u64;
+            let mut got = 0u64;
+            let mut digest = String::new();
+            let mut pieced = false;
+            let resume_pieces = state_file_of(&part).exists() && part.exists();
+            if *size > 0 && (resume_pieces || piece_count(cfg, *size, self.inner.piece_min) > 1) {
+                a.pubv.lock().unwrap()["phase"] = json!("downloading");
+                tick();
+                let rq = child_cut(&a.cut);
+                let q = Quiet::new(rq.clone(), QUIET);
+                let last = Mutex::new(Instant::now() - Duration::from_secs(1));
+                let on_bytes = |n: u64| {
+                    q.poke();
+                    a.pubv.lock().unwrap()["done"] = json!(base + n);
+                    let mut l = last.lock().unwrap();
+                    if l.elapsed() >= Duration::from_millis(500) {
+                        *l = Instant::now();
+                        drop(l);
+                        tick();
+                    }
+                };
+                let r = self.fetch_in_pieces(&part, *size, piece_count(cfg, *size, self.inner.piece_min).max(2), &url, &rq, &on_bytes);
+                match r {
+                    Ok(ok) => pieced = ok,
+                    Err(e) => {
+                        if q.quiet() && !a.cut.is_cut() {
+                            return Err(format!("Download of {name} stopped coming (nothing for 2 minutes). Try again; it picks up where it stopped."));
+                        }
+                        return Err(match e {
+                            Failed::Status(s) if matches!(s, 401 | 403 | 404) => link_error(&name, s),
+                            Failed::Status(s) => format!("Download of {name} failed ({s})."),
+                            Failed::Words(w) => w,
+                        });
+                    }
+                }
+                drop(q);
+                if pieced {
+                    a.pubv.lock().unwrap()["phase"] = json!("checking");
+                    tick();
+                    got = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                    if got != *size {
+                        drop_pieces(&part);
+                        return Err(format!("{name} came through the wrong size. I deleted it; try again."));
+                    }
+                    digest = crate::hash::sha256_file(&part).map_err(|e| e.to_string())?;
+                }
+            }
+            if !pieced {
+                let mut hash = crate::hash::Sha256::default();
+                let mut have = 0u64;
+                if part.exists() {
+                    // Resume: re-hash what's already there.
+                    a.pubv.lock().unwrap()["phase"] = json!("resuming");
+                    tick();
+                    let mut fh = std::fs::File::open(&part).map_err(|e| e.to_string())?;
+                    let mut buf = vec![0u8; 1 << 20];
+                    loop {
+                        let n = fh.read(&mut buf).map_err(|e| e.to_string())?;
+                        if n == 0 {
+                            break;
+                        }
+                        hash.update(&buf[..n]);
+                        have += n as u64;
+                    }
+                }
+                let rq = child_cut(&a.cut);
+                let q = Quiet::new(rq.clone(), QUIET);
+                let headers = if have > 0 { vec![("range".to_string(), format!("bytes={have}-"))] } else { Vec::new() };
+                let (mut res, at) = match self.fetch_follow(&url, &headers, &rq) {
+                    Ok(x) => x,
+                    Err(e) => {
+                        return Err(if q.quiet() && !a.cut.is_cut() { format!("Download of {name} didn't start (nothing for 2 minutes). Try again; it picks up where it stopped.") } else { e });
+                    }
+                };
+                if !model_host_allowed(&at) {
+                    return Err("The download was redirected somewhere I don't trust. Stopped.".into());
+                }
+                if have > 0 && res.status == 200 {
+                    let _ = std::fs::remove_file(&part);
+                    return Ok(Round::Again);
+                }
+                if !(200..300).contains(&res.status) && res.status != 206 {
+                    return Err(if matches!(res.status, 401 | 403 | 404) { link_error(&name, res.status) } else { format!("Download of {name} failed ({}).", res.status) });
+                }
+                let mut out = std::fs::OpenOptions::new().create(true).append(have > 0).write(true).truncate(have == 0).open(&part).map_err(|e| e.to_string())?;
+                let mut last = Instant::now() - Duration::from_secs(1);
+                got = have;
+                let mut buf = vec![0u8; 256 * 1024];
+                loop {
+                    let n = match res.body.read(&mut buf) {
+                        Ok(n) => n,
+                        Err(e) => {
+                            if q.quiet() && !a.cut.is_cut() {
+                                return Err(format!("Download of {name} stopped coming (nothing for 2 minutes). Try again; it picks up where it stopped."));
+                            }
+                            return Err(if a.cut.is_cut() { "This operation was aborted".into() } else { e.to_string() });
+                        }
+                    };
+                    if n == 0 {
+                        break;
+                    }
+                    q.poke();
+                    hash.update(&buf[..n]);
+                    got += n as u64;
+                    out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+                    a.pubv.lock().unwrap()["done"] = json!(base + got);
+                    if last.elapsed() >= Duration::from_millis(500) {
+                        last = Instant::now();
+                        tick();
+                    }
+                }
+                if rq.is_cut() {
+                    if q.quiet() && !a.cut.is_cut() {
+                        return Err(format!("Download of {name} stopped coming (nothing for 2 minutes). Try again; it picks up where it stopped."));
+                    }
+                    return Err("This operation was aborted".into());
+                }
+                drop(out);
+                drop(q);
+                a.pubv.lock().unwrap()["phase"] = json!("checking");
+                tick();
+                digest = hash.hex();
+            }
+            let bytes = js::number(get(f, "bytes"));
+            if bytes > 0.0 && got as f64 != bytes {
+                let _ = std::fs::remove_file(&part);
+                return Err(format!("{name} came through the wrong size. I deleted it; try again."));
+            }
+            if let Some(sha) = sha {
+                if &digest != sha {
+                    let _ = std::fs::remove_file(&part);
+                    return Err(format!("{name} came through damaged (checksum didn't match). I deleted it; try again."));
+                }
+            }
+            std::fs::rename(&part, &fin).map_err(|e| e.to_string())?;
+            record_brain_file(cfg, &fin, got, &digest);
+            a.pubv.lock().unwrap()["done"] = json!(base + got);
+            if let Some(files) = found.get_mut("files").and_then(Value::as_array_mut) {
+                files.push(json!({ "path": js::ps(&fin), "name": name, "size": got, "kind": entry["category"], "owner": "Bob" }));
+            }
+        }
+        let _ = std::fs::write(Path::new(&js::string(get(cfg, "dataDir"))).join("model-scan.json"), crate::saving::spaced(&found, 1));
+        Ok(Round::Done)
+    }
+
+    /// models.js headFile: HEAD a link, following up to 5 same-site redirects until a hop names the file's size.
+    fn head_file(&self, url: &str, cut: &Arc<Cut>) -> Result<Opened, String> {
+        let mut u = url.to_string();
+        let mut r = self.inner.fetch.open("HEAD", &u, &[], cut)?;
+        for _ in 0..5 {
+            if ![301, 302, 307, 308].contains(&r.status) || r.header("x-linked-size").is_some() {
+                return Ok(r);
+            }
+            let Some(loc) = r.header("location") else { return Ok(r) };
+            let next = resolve_url(&u, loc);
+            if url_parts(&next).map(|p| p.1) != url_parts(&u).map(|p| p.1) || !model_host_allowed(&next) {
+                return Ok(r);
+            }
+            u = next;
+            r = self.inner.fetch.open("HEAD", &u, &[], cut)?;
+        }
+        Ok(r)
+    }
+
+    /// models.js hfFileInfo: (size, sha256) of a Hugging Face file from its repo's file list, or None.
+    fn hf_file_info(&self, url: &str, cut: &Arc<Cut>) -> Option<(f64, Option<String>)> {
+        static RE: OnceLock<regex::Regex> = OnceLock::new();
+        let re = RE.get_or_init(|| regex::Regex::new(r"^https://huggingface\.co/([\w.-]+/[\w.-]+)/resolve/([\w.-]+)/(.+)$").unwrap());
+        let c = re.captures(url)?;
+        let (repo, rev, file) = (&c[1], &c[2], &c[3]);
+        let dir = file.rfind('/').map(|i| &file[..i]).unwrap_or("");
+        let dir = if dir.is_empty() { String::new() } else { format!("/{}", dir.split('/').map(encode_uri).collect::<Vec<_>>().join("/")) };
+        let (mut r, _) = self.fetch_follow(&format!("https://huggingface.co/api/models/{repo}/tree/{rev}{dir}"), &[], cut).ok()?;
+        if !(200..300).contains(&r.status) {
+            return None;
+        }
+        let mut text = String::new();
+        r.body.read_to_string(&mut text).ok()?;
+        let list: Value = serde_json::from_str(&text).ok()?;
+        let want = decode_uri(file);
+        let hit = list.as_array()?.iter().find(|x| x.get("path").and_then(Value::as_str) == Some(want.as_str()))?;
+        let size = js::number(Some(js::nullish(js::at(hit, &["lfs", "size"]), js::nullish(get(hit, "size"), &Value::Null))));
+        if !(size.is_finite() && size > 0.0) {
+            return None;
+        }
+        let oid = js::at(hit, &["lfs", "oid"]).and_then(Value::as_str).unwrap_or("");
+        let sha = (oid.len() == 64 && oid.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))).then(|| oid.to_string());
+        Some((size, sha))
+    }
+
+    /// fetch(url, { redirect: 'follow' }): up to 20 redirects; the answer and the address it came from.
+    fn fetch_follow(&self, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<(Opened, String), String> {
+        let mut u = url.to_string();
+        for _ in 0..=20 {
+            let r = self.inner.fetch.open("GET", &u, headers, cut)?;
+            let loc = if [301, 302, 303, 307, 308].contains(&r.status) { r.header("location").map(str::to_string) } else { None };
+            match loc {
+                Some(l) => u = resolve_url(&u, &l),
+                None => return Ok((r, u)),
+            }
+        }
+        Err("fetch failed".into())
+    }
+
+    /// ModelShop.openRange: one HTTP Range request for a piece, with the same host check as one stream.
+    fn open_range(&self, url: &str, range: &str, cut: &Arc<Cut>) -> Result<Opened, Failed> {
+        let (res, at) = self.fetch_follow(url, &[("range".to_string(), range.to_string())], cut)?;
+        if !model_host_allowed(&at) {
+            return Err(Failed::Words("The download was redirected somewhere I don't trust. Stopped.".into()));
+        }
+        Ok(res)
+    }
+
+    /// piece-download.js fetchInPieces: Ok(true) when the whole file is in `part`, Ok(false) when the server ignored
+    /// ranges (nothing is kept then). The pieces note is saved as it goes, so a stopped download resumes.
+    fn fetch_in_pieces(&self, part: &Path, size: u64, pieces: u64, url: &str, cut: &Arc<Cut>, on_bytes: &(dyn Fn(u64) + Sync)) -> Result<bool, Failed> {
+        let state_file = state_file_of(part);
+        let mut list = if part.exists() { read_state(&state_file, size) } else { None };
+        if list.is_none() {
+            // An older one-stream .part (no note) is a run of good bytes from 0: keep it and split the rest.
+            let mut have = 0;
+            if part.exists() && !state_file.exists() {
+                have = std::fs::metadata(part).map(|m| m.len()).unwrap_or(0).min(size);
+            } else {
+                let _ = std::fs::remove_file(part);
+            }
+            let mut l = if have > 0 { vec![Piece { start: 0, end: have, got: have }] } else { Vec::new() };
+            l.extend(split_ranges(have, size, pieces));
+            list = Some(l);
+        }
+        let list = Arc::new(Mutex::new(list.unwrap()));
+        let save = || {
+            let l = list.lock().unwrap();
+            let v = json!({ "size": size, "pieces": l.iter().map(|p| json!({ "start": p.start, "end": p.end, "got": p.got })).collect::<Vec<_>>() });
+            let _ = std::fs::write(&state_file, crate::saving::compact(&v));
+        };
+        save();
+        let fh = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(part).map_err(|e| Failed::Words(e.to_string()))?;
+        let fh = Mutex::new(fh);
+        let inner = child_cut(cut);
+        let no_ranges = AtomicBool::new(false);
+        let first: Mutex<Option<Failed>> = Mutex::new(None);
+        let last_save = Mutex::new(Instant::now());
+        let n = list.lock().unwrap().len();
+        std::thread::scope(|sc| {
+            for idx in 0..n {
+                let (list, fh, inner, no_ranges, first, last_save, save) = (&list, &fh, &inner, &no_ranges, &first, &last_save, &save);
+                sc.spawn(move || {
+                    let one = || -> Result<(), Failed> {
+                        let mut attempt = 1;
+                        loop {
+                            let (start, got, end) = {
+                                let l = list.lock().unwrap();
+                                (l[idx].start, l[idx].got, l[idx].end)
+                            };
+                            if start + got >= end {
+                                return Ok(());
+                            }
+                            let from = start + got;
+                            let r: Result<(), Failed> = (|| {
+                                let mut res = self.open_range(url, &format!("bytes={from}-{}", end - 1), inner)?;
+                                // 206 is a range answer. A 200 is the whole file: fine for a piece that starts at 0, but
+                                // anywhere else the server ignored the range, so pieces can't work here.
+                                if res.status == 200 && from != 0 {
+                                    no_ranges.store(true, Ordering::SeqCst);
+                                    inner.cut();
+                                    return Ok(());
+                                }
+                                if res.status != 206 && res.status != 200 {
+                                    return Err(Failed::Status(res.status));
+                                }
+                                let mut buf = vec![0u8; 256 * 1024];
+                                loop {
+                                    let k = res.body.read(&mut buf).map_err(|e| Failed::Words(e.to_string()))?;
+                                    if k == 0 {
+                                        break;
+                                    }
+                                    let (at, want) = {
+                                        let l = list.lock().unwrap();
+                                        (l[idx].start + l[idx].got, l[idx].end - (l[idx].start + l[idx].got))
+                                    };
+                                    let take = (k as u64).min(want) as usize;
+                                    if take > 0 {
+                                        let mut f = fh.lock().unwrap();
+                                        f.seek(SeekFrom::Start(at)).and_then(|_| f.write_all(&buf[..take])).map_err(|e| Failed::Words(e.to_string()))?;
+                                        drop(f);
+                                        let total = {
+                                            let mut l = list.lock().unwrap();
+                                            l[idx].got += take as u64;
+                                            l.iter().map(|p| p.got).sum::<u64>()
+                                        };
+                                        on_bytes(total);
+                                    }
+                                    let due = last_save.lock().unwrap().elapsed() > Duration::from_secs(2);
+                                    if due {
+                                        *last_save.lock().unwrap() = Instant::now();
+                                        save();
+                                    }
+                                    let l = list.lock().unwrap();
+                                    if l[idx].start + l[idx].got >= l[idx].end {
+                                        break;
+                                    }
+                                }
+                                Ok(())
+                            })();
+                            if no_ranges.load(Ordering::SeqCst) {
+                                return Ok(());
+                            }
+                            match r {
+                                Ok(()) => {
+                                    let l = list.lock().unwrap();
+                                    if l[idx].start + l[idx].got >= l[idx].end {
+                                        return Ok(());
+                                    }
+                                    // The answer ended early: ask again from where it stopped.
+                                    if inner.is_cut() {
+                                        return Err(Failed::Words("This operation was aborted".into()));
+                                    }
+                                }
+                                Err(e) => {
+                                    let status_final = matches!(e, Failed::Status(s) if s != 429 && s < 500);
+                                    if inner.is_cut() || attempt >= 3 || status_final {
+                                        return Err(e);
+                                    }
+                                    std::thread::sleep(Duration::from_millis(500 * attempt as u64));
+                                }
+                            }
+                            attempt += 1;
+                        }
+                    };
+                    if let Err(e) = one() {
+                        let mut f = first.lock().unwrap();
+                        if f.is_none() {
+                            *f = Some(e);
+                            drop(f);
+                            inner.cut();
+                        }
+                    }
+                });
+            }
+        });
+        drop(fh);
+        if no_ranges.load(Ordering::SeqCst) {
+            drop_pieces(part);
+            return Ok(false);
+        }
+        save();
+        if let Some(e) = first.into_inner().unwrap() {
+            return Err(e);
+        }
+        let _ = std::fs::remove_file(&state_file);
+        Ok(true)
+    }
+
+    // ---------------------------------------------------------------- the list's buttons
+
+    /// ModelShop.pause: a running one stops (its .part is kept), or one waiting its turn is set aside.
+    pub fn pause(&self, id: &str) -> bool {
+        let mut s = self.inner.st.lock().unwrap();
+        if let Some(a) = s.active.iter().find(|a| a.id == id).cloned() {
+            drop(s);
+            *a.why.lock().unwrap() = Some(Stop::Pause);
+            a.cut.cut();
+            return true;
+        }
+        let Some(d) = s.dl.iter_mut().find(|d| st(d, "id") == id && st(d, "state") == "queued") else { return false };
+        d["state"] = json!("paused");
+        d["note"] = json!("Paused before it started.");
+        self.save(&s);
+        true
+    }
+
+    /// ModelShop.resume: back in line, and started when its turn comes.
+    pub fn resume(&self, id: &str) -> Result<bool, String> {
+        let cfg = self.cfg();
+        {
+            let mut s = self.inner.st.lock().unwrap();
+            let Some(d) = s.dl.iter_mut().find(|d| st(d, "id") == id && matches!(st(d, "state").as_str(), "paused" | "failed")) else { return Ok(false) };
+            if let Some(why) = Shop::not_ported(&cfg, &st(d, "kind"), Shop::entry(&cfg, id).as_ref()) {
+                return Err(why.to_string());
+            }
+            d["state"] = json!("queued");
+            d["error"] = config::undef();
+            d["note"] = config::undef();
+            d["retryAt"] = json!(0);
+            d["tries"] = json!(0);
+            self.save(&s);
+        }
+        self.pump();
+        Ok(true)
+    }
+
+    /// ModelShop.cancel: one (its half-done files deleted), or everything not finished when no id is given.
+    pub fn cancel(&self, id: Option<&str>) -> bool {
+        let cfg = self.cfg();
+        let mut s = self.inner.st.lock().unwrap();
+        let ids: Vec<String> = match id {
+            Some(i) => vec![i.to_string()],
+            None => s.dl.iter().filter(|d| matches!(st(d, "state").as_str(), "queued" | "downloading" | "paused")).map(|d| st(d, "id")).collect(),
+        };
+        let mut any = false;
+        let mut stop = Vec::new();
+        for x in ids {
+            if let Some(a) = s.active.iter().find(|a| a.id == x) {
+                stop.push(a.clone());
+                any = true;
+                continue;
+            }
+            let Some(d) = s.dl.iter_mut().find(|y| st(y, "id") == x && matches!(st(y, "state").as_str(), "queued" | "paused" | "failed")) else { continue };
+            d["state"] = json!("cancelled");
+            d["doneAt"] = js::num(now());
+            d["done"] = json!(0);
+            if let Some(entry) = Shop::entry(&cfg, &x) {
+                drop_parts(&cfg, &entry);
+            }
+            any = true;
+        }
+        if any {
+            self.save(&s);
+        }
+        drop(s);
+        for a in stop {
+            *a.why.lock().unwrap() = Some(Stop::Cancel);
+            a.cut.cut();
+        }
+        any
+    }
+
+    /// ModelShop.moveDownload: one that hasn't finished goes in front of another (or to the end with no "before").
+    pub fn move_to(&self, id: &str, before: Option<&str>) -> bool {
+        {
+            let mut s = self.inner.st.lock().unwrap();
+            let open = |d: &Value| matches!(st(d, "state").as_str(), "queued" | "paused" | "downloading" | "failed");
+            let Some(from) = s.dl.iter().position(|d| st(d, "id") == id && open(d)) else { return false };
+            if before == Some(id) {
+                return false;
+            }
+            let d = s.dl.remove(from);
+            let at = before.and_then(|b| s.dl.iter().position(|x| st(x, "id") == b && open(x)));
+            match at {
+                Some(i) => s.dl.insert(i, d),
+                None => s.dl.push(d),
+            }
+            self.save(&s);
+        }
+        self.pump();
+        true
+    }
+
+    /// ModelShop.removeDownload.
+    pub fn remove(&self, id: &str) -> bool {
+        let mut s = self.inner.st.lock().unwrap();
+        let n = s.dl.len();
+        s.dl.retain(|d| !(st(d, "id") == id && matches!(st(d, "state").as_str(), "done" | "cancelled" | "failed")));
+        let changed = s.dl.len() != n;
+        if changed {
+            self.save(&s);
+        }
+        changed
+    }
+
+    /// ModelShop.clearDownloads.
+    pub fn clear(&self) -> bool {
+        let mut s = self.inner.st.lock().unwrap();
+        s.dl.retain(|d| !matches!(st(d, "state").as_str(), "done" | "cancelled"));
+        self.save(&s);
+        true
+    }
+}
+
+enum Round {
+    Done,
+    Again,
+}
+
+/// fetchFiles' first steps: the files not here yet, and the links phase.
+fn links_step(cfg: &Value, entry: &Value, pubv: &Arc<Mutex<Value>>) -> Vec<Value> {
+    let located = models::locate(cfg, &models::found(cfg), entry);
+    let todo: Vec<Value> = js::concat_list(get(entry, "files")).into_iter().filter(|f| !located.contains_key(&js::string(get(f, "role")))).collect();
+    let mut p = pubv.lock().unwrap();
+    p["phase"] = json!("links");
+    p["fileCount"] = json!(todo.len());
+    todo
+}
+
+/// The scan Node holds (this.found): model-scan.json as last written, or nothing found yet.
+fn scan_held(cfg: &Value) -> Value {
+    js::read_json_strict(&Path::new(&js::string(get(cfg, "dataDir"))).join("model-scan.json")).filter(|v| v.is_object()).unwrap_or_else(|| json!({ "at": null, "files": [] }))
+}
+
+/// ModelShop.dropParts: a cancelled download's half-done files and their pieces notes.
+pub fn drop_parts(cfg: &Value, entry: &Value) {
+    if truthy(get(entry, "into")) {
+        return;
+    }
+    for f in js::concat_list(get(entry, "files")) {
+        let dest = models::models_dir(cfg).join(st(entry, "category")).join(models::save_name_of(&f));
+        drop_pieces(Path::new(&format!("{}.part", js::ps(&dest))));
+    }
+}
+
+/// The errors not worth another try: a damaged file, a missing link, a full disk...
+fn hopeless(e: &str) -> bool {
+    static RE: OnceLock<regex::Regex> = OnceLock::new();
+    RE.get_or_init(|| regex::Regex::new(r"(?i)checksum|is missing the|still missing|isn't one of those|different size on the website|changed on the website|no checksum|Not enough disk|No such|redirected|won't install|Python|Smart App Control|Hugging Face account|link .* is broken").unwrap()).is_match(e)
+}
+
+/// engine-care.js recordBrainFile: a .gguf's size and checksum, so it is checked again before it loads if it changes.
+fn record_brain_file(cfg: &Value, file: &Path, bytes: u64, sha256: &str) {
+    if !js::ps(file).to_lowercase().ends_with(".gguf") || !truthy(get(cfg, "dataDir")) {
+        return;
+    }
+    let f = Path::new(&js::string(get(cfg, "dataDir"))).join("brain-files.json");
+    let mut all = js::read_json(&f).filter(Value::is_object).unwrap_or_else(|| json!({}));
+    let mtime = std::fs::metadata(file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| (d.as_secs_f64() * 1000.0).round()).unwrap_or(0.0);
+    let mut rec = Map::new();
+    rec.insert("bytes".into(), json!(bytes));
+    if sha256.len() == 64 && sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        rec.insert("sha256".into(), json!(sha256));
+    }
+    rec.insert("mtimeMs".into(), js::num(mtime));
+    rec.insert("at".into(), json!(js::iso_time(now())));
+    all[js::ps(&js::resolve(file))] = Value::Object(rec);
+    if let Some(d) = f.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let tmp = PathBuf::from(format!("{}.{}.tmp", js::ps(&f), std::process::id()));
+    if std::fs::write(&tmp, crate::saving::spaced(&all, 1)).is_ok() {
+        let _ = std::fs::rename(&tmp, &f);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Piece {
+    start: u64,
+    end: u64,
+    got: u64,
+}
+
+/// piece-download.js splitRanges: n ranges covering from..size, the last taking what's left.
+fn split_ranges(from: u64, size: u64, n: u64) -> Vec<Piece> {
+    if size <= from {
+        return Vec::new();
+    }
+    let each = (size - from).div_ceil(n);
+    let mut out = Vec::new();
+    let mut s = from;
+    while s < size {
+        out.push(Piece { start: s, end: (s + each).min(size), got: 0 });
+        s += each;
+    }
+    out
+}
+
+/// piece-download.js readState: the pieces note, if it fits this file.
+fn read_state(file: &Path, size: u64) -> Option<Vec<Piece>> {
+    let j = js::read_json_strict(file)?;
+    if j.get("size").and_then(Value::as_u64) != Some(size) {
+        return None;
+    }
+    let list = j.get("pieces")?.as_array()?;
+    if list.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for p in list {
+        let (s, e, g) = (p.get("start")?.as_u64()?, p.get("end")?.as_u64()?, p.get("got")?.as_u64()?);
+        if s + g > e {
+            return None;
+        }
+        out.push(Piece { start: s, end: e, got: g });
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosts_and_addresses() {
+        assert!(model_host_allowed("https://huggingface.co/a/b/resolve/main/x.gguf"));
+        assert!(model_host_allowed("https://cdn-lfs.hf.co/x"));
+        assert!(model_host_allowed("https://www.modelscope.cn/x"));
+        assert!(!model_host_allowed("http://huggingface.co/x"));
+        assert!(!model_host_allowed("https://evil.example/huggingface.co"));
+        assert!(!model_host_allowed("https://huggingface.co.evil.example/x"));
+        assert_eq!(resolve_url("https://huggingface.co/a/b/resolve/main/x.gguf", "/c/d"), "https://huggingface.co/c/d");
+        assert_eq!(resolve_url("https://huggingface.co/a/b", "c"), "https://huggingface.co/a/c");
+        assert_eq!(resolve_url("https://huggingface.co/a/b", "https://cdn-lfs.hf.co/z"), "https://cdn-lfs.hf.co/z");
+        assert_eq!(decode_uri("a%20b%2Fc%zz"), "a b/c%zz");
+        assert_eq!(encode_uri("a b/c"), "a%20b%2Fc");
+    }
+
+    #[test]
+    fn pieces_split_and_count() {
+        assert_eq!(split_ranges(0, 10, 4), vec![Piece { start: 0, end: 3, got: 0 }, Piece { start: 3, end: 6, got: 0 }, Piece { start: 6, end: 9, got: 0 }, Piece { start: 9, end: 10, got: 0 }]);
+        assert!(split_ranges(10, 10, 4).is_empty());
+        let min = PIECE_MIN_BYTES;
+        assert_eq!(piece_count(&json!({}), min, min), 4);
+        assert_eq!(piece_count(&json!({}), min - 1, min), 1);
+        assert_eq!(piece_count(&json!({ "downloads": { "pieces": 0 } }), min, min), 1);
+        assert_eq!(piece_count(&json!({ "downloads": { "pieces": 8 } }), min, min), 8);
+        assert_eq!(piece_count(&json!({ "downloads": { "pieces": 6 } }), min, min), 1);
+        assert_eq!(state_file_of(Path::new("/m/x.gguf.part")), PathBuf::from("/m/x.gguf.pieces.part"));
+    }
+
+    #[test]
+    fn hopeless_errors_are_not_tried_again() {
+        assert!(hopeless("The link for x.gguf is broken (404)."));
+        assert!(hopeless("x.gguf came through damaged (checksum didn't match). I deleted it; try again."));
+        assert!(!hopeless("Download of x.gguf failed (503)."));
+    }
+}

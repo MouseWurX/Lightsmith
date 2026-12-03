@@ -55,3 +55,205 @@ impl Outside for Real {
         Ok(WebReply { status, body: body.to_string() })
     }
 }
+
+// ---------------------------------------------------------------- downloads
+//
+// The model shop's downloads ask the web through `Fetch`: one request at a time, redirects not followed (the shop
+// follows them itself and checks every host as Node does), the body read as it comes. `Curl` is the real one (https
+// only, through the computer's curl); `Plain` speaks plain HTTP/1.1 to a server on this computer, for tests and their
+// fake servers. Neither has a whole-request timeout: a download is stopped by its own quiet guard or by Pause and
+// Cancel, through a `Cut`.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::sync::{Arc, Mutex};
+
+/// A way to stop a request that is under way: every hook runs once when it is cut (a hook added after runs at once).
+#[derive(Default)]
+pub struct Cut {
+    done: Mutex<bool>,
+    hooks: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
+}
+
+impl Cut {
+    pub fn new() -> Arc<Cut> {
+        Arc::new(Cut::default())
+    }
+    pub fn cut(&self) {
+        *self.done.lock().unwrap() = true;
+        let hooks = std::mem::take(&mut *self.hooks.lock().unwrap());
+        for h in hooks {
+            h();
+        }
+    }
+    pub fn is_cut(&self) -> bool {
+        *self.done.lock().unwrap()
+    }
+    pub fn on_cut(&self, f: impl FnOnce() + Send + 'static) {
+        let done = self.done.lock().unwrap();
+        if *done {
+            drop(done);
+            f();
+        } else {
+            self.hooks.lock().unwrap().push(Box::new(f));
+        }
+    }
+}
+
+/// One answer: status, headers (names in lower case) and the body as it comes.
+pub struct Opened {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Box<dyn Read + Send>,
+}
+
+impl Opened {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().rev().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+    }
+}
+
+pub trait Fetch: Send + Sync {
+    /// One request (GET or HEAD), redirects not followed. Err(why) when no answer came at all (Node's fetch throwing).
+    fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String>;
+}
+
+/// Status line and headers, up to the blank line. HTTP/2 ("HTTP/2 200") and HTTP/1.x alike; a 1xx block is skipped.
+fn read_head(r: &mut dyn BufRead) -> Result<(u16, Vec<(String, String)>), String> {
+    loop {
+        let mut line = String::new();
+        if r.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
+            return Err("fetch failed".into());
+        }
+        let status: u16 = line.split_whitespace().nth(1).and_then(|s| s.parse().ok()).ok_or("fetch failed")?;
+        let mut headers = Vec::new();
+        loop {
+            let mut h = String::new();
+            if r.read_line(&mut h).map_err(|e| e.to_string())? == 0 {
+                break;
+            }
+            let h = h.trim_end_matches(['\r', '\n']);
+            if h.is_empty() {
+                break;
+            }
+            if let Some((k, v)) = h.split_once(':') {
+                headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+            }
+        }
+        if (100..200).contains(&status) {
+            continue;
+        }
+        return Ok((status, headers));
+    }
+}
+
+/// The real web, through curl (Windows 10 and newer, macOS and nearly every Linux have it): https only, the
+/// computer's own proxy settings, a connect timeout and nothing more.
+pub struct Curl;
+
+struct CurlBody {
+    child: Arc<Mutex<std::process::Child>>,
+    out: BufReader<std::process::ChildStdout>,
+}
+
+impl Read for CurlBody {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.out.read(buf)?;
+        if n == 0 {
+            // The end: curl says whether the whole answer came.
+            let status = self.child.lock().unwrap().wait()?;
+            if !status.success() {
+                return Err(std::io::Error::other("the download was cut off"));
+            }
+        }
+        Ok(n)
+    }
+}
+
+impl Drop for CurlBody {
+    fn drop(&mut self) {
+        let mut c = self.child.lock().unwrap();
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+}
+
+impl Fetch for Curl {
+    fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        if !url.starts_with("https://") {
+            return Err("only https addresses are asked".into());
+        }
+        let mut c = std::process::Command::new("curl");
+        c.args(["-sS", "--proto", "=https", "--connect-timeout", &CONNECT.as_secs().to_string()]);
+        // The headers come first on standard output: -I for a HEAD, -D - (dump them, then the body) for a GET.
+        if method == "HEAD" {
+            c.arg("-I");
+        } else {
+            c.args(["-D", "-"]);
+        }
+        for (k, v) in headers {
+            c.arg("-H").arg(format!("{k}: {v}"));
+        }
+        c.arg("--").arg(url);
+        let mut child = c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+        let out = child.stdout.take().ok_or("fetch failed")?;
+        let child = Arc::new(Mutex::new(child));
+        let k = child.clone();
+        cut.on_cut(move || {
+            let _ = k.lock().unwrap().kill();
+        });
+        let mut body = CurlBody { child, out: BufReader::new(out) };
+        let (status, headers) = read_head(&mut body.out)?;
+        Ok(Opened { status, headers, body: Box::new(body) })
+    }
+}
+
+/// Plain HTTP/1.1 to a server on this computer (http://127.0.0.1:port/...): tests and their fake servers.
+pub struct Plain;
+
+struct PlainBody {
+    r: BufReader<std::net::TcpStream>,
+    left: Option<u64>,
+}
+
+impl Read for PlainBody {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.left == Some(0) {
+            return Ok(0);
+        }
+        let want = self.left.map(|l| (l as usize).min(buf.len())).unwrap_or(buf.len());
+        let n = self.r.read(&mut buf[..want])?;
+        if let Some(l) = self.left.as_mut() {
+            if n == 0 {
+                return Err(std::io::Error::other("the download was cut off"));
+            }
+            *l -= n as u64;
+        }
+        Ok(n)
+    }
+}
+
+impl Fetch for Plain {
+    fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        let rest = url.strip_prefix("http://").ok_or("only http addresses here")?;
+        let (host, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));
+        if !(host.starts_with("127.0.0.1:") || host.starts_with("localhost:")) {
+            return Err("only this computer is asked".into());
+        }
+        let addr: std::net::SocketAddr = host.replace("localhost", "127.0.0.1").parse().map_err(|_| "fetch failed".to_string())?;
+        let mut s = std::net::TcpStream::connect_timeout(&addr, CONNECT).map_err(|_| "fetch failed".to_string())?;
+        let k = s.try_clone().map_err(|e| e.to_string())?;
+        cut.on_cut(move || {
+            let _ = k.shutdown(std::net::Shutdown::Both);
+        });
+        let mut req = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+        for (k, v) in headers {
+            req.push_str(&format!("{k}: {v}\r\n"));
+        }
+        req.push_str("\r\n");
+        s.write_all(req.as_bytes()).map_err(|_| "fetch failed".to_string())?;
+        let mut r = BufReader::new(s);
+        let (status, headers) = read_head(&mut r)?;
+        let left = if method == "HEAD" { Some(0) } else { headers.iter().rev().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse().ok()) };
+        Ok(Opened { status, headers, body: Box::new(PlainBody { r, left }) })
+    }
+}

@@ -6,7 +6,8 @@
 //   with the newest list from GitHub laid over it while "Auto-update the brain list" is on (catalog-update.js:
 //     inn/bob/catalog-latest.json, checked the way Node checks it; brains that need a newer Bob are left out)
 //   + brains added by hand from Hugging Face or ModelScope (catalog-added.js mergeAdded: settings catalogAdded).
-// Rust never fetches the list (POST /api/catalog/latest and the daily check stay Node's) and never writes.
+// The list is fetched on Check now (POST /api/catalog/latest, group "model-writes") and when the switch is turned on
+// (POST /api/settings); the daily check stays Node's.
 
 use crate::config::{self, catalog, tables};
 use crate::js::{self, get, truthy};
@@ -195,23 +196,39 @@ fn bad_big(b: &Value) -> bool {
 
 /// checkList: the fetched list if it passes every check, with the brains for a newer Bob left out.
 fn check_list(j: &Value, shipped: &Value, version: &str) -> Option<Value> {
-    let models = j.get("models").and_then(Value::as_array)?;
-    if !date_ok(&js::string(Some(js::or(get(j, "updated"), &json!(""))))) {
-        return None;
+    check_list_why(j, "", shipped, version).ok().map(|(l, _)| l)
+}
+
+/// catalog-update.js checkList with its reasons: Ok((list, how many need a newer Bob)) or Err((why, same)).
+fn check_list_why(j: &Value, have: &str, shipped: &Value, version: &str) -> Result<(Value, usize), (String, bool)> {
+    let Some(models) = j.get("models").and_then(Value::as_array).filter(|_| j.is_object()) else {
+        return Err(("That isn't a brain list.".into(), false));
+    };
+    let updated = js::string(Some(js::or(get(j, "updated"), &json!(""))));
+    if !date_ok(&updated) {
+        return Err(("The list has no date.".into(), false));
+    }
+    if !have.is_empty() && updated.as_str() <= have {
+        return Err(("Nothing newer than what I have.".into(), true));
     }
     let known = |id: &Value| shipped["models"].as_array().and_then(|a| a.iter().rev().find(|m| m.get("id") == Some(id)));
     for m in models {
         let s = m.get("id").and_then(known);
-        if !bad_model(m, s).is_empty() {
-            return None;
+        let why = bad_model(m, s);
+        if !why.is_empty() {
+            let id = m.get("id").filter(|v| truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "?".into());
+            return Err((format!("One brain ({}) didn't pass: {why}. I kept the list I have.", js::slice(&id, 40)), false));
         }
     }
     let big = js::concat_list(get(j, "bigBrains"));
     if big.iter().any(bad_big) {
-        return None;
+        return Err(("One of the really big brains didn't pass. I kept the list I have.".into(), false));
     }
     let fits = |x: &&Value| !needs_newer(x, version);
-    Some(json!({ "updated": j["updated"], "models": models.iter().filter(fits).cloned().collect::<Vec<_>>(), "bigBrains": big.iter().filter(fits).cloned().collect::<Vec<_>>() }))
+    let kept: Vec<Value> = models.iter().filter(fits).cloned().collect();
+    let kept_big: Vec<Value> = big.iter().filter(fits).cloned().collect();
+    let skipped = models.len() - kept.len() + big.len() - kept_big.len();
+    Ok((json!({ "updated": j["updated"], "models": kept, "bigBrains": kept_big }), skipped))
 }
 
 /// CatalogUpdates.saved: the newer list kept in inn/bob/catalog-latest.json, checked, or None.
@@ -280,20 +297,171 @@ pub fn friendly_name(cat: &Value, id: &str) -> String {
     hit.and_then(|m| m["name"].as_str()).filter(|s| !s.is_empty()).unwrap_or(id).to_string()
 }
 
-/// GET /api/catalog/latest: how the newest brain list stands. checkedAt, ok and why are Node's last check, which only
-/// Node makes; Rust answers as Node does before its first check (the first one runs a minute and a half after start).
-pub fn latest(b: &Brain, _c: &Call) -> Reply {
-    let cfg = b.cfg();
-    let s = shipped(&cfg);
-    let saved = saved_latest(&cfg, &s);
-    Reply::ok(json!({
-        "on": updates_on(&cfg),
+/// The newest list's address on GitHub (catalog-update.js LIST_URL), and main's copy while that branch isn't out yet.
+pub const LIST_URL: &str = "https://raw.githubusercontent.com/MouseWurX/Bob/catalog/catalog.json";
+pub const MAIN_URL: &str = "https://raw.githubusercontent.com/MouseWurX/Bob/main/app/catalog.json";
+const MAX_BYTES: usize = 4 * 1024 * 1024;
+
+type LastCheck = (f64, Value, String);
+
+/// CatalogUpdates.last: Bob's last check of the list while he runs (when, whether it worked, why), per home.
+fn last_checks() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, LastCheck>> {
+    static L: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, LastCheck>>> = std::sync::OnceLock::new();
+    L.get_or_init(Default::default)
+}
+
+/// CatalogUpdates.status.
+fn status(cfg: &Value) -> Value {
+    let s = shipped(cfg);
+    let saved = saved_latest(cfg, &s);
+    let (at, ok, why) = last_checks().lock().unwrap().get(&data_dir(cfg)).cloned().unwrap_or((0.0, Value::Null, String::new()));
+    json!({
+        "on": updates_on(cfg),
         "shipped": js::string(Some(js::or(get(&s, "updated"), &json!("")))),
         "latest": saved.as_ref().map(|l| js::string(get(l, "updated"))).unwrap_or_default(),
-        "checkedAt": 0,
-        "ok": null,
-        "why": ""
-    }))
+        "checkedAt": js::num(at),
+        "ok": ok,
+        "why": why
+    })
+}
+
+/// CatalogUpdates.check (server.js checkList): the newest list read from GitHub through `Outside`, checked, and kept in
+/// inn/bob/catalog-latest.json when it passes. { ok, why, same } or { ok, updated, added, why }. The GitHub call has a
+/// connect timeout only (Node allows it 20 seconds in all).
+pub fn check(b: &Brain, cfg: &Value) -> Value {
+    if !updates_on(cfg) {
+        return json!({ "ok": false, "why": "off" });
+    }
+    let key = data_dir(cfg);
+    let set = |ok: Value, why: &str| {
+        let mut l = last_checks().lock().unwrap();
+        let e = l.entry(key.clone()).or_insert((0.0, Value::Null, String::new()));
+        e.1 = ok;
+        e.2 = why.to_string();
+    };
+    last_checks().lock().unwrap().entry(key.clone()).or_insert((0.0, Value::Null, String::new())).0 = js::now_ms();
+    let fail = |why: String| {
+        set(json!(false), &why);
+        json!({ "ok": false, "why": why })
+    };
+    let headers = [("accept".to_string(), "application/json".to_string())];
+    let mut res = b.outside.get(LIST_URL, &headers);
+    if matches!(&res, Ok(r) if r.status == 404) {
+        res = b.outside.get(MAIN_URL, &headers);
+    }
+    let res = match res {
+        Ok(r) => r,
+        Err(e) => {
+            let low = e.to_lowercase();
+            return fail(if low.contains("timeout") || low.contains("timed out") || low.contains("abort") { "GitHub didn't answer in time.".into() } else { e });
+        }
+    };
+    if !(200..300).contains(&res.status) {
+        return fail(format!("GitHub answered {}", res.status));
+    }
+    if js::len16(&res.body) > MAX_BYTES {
+        return fail("The list was far too big, so I left it.".into());
+    }
+    let s = shipped(cfg);
+    let mut have: Vec<String> = [js::string(get(&s, "updated")), saved_latest(cfg, &s).map(|l| js::string(get(&l, "updated"))).unwrap_or_default()].into_iter().filter(|x| !x.is_empty()).collect();
+    have.sort();
+    let have = have.pop().unwrap_or_default();
+    let j: Value = match serde_json::from_str(&res.body) {
+        Ok(j) => j,
+        Err(e) => return fail(format!("The list isn't JSON ({e}).")),
+    };
+    match check_list_why(&j, &have, &s, &version_label()) {
+        Err((why, same)) => {
+            set(json!(same), &why);
+            json!({ "ok": same, "why": why, "same": same })
+        }
+        Ok((list, skipped)) => {
+            let keep = json!({ "updated": j["updated"], "models": j["models"], "bigBrains": j.get("bigBrains").filter(|v| truthy(Some(v))).cloned().unwrap_or(json!([])) });
+            if let Err(e) = std::fs::create_dir_all(&key).and_then(|_| std::fs::write(key.join("catalog-latest.json"), crate::saving::compact(&keep))) {
+                return fail(e.to_string());
+            }
+            let known: Vec<&Value> = s["models"].as_array().map(|a| a.iter().filter_map(|m| m.get("id")).collect()).unwrap_or_default();
+            let added = list["models"].as_array().map(|a| a.iter().filter(|m| !m.get("id").is_some_and(|id| known.contains(&id))).count()).unwrap_or(0);
+            let more = if skipped > 0 { format!(" {skipped} more need a newer Bob.") } else { String::new() };
+            let why = format!("Got the list from {}: {added} new {}.{more}", js::string(get(&list, "updated")), if added == 1 { "brain" } else { "brains" });
+            set(json!(true), &why);
+            json!({ "ok": true, "updated": list["updated"], "added": added, "why": why })
+        }
+    }
+}
+
+/// GET /api/catalog/latest: how the newest brain list stands, with Bob's last check while he runs (none yet: checkedAt
+/// 0, as Node answers before its first check a minute and a half after start).
+pub fn latest(b: &Brain, _c: &Call) -> Reply {
+    Reply::ok(status(&b.cfg()))
+}
+
+/// POST /api/catalog/latest: Check now (only from this computer). A cut-over route (group "model-writes").
+pub fn check_now(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "this replicant matrix only");
+    }
+    let cfg = b.cfg();
+    let r = check(b, &cfg);
+    let mut out = status(&cfg);
+    out["result"] = r;
+    Reply::ok(out)
+}
+
+#[cfg(test)]
+mod check_tests {
+    use super::*;
+    use crate::outside::WebReply;
+    use std::time::Duration;
+
+    struct Fake(u16, String);
+    impl crate::outside::Outside for Fake {
+        fn run(&self, _: &str, _: &[String], _: Duration) -> Option<String> {
+            None
+        }
+        fn get(&self, url: &str, _: &[(String, String)]) -> Result<WebReply, String> {
+            assert!(url == LIST_URL || url == MAIN_URL, "only GitHub's list is asked for");
+            if self.0 == 404 && url == LIST_URL {
+                return Ok(WebReply { status: 404, body: String::new() });
+            }
+            Ok(WebReply { status: if self.0 == 404 { 200 } else { self.0 }, body: self.1.clone() })
+        }
+    }
+
+    fn brain_at(dir: &Path, fake: Fake) -> (Brain, Value) {
+        let home = crate::home::Home::from_env(&|k| match k {
+            "BOB_CONFIG" => Some(dir.join("config.json").to_string_lossy().into()),
+            "BOB_AGENT_DIR" => Some(dir.join("home").to_string_lossy().into()),
+            _ => None,
+        })
+        .unwrap();
+        let mut b = Brain::with_machine(home, crate::config::Machine::test());
+        b.outside = std::sync::Arc::new(fake);
+        let cfg = b.cfg();
+        (b, cfg)
+    }
+
+    #[test]
+    fn check_now_keeps_a_newer_list_and_says_why_otherwise() {
+        let dir = std::env::temp_dir().join(format!("ls-cat-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("home")).unwrap();
+        std::fs::write(dir.join("config.json"), "{}").unwrap();
+        let (b, cfg) = brain_at(&dir, Fake(404, r#"{"updated":"2999-01-01","models":[]}"#.into()));
+        let r = check(&b, &cfg);
+        assert_eq!(r, json!({ "ok": true, "updated": "2999-01-01", "added": 0, "why": "Got the list from 2999-01-01: 0 new brains." }));
+        let kept = std::fs::read_to_string(data_dir(&cfg).join("catalog-latest.json")).unwrap();
+        assert_eq!(kept, r#"{"updated":"2999-01-01","models":[],"bigBrains":[]}"#);
+        let st = status(&cfg);
+        assert_eq!((st["ok"].clone(), st["latest"].clone()), (json!(true), json!("2999-01-01")));
+        let (b, cfg) = brain_at(&dir, Fake(200, r#"{"updated":"2999-01-01","models":[]}"#.into()));
+        assert_eq!(check(&b, &cfg), json!({ "ok": true, "why": "Nothing newer than what I have.", "same": true }));
+        let (b, cfg) = brain_at(&dir, Fake(500, String::new()));
+        assert_eq!(check(&b, &cfg), json!({ "ok": false, "why": "GitHub answered 500" }));
+        let (b, cfg) = brain_at(&dir, Fake(200, r#"{"models":[]}"#.into()));
+        assert_eq!(check(&b, &cfg)["why"], json!("The list has no date."));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// catalog-removed.js splitRemoved: (what the pages list, the Put back list).

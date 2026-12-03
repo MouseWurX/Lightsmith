@@ -72,7 +72,12 @@ fn fake_server() {
     let healthy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     std::thread::spawn(move || {
         for p in (0..=100).step_by(10) {
-            eprintln!("load_progress: text_model {p}");
+            // In two pieces, as a pipe on Windows hands over eprintln's own pieces: the brain must join them.
+            let mut err = std::io::stderr();
+            let _ = err.write_all(b"load_progress: text_model ");
+            let _ = err.flush();
+            std::thread::sleep(Duration::from_millis(5));
+            let _ = writeln!(err, "{p}");
             std::thread::sleep(load / 11);
         }
     });
@@ -206,7 +211,12 @@ fn starts_waits_through_loading_and_stops_cleanly() {
     assert!(secs >= 0.5, "it waited for the brain to load ({secs} s)");
     let r = e.report();
     assert_eq!((r.state.as_str(), r.model.as_deref()), ("ready", Some("tiny")));
-    assert!(r.progress.is_some(), "load progress is read from the engine's own lines");
+    // A pipe can hand the lines over a moment after the engine wrote them (seen on Windows), so allow a short wait.
+    let until = Instant::now() + Duration::from_secs(2);
+    while e.report().progress.is_none() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(e.report().progress.is_some(), "load progress is read from the engine's own lines; state {:?}; the engine said: {:?}", e.report().state, e.last_words());
     assert!(r.args.windows(2).any(|w| w[0] == "-c" && w[1] == "8192"));
     assert_eq!(health(r.port, Duration::from_millis(500)), Some(200));
     assert!(e.is_loaded("tiny", &o));

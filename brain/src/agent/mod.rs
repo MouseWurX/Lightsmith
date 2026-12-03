@@ -23,6 +23,7 @@ pub mod prompt;
 pub mod request;
 pub mod run_tools;
 pub mod self_help;
+pub mod setup_offer;
 pub mod stop_words;
 pub mod stream;
 pub mod together;
@@ -112,6 +113,9 @@ pub struct Env {
     pub meaning_groups: Vec<String>,
     /// What brain-chats.js recall adds under the turn note (the chat's summary, remembered topics), when anything.
     pub recalled: String,
+    /// The computer, for what reads it beyond the lines above (offer_setup's download card: the model shop's list
+    /// and the hardware). None where a caller has no computer to give; such a step answers 501.
+    pub machine: Option<crate::Machine>,
 }
 
 /// Effort (moot.js cleanEffort): anything else is Low.

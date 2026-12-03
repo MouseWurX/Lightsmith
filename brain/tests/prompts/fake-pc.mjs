@@ -9,8 +9,12 @@
 //   turn or on every step.
 // - The memory. The "Right now" line names the RAM in use (brain-words.js realState): os.totalmem and os.freemem
 //   answer LS_RAM_TOTAL and LS_RAM_FREE (bytes). BOB_FREE_MEM_GB, Bob's own test key, is set to match by record.mjs.
+// - The hardware, for a case that names it (`hardware` in cases.json: the model shop's card for something to
+//   download). LS_NO_GPU: no graphics card (nvidia-smi, lspci, PowerShell and sysctl answer nothing); LS_DISK_FREE:
+//   the bytes free on every disk (fs.statfsSync).
 import fs from 'node:fs';
 import os from 'node:os';
+import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 
 const file = process.env.LS_CLOCK_FILE;
@@ -26,5 +30,22 @@ if (file) globalThis.Date = FrozenDate;
 if (process.env.LS_RAM_TOTAL) {
   os.totalmem = () => Number(process.env.LS_RAM_TOTAL);
   os.freemem = () => Number(process.env.LS_RAM_FREE);
+  syncBuiltinESMExports();
+}
+
+if (process.env.LS_NO_GPU) {
+  const realExecFile = cp.execFile;
+  const asks = new Set(['nvidia-smi', 'lspci', 'powershell.exe', 'sysctl']);
+  cp.execFile = function (file, ...rest) {
+    if (!asks.has(file)) return realExecFile.call(this, file, ...rest);
+    const cb = rest.find((x) => typeof x === 'function');
+    setImmediate(() => cb?.(new Error('no graphics card on the fake computer'), ''));
+    return { kill() {}, on() {} };
+  };
+  syncBuiltinESMExports();
+}
+if (process.env.LS_DISK_FREE) {
+  const free = Number(process.env.LS_DISK_FREE);
+  fs.statfsSync = () => ({ type: 0, bsize: 1, blocks: free * 2, bfree: free, bavail: free, files: 0, ffree: 0 });
   syncBuiltinESMExports();
 }
