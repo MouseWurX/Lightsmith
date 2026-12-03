@@ -63,8 +63,8 @@ not see a change made to a chat it holds in memory.
 | 4 | speed-log | GET /api/speed-log | ported, parity on 3 place homes; can switch on now (reads speed-log.json) |
 | 4 | releases | GET /api/engines/latest | ported; parity on the answers made before GitHub is asked (no such engine, no build for this computer), the GitHub part unit-tested with a fake; can switch on now |
 | 5 | chat-writes | POST /api/chat/msg-edit, /api/chat/msg-delete, /api/chat/redo, /api/chat/clear, /api/pins, /api/pin, /api/topics/{rename,edit,pin,fade,merge,move,accept}, GET /api/chats/save (Markdown and JSON); fading in delete mode (the desk's minute timer) | cut-over: 47 calls on the chat-writes home, each write compared with Node by its answer and the files it changed (tests/parity.rs); the sweep unit-tested |
-| 5 | settings-writes | POST /api/settings | cut-over: 65 calls on the settings-writes home, each answer and settings.json compared with Node; the keys that do more than save answer 501 by name (below) |
-| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download}, /api/presets, /api/presets/pick | cut-over: 49 calls on the model-writes home, each answer and the files it changed compared with Node; starting a download answers 501 |
+| 5 | settings-writes | POST /api/settings, /api/settings-undo | cut-over: 109 calls on the settings-writes home and 10 on settings-undo, each answer and the files it changed compared with Node (below) |
+| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer |
 | 6 | write inventory | every other POST outside Lab, hands, voice, pictures and Bob-Net (listed by area under "Write routes still Node's") | not started |
 | 4 | the rest | Lab, hands, voice, pictures, Bob-Net, ... | not started |
 
@@ -161,7 +161,7 @@ Node's words for a set of them as the unit test's answers).
 **model-writes** (model_writes.rs): POST /api/models/role, /use, /cancel, /pause, /resume, /move, /remove, /clear,
 /download, and POST /api/presets, /api/presets/pick, /api/catalog/latest (Check now: the newest brain list read from
 GitHub through `Outside` with a connect timeout only, checked as catalog-update.js checks it and kept in
-catalog-latest.json; unit-tested with a fake, never in parity). 52 calls on the model-writes home (a copy of "brains") compare
+catalog-latest.json; unit-tested with a fake, never in parity). 53 calls on the model-writes home (a copy of "brains") compare
 the answer, settings.json, downloads.json and chat-presets.json after each. Real downloads (shop.rs) are tested in
 tests/downloads.rs against a fake Hugging Face on this computer (one stream, pieces, a server that ignores ranges,
 Pause and Resume from the kept .part, Cancel, a damaged file, a hiccup and its retry), never the internet: Node only
@@ -205,6 +205,25 @@ Not ported, so not in ROUTES (Node keeps answering them while it runs): POST /ap
 its summary asks the housekeeping brain), /api/topics/forget and /api/hk/scan, tidy and run (they send files to the
 Recycle Bin or Trash, recycle.js), /api/chat/try, /api/chat/save-test, /api/chats/share, look and bring-in, and the
 `redo` field of POST /api/chat that follows Try again (the agent still refuses it by name).
+
+What the next of these would take, as found while reading them (Bob 4ac3ae6):
+
+- /api/topics/forget (housekeeping.js forget, forgetPreview, redact): the topic store is in chat_writes.rs already.
+  Still needed: the chat's older part (sessions/<id>.older.json) and its summary reset (writeSummary), a copy of each
+  chat before it changes in tidy-backups/"<name> (before forgetting YYYY-MM-DD-HH-MM).json" thrown away at once
+  (backupToBin), recycle.js itself (own trash folder inn/bob/trash/<date> off Windows, the Recycle Bin through
+  PowerShell on Windows, the desktop Trash only when recycleBin is set; decided from the `Machine`'s platform, never
+  the real one, so tests can't reach a real Recycle Bin), and for mode "all" the memory file through the vault with
+  its backup (backupMemory) and the memory change log (vault.js logMemoryChange). Deterministic, so parity can cover it.
+- /api/hk/scan and /api/hk/tidy: housekeeping.js scan (old chats, pictures, references, the extra folders, with the
+  pins and kept lists in housekeeping.json and hk-settings.js ages), the items held in memory between the two calls,
+  and tidy's choices through recycle.js. Deterministic apart from file times.
+- /api/hk/run and /api/chat/compact: the housekeeping brain (hk-runs.js, a job in Tasks with its own model) writing
+  summaries and notes; parity would need the fake model server, as tests/live.rs has.
+- /api/setup/answer (brain-setup-offers.js answerSetup): the desk keeps only the switch names it offered, not the
+  cards by id with their job (SetupOffers); a press also needs carryOnNow on the queue, saveHands, the folder card
+  (offerFolder, not ported), and for a download plan the equip plan (planEquip, applyEquip) and waitForDownload. The
+  card's id is random and made inside an agent turn, so its cases belong in tests/live.rs, not parity.
 
 ### Write routes still Node's (inventory)
 
