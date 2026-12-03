@@ -1,0 +1,20 @@
+{
+ "run": "eyes",
+ "rungs": [
+  {
+   "name": "e",
+   "hours": 1
+  }
+ ],
+ "hours_max": 2,
+ "dollars_max": 3,
+ "senses": {
+  "eyes": true
+ },
+ "hf_lessons": [
+  {
+   "repo": "a/b"
+  }
+ ],
+ "gpus": "x"
+}

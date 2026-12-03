@@ -21,6 +21,7 @@ pub mod config;
 pub mod days;
 pub mod everyday;
 pub mod files;
+pub mod forge;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -29,6 +30,7 @@ pub mod housekeeping;
 pub mod helpers;
 pub mod refs;
 pub mod routines;
+pub mod rent;
 pub mod rooms;
 pub mod safety;
 pub mod home;
@@ -40,6 +42,7 @@ pub mod model_writes;
 pub mod lab;
 pub mod lab_gguf;
 pub mod lab_jobs;
+pub mod lab_library;
 pub mod lab_pages;
 pub mod lab_writes;
 pub mod lab_view;
@@ -407,6 +410,30 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
+    // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
+    // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
+    // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and
+    // stopping a run and looking up Hugging Face stay Node's.
+    Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
+    Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
+    // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
+    // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
+    // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the
+    // price ask a service's model list only with that service's key.
+    Route { group: "rent", method: "GET", path: "/api/rent", handle: rent::get_rent },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/settings", handle: rent::post_settings },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/add", handle: rent::post_add },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/find", handle: rent::post_find },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/price", handle: rent::post_price },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/edit", handle: rent::post_edit },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/remove", handle: rent::post_remove },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/stop", handle: rent::post_stop },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/stop-leftover", handle: rent::post_stop_leftover },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/check", handle: rent::post_check },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/answer", handle: rent::post_answer },
+    Route { group: "rent-writes", method: "POST", path: "/api/rent/forget", handle: rent::post_forget },
     // The Lab page and the Playground pages that read brain files (lab_view.rs, with the Lab's GGUF reader). The
     // context, speed and fNRI pages read files only (can switch on now). The Lab page, Give it eyes, Teach it, Best
     // answers and More ways also show Node's run list, job, queue and full-size download (cut-over: Rust gives Node's

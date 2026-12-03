@@ -1,0 +1,595 @@
+{
+  "GET /api/rent": {
+    "status": 200,
+    "body": {
+      "caps": {
+        "month": 1,
+        "job": 1,
+        "minutes": 0
+      },
+      "current": "boxed01",
+      "spent": 0,
+      "spentText": "$0.00",
+      "services": [
+        {
+          "id": "openrouter",
+          "name": "OpenRouter",
+          "kind": "answer",
+          "what": "Pay per answer. Hundreds of open models behind one key; nothing to shut down.",
+          "keyEnv": "OPENROUTER_API_KEY",
+          "keyPage": "https://openrouter.ai/keys",
+          "modelsPage": "https://openrouter.ai/models",
+          "plain": false,
+          "enabled": true,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "together",
+          "name": "Together AI",
+          "kind": "answer",
+          "what": "Pay per answer. Fast hosting of the big open models; nothing to shut down.",
+          "keyEnv": "TOGETHER_API_KEY",
+          "keyPage": "https://api.together.ai/settings/api-keys",
+          "modelsPage": "https://www.together.ai/models",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "lambda",
+          "name": "Lambda (pay per answer)",
+          "kind": "answer",
+          "what": "Pay per answer, on the same key as Lambda machines.",
+          "keyEnv": "LAMBDA_API_KEY",
+          "keyPage": "https://cloud.lambda.ai/api-keys",
+          "modelsPage": "https://docs.lambda.ai/public-cloud/lambda-inference-api/",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "runpod-serverless",
+          "name": "RunPod (serverless)",
+          "kind": "serverless",
+          "what": "Billed by the second, only while a job runs. Starts in a minute or two and switches itself off. Runs any model from Hugging Face, including Bob's own.",
+          "keyEnv": "RUNPOD_API_KEY",
+          "keyPage": "https://www.runpod.io/console/user/settings",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "runpod",
+          "name": "RunPod (a machine by the minute)",
+          "kind": "machine",
+          "what": "A whole graphics card, started by Bob and stopped when the job is done. A few minutes to start.",
+          "keyEnv": "RUNPOD_API_KEY",
+          "keyPage": "https://www.runpod.io/console/user/settings",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "vast",
+          "name": "Vast.ai (a machine by the minute)",
+          "kind": "machine",
+          "what": "A marketplace of other people's cards, often the cheapest. Starts in a few minutes. The chat travels to the machine over a plain connection.",
+          "keyEnv": "VAST_API_KEY",
+          "keyPage": "https://cloud.vast.ai/manage-keys/",
+          "modelsPage": "",
+          "plain": true,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "lambda-machine",
+          "name": "Lambda (a machine by the minute)",
+          "kind": "machine",
+          "what": "A whole graphics card from Lambda. Needs an SSH key on your Lambda account. The chat travels to the machine over a plain connection.",
+          "keyEnv": "LAMBDA_API_KEY",
+          "keyPage": "https://cloud.lambda.ai/api-keys",
+          "modelsPage": "",
+          "plain": true,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "gemini",
+          "name": "Google Gemini (pay per answer)",
+          "kind": "answer",
+          "what": "Pay per answer, straight from Google with your own Gemini key (paid tier). Gemini 4 Neon is gemini-4-neon: 1M words of chat, tools work. Nothing to shut down.",
+          "keyEnv": "GEMINI_API_KEY",
+          "keyPage": "https://aistudio.google.com/apikey",
+          "modelsPage": "https://ai.google.dev/gemini-api/docs/models",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "other",
+          "name": "Another service (address and key)",
+          "kind": "answer",
+          "what": "Any service, or a friend's server, that speaks the common OpenAI-style API: you type its address and the name of the variable that holds its key.",
+          "keyEnv": "",
+          "keyPage": "",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": true,
+          "warned": false,
+          "keyFound": null
+        }
+      ],
+      "rentals": [
+        {
+          "id": "boxed01",
+          "service": "other",
+          "model": "m",
+          "name": "m on Another service (address and key)",
+          "address": "http://192.0.2.1/v1",
+          "keyEnv": "RENT_ONE_KEY",
+          "cards": 1,
+          "cardsText": "",
+          "serviceName": "Another service (address and key)",
+          "kind": "answer",
+          "price": "price not read yet",
+          "ready": {
+            "ok": true
+          },
+          "keyEnvName": "RENT_ONE_KEY",
+          "running": false
+        },
+        {
+          "id": "boxed02",
+          "service": "openrouter",
+          "model": "a/b",
+          "name": "b on OpenRouter",
+          "cards": 1,
+          "cardsText": "",
+          "serviceName": "OpenRouter",
+          "kind": "answer",
+          "price": "price not read yet",
+          "ready": {
+            "ok": false,
+            "why": "No key yet: add a variable named OPENROUTER_API_KEY on this replicant matrix."
+          },
+          "keyEnvName": "OPENROUTER_API_KEY",
+          "running": false
+        }
+      ],
+      "running": [],
+      "leftover": [],
+      "cards": [
+        {
+          "id": "24",
+          "name": "24 GB card",
+          "say": "fits a 24Bob or any Q4 file up to about 20 GB",
+          "perHour": 0.7
+        },
+        {
+          "id": "48",
+          "name": "48 GB card",
+          "say": "fits a 35B model at Q8, or a 24Bob at full size with a short memory",
+          "perHour": 1.2
+        },
+        {
+          "id": "80",
+          "name": "80 GB card",
+          "say": "fits a 35B model at full size with its whole memory",
+          "perHour": 3.5
+        },
+        {
+          "id": "141",
+          "name": "141 GB card",
+          "say": "the biggest single card: a 70B model at full size",
+          "perHour": 5
+        }
+      ],
+      "cardCounts": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recent": [],
+      "okUntil": null
+    }
+  },
+  "GET /api/rent?after=1": {
+    "status": 200,
+    "body": {
+      "caps": {
+        "month": 1,
+        "job": 1,
+        "minutes": 0
+      },
+      "current": "boxed01",
+      "spent": 0,
+      "spentText": "$0.00",
+      "services": [
+        {
+          "id": "openrouter",
+          "name": "OpenRouter",
+          "kind": "answer",
+          "what": "Pay per answer. Hundreds of open models behind one key; nothing to shut down.",
+          "keyEnv": "OPENROUTER_API_KEY",
+          "keyPage": "https://openrouter.ai/keys",
+          "modelsPage": "https://openrouter.ai/models",
+          "plain": false,
+          "enabled": true,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "together",
+          "name": "Together AI",
+          "kind": "answer",
+          "what": "Pay per answer. Fast hosting of the big open models; nothing to shut down.",
+          "keyEnv": "TOGETHER_API_KEY",
+          "keyPage": "https://api.together.ai/settings/api-keys",
+          "modelsPage": "https://www.together.ai/models",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "lambda",
+          "name": "Lambda (pay per answer)",
+          "kind": "answer",
+          "what": "Pay per answer, on the same key as Lambda machines.",
+          "keyEnv": "LAMBDA_API_KEY",
+          "keyPage": "https://cloud.lambda.ai/api-keys",
+          "modelsPage": "https://docs.lambda.ai/public-cloud/lambda-inference-api/",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "runpod-serverless",
+          "name": "RunPod (serverless)",
+          "kind": "serverless",
+          "what": "Billed by the second, only while a job runs. Starts in a minute or two and switches itself off. Runs any model from Hugging Face, including Bob's own.",
+          "keyEnv": "RUNPOD_API_KEY",
+          "keyPage": "https://www.runpod.io/console/user/settings",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "runpod",
+          "name": "RunPod (a machine by the minute)",
+          "kind": "machine",
+          "what": "A whole graphics card, started by Bob and stopped when the job is done. A few minutes to start.",
+          "keyEnv": "RUNPOD_API_KEY",
+          "keyPage": "https://www.runpod.io/console/user/settings",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "vast",
+          "name": "Vast.ai (a machine by the minute)",
+          "kind": "machine",
+          "what": "A marketplace of other people's cards, often the cheapest. Starts in a few minutes. The chat travels to the machine over a plain connection.",
+          "keyEnv": "VAST_API_KEY",
+          "keyPage": "https://cloud.vast.ai/manage-keys/",
+          "modelsPage": "",
+          "plain": true,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "lambda-machine",
+          "name": "Lambda (a machine by the minute)",
+          "kind": "machine",
+          "what": "A whole graphics card from Lambda. Needs an SSH key on your Lambda account. The chat travels to the machine over a plain connection.",
+          "keyEnv": "LAMBDA_API_KEY",
+          "keyPage": "https://cloud.lambda.ai/api-keys",
+          "modelsPage": "",
+          "plain": true,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "gemini",
+          "name": "Google Gemini (pay per answer)",
+          "kind": "answer",
+          "what": "Pay per answer, straight from Google with your own Gemini key (paid tier). Gemini 4 Neon is gemini-4-neon: 1M words of chat, tools work. Nothing to shut down.",
+          "keyEnv": "GEMINI_API_KEY",
+          "keyPage": "https://aistudio.google.com/apikey",
+          "modelsPage": "https://ai.google.dev/gemini-api/docs/models",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "other",
+          "name": "Another service (address and key)",
+          "kind": "answer",
+          "what": "Any service, or a friend's server, that speaks the common OpenAI-style API: you type its address and the name of the variable that holds its key.",
+          "keyEnv": "",
+          "keyPage": "",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": true,
+          "warned": false,
+          "keyFound": null
+        }
+      ],
+      "rentals": [
+        {
+          "id": "boxed01",
+          "service": "other",
+          "model": "m",
+          "name": "m on Another service (address and key)",
+          "address": "http://192.0.2.1/v1",
+          "keyEnv": "RENT_ONE_KEY",
+          "cards": 1,
+          "cardsText": "",
+          "serviceName": "Another service (address and key)",
+          "kind": "answer",
+          "price": "price not read yet",
+          "ready": {
+            "ok": true
+          },
+          "keyEnvName": "RENT_ONE_KEY",
+          "running": false
+        }
+      ],
+      "running": [],
+      "leftover": [],
+      "cards": [
+        {
+          "id": "24",
+          "name": "24 GB card",
+          "say": "fits a 24Bob or any Q4 file up to about 20 GB",
+          "perHour": 0.7
+        },
+        {
+          "id": "48",
+          "name": "48 GB card",
+          "say": "fits a 35B model at Q8, or a 24Bob at full size with a short memory",
+          "perHour": 1.2
+        },
+        {
+          "id": "80",
+          "name": "80 GB card",
+          "say": "fits a 35B model at full size with its whole memory",
+          "perHour": 3.5
+        },
+        {
+          "id": "141",
+          "name": "141 GB card",
+          "say": "the biggest single card: a 70B model at full size",
+          "perHour": 5
+        }
+      ],
+      "cardCounts": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recent": [],
+      "okUntil": null
+    }
+  },
+  "POST /api/rent/find {\"service\":\"other\",\"keyEnv\":\"RENT_ONE_KEY\",\"address\":\"http://192.0.2.1/v1\",\"hf\":\"a/b\"}": {
+    "status": 200,
+    "body": {
+      "model": "",
+      "why": "Another service (address and key) doesn't list it. Its model list is at its website."
+    },
+    "files": {}
+  },
+  "POST /api/rent/remove {\"id\":\"boxed02\"}": {
+    "status": 200,
+    "body": {
+      "caps": {
+        "month": 1,
+        "job": 1,
+        "minutes": 0
+      },
+      "current": "boxed01",
+      "spent": 0,
+      "spentText": "$0.00",
+      "services": [
+        {
+          "id": "openrouter",
+          "name": "OpenRouter",
+          "kind": "answer",
+          "what": "Pay per answer. Hundreds of open models behind one key; nothing to shut down.",
+          "keyEnv": "OPENROUTER_API_KEY",
+          "keyPage": "https://openrouter.ai/keys",
+          "modelsPage": "https://openrouter.ai/models",
+          "plain": false,
+          "enabled": true,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "together",
+          "name": "Together AI",
+          "kind": "answer",
+          "what": "Pay per answer. Fast hosting of the big open models; nothing to shut down.",
+          "keyEnv": "TOGETHER_API_KEY",
+          "keyPage": "https://api.together.ai/settings/api-keys",
+          "modelsPage": "https://www.together.ai/models",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "lambda",
+          "name": "Lambda (pay per answer)",
+          "kind": "answer",
+          "what": "Pay per answer, on the same key as Lambda machines.",
+          "keyEnv": "LAMBDA_API_KEY",
+          "keyPage": "https://cloud.lambda.ai/api-keys",
+          "modelsPage": "https://docs.lambda.ai/public-cloud/lambda-inference-api/",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "runpod-serverless",
+          "name": "RunPod (serverless)",
+          "kind": "serverless",
+          "what": "Billed by the second, only while a job runs. Starts in a minute or two and switches itself off. Runs any model from Hugging Face, including Bob's own.",
+          "keyEnv": "RUNPOD_API_KEY",
+          "keyPage": "https://www.runpod.io/console/user/settings",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "runpod",
+          "name": "RunPod (a machine by the minute)",
+          "kind": "machine",
+          "what": "A whole graphics card, started by Bob and stopped when the job is done. A few minutes to start.",
+          "keyEnv": "RUNPOD_API_KEY",
+          "keyPage": "https://www.runpod.io/console/user/settings",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "vast",
+          "name": "Vast.ai (a machine by the minute)",
+          "kind": "machine",
+          "what": "A marketplace of other people's cards, often the cheapest. Starts in a few minutes. The chat travels to the machine over a plain connection.",
+          "keyEnv": "VAST_API_KEY",
+          "keyPage": "https://cloud.vast.ai/manage-keys/",
+          "modelsPage": "",
+          "plain": true,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "lambda-machine",
+          "name": "Lambda (a machine by the minute)",
+          "kind": "machine",
+          "what": "A whole graphics card from Lambda. Needs an SSH key on your Lambda account. The chat travels to the machine over a plain connection.",
+          "keyEnv": "LAMBDA_API_KEY",
+          "keyPage": "https://cloud.lambda.ai/api-keys",
+          "modelsPage": "",
+          "plain": true,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "gemini",
+          "name": "Google Gemini (pay per answer)",
+          "kind": "answer",
+          "what": "Pay per answer, straight from Google with your own Gemini key (paid tier). Gemini 4 Neon is gemini-4-neon: 1M words of chat, tools work. Nothing to shut down.",
+          "keyEnv": "GEMINI_API_KEY",
+          "keyPage": "https://aistudio.google.com/apikey",
+          "modelsPage": "https://ai.google.dev/gemini-api/docs/models",
+          "plain": false,
+          "enabled": false,
+          "warned": false,
+          "keyFound": false
+        },
+        {
+          "id": "other",
+          "name": "Another service (address and key)",
+          "kind": "answer",
+          "what": "Any service, or a friend's server, that speaks the common OpenAI-style API: you type its address and the name of the variable that holds its key.",
+          "keyEnv": "",
+          "keyPage": "",
+          "modelsPage": "",
+          "plain": false,
+          "enabled": true,
+          "warned": false,
+          "keyFound": null
+        }
+      ],
+      "rentals": [
+        {
+          "id": "boxed01",
+          "service": "other",
+          "model": "m",
+          "name": "m on Another service (address and key)",
+          "address": "http://192.0.2.1/v1",
+          "keyEnv": "RENT_ONE_KEY",
+          "cards": 1,
+          "cardsText": "",
+          "serviceName": "Another service (address and key)",
+          "kind": "answer",
+          "price": "price not read yet",
+          "ready": {
+            "ok": true
+          },
+          "keyEnvName": "RENT_ONE_KEY",
+          "running": false
+        }
+      ],
+      "running": [],
+      "leftover": [],
+      "cards": [
+        {
+          "id": "24",
+          "name": "24 GB card",
+          "say": "fits a 24Bob or any Q4 file up to about 20 GB",
+          "perHour": 0.7
+        },
+        {
+          "id": "48",
+          "name": "48 GB card",
+          "say": "fits a 35B model at Q8, or a 24Bob at full size with a short memory",
+          "perHour": 1.2
+        },
+        {
+          "id": "80",
+          "name": "80 GB card",
+          "say": "fits a 35B model at full size with its whole memory",
+          "perHour": 3.5
+        },
+        {
+          "id": "141",
+          "name": "141 GB card",
+          "say": "the biggest single card: a 70B model at full size",
+          "perHour": 5
+        }
+      ],
+      "cardCounts": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recent": [],
+      "okUntil": null
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"receipts\": true,\n  \"moreTools\": {\n    \"email\": true,\n    \"emailHost\": \"Imap.GMail.com\",\n    \"emailPort\": \"993\",\n    \"emailUser\": \" someone@example.org \",\n    \"emailFolder\": \"Bob \\\"mail\\\"\",\n    \"calendars\": [\n      {\n        \"id\": \"cal1\",\n        \"name\": \"Mine\",\n        \"kind\": \"link\"\n      }\n    ],\n    \"apis\": [\n      {\n        \"id\": \"api9\",\n        \"name\": \"Svc\",\n        \"base\": \"https://example.org\"\n      }\n    ]\n  },\n  \"backup\": {\n    \"auto\": true,\n    \"every\": \"day\",\n    \"folder\": \"/no/such/backups\",\n    \"keep\": 7\n  },\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"rentals\": {\n    \"enabled\": {\n      \"other\": true,\n      \"openrouter\": true\n    },\n    \"caps\": {\n      \"month\": 1,\n      \"job\": 1,\n      \"minutes\": 0\n    },\n    \"list\": [\n      {\n        \"id\": \"boxed01\",\n        \"service\": \"other\",\n        \"model\": \"m\",\n        \"name\": \"m on Another service (address and key)\",\n        \"address\": \"http://192.0.2.1/v1\",\n        \"keyEnv\": \"RENT_ONE_KEY\"\n      }\n    ],\n    \"current\": \"boxed01\",\n    \"warned\": {}\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | rented brain removed: b on OpenRouter\n"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{"category":"ext-Coding","source":"Teacher A | v2","effort":"High","messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"x","reasoning":"think","set":"t1"}]}
+{"messages":[{"role":"user","content":"solve 2 x 3"},{"role":"assistant","content":"6"}]}
+{"teacher":"Big","messages":[{"role":"assistant","tool_calls":[{"id":"a"}],"set":"t2"}]}
+{"messages":[{"role":"user","content":"def f(): pass"},{"role":"assistant","content":"ok","reasoning":"  "}]}
+not json
+
+{"domain":"2024","messages":[]}
+{"job":"chat_stuff","messages":[{"role":"assistant","content":"hello","reasoning":"r","set":"t1"}]}
+{"job":"chat_stuff","messages":[{"role":"assistant","content":"again","reasoning":"r"}]}

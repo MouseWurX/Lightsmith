@@ -635,10 +635,11 @@ fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
         // A bare day is near when the call fell on it (or a day either side).
         if near(at) || (c.get(4).is_none() && near(at + 86_399_999)) { "<NOW>".to_string() } else { c[0].to_string() }
     }).into_owned();
-    // A message stamped with a new id (chats.js newMsgId: eight random hex digits); ids the home came with stay.
+    // A message stamped with a new id (chats.js newMsgId: eight random hex digits), or a new rented brain's id and the
+    // slot holding it (rental.js cleanRental's crypto.randomBytes(4)); ids the home came with stay.
     static ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let id = ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"([0-9a-f]{8})""#).unwrap());
-    t = id.replace_all(&t, |c: &regex::Captures| if known_id(&c[2]) { c[0].to_string() } else { format!(r#""id":{}"<NEWID>""#, &c[1]) }).into_owned();
+    let id = ID.get_or_init(|| regex::Regex::new(r#""(id|current)":(\s*)"([0-9a-f]{8})""#).unwrap());
+    t = id.replace_all(&t, |c: &regex::Captures| if known_id(&c[3]) { c[0].to_string() } else { format!(r#""{}":{}"<NEWID>""#, &c[1], &c[2]) }).into_owned();
     // A Settings undo line's new id (eight random letters and digits, then its time).
     static UNDO_ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let undo = UNDO_ID.get_or_init(|| regex::Regex::new(r#""id":(\s*)"([0-9a-z]{8})"(,\s*"at":)"#).unwrap());

@@ -1,0 +1,1340 @@
+{
+  "GET /api/lab/forge": {
+    "status": 200,
+    "body": {
+      "live": {
+        "plan": "ready",
+        "at": 1762000000000,
+        "running": false,
+        "hours": 48,
+        "dollars": 200,
+        "tail": [
+          "one",
+          "two [hidden]",
+          "three"
+        ],
+        "importing": false,
+        "failed": "",
+        "podLeft": true
+      },
+      "allowed": false,
+      "hasKey": false,
+      "methods": [
+        {
+          "id": "smaller",
+          "title": "Make it smaller",
+          "what": "The same brain in a smaller file, Q8 down to Q2.",
+          "where": "here",
+          "ready": true,
+          "use": "make",
+          "tips": [
+            "Make the small file from the full-size one, never from another small file.",
+            "Q4 is the usual sweet spot; the Smaller ladder (Test tab) shows where your brain starts to slip."
+          ]
+        },
+        {
+          "id": "cut",
+          "title": "Cut experts",
+          "what": "A smaller brain with fewer experts in each layer, keeping every skill covered or the busiest experts.",
+          "where": "both",
+          "ready": true,
+          "use": "make",
+          "tips": [
+            "Count the experts on work like yours before you cut, so the right ones stay.",
+            "A small cut can run as it is. A big one needs teaching back afterwards."
+          ]
+        },
+        {
+          "id": "heal",
+          "title": "Teach a cut brain back",
+          "what": "A cut brain taught back towards the brain it came from, so the gaps close.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+          "use": "forge",
+          "tips": [
+            "A full pass or nothing: half a pass teaches half a habit.",
+            "Set the time cap above the estimate, or a full pass quietly stops early."
+          ]
+        },
+        {
+          "id": "teach",
+          "title": "Teach it a lesson set",
+          "what": "A brain that has learned your lessons, from a set you wrote or built in the Lab.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+          "use": "forge",
+          "tips": [
+            "A few hundred lessons teach habits and a voice, not facts by heart.",
+            "Keep some general text in the mix, so it doesn't forget everything else."
+          ]
+        },
+        {
+          "id": "thinking",
+          "title": "Teach it a way of thinking",
+          "what": "A brain that thinks the way you pick. Choose several thought paths (concise, creative, critical, step by step, plan first, check your work) and a personality alignment (good, neutral or evil), each with a share. Blend them into one habit, or tag them so you can switch at chat time. A teacher writes the lessons with that thinking, and the brain is taught them, with how sure the teacher was of each word.",
+          "where": "both",
+          "ready": false,
+          "why": "Write the thinking lessons here with the lesson writer (thinking on); teaching them is a rented run. Practice with marked answers (maths and code) comes later.",
+          "use": "forge",
+          "tips": [
+            "Blend on purpose: give each path a clear share, or tag them to switch; a little of everything teaches a muddle.",
+            "Alignment is tone and character. The kept refusals stay unless you take them out separately.",
+            "Teach from how sure the teacher was of each word, not only the words it wrote.",
+            "Check it on Riddles and reasoning and Sums before and after."
+          ]
+        },
+        {
+          "id": "mix",
+          "title": "Mix two brains",
+          "what": "One brain from two fine-tunes of the same parent: an even mix, a smooth blend, or keep what each changed.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Only relatives mix: both brains must come from the same parent.",
+            "Test the mix against both parents in Compare."
+          ]
+        },
+        {
+          "id": "stack",
+          "title": "Stack layers",
+          "what": "A taller brain from the layers of one or two matching brains, end to end.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Stacked brains nearly always ramble until they're taught back. This is for seeing what happens."
+          ]
+        },
+        {
+          "id": "refusals",
+          "title": "Take out the refusal habit",
+          "what": "A brain that no longer declines by reflex. Nothing is trained: one direction is taken out of its weights.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Try it first at run time, then make the file.",
+            "Use the lowest strength that stops the reflex; measure before and after.",
+            "Teaching back the refusals Bob always keeps is on by default, and the brain stays flagged in the Lab."
+          ]
+        },
+        {
+          "id": "blend",
+          "title": "Blend two Bobs",
+          "what": "A Bob that keeps what both kept and mixes what both relearned.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card and the next Forge build.",
+          "use": "",
+          "tips": [
+            "Both must be cut from the same Bob.",
+            "A blend can't know anything neither parent knew."
+          ]
+        },
+        {
+          "id": "fold",
+          "title": "Fold experts",
+          "what": "A smaller Bob where similar experts are merged instead of dropped.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card and the next Forge build.",
+          "use": "",
+          "tips": [
+            "Compare a fold with a plain cut of the same size before keeping it."
+          ]
+        },
+        {
+          "id": "stitch",
+          "title": "Stitch brains in as experts",
+          "what": "A new mixture-of-experts brain whose experts are whole brains you already have, with a new router.",
+          "where": "rented",
+          "ready": false,
+          "why": "Later: needs a rented card for the short teaching-back it always needs.",
+          "use": "",
+          "tips": [
+            "The seams show until it's taught back."
+          ]
+        },
+        {
+          "id": "fewer",
+          "title": "Teach it to need fewer experts",
+          "what": "A brain that stays sharp when handhelds run it with only a few experts per word.",
+          "where": "rented",
+          "ready": false,
+          "why": "An experiment, on a rented card, with the next Forge build.",
+          "use": "",
+          "tips": [
+            "Compare it at several experts-per-word settings, not just one."
+          ]
+        }
+      ],
+      "leftOut": [
+        [
+          "Round robin training",
+          "Normal training already does it: for every word the router picks a few experts, and only those learn."
+        ],
+        [
+          "Every expert on for every word",
+          "It blurs the experts into generalists, loses what makes the brain fast, and costs much more."
+        ],
+        [
+          "Forcing coding experts on for coding",
+          "Experts split by word pattern, not by topic, so there is no clean set to force."
+        ],
+        [
+          "Expert offloading",
+          "That's how a brain runs, not a new brain: Bob already keeps experts in memory when a brain is too big for the graphics card."
+        ]
+      ],
+      "found": true,
+      "looked": [],
+      "runs": [
+        {
+          "id": "forge-2026-11-08T11-00-00",
+          "when": "2026-11-08",
+          "state": "unknown",
+          "made": [],
+          "cost": null,
+          "tail": [
+            "hello"
+          ]
+        },
+        {
+          "id": "forge-2026-11-07T10-00-00",
+          "when": "2026-11-07",
+          "state": "stopped",
+          "made": [],
+          "cost": null,
+          "tail": [
+            "step 1",
+            "step 2",
+            "step 3",
+            "step 4",
+            "step 5",
+            "step 6",
+            "step 7",
+            "hours cap reached, stopped"
+          ]
+        },
+        {
+          "id": "forge-2026-11-06T09-00-00",
+          "when": "2026-11-06",
+          "state": "done",
+          "made": [
+            "Riker-Q4_K_M.gguf",
+            "Data-Q8_0.gguf.gguf"
+          ],
+          "cost": 12.25,
+          "tail": [
+            "rented pod abc123def on NVIDIA H200 $3.99/h",
+            "  [hidden]",
+            "downloaded Riker-Q4_K_M.gguf",
+            "downloaded Riker-Q4_K_M.gguf",
+            "downloaded Data-Q8_0.gguf.gguf",
+            "cost so far $3.50",
+            "$12.25 total, [hidden] used",
+            "all Bobs downloaded"
+          ]
+        }
+      ],
+      "brains": [
+        {
+          "name": "alpha",
+          "files": [
+            "a.gguf"
+          ],
+          "experts": "",
+          "before": null,
+          "after": null,
+          "floor": null,
+          "steps": null,
+          "planned": null
+        },
+        {
+          "name": "Beta-2",
+          "files": [],
+          "experts": "",
+          "before": null,
+          "after": null,
+          "floor": null,
+          "steps": null,
+          "planned": null
+        },
+        {
+          "name": "Riker",
+          "files": [
+            "Riker-Q4_K_M.gguf"
+          ],
+          "experts": 96,
+          "before": 1.235,
+          "after": 0.877,
+          "floor": 0.988,
+          "steps": 100,
+          "planned": 120
+        }
+      ],
+      "plans": [
+        {
+          "id": "bench-bobert",
+          "rungs": [
+            "Riker",
+            "r2"
+          ],
+          "note": "Bench plan."
+        },
+        {
+          "id": "zeta",
+          "rungs": [
+            "A",
+            null
+          ],
+          "note": "123"
+        }
+      ],
+      "saved": [
+        "ready",
+        "text-rungs",
+        "zero"
+      ],
+      "keepFiles": [
+        {
+          "layers": 2,
+          "name": "Cut one",
+          "experts": 64
+        },
+        {
+          "layers": 2,
+          "name": "Deep",
+          "experts": 7
+        },
+        {
+          "layers": 1,
+          "name": "u",
+          "experts": 3
+        }
+      ],
+      "lessonSets": [
+        {
+          "id": "mixed",
+          "name": "Mixed",
+          "count": 8,
+          "added": true,
+          "license": "",
+          "source": "Mixed Hub",
+          "parts": {
+            "total": 7,
+            "categories": [
+              {
+                "id": "coding",
+                "label": "Coding",
+                "count": 2
+              },
+              {
+                "id": "chat-stuff",
+                "label": "Chat stuff",
+                "count": 2
+              },
+              {
+                "id": "2024",
+                "label": "2024",
+                "count": 1
+              },
+              {
+                "id": "maths",
+                "label": "Maths",
+                "count": 1
+              },
+              {
+                "id": "tools",
+                "label": "Tools",
+                "count": 1
+              }
+            ],
+            "sources": [
+              {
+                "id": "mixed-hub",
+                "label": "Mixed Hub",
+                "count": 5
+              },
+              {
+                "id": "teacher-a",
+                "label": "Teacher A",
+                "count": 1
+              },
+              {
+                "id": "big",
+                "label": "Big",
+                "count": 1
+              }
+            ],
+            "thinking": [
+              {
+                "id": "off",
+                "label": "Answers straight away",
+                "count": 4
+              },
+              {
+                "id": "on",
+                "label": "Shows its thinking",
+                "count": 2
+              },
+              {
+                "id": "on-high",
+                "label": "Shows its thinking (high effort)",
+                "count": 1
+              }
+            ],
+            "cells": {
+              "coding\tteacher-a\ton-high": 1,
+              "maths\tmixed-hub\toff": 1,
+              "tools\tbig\toff": 1,
+              "coding\tmixed-hub\toff": 1,
+              "2024\tmixed-hub\toff": 1,
+              "chat-stuff\tmixed-hub\ton": 2
+            }
+          }
+        },
+        {
+          "id": "plain",
+          "name": "Plain set",
+          "count": 3,
+          "added": false,
+          "license": "",
+          "source": "",
+          "parts": {
+            "total": 3,
+            "categories": [
+              {
+                "id": "chat",
+                "label": "Chat",
+                "count": 3
+              }
+            ],
+            "sources": [
+              {
+                "id": "plain",
+                "label": "plain",
+                "count": 2
+              },
+              {
+                "id": "elsewhere",
+                "label": "Elsewhere",
+                "count": 1
+              }
+            ],
+            "thinking": [
+              {
+                "id": "off",
+                "label": "Answers straight away",
+                "count": 3
+              }
+            ],
+            "cells": {
+              "chat\tplain\toff": 2,
+              "chat\telsewhere\toff": 1
+            }
+          }
+        }
+      ],
+      "skills": [
+        "2",
+        "coding",
+        "tools"
+      ]
+    }
+  },
+  "GET /api/lab/forge?after=save": {
+    "status": 200,
+    "body": {
+      "live": {
+        "plan": "ready",
+        "at": 1762000000000,
+        "running": false,
+        "hours": 48,
+        "dollars": 200,
+        "tail": [
+          "one",
+          "two [hidden]",
+          "three"
+        ],
+        "importing": false,
+        "failed": "",
+        "podLeft": true
+      },
+      "allowed": true,
+      "hasKey": false,
+      "methods": [
+        {
+          "id": "smaller",
+          "title": "Make it smaller",
+          "what": "The same brain in a smaller file, Q8 down to Q2.",
+          "where": "here",
+          "ready": true,
+          "use": "make",
+          "tips": [
+            "Make the small file from the full-size one, never from another small file.",
+            "Q4 is the usual sweet spot; the Smaller ladder (Test tab) shows where your brain starts to slip."
+          ]
+        },
+        {
+          "id": "cut",
+          "title": "Cut experts",
+          "what": "A smaller brain with fewer experts in each layer, keeping every skill covered or the busiest experts.",
+          "where": "both",
+          "ready": true,
+          "use": "make",
+          "tips": [
+            "Count the experts on work like yours before you cut, so the right ones stay.",
+            "A small cut can run as it is. A big one needs teaching back afterwards."
+          ]
+        },
+        {
+          "id": "heal",
+          "title": "Teach a cut brain back",
+          "what": "A cut brain taught back towards the brain it came from, so the gaps close.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+          "use": "forge",
+          "tips": [
+            "A full pass or nothing: half a pass teaches half a habit.",
+            "Set the time cap above the estimate, or a full pass quietly stops early."
+          ]
+        },
+        {
+          "id": "teach",
+          "title": "Teach it a lesson set",
+          "what": "A brain that has learned your lessons, from a set you wrote or built in the Lab.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+          "use": "forge",
+          "tips": [
+            "A few hundred lessons teach habits and a voice, not facts by heart.",
+            "Keep some general text in the mix, so it doesn't forget everything else."
+          ]
+        },
+        {
+          "id": "thinking",
+          "title": "Teach it a way of thinking",
+          "what": "A brain that thinks the way you pick. Choose several thought paths (concise, creative, critical, step by step, plan first, check your work) and a personality alignment (good, neutral or evil), each with a share. Blend them into one habit, or tag them so you can switch at chat time. A teacher writes the lessons with that thinking, and the brain is taught them, with how sure the teacher was of each word.",
+          "where": "both",
+          "ready": false,
+          "why": "Write the thinking lessons here with the lesson writer (thinking on); teaching them is a rented run. Practice with marked answers (maths and code) comes later.",
+          "use": "forge",
+          "tips": [
+            "Blend on purpose: give each path a clear share, or tag them to switch; a little of everything teaches a muddle.",
+            "Alignment is tone and character. The kept refusals stay unless you take them out separately.",
+            "Teach from how sure the teacher was of each word, not only the words it wrote.",
+            "Check it on Riddles and reasoning and Sums before and after."
+          ]
+        },
+        {
+          "id": "mix",
+          "title": "Mix two brains",
+          "what": "One brain from two fine-tunes of the same parent: an even mix, a smooth blend, or keep what each changed.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Only relatives mix: both brains must come from the same parent.",
+            "Test the mix against both parents in Compare."
+          ]
+        },
+        {
+          "id": "stack",
+          "title": "Stack layers",
+          "what": "A taller brain from the layers of one or two matching brains, end to end.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Stacked brains nearly always ramble until they're taught back. This is for seeing what happens."
+          ]
+        },
+        {
+          "id": "refusals",
+          "title": "Take out the refusal habit",
+          "what": "A brain that no longer declines by reflex. Nothing is trained: one direction is taken out of its weights.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Try it first at run time, then make the file.",
+            "Use the lowest strength that stops the reflex; measure before and after.",
+            "Teaching back the refusals Bob always keeps is on by default, and the brain stays flagged in the Lab."
+          ]
+        },
+        {
+          "id": "blend",
+          "title": "Blend two Bobs",
+          "what": "A Bob that keeps what both kept and mixes what both relearned.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card and the next Forge build.",
+          "use": "",
+          "tips": [
+            "Both must be cut from the same Bob.",
+            "A blend can't know anything neither parent knew."
+          ]
+        },
+        {
+          "id": "fold",
+          "title": "Fold experts",
+          "what": "A smaller Bob where similar experts are merged instead of dropped.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card and the next Forge build.",
+          "use": "",
+          "tips": [
+            "Compare a fold with a plain cut of the same size before keeping it."
+          ]
+        },
+        {
+          "id": "stitch",
+          "title": "Stitch brains in as experts",
+          "what": "A new mixture-of-experts brain whose experts are whole brains you already have, with a new router.",
+          "where": "rented",
+          "ready": false,
+          "why": "Later: needs a rented card for the short teaching-back it always needs.",
+          "use": "",
+          "tips": [
+            "The seams show until it's taught back."
+          ]
+        },
+        {
+          "id": "fewer",
+          "title": "Teach it to need fewer experts",
+          "what": "A brain that stays sharp when handhelds run it with only a few experts per word.",
+          "where": "rented",
+          "ready": false,
+          "why": "An experiment, on a rented card, with the next Forge build.",
+          "use": "",
+          "tips": [
+            "Compare it at several experts-per-word settings, not just one."
+          ]
+        }
+      ],
+      "leftOut": [
+        [
+          "Round robin training",
+          "Normal training already does it: for every word the router picks a few experts, and only those learn."
+        ],
+        [
+          "Every expert on for every word",
+          "It blurs the experts into generalists, loses what makes the brain fast, and costs much more."
+        ],
+        [
+          "Forcing coding experts on for coding",
+          "Experts split by word pattern, not by topic, so there is no clean set to force."
+        ],
+        [
+          "Expert offloading",
+          "That's how a brain runs, not a new brain: Bob already keeps experts in memory when a brain is too big for the graphics card."
+        ]
+      ],
+      "found": true,
+      "looked": [],
+      "runs": [
+        {
+          "id": "forge-2026-11-08T11-00-00",
+          "when": "2026-11-08",
+          "state": "unknown",
+          "made": [],
+          "cost": null,
+          "tail": [
+            "hello"
+          ]
+        },
+        {
+          "id": "forge-2026-11-07T10-00-00",
+          "when": "2026-11-07",
+          "state": "stopped",
+          "made": [],
+          "cost": null,
+          "tail": [
+            "step 1",
+            "step 2",
+            "step 3",
+            "step 4",
+            "step 5",
+            "step 6",
+            "step 7",
+            "hours cap reached, stopped"
+          ]
+        },
+        {
+          "id": "forge-2026-11-06T09-00-00",
+          "when": "2026-11-06",
+          "state": "done",
+          "made": [
+            "Riker-Q4_K_M.gguf",
+            "Data-Q8_0.gguf.gguf"
+          ],
+          "cost": 12.25,
+          "tail": [
+            "rented pod abc123def on NVIDIA H200 $3.99/h",
+            "  [hidden]",
+            "downloaded Riker-Q4_K_M.gguf",
+            "downloaded Riker-Q4_K_M.gguf",
+            "downloaded Data-Q8_0.gguf.gguf",
+            "cost so far $3.50",
+            "$12.25 total, [hidden] used",
+            "all Bobs downloaded"
+          ]
+        }
+      ],
+      "brains": [
+        {
+          "name": "alpha",
+          "files": [
+            "a.gguf"
+          ],
+          "experts": "",
+          "before": null,
+          "after": null,
+          "floor": null,
+          "steps": null,
+          "planned": null
+        },
+        {
+          "name": "Beta-2",
+          "files": [],
+          "experts": "",
+          "before": null,
+          "after": null,
+          "floor": null,
+          "steps": null,
+          "planned": null
+        },
+        {
+          "name": "Riker",
+          "files": [
+            "Riker-Q4_K_M.gguf"
+          ],
+          "experts": 96,
+          "before": 1.235,
+          "after": 0.877,
+          "floor": 0.988,
+          "steps": 100,
+          "planned": 120
+        }
+      ],
+      "plans": [
+        {
+          "id": "bench-bobert",
+          "rungs": [
+            "Riker",
+            "r2"
+          ],
+          "note": "Bench plan."
+        },
+        {
+          "id": "zeta",
+          "rungs": [
+            "A",
+            null
+          ],
+          "note": "123"
+        }
+      ],
+      "saved": [
+        "ready",
+        "saved-run",
+        "text-rungs",
+        "zero"
+      ],
+      "keepFiles": [
+        {
+          "layers": 2,
+          "name": "Cut one",
+          "experts": 64
+        },
+        {
+          "layers": 2,
+          "name": "Deep",
+          "experts": 7
+        },
+        {
+          "layers": 1,
+          "name": "u",
+          "experts": 3
+        }
+      ],
+      "lessonSets": [
+        {
+          "id": "mixed",
+          "name": "Mixed",
+          "count": 8,
+          "added": true,
+          "license": "",
+          "source": "Mixed Hub",
+          "parts": {
+            "total": 7,
+            "categories": [
+              {
+                "id": "coding",
+                "label": "Coding",
+                "count": 2
+              },
+              {
+                "id": "chat-stuff",
+                "label": "Chat stuff",
+                "count": 2
+              },
+              {
+                "id": "2024",
+                "label": "2024",
+                "count": 1
+              },
+              {
+                "id": "maths",
+                "label": "Maths",
+                "count": 1
+              },
+              {
+                "id": "tools",
+                "label": "Tools",
+                "count": 1
+              }
+            ],
+            "sources": [
+              {
+                "id": "mixed-hub",
+                "label": "Mixed Hub",
+                "count": 5
+              },
+              {
+                "id": "teacher-a",
+                "label": "Teacher A",
+                "count": 1
+              },
+              {
+                "id": "big",
+                "label": "Big",
+                "count": 1
+              }
+            ],
+            "thinking": [
+              {
+                "id": "off",
+                "label": "Answers straight away",
+                "count": 4
+              },
+              {
+                "id": "on",
+                "label": "Shows its thinking",
+                "count": 2
+              },
+              {
+                "id": "on-high",
+                "label": "Shows its thinking (high effort)",
+                "count": 1
+              }
+            ],
+            "cells": {
+              "coding\tteacher-a\ton-high": 1,
+              "maths\tmixed-hub\toff": 1,
+              "tools\tbig\toff": 1,
+              "coding\tmixed-hub\toff": 1,
+              "2024\tmixed-hub\toff": 1,
+              "chat-stuff\tmixed-hub\ton": 2
+            }
+          }
+        },
+        {
+          "id": "plain",
+          "name": "Plain set",
+          "count": 3,
+          "added": false,
+          "license": "",
+          "source": "",
+          "parts": {
+            "total": 3,
+            "categories": [
+              {
+                "id": "chat",
+                "label": "Chat",
+                "count": 3
+              }
+            ],
+            "sources": [
+              {
+                "id": "plain",
+                "label": "plain",
+                "count": 2
+              },
+              {
+                "id": "elsewhere",
+                "label": "Elsewhere",
+                "count": 1
+              }
+            ],
+            "thinking": [
+              {
+                "id": "off",
+                "label": "Answers straight away",
+                "count": 3
+              }
+            ],
+            "cells": {
+              "chat\tplain\toff": 2,
+              "chat\telsewhere\toff": 1
+            }
+          }
+        }
+      ],
+      "skills": [
+        "2",
+        "coding",
+        "tools"
+      ]
+    }
+  },
+  "POST /api/lab/forge/allow {\"on\":\"yes\"}": {
+    "status": 200,
+    "body": {
+      "allowed": false
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labForgeStart\": false\n}"
+    }
+  },
+  "POST /api/lab/forge/allow {\"on\":true}": {
+    "status": 200,
+    "body": {
+      "allowed": true
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"labForgeStart\": true\n}"
+    }
+  },
+  "POST /api/lab/forge/card {\"id\":\"Zero\"}": {
+    "status": 200,
+    "body": {
+      "id": "zero",
+      "brains": [
+        {
+          "name": "x",
+          "nickname": ""
+        }
+      ],
+      "quants": "",
+      "cards": [],
+      "hours": 0,
+      "dollars": 0,
+      "volume": 0,
+      "problems": [
+        "Starting Forge runs from the Lab is off. Turn on \"Let the Lab start Forge runs\" first.",
+        "There's no RUNPOD_API_KEY for the rental service. Settings > Rented brains says how to add it; it stays in your environment, never in Bob's files.",
+        "This plan's caps are 0. Type the hours and dollars you'll allow and save it again.",
+        "Every brain in the plan needs a time limit; save the plan again from the form.",
+        "The Forge's record of its drive doesn't show the full weights of Nope there, and a run that starts without them would rent a card and stop at once. Pick another brain, or wait for the Forge to rebuild them.",
+        "This plan starts from a brain on this replicant matrix or at a link, and the Forge can't take one of those yet. Pick a brain the Forge made or one on Hugging Face, or wait for the Forge update.",
+        "This plan has lessons from Hugging Face, and the Forge's lesson importer isn't on this replicant matrix yet. Remove them, or wait for the Forge update.",
+        "This is a Sharpen plan (eyes or ears), and the Forge can't teach a brain to see or hear yet. It stays saved until the Forge update."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {\"id\":\"nope\"}": {
+    "status": 400,
+    "body": {
+      "error": "That plan isn't saved."
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {\"id\":\"ready\",\"again\":1}": {
+    "status": 200,
+    "body": {
+      "id": "ready",
+      "brains": [
+        {
+          "name": "r1",
+          "nickname": "",
+          "keep": 96,
+          "hours": 19
+        },
+        {
+          "name": "r2",
+          "nickname": "Two",
+          "keep": "cover",
+          "hours": 20
+        }
+      ],
+      "quants": "Q4_K_M,Q8_0",
+      "cards": [
+        "NVIDIA H200"
+      ],
+      "hours": 48,
+      "dollars": 200,
+      "volume": 100,
+      "problems": [
+        "There's no RUNPOD_API_KEY for the rental service. Settings > Rented brains says how to add it; it stays in your environment, never in Bob's files."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {\"id\":\"ready\"}": {
+    "status": 200,
+    "body": {
+      "id": "ready",
+      "brains": [
+        {
+          "name": "r1",
+          "nickname": "",
+          "keep": 96,
+          "hours": 19
+        },
+        {
+          "name": "r2",
+          "nickname": "Two",
+          "keep": "cover",
+          "hours": 20
+        }
+      ],
+      "quants": "Q4_K_M,Q8_0",
+      "cards": [
+        "NVIDIA H200"
+      ],
+      "hours": 48,
+      "dollars": 200,
+      "volume": 100,
+      "problems": [
+        "Starting Forge runs from the Lab is off. Turn on \"Let the Lab start Forge runs\" first.",
+        "There's no RUNPOD_API_KEY for the rental service. Settings > Rented brains says how to add it; it stays in your environment, never in Bob's files."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {\"id\":\"saved-run\"}": {
+    "status": 200,
+    "body": {
+      "id": "saved-run",
+      "brains": [
+        {
+          "name": "s1",
+          "nickname": "",
+          "keep": "cover",
+          "hours": 9
+        }
+      ],
+      "quants": "Q4_K_M,Q6_K",
+      "cards": [
+        "NVIDIA H200"
+      ],
+      "hours": 72,
+      "dollars": 100,
+      "volume": 0,
+      "problems": [
+        "There's no RUNPOD_API_KEY for the rental service. Settings > Rented brains says how to add it; it stays in your environment, never in Bob's files."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {\"id\":\"text rungs\"}": {
+    "status": 400,
+    "body": {
+      "error": "(plan.rungs || []).map is not a function"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/card {}": {
+    "status": 400,
+    "body": {
+      "error": "That plan isn't saved."
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":null}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'base')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"base\":\"bench-bobert\",\"run\":\"My Run!\",\"rungs\":[{\"name\":\"Small one!\",\"keep\":300},{\"name\":\"c\",\"how\":\"cover\",\"keep\":2,\"nickname\":\"Cee\"},{\"how\":\"file\",\"keepFile\":\"zzz\"},{\"keep\":\"x\"},{\"name\":\"fifth\"}],\"brain\":{\"pick\":\"forge:Riker\"},\"lessonSets\":[\"mixed\",\"plain\",\"nope\"],\"lessonParts\":{\"mixed\":{\"offCategories\":[\"Tools\"],\"offThinking\":[],\"pathName\":\"Careful one!\"}},\"lessons\":[{\"kind\":\"hf\",\"repo\":\"a/b\",\"file\":\"x.jsonl\",\"revision\":\"main\",\"license\":\"MIT!\"},{\"kind\":\"local\",\"value\":\"/data/l.txt\"},{\"kind\":\"link\",\"value\":\"https://e.example/x.jsonl\"},null,{\"kind\":\"hf\",\"unchecked\":true},{\"kind\":\"local\",\"value\":\"/data/dir\"}],\"strong\":[\"coding\",\"nope\",\"2\"],\"quants\":[\"Q8_0\",\"bad\"],\"heal\":{\"experts\":\"full\",\"epochs\":2,\"hours\":1,\"learn\":\"both\",\"thinking_weight\":9,\"odds_cover\":\"both\"},\"teach\":{\"thinking\":50,\"voice\":20,\"answers\":30,\"tools\":10,\"coding\":\"40\"},\"thinking\":{\"paths\":[{\"name\":\"Concise\",\"share\":40},{\"name\":\"Thorough\",\"share\":40},{\"name\":\"Unknown\",\"share\":20}],\"own\":\"my\\nway\",\"ownShare\":10,\"personality\":{\"mood\":{\"cheerful\":50,\"grumpy\":50},\"alignment\":{\"good\":100}},\"mode\":\"blend\"},\"ways\":{\"pref\":\"dpo\",\"pairs\":\"kto-only\",\"onpolicy\":20,\"grpo\":true,\"grpoHours\":9,\"targets\":[{\"name\":\"t1\",\"jobs\":\"chat, web\",\"weight\":2},{\"name\":\"t2\",\"jobs\":\"web\",\"weight\":1},{\"name\":\"\",\"jobs\":\"\"},{\"name\":\"x\"},{\"name\":\"w\",\"jobs\":\"a\",\"weight\":9}],\"surgery\":\"[{\\\"layer\\\":1,\\\"expert\\\":\\\"shared\\\",\\\"scale\\\":\\\"0.5\\\"},{\\\"layer\\\":2,\\\"head\\\":3,\\\"neuron\\\":4,\\\"scale\\\":1}]\"},\"hours_max\":100,\"dollars_max\":50,\"note\":\"line1\\nline2\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "rung3: pick a keep file from the Lab.",
+        "rung4: how many experts to keep in each layer?",
+        "l.txt: the Forge reads .jsonl, .json, .csv and .parquet lesson files, or a folder of them.",
+        "Press Look it up on each lesson set from Hugging Face first.",
+        "kto-only has no pairs, only marked answers. Pick KTO, which learns from those, or make pairs from a set with wrong answers kept.",
+        "web is in two targets (t1 and t2). Each kind of lesson belongs to one.",
+        "Each target needs a name and at least one kind of lesson (job).",
+        "Target w: a weight from 0 to 5.",
+        "The time cap is 72 hours, but the teaching back alone needs about 165. Raise the cap, or make fewer brains in one run."
+      ],
+      "notes": [
+        "Riker was made by the Forge, so its full-size weights are already on the Forge's drive.",
+        "Mixed: 6 of 8 lessons picked.",
+        "Mixed: its lessons that show their thinking are tagged \"Think: Careful one!\", so the brain thinks that way when a chat asks for it.",
+        "Mixed came with no licence, so there's no clear right to share what you make from it: keep it private.",
+        "New lessons change what the teacher scores, so its scoring pass starts over and takes longer.",
+        "A lesson set with no licence on its card gives no clear right to share what you make from it: keep it private. The set itself is never uploaded anywhere.",
+        "2 lesson sets from the Lab go up to the card with the plan's own lessons.",
+        "Concise and Thorough pull against each other when both are above 30% in a blend. Lower one, or teach them as a switch.",
+        "Moods mixed in a blend just sound confused. Teach them as a switch.",
+        "The teacher scores the thinking too: that pass takes much longer, fewer lessons fit in its time box, and saved teacher scores from earlier runs can't be reused, so it starts over.",
+        "DPO on kto-only (0 pairs, 5 marked answers). A short pass after the teaching back. The held-out chats are measured, never learned.",
+        "On-policy teaching needs the teacher on the same card as the small Bob, so it suits brains of 20 GB and under on the usual card.",
+        "Reward pass on tool calls: kept for a brain only if its held-out grade is no worse and no target drops. It adds its hours to each brain.",
+        "2 targets, each with its own weight and its own grade in every report.",
+        "2 surgery edits will be baked into every brain this run makes (Small one, c, rung3, rung4). Bake only edits a sweep showed help and hurt nothing; pressing Start is your go."
+      ],
+      "hours": 165,
+      "text": "{\n \"run\": \"My Run\",\n \"note\": \"Written in Bob's Computer Science Lab: line1 line2.\",\n \"teacher\": \"Qwen/Qwen3.6-35B-A3B\",\n \"skills\": {\n  \"2\": 1,\n  \"coding\": 0.3,\n  \"tools\": 0.2\n },\n \"rungs\": [\n  {\n   \"name\": \"Small one\",\n   \"from\": \"teacher\",\n   \"keep\": 256,\n   \"hours\": 53\n  },\n  {\n   \"name\": \"c\",\n   \"from\": \"teacher\",\n   \"nickname\": \"Cee\",\n   \"keep\": \"cover\",\n   \"keep_n\": 4,\n   \"hours\": 17.5\n  },\n  {\n   \"name\": \"rung3\",\n   \"from\": \"teacher\",\n   \"hours\": 43.5\n  },\n  {\n   \"name\": \"rung4\",\n   \"from\": \"teacher\",\n   \"hours\": 43.5\n  }\n ],\n \"heal\": {\n  \"experts\": \"full\",\n  \"epochs\": 2,\n  \"learn\": \"both\",\n  \"thinking_weight\": 2,\n  \"odds_cover\": \"both\",\n  \"pref\": {\n   \"kind\": \"dpo\"\n  },\n  \"onpolicy\": {\n   \"frac\": 0.2\n  }\n },\n \"extra_lessons\": [\n  \"/x/a\",\n  3,\n  \"<HOME>/home/inn/bob/lab/lessons/mixed/picked-d0d113076784\",\n  \"<HOME>/home/inn/bob/lab/lessons/plain\"\n ],\n \"teacher_model\": \"bobs/Riker/model\",\n \"gpus\": [\n  \"NVIDIA H200\"\n ],\n \"hf_lessons\": [\n  {\n   \"repo\": \"a/b\",\n   \"file\": \"x.jsonl\",\n   \"license\": \"MIT\"\n  },\n  {\n   \"url\": \"https://e.example/x.jsonl\",\n   \"license\": \"none\",\n   \"private_only\": true\n  },\n  {\n   \"path\": \"/data/dir\",\n   \"license\": \"none\",\n   \"private_only\": true\n  }\n ],\n \"strong\": [\n  \"coding\",\n  \"2\"\n ],\n \"strong_cover\": 0.99,\n \"quants\": \"Q8_0\",\n \"teach\": {\n  \"thinking\": 50,\n  \"voice\": 20\n },\n \"jobs\": {\n  \"chat\": 7,\n  \"advice\": 7,\n  \"knowledge\": 7,\n  \"maths\": 7,\n  \"science\": 7,\n  \"reminders\": 1,\n  \"memory\": 1,\n  \"web\": 1,\n  \"pictures\": 1,\n  \"files\": 1,\n  \"office\": 1,\n  \"run\": 1,\n  \"schedules\": 1,\n  \"apps\": 1,\n  \"coding\": 50\n },\n \"thinking\": {\n  \"mode\": \"blend\",\n  \"paths\": [\n   {\n    \"name\": \"Concise\",\n    \"style\": \"Think in as few steps as the problem needs, then answer.\",\n    \"share\": 44\n   },\n   {\n    \"name\": \"Thorough\",\n    \"style\": \"Check every corner before answering, and say which corners were checked.\",\n    \"share\": 44\n   },\n   {\n    \"name\": \"Your own path\",\n    \"style\": \"my way\",\n    \"share\": 11\n   }\n  ],\n  \"personality\": {\n   \"alignment\": {\n    \"good\": 100\n   },\n   \"mood\": {\n    \"cheerful\": 50,\n    \"grumpy\": 50\n   }\n  }\n },\n \"pref\": \"<HOME>/home/inn/bob/lab/protocol/pairs/kto-only\",\n \"grpo\": {\n  \"hours\": 1.5\n },\n \"targets\": {\n  \"t1\": {\n   \"jobs\": [\n    \"chat\",\n    \"web\"\n   ],\n   \"weight\": 2\n  },\n  \"t2\": {\n   \"jobs\": [\n    \"web\"\n   ],\n   \"weight\": 1\n  }\n },\n \"surgery\": {\n  \"edits\": [\n   {\n    \"layer\": 1,\n    \"expert\": \"shared\",\n    \"scale\": 0.5\n   },\n   {\n    \"layer\": 2,\n    \"head\": 3,\n    \"neuron\": 4,\n    \"scale\": 1\n   }\n  ]\n },\n \"hours_max\": 72,\n \"dollars_max\": 50\n}"
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/mixed/picked-d0d113076784/lessons.jsonl": "{\"category\":\"ext-Coding\",\"source\":\"Teacher A | v2\",\"effort\":\"High\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"},{\"role\":\"assistant\",\"content\":\"x\",\"reasoning\":\"think\",\"set\":\"t1~careful-one\"}]}\n{\"messages\":[{\"role\":\"user\",\"content\":\"solve 2 x 3\"},{\"role\":\"assistant\",\"content\":\"6\"}]}\n{\"messages\":[{\"role\":\"user\",\"content\":\"def f(): pass\"},{\"role\":\"assistant\",\"content\":\"ok\",\"reasoning\":\"  \"}]}\n{\"domain\":\"2024\",\"messages\":[]}\n{\"job\":\"chat_stuff\",\"messages\":[{\"role\":\"assistant\",\"content\":\"hello\",\"reasoning\":\"r\",\"set\":\"t1~careful-one\"}]}\n{\"job\":\"chat_stuff\",\"messages\":[{\"role\":\"assistant\",\"content\":\"again\",\"reasoning\":\"r\",\"set\":\"none~careful-one\"}]}\n",
+      "home/inn/bob/lab/lessons/mixed/picked-d0d113076784/toolsets.json": "{\"t1~careful-one\":{\"system\":\"Be brief.\\n\\nThink: Careful one\",\"tools\":[\"a\"]},\"none~careful-one\":{\"system\":\"Think: Careful one\",\"tools\":[]}}"
+    }
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"base\":\"nope\"}}": {
+    "status": 400,
+    "body": {
+      "error": "That Forge plan isn't there any more."
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"other\"},\"thinking\":{\"paths\":[{\"name\":\"Concise\",\"share\":10}],\"mode\":\"switch\",\"personality\":{\"rules\":{\"book\":0}}}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Add at least one brain to make.",
+        "Choose the brain to start from."
+      ],
+      "notes": [
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 2,
+      "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"thinking\": {\n  \"mode\": \"switch\",\n  \"paths\": [\n   {\n    \"name\": \"Concise\",\n    \"style\": \"Think in as few steps as the problem needs, then answer.\",\n    \"share\": 100\n   }\n  ]\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":\"text\"}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Add at least one brain to make.",
+        "Say where the brain is."
+      ],
+      "notes": [
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 2,
+      "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"hf\",\"repo\":\"https://huggingface.co/datasets/a/b\"}},\"rungs\":[{\"keep\":8}]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "The Hugging Face brain isn't a name the Lab can read. Look it up again.",
+        "a/b's experts haven't been counted yet. For each brain, pick \"Keep every skill covered\": the Forge counts its experts on the rented card first, then cuts."
+      ],
+      "notes": [
+        "a/b has no licence on its card, so there's no clear right to share what you make from it: keep it private.",
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 11,
+      "text": "{\n \"run\": \"lab-plan\",\n \"teacher\": \"a/b\",\n \"teacher_license\": \"none\",\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"keep\": 8,\n   \"hours\": 9\n  }\n ],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"hf\",\"repo\":\"owner/model\",\"moe\":false}},\"rungs\":[{\"keep\":8,\"nickname\":\"N!\"}]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "owner/model isn't a mixture of experts, so it can't be cut by experts.",
+        "owner/model's experts haven't been counted yet. For each brain, pick \"Keep every skill covered\": the Forge counts its experts on the rented card first, then cuts."
+      ],
+      "notes": [
+        "owner/model has no licence on its card, so there's no clear right to share what you make from it: keep it private.",
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 11,
+      "text": "{\n \"run\": \"lab-plan\",\n \"teacher\": \"owner/model\",\n \"teacher_license\": \"none\",\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"nickname\": \"N\",\n   \"keep\": 8,\n   \"hours\": 9\n  }\n ],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"link\",\"value\":\"http://x.example/m\"}},\"rungs\":[{\"keep\":8}],\"lessons\":[{\"kind\":\"link\",\"value\":\"https://a.example/1\"},{\"kind\":\"link\",\"value\":\"https://a.example/2\"},{\"kind\":\"link\",\"value\":\"https://a.example/3\"},{\"kind\":\"link\",\"value\":\"https://a.example/4\"},{\"kind\":\"link\",\"value\":\"https://a.example/5\"}]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "A brain at a link needs a full https link.",
+        "One run can add at most four lesson sets from elsewhere."
+      ],
+      "notes": [
+        "New lessons change what the teacher scores, so its scoring pass starts over and takes longer.",
+        "A lesson set with no licence on its card gives no clear right to share what you make from it: keep it private. The set itself is never uploaded anywhere.",
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 11,
+      "text": "{\n \"run\": \"lab-plan\",\n \"hf_lessons\": [\n  {\n   \"url\": \"https://a.example/1\",\n   \"license\": \"none\",\n   \"private_only\": true\n  },\n  {\n   \"url\": \"https://a.example/2\",\n   \"license\": \"none\",\n   \"private_only\": true\n  },\n  {\n   \"url\": \"https://a.example/3\",\n   \"license\": \"none\",\n   \"private_only\": true\n  },\n  {\n   \"url\": \"https://a.example/4\",\n   \"license\": \"none\",\n   \"private_only\": true\n  }\n ],\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"keep\": 8,\n   \"hours\": 9\n  }\n ],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"link\",\"value\":\"https://x.example/m\"}},\"rungs\":[{\"how\":\"cover\"}],\"ways\":{\"surgery\":\"{\\\"edits\\\":5}\",\"targets\":[{\"name\":\"123\",\"jobs\":\"a\",\"weight\":1},{\"name\":\"abc\",\"jobs\":\"b\",\"weight\":\"2\"},{\"name\":\"abc\",\"jobs\":\"c\",\"weight\":3}]}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "rung1: keeping every skill covered needs a plan with a skills list; start from one of the Forge's plans."
+      ],
+      "notes": [
+        "The Forge can't fetch a brain from a plain link yet, so this plan can be saved but not started until the Forge update.",
+        "2 targets, each with its own weight and its own grade in every report.",
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 24,
+      "text": "{\n \"run\": \"lab-plan\",\n \"teacher_url\": \"https://x.example/m\",\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"keep\": \"cover\",\n   \"hours\": 22\n  }\n ],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"targets\": {\n  \"123\": {\n   \"jobs\": [\n    \"a\"\n   ],\n   \"weight\": 1\n  },\n  \"abc\": {\n   \"jobs\": [\n    \"c\"\n   ],\n   \"weight\": 3\n  }\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"local\",\"value\":\"  /x/full brain  \"}},\"rungs\":[{\"how\":\"cover\",\"keep\":500}],\"base\":\"bench-bobert\",\"ways\":{\"pref\":\"orpo\",\"pairs\":\"p-set\",\"surgery\":\"{\\\"edits\\\":[{\\\"layer\\\":1,\\\"expert\\\":2,\\\"scale\\\":0.5},{\\\"layer\\\":-1,\\\"expert\\\":1,\\\"scale\\\":1}]}\"}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Surgery edits: each needs a layer, an expert (a number or \"shared\") or a head, an optional neuron, and a scale from 0 to 8."
+      ],
+      "notes": [
+        "A brain from this replicant matrix is uploaded to the rented card before the run. The Forge can't take one yet, so this plan can be saved but not started until the Forge update.",
+        "ORPO on p-set (12 pairs, 3 marked answers). It mixes into the teaching back, with no second brain. The held-out chats are measured, never learned.",
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 28,
+      "text": "{\n \"run\": \"lab-plan\",\n \"note\": \"Written in Bob's Computer Science Lab.\",\n \"teacher\": \"Qwen/Qwen3.6-35B-A3B\",\n \"skills\": {\n  \"2\": 1,\n  \"coding\": 0.3,\n  \"tools\": 0.2\n },\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"keep\": \"cover\",\n   \"keep_n\": 256,\n   \"hours\": 26.5\n  }\n ],\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1,\n  \"pref\": {\n   \"kind\": \"orpo\"\n  }\n },\n \"extra_lessons\": [\n  \"/x/a\",\n  3\n ],\n \"gpus\": [\n  \"NVIDIA H200\"\n ],\n \"teacher_local\": \"/x/full brain\",\n \"quants\": \"Q4_K_M\",\n \"pref\": \"<HOME>/home/inn/bob/lab/protocol/pairs/p-set\",\n \"hours_max\": 0,\n \"dollars_max\": 0\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":\"source\"}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Add at least one brain to make.",
+        "Say where the brain is: paste its name, path or link."
+      ],
+      "notes": [
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 2,
+      "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"brain\":{\"pick\":[\"forge:Riker\"]}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Add at least one brain to make.",
+        "Choose the brain to start from."
+      ],
+      "notes": [
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 2,
+      "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"lessonSets\":[\"mixed\"],\"lessonParts\":{\"mixed\":{\"offCategories\":[\"coding\",\"chat\",\"tools\",\"maths\",\"2024\",\"chat-stuff\"]}}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Add at least one brain to make.",
+        "Mixed: every part is ticked off, so no lessons are left. Tick at least one category, source and way of thinking."
+      ],
+      "notes": [
+        "Mixed came with no licence, so there's no clear right to share what you make from it: keep it private.",
+        "1 lesson set from the Lab goes up to the card with the plan's own lessons.",
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 2,
+      "text": "{\n \"run\": \"lab-plan\",\n \"extra_lessons\": [\n  \"<HOME>/home/inn/bob/lab/lessons/mixed/picked-f376036734d6\"\n ],\n \"rungs\": [],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/mixed/picked-f376036734d6/lessons.jsonl": "",
+      "home/inn/bob/lab/lessons/mixed/picked-f376036734d6/toolsets.json": "{}",
+      "home/inn/bob/lab/lessons/mixed/picked-d0d113076784/lessons.jsonl": null,
+      "home/inn/bob/lab/lessons/mixed/picked-d0d113076784/toolsets.json": null
+    }
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"rungs\":[null]}}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'name')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"rungs\":[{\"keep\":10}],\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"local\",\"value\":\"/x/brain.GGUF\"}},\"teach\":{\"thinking\":10},\"ways\":{\"pref\":\"orpo\",\"pairs\":\"nope\",\"onpolicy\":60,\"surgery\":\"null\"},\"hours_max\":1,\"dollars_max\":1}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "That is a running file (GGUF). The Forge needs the full-size weights (a folder of safetensors) to teach or cut a brain.",
+        "Thinking is ticked under What to teach: pick at least one thought path or personality.",
+        "Right-vs-wrong pairs: pick the pairs to learn from (make them on this page first, under The training protocol).",
+        "On-policy teaching: at most 50% of the lessons.",
+        "Surgery edits: that isn't readable JSON. Paste the edits list, like [{\"layer\": 12, \"expert\": 37, \"scale\": 0.8}].",
+        "The time cap is 1 hours, but the teaching back alone needs about 11. Raise the cap, or make fewer brains in one run."
+      ],
+      "notes": [],
+      "hours": 11,
+      "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"keep\": 10,\n   \"hours\": 9\n  }\n ],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"teach\": {\n  \"thinking\": 10\n },\n \"hours_max\": 1,\n \"dollars_max\": 1,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"strong\":[\"x\"],\"base\":\"zeta\"}}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot use 'in' operator to search for 'x' in abc"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Add at least one brain to make."
+      ],
+      "notes": [
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 2,
+      "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/save {\"form\":{\"base\":\"bench-bobert\",\"run\":\"My Run!\",\"rungs\":[{\"name\":\"Small one!\",\"keep\":300},{\"name\":\"c\",\"how\":\"cover\",\"keep\":2,\"nickname\":\"Cee\"},{\"how\":\"file\",\"keepFile\":\"zzz\"},{\"keep\":\"x\"},{\"name\":\"fifth\"}],\"brain\":{\"pick\":\"forge:Riker\"},\"lessonSets\":[\"mixed\",\"plain\",\"nope\"],\"lessonParts\":{\"mixed\":{\"offCategories\":[\"Tools\"],\"offThinking\":[],\"pathName\":\"Careful one!\"}},\"lessons\":[{\"kind\":\"hf\",\"repo\":\"a/b\",\"file\":\"x.jsonl\",\"revision\":\"main\",\"license\":\"MIT!\"},{\"kind\":\"local\",\"value\":\"/data/l.txt\"},{\"kind\":\"link\",\"value\":\"https://e.example/x.jsonl\"},null,{\"kind\":\"hf\",\"unchecked\":true},{\"kind\":\"local\",\"value\":\"/data/dir\"}],\"strong\":[\"coding\",\"nope\",\"2\"],\"quants\":[\"Q8_0\",\"bad\"],\"heal\":{\"experts\":\"full\",\"epochs\":2,\"hours\":1,\"learn\":\"both\",\"thinking_weight\":9,\"odds_cover\":\"both\"},\"teach\":{\"thinking\":50,\"voice\":20,\"answers\":30,\"tools\":10,\"coding\":\"40\"},\"thinking\":{\"paths\":[{\"name\":\"Concise\",\"share\":40},{\"name\":\"Thorough\",\"share\":40},{\"name\":\"Unknown\",\"share\":20}],\"own\":\"my\\nway\",\"ownShare\":10,\"personality\":{\"mood\":{\"cheerful\":50,\"grumpy\":50},\"alignment\":{\"good\":100}},\"mode\":\"blend\"},\"ways\":{\"pref\":\"dpo\",\"pairs\":\"kto-only\",\"onpolicy\":20,\"grpo\":true,\"grpoHours\":9,\"targets\":[{\"name\":\"t1\",\"jobs\":\"chat, web\",\"weight\":2},{\"name\":\"t2\",\"jobs\":\"web\",\"weight\":1},{\"name\":\"\",\"jobs\":\"\"},{\"name\":\"x\"},{\"name\":\"w\",\"jobs\":\"a\",\"weight\":9}],\"surgery\":\"[{\\\"layer\\\":1,\\\"expert\\\":\\\"shared\\\",\\\"scale\\\":\\\"0.5\\\"},{\\\"layer\\\":2,\\\"head\\\":3,\\\"neuron\\\":4,\\\"scale\\\":1}]\"},\"hours_max\":100,\"dollars_max\":50,\"note\":\"line1\\nline2\"}}": {
+    "status": 400,
+    "body": {
+      "error": "rung3: pick a keep file from the Lab."
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/mixed/picked-d0d113076784/lessons.jsonl": "{\"category\":\"ext-Coding\",\"source\":\"Teacher A | v2\",\"effort\":\"High\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"},{\"role\":\"assistant\",\"content\":\"x\",\"reasoning\":\"think\",\"set\":\"t1~careful-one\"}]}\n{\"messages\":[{\"role\":\"user\",\"content\":\"solve 2 x 3\"},{\"role\":\"assistant\",\"content\":\"6\"}]}\n{\"messages\":[{\"role\":\"user\",\"content\":\"def f(): pass\"},{\"role\":\"assistant\",\"content\":\"ok\",\"reasoning\":\"  \"}]}\n{\"domain\":\"2024\",\"messages\":[]}\n{\"job\":\"chat_stuff\",\"messages\":[{\"role\":\"assistant\",\"content\":\"hello\",\"reasoning\":\"r\",\"set\":\"t1~careful-one\"}]}\n{\"job\":\"chat_stuff\",\"messages\":[{\"role\":\"assistant\",\"content\":\"again\",\"reasoning\":\"r\",\"set\":\"none~careful-one\"}]}\n",
+      "home/inn/bob/lab/lessons/mixed/picked-d0d113076784/toolsets.json": "{\"t1~careful-one\":{\"system\":\"Be brief.\\n\\nThink: Careful one\",\"tools\":[\"a\"]},\"none~careful-one\":{\"system\":\"Think: Careful one\",\"tools\":[]}}",
+      "home/inn/bob/lab/lessons/mixed/picked-f376036734d6/lessons.jsonl": null,
+      "home/inn/bob/lab/lessons/mixed/picked-f376036734d6/toolsets.json": null
+    }
+  },
+  "POST /api/lab/forge/save {\"form\":{\"base\":\"bench-bobert\",\"run\":\"Saved Run\",\"rungs\":[{\"name\":\"s1\",\"how\":\"cover\",\"keep\":64}],\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"hf\",\"repo\":\"Qwen/Qwen3-30B-A3B\",\"revision\":\"v2\",\"license\":\"apache-2.0\",\"moe\":true}},\"quants\":[\"Q4_K_M\",\"Q6_K\"],\"ways\":{\"pref\":\"kto\",\"pairs\":\"kto-only\"},\"hours_max\":72,\"dollars_max\":100}}": {
+    "status": 200,
+    "body": {
+      "file": "saved-run.json"
+    },
+    "files": {
+      "home/inn/bob/lab/forge-plans/saved-run.json": "{\n \"run\": \"Saved Run\",\n \"note\": \"Written in Bob's Computer Science Lab.\",\n \"teacher\": \"Qwen/Qwen3-30B-A3B\",\n \"skills\": {\n  \"2\": 1,\n  \"coding\": 0.3,\n  \"tools\": 0.2\n },\n \"rungs\": [\n  {\n   \"name\": \"s1\",\n   \"from\": \"teacher\",\n   \"keep\": \"cover\",\n   \"keep_n\": 64,\n   \"hours\": 9\n  }\n ],\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1,\n  \"pref\": {\n   \"kind\": \"kto\"\n  }\n },\n \"extra_lessons\": [\n  \"/x/a\",\n  3\n ],\n \"gpus\": [\n  \"NVIDIA H200\"\n ],\n \"teacher_revision\": \"v2\",\n \"teacher_license\": \"apache-2.0\",\n \"quants\": \"Q4_K_M,Q6_K\",\n \"pref\": \"<HOME>/home/inn/bob/lab/protocol/pairs/kto-only\",\n \"hours_max\": 72,\n \"dollars_max\": 100\n}"
+    }
+  }
+}
