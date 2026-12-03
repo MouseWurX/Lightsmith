@@ -5,6 +5,12 @@
       "error": "Cannot read properties of null (reading 'category')"
     }
   },
+  "GET /api/lab/forge?after=stop": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'category')"
+    }
+  },
   "POST /api/lab/forge/card {\"id\":\"p\"}": {
     "status": 400,
     "body": {
@@ -47,5 +53,22 @@
       "error": "The Forge isn't next to this copy of Bob. It lives in the model-lab folder of Bob's source."
     },
     "files": {}
+  },
+  "POST /api/lab/forge/start {\"id\":\"q\",\"hours\":1,\"dollars\":1}": {
+    "status": 400,
+    "body": {
+      "error": "The Forge isn't next to this copy of Bob."
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/stop {}": {
+    "status": 200,
+    "body": {
+      "stopped": true,
+      "pod": false
+    },
+    "files": {
+      "home/inn/bob/lab/forge-live.json": "{\n \"plan\": \"q\",\n \"pid\": 0,\n \"log\": \"<HOME>/home/no-such.log\",\n \"failed\": \"It failed.\",\n \"halted\": false,\n \"stopped\": true,\n \"podLeft\": \"\"\n}"
+    }
   }
 }

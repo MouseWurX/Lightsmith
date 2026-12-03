@@ -23,6 +23,7 @@ pub mod days;
 pub mod everyday;
 pub mod files;
 pub mod forge;
+pub mod forge_run;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -51,6 +52,7 @@ pub mod painter;
 pub mod recycle;
 pub mod outside;
 pub mod place;
+pub mod procs;
 pub mod releases;
 pub mod saving;
 pub mod secret_box;
@@ -369,13 +371,18 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/pipeline/skip", handle: lab_writes::pipeline_skip },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
     // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
-    // answers 501). Writing a plan, saving it and the "Let the Lab start Forge runs" switch are cut-over. Starting and
-    // stopping a run and looking up Hugging Face stay Node's.
+    // answers 501). Writing a plan, saving it and the "Let the Lab start Forge runs" switch are cut-over, and so are
+    // starting and stopping a run and looking up Hugging Face (forge-run, below).
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/allow", handle: forge::post_allow },
+    // Starting and stopping a Forge run, and looking a brain or lesson set up on Hugging Face (forge_run.rs), cut-over:
+    // the run the Lab started is one Node or Rust starts, and only the owner's press starts one.
+    Route { group: "forge-run", method: "POST", path: "/api/lab/forge/start", handle: forge_run::post_start },
+    Route { group: "forge-run", method: "POST", path: "/api/lab/forge/stop", handle: forge_run::post_stop },
+    Route { group: "forge-run", method: "POST", path: "/api/lab/forge/hf", handle: forge_run::post_hf },
     // Bob-Net's reads (bob_net.rs). "bob-net" answers from files (can switch on now); "bob-net-live" is cut-over: the
     // other Bobs' hellos, introductions, pairings and a lent card are Node's memory, and Rust holds none (501 where the
     // answer needs another Bob or this computer's networks).

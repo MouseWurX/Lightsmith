@@ -227,5 +227,19 @@
       "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"keep\": 4,\n   \"hours\": 9\n  }\n ],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
     },
     "files": {}
+  },
+  "POST /api/lab/forge/start {\"id\":\"eyes\"}": {
+    "status": 400,
+    "body": {
+      "error": "Starting Forge runs from the Lab is off. Turn on \"Let the Lab start Forge runs\" first."
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/stop {}": {
+    "status": 400,
+    "body": {
+      "error": "No Forge run was started from the Lab."
+    },
+    "files": {}
   }
 }

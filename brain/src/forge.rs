@@ -6,7 +6,8 @@
 //
 // Groups: "forge" reads (GET /api/lab/forge and the purchase card, POST /api/lab/forge/card); "forge-writes" is
 // cut-over (POST /api/lab/forge/plan, /save, /allow): the plan writes the lesson library's picked copies and parts, the
-// save writes the plan file, the switch writes settings. Starting, stopping and looking up Hugging Face stay Node's.
+// save writes the plan file, the switch writes settings. Starting, stopping and looking up Hugging Face are
+// forge_run.rs (group "forge-run").
 
 use crate::config::{Machine, Settings};
 use crate::js::{self, get, truthy};
@@ -222,44 +223,6 @@ fn not_ported(why: &str) -> Reply {
     Reply::err(501, &format!("Not ported yet: {why}"))
 }
 
-/// lab-forge-jobs.js forgeLive: the run the Lab started (lab/forge-live.json). Err for what Rust can't answer as
-/// Node: a record naming a process (whether it still runs is the computer's), or a run Node would close now (its run
-/// record still says running, and forgeLive writes its end and cost).
-pub fn forge_live(cfg: &Value) -> Result<Value, Reply> {
-    let lr = lab_dir(cfg);
-    let Some(rec) = js::read_json_strict(&lr.join("forge-live.json")).filter(|r| truthy(Some(r))) else { return Ok(Value::Null) };
-    if js::number(get(&rec, "pid")) > 0.0 {
-        return Err(not_ported("a Forge run started from the Lab is on record with its process (whether it still runs is this computer's to say, and Node keeps its record)"));
-    }
-    let tail: Vec<String> = match get(&rec, "log") {
-        Some(Value::String(l)) => text(Path::new(l)).map(|t| nonblank_lines(&t)).map(|a| a[a.len().saturating_sub(12)..].iter().map(|x| scrub(x)).collect()).unwrap_or_default(),
-        _ => vec![],
-    };
-    if let Some(Value::String(run)) = get(&rec, "run").filter(|v| truthy(Some(v))) {
-        let state = js::read_json_strict(&lr.join("runs").join(run).join("run.json")).and_then(|r| r.get("state").cloned());
-        if state == Some(json!("running")) {
-            return Err(not_ported("a Forge run that ended is still marked running in its run record (Node writes its end and cost while answering)"));
-        }
-    }
-    let mut o = Map::new();
-    for k in ["plan", "at"] {
-        if let Some(v) = get(&rec, k) {
-            o.insert(k.into(), v.clone());
-        }
-    }
-    o.insert("running".into(), json!(false));
-    for k in ["hours", "dollars"] {
-        if let Some(v) = get(&rec, k) {
-            o.insert(k.into(), v.clone());
-        }
-    }
-    o.insert("tail".into(), json!(tail));
-    o.insert("importing".into(), json!(false));
-    o.insert("failed".into(), js::or(get(&rec, "failed"), &json!("")).clone());
-    o.insert("podLeft".into(), json!(truthy(get(&rec, "halted")) && truthy(get(&rec, "podLeft"))));
-    Ok(Value::Object(o))
-}
-
 /// lab-forge-jobs.js forgeView: GET /api/lab/forge. Another device gets no folders (keepFiles and looked empty).
 pub fn get_forge(b: &Brain, c: &Call) -> Reply {
     let cfg = b.cfg();
@@ -279,7 +242,7 @@ fn forge_view(b: &Brain, cfg: &Value) -> Result<Value, Reply> {
     let dir = forge_dir(cfg, &b.machine);
     let mut saved: Vec<String> = names(&lab_dir(cfg).join("forge-plans")).unwrap_or_default().into_iter().map(|(f, _)| f).filter(|f| f.ends_with(".json")).map(|f| f.strip_suffix(".json").unwrap().to_string()).collect();
     saved.sort();
-    let live = forge_live(cfg)?;
+    let live = crate::forge_run::forge_live(b, cfg)?;
     let brains = forge_brains(&dir).map_err(|e| not_ported(&e))?;
     let keep: Vec<Value> = keep_files(cfg)
         .map_err(|e| Reply::err(400, &e))?
@@ -1400,15 +1363,21 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
         return not_local();
     }
     let cfg = b.cfg();
-    let id = crate::place::slug_of(&js::string_or_empty(get(&body(c), "id")));
+    match forge_card(b, &cfg, &js::string_or_empty(get(&body(c), "id"))) {
+        Ok(v) => Reply::ok(v),
+        Err(r) => r,
+    }
+}
+
+/// lab.js forgeCard(id), for the route and the console's Open rental.
+pub fn forge_card(b: &Brain, cfg: &Value, id: &str) -> Result<Value, Reply> {
+    let cfg = cfg.clone();
+    let id = crate::place::slug_of(id);
     let Some(plan) = js::read_json_strict(&lab_dir(&cfg).join("forge-plans").join(format!("{id}.json"))).filter(|p| truthy(Some(p))) else {
-        return Reply::err(400, "That plan isn't saved.");
+        return Err(Reply::err(400, "That plan isn't saved."));
     };
     let dir = forge_dir(&cfg, &b.machine);
-    let running = match forge_live(&cfg) {
-        Ok(_) => false,
-        Err(r) => return r,
-    };
+    let running = truthy(get(&crate::forge_run::forge_live(b, &cfg)?, "running"));
     let found = !dir.is_empty();
     let problems = match forge_start_problems(
         Some(&plan),
@@ -1422,7 +1391,7 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
         found && Path::new(&dir).join("forge").join("senses.mjs").exists(),
     ) {
         Ok(p) => p,
-        Err(e) => return Reply::err(400, &e),
+        Err(e) => return Err(Reply::err(400, &e)),
     };
     let brains = match get(&plan, "rungs") {
         x if !truthy(x) => vec![],
@@ -1430,7 +1399,7 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
             let mut v = vec![];
             for r in a {
                 if r.is_null() {
-                    return Reply::err(400, &type_error_null("name"));
+                    return Err(Reply::err(400, &type_error_null("name")));
                 }
                 let mut o = Map::new();
                 for k in ["name"] {
@@ -1448,7 +1417,7 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
             }
             v
         }
-        _ => return Reply::err(400, "(plan.rungs || []).map is not a function"),
+        _ => return Err(Reply::err(400, "(plan.rungs || []).map is not a function")),
     };
     let volume = match get(&plan, "volume") {
         x if truthy(x) => js::or(field(x, "gb"), &json!(100)).clone(),
@@ -1466,7 +1435,7 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
     }
     o.insert("volume".into(), volume);
     o.insert("problems".into(), json!(problems));
-    Reply::ok(Value::Object(o))
+    Ok(Value::Object(o))
 }
 
 #[cfg(test)]

@@ -1027,19 +1027,33 @@
       "POST /api/lab/forge/save {\"form\":{\"base\":\"bench-bobert\",\"run\":\"My Run!\",\"rungs\":[{\"name\":\"Small one!\",\"keep\":300},{\"name\":\"c\",\"how\":\"cover\",\"keep\":2,\"nickname\":\"Cee\"},{\"how\":\"file\",\"keepFile\":\"zzz\"},{\"keep\":\"x\"},{\"name\":\"fifth\"}],\"brain\":{\"pick\":\"forge:Riker\"},\"lessonSets\":[\"mixed\",\"plain\",\"nope\"],\"lessonParts\":{\"mixed\":{\"offCategories\":[\"Tools\"],\"offThinking\":[],\"pathName\":\"Careful one!\"}},\"lessons\":[{\"kind\":\"hf\",\"repo\":\"a/b\",\"file\":\"x.jsonl\",\"revision\":\"main\",\"license\":\"MIT!\"},{\"kind\":\"local\",\"value\":\"/data/l.txt\"},{\"kind\":\"link\",\"value\":\"https://e.example/x.jsonl\"},null,{\"kind\":\"hf\",\"unchecked\":true},{\"kind\":\"local\",\"value\":\"/data/dir\"}],\"strong\":[\"coding\",\"nope\",\"2\"],\"quants\":[\"Q8_0\",\"bad\"],\"heal\":{\"experts\":\"full\",\"epochs\":2,\"hours\":1,\"learn\":\"both\",\"thinking_weight\":9,\"odds_cover\":\"both\"},\"teach\":{\"thinking\":50,\"voice\":20,\"answers\":30,\"tools\":10,\"coding\":\"40\"},\"thinking\":{\"paths\":[{\"name\":\"Concise\",\"share\":40},{\"name\":\"Thorough\",\"share\":40},{\"name\":\"Unknown\",\"share\":20}],\"own\":\"my\\nway\",\"ownShare\":10,\"personality\":{\"mood\":{\"cheerful\":50,\"grumpy\":50},\"alignment\":{\"good\":100}},\"mode\":\"blend\"},\"ways\":{\"pref\":\"dpo\",\"pairs\":\"kto-only\",\"onpolicy\":20,\"grpo\":true,\"grpoHours\":9,\"targets\":[{\"name\":\"t1\",\"jobs\":\"chat, web\",\"weight\":2},{\"name\":\"t2\",\"jobs\":\"web\",\"weight\":1},{\"name\":\"\",\"jobs\":\"\"},{\"name\":\"x\"},{\"name\":\"w\",\"jobs\":\"a\",\"weight\":9}],\"surgery\":\"[{\\\"layer\\\":1,\\\"expert\\\":\\\"shared\\\",\\\"scale\\\":\\\"0.5\\\"},{\\\"layer\\\":2,\\\"head\\\":3,\\\"neuron\\\":4,\\\"scale\\\":1}]\"},\"hours_max\":100,\"dollars_max\":50,\"note\":\"line1\\nline2\"}}",
       "POST /api/lab/forge/save {\"form\":{\"base\":\"bench-bobert\",\"run\":\"Saved Run\",\"rungs\":[{\"name\":\"s1\",\"how\":\"cover\",\"keep\":64}],\"brain\":{\"pick\":\"source\",\"source\":{\"kind\":\"hf\",\"repo\":\"Qwen/Qwen3-30B-A3B\",\"revision\":\"v2\",\"license\":\"apache-2.0\",\"moe\":true}},\"quants\":[\"Q4_K_M\",\"Q6_K\"],\"ways\":{\"pref\":\"kto\",\"pairs\":\"kto-only\"},\"hours_max\":72,\"dollars_max\":100}}",
       "POST /api/lab/forge/card {\"id\":\"saved-run\"}",
-      "GET /api/lab/forge?after=save"
+      "GET /api/lab/forge?after=save",
+      "POST /api/lab/forge/start {\"id\":\"ready\",\"hours\":48,\"dollars\":200}",
+      "POST /api/lab/forge/start {}",
+      "POST /api/lab/forge/stop {}",
+      "POST /api/lab/forge/stop {\"again\":1}",
+      "GET /api/lab/forge?after=stop",
+      "POST /api/lab/forge/hf {}",
+      "POST /api/lab/forge/hf {\"ref\":\"not a name\",\"kind\":\"dataset\"}",
+      "POST /api/lab/forge/hf {\"ref\":\"https://huggingface.co/datasets/a/b/blob/main/%zz.json\",\"kind\":\"dataset\"}",
+      "POST /api/lab/forge/hf {\"ref\":\"hf:a/b:x.jsonl\"}"
     ],
     "forge-tab-odd": [
       "GET /api/lab/forge",
       "POST /api/lab/forge/plan {}",
       "POST /api/lab/forge/card {\"id\":\"x\"}",
       "POST /api/lab/forge/card {\"id\":\"p\"}",
-      "POST /api/lab/forge/card {\"id\":\"q\"}"
+      "POST /api/lab/forge/card {\"id\":\"q\"}",
+      "POST /api/lab/forge/start {\"id\":\"q\",\"hours\":1,\"dollars\":1}",
+      "POST /api/lab/forge/stop {}",
+      "GET /api/lab/forge?after=stop"
     ],
     "forge-tab-empty": [
       "GET /api/lab/forge",
       "POST /api/lab/forge/card {\"id\":\"eyes\"}",
-      "POST /api/lab/forge/plan {\"form\":{\"rungs\":[{\"keep\":4}],\"brain\":{\"pick\":\"forge:\"}}}"
+      "POST /api/lab/forge/plan {\"form\":{\"rungs\":[{\"keep\":4}],\"brain\":{\"pick\":\"forge:\"}}}",
+      "POST /api/lab/forge/start {\"id\":\"eyes\"}",
+      "POST /api/lab/forge/stop {}"
     ],
     "rent": [
       "GET /api/rent",

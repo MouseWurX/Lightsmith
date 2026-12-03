@@ -36,6 +36,30 @@ pub trait Outside: Send + Sync {
     fn keep(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         Err(format!("spawn {exe} ENOENT"))
     }
+    /// Starts a program that runs on its own (the Forge, its lesson importer: procs.rs), giving its process id. A fake
+    /// that doesn't say otherwise has no such programs.
+    fn launch(&self, l: &crate::procs::Launch, _on_exit: crate::procs::OnExit) -> Result<u32, String> {
+        Err(format!("spawn {} ENOENT", l.exe))
+    }
+    /// Whether a process still runs (process.kill(pid, 0)).
+    fn alive(&self, _pid: u32) -> bool {
+        false
+    }
+    /// process.kill(pid).
+    fn kill(&self, _pid: u32) {}
+    /// Runs a program to its end in its folder and gives its exit code and what it printed (-1 when it couldn't
+    /// start or was stopped after `timeout`).
+    fn run_in(&self, _l: &crate::procs::Launch, _timeout: Option<Duration>) -> (i32, String) {
+        (-1, String::new())
+    }
+    /// Starts a command the Lab console runs, its input kept for what is typed (procs.rs start_job).
+    fn start_job(&self, l: &crate::procs::Launch, _out: crate::procs::OnOutput, _on_exit: crate::procs::OnExit) -> Result<Box<dyn crate::procs::JobIn>, String> {
+        Err(format!("spawn {} ENOENT", l.exe))
+    }
+    /// Ends a command and everything it started (lab-console.js killTree).
+    fn kill_tree(&self, _pid: u32, _platform: &str) -> bool {
+        false
+    }
 }
 
 /// The real computer and the real network.
@@ -61,6 +85,30 @@ impl Outside for Real {
 
     fn keep(&self, exe: &str, args: &[String], env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         crate::runner::keep(exe, args, env)
+    }
+
+    fn launch(&self, l: &crate::procs::Launch, on_exit: crate::procs::OnExit) -> Result<u32, String> {
+        crate::procs::launch(l, on_exit)
+    }
+
+    fn alive(&self, pid: u32) -> bool {
+        crate::procs::alive(pid)
+    }
+
+    fn kill(&self, pid: u32) {
+        crate::procs::kill(pid)
+    }
+
+    fn run_in(&self, l: &crate::procs::Launch, timeout: Option<Duration>) -> (i32, String) {
+        crate::procs::run_in(l, timeout)
+    }
+
+    fn start_job(&self, l: &crate::procs::Launch, out: crate::procs::OnOutput, on_exit: crate::procs::OnExit) -> Result<Box<dyn crate::procs::JobIn>, String> {
+        crate::procs::start_job(l, out, on_exit)
+    }
+
+    fn kill_tree(&self, pid: u32, platform: &str) -> bool {
+        crate::procs::kill_tree(pid, platform)
     }
 
     fn get(&self, url: &str, headers: &[(String, String)]) -> Result<WebReply, String> {
@@ -250,10 +298,47 @@ pub struct Plain;
 struct PlainBody {
     r: BufReader<std::net::TcpStream>,
     left: Option<u64>,
+    /// A chunked answer: the bytes left in this chunk, and whether the last chunk has come.
+    chunked: Option<(u64, bool)>,
+}
+
+impl PlainBody {
+    /// The next chunk's size line (and the line end after the chunk before it).
+    fn next_chunk(&mut self) -> std::io::Result<u64> {
+        loop {
+            let mut line = String::new();
+            if self.r.read_line(&mut line)? == 0 {
+                return Err(std::io::Error::other("the answer was cut off"));
+            }
+            let t = line.trim();
+            if t.is_empty() {
+                continue;
+            }
+            let hex = t.split(';').next().unwrap_or("").trim();
+            return u64::from_str_radix(hex, 16).map_err(|_| std::io::Error::other("a chunk size that isn't one"));
+        }
+    }
 }
 
 impl Read for PlainBody {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if let Some((left, done)) = self.chunked {
+            if done {
+                return Ok(0);
+            }
+            let left = if left == 0 { self.next_chunk()? } else { left };
+            if left == 0 {
+                self.chunked = Some((0, true));
+                return Ok(0);
+            }
+            let want = (left as usize).min(buf.len());
+            let n = self.r.read(&mut buf[..want])?;
+            if n == 0 {
+                return Err(std::io::Error::other("the answer was cut off"));
+            }
+            self.chunked = Some((left - n as u64, false));
+            return Ok(n);
+        }
         if self.left == Some(0) {
             return Ok(0);
         }
@@ -266,6 +351,85 @@ impl Read for PlainBody {
             *l -= n as u64;
         }
         Ok(n)
+    }
+}
+
+impl Plain {
+    /// One request with a body (the Lab console's relay): as `open`, the body sent with its length.
+    pub fn send(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
+        let rest = url.strip_prefix("http://").ok_or("only http addresses here")?;
+        let (host, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));
+        if !(host.starts_with("127.0.0.1:") || host.starts_with("localhost:")) {
+            return Err("only this computer is asked".into());
+        }
+        let addr: std::net::SocketAddr = host.replace("localhost", "127.0.0.1").parse().map_err(|_| "fetch failed".to_string())?;
+        let mut s = std::net::TcpStream::connect_timeout(&addr, CONNECT).map_err(|_| "fetch failed".to_string())?;
+        let k = s.try_clone().map_err(|e| e.to_string())?;
+        cut.on_cut(move || {
+            let _ = k.shutdown(std::net::Shutdown::Both);
+        });
+        let mut req = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+        for (k, v) in headers {
+            req.push_str(&format!("{k}: {v}\r\n"));
+        }
+        if !body.is_empty() || !matches!(method, "GET" | "HEAD") {
+            req.push_str(&format!("content-length: {}\r\n", body.len()));
+        }
+        req.push_str("\r\n");
+        s.write_all(req.as_bytes()).and_then(|_| s.write_all(body)).map_err(|_| "fetch failed".to_string())?;
+        let mut r = BufReader::new(s);
+        let (status, headers) = read_head(&mut r)?;
+        let chunked = headers.iter().any(|(k, v)| k == "transfer-encoding" && v.to_ascii_lowercase().contains("chunked"));
+        let left = if method == "HEAD" || status == 204 || status == 304 { Some(0) } else { headers.iter().rev().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse().ok()) };
+        Ok(Opened { status, headers, body: Box::new(PlainBody { r, left, chunked: (chunked && method != "HEAD").then_some((0, false)) }) })
+    }
+}
+
+impl Curl {
+    /// One request with a body to an https address (the Lab console's relay to a rented card): headers and body go to
+    /// curl in its config on standard input, never on the command line, so a key a tool sends never shows in the
+    /// process list. A connect timeout only.
+    pub fn send(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
+        if !url.starts_with("https://") {
+            return Err("only https addresses are asked".into());
+        }
+        let q = |s: &str| {
+            let mut o = String::from("\"");
+            for c in s.chars() {
+                match c {
+                    '\\' => o.push_str("\\\\"),
+                    '"' => o.push_str("\\\""),
+                    '\n' => o.push_str("\\n"),
+                    '\r' => o.push_str("\\r"),
+                    '\t' => o.push_str("\\t"),
+                    c => o.push(c),
+                }
+            }
+            o.push('"');
+            o
+        };
+        let mut conf = format!("request = {}\nurl = {}\n", q(method), q(url));
+        for (k, v) in headers {
+            conf.push_str(&format!("header = {}\n", q(&format!("{k}: {v}"))));
+        }
+        if !matches!(method, "GET" | "HEAD") {
+            conf.push_str(&format!("data-binary = {}\n", q(&String::from_utf8_lossy(body))));
+        }
+        let mut c = std::process::Command::new("curl");
+        c.args(["-sS", "-N", "--proto", "=https", "--connect-timeout", &CONNECT.as_secs().to_string(), "-D", "-", "--config", "-"]);
+        let mut child = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+        if let Some(mut i) = child.stdin.take() {
+            let _ = i.write_all(conf.as_bytes());
+        }
+        let out = child.stdout.take().ok_or("fetch failed")?;
+        let child = Arc::new(Mutex::new(child));
+        let k = child.clone();
+        cut.on_cut(move || {
+            let _ = k.lock().unwrap().kill();
+        });
+        let mut body = CurlBody { child, out: BufReader::new(out) };
+        let (status, headers) = read_head(&mut body.out)?;
+        Ok(Opened { status, headers, body: Box::new(body) })
     }
 }
 
@@ -291,6 +455,6 @@ impl Fetch for Plain {
         let mut r = BufReader::new(s);
         let (status, headers) = read_head(&mut r)?;
         let left = if method == "HEAD" { Some(0) } else { headers.iter().rev().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse().ok()) };
-        Ok(Opened { status, headers, body: Box::new(PlainBody { r, left }) })
+        Ok(Opened { status, headers, body: Box::new(PlainBody { r, left, chunked: None }) })
     }
 }

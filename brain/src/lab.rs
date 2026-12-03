@@ -278,7 +278,7 @@ fn or_null(v: Option<&Value>) -> Value {
 }
 
 /// classOf: the size class of a brain from its billions of weights.
-fn class_of(v: Option<&Value>) -> String {
+pub fn class_of(v: Option<&Value>) -> String {
     let n = js::number(v);
     if n.is_nan() || n <= 0.0 {
         return String::new();
