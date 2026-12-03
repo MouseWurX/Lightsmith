@@ -60,9 +60,23 @@ pub struct Streamed {
 
 /// Sends `body` and reads the reply, handing each piece of content to `on_content` as it comes.
 pub fn chat(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
+    let mut out = Streamed::default();
+    let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
+    let (status, text) = events(port, "/v1/chat/completions", body, wait, stop, &mut |line| sse_line(line, &mut out, &mut calls, on_content))?;
+    if status != 200 {
+        return Err(Fail::Server(format!("llama-server returned {status}: {}", crate::js::slice(&text, 300))));
+    }
+    out.calls = calls;
+    Ok(out)
+}
+
+/// One streamed request to any of the server's paths: each line of a 200 answer goes to `on_line` as it comes (the
+/// last one too, when it has no line end). Answers the status, and the body when it isn't 200. The same waiting
+/// rules as `chat`: a connect timeout, never a limit on the whole request.
+pub fn events(port: u16, path: &str, body: &str, wait: &Wait, stop: &AtomicBool, on_line: &mut dyn FnMut(&str) -> Result<(), Fail>) -> Result<(u16, String), Fail> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let mut s = TcpStream::connect_timeout(&addr, wait.connect).map_err(|e| Fail::Lost(format!("can't reach the engine ({e})")))?;
-    let req = format!("POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+    let req = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
     s.write_all(req.as_bytes()).and_then(|_| s.write_all(body.as_bytes())).map_err(|e| Fail::Lost(format!("the engine closed the connection ({e})")))?;
     let _ = s.set_read_timeout(Some(wait.poll));
     let mut raw: Vec<u8> = Vec::new();
@@ -70,8 +84,6 @@ pub fn chat(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &
     let mut chunks = Dechunk::default();
     let mut text: Vec<u8> = Vec::new();
     let mut lines = String::new();
-    let mut out = Streamed::default();
-    let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
     let mut last = Instant::now();
     let mut buf = [0u8; 8192];
     loop {
@@ -125,20 +137,18 @@ pub fn chat(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &
         while let Some(nl) = lines.find('\n') {
             let line = lines[..nl].trim().to_string();
             lines.drain(..=nl);
-            sse_line(&line, &mut out, &mut calls, on_content)?;
+            on_line(&line)?;
         }
     }
     let Some((status, _)) = head else { return Err(Fail::Lost("the engine closed the connection before answering".into())) };
     if status != 200 {
-        let t = String::from_utf8_lossy(&text).to_string();
-        return Err(Fail::Server(format!("llama-server returned {status}: {}", crate::js::slice(&t, 300))));
+        return Ok((status, String::from_utf8_lossy(&text).to_string()));
     }
     let rest = lines.trim().to_string();
     if !rest.is_empty() {
-        sse_line(&rest, &mut out, &mut calls, on_content)?;
+        on_line(&rest)?;
     }
-    out.calls = calls;
-    Ok(out)
+    Ok((status, String::new()))
 }
 
 /// One line of the stream (readStream's inner loop).

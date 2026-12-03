@@ -50,6 +50,7 @@ pub mod lab_pages;
 pub mod lab_plans;
 pub mod lab_quiz;
 pub mod lab_packs;
+pub mod lab_peek;
 pub mod lab_challenge;
 pub mod lab_export;
 pub mod lab_ladder;
@@ -425,7 +426,12 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder", handle: lab_ladder::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_peek::peek_stop },
+    // Peek inside's questions on a held Brain Engine, the expert switch in the brain file, and the usage map's job
+    // (lab_peek.rs).
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/ask", handle: lab_peek::peek_ask },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/switch", handle: lab_peek::peek_switch },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/usage/start", handle: lab_peek::usage_start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,

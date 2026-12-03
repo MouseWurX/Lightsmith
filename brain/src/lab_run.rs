@@ -39,10 +39,25 @@ pub struct Job {
     pub stop: Signal,
 }
 
+/// Peek inside's engine, held between questions (lab-peek-jobs.js peekSrv): the brain it has, its server and the
+/// brain file's fingerprint once a tally needed it.
+pub(crate) struct Peek {
+    pub gguf: String,
+    pub srv: Server,
+    pub sha: String,
+}
+
 #[derive(Default)]
 struct St {
     runs: Option<Vec<Value>>,
     job: Option<Job>,
+    peek: Option<Peek>,
+    /// Counts each question and each let-go, so an idle timer set before either knows it is out of date.
+    peek_gen: u64,
+    /// lab.js peekTraceOk: whether the last Peek inside question found the trace (None: no question yet).
+    peek_trace_ok: Option<bool>,
+    /// How long Peek inside's engine stays loaded after a question (None: lab-peek.js IDLE_MS, three minutes).
+    peek_idle: Option<Duration>,
 }
 
 #[derive(Default)]
@@ -241,7 +256,7 @@ pub fn child_env(b: &Brain) -> Vec<(String, String)> {
     env
 }
 
-fn command(exe: &Path, args: &[String], env: &[(String, String)]) -> Command {
+pub(crate) fn command(exe: &Path, args: &[String], env: &[(String, String)]) -> Command {
     let mut c = Command::new(exe);
     c.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v)));
     #[cfg(windows)]
@@ -266,7 +281,7 @@ pub fn dir_log(dir: PathBuf) -> impl Fn(&str) {
 }
 
 /// path.basename.
-fn base(p: &Path) -> String {
+pub(crate) fn base(p: &Path) -> String {
     crate::lab_plans::basename(&js::ps(p))
 }
 
@@ -278,7 +293,7 @@ fn keep_tail(into: &Arc<Mutex<String>>, more: &[u8], n: usize) {
     }
 }
 
-fn pipe_into(r: Option<impl Read + Send + 'static>, into: Arc<Mutex<String>>, n: usize) -> Option<std::thread::JoinHandle<()>> {
+pub(crate) fn pipe_into(r: Option<impl Read + Send + 'static>, into: Arc<Mutex<String>>, n: usize) -> Option<std::thread::JoinHandle<()>> {
     let mut r = r?;
     Some(std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
@@ -859,6 +874,32 @@ pub(crate) fn imatrix(b: &Brain, model: &str, corpus: &str, out: &str, chunks: &
     }
 }
 
+/// POST /expert-mask on Brain Engine: { keep } switched on (null: every expert).
+pub(crate) fn post_mask(port: u16, keep: &Value) -> Result<(), String> {
+    match plain_request(port, "POST", "/expert-mask", Some(&json!({ "keep": keep })), Duration::from_secs(30)) {
+        Some((200..=299, _)) => Ok(()),
+        Some((_, t)) => Err(format!("Brain Engine wouldn't switch the experts: {}", js::slice(&t, 200))),
+        None => Err("fetch failed".into()),
+    }
+}
+
+/// lab.js defaultSteps try: the brain on Brain Engine, the Lab test with every expert, then with only `mask`'s
+/// experts switched on. The server is stopped when this returns, however it returns.
+pub(crate) fn try_masked(b: &Brain, gguf: &str, mask: &Value, stop: &Signal, log: Log, progress: &dyn Fn(f64)) -> Result<(Value, Value), String> {
+    let be = crate::lab_view::brain_engine(&b.cfg(), &b.machine).path;
+    let srv = start_server(&be, gguf, Serve::default(), &child_env(b), stop, log)?;
+    let a = Asker { port: srv.port, stop, gen: None, repeat: 0 };
+    post_mask(srv.port, &Value::Null)?;
+    let mut full = run_quiz(&a, QuizOpts { on_step: &mut |d, t| progress(d as f64 / t as f64 / 2.0), log: None })?;
+    full["where"] = json!(srv.place);
+    full["engine"] = json!("Brain Engine");
+    post_mask(srv.port, mask)?;
+    let mut masked = run_quiz(&a, QuizOpts { on_step: &mut |d, t| progress(0.5 + d as f64 / t as f64 / 2.0), log: None })?;
+    masked["where"] = json!(srv.place);
+    masked["engine"] = json!("Brain Engine");
+    Ok((full, masked))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan, brain: &Value, s: &Value, sid: &str, made: &mut Made, progress: &dyn Fn(f64), stop: &Signal, log: Log) -> Result<(), String> {
     let lab = b.lab.clone();
@@ -916,25 +957,7 @@ fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan,
             made.keep = keep_now(&gguf, p, made, log)?;
             let facts = brain_facts(&read_gguf(Path::new(&gguf))?);
             let mask = lab_cut::mask_for(&made.keep, &facts);
-            let be = crate::lab_view::brain_engine(cfg, &b.machine).path;
-            let srv = start_server(&be, &run_field(s, "gguf"), Serve::default(), &child_env(b), stop, log)?;
-            let post = |keep: &Value| -> Result<(), String> {
-                match plain_request(srv.port, "POST", "/expert-mask", Some(&json!({ "keep": keep })), Duration::from_secs(30)) {
-                    Some((200..=299, _)) => Ok(()),
-                    Some((_, t)) => Err(format!("Brain Engine wouldn't switch the experts: {}", js::slice(&t, 200))),
-                    None => Err("fetch failed".into()),
-                }
-            };
-            let a = Asker { port: srv.port, stop, gen: None, repeat: 0 };
-            post(&Value::Null)?;
-            let mut full = run_quiz(&a, QuizOpts { on_step: &mut |d, t| progress(d as f64 / t as f64 / 2.0), log: None })?;
-            full["where"] = json!(srv.place);
-            full["engine"] = json!("Brain Engine");
-            post(&mask)?;
-            let mut masked = run_quiz(&a, QuizOpts { on_step: &mut |d, t| progress(0.5 + d as f64 / t as f64 / 2.0), log: None })?;
-            masked["where"] = json!(srv.place);
-            masked["engine"] = json!("Brain Engine");
-            drop(srv);
+            let (full, masked) = try_masked(b, &run_field(s, "gguf"), &mask, stop, log, progress)?;
             let (fs, ms) = (full["score"].clone(), masked["score"].clone());
             lab.update(cfg, id, |r| {
                 let mut rep = r.get("report").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -1023,8 +1046,102 @@ fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan,
 }
 
 impl Lab {
-    /// lab.js freePeek: Peek inside's engine goes first (none is held here yet).
-    pub fn free_peek(&self) {}
+    /// lab.js freePeek: Peek inside's engine goes (any other Lab job, Stop on Peek inside, three idle minutes, or a
+    /// trace-less engine). Its server is stopped after the lock is let go.
+    pub fn free_peek(&self) {
+        let held = {
+            let mut st = self.lock();
+            st.peek_gen += 1;
+            st.peek.take()
+        };
+        drop(held);
+    }
+
+    /// Whether Peek inside's engine is held now, and for which brain file.
+    pub fn peek_held(&self) -> Option<String> {
+        self.lock().peek.as_ref().map(|p| p.gguf.clone())
+    }
+
+    /// Sets how long Peek inside's engine stays loaded after a question (tests use a short while).
+    pub fn set_peek_idle(&self, d: Duration) {
+        self.lock().peek_idle = Some(d);
+    }
+
+    pub(crate) fn peek_trace_ok(&self) -> Option<bool> {
+        self.lock().peek_trace_ok
+    }
+
+    pub(crate) fn set_peek_trace_ok(&self, ok: bool) {
+        self.lock().peek_trace_ok = Some(ok);
+    }
+
+    /// Hands a freshly started engine to the Lab to hold. Answers its port and place.
+    pub(crate) fn hold_peek(&self, p: Peek) -> (u16, &'static str) {
+        let at = (p.srv.port, p.srv.place);
+        let old = {
+            let mut st = self.lock();
+            st.peek_gen += 1;
+            st.peek.replace(p)
+        };
+        drop(old);
+        at
+    }
+
+    /// The held engine's port, place and fingerprint when it has `gguf`; its idle timer is cleared (Node's
+    /// clearTimeout).
+    pub(crate) fn peek_for(&self, gguf: &str) -> Option<(u16, &'static str, String)> {
+        let mut st = self.lock();
+        st.peek_gen += 1;
+        st.peek.as_ref().filter(|p| p.gguf == gguf).map(|p| (p.srv.port, p.srv.place, p.sha.clone()))
+    }
+
+    /// Keeps the brain file's fingerprint with the held engine, when it still has that file.
+    pub(crate) fn set_peek_sha(&self, gguf: &str, sha: &str) {
+        if let Some(p) = self.lock().peek.as_mut().filter(|p| p.gguf == gguf) {
+            p.sha = sha.to_string();
+        }
+    }
+
+    /// Starts a job that is no run on the run list (Peek inside's question). False when one already runs.
+    pub(crate) fn begin_quiet(&self, job: Job) -> bool {
+        let mut st = self.lock();
+        if st.job.is_some() {
+            return false;
+        }
+        st.job = Some(job);
+        true
+    }
+
+    /// The idle timer (Node's setTimeout(freePeek, IDLE_MS) after each question): a thread that lets the engine go
+    /// when nothing has asked it anything for the while. It holds the Lab weakly, so a Lab that is gone (the brain
+    /// stopped) has already stopped the engine, and the thread ends.
+    pub(crate) fn arm_peek_idle(&self) {
+        let (gen, idle) = {
+            let mut st = self.lock();
+            if st.peek.is_none() {
+                return;
+            }
+            st.peek_gen += 1;
+            (st.peek_gen, st.peek_idle.unwrap_or(Duration::from_secs(180)))
+        };
+        let me = Arc::downgrade(&self.inner);
+        let _ = std::thread::Builder::new().name("lab-peek-idle".into()).spawn(move || {
+            let until = Instant::now() + idle;
+            loop {
+                let left = until.saturating_duration_since(Instant::now());
+                std::thread::sleep(left.min(Duration::from_millis(500)));
+                let Some(inner) = me.upgrade() else { return };
+                let lab = Lab { inner };
+                if lab.lock().peek_gen != gen {
+                    return;
+                }
+                if Instant::now() >= until {
+                    lab.free_peek();
+                    return;
+                }
+            }
+        });
+    }
 }
 
 #[cfg(test)]

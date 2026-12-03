@@ -196,7 +196,7 @@ pub fn get_protocol(b: &Brain, c: &Call) -> Reply {
 // ---------------------------------------------------------------- pipelines (lab-pipelines.js, lab-step-run.js)
 
 /// lab-steps.js stepById.
-fn step_by_id(id: Option<&Value>) -> Option<&'static Value> {
+pub(crate) fn step_by_id(id: Option<&Value>) -> Option<&'static Value> {
     let id = id.and_then(Value::as_str)?;
     t()["steps"].as_array()?.iter().find(|s| s["id"] == id)
 }
@@ -232,7 +232,7 @@ fn skipped_has(p: &Value, i: usize) -> bool {
 
 /// lab-pipelines.js pipelineProgress: each step's latest run in this pipeline; next is the first step not done. Err is
 /// the TypeError Node stops on for a step that is null.
-fn pipeline_progress(p: &Value, runs: &[Value]) -> Result<Value, String> {
+pub(crate) fn pipeline_progress(p: &Value, runs: &[Value]) -> Result<Value, String> {
     let slug = p.get("slug");
     let mine: Vec<&Value> = runs.iter().filter(|r| r.get("pipeline") == slug && js::is_integer(r.get("pipelineStep"))).collect();
     let mut steps = vec![];
@@ -322,7 +322,7 @@ fn pipeline_scores(progress: &Value) -> Value {
 }
 
 /// lab-pipelines.js packBlocks: rented steps in a row become one block (one rental).
-fn pack_blocks(steps: &[Value]) -> Vec<(&'static str, Vec<usize>)> {
+pub(crate) fn pack_blocks(steps: &[Value]) -> Vec<(&'static str, Vec<usize>)> {
     let mut blocks: Vec<(&'static str, Vec<usize>)> = vec![];
     for (i, x) in steps.iter().enumerate() {
         let Some(s) = step_by_id(x.get("id")) else { continue };
@@ -336,7 +336,7 @@ fn pack_blocks(steps: &[Value]) -> Vec<(&'static str, Vec<usize>)> {
 }
 
 /// lab-pipelines.js blockDraft: a rented block as a Forge plan draft, caps at 0.
-fn block_draft(p: &Value, steps: &[usize]) -> Value {
+pub(crate) fn block_draft(p: &Value, steps: &[usize]) -> Value {
     let ids: Vec<Value> = steps.iter().map(|i| p["steps"][i]["id"].clone()).collect();
     let mut keys: Vec<Value> = vec![];
     for id in &ids {
