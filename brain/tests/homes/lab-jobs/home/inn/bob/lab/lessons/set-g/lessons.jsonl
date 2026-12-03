@@ -1,0 +1,3 @@
+{"idea":"g1","job":"Wood","messages":[{"role":"user","content":"Hi"}]}
+{"job":"Wood","messages":[{"role":"user","content":"No key"}]}
+{"idea":"g3","source":{"name":"x.txt"},"messages":[]}

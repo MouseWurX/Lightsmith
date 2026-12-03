@@ -1,0 +1,20 @@
+{
+ "name": "Wood and metal",
+ "items": [
+  {
+   "skill": "Wood"
+  },
+  {
+   "skill": "Wood"
+  },
+  {
+   "skill": "Metal"
+  },
+  {
+   "skill": ""
+  }
+ ],
+ "kinds": [
+  "notes"
+ ]
+}

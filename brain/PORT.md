@@ -84,7 +84,9 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | lab: Playground reads | GET /api/lab/context, /turbo, /watch (lab_view.rs) | ported, parity on the same homes; can switch on now (Node reads these files on each call) |
 | 4 | lab: Forge tab | GET /api/lab/forge (lab-forge.js forgeView) | not started: it reads whether the rental key (the Forge key) is saved and the Forge's live run |
 | 4 | lab-writes | POST /api/lab/mode, /api/lab/recheck, /api/lab/pipeline/save, /api/lab/pipeline/skip (lab_writes.rs) | ported, parity on the forge home (Pro and Simple, the recheck switch with a value that is not true, pipelines with no name, no steps, unknown steps, a first step taking from the one before, key-named fields and key-shaped words left out, saved again keeping when it was made; skipping and unskipping steps, a step by its digits, steps past the end, no step, no pipeline, and a pipeline whose steps are text); off by default (group "lab-writes"). Node behaviour kept: the skip answer lists the skipped steps in the order they were added while the file keeps them sorted; the skip file is spaced by one and the save by two; a pipeline file with no slug is written again as pipelines/undefined.json; a pipeline whose steps are text counts each letter as a step |
-| 4 | lab: jobs | POST /api/lab/* (about 66 left: plan, start, stop, use, compare, write, build, set, challenge, ladder, forge, home, refusals, peek, step, pipeline/go, protocol, queue, mistakes, mypack, library, guard, learn, senses, full, diffusion, lessons, usage, estimate, recipes/apply, engine, save, recipe) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
+| 4 | lab-writes: file jobs | POST /api/lab/recipe, /save, /compare, /engine, /forge/allow, /mypack/import, /mypack/delete, /challenge/log, /set, /set/remove, /ladder/delete, /use (lab_jobs.rs) | ported, parity on the lab-jobs home (74 answers: recipes cleaned every way and saved over one of the same name, Save as Markdown, CSV, JSON and a picture, Compare of two and three records with and without a saved copy, the engine pick, the Forge switch, packs with every kind of check and every problem, a Challenges log read and saved, the lesson viewer's search, filters and pages, lessons taken out by key and by file, ladders deleted, Use in Bob for a plain, a mixed and a refusals-out brain); off by default (group "lab-writes", cut-over: /challenge/log and /use read the run list Node holds in memory). See "The Lab's file jobs" below for the Node behaviour kept and what answers 501 |
+| 4 | lab-jobs: stopping | POST /api/lab/stop, /peek/stop, /step/stop, /protocol/stop (lab_jobs.rs) | ported with nothing running, parity on the lab-jobs home; cut-over (group "lab-jobs"): the Lab's job and Peek inside's engine are Node's memory, and a running step or protocol step answers 501 by name (stopping it means ending a program Node started) |
+| 4 | lab: jobs | POST /api/lab/* (about 50 left: plan, start, write, write/plan, build, build/plan, build/survey, build/sample, set/export, challenge, ladder, ladder/plan, ladder/ask, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save, home/plan, home/start, refusals/try, peek, peek/ask, peek/keep, peek/switch, step/check, step/run, pipeline/go, protocol/check, protocol/run, queue, mistakes, library/add, guard/chat, guard/save, learn/*, senses, full, diffusion, lessons, usage, usage/start, estimate, recipes/apply) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter; the plans read brain files and the Forge) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent; POST /api/rent/{settings,find,price,add,edit,check,answer,stop,stop-leftover,remove,forget} (rental-routes.js) | not started (rented brains: never contacted in tests). GET /api/rent is cut-over: the running machines, the leftovers found at start, the Hire it approval and the cached ledger are Node's memory; it also needs the key lookup Node does (environment, ~/.config/bob/env on Mac and Linux, the Windows registry, the sealed key store) and the month's start in the computer's own time zone, which `Machine` does not carry yet |
 | 4 | pictures | the picture engine behind the agent's picture tools (painter.rs, painter_run.rs: sd-server or sd-cli) | cut-over, not wired: sd-cli's and sd-server's command lines, the sd-server request body, the memory-saving flags for each card size (paintFlags), the output name and the made-file check are byte-identical to Node's in 39 cases (tests/painter_args.rs); sd-cli run once and sd-server started and waited for until its model is ready (painter_run.rs, fakes in unit tests); left: the routes that use them, sd-server's idle unload, graphics-card headroom, restarts, a leftover sd-server after a crash, the img_gen and vid_gen calls and their progress, ComfyUI, Now running's picture line |
@@ -130,7 +132,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 A write is ported with parity on its answer and on the files it leaves: tests/parity.rs takes every file of the home
 copy before and after each call that isn't a GET, on Node's copy and on Rust's, and compares what was made, changed or
 deleted (`files` in the recordings). The temp folder reads <HOME>; a time the call stamped (milliseconds, an ISO time
-or a saved chat's "2026-11-11 09:30" or a logbook line's "2026-11-11, 09:30", within a day of the call) reads <NOW>, in
+or a saved chat's "2026-11-11 09:30" or a logbook line's "2026-11-11, 09:30", a file name's stamp to the second
+"2026-11-11-09-30-15", or a bare day "2026-11-11", within a day of the call) reads <NOW>, in
 answers too; a new message id (eight random hex digits not in the home already) reads <NEWID>. `ignoreFiles` in
 cases.json lists the files left out, each with its reason (none today). The logbook (inn/logbook.md) is compared by
 the lines each call added, not its whole text: Node writes lines of its own as it starts (its one-time fixes, "Bob
@@ -591,6 +594,47 @@ Writes that stay Node's, and what each would take:
   records and pipelines are read with a byte-order mark dropped (lab-runs.js and lab-pipelines.js do; GET
   /api/lab/runs now does the same). The whole protocol lists the steps the Forge has scripts for, so a home whose only
   Forge sits in Bob's source differs (see above); the parity homes name their Forge.
+
+## The Lab's file jobs (lab_jobs.rs)
+
+- POST /api/lab/recipe is lab.js saveRecipe with lab-measure.js cleanRecipe; the method templates' names come from
+  public/lab-templates.js through rest-tables.mjs (`lab.templates`). Node behaviour kept: the answer is the whole list
+  as built, while recipes.json keeps only the newest 50; a recipe of null fails with JavaScript's TypeError words, and
+  a recipes.json that isn't a list does too; a keep count is kept as it came when it has a fraction (3.5); a cut sent
+  as a list counts as a cut ("busiest", keep 1); strong skills are made text before duplicates go, so 5 and "5" are one.
+- POST /api/lab/save is saveResult: Markdown, CSV (no foot line), JSON or a PNG the page drew, named
+  "<title slug>-<UTC stamp to the second>.<format>" in <lab>/results, with Bob's version label and, when asked, the
+  hardware line (the card from the settings, the memory from `Machine`). A picture whose base64 has letters after its
+  padding answers 501 (unproven in our lab, as we have yet to test how Node's Buffer reads one).
+- POST /api/lab/compare is compare with compareTable and compareCsv. Without `save` any device may ask, as in Node;
+  `save` "csv" writes CSV with Windows line ends, any other truthy value JSON (spaced by one). Node behaviour kept: a
+  key that is an array index ("7") sorts first in its record, as JavaScript orders an object's keys; the difference
+  column needs two records whose values are both numbers, and "(+N%)" is left out when the first is 0; a template name
+  Bob doesn't know shows as it is.
+- POST /api/lab/engine and /forge/allow are setLabEngine (anything but '', brainengine or llamacpp saves '') and
+  allowForge (`on === true`).
+- POST /api/lab/mypack/import is importMyPack with cleanMyPack. Node behaviour kept: a check named after something
+  every JavaScript object has (toString, constructor, valueOf and the like) passes the check test and is saved with
+  its "a" as it came. Answered 501 before anything is written: a pack whose text isn't JSON (V8's own words for why;
+  empty text, "Unexpected end of JSON input", is ported), and a pattern check whose pattern this port can't be sure
+  JavaScript takes (inline flags, \p, \b, back-references, braces, lookarounds and the like); unproven in our lab, as
+  we have yet to test the patterns it does take against V8 beyond the parity home.
+- POST /api/lab/challenge/log is challengeLog: the log of a Challenges run (looked up in the run list as Node holds it
+  right after a start), its first 2000 rows, or saved as CSV (a cell starting with = + - or @ gets a ' and quotes) or
+  JSONL. A log with one line that isn't JSON counts as no log.
+- POST /api/lab/set and /set/remove are setLessons and removeLessons with lessonCard. Node behaviour kept: `from`
+  is used as it came, so "0" with limit 3 pages to card 3 ("0" + 3 = "03") and "2" with 50 to card 250; a lesson whose
+  messages aren't a list fails the page it is on with "msgs.find is not a function"; keys are compared as text, so
+  "undefined" takes out every lesson with no key, and a number key matches a text one. A build.json whose feedback or
+  dropFiles has another shape answers 501.
+- POST /api/lab/ladder/delete is deleteLadder: the running files the ladder made inside its own folder go (with
+  imatrix.gguf); a path outside it, the folder itself and a first part starting with ".." are left; a folder named as a
+  file is counted but not removed (fs.rmSync without recursive refuses it); the folder goes when it ends up empty.
+  A file named without its whole path answers 501 (Node would read it from its own working folder).
+- POST /api/lab/use is use: lab/made.json gets the entry (its family, category, jobs and licence from the brain it was
+  made from, left out when that brain is gone), settings get the files under llamacpp.models, and runs.json is written
+  again from the run list as Node holds it, so a run left running is saved as failed. A run with no files fails with
+  JavaScript's TypeError words, as in Node.
 
 ## Hands (hands.rs)
 
