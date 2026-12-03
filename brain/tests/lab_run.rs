@@ -1987,6 +1987,125 @@ fn the_home_ways_match_bob() {
     println!("    {against}");
 }
 
+// ---------------------------------------------------------------- the job queue (lab_queue.rs)
+
+fn queue_of(r: &Reply) -> Vec<(String, String)> {
+    r.body["queue"]["items"].as_array().unwrap().iter().map(|x| (x["kind"].as_str().unwrap().to_string(), x["state"].as_str().unwrap().to_string())).collect()
+}
+
+fn a_queue_runs_its_jobs() {
+    use lightsmith_brain::lab_queue::tick;
+    let lab = lab_home("queue", json!({ "reply": "16" }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/queue", json!({ "pause": true }));
+    assert_eq!(r.body["queue"]["paused"], true, "{}", r.body);
+    let r = lab.post("/api/lab/queue", json!({ "add": { "kind": "challenge", "label": "Sums\nfirst", "body": { "challenge": { "from": "own-moe", "packs": ["sums"] }, "unload": false } } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let first = &r.body["queue"]["items"][0];
+    assert_eq!((first["label"].clone(), first["state"].clone(), first.get("body").is_none()), (json!("Sums first"), json!("waiting"), true));
+    lab.post("/api/lab/queue", json!({ "add": { "kind": "watch", "body": { "brain": "own-moe" } } }));
+    let r = lab.post("/api/lab/queue", json!({ "add": { "kind": "ladder", "body": { "from": "nope" } } }));
+    let three = |a: &str, b: &str, c: &str| vec![("challenge".to_string(), a.to_string()), ("watch".to_string(), b.to_string()), ("ladder".to_string(), c.to_string())];
+    assert_eq!(queue_of(&r), three("waiting", "waiting", "waiting"));
+    let bad = lab.post("/api/lab/queue", json!({ "add": { "kind": "bake" } }));
+    assert_eq!((bad.status, bad.body["error"].clone()), (400, json!("That kind of job can't go in the queue.")));
+    // Moved down and back up; a remove of nothing changes nothing.
+    let id = |r: &Reply, i: usize| r.body["queue"]["items"][i]["id"].as_str().unwrap().to_string();
+    let r = lab.post("/api/lab/queue", json!({ "move": id(&r, 0), "by": "x" }));
+    assert_eq!(queue_of(&r)[0].0, "watch");
+    let r = lab.post("/api/lab/queue", json!({ "move": id(&r, 1), "by": -3 }));
+    assert_eq!(queue_of(&r)[0].0, "challenge");
+    assert_eq!(queue_of(&lab.post("/api/lab/queue", json!({ "remove": "q-none" }))).len(), 3);
+    assert_eq!(tick(&lab.brain), "wait", "paused");
+    lab.post("/api/lab/queue", json!({ "pause": false }));
+    // The challenge starts with Bob's brain let go (unload), then the queue waits for it.
+    assert_eq!(tick(&lab.brain), "running");
+    let saved = read(&lab.lab_dir().join("queue.json"));
+    assert_eq!(saved["items"][0]["body"], json!({ "challenge": { "from": "own-moe", "packs": ["sums"] } }), "unload is never kept");
+    let run_id = saved["items"][0]["runId"].as_str().unwrap().to_string();
+    assert_eq!(lab.brain.lab.job().map(|j| j.id), Some(run_id.clone()));
+    assert_eq!(tick(&lab.brain), "running");
+    until(&rx, is_done);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while lab.brain.lab.busy() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Its job done, the entry is done, and the watch is next: not ported, so it fails by name, and the queue goes on.
+    assert_eq!(tick(&lab.brain), "failed");
+    assert_eq!(tick(&lab.brain), "failed");
+    assert_eq!(tick(&lab.brain), "empty");
+    let r = lab.post("/api/lab/queue", json!({}));
+    assert_eq!(queue_of(&r), three("done", "failed", "failed"));
+    let items = &r.body["queue"]["items"];
+    assert_eq!(items[1]["note"], "not ported yet: an fNRI scan (watch) from the queue");
+    assert!(items[2]["note"].as_str().is_some_and(|n| !n.is_empty()), "{items}");
+    assert_eq!(items[0]["runId"], json!(run_id));
+    // The Lab page shows the queue as held.
+    let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+    let view = (find(&groups, "GET", "/api/lab").unwrap().handle)(&lab.brain, &Call::get("/api/lab"));
+    assert_eq!(view.body["queue"], r.body["queue"]);
+    assert_eq!(read(&lab.lab_dir().join("queue.json"))["items"].as_array().unwrap().len(), 3);
+    let r = lab.post("/api/lab/queue", json!({ "clear": true }));
+    assert!(queue_of(&r).is_empty());
+    // The adds, the pauses and each look's changes were told to the page.
+    let told = rx.try_iter().filter(|e| e["type"] == "lab-queue").count();
+    assert!(told >= 2, "{told}");
+    lab.all_stopped();
+}
+
+fn the_queue_timer_and_the_engine_check() {
+    use lightsmith_brain::lab_queue::{recheck_tick, start_timer_every, tick, timers};
+    let lab = lab_home("recheck", json!({}), json!({ "labRecheck": true }));
+    let cfg_file = lab.root.join("config.json");
+    let mut cfg: Value = serde_json::from_str(&std::fs::read_to_string(&cfg_file).unwrap()).unwrap();
+    cfg["models"] = json!({ "bob": "own-moe" });
+    std::fs::write(&cfg_file, cfg.to_string()).unwrap();
+    let build = |v: &str| std::fs::write(lab.tools.join("bob-brainengine.json"), json!({ "version": v }).to_string()).unwrap();
+    let recheck = || read(&lab.lab_dir().join("recheck.json"));
+    let version_is = |v: &str| recheck()["version"].as_str().is_some_and(|x| x.ends_with(&format!(" {v}")));
+    build("b1");
+    assert_eq!(recheck_tick(&lab.brain), "baseline");
+    assert!(version_is("b1"), "{}", recheck());
+    assert_eq!(recheck_tick(&lab.brain), "same");
+    build("b2");
+    assert_eq!(recheck_tick(&lab.brain), "queued");
+    let st = recheck();
+    assert!(version_is("b2"));
+    assert_eq!((st["pending"]["brainId"].clone(), st["pending"]["name"].clone(), st["pending"]["before"].clone()), (json!("own-moe"), json!("Test Experts"), Value::Null));
+    let r = lab.post("/api/lab/queue", json!({}));
+    let item = r.body["queue"]["items"][0].clone();
+    assert_eq!((item["label"].clone(), item["idle"].clone(), item["id"].clone()), (json!("Check Test Experts after the engine update"), json!(true), st["pending"]["queueId"].clone()));
+    assert_eq!(recheck_tick(&lab.brain), "waiting");
+    // It waits for Bob to be quiet ten minutes, which nothing here can tell without the chat desk.
+    assert_eq!(tick(&lab.brain), "wait");
+    assert!(!lab.brain.lab.busy());
+    lab.post("/api/lab/queue", json!({ "remove": item["id"] }));
+    assert_eq!(recheck_tick(&lab.brain), "checked");
+    let st = recheck();
+    assert!(st.get("pending").is_none() && version_is("b2"), "{st}");
+    assert_eq!((st["last"]["after"].clone(), st["last"]["warn"].clone(), st["last"]["note"].clone()), (Value::Null, json!(""), json!("The check didn't finish.")));
+    // The timer: one for a Lab however often it is asked, looking on its own, and gone when the brain stops.
+    let before = timers();
+    let b2 = brain_at(&lab.root);
+    start_timer_every(&b2, Duration::from_millis(50));
+    start_timer_every(&b2, Duration::from_millis(50));
+    assert_eq!(timers(), before + 1);
+    lab.post("/api/lab/queue", json!({ "clear": true }));
+    build("b3");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !version_is("b3") && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(version_is("b3"), "the timer didn't look: {}", recheck());
+    drop(b2);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while timers() > before && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(timers(), before, "the queue's timer outlived its brain");
+    lab.all_stopped();
+}
+
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -2031,6 +2150,10 @@ fn main() {
         ("Try it first without the habit", try_it_first_without_the_habit),
         ("the checks before a home way", the_checks_before_a_home_way),
     ];
+    let queue: [(&str, fn()); 2] = [
+        ("a queue runs its jobs", a_queue_runs_its_jobs),
+        ("the queue's timer and the engine check", the_queue_timer_and_the_engine_check),
+    ];
     let steps: [(&str, fn()); 4] = [
         ("a step and its stop", a_step_and_its_stop),
         ("a step ends with the brain", a_step_ends_with_the_brain),
@@ -2040,7 +2163,7 @@ fn main() {
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }

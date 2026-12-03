@@ -5,9 +5,9 @@
 // Groups: "lab-pages" (/context, /turbo, /watch) read only files, as Node does on each call, so they can switch on now.
 // "lab-live" (/api/lab, /senses, /teach, /best, /plus) also show what Node keeps in memory: the Lab's run list (read
 // from runs.json at start, then kept and written by Node), the job running now, the job queue and Bring in a
-// full-size brain. Rust gives Node's answer right after a start with nothing running: the run list and the queue as
-// their files hold them (a run or a queue entry left running marked as Node marks it at start), no job, no full-size
-// download. These switch on with the cut-over.
+// full-size brain. Rust shows the run list and the queue as the Lab holds them (read from their files on first use, a
+// run or a queue entry left running marked as Node marks it at start), the job Rust runs, and no full-size download.
+// These switch on with the cut-over.
 //
 // The fixed lists come from Bob's source through brain/tools/rest-tables.mjs (data/rest-tables.json, labView).
 
@@ -313,7 +313,7 @@ fn my_packs(cfg: &Value) -> Vec<Value> {
 }
 
 /// scoreboard: one row per brain with Challenges scores, by name.
-fn scoreboard(cfg: &Value) -> Vec<Value> {
+pub(crate) fn scoreboard(cfg: &Value) -> Vec<Value> {
     let mut rows: Vec<Value> = read_scores(cfg).iter().map(score_row).collect();
     rows.sort_by(|a, b| crate::settings::locale_cmp(&js::string(a.get("name")), &js::string(b.get("name"))));
     rows
@@ -476,28 +476,6 @@ fn scans(cfg: &Value, brains: &[Value]) -> Vec<Value> {
     out
 }
 
-/// LabQueue's view as Node has it right after a start: queue.json, an entry left running marked done.
-fn queue_view(cfg: &Value) -> Value {
-    let saved = read_json(&PathBuf::from(js::string_or_empty(get(cfg, "dataDir"))).join("lab").join("queue.json"), json!({}));
-    let items: Vec<Value> = saved
-        .get("items")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|mut x| {
-            if x.get("state") == Some(&json!("running")) {
-                x["state"] = json!("done");
-                x["note"] = json!("Bob closed while it ran; its report says how far it got.");
-            }
-            if let Some(o) = x.as_object_mut() {
-                o.shift_remove("body");
-            }
-            x
-        })
-        .collect();
-    json!({ "paused": saved.get("paused") == Some(&json!(true)), "items": items })
-}
 
 /// GET /api/lab: the whole Lab page.
 pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
@@ -538,7 +516,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
         "layerChoices": t["layerChoices"], "kept": t["kept"], "homeMaxGB": t["playMaxGB"],
         "cvector": tool(&cfg, m, "llama-cvector-generator").found, "benchHere": crate::lab_pages::find_tool(&cfg, m, "bench").0,
         "full": null, "fullDir": js::ps(&lab_models_dir(&cfg).join("full-size")), "peekLive": be,
-        "plainPrompts": t["plainPrompts"], "reluctantPrompts": t["reluctantPrompts"], "queue": queue_view(&cfg),
+        "plainPrompts": t["plainPrompts"], "reluctantPrompts": t["reluctantPrompts"], "queue": b.lab.with_queue(&cfg, |q| q.view()),
         "recheck": { "on": cfg.get("labRecheck") == Some(&json!(true)), "last": or(recheck.get("last"), Value::Null) },
         "scans": scans(&cfg, &all),
     });
