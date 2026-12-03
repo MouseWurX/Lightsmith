@@ -103,7 +103,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | everyday | GET /api/everyday/today, /api/everyday/profiles, /api/everyday/spending, /api/checkins, /api/weekly (everyday.rs) | ported, parity on 3 everyday homes (check-ins daily, on weekdays and every few hours with their own lines, last results of every shape; reminders and schedules of each kind, a reminders file that isn't a list, a schedules file that isn't JSON and a schedule with no time; weekly stats with a byte-order mark; the people with none set up; no spending sheet yet) and the fresh home, and the spending sheet on 3 locked-box homes (a sealed sheet that opens, one the box can't open, one saved plain by an older Bob with totals as text, missing and null); can switch on now (Node reads these files on each call; its weekly stats are the file it writes after each reply). The today card's weather asks open-meteo.com through `Outside` (unit-tested with a fake; parity homes name no place) |
 | 4 | everyday-live | GET /api/everyday/focus (everyday.rs) | ported, parity on the same 4 homes; cut-over: a running focus timer is Node's memory (Rust gives none running) |
 | 4 | everyday: more | POST /api/everyday/{focus,spending,profiles,seen}, /api/checkins, /api/users/switch, /api/digest/now | not started. GET /api/everyday/spending and spending.csv are ported (everyday group; parity on 2 raw homes and 3 locked-box homes); routines are their own group (below) |
-| 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. Run now, Test and an n8n workflow answer 501 |
+| 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. An n8n workflow answers 501 |
+| 5 | routines-run | GET and POST /api/routines with Run now, Test and Stop, plus the once-a-minute look, carrying on a cut-off run and pausing after two failed runs (routine_run.rs) | cut-over, off by default: its background work starts only when bob-core runs the group. 11 tests in tests/routine_runs.rs against fakes and a fake model server; see Running routines below |
 | 4 | games | GET /api/games, /api/adventure, /api/adventure/players (games.rs) | ported, parity on 7 games homes (a kept game of each of hangman, Hidden fleet, Trivia night with two players, Mini crossword, Code breaker, Riddles picked up again; scores, Bob's new words of every shape, daily streaks, kept stories; saved campaigns, characters, beasts met, the clan roll; Gaming on, nothing equipped, keeping off) and the fresh home; cut-over: the game being played, Adventure's live game and the Bobs on Bob-Net are Node's memory (Rust gives the game kept on file or none, and no game at the table) |
 | 4 | games: files | GET /api/adventure/storybook/<id>, .../<id>/save, /api/adventure/export/<id> (storybook.rs) | ported, parity on 2 raw homes (a campaign with scenes before, between and after the log, pictures from the painter put inside, a missing one, every kind of log line, the party from you, a friend and Bob-Net, quests done and not; one with nothing; a file with a byte-order mark; ids missing and malformed; scenes saved as an object, 409 as in Node); cut-over: Node shows the game at the table from its memory, Rust the saved one |
 | 4 | games: more | GET /api/adventure/journey, /api/games/story; POST /api/games/*, /api/adventure/* | not started: the journey is checked against its land, made by journey-world.js (not ported); the story is a page of its own; the POSTs play the games with a brain |
@@ -510,10 +511,9 @@ Node's ways kept:
 
 Differences, cut-over and not ported:
 
-- Nothing runs in Rust before the cut-over: Run now and Test answer 501 (Bob's tool runner and the small brain are not
-  ported), Stop answers stopped: false, a routine's `running` is "", and a run is always read from its file. The
-  once-a-minute look at what starts each routine, carrying on a cut-off run and pausing after two failed runs are not
-  ported; Node keeps doing them while it runs.
+- With only the "routines" group on, nothing runs in Rust: Run now and Test answer 501, Stop answers stopped: false, a
+  routine's `running` is "", and a run is always read from its file; Node keeps running routines. The
+  "routines-run" group (below) runs them.
 - Bringing in an n8n workflow answers 501 (public/n8n-import.js is not ported); a routine saved from Bob, a file that
   is too big and one that isn't JSON are answered as Node answers them.
 - Routine files are read in name order (Node takes the folder's order), so two routines with the same name may list
@@ -521,6 +521,59 @@ Differences, cut-over and not ported:
   with the same id are fingerprinted in the order they came (Node's sort gives no order for them).
 - outFolder is routinesOut from config.json when it is a path (as in tests), else Documents/Bob/Routines in the
   user's home folder. Unproven in our lab, as we have yet to test, on Windows and Mac.
+
+## Running routines (routine_run.rs, loops.rs)
+
+Group "routines-run" answers GET and POST /api/routines in place of the "routines" group (its rows come first in
+ROUTES; the store, the checks and every other POST are routines.rs's) and adds what routines.js RoutineRunner does:
+runRoutine's walk of the graph (every box kind, the failed pin, For each with its `#i/` step keys, the 400-step cap,
+a Stop box, Test's "would ..." lines), one run of a routine at a time with up to 20 waiting, Stop, the record after a
+run (lastRun, fails, pausing after 2 failed runs in a row with a tap on the shoulder), carrying on runs Bob was closed
+in the middle of, and the minute look (`routine_run::start`: first after 5 s, then every 60 s). Run now and Test log
+"run now: <id> (your click)" and "test run: <id> (your click)" and answer the whole view with the run once it is
+going, as Node does after its 150 ms wait.
+
+The steps (hands-routines.js runDeps): a tool box runs through Bob's tool runner (agent/run_tools.rs) with the routine
+card's OK in the logbook, its limit of 5 minutes and Node's retry wait; files go in the routine's own folder; taps
+broadcast a reminder event (to the phone too when phoneReminders is on); posts go to the Routines chat. "Ask the
+brain" asks the small brain (sessionBrains.small, else the gaming brain) on a second engine beside the main one
+(Engine::beside: besidePort or the port after Bob's, half the cores, CPU only, its own pid, args and load files),
+started when needed and stopped after unless the brain mode is "always" or the session runs light; `--agent-engine`
+points it at a running model server instead. The request is the agent's body with no tools and thinking off, sent
+with a connect timeout and streaming, and /health is asked before the server is called lost.
+
+The background work lives in loops.rs: a quit flag that wakes every sleeper at once, and the threads, which
+`Brain::stop` joins. `Brain::start_groups` (called by bob-core with its `--rust` groups) starts nothing unless its
+group is named.
+
+Node's ways kept:
+
+- A Routines-chat post has no question ahead of it, so saving the chat moves it straight to routines.older.json
+  (without its `routine` mark), and routines.json stays empty, as in Node's saveSession.
+- When a run carries on, a For each box runs again (its list is read anew); only its inner steps already done are
+  skipped. A change that had begun is not run again (the run fails at it with Node's words); a step that only looks
+  is run again.
+- A new file named exactly like something every JavaScript object has (toString, constructor, ...) never starts a
+  folder routine: Node's `name in seen` finds it. toString.txt does start it.
+- The time trigger's `at` is en-US toLocaleString in the computer's time zone, with the narrow no-break space (U+202F)
+  before AM or PM that current Node writes.
+- A tool step's own limit ends the step, but the tool goes on in the background, as Node's promise does.
+
+Differences and not ported:
+
+- Node's 170-second abort on the small brain's answer and its 3-minute limit on a brain step are left out (the port
+  puts no whole-request limit on a brain call); Stop and the brain stopping end the wait.
+- When the brain stops (Bob closing), a run going is left "running" on disk, so it carries on at the next start, as
+  when Node's process ends; Stop, switching a routine off and Remove end it as "stopped".
+- A folder's files are looked at in name order (Node takes the folder's order), so several new files start their
+  runs in name order.
+- The tools the Rust runner has are read_file, list_folder, search_files, write_file, notice_board and reminders;
+  any other tool fails its step with "not ported yet: running the <tool> tool". The file tools refuse while the Hands
+  are on ("not ported yet: the Hands' folders as readable folders"), and the Routines Hand needs the Hands on, so in
+  practice only the notice board and reminders work in a routine for now.
+- E-mail and web page triggers never fire (mail and page watching are not ported); Ollama as the small brain fails
+  the step with "not ported yet". besidePlace (putting the small brain on the graphics card) is not ported: the
+  second engine always runs on the CPU. Unproven in our lab, as we have yet to test, with a real Lamplight build.
 
 ## Engine installs and updates (engine_install.rs)
 
