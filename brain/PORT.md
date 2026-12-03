@@ -599,10 +599,10 @@ its card to the routine's own event list, which nobody reads; the port keeps nei
 | Tool | State |
 |---|---|
 | calculate | ported (calc.js: exact fractions of big whole numbers, bigint.rs; the parser, functions, units, Node's number text); unit-tested against answers from Bob's calc.js. On unless switched off |
-| compare_files | ported (compare-files.js: Myers' difference walked as Bob walks it, word changes, readRoots and the secret files); unit-tested against Bob's compareText. Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files (doc-text.js) answer Unsupported |
+| compare_files | ported (compare-files.js: Myers' difference walked as Bob walks it, word changes, readRoots and the secret files); unit-tested against Bob's compareText. Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files are compared by their words (doc_text.rs; see Document words below), checked through the tool runner against Node's answer for two LibreOffice-made files |
 | query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite; why SQL stays unported is under Tools below) |
 | make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. In a chat its diagram event goes out as Node sends it and is kept with the answer (media) and in the ledger (recorded turn make-chart). Node's quirk kept: asked to "draw" a chart, the answer still gets "Bob didn't make a picture you asked for", as a diagram doesn't count as a picture |
-| fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link (doc-text.js) answers Unsupported; Private web's own route fails closed as in Node outside the desktop app |
+| fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link is read whole up to 20 MB and turned into its words (doc_text.rs), checked on 10 more cases in the same golden (a PDF, a scan, a .docx sent as octet-stream, an untyped .pptx, find and part 2 in a document, a broken one, an empty one, one that turned Bob away); Private web's own route fails closed as in Node outside the desktop app |
 | web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services with a key answer Unsupported |
 | office_read, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
 
@@ -656,6 +656,22 @@ one of web.js's 33 endings (lights.example/guide is not, so the brain opens it i
 source read for Facts first (the outside-text marks put in front of it hide "No results" from webSourceRead's
 pattern), so "not checked" only shows when no web tool ran or one failed with an error; a trace step names the brain
 on the status line (none before the first brain loads). "Read what you were given" (readFirst) is refused by name.
+
+Document words (agent/doc_text.rs, doc-text.js) are ported whole: the zip read in memory with Node's caps (50 MB a
+file, 200 MB unpacked, 200 times an entry's packed size, 2,000,000 characters kept), Word, Excel, PowerPoint,
+OpenDocument, EPUB and RTF, and PDF with its page tree, object streams, font maps (ToUnicode), glyph widths, ASCII85
+and Flate (a stream cut short gives the words before the cut, as Node's Z_SYNC_FLUSH retry does). His patterns are
+copied as written and read as JavaScript reads them (its \s, its ASCII \b; a PDF and an RTF file as Latin-1 bytes).
+Checked against Node's own docTextFrom and pdfPages on 72 made-up documents (tests/golden/doctext.json from
+tests/prompts/gen-doctext.mjs: Bob's own test documents, the corners of his reader, and LibreOffice-made Word, Excel,
+PowerPoint, OpenDocument, EPUB, RTF and PDF files in tests/golden/docs, made from the made-up .fodt, .fods and .fodp
+there), all the same, errors included. Used by compare_files and fetch_page; read_file's documents and "Find in my
+documents" stay with docTools, which the chat still refuses by name. Node's quirks kept: "&constructor;" reads as
+"function Object() { [native code] }" (his entity table is a plain object); an indirect /Length (`12 0 R`) is read
+as its first digits, so the stream runs to "endstream"; a broken %-escape in an e-book's chapter list stops with "URI
+malformed". Where Node has no answer to give: a lone half of a UTF-16 pair left at the end reads as U+FFFD; a cell
+reference past column 1,048,576 is read there (Node grows an array until memory runs out); a font map range with
+codes past 2^53 is skipped (Node's loop never ends).
 
 SQL (query_data's SELECT and SQLite files, make_chart's SQL) stays Unsupported by name. Node runs it on node:sqlite,
 which ships inside Node; the Rust way is rusqlite with its `bundled` feature, which builds SQLite's C source with the

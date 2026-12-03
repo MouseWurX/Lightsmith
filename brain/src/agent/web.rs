@@ -9,8 +9,8 @@
 // then Mojeek's, with their manners kept (a 5 to 10 second gap per page, robots.txt read once a day, a rest after a
 // "slow down" or a robot check, at most 6 free-page searches for one answer).
 //
-// Refused by name (Unsupported): a PDF or Office link (doc-text.js is not ported), the backup search services with a
-// key (search-backup). Private web's own route (a proxy or Tor) stops every request as Node does outside the desktop app. "Let me finish robot checks" is kept as Node runs
+// A PDF or Office link is read whole up to 20 MB and turned into its words (doc_text.rs, doc-text.js). Refused by name
+// (Unsupported): the backup search services with a key (search-backup). Private web's own route (a proxy or Tor) stops every request as Node does outside the desktop app. "Let me finish robot checks" is kept as Node runs
 // it without the desktop app: there is no browser window here, so nothing is handed over (whyNot says so).
 //
 // Security difference (deliberate, PORT.md): an IPv4 address inside an IPv6 one (::ffff:127.0.0.1, ::7f00:1 and the
@@ -33,6 +33,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 /// tools.js MAX_PAGE_BYTES and MAX_PAGE: a page is read up to 2 MB and handed over 15,000 characters at a time.
 pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
+/// page-text.js MAX_DOC_DOWNLOAD: a PDF or document link is read whole up to this.
+pub const MAX_DOC_DOWNLOAD: usize = 20 * 1024 * 1024;
 pub const MAX_PAGE: usize = 15000;
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1";
 /// web-search.js FREE_PER_ANSWER and GAP_MS.
@@ -1110,6 +1112,14 @@ impl Resp {
             Err(_) => thrown("terminated"),
         }
     }
+    /// tools.js readBytes: the bytes as they are, up to `max`.
+    fn bytes(&mut self, max: usize) -> R<Vec<u8>> {
+        let mut buf = Vec::new();
+        match (&mut self.body).take(max as u64).read_to_end(&mut buf) {
+            Ok(_) => Ok(buf),
+            Err(_) => thrown("terminated"),
+        }
+    }
     /// res.text(), with web-search.js's .catch(() => '').
     fn text_or_empty(&mut self) -> String {
         let mut buf = Vec::new();
@@ -1451,7 +1461,13 @@ impl Page<'_> {
         }
         let doc = doc_kind(&kind, &u);
         if !doc.is_empty() {
-            return Err(Thrown::Un(Unsupported(format!("reading a .{doc} link (doc-text.js)"))));
+            // Item 18: a PDF or Office document is read like one on the drive (doc-text.js), up to MAX_DOC_DOWNLOAD.
+            let buf = res.bytes(MAX_DOC_DOWNLOAD)?;
+            return Ok(match super::doc_text::doc_text_from(&buf, &doc) {
+                Err(e) => Got::Says(format!("That link is a .{doc} file I couldn't read: {}", e.message)),
+                Ok(w) if js::trim(&w).is_empty() => Got::Says(format!("That link is a .{doc} file with no text in it (perhaps only pictures of pages).")),
+                Ok(w) => Got::Text(w),
+            });
         }
         if !test("text|html|json|xml", "", &kind) {
             return Ok(Got::Says(format!("That link is a {}, not a page or a document I read. I won't download it.", if kind.is_empty() { "file" } else { &kind })));
@@ -1627,7 +1643,11 @@ mod tests {
                 return Err(t.as_str().unwrap_or("").to_string());
             }
             let headers = r["headers"].as_object().map(|o| o.iter().map(|(k, v)| (k.to_lowercase(), v.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
-            let body = r["body"].as_str().unwrap_or("").as_bytes().to_vec();
+            // A body given as { b64 } is those bytes (a document).
+            let body = match r["body"].get("b64").and_then(Value::as_str) {
+                Some(b) => crate::agent::doc_text::from_base64(b),
+                None => r["body"].as_str().unwrap_or("").as_bytes().to_vec(),
+            };
             Ok(Opened { status: r["status"].as_u64().unwrap_or(0) as u16, headers, body: Box::new(std::io::Cursor::new(body)) })
         }
     }
@@ -1704,9 +1724,7 @@ mod tests {
 
     #[test]
     fn what_is_not_ported_says_so() {
-        let w = quiet_web(json!({ "https://docs.example/a.pdf": { "status": 200, "headers": { "content-type": "application/pdf" }, "body": "%PDF" } }));
-        let cfg = json!({ "webSearch": true });
-        assert!(run(&w, &cfg, "fetch_page", &json!({ "url": "https://docs.example/a.pdf" })).unwrap_err().0.contains("doc-text.js"));
+        let w = quiet_web(json!({}));
         let backup = json!({ "webSearch": true, "searchBackup": { "use": { "brave": true } } });
         assert!(run(&w, &backup, "web_search", &json!({ "query": "lamps" })).unwrap_err().0.contains("backup search"));
     }
