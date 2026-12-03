@@ -645,7 +645,10 @@ fn pump(mut out: Box<dyn Read + Send>, tail: Arc<Mutex<(String, String)>>, st: A
         let pct = dots.lock().unwrap().feed(&d);
         if let Some(p) = pct {
             let mut s = st.lock().unwrap();
-            if s.gen == gen && !s.loaded_ok {
+            // Lamplight's own "load_progress:" lines are kept even when they are read just after /health said 200:
+            // on Windows a pipe can hand over the lines a moment after the engine wrote them. Dots alone only count
+            // while loading, as other output can hold dots too.
+            if s.gen == gen && (!s.loaded_ok || d.contains("load_progress: ")) {
                 s.progress = Some(p);
             }
         }
