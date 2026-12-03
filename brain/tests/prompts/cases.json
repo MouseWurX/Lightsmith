@@ -4031,6 +4031,42 @@
           "content": "sales.csv has 3 rows; b.txt changed the second line and added a fourth."
         }
       ]
+    },
+    "make-chart": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "charts": true
+        }
+      },
+      "turns": [
+        {
+          "text": "Draw a bar chart of these sales: North 12, South 30, East 7.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "make_chart",
+              "arguments": {
+                "kind": "bar",
+                "table": "region,total\nNorth,12\nSouth,30\nEast,7",
+                "title": "Sales by region"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is the bar chart of sales by region."
+        }
+      ]
     }
   }
 }

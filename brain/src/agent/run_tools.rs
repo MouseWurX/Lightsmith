@@ -118,6 +118,8 @@ pub struct Ctx<'a> {
     pub now: i64,
     /// The way to the web for fetch_page and web_search, where the caller gives one.
     pub web: Option<&'a super::web::Web>,
+    /// ctx.emit: the chat's events (make_chart's diagram). None where nobody reads them, as in a routine.
+    pub emit: Option<&'a dyn Fn(Value)>,
 }
 
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
@@ -135,7 +137,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
         "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),
         "query_data" => super::data::query(c.env, args, super::self_help::tool_on(&c.env.cfg, "dataQuery")),
-        "make_chart" => super::data::chart(c.env, args, super::self_help::tool_on(&c.env.cfg, "charts"), c.now),
+        "make_chart" => super::data::chart(c.env, args, super::self_help::tool_on(&c.env.cfg, "charts"), c.now, c.emit),
         "web_search" | "fetch_page" => match c.web {
             Some(w) => super::web::run(w, &c.env.cfg, name, args),
             None => unsupported(format!("running the {name} tool without a way to the web")),

@@ -1219,7 +1219,7 @@ fn run_tool(b: &Brain, cfg: &Value, name: &str, args: &Value) -> String {
     // hands-routines.js callTool: no job and no answer, so the blocked sites go under "no-job" and there is no cap on
     // free-page searches; its signal is never aborted.
     let web = crate::agent::web::Web::real(b.fetch.clone(), crate::outside::Cut::new(), "", None);
-    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web) };
+    let ctx = run_tools::Ctx { env: &env, today: run_tools::ymd(now), now, web: Some(&web), emit: None };
     let mut text = match run_tools::run(&ctx, name, args) {
         Ok(Ok(t)) => t,
         Ok(Err(m)) => format!("Error: {m}"),

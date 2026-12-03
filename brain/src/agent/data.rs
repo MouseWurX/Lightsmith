@@ -12,7 +12,7 @@ use super::calc::{js_number, round_sig};
 use super::run_tools::{is_inside, is_sensitive};
 use super::{unsupported, Built, Env};
 use crate::js;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 pub const MAX_CSV: u64 = 100 * 1024 * 1024;
@@ -479,8 +479,9 @@ fn save_diagram(env: &Env, title: &str, source: &str, today: &str) -> Result<(Pa
     Ok((file, name))
 }
 
-/// chartTool's run. `now` (milliseconds) gives the day the file name starts with, in UTC as Node's toISOString.
-pub fn chart(env: &Env, args: &Value, on: bool, now: i64) -> Built<Result<String, String>> {
+/// chartTool's run. `now` (milliseconds) gives the day the file name starts with, in UTC as Node's toISOString. The
+/// chart goes to the chat as a diagram event (ctx.emit?.()), where there is a chat.
+pub fn chart(env: &Env, args: &Value, on: bool, now: i64, emit: Option<&dyn Fn(Value)>) -> Built<Result<String, String>> {
     let today = js::slice(&js::iso_time(now as f64), 10);
     if !on {
         return Ok(Ok(CHART_OFF.into()));
@@ -525,8 +526,12 @@ pub fn chart(env: &Env, args: &Value, on: bool, now: i64) -> Built<Result<String
         Err(e) => return Ok(Err(e)),
     };
     let t = js::slice(&given_title.unwrap_or_else(|| "Chart".into()), 80);
-    if let Err(e) = save_diagram(env, &t, &source, &today) {
-        return Ok(Err(e));
+    let (saved, name) = match save_diagram(env, &t, &source, &today) {
+        Ok(x) => x,
+        Err(e) => return Ok(Err(e)),
+    };
+    if let Some(emit) = emit {
+        emit(json!({ "type": "diagram", "url": format!("/images/{}", crate::files::encode_uri_component(&name)), "file": js::ps(&saved), "title": t }));
     }
     let n = rows.len().min(MAX_POINTS);
     let more = if rows.len() > MAX_POINTS { format!(" (the first {MAX_POINTS} of {}; group or filter with sql for fewer)", rows.len()) } else { String::new() };
