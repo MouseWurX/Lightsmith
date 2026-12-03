@@ -55,6 +55,9 @@ pub trait Link: Send + Sync {
     fn ctx(&self) -> u64;
     /// How long to wait, and how often to look (stream.rs).
     fn wait(&self) -> Wait;
+    /// Lets go of the brain and stops the engine (llamacpp.js stopServer), before its files are replaced. A link
+    /// that doesn't start an engine has nothing to stop.
+    fn stop(&self) {}
 }
 
 /// Lamplight through the engine port (engine/): loaded when it isn't, with the same Opts.
@@ -89,6 +92,9 @@ impl Link for EngineLink {
     }
     fn wait(&self) -> Wait {
         self.wait
+    }
+    fn stop(&self) {
+        self.engines.main.stop();
     }
 }
 

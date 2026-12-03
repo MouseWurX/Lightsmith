@@ -363,7 +363,7 @@ fn ready_of(cfg: &Value, m: &Machine, e: &Value) -> Option<bool> {
     })
 }
 
-fn found_of(cfg: &Value, m: &Machine, e: &Value) -> String {
+pub(crate) fn found_of(cfg: &Value, m: &Machine, e: &Value) -> String {
     match s(e, "found") {
         "ffmpeg" => find_ffmpeg(cfg, m).filter(|f| f.where_ != "own").map(|f| format!("found on this replicant matrix ({})", f.exe)).unwrap_or_default(),
         "openscad" => find_openscad(cfg, m).filter(|f| f.where_ != "own").map(|f| format!("found on this replicant matrix ({})", f.exe)).unwrap_or_default(),

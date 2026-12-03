@@ -121,7 +121,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | app: more | POST /api/backup*, /api/update/check, /api/update/{start,cancel,...}, /api/quit, /api/uninstall, /api/watchdog/restart, /api/window-front, /api/window-bar, /api/wake, /api/stop-after, /api/gaming-lock, /api/pick-folder, /api/self-work/copy | not started: the backup POSTs write zips and restores; /api/update/check asks GitHub and compares with Bob's own version; /api/uninstall, the window routes and the folder picker are Bob's own window (Electron); the rest write or stop Bob |
 | 5 | chat-writes | POST /api/chat/msg-edit, /api/chat/msg-delete, /api/chat/redo, /api/chat/clear, /api/pins, /api/pin, /api/topics/{rename,edit,pin,fade,merge,move,accept}; fading in delete mode (the desk's minute timer) | cut-over: 47 calls on the chat-writes home, each write compared with Node by its answer and the files it changed (tests/parity.rs); the sweep unit-tested |
 | 5 | settings-writes | POST /api/settings, /api/settings-undo | cut-over: 109 calls on the settings-writes home and 10 on settings-undo, each answer and the files it changed compared with Node (below) |
-| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer |
+| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer; engine installs and updates (engine:<id>, @newest, @missing) in tests/engine_installs.rs against a fake GitHub on this computer (below) |
+| 5 | engine-writes | POST /api/engines/back, /api/engines/remove (engine_install.rs) | cut-over (Node's engine holds the files of the build it runs, and Node's engine paths are worked out at start): 17 calls on the engines home compared with Node by answer and files (Go back over a kept build, twice, with engine-blocked.json written and cleared; Remove of a whole engine, its .previous and .incomplete copies; engines that share a folder, have no kept build, aren't here or don't exist) |
 | 5 | tidy | POST /api/topics/forget (chat-writes) and GET /api/topics/forget-preview (chats); GET /api/hk, POST /api/hk/scan, /api/hk/tidy, /api/hk/run; POST /api/chat/compact (agent) | cut-over: 23 calls on the forget and tidy homes compared with Node by answer and files, the logbook's lines included (tests/parity.rs); "Tidy up now" and "Sum up and carry on" replayed against Node's recordings with the fake model server (tests/live.rs: requests, queue and housekeeping events, the files they leave); recycle.rs, the logbook and Tasks tidies, the rounds in Tasks and the idle round every five minutes unit-tested |
 | 6 | write inventory | every other POST outside Lab, hands, voice, pictures and Bob-Net (listed by area under "Write routes still Node's") | not started |
 
@@ -259,8 +260,9 @@ downloads over https from Hugging Face, ModelScope and GitHub, so it can't be po
   phase, Ollama's error line as "Ollama: <words>", ten quiet minutes as the stop. Ollama not answering: Bob's own
   files when the brain has them, else Node's plain reason. The answer to Download says "starting" (Node asks Ollama
   for its list before its first wait). Tested against a fake Ollama on this computer (tests/downloads.rs).
-- Not ported, answered 501 before anything is added (and before an equip plan is kept): an engine (engines.js
-  installEngine: GitHub's release archives, unpacking, stopping the engine), a brain that needs a Hugging Face account
+- Not ported, answered 501 before anything is added (and before an equip plan is kept): an engine that is set up by
+  its own installer (LibreOffice, OpenSCAD) or after its download (the audio workshop, Kokoro, Chatterbox, the 3D
+  workshop: engines.js afterEngineInstall), a brain that needs a Hugging Face account
   (its key is in the locked secrets), ACE-Step's checkpoints, and a brain that comes only through Ollama while Ollama
   isn't the engine (Node puts it on the list and it fails there). Resume answers 501 for one of these. One already
   queued when the shop starts stays queued.
@@ -373,7 +375,8 @@ ask me again."), plans the slots, puts the downloads on the list and the job wai
 answering { ok, done: "download", names, size }; a download the shop refuses answers ok: false with its reason, as
 Node's catch does. "Not now" and "switched on <key> (your click)" go in the logbook. Tested in tests/downloads.rs
 (a card added to the desk, downloads from the fake Hugging Face) and live.rs's unit tests (the job waiting, then
-interrupted). Not ported (501 by name, before the card is taken): a card whose download includes an engine. The
+interrupted). Not ported (501 by name, before the card is taken): a card whose download includes an engine that
+is still answered 501 (above); other engines go on the list as Node puts them there. The
 folder card (offerFolder) is never shown by the Rust agent.
 
 ### Write routes still Node's (inventory)
@@ -392,7 +395,7 @@ are left to their own port (/api/lab/*, /api/hands/*, /api/speak, /api/talk*, /a
 | Harness switches | /api/harness, /api/harness/clear, /api/harness/show, /api/quiet, /api/weekly, /api/guest, /api/crash/report | harness.js records, clearing Settings undo's list, quiet hours, the weekly report, guest chats, crash reports |
 | Settings and this computer | /api/everyday/spending, /api/everyday/seen, /api/everyday/focus, /api/everyday/profiles, /api/users/switch, /api/lock, /api/lock/now, /api/lock/reset, /api/spares, /api/secrets, /api/backup, /api/backup/save, /api/backup/now, /api/backup/restore, /api/backup/pick, /api/backup/browse, /api/backup/restart, /api/self-work/copy, /api/more-tools, /api/search-backup, /api/private-web, /api/trace-log, /api/quarantine/release, /api/quarantine/settings, /api/email-account, /api/telegram, /api/discord, /api/gaming-lock, /api/pick-folder, /api/clipboard, /api/open, /api/home, /api/phone-access, /api/phone-access/firewall, /api/apps-door, /api/pair/*, /login, /unlock | the passcode lock and the vault key, people's profiles, the locked secrets store, backups (zip, restore, restart), git for repositories, the privacy cards for outside services, Telegram and Discord, folder and file pickers and the system's open, the firewall rule for phones, pairing |
 | The app itself | /api/window-front, /api/window-bar, /api/watchdog/restart, /api/update/start, /api/update/restart, /api/uninstall, /api/quit | the Lightsmith shell (window, updates, quitting), not the brain |
-| Brains and engines | /api/models/download of an engine, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/engines/back, /api/engines/remove, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | engine installs, Hugging Face search, engine folders, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
+| Brains and engines | /api/models/download of an engine set up by its own installer or after its download, /api/catalog-find, /api/catalog-added/look, /api/catalog-added/add, /api/own-models, /api/own-models/pick, /api/own-models/inspect, /api/own-models/remove, /api/speed-test, /api/brain-place/*, /api/guppi-cal/*, /api/rent/* | those engines' installers, Hugging Face search, brain files picked by hand, the running engine (speed test, calibration), rented machines (rental.js) |
 | Games | /api/adventure/*, /api/games/* | the adventure and word games with their saved stories |
 
 ## Settings (config.rs, settings.rs)
@@ -461,11 +464,55 @@ Writes that stay Node's, and what each would take:
 
 | Route | What it would take |
 |---|---|
-| POST /api/models/download of an engine or a brain behind a Hugging Face account | engines.js installEngine (GitHub's release archives, unpacking, stopping llama-server) and reading HF_TOKEN from the locked secrets (signedFetch). Model downloads, Ollama pulls, the equip plan and thenJob are ported (shop.rs, live.rs) |
-| POST /api/setup/answer with an engine to download | installEngine, as above (the rest of the card is ported in group "agent") |
-| POST /api/engines/back, /remove | swapping engine folders with their .previous copy and stopping the running engine |
+| POST /api/models/download of a brain behind a Hugging Face account, or of LibreOffice, OpenSCAD, the audio workshop, Kokoro, Chatterbox or the 3D workshop | reading HF_TOKEN from the locked secrets (signedFetch); the engines' own installers (engines.js e.install) and afterEngineInstall (uv, Python packages, voice models). Model downloads, Ollama pulls, the other engines, the equip plan and thenJob are ported (shop.rs, engine_install.rs, live.rs) |
+| POST /api/setup/answer with one of those engines to download | as above (the rest of the card is ported in group "agent") |
 
 POST /api/models/move and /remove change the download list (moveDownload, removeDownload), not model files.
+
+## Engine installs and updates (engine_install.rs)
+
+engines.js installEngine, installOverlay, fetchMissing, goBackEngine and removeEngine, run by the shop (shop.rs) for
+an `engine:<id>` download as ModelShop does: one engine at a time beside the model downloads, the phases finding,
+downloading, checking, unpacking and done, Pause noting "Paused. An engine starts over when resumed.", and the
+finished entry's note `<archive> (<version>)`. `engine:<id>@newest` takes the newest build instead of the tested
+one, `engine:<id>@missing` fetches only the files an incomplete update was waiting for. Before llama.cpp or Brain
+Engine changes, Bob's engine is stopped (the status engine and the chat desk's link, Brain::stop_engines).
+
+- The release is found as Node finds it (the tested tag, else the last 15 releases), its archive picked for this
+  computer with the CUDA runtime beside it on Windows and x64 Linux with an NVIDIA card. The download is allowed only
+  from Hugging Face and GitHub (github.com, githubusercontent.com), and the host it ends at is checked again. It is
+  checked against GitHub's sha256 digest or the pinned one (needsPin engines refuse a tag or sum that doesn't match),
+  unpacked with tar (unzip for a .zip on Linux), moved up out of build/bin, its libraries lifted next to the program,
+  made runnable, and checked for missing parts: an update that lacks the program or its ggml and llama libraries is
+  kept aside in `<folder>.incomplete` with bob-incomplete.json until @missing brings them. The tried build (Windows:
+  a signed program that answers --list-devices) goes in with the old one kept in `<folder>.previous`; bob-<id>.json
+  marks it and a manual engine-blocked.json is cleared. Brain Engine goes on top of llama.cpp's tested build.
+- Go back swaps the folder with its .previous copy and writes engine-blocked.json (manual) or clears it when going
+  back again; Remove deletes the folder with its .previous and .incomplete copies. Both answer 403 from another
+  computer, 409 with Node's reason, and `restart` true for llama.cpp and Brain Engine.
+- Tested in tests/engine_installs.rs against a fake GitHub on this computer (its API pages through `Outside`, release
+  links redirected to githubusercontent.com, tar played by the fake): the tested build in, an update keeping the old
+  one, Go back twice and Remove; an incomplete update held aside and finished by @missing; Brain Engine over
+  llama.cpp; damaged, unchecked, off-site and untrusted-redirect downloads refused; Pause and Resume. Never the
+  internet: Node only downloads from GitHub, so installs are not in parity. Parity covers Go back and Remove on the
+  engines home.
+
+Differences from Node, and Node's ways kept:
+
+- GitHub's API is asked through `Outside` with a connect timeout only (Node allows 30 seconds in all), and the archive
+  is streamed with a connect timeout and the two-minute quiet guard, never a whole-request timeout.
+- Redirects are followed by hand (up to 20), with the final host checked as Node checks it.
+- On Linux, a .zip needs the computer's unzip, as in Node; Lightsmith has no unzip of its own, and says so when unzip
+  is missing.
+- Folders are read in name order (Node takes the system's order), and tar runs without a working folder of its own
+  (it is given the target with -C, as in Node).
+- @missing with no version noted keeps Node's note "<archive> (null)".
+- Node works out its engine paths (llamacpp.exe) once at start, so after Remove of Brain Engine its GET /api/models
+  still says brainsNow "brainengine" until Bob restarts (the answer says restart: true); Rust reads the folders again
+  on each call. The engines home asks GET /api/models before that Remove.
+- Not ported: the engine keeper (Node's daily check for engine updates and its install when Bob is idle, withBob);
+  LibreOffice's and OpenSCAD's installers and the set-ups after a download (501, above). Windows' trial run and CUDA
+  runtime are unit-tested only: unproven in our lab, as we have yet to test, on Windows and Mac.
 
 
 ## Brain placement, context, GUPPI, speed and engine releases (place.rs, speed.rs, releases.rs)
