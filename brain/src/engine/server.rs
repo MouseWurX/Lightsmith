@@ -168,6 +168,10 @@ pub struct Dots {
     n: u32,
     told: i32,
     started: bool,
+    /// The end of the last piece when it stopped inside a progress line ("load_progress: text_mo", or the whole key
+    /// with its number still to come). A program can write one line in several pieces (Rust's eprintln does, and on
+    /// Windows a pipe hands each piece over on its own), so the next piece is read after it.
+    carry: String,
 }
 impl Dots {
     pub fn feed(&mut self, d: &str) -> Option<u8> {
@@ -177,7 +181,14 @@ impl Dots {
         }
         let mut at: i64 = -1;
         let key = "load_progress: text_model ";
-        let mut rest = d;
+        let joined = std::mem::take(&mut self.carry) + d;
+        // Keep a progress line that this piece cut off, to read with the next one.
+        if let Some(i) = joined.rfind(key).filter(|i| joined[i + key.len()..].is_empty()) {
+            self.carry = joined[i..].to_string();
+        } else if let Some(k) = (1..key.len()).rev().find(|k| joined.ends_with(&key[..*k])) {
+            self.carry = key[..k].to_string();
+        }
+        let mut rest = joined.as_str();
         while let Some(i) = rest.find(key) {
             let tail = &rest[i + key.len()..];
             let digits: String = tail.chars().take_while(|c| c.is_ascii_digit()).collect();
@@ -685,5 +696,15 @@ mod tests {
         let mut d = Dots::default();
         assert_eq!(d.feed("....."), Some(5));
         assert_eq!(d.feed("model.gguf 1.5 ..."), None);
+    }
+
+    #[test]
+    fn a_progress_line_written_in_pieces_still_counts() {
+        let mut d = super::Dots::default();
+        assert_eq!(d.feed("load_progress: text_model "), None);
+        assert_eq!(d.feed("0"), Some(0));
+        assert_eq!(d.feed("\n"), None);
+        assert_eq!(d.feed("load_progr"), None);
+        assert_eq!(d.feed("ess: text_model 40\n"), Some(40));
     }
 }
