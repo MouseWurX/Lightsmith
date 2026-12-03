@@ -86,14 +86,15 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | forge-writes | POST /api/lab/forge/{plan,save,allow} (forge.rs) | ported, parity on the same homes (every brain source, lesson sets with parts ticked off, ways of teaching, targets, surgery edits, caps, saved and refused plans, the start switch); off by default (cut-over group). POST /api/lab/forge/{start,stop,hf} stay Node's (the Forge process, rented machines, Hugging Face) |
 | 4 | lab-writes | POST /api/lab/mode, /api/lab/recheck, /api/lab/pipeline/save, /api/lab/pipeline/skip (lab_writes.rs) | ported, parity on the forge home (Pro and Simple, the recheck switch with a value that is not true, pipelines with no name, no steps, unknown steps, a first step taking from the one before, key-named fields and key-shaped words left out, saved again keeping when it was made; skipping and unskipping steps, a step by its digits, steps past the end, no step, no pipeline, and a pipeline whose steps are text); off by default (group "lab-writes"). Node behaviour kept: the skip answer lists the skipped steps in the order they were added while the file keeps them sorted; the skip file is spaced by one and the save by two; a pipeline file with no slug is written again as pipelines/undefined.json; a pipeline whose steps are text counts each letter as a step |
 | 4 | lab-writes: file jobs | POST /api/lab/recipe, /save, /compare, /engine, /forge/allow, /mypack/import, /mypack/delete, /challenge/log, /set, /set/remove, /ladder/delete, /use (lab_jobs.rs) | ported, parity on the lab-jobs home (74 answers: recipes cleaned every way and saved over one of the same name, Save as Markdown, CSV, JSON and a picture, Compare of two and three records with and without a saved copy, the engine pick, the Forge switch, packs with every kind of check and every problem, a Challenges log read and saved, the lesson viewer's search, filters and pages, lessons taken out by key and by file, ladders deleted, Use in Bob for a plain, a mixed and a refusals-out brain); off by default (group "lab-writes", cut-over: /challenge/log and /use read the run list Node holds in memory). See "The Lab's file jobs" below for the Node behaviour kept and what answers 501 |
-| 4 | lab-jobs: stopping | POST /api/lab/stop, /peek/stop, /step/stop, /protocol/stop (lab_jobs.rs) | ported with nothing running, parity on the lab-jobs home; cut-over (group "lab-jobs"): the Lab's job and Peek inside's engine are Node's memory, and a running step or protocol step answers 501 by name (stopping it means ending a program Node started) |
+| 4 | lab-jobs: stopping | POST /api/lab/stop, /peek/stop, /step/stop, /protocol/stop (lab_jobs.rs; /peek/stop in lab_peek.rs) | ported with nothing running, parity on the lab-jobs home; cut-over (group "lab-jobs"): /peek/stop lets go of the engine the Lab holds (tests/lab_run.rs), and a running step or protocol step answers 501 by name (stopping it means ending a program Node started) |
 | 4 | lab-jobs: the job runner | POST /api/lab/start, /api/lab/stop (lab_run.rs, lab_cut.rs, lab_quiz.rs) | ported, tested with fake engines (tests/lab_run.rs: a make job from start to its measurement records, Stop while a program runs, a program that fails, a server only on the processor and one that never starts, the checks before a job, Try it first, a coverage cut folded) and the cutters byte for byte against Bob's (cut, fold at F16 and BF16, a reader without sight or hearing, the busiest experts); cut-over (group "lab-jobs"): the run list and the one job are held in memory as Node holds them. See "The Lab's job runner" below |
 | 4 | lab-jobs: Challenges and the ladder | POST /api/lab/challenge, /ladder, /ladder/ask (lab_packs.rs, lab_challenge.rs, lab_ladder.rs) | ported, tested with fake engines (tests/lab_run.rs: the checks before a challenge, a run of many packs with an own pack, the guard with an own refusal lesson and llama-bench, a wobble run and a stopped one, a ladder with its perplexity and its question, a ladder stopped and its checks); cut-over (group "lab-jobs"). See "Challenges and the ladder" below |
+| 4 | lab-jobs: Peek inside, the switch, the usage map | POST /api/lab/peek/ask, /peek/switch, /peek/stop, /usage/start (lab_peek.rs) | ported, tested with fake engines (tests/lab_run.rs: a question with a mask, a count of experts per word and a tally, the engine held and asked again, let go on Stop, after its idle while, by another job and when the brain stops; the checks and an engine without the trace; experts switched off in a brain file and back on byte for byte; a usage map with Try it without, and one stopped); cut-over (group "lab-jobs"). See "Peek inside, the switch and the usage map" below |
 | 4 | lab-jobs: a lesson set as a zip | POST /api/lab/set/export (lab_export.rs) | ported, tested (tests/lab_run.rs: a lesson set exported, its check, the folder and zip-already-there refusals; the scrub rules and the zip parts as unit tests); cut-over (group "lab-jobs"). See "A lesson set as a zip" below |
 | 4 | lab-plans | POST /api/lab/plan, /estimate, /write/plan, /build/plan, /ladder/plan, /step/check, /protocol/check (lab_plans.rs) | ported, parity on 2 plan homes (lab-plans: brains made of experts at full size and as running files, one that groups its experts, dense ones, a reader that sees and hears and one that only sees, a file that isn't a brain, lesson sets of several skills and one, a set the sweep can score and sets it can't, a Forge with some of its scripts, a Lab brain whose name is taken, past runs and rented runs measured; lab-plans-bare: no engine, no Forge); off by default (group "lab-plans", cut-over: the estimate reads the run list Node holds in memory). See "The Lab's plans" below |
 | 4 | lab-plans: usage | POST /api/lab/usage, /peek (group "lab-plans"), /recipes/apply, /peek/keep (group "lab-writes") (lab_usage.rs) | ported, parity on 2 usage homes and the bare plans home (lab-usage: a brain made of experts with a saved usage map of three things, a full-size one whose router has a bias and a note of experts switched off, tallies with no brain, a null brain, no things and a byte-order mark, a dense brain, a file that isn't a brain, an engine whose build reports its experts through the library beside it; lab-usage-old: an engine build that doesn't, a switch note of another version; lab-plans-bare: no engine, no lesson sets); off by default (cut-over: Peek inside's live switch reads what Node learned from its last question). See "The usage map read back" below |
 | 4 | lab-plans: home ways, guard practice | POST /api/lab/home/plan (group "lab-plans"), /guard/save (group "lab-writes") (lab_home.rs, lab_guard.rs) | ported, parity on the lab-home home (relatives of one full-size brain to mix and stack, brains that differ in kind, height, vocabulary and in keeping one setting per layer, a big one, a running file, a file that isn't a brain, a Lab brain whose name is taken and a file already there; every way to mix, ranges to stack of every shape, the refusal habit with every switch; lessons saved with and without a system line, settings and styles) and on lab-plans-bare (no engine); off by default (cut-over with the Lab's other plans and writes). See "The home ways and guard practice" below |
-| 4 | lab: jobs | POST /api/lab/* (left: write, build, build/survey, build/sample, set/export, challenge, ladder, ladder/ask, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save, home/start, refusals/try, peek/ask, peek/switch, step/run, pipeline/go, protocol/run, queue, mistakes, library/add, guard/chat, learn/*, senses, full, diffusion, lessons, usage/start) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
+| 4 | lab: jobs | POST /api/lab/* (left: write, build, build/survey, build/sample, set/export, challenge, ladder, ladder/ask, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save, home/start, refusals/try, step/run, pipeline/go, protocol/run, queue, mistakes, library/add, guard/chat, learn/*, senses, full, diffusion, lessons) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter) |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent (rent.rs) | ported, parity on 6 rent homes (rentals of every service and card, a card named after an object's own names, repeated and broken rentals, limits as text, a ledger with rows this month and before, times and dollars as text, rows that aren't rows; switches, limits and lists of the wrong shapes; a null rental, null limits and a null ledger row; a locked-box home whose key a rental names); cut-over: the machines running, the leftovers found at start, the Hire it approval and the ledger are Node's memory (Rust gives a Node that has hired nothing since it started). A saved rental without a good id answers 501 (Node gives it a new random id on every read) |
 | 4 | rent-writes | POST /api/rent/{settings,add,find,price,edit,remove,stop,stop-leftover,check,answer,forget} (rent.rs) | ported, parity on the same homes (each privacy card before a service goes on, adds refused and made with and without the slot, Find it and Check the price without a key or at a plain address, edits refused and made, removing the slotted rental); off by default (cut-over group). Find it and Check the price ask the service's model list through `Outside` only with that service's key (unit-tested with a fake; tests never reach a service). Rust starts and stops no machine: Stop answers with nothing stopped, Stop on a leftover answers 404, Look again answers 501 when a machine service is on with its key (Node asks the service), and the Hire it card is always too old (the cards are made in an agent turn on Node) |
@@ -819,8 +820,8 @@ here counts, serves or switches. Node behaviour kept:
   expert count, each thing weighed the same. Two brains on the same file are one brain (the first), as in labBrains.
 - POST /api/lab/peek is peekView with the switch card, asked from any device; another device gets keepFile '' (added
   even when there is no tally). The live switch's "this build doesn't report its experts" comes from scanning the
-  engine program and the llama libraries beside it for the trace fields, as traceBuilt does. Node also remembers what
-  its last Peek inside question found (peekTraceOk); Lightsmith runs no questions, so only the scan counts. A router
+  engine program and the llama libraries beside it for the trace fields, as traceBuilt does, unless a Peek inside
+  question has already found out (peekTraceOk, held by the Lab since POST /api/lab/peek/ask is ported). A router
   bias counts only as one F32 or F16 row per layer; the switch note's layers come in JavaScript's key order (number
   keys first) and a layer whose list is text counts its letters.
 - POST /api/lab/recipes/apply is applyRecipe: the budget is the card less 1.5 GB (16 GB when none is known), sizes use
@@ -878,7 +879,7 @@ here counts, serves or switches. Node behaviour kept:
   - "Bob's brain on the card" is the brain Lightsmith's own engine holds (agent link `current`); Node asks its engine
     for every loaded brain using the card. With `unload`, the engine lets go of it first.
   - The Forge console's loaded-brain check is not ported (the console is Node's).
-  - Peek inside's engine is let go of before a job in Node; Lightsmith holds none yet, so there is nothing to free.
+  - Peek inside's engine is let go of before a job, as in Node (lab_peek.rs holds it).
 - Node behaviour kept: the folded-experts number in the report is summed over every layer while the log line says
   "per layer"; a fold with no counts (an expert list) adds Node's note and weighs each kept expert half; a skill with
   too few lessons is counted on all of them and noted; Try it first's full score stands in as the compare score
@@ -916,6 +917,47 @@ here counts, serves or switches. Node behaviour kept:
   its lab-done carries no error. Not kept: ownRefusalAsks reads SETTINGS by name, and Node's quirk there (a setting
   named like an Object method) is not copied. Errand files with number-like names come in sorted order in Node
   (Object.keys) and in written order here; whether any errand uses one is unproven in our lab, as we have yet to test.
+
+## Peek inside, the switch and the usage map (lab_peek.rs)
+
+- POST /api/lab/peek/ask is lab-peek-jobs.js peekAsk with lab-peek.js askTraced, readTrace, tallyTrace and
+  addToTally, and experts-per-word.js cleanPerWord, sendPerWord and speedGuessWords. The checks come in Node's order
+  (the question, the brain, its experts, Keep only these made from the lit counts, experts per word, Brain Engine
+  there, a trace found missing before, the Lab on, a job, Gaming, Bob's brain on the card when a new engine is
+  needed). Brain Engine is started for the brain (4,096 of room, on the card, then the processor) and held by the Lab
+  (lab_run.rs Peek) between questions; the next question on the same brain uses it. Experts per word go first, then
+  the mask (checked with checkKeep), then the question, and both are put back afterwards, even when the question
+  failed. A question is the Lab's job while it runs (not on the run list), so Stop ends it.
+- The held engine is let go (its server stopped, asked first and made to after five seconds) three idle minutes after
+  the last question (the timer holds the Lab weakly), when any other Lab job starts, on POST /api/lab/peek/stop or
+  /peek/switch, when the engine has no trace, and when the Lab itself goes: the brain stopping drops the Lab and with
+  it the server. Unproven in our lab, as we have yet to test: a brain program killed outright (no destructors run)
+  leaves the engine running, as Node's does.
+- POST /api/lab/peek/switch is switchExperts with lab-switch.js: the brain's own brain let go first (the file
+  changes), the keep file from the lit counts or the tally (peekKeep), the brain switched back on, then the experts
+  the list leaves off set to -1e30 (F32) or -65504 (F16) in the router bias, the first values saved beside the brain
+  first (<file>.experts-off.json, compact). `back` puts back exactly what was there and removes the note.
+- POST /api/lab/usage/start is lab-usage.js startUsage and goUsage: a fingerprint, one llama-imatrix count per thing
+  (the Lab test's parts, chats, each skill of a lesson set, a file or folder) at the room and chunks countShape gives
+  (on the card, then `-ngl 0`), and with `tryWithout` the Lab test on Brain Engine with every expert and without the
+  cold and faint ones. peek-counts.json and the keep file are written compact at the end (mergePeek, keepFromPeek).
+- Divergences, on purpose:
+  - The question is streamed (`"stream": true` on /completion; Lamplight sends the trace with the last piece) with a
+    connect timeout and the /health check while it is quiet; Node gives it 300 seconds whole. /apply-template, the
+    expert mask and experts per word are small requests with a 30-second read limit, as in Node.
+  - Thinking is off for the question (`enable_thinking: false`), as Node asks by default; no thinking budget.
+  - A trace row naming an expert number of 65,536 or more leaves that number out; Node would grow the row to it.
+  - "A file or folder of my own" takes a whole path only: Node reads a relative one from its own working folder,
+    which Lightsmith doesn't share.
+  - Stop during a question answers "This operation was aborted" (Node's words for an aborted fetch); an engine that
+    is lost says why in Rust's words, where Node says "fetch failed".
+- Node behaviour kept: a count equal to the brain's own is not sent; a mask from the lit counts is padded to one size
+  with the busiest; the tally adds to the thing "Peek inside" only on the same brain file (by fingerprint), and a
+  tally's earlier "tried" is kept. A switch whose list keeps every expert fails after the brain was put back on, so
+  the brain is left as it came. The usage map lets Peek inside's engine stay loaded (startUsage has no freePeek). The
+  usage map's counter keeps the last 4000 characters of what it wrote to stderr and says "<name> stopped: <last
+  line>"; the Lab test's text for a part is read many times over and noted as short; a thing named twice counts once.
+  A thing's id is looked up only among the quiz's own parts (Node would also take names every object has).
 
 ## A lesson set as a zip (lab_export.rs)
 
