@@ -55,19 +55,20 @@ fn has_things(peek: &Option<Value>) -> bool {
 // ---------------------------------------------------------------- the coverage rule (lab-gguf.js coverageKeep)
 
 /// One count row per layer, or None for a layer without experts.
-type Counts = Vec<Option<Vec<f64>>>;
+pub(crate) type Counts = Vec<Option<Vec<f64>>>;
 
-struct Share {
-    name: Value,
-    average: f64,
-    worst: f64,
-    worst_layer: Value,
+pub(crate) struct Share {
+    pub name: Value,
+    pub average: f64,
+    pub worst: f64,
+    pub worst_layer: Value,
 }
 
-struct Coverage {
-    keep: Vec<Option<Vec<usize>>>,
-    k: f64,
-    shares: Vec<Share>,
+pub(crate) struct Coverage {
+    pub keep: Vec<Option<Vec<usize>>>,
+    pub k: f64,
+    pub shares: Vec<Share>,
+    pub sizes: Vec<usize>,
 }
 
 /// counts read as numbers; Err when a row isn't a list of numbers (Node would do arithmetic on whatever is there).
@@ -85,7 +86,7 @@ fn counts_of(v: Option<&Value>) -> Result<Counts, Reply> {
 
 /// coverageKeep: per layer, the experts that hold `cover` of every skill's routing (`strong_cover` for the strong
 /// skills), padded with the busiest overall to K (the largest such set, or `keep`), then cut to `max` / raised to `min`.
-fn coverage_keep(skills: &[(Value, Counts)], cover: f64, strong: &[String], strong_cover: f64, keep: f64, max: f64, min: f64) -> Coverage {
+pub(crate) fn coverage_keep(skills: &[(Value, Counts)], cover: f64, strong: &[String], strong_cover: f64, keep: f64, max: f64, min: f64) -> Coverage {
     let l = skills.iter().map(|s| s.1.len()).max().unwrap_or(0);
     let e = skills.iter().flat_map(|s| s.1.iter().flatten().map(|r| r.len())).max().unwrap_or(0);
     let covering = |row: &[f64], c: f64| -> Vec<usize> {
@@ -218,7 +219,7 @@ fn coverage_keep(skills: &[(Value, Counts)], cover: f64, strong: &[String], stro
             }
         })
         .collect();
-    Coverage { keep: out, k, shares }
+    Coverage { keep: out, k, shares, sizes }
 }
 
 fn pct(x: f64) -> Value {
