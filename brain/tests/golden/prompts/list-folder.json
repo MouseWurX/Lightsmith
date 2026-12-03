@@ -15,112 +15,112 @@
         {
           "type": "start",
           "text": "What is in my garden folder?",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "9d1db2dd",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "id": "d7f4da51",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "list_folder",
           "summary": "list ~/inn/garden",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "list_folder",
           "summary": "list ~/inn/garden",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "garden ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "folder ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "beds ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "folder, ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Plan-2.md ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "seeds.txt.",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "017e8872",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "id": "e1e5b001",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your garden folder has a beds folder, Plan-2.md and seeds.txt.",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
@@ -130,7 +130,7 @@
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 9,
+              "ms": 7,
               "chars": 71,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -138,30 +138,30 @@
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 10,
+              "ms": 6,
               "chars": 42,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "017e8872",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "id": "e1e5b001",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+          "turnId": "d29da590-ed88-4d98-89ae-3cae664768f5",
           "sessionId": "main"
         }
       ],
@@ -170,13 +170,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+              "id": "d29da590-ed88-4d98-89ae-3cae664768f5",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in my garden folder?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360483,
+              "at": 1773480360666,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -192,14 +192,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+              "id": "d29da590-ed88-4d98-89ae-3cae664768f5",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in my garden folder?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360483,
-              "startedAt": 1773480360486,
+              "at": 1773480360666,
+              "startedAt": 1773480360670,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -215,14 +215,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+              "id": "d29da590-ed88-4d98-89ae-3cae664768f5",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in my garden folder?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360483,
-              "startedAt": 1773480360486,
+              "at": 1773480360666,
+              "startedAt": 1773480360670,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -276,15 +276,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "684bd0e4-4340-4ed0-8863-9ae897d820a0",
+              "id": "d29da590-ed88-4d98-89ae-3cae664768f5",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is in my garden folder?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360483,
-              "startedAt": 1773480360486,
-              "doneAt": 1773480361228,
+              "at": 1773480360666,
+              "startedAt": 1773480360670,
+              "doneAt": 1773480361538,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -313,8 +313,8 @@
         {
           "role": "user",
           "content": "What is in my garden folder?",
-          "at": 1773480360490,
-          "id": "9d1db2dd"
+          "at": 1773480360675,
+          "id": "d7f4da51"
         },
         {
           "role": "assistant",
@@ -340,8 +340,8 @@
               }
             }
           ],
-          "id": "a348ba55",
-          "at": 1773480361226
+          "id": "74d59a1f",
+          "at": 1773480361534
         },
         {
           "role": "tool",
@@ -360,14 +360,14 @@
         {
           "role": "assistant",
           "content": "Your garden folder has a beds folder, Plan-2.md and seeds.txt.",
-          "id": "017e8872",
-          "at": 1773480361181,
+          "id": "e1e5b001",
+          "at": 1773480361455,
           "steps": [
             {
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 9,
+              "ms": 7,
               "chars": 71,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -375,7 +375,7 @@
               "tool": "list_folder",
               "what": "list ~/inn/garden",
               "ok": true,
-              "ms": 10,
+              "ms": 6,
               "chars": 42,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -386,7 +386,22 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (28 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (28 characters) | turn d29da590",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn d29da590",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn d29da590",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn d29da590",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (2 calls) | turn d29da590",
+        "- 2026-03-14, 09:26 | tool | 2 look-ups side by side: list_folder, list_folder | turn d29da590",
+        "- 2026-03-14, 09:26 | tool | list ~/inn/garden | turn d29da590",
+        "- 2026-03-14, 09:26 | tool | list ~/inn/garden | turn d29da590",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn d29da590",
+        "- 2026-03-14, 09:26 | loop | step 2: checking | turn d29da590",
+        "- 2026-03-14, 09:26 | loop | step 2: answering | turn d29da590",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 0.9 s | turn d29da590"
+      ]
     }
   ],
   "replies": [

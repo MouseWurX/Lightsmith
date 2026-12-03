@@ -31,37 +31,37 @@
         {
           "type": "start",
           "text": "Tell me a short story about a lighthouse.",
-          "turnId": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+          "turnId": "0e513636-00ca-461a-937a-844b6843aa7e",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "c1c3092b",
-          "turnId": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+          "id": "993b8346",
+          "turnId": "0e513636-00ca-461a-937a-844b6843aa7e",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+          "turnId": "0e513636-00ca-461a-937a-844b6843aa7e",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "",
-          "turnId": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+          "turnId": "0e513636-00ca-461a-937a-844b6843aa7e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n*(Stopped.)*",
-          "turnId": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+          "turnId": "0e513636-00ca-461a-937a-844b6843aa7e",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+          "turnId": "0e513636-00ca-461a-937a-844b6843aa7e",
           "sessionId": "main"
         }
       ],
@@ -70,13 +70,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360492,
+              "at": 1773480360586,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -92,14 +92,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360492,
-              "startedAt": 1773480360496,
+              "at": 1773480360586,
+              "startedAt": 1773480360591,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -115,14 +115,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360492,
-              "startedAt": 1773480360496,
+              "at": 1773480360586,
+              "startedAt": 1773480360591,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -170,15 +170,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "cancelled",
               "status": "cancelled",
-              "at": 1773480360492,
-              "startedAt": 1773480360496,
-              "doneAt": 1773480361458,
+              "at": 1773480360586,
+              "startedAt": 1773480360591,
+              "doneAt": 1773480361606,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -212,11 +212,20 @@
         {
           "role": "user",
           "content": "Tell me a short story about a lighthouse.",
-          "at": 1773480360501,
-          "id": "c1c3092b"
+          "at": 1773480360597,
+          "id": "993b8346"
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (41 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (41 characters) | turn 0e513636",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 0e513636",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 0e513636",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 0e513636",
+        "- 2026-03-14, 09:26 | jobs | stop and wait words: \"stop\" for a working job",
+        "- 2026-03-14, 09:26 | turn | turn ended: Stop was pressed; 1 step, 0 retries, 0 corrections, 1 s | turn 0e513636"
+      ]
     },
     {
       "text": "stop",
@@ -226,73 +235,73 @@
         {
           "type": "start",
           "text": "stop",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "3057a791",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "id": "422fbb1f",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Stopped. ",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Nothing ",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "running ",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now.",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "d355ad10",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "id": "20a1d66e",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Stopped. Nothing is running now.",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "d355ad10",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "id": "20a1d66e",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+          "turnId": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
           "sessionId": "main"
         }
       ],
@@ -301,15 +310,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "cancelled",
               "status": "cancelled",
-              "at": 1773480360492,
-              "startedAt": 1773480360496,
-              "doneAt": 1773480361458,
+              "at": 1773480360586,
+              "startedAt": 1773480360591,
+              "doneAt": 1773480361606,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -320,13 +329,13 @@
               }
             },
             {
-              "id": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+              "id": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
               "sessionId": "main",
               "kind": "chat",
               "text": "stop",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480361807,
+              "at": 1773480361955,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -342,15 +351,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "cancelled",
               "status": "cancelled",
-              "at": 1773480360492,
-              "startedAt": 1773480360496,
-              "doneAt": 1773480361458,
+              "at": 1773480360586,
+              "startedAt": 1773480360591,
+              "doneAt": 1773480361606,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -361,14 +370,14 @@
               }
             },
             {
-              "id": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+              "id": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
               "sessionId": "main",
               "kind": "chat",
               "text": "stop",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361807,
-              "startedAt": 1773480361810,
+              "at": 1773480361955,
+              "startedAt": 1773480361958,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -384,15 +393,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "cancelled",
               "status": "cancelled",
-              "at": 1773480360492,
-              "startedAt": 1773480360496,
-              "doneAt": 1773480361458,
+              "at": 1773480360586,
+              "startedAt": 1773480360591,
+              "doneAt": 1773480361606,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -403,14 +412,14 @@
               }
             },
             {
-              "id": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+              "id": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
               "sessionId": "main",
               "kind": "chat",
               "text": "stop",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361807,
-              "startedAt": 1773480361810,
+              "at": 1773480361955,
+              "startedAt": 1773480361958,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -444,15 +453,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a61bfea5-746a-43bf-a2f7-0bd9288b4ff1",
+              "id": "0e513636-00ca-461a-937a-844b6843aa7e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "cancelled",
               "status": "cancelled",
-              "at": 1773480360492,
-              "startedAt": 1773480360496,
-              "doneAt": 1773480361458,
+              "at": 1773480360586,
+              "startedAt": 1773480360591,
+              "doneAt": 1773480361606,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -463,15 +472,15 @@
               }
             },
             {
-              "id": "4f216ebc-ab84-4a63-9c03-110b145e68ea",
+              "id": "6f34c343-0ce2-4212-b1e8-e23b0eb40f87",
               "sessionId": "main",
               "kind": "chat",
               "text": "stop",
               "state": "done",
               "status": "completed",
-              "at": 1773480361807,
-              "startedAt": 1773480361810,
-              "doneAt": 1773480361909,
+              "at": 1773480361955,
+              "startedAt": 1773480361958,
+              "doneAt": 1773480362134,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -500,8 +509,8 @@
         {
           "role": "user",
           "content": "Tell me a short story about a lighthouse.",
-          "at": 1773480360501,
-          "id": "c1c3092b"
+          "at": 1773480360597,
+          "id": "993b8346"
         },
         {
           "role": "system",
@@ -511,21 +520,30 @@
         {
           "role": "user",
           "content": "stop",
-          "at": 1773480361811,
-          "id": "3057a791"
+          "at": 1773480361960,
+          "id": "422fbb1f"
         },
         {
           "role": "assistant",
           "content": "Stopped. Nothing is running now.",
-          "id": "d355ad10",
-          "at": 1773480361855,
+          "id": "20a1d66e",
+          "at": 1773480362023,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (4 characters)",
+        "- 2026-03-14, 09:26 | honesty | an old ask with no answer, or an old carry-on note, was set aside before the new message | turn 6f34c343",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (4 characters) | turn 6f34c343",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 6f34c343",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 6f34c343",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 6f34c343",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.2 s | turn 6f34c343"
+      ]
     }
   ],
   "replies": [

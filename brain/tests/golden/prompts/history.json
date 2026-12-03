@@ -68,80 +68,80 @@
         {
           "type": "start",
           "text": "Remind me what we talked about.",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "5807c6a3",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "id": "bfe651c4",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board: ",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fixing ",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bike.",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "10799e6e",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "id": "f002a8a2",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your board: fixing the bike.",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "10799e6e",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "id": "f002a8a2",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+          "turnId": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
           "sessionId": "main"
         }
       ],
@@ -150,13 +150,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+              "id": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remind me what we talked about.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360520,
+              "at": 1773480360577,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -172,14 +172,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+              "id": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remind me what we talked about.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360520,
-              "startedAt": 1773480360527,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -195,14 +195,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+              "id": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remind me what we talked about.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360520,
-              "startedAt": 1773480360527,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -250,15 +250,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "1e06861e-1c15-41c9-bd4f-d582e2f634c8",
+              "id": "57b578b1-60a8-4c18-84ed-141822ce1ecc",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remind me what we talked about.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360527,
-              "doneAt": 1773480361250,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
+              "doneAt": 1773480361316,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -316,8 +316,8 @@
               }
             }
           ],
-          "id": "90f68f5f",
-          "at": 1773480361247
+          "id": "c7487f0d",
+          "at": 1773480361314
         },
         {
           "role": "tool",
@@ -334,21 +334,31 @@
         {
           "role": "user",
           "content": "Remind me what we talked about.",
-          "at": 1773480360533,
-          "id": "5807c6a3"
+          "at": 1773480360588,
+          "id": "bfe651c4"
         },
         {
           "role": "assistant",
           "content": "Your board: fixing the bike.",
-          "id": "10799e6e",
-          "at": 1773480361184,
+          "id": "f002a8a2",
+          "at": 1773480361253,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (31 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (31 characters) | turn 57b578b1",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 57b578b1",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 57b578b1",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 57b578b1",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 57b578b1",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 57b578b1",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.7 s | turn 57b578b1"
+      ]
     }
   ],
   "replies": [

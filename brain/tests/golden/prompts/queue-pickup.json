@@ -60,7 +60,7 @@
         },
         {
           "type": "asked",
-          "id": "328a7c6b",
+          "id": "10a240bb",
           "turnId": "a1b2c3d4-0000-4000-8000-000000000002",
           "sessionId": "main"
         },
@@ -133,7 +133,7 @@
         },
         {
           "type": "said",
-          "id": "2563840e",
+          "id": "f18ff46a",
           "turnId": "a1b2c3d4-0000-4000-8000-000000000002",
           "sessionId": "main"
         },
@@ -145,7 +145,7 @@
         },
         {
           "type": "answer-id",
-          "id": "2563840e",
+          "id": "f18ff46a",
           "turnId": "a1b2c3d4-0000-4000-8000-000000000002",
           "sessionId": "main"
         },
@@ -189,7 +189,7 @@
               "state": "working",
               "status": "in progress",
               "at": 1773480330000,
-              "startedAt": 1773480361775,
+              "startedAt": 1773480361871,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -223,7 +223,7 @@
               "state": "working",
               "status": "in progress",
               "at": 1773480330000,
-              "startedAt": 1773480361775,
+              "startedAt": 1773480361871,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -289,8 +289,8 @@
               "state": "done",
               "status": "completed",
               "at": 1773480330000,
-              "startedAt": 1773480361775,
-              "doneAt": 1773480362453,
+              "startedAt": 1773480361871,
+              "doneAt": 1773480362661,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -315,21 +315,30 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480361782,
-          "id": "328a7c6b"
+          "at": 1773480361881,
+          "id": "10a240bb"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: short and easy to call.",
-          "id": "2563840e",
-          "at": 1773480362407,
+          "id": "f18ff46a",
+          "at": 1773480362597,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | chat | Sam: a message (30 characters) | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.8 s | turn a1b2c3d4"
+      ]
     },
     {
       "text": "Thanks.",
@@ -339,55 +348,55 @@
         {
           "type": "start",
           "text": "Thanks.",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "a59e2eaf",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "id": "bad8cb51",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "You're ",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "welcome.",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "1f0db03c",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "id": "c8d4469d",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "You're welcome.",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "1f0db03c",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "id": "c8d4469d",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "d7a92216-af94-4006-aacc-ab8248505300",
+          "turnId": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
           "sessionId": "main"
         }
       ],
@@ -418,21 +427,21 @@
               "state": "done",
               "status": "completed",
               "at": 1773480330000,
-              "startedAt": 1773480361775,
-              "doneAt": 1773480362453,
+              "startedAt": 1773480361871,
+              "doneAt": 1773480362661,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
               "effort": "low"
             },
             {
-              "id": "d7a92216-af94-4006-aacc-ab8248505300",
+              "id": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362791,
+              "at": 1773480362980,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -470,22 +479,22 @@
               "state": "done",
               "status": "completed",
               "at": 1773480330000,
-              "startedAt": 1773480361775,
-              "doneAt": 1773480362453,
+              "startedAt": 1773480361871,
+              "doneAt": 1773480362661,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
               "effort": "low"
             },
             {
-              "id": "d7a92216-af94-4006-aacc-ab8248505300",
+              "id": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362791,
-              "startedAt": 1773480362795,
+              "at": 1773480362980,
+              "startedAt": 1773480362983,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -523,22 +532,22 @@
               "state": "done",
               "status": "completed",
               "at": 1773480330000,
-              "startedAt": 1773480361775,
-              "doneAt": 1773480362453,
+              "startedAt": 1773480361871,
+              "doneAt": 1773480362661,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
               "effort": "low"
             },
             {
-              "id": "d7a92216-af94-4006-aacc-ab8248505300",
+              "id": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362791,
-              "startedAt": 1773480362795,
+              "at": 1773480362980,
+              "startedAt": 1773480362983,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -594,23 +603,23 @@
               "state": "done",
               "status": "completed",
               "at": 1773480330000,
-              "startedAt": 1773480361775,
-              "doneAt": 1773480362453,
+              "startedAt": 1773480361871,
+              "doneAt": 1773480362661,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
               "effort": "low"
             },
             {
-              "id": "d7a92216-af94-4006-aacc-ab8248505300",
+              "id": "d10c2b02-32be-4f0e-a04d-b6d5a31c5b03",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362791,
-              "startedAt": 1773480362795,
-              "doneAt": 1773480362877,
+              "at": 1773480362980,
+              "startedAt": 1773480362983,
+              "doneAt": 1773480363123,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -639,14 +648,14 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480361782,
-          "id": "328a7c6b"
+          "at": 1773480361881,
+          "id": "10a240bb"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: short and easy to call.",
-          "id": "2563840e",
-          "at": 1773480362407,
+          "id": "f18ff46a",
+          "at": 1773480362597,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -655,21 +664,29 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480362796,
-          "id": "a59e2eaf"
+          "at": 1773480362985,
+          "id": "bad8cb51"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "1f0db03c",
-          "at": 1773480362852,
+          "id": "c8d4469d",
+          "at": 1773480363074,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (7 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (7 characters) | turn d10c2b02",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn d10c2b02",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn d10c2b02",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn d10c2b02",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.1 s | turn d10c2b02"
+      ]
     }
   ],
   "replies": [

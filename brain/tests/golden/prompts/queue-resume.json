@@ -57,7 +57,7 @@
         },
         {
           "type": "asked",
-          "id": "d2f90038",
+          "id": "8c28d7b0",
           "turnId": "a1b2c3d4-0000-4000-8000-000000000001",
           "sessionId": "main"
         },
@@ -154,7 +154,7 @@
         },
         {
           "type": "said",
-          "id": "c980365a",
+          "id": "87eb916c",
           "turnId": "a1b2c3d4-0000-4000-8000-000000000001",
           "sessionId": "main"
         },
@@ -214,7 +214,7 @@
         },
         {
           "type": "said",
-          "id": "4176e7b4",
+          "id": "f1191def",
           "turnId": "a1b2c3d4-0000-4000-8000-000000000001",
           "sessionId": "main"
         },
@@ -250,7 +250,7 @@
         },
         {
           "type": "answer-id",
-          "id": "4176e7b4",
+          "id": "f1191def",
           "turnId": "a1b2c3d4-0000-4000-8000-000000000001",
           "sessionId": "main"
         },
@@ -278,8 +278,8 @@
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360307,
-              "startedAt": 1773480361808,
+              "at": 1773480360417,
+              "startedAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -297,8 +297,8 @@
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360307,
-              "startedAt": 1773480361808,
+              "at": 1773480360417,
+              "startedAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -354,9 +354,9 @@
               "text": "Put buying seeds on my board, then tell me what else to plant.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360307,
-              "startedAt": 1773480361808,
-              "doneAt": 1773480362566,
+              "at": 1773480360417,
+              "startedAt": 1773480361919,
+              "doneAt": 1773480362723,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -381,8 +381,8 @@
         {
           "role": "user",
           "content": "Put buying seeds on my board, then tell me what else to plant.\n\n[Bob note, not from the user: Bob was closed (an update, a restart or a crash) while working on this message, and has opened again. Carry on from where you stopped. Don't greet the user again or start over.\nAlready finished. Do NOT do these again:\n1. notice_board {\"action\":\"add\",\"item\":\"Buy seeds\"} -> Added \"Buy seeds\" to Side quests.\nDo the next step that is still left, then answer.\n]",
-          "at": 1773480361815,
-          "id": "d2f90038",
+          "at": 1773480361930,
+          "id": "8c28d7b0",
           "text": "Put buying seeds on my board, then tell me what else to plant."
         },
         {
@@ -393,8 +393,8 @@
         {
           "role": "assistant",
           "content": "Buying seeds is on your board. Beans and lettuce are easy to plant next.",
-          "id": "4176e7b4",
-          "at": 1773480362551,
+          "id": "f1191def",
+          "at": 1773480362703,
           "correction": "Bob didn't put it on the to-do list you asked for. Ask again, or put it another way.",
           "steps": [
             {
@@ -414,7 +414,21 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | chat | Sam: a message (62 characters) | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | handoff | asked for todo and it didn't happen; one more go | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | toolbox | trying again ran nothing new; the first answer stays | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | handoff | Bob didn't put it on the to-do list you asked for. Ask again, or put it another way. | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn a1b2c3d4",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 2 retries, 1 correction, 0.8 s | turn a1b2c3d4"
+      ]
     }
   ],
   "replies": [

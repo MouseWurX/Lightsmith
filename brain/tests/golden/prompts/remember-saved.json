@@ -18,149 +18,149 @@
         {
           "type": "start",
           "text": "Remember that I like black tea now, and that I have a dog.",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "7f80ff02",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "id": "b19e2854",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "remember",
           "summary": "remember: Sam likes black tea",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "7f80ff02",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "askId": "b19e2854",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "remember",
           "summary": "remember: Sam likes black tea",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "7f80ff02",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "askId": "b19e2854",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "remember",
           "summary": "remember: Sam has a  dog",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "7f80ff02",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "askId": "b19e2854",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Got ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it: ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "black ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tea ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now, ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "you ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "have ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dog.",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "a88aa686",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "id": "6fa4a404",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Got it: black tea now, and you have a dog.",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
@@ -178,7 +178,7 @@
               "tool": "remember",
               "what": "remember: Sam likes black tea",
               "ok": true,
-              "ms": 5,
+              "ms": 7,
               "chars": 49,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -186,30 +186,30 @@
               "tool": "remember",
               "what": "remember: Sam has a  dog",
               "ok": true,
-              "ms": 4,
+              "ms": 7,
               "chars": 11,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "a88aa686",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "id": "6fa4a404",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "turnId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "sessionId": "main"
         }
       ],
@@ -218,13 +218,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360485,
+              "at": 1773480360618,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -240,14 +240,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -263,14 +263,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -312,14 +312,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -335,66 +335,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
-              "pics": 0,
-              "delegatedTo": null,
-              "steps": [],
-              "effort": "low",
-              "home": {
-                "title": "",
-                "folder": "<HOME>/home/inn/painter"
-              }
-            }
-          ]
-        },
-        {
-          "type": "status",
-          "state": "thinking",
-          "detail": "",
-          "model": "qwen3.6:27b"
-        },
-        {
-          "type": "queue",
-          "jobs": [
-            {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
-              "sessionId": "main",
-              "kind": "chat",
-              "text": "Remember that I like black tea now, and that I have a dog.",
-              "state": "working",
-              "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
-              "pics": 0,
-              "delegatedTo": null,
-              "steps": [],
-              "effort": "low",
-              "home": {
-                "title": "",
-                "folder": "<HOME>/home/inn/painter"
-              }
-            }
-          ]
-        },
-        {
-          "type": "queue",
-          "jobs": [
-            {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
-              "sessionId": "main",
-              "kind": "chat",
-              "text": "Remember that I like black tea now, and that I have a dog.",
-              "state": "working",
-              "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -416,14 +364,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -439,14 +387,66 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Remember that I like black tea now, and that I have a dog.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Remember that I like black tea now, and that I have a dog.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -474,15 +474,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8b5feeee-4906-4809-a897-e410a5905b58",
+              "id": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that I like black tea now, and that I have a dog.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360485,
-              "startedAt": 1773480360488,
-              "doneAt": 1773480361298,
+              "at": 1773480360618,
+              "startedAt": 1773480360624,
+              "doneAt": 1773480361559,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -511,8 +511,8 @@
         {
           "role": "user",
           "content": "Remember that I like black tea now, and that I have a dog.",
-          "at": 1773480360493,
-          "id": "7f80ff02"
+          "at": 1773480360632,
+          "id": "b19e2854"
         },
         {
           "role": "assistant",
@@ -528,8 +528,8 @@
               }
             }
           ],
-          "id": "73b3f47c",
-          "at": 1773480361296
+          "id": "bb50e8f7",
+          "at": 1773480361556
         },
         {
           "role": "tool",
@@ -553,8 +553,8 @@
               }
             }
           ],
-          "id": "a1b006d1",
-          "at": 1773480361296
+          "id": "63a8bf98",
+          "at": 1773480361556
         },
         {
           "role": "tool",
@@ -577,8 +577,8 @@
               }
             }
           ],
-          "id": "55868a6b",
-          "at": 1773480361296
+          "id": "5623a3b9",
+          "at": 1773480361556
         },
         {
           "role": "tool",
@@ -590,8 +590,8 @@
         {
           "role": "assistant",
           "content": "Got it: black tea now, and you have a dog.",
-          "id": "a88aa686",
-          "at": 1773480361251,
+          "id": "6fa4a404",
+          "at": 1773480361493,
           "steps": [
             {
               "tool": "remember",
@@ -605,7 +605,7 @@
               "tool": "remember",
               "what": "remember: Sam likes black tea",
               "ok": true,
-              "ms": 5,
+              "ms": 7,
               "chars": 49,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -613,7 +613,7 @@
               "tool": "remember",
               "what": "remember: Sam has a  dog",
               "ok": true,
-              "ms": 4,
+              "ms": 7,
               "chars": 11,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -626,10 +626,10 @@
       ],
       "changes": [
         {
-          "name": "596ded58e6fa4120d62a.json",
+          "name": "1f6496d86d444a83b63f.json",
           "sessionId": "main",
-          "askId": "7f80ff02",
-          "jobId": "8b5feeee-4906-4809-a897-e410a5905b58",
+          "askId": "b19e2854",
+          "jobId": "5b2b3a5d-b2a9-41e4-b7b3-95a3def7519a",
           "bytes": 680,
           "files": [
             {
@@ -637,7 +637,7 @@
               "existed": true,
               "tool": "remember",
               "blob": true,
-              "after": "cee27fb6ef797654aa10d9b630974a36dde6d473895a9be3586685c1c4b63b0f"
+              "after": "ec6f6b0e5e8a3cbebec967794d56ff9a5d9f3fa3a22b3469a192ed6b14b4a0bc"
             },
             {
               "file": "<HOME>/home/inn/bob-memory.md",
@@ -648,6 +648,25 @@
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (58 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (58 characters) | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | tool | remember: Sam likes black tea | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | tool | remember: Sam likes black tea | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 3: acting (1 call) | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | tool | remember: Sam has a dog | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 4: reading | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 4: checking | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | loop | step 4: answering | turn 5b2b3a5d",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 4 steps, 0 retries, 0 corrections, 0.9 s | turn 5b2b3a5d"
       ]
     }
   ],

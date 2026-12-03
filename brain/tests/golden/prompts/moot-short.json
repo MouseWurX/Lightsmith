@@ -15,98 +15,98 @@
         {
           "type": "start",
           "text": "What is a good name for a cat?",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "🛰 Bob calls a moot in The Idle Process. He drafts on the big brain (qwen3.6:27b), then Bobby Tables checks it (qwen3.6:27b). Slower, more careful. Patches is asleep on the warm part of the server rack.",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "c7d69576",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "id": "59117c78",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit. ",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "It ",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short ",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly.",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "92a95597",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "id": "64dc30c0",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Short reply, so the moot skipped the second look.",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Biscuit. It is short and friendly.",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "92a95597",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "id": "64dc30c0",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "4062df48-9825-4cda-85b4-028dacb265ba",
+          "turnId": "e1b41849-0a0e-461b-a305-0772a436040a",
           "sessionId": "main"
         }
       ],
@@ -115,13 +115,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "4062df48-9825-4cda-85b4-028dacb265ba",
+              "id": "e1b41849-0a0e-461b-a305-0772a436040a",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360506,
+              "at": 1773480360611,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -137,14 +137,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "4062df48-9825-4cda-85b4-028dacb265ba",
+              "id": "e1b41849-0a0e-461b-a305-0772a436040a",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360506,
-              "startedAt": 1773480360510,
+              "at": 1773480360611,
+              "startedAt": 1773480360616,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -160,14 +160,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "4062df48-9825-4cda-85b4-028dacb265ba",
+              "id": "e1b41849-0a0e-461b-a305-0772a436040a",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360506,
-              "startedAt": 1773480360510,
+              "at": 1773480360611,
+              "startedAt": 1773480360616,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -215,15 +215,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "4062df48-9825-4cda-85b4-028dacb265ba",
+              "id": "e1b41849-0a0e-461b-a305-0772a436040a",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360506,
-              "startedAt": 1773480360510,
-              "doneAt": 1773480361202,
+              "at": 1773480360611,
+              "startedAt": 1773480360616,
+              "doneAt": 1773480361358,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -249,21 +249,32 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360515,
-          "id": "c7d69576"
+          "at": 1773480360623,
+          "id": "59117c78"
         },
         {
           "role": "assistant",
           "content": "Biscuit. It is short and friendly.",
-          "id": "92a95597",
-          "at": 1773480361145,
+          "id": "64dc30c0",
+          "at": 1773480361281,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (30 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (30 characters) | turn e1b41849",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn e1b41849",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn e1b41849",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn e1b41849",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn e1b41849",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn e1b41849",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.7 s | turn e1b41849",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: this chat's reading wasn't saved (slot save: 404)"
+      ]
     }
   ],
   "replies": [

@@ -18,27 +18,27 @@
         {
           "type": "start",
           "text": "Please save my packing list.",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "b204a8b9",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "id": "e16bd52a",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "write_file",
           "summary": "write ~/inn/packing.txt",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
@@ -52,65 +52,65 @@
               "url": "/api/file?path=<HOME>%2Fhome%2Finn%2Fpacking.txt",
               "bytes": 12,
               "canOpen": true,
-              "at": 1773480361169,
+              "at": 1773480361314,
               "tool": "write_file"
             }
           ],
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "b204a8b9",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "askId": "e16bd52a",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Saved ",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "packing.txt ",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "in ",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "inn.",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "bb6c861b",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "id": "d481e37b",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Saved packing.txt in the inn.",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
@@ -120,30 +120,30 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "bb6c861b",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "id": "d481e37b",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "turnId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "sessionId": "main"
         }
       ],
@@ -152,13 +152,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360492,
+              "at": 1773480360601,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -174,14 +174,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -197,14 +197,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -246,14 +246,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -269,14 +269,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -304,15 +304,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -341,8 +341,8 @@
         {
           "role": "user",
           "content": "Please save my packing list.",
-          "at": 1773480360500,
-          "id": "b204a8b9"
+          "at": 1773480360613,
+          "id": "e16bd52a"
         },
         {
           "role": "assistant",
@@ -359,8 +359,8 @@
               }
             }
           ],
-          "id": "d6adb29f",
-          "at": 1773480361256
+          "id": "1a61d865",
+          "at": 1773480361424
         },
         {
           "role": "tool",
@@ -372,8 +372,8 @@
         {
           "role": "assistant",
           "content": "Saved packing.txt in the inn.",
-          "id": "bb6c861b",
-          "at": 1773480361214,
+          "id": "d481e37b",
+          "at": 1773480361362,
           "media": [
             {
               "type": "file",
@@ -388,7 +388,7 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -401,10 +401,10 @@
       ],
       "changes": [
         {
-          "name": "beffd76f7dd565ecbf48.json",
+          "name": "e39ab56cc5e1aebb0883.json",
           "sessionId": "main",
-          "askId": "b204a8b9",
-          "jobId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "askId": "e16bd52a",
+          "jobId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "bytes": 572,
           "files": [
             {
@@ -412,7 +412,7 @@
               "existed": true,
               "tool": "write_file",
               "blob": true,
-              "after": "427fd030623c1790300060efdf68bd56ebe766a30ef61c402093e18aadf82cbf"
+              "after": "0ad1df94f52ef6fb00b99af13ddbd7c8c6c5eb2d2c635dd9070e824b4676f265"
             },
             {
               "file": "<HOME>/home/inn/packing.txt",
@@ -426,10 +426,23 @@
               "existed": false,
               "tool": "write_file",
               "blob": false,
-              "after": "212e99dcc600148e2b65b8e3884a64db930ad51c109160e7e2d18d658a24b929"
+              "after": "1d1115684e57a0bf6db80d4afdde24217e727bea5754097bf0df66bf33ef0d69"
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (28 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (28 characters) | turn ba11ee06",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn ba11ee06",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn ba11ee06",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn ba11ee06",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn ba11ee06",
+        "- 2026-03-14, 09:26 | tool | write ~/inn/packing.txt | turn ba11ee06",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn ba11ee06",
+        "- 2026-03-14, 09:26 | loop | step 2: checking | turn ba11ee06",
+        "- 2026-03-14, 09:26 | loop | step 2: answering | turn ba11ee06",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 0.8 s | turn ba11ee06"
       ]
     },
     {
@@ -441,36 +454,36 @@
         {
           "type": "start",
           "text": "Change first to one in my notes.",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "de00c054",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "id": "82c6137a",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/notes.md",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "d2f9a76b-bda5-4157-bc07-5abe995dce49",
+          "id": "8ac9143a-4eb3-4c33-8e9c-3ad07721195b",
           "text": "Edit <HOME>/home/Documents/notes.md",
           "diff": "- first\n+ one",
           "allowAll": true,
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "d2f9a76b-bda5-4157-bc07-5abe995dce49",
+          "id": "8ac9143a-4eb3-4c33-8e9c-3ad07721195b",
           "allowed": true,
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
@@ -484,65 +497,65 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fnotes.md",
               "bytes": 19,
               "canOpen": true,
-              "at": 1773480361721,
+              "at": 1773480361884,
               "tool": "edit_file"
             }
           ],
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "de00c054",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "askId": "82c6137a",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "notes ",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "say ",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "one ",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now.",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "0de450d1",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "id": "822fb5b6",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Your notes say one now.",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
@@ -552,30 +565,30 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": true,
-              "ms": 11,
+              "ms": 8,
               "chars": 80,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "0de450d1",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "id": "822fb5b6",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+          "turnId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
           "sessionId": "main"
         }
       ],
@@ -584,15 +597,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -603,13 +616,13 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480361604,
+              "at": 1773480361768,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -625,15 +638,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -644,14 +657,14 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -667,15 +680,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -686,14 +699,14 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -733,15 +746,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -752,14 +765,14 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -775,15 +788,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -794,14 +807,14 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -829,15 +842,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -848,15 +861,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -885,8 +898,8 @@
         {
           "role": "user",
           "content": "Please save my packing list.",
-          "at": 1773480360500,
-          "id": "b204a8b9"
+          "at": 1773480360613,
+          "id": "e16bd52a"
         },
         {
           "role": "assistant",
@@ -903,8 +916,8 @@
               }
             }
           ],
-          "id": "d6adb29f",
-          "at": 1773480361256
+          "id": "1a61d865",
+          "at": 1773480361424
         },
         {
           "role": "tool",
@@ -916,8 +929,8 @@
         {
           "role": "assistant",
           "content": "Saved packing.txt in the inn.",
-          "id": "bb6c861b",
-          "at": 1773480361214,
+          "id": "d481e37b",
+          "at": 1773480361362,
           "media": [
             {
               "type": "file",
@@ -932,7 +945,7 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -945,8 +958,8 @@
         {
           "role": "user",
           "content": "Change first to one in my notes.",
-          "at": 1773480361607,
-          "id": "de00c054"
+          "at": 1773480361773,
+          "id": "82c6137a"
         },
         {
           "role": "assistant",
@@ -964,8 +977,8 @@
               }
             }
           ],
-          "id": "34b64eb1",
-          "at": 1773480361771
+          "id": "dbc6b05a",
+          "at": 1773480361952
         },
         {
           "role": "tool",
@@ -977,8 +990,8 @@
         {
           "role": "assistant",
           "content": "Your notes say one now.",
-          "id": "0de450d1",
-          "at": 1773480361749,
+          "id": "822fb5b6",
+          "at": 1773480361919,
           "media": [
             {
               "type": "file",
@@ -993,7 +1006,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": true,
-              "ms": 11,
+              "ms": 8,
               "chars": 80,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -1006,40 +1019,10 @@
       ],
       "changes": [
         {
-          "name": "36c6ebdad540b2a21337.json",
+          "name": "e39ab56cc5e1aebb0883.json",
           "sessionId": "main",
-          "askId": "de00c054",
-          "jobId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
-          "bytes": 1638,
-          "files": [
-            {
-              "file": "<HOME>/home/inn/bob/queue.json",
-              "existed": true,
-              "tool": "edit_file",
-              "blob": true,
-              "after": "68bb3e4b591c311895b54e76237bed93df89ecbc9c1f44d795ed40f91d0340ec"
-            },
-            {
-              "file": "<HOME>/home/Documents/notes.md",
-              "existed": true,
-              "tool": "edit_file",
-              "blob": true,
-              "after": "16d8259be0fca15e2a583ff4ec14791192f76d0ff739214fb204d63b71f17c9f"
-            },
-            {
-              "file": "<HOME>/home/inn/bob/made.json",
-              "existed": true,
-              "tool": "edit_file",
-              "blob": true,
-              "after": "c86efb76526d0c8cc6375fa99f7c8e36497fcc825e61d83758e73bff5b45a660"
-            }
-          ]
-        },
-        {
-          "name": "beffd76f7dd565ecbf48.json",
-          "sessionId": "main",
-          "askId": "b204a8b9",
-          "jobId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "askId": "e16bd52a",
+          "jobId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "bytes": 572,
           "files": [
             {
@@ -1047,7 +1030,7 @@
               "existed": true,
               "tool": "write_file",
               "blob": true,
-              "after": "427fd030623c1790300060efdf68bd56ebe766a30ef61c402093e18aadf82cbf"
+              "after": "0ad1df94f52ef6fb00b99af13ddbd7c8c6c5eb2d2c635dd9070e824b4676f265"
             },
             {
               "file": "<HOME>/home/inn/packing.txt",
@@ -1061,10 +1044,52 @@
               "existed": false,
               "tool": "write_file",
               "blob": false,
-              "after": "212e99dcc600148e2b65b8e3884a64db930ad51c109160e7e2d18d658a24b929"
+              "after": "1d1115684e57a0bf6db80d4afdde24217e727bea5754097bf0df66bf33ef0d69"
+            }
+          ]
+        },
+        {
+          "name": "f017397e61193117287f.json",
+          "sessionId": "main",
+          "askId": "82c6137a",
+          "jobId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
+          "bytes": 1638,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "daf5e84fb5512e7a428fb76654d84c3ce2f5ea2fe52581474ac919c4d417cf87"
+            },
+            {
+              "file": "<HOME>/home/Documents/notes.md",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "16d8259be0fca15e2a583ff4ec14791192f76d0ff739214fb204d63b71f17c9f"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "b1e35481c3d2e2b260a529128e6cc8c53b2182c7f7dbfcf786df7047790f90c2"
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (32 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (32 characters) | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | approval | allowed: Edit <HOME>/home/Documents/notes.md | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | tool | edit ~/Documents/notes.md | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | loop | step 2: checking | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | loop | step 2: answering | turn 93df8a7f",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 0.2 s | turn 93df8a7f"
       ]
     },
     {
@@ -1080,55 +1105,55 @@
         {
           "type": "start",
           "text": "Thanks.",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "05008be3",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "id": "cc41980e",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "You're ",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "welcome.",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "a363441a",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "id": "ca1cb384",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "You're welcome.",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "a363441a",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "id": "ca1cb384",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "56cfdc41-0179-482a-ab36-9b27777856b8",
+          "turnId": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
           "sessionId": "main"
         }
       ],
@@ -1137,15 +1162,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1156,15 +1181,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1175,13 +1200,13 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362113,
+              "at": 1773480362279,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1197,15 +1222,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1216,15 +1241,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1235,14 +1260,14 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1258,15 +1283,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1277,15 +1302,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1296,14 +1321,14 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1337,15 +1362,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1356,15 +1381,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1375,15 +1400,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1412,8 +1437,8 @@
         {
           "role": "user",
           "content": "Please save my packing list.",
-          "at": 1773480360500,
-          "id": "b204a8b9"
+          "at": 1773480360613,
+          "id": "e16bd52a"
         },
         {
           "role": "assistant",
@@ -1430,8 +1455,8 @@
               }
             }
           ],
-          "id": "d6adb29f",
-          "at": 1773480361256
+          "id": "1a61d865",
+          "at": 1773480361424
         },
         {
           "role": "tool",
@@ -1443,8 +1468,8 @@
         {
           "role": "assistant",
           "content": "Saved packing.txt in the inn.",
-          "id": "bb6c861b",
-          "at": 1773480361214,
+          "id": "d481e37b",
+          "at": 1773480361362,
           "media": [
             {
               "type": "file",
@@ -1459,7 +1484,7 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -1472,8 +1497,8 @@
         {
           "role": "user",
           "content": "Change first to one in my notes.",
-          "at": 1773480361607,
-          "id": "de00c054"
+          "at": 1773480361773,
+          "id": "82c6137a"
         },
         {
           "role": "assistant",
@@ -1491,8 +1516,8 @@
               }
             }
           ],
-          "id": "34b64eb1",
-          "at": 1773480361771
+          "id": "dbc6b05a",
+          "at": 1773480361952
         },
         {
           "role": "tool",
@@ -1504,8 +1529,8 @@
         {
           "role": "assistant",
           "content": "Your notes say one now.",
-          "id": "0de450d1",
-          "at": 1773480361749,
+          "id": "822fb5b6",
+          "at": 1773480361919,
           "media": [
             {
               "type": "file",
@@ -1520,7 +1545,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": true,
-              "ms": 11,
+              "ms": 8,
               "chars": 80,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -1533,14 +1558,14 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480362116,
-          "id": "05008be3"
+          "at": 1773480362284,
+          "id": "cc41980e"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "a363441a",
-          "at": 1773480362153,
+          "id": "ca1cb384",
+          "at": 1773480362341,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -1549,40 +1574,10 @@
       ],
       "changes": [
         {
-          "name": "36c6ebdad540b2a21337.json",
+          "name": "e39ab56cc5e1aebb0883.json",
           "sessionId": "main",
-          "askId": "de00c054",
-          "jobId": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
-          "bytes": 1638,
-          "files": [
-            {
-              "file": "<HOME>/home/inn/bob/queue.json",
-              "existed": true,
-              "tool": "edit_file",
-              "blob": true,
-              "after": "68bb3e4b591c311895b54e76237bed93df89ecbc9c1f44d795ed40f91d0340ec"
-            },
-            {
-              "file": "<HOME>/home/Documents/notes.md",
-              "existed": true,
-              "tool": "edit_file",
-              "blob": true,
-              "after": "16d8259be0fca15e2a583ff4ec14791192f76d0ff739214fb204d63b71f17c9f"
-            },
-            {
-              "file": "<HOME>/home/inn/bob/made.json",
-              "existed": true,
-              "tool": "edit_file",
-              "blob": true,
-              "after": "c86efb76526d0c8cc6375fa99f7c8e36497fcc825e61d83758e73bff5b45a660"
-            }
-          ]
-        },
-        {
-          "name": "beffd76f7dd565ecbf48.json",
-          "sessionId": "main",
-          "askId": "b204a8b9",
-          "jobId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "askId": "e16bd52a",
+          "jobId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "bytes": 572,
           "files": [
             {
@@ -1590,7 +1585,7 @@
               "existed": true,
               "tool": "write_file",
               "blob": true,
-              "after": "427fd030623c1790300060efdf68bd56ebe766a30ef61c402093e18aadf82cbf"
+              "after": "0ad1df94f52ef6fb00b99af13ddbd7c8c6c5eb2d2c635dd9070e824b4676f265"
             },
             {
               "file": "<HOME>/home/inn/packing.txt",
@@ -1604,10 +1599,48 @@
               "existed": false,
               "tool": "write_file",
               "blob": false,
-              "after": "212e99dcc600148e2b65b8e3884a64db930ad51c109160e7e2d18d658a24b929"
+              "after": "1d1115684e57a0bf6db80d4afdde24217e727bea5754097bf0df66bf33ef0d69"
+            }
+          ]
+        },
+        {
+          "name": "f017397e61193117287f.json",
+          "sessionId": "main",
+          "askId": "82c6137a",
+          "jobId": "93df8a7f-3f31-477b-9d00-9eb835432d26",
+          "bytes": 1638,
+          "files": [
+            {
+              "file": "<HOME>/home/inn/bob/queue.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "daf5e84fb5512e7a428fb76654d84c3ce2f5ea2fe52581474ac919c4d417cf87"
+            },
+            {
+              "file": "<HOME>/home/Documents/notes.md",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "16d8259be0fca15e2a583ff4ec14791192f76d0ff739214fb204d63b71f17c9f"
+            },
+            {
+              "file": "<HOME>/home/inn/bob/made.json",
+              "existed": true,
+              "tool": "edit_file",
+              "blob": true,
+              "after": "b1e35481c3d2e2b260a529128e6cc8c53b2182c7f7dbfcf786df7047790f90c2"
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (7 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (7 characters) | turn 12b31bde",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 12b31bde",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 12b31bde",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 12b31bde",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.1 s | turn 12b31bde"
       ],
       "undoResult": {
         "status": 200,
@@ -1625,7 +1658,7 @@
           "text": "Put back 2 files the way they were before that message. Left as it is: queue.json (changed since)."
         },
         "asks": [
-          "b204a8b9"
+          "e16bd52a"
         ],
         "files": {
           "Documents/notes.md": "# Notes\nfirst\nsecond\n",
@@ -1646,49 +1679,49 @@
         {
           "type": "start",
           "text": "And the packing list too, please undo that.",
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "dc75cb48",
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "id": "9304f0b8",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Done.",
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "6a3b5e93",
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "id": "cb8597b5",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Done.",
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "6a3b5e93",
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "id": "cb8597b5",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+          "turnId": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
           "sessionId": "main"
         }
       ],
@@ -1697,15 +1730,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1716,15 +1749,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1735,15 +1768,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1754,13 +1787,13 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362475,
+              "at": 1773480362693,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1776,15 +1809,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1795,15 +1828,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1814,15 +1847,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1833,14 +1866,14 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362475,
-              "startedAt": 1773480362476,
+              "at": 1773480362693,
+              "startedAt": 1773480362695,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1856,15 +1889,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1875,15 +1908,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1894,15 +1927,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1913,14 +1946,14 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362475,
-              "startedAt": 1773480362476,
+              "at": 1773480362693,
+              "startedAt": 1773480362695,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1954,15 +1987,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1973,15 +2006,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1992,15 +2025,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2011,15 +2044,15 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362475,
-              "startedAt": 1773480362476,
-              "doneAt": 1773480362519,
+              "at": 1773480362693,
+              "startedAt": 1773480362695,
+              "doneAt": 1773480362755,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2048,8 +2081,8 @@
         {
           "role": "user",
           "content": "Please save my packing list.",
-          "at": 1773480360500,
-          "id": "b204a8b9"
+          "at": 1773480360613,
+          "id": "e16bd52a"
         },
         {
           "role": "assistant",
@@ -2066,8 +2099,8 @@
               }
             }
           ],
-          "id": "d6adb29f",
-          "at": 1773480361256
+          "id": "1a61d865",
+          "at": 1773480361424
         },
         {
           "role": "tool",
@@ -2079,8 +2112,8 @@
         {
           "role": "assistant",
           "content": "Saved packing.txt in the inn.",
-          "id": "bb6c861b",
-          "at": 1773480361214,
+          "id": "d481e37b",
+          "at": 1773480361362,
           "media": [
             {
               "type": "file",
@@ -2095,7 +2128,7 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -2108,8 +2141,8 @@
         {
           "role": "user",
           "content": "Change first to one in my notes.",
-          "at": 1773480361607,
-          "id": "de00c054"
+          "at": 1773480361773,
+          "id": "82c6137a"
         },
         {
           "role": "assistant",
@@ -2127,8 +2160,8 @@
               }
             }
           ],
-          "id": "34b64eb1",
-          "at": 1773480361771
+          "id": "dbc6b05a",
+          "at": 1773480361952
         },
         {
           "role": "tool",
@@ -2140,8 +2173,8 @@
         {
           "role": "assistant",
           "content": "Your notes say one now.",
-          "id": "0de450d1",
-          "at": 1773480361749,
+          "id": "822fb5b6",
+          "at": 1773480361919,
           "media": [
             {
               "type": "file",
@@ -2156,7 +2189,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": true,
-              "ms": 11,
+              "ms": 8,
               "chars": 80,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -2169,14 +2202,14 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480362116,
-          "id": "05008be3"
+          "at": 1773480362284,
+          "id": "cc41980e"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "a363441a",
-          "at": 1773480362153,
+          "id": "ca1cb384",
+          "at": 1773480362341,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2185,14 +2218,14 @@
         {
           "role": "user",
           "content": "And the packing list too, please undo that.",
-          "at": 1773480362477,
-          "id": "dc75cb48"
+          "at": 1773480362696,
+          "id": "9304f0b8"
         },
         {
           "role": "assistant",
           "content": "Done.",
-          "id": "6a3b5e93",
-          "at": 1773480362514,
+          "id": "cb8597b5",
+          "at": 1773480362748,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2201,10 +2234,10 @@
       ],
       "changes": [
         {
-          "name": "beffd76f7dd565ecbf48.json",
+          "name": "e39ab56cc5e1aebb0883.json",
           "sessionId": "main",
-          "askId": "b204a8b9",
-          "jobId": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+          "askId": "e16bd52a",
+          "jobId": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
           "bytes": 572,
           "files": [
             {
@@ -2212,7 +2245,7 @@
               "existed": true,
               "tool": "write_file",
               "blob": true,
-              "after": "427fd030623c1790300060efdf68bd56ebe766a30ef61c402093e18aadf82cbf"
+              "after": "0ad1df94f52ef6fb00b99af13ddbd7c8c6c5eb2d2c635dd9070e824b4676f265"
             },
             {
               "file": "<HOME>/home/inn/packing.txt",
@@ -2226,10 +2259,18 @@
               "existed": false,
               "tool": "write_file",
               "blob": false,
-              "after": "212e99dcc600148e2b65b8e3884a64db930ad51c109160e7e2d18d658a24b929"
+              "after": "1d1115684e57a0bf6db80d4afdde24217e727bea5754097bf0df66bf33ef0d69"
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (43 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (43 characters) | turn 288eefe3",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 288eefe3",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 288eefe3",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 288eefe3",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.1 s | turn 288eefe3"
       ],
       "undoResult": {
         "status": 200,
@@ -2262,49 +2303,49 @@
         {
           "type": "start",
           "text": "Once more.",
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "2eedbf8b",
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "id": "3042830c",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Done.",
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "999b7c3f",
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "id": "2bb90a62",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Done.",
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "999b7c3f",
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "id": "2bb90a62",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+          "turnId": "aab10709-4df8-4a7b-8a76-a0acfd100967",
           "sessionId": "main"
         }
       ],
@@ -2313,15 +2354,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2332,15 +2373,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2351,15 +2392,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2370,15 +2411,15 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362475,
-              "startedAt": 1773480362476,
-              "doneAt": 1773480362519,
+              "at": 1773480362693,
+              "startedAt": 1773480362695,
+              "doneAt": 1773480362755,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2389,13 +2430,13 @@
               }
             },
             {
-              "id": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+              "id": "aab10709-4df8-4a7b-8a76-a0acfd100967",
               "sessionId": "main",
               "kind": "chat",
               "text": "Once more.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362834,
+              "at": 1773480363102,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2411,15 +2452,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2430,15 +2471,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2449,15 +2490,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2468,15 +2509,15 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362475,
-              "startedAt": 1773480362476,
-              "doneAt": 1773480362519,
+              "at": 1773480362693,
+              "startedAt": 1773480362695,
+              "doneAt": 1773480362755,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2487,14 +2528,14 @@
               }
             },
             {
-              "id": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+              "id": "aab10709-4df8-4a7b-8a76-a0acfd100967",
               "sessionId": "main",
               "kind": "chat",
               "text": "Once more.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362834,
-              "startedAt": 1773480362836,
+              "at": 1773480363102,
+              "startedAt": 1773480363104,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2510,15 +2551,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2529,15 +2570,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2548,15 +2589,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2567,15 +2608,15 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362475,
-              "startedAt": 1773480362476,
-              "doneAt": 1773480362519,
+              "at": 1773480362693,
+              "startedAt": 1773480362695,
+              "doneAt": 1773480362755,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2586,14 +2627,14 @@
               }
             },
             {
-              "id": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+              "id": "aab10709-4df8-4a7b-8a76-a0acfd100967",
               "sessionId": "main",
               "kind": "chat",
               "text": "Once more.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362834,
-              "startedAt": 1773480362836,
+              "at": 1773480363102,
+              "startedAt": 1773480363104,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2627,15 +2668,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "efd7c852-c93d-4cc0-b1cd-589f2ba488c5",
+              "id": "ba11ee06-c9ac-4552-bd5d-279ddb130d9e",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save my packing list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360492,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361257,
+              "at": 1773480360601,
+              "startedAt": 1773480360607,
+              "doneAt": 1773480361426,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2646,15 +2687,15 @@
               }
             },
             {
-              "id": "43b4b6ae-f6c5-45d5-8803-850e764b9814",
+              "id": "93df8a7f-3f31-477b-9d00-9eb835432d26",
               "sessionId": "main",
               "kind": "chat",
               "text": "Change first to one in my notes.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361604,
-              "startedAt": 1773480361606,
-              "doneAt": 1773480361772,
+              "at": 1773480361768,
+              "startedAt": 1773480361771,
+              "doneAt": 1773480361954,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2665,15 +2706,15 @@
               }
             },
             {
-              "id": "56cfdc41-0179-482a-ab36-9b27777856b8",
+              "id": "12b31bde-d96e-4459-91c6-072cb7aefc3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362113,
-              "startedAt": 1773480362115,
-              "doneAt": 1773480362162,
+              "at": 1773480362279,
+              "startedAt": 1773480362282,
+              "doneAt": 1773480362351,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2684,15 +2725,15 @@
               }
             },
             {
-              "id": "f51cf481-e277-4af3-a7b7-fd9e7ef9ac17",
+              "id": "288eefe3-481c-48c0-91cf-d1450fe18c3d",
               "sessionId": "main",
               "kind": "chat",
               "text": "And the packing list too, please undo that.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362475,
-              "startedAt": 1773480362476,
-              "doneAt": 1773480362519,
+              "at": 1773480362693,
+              "startedAt": 1773480362695,
+              "doneAt": 1773480362755,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2703,15 +2744,15 @@
               }
             },
             {
-              "id": "7b23855a-a8bc-4d40-b5d2-52d9ec3f9bf3",
+              "id": "aab10709-4df8-4a7b-8a76-a0acfd100967",
               "sessionId": "main",
               "kind": "chat",
               "text": "Once more.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362834,
-              "startedAt": 1773480362836,
-              "doneAt": 1773480362894,
+              "at": 1773480363102,
+              "startedAt": 1773480363104,
+              "doneAt": 1773480363159,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2740,8 +2781,8 @@
         {
           "role": "user",
           "content": "Please save my packing list.",
-          "at": 1773480360500,
-          "id": "b204a8b9"
+          "at": 1773480360613,
+          "id": "e16bd52a"
         },
         {
           "role": "assistant",
@@ -2758,8 +2799,8 @@
               }
             }
           ],
-          "id": "d6adb29f",
-          "at": 1773480361256
+          "id": "1a61d865",
+          "at": 1773480361424
         },
         {
           "role": "tool",
@@ -2771,8 +2812,8 @@
         {
           "role": "assistant",
           "content": "Saved packing.txt in the inn.",
-          "id": "bb6c861b",
-          "at": 1773480361214,
+          "id": "d481e37b",
+          "at": 1773480361362,
           "media": [
             {
               "type": "file",
@@ -2787,7 +2828,7 @@
               "tool": "write_file",
               "what": "write ~/inn/packing.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -2800,8 +2841,8 @@
         {
           "role": "user",
           "content": "Change first to one in my notes.",
-          "at": 1773480361607,
-          "id": "de00c054"
+          "at": 1773480361773,
+          "id": "82c6137a"
         },
         {
           "role": "assistant",
@@ -2819,8 +2860,8 @@
               }
             }
           ],
-          "id": "34b64eb1",
-          "at": 1773480361771
+          "id": "dbc6b05a",
+          "at": 1773480361952
         },
         {
           "role": "tool",
@@ -2832,8 +2873,8 @@
         {
           "role": "assistant",
           "content": "Your notes say one now.",
-          "id": "0de450d1",
-          "at": 1773480361749,
+          "id": "822fb5b6",
+          "at": 1773480361919,
           "media": [
             {
               "type": "file",
@@ -2848,7 +2889,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/notes.md",
               "ok": true,
-              "ms": 11,
+              "ms": 8,
               "chars": 80,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -2861,14 +2902,14 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480362116,
-          "id": "05008be3"
+          "at": 1773480362284,
+          "id": "cc41980e"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "a363441a",
-          "at": 1773480362153,
+          "id": "ca1cb384",
+          "at": 1773480362341,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2877,14 +2918,14 @@
         {
           "role": "user",
           "content": "And the packing list too, please undo that.",
-          "at": 1773480362477,
-          "id": "dc75cb48"
+          "at": 1773480362696,
+          "id": "9304f0b8"
         },
         {
           "role": "assistant",
           "content": "Done.",
-          "id": "6a3b5e93",
-          "at": 1773480362514,
+          "id": "cb8597b5",
+          "at": 1773480362748,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2893,14 +2934,14 @@
         {
           "role": "user",
           "content": "Once more.",
-          "at": 1773480362837,
-          "id": "2eedbf8b"
+          "at": 1773480363105,
+          "id": "3042830c"
         },
         {
           "role": "assistant",
           "content": "Done.",
-          "id": "999b7c3f",
-          "at": 1773480362889,
+          "id": "2bb90a62",
+          "at": 1773480363154,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2908,6 +2949,14 @@
         }
       ],
       "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (10 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (10 characters) | turn aab10709",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn aab10709",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn aab10709",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn aab10709",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.1 s | turn aab10709"
+      ],
       "undoResult": {
         "status": 400,
         "body": {

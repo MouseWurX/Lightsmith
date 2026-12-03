@@ -15,62 +15,62 @@
         {
           "type": "start",
           "text": "What is a good name for a cat?",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "483098ee",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "id": "5c74993c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Try ",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit.",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "5fa8c69e",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "id": "240c53ce",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Try Biscuit.",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "5fa8c69e",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "id": "240c53ce",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+          "turnId": "4c848fd3-fbe3-452a-99c2-620f28208355",
           "sessionId": "main"
         }
       ],
@@ -79,13 +79,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+              "id": "4c848fd3-fbe3-452a-99c2-620f28208355",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360574,
+              "at": 1773480360635,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -101,14 +101,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+              "id": "4c848fd3-fbe3-452a-99c2-620f28208355",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360574,
-              "startedAt": 1773480360579,
+              "at": 1773480360635,
+              "startedAt": 1773480360643,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -124,14 +124,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+              "id": "4c848fd3-fbe3-452a-99c2-620f28208355",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360574,
-              "startedAt": 1773480360579,
+              "at": 1773480360635,
+              "startedAt": 1773480360643,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -179,15 +179,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "16a75b34-b52a-44f6-9d99-463c69e8d73c",
+              "id": "4c848fd3-fbe3-452a-99c2-620f28208355",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360574,
-              "startedAt": 1773480360579,
-              "doneAt": 1773480361280,
+              "at": 1773480360635,
+              "startedAt": 1773480360643,
+              "doneAt": 1773480361409,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -216,21 +216,31 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360585,
-          "id": "483098ee"
+          "at": 1773480360650,
+          "id": "5c74993c"
         },
         {
           "role": "assistant",
           "content": "Try Biscuit.",
-          "id": "5fa8c69e",
-          "at": 1773480361231,
+          "id": "240c53ce",
+          "at": 1773480361335,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (30 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (30 characters) | turn 4c848fd3",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 4c848fd3",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 4c848fd3",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 4c848fd3",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 4c848fd3",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 4c848fd3",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.8 s | turn 4c848fd3"
+      ]
     }
   ],
   "replies": [

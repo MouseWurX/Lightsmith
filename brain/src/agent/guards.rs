@@ -1543,6 +1543,20 @@ pub fn wrap_note(why: &str, who: &str) -> String {
     }
 }
 
+/// loop-guard.js WRAP_LOGS: the logbook's line when a guard stops the tools.
+pub fn wrap_log(why: &str) -> &'static str {
+    match why {
+        "stale" => "5 rounds in a row found nothing new; the next round has no tools, so he answers",
+        "cycle" => "going back and forth between the same calls; the next round has no tools, so he answers",
+        "errors" => "every call failed 6 rounds in a row; the next round has no tools, so he says what failed",
+        "refused" => "3 calls in a row were refused by a safety rule; the next round has no tools, so he answers from what he has",
+        // CALLS_PER_TURN is Infinity in Node (no cap), so its line names it so.
+        "calls" => "Infinity tool calls this turn; the next round has no tools, so he answers",
+        "time" => "the job reached its time limit (the safety net); the next round has no tools, so he wraps up",
+        _ => "",
+    }
+}
+
 /// loop-guard.js LOUD_LINES.
 pub fn loud_line(why: &str) -> &'static str {
     match why {

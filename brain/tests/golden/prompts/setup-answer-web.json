@@ -15,32 +15,32 @@
         {
           "type": "start",
           "text": "Look up the weather in Oslo",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "d384a6c7",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "id": "f9dc45e9",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "offer_setup",
           "summary": "offer to set up: web",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "offer-setup",
-          "id": "fcb4c58e2ac3",
+          "id": "03b0da358334",
           "need": "web",
           "kind": "switch",
           "name": "Web search",
@@ -50,97 +50,97 @@
           "free": false,
           "folders": false,
           "carryOn": true,
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Web ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "search ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "off; ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "card ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "under ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "chat ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "turns ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on.",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "f9dc850d",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "id": "8297b843",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Web search is off; the card under the chat turns it on.",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
@@ -155,25 +155,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "f9dc850d",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "id": "8297b843",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "3523b134-c316-4894-9045-4eb64b397f0e",
+          "turnId": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
           "sessionId": "main"
         }
       ],
@@ -182,13 +182,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3523b134-c316-4894-9045-4eb64b397f0e",
+              "id": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
               "sessionId": "main",
               "kind": "research",
               "text": "Look up the weather in Oslo",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360604,
+              "at": 1773480360668,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -204,14 +204,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3523b134-c316-4894-9045-4eb64b397f0e",
+              "id": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
               "sessionId": "main",
               "kind": "research",
               "text": "Look up the weather in Oslo",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360604,
-              "startedAt": 1773480360608,
+              "at": 1773480360668,
+              "startedAt": 1773480360673,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -227,14 +227,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3523b134-c316-4894-9045-4eb64b397f0e",
+              "id": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
               "sessionId": "main",
               "kind": "research",
               "text": "Look up the weather in Oslo",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360604,
-              "startedAt": 1773480360608,
+              "at": 1773480360668,
+              "startedAt": 1773480360673,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -288,15 +288,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "3523b134-c316-4894-9045-4eb64b397f0e",
+              "id": "99502c18-4f1d-44af-ab64-17dbb6ec442e",
               "sessionId": "main",
               "kind": "research",
               "text": "Look up the weather in Oslo",
               "state": "done",
               "status": "completed",
-              "at": 1773480360604,
-              "startedAt": 1773480360608,
-              "doneAt": 1773480361420,
+              "at": 1773480360668,
+              "startedAt": 1773480360673,
+              "doneAt": 1773480361511,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -325,8 +325,8 @@
         {
           "role": "user",
           "content": "Look up the weather in Oslo",
-          "at": 1773480360614,
-          "id": "d384a6c7"
+          "at": 1773480360679,
+          "id": "f9dc45e9"
         },
         {
           "role": "assistant",
@@ -342,8 +342,8 @@
               }
             }
           ],
-          "id": "5f0c0b58",
-          "at": 1773480361418
+          "id": "eaa670db",
+          "at": 1773480361508
         },
         {
           "role": "tool",
@@ -355,8 +355,8 @@
         {
           "role": "assistant",
           "content": "Web search is off; the card under the chat turns it on.",
-          "id": "f9dc850d",
-          "at": 1773480361359,
+          "id": "8297b843",
+          "at": 1773480361440,
           "steps": [
             {
               "tool": "offer_setup",
@@ -373,7 +373,21 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | research: a message (27 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (27 characters) | turn 99502c18",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 99502c18",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 99502c18",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 99502c18",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 99502c18",
+        "- 2026-03-14, 09:26 | setup | offered to switch on web | turn 99502c18",
+        "- 2026-03-14, 09:26 | tool | offer to set up: web | turn 99502c18",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 99502c18",
+        "- 2026-03-14, 09:26 | loop | step 2: checking | turn 99502c18",
+        "- 2026-03-14, 09:26 | loop | step 2: answering | turn 99502c18",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 0.8 s | turn 99502c18"
+      ]
     },
     {
       "post": "/api/setup/answer",
@@ -416,8 +430,8 @@
         {
           "role": "user",
           "content": "Look up the weather in Oslo",
-          "at": 1773480360614,
-          "id": "d384a6c7"
+          "at": 1773480360679,
+          "id": "f9dc45e9"
         },
         {
           "role": "assistant",
@@ -433,8 +447,8 @@
               }
             }
           ],
-          "id": "5f0c0b58",
-          "at": 1773480361418
+          "id": "eaa670db",
+          "at": 1773480361508
         },
         {
           "role": "tool",
@@ -446,8 +460,8 @@
         {
           "role": "assistant",
           "content": "Web search is off; the card under the chat turns it on.",
-          "id": "f9dc850d",
-          "at": 1773480361359,
+          "id": "8297b843",
+          "at": 1773480361440,
           "steps": [
             {
               "tool": "offer_setup",
@@ -464,7 +478,8 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": []
     },
     {
       "post": "/api/setup/answer",
@@ -486,8 +501,8 @@
         {
           "role": "user",
           "content": "Look up the weather in Oslo",
-          "at": 1773480360614,
-          "id": "d384a6c7"
+          "at": 1773480360679,
+          "id": "f9dc45e9"
         },
         {
           "role": "assistant",
@@ -503,8 +518,8 @@
               }
             }
           ],
-          "id": "5f0c0b58",
-          "at": 1773480361418
+          "id": "eaa670db",
+          "at": 1773480361508
         },
         {
           "role": "tool",
@@ -516,8 +531,8 @@
         {
           "role": "assistant",
           "content": "Web search is off; the card under the chat turns it on.",
-          "id": "f9dc850d",
-          "at": 1773480361359,
+          "id": "8297b843",
+          "at": 1773480361440,
           "steps": [
             {
               "tool": "offer_setup",
@@ -534,7 +549,10 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | setup | Not now"
+      ]
     },
     {
       "post": "/api/setup/answer",
@@ -556,8 +574,8 @@
         {
           "role": "user",
           "content": "Look up the weather in Oslo",
-          "at": 1773480360614,
-          "id": "d384a6c7"
+          "at": 1773480360679,
+          "id": "f9dc45e9"
         },
         {
           "role": "assistant",
@@ -573,8 +591,8 @@
               }
             }
           ],
-          "id": "5f0c0b58",
-          "at": 1773480361418
+          "id": "eaa670db",
+          "at": 1773480361508
         },
         {
           "role": "tool",
@@ -586,8 +604,8 @@
         {
           "role": "assistant",
           "content": "Web search is off; the card under the chat turns it on.",
-          "id": "f9dc850d",
-          "at": 1773480361359,
+          "id": "8297b843",
+          "at": 1773480361440,
           "steps": [
             {
               "tool": "offer_setup",
@@ -604,7 +622,8 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": []
     }
   ],
   "replies": [

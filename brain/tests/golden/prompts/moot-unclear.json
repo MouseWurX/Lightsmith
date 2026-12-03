@@ -15,308 +15,308 @@
         {
           "type": "start",
           "text": "And a name for a dog?",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "🛰 Bob calls a moot in The Idle Process. He drafts on the big brain (qwen3.6:27b), then Bobby Tables checks it (qwen3.6:27b), and for code also checks the research and the plan before anything changes. Slower, more careful. Patches is asleep on the warm part of the server rack.",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "579a360c",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "id": "04083106",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Rex ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "good ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "pick: ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short, ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "easy ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "call ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "across ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "park, ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "suits ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dog ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "of ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "any ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "size. ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "If ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "you ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "want ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "more ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "choices, ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit, ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pepper ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Scout ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "too, ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Captain ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Barksalot ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "works ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "if ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dog ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "big ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "personality.",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ca0b73d1",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "id": "233078a5",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n---\n**Second look:**\n\n",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
@@ -324,92 +324,92 @@
           "hat": "reviewer",
           "label": "Review",
           "copy": "Bobby Tables",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Mostly ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fine, ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "though ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "reason ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "for ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Scout ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "would ",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "help.",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n🛰 **Moot over:** Bobby Tables checked: no clear verdict. Result: not finished. Bobby Tables's points above are still open.",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Rex is a good pick: it is short, easy to call across a park, and it suits a dog of any size. If you want more choices, Biscuit, Pepper and Scout are friendly too, and Captain Barksalot works if the dog has a big personality.",
           "checked": "🛰 **Moot over:** Bobby Tables checked: no clear verdict. Result: not finished. Bobby Tables's points above are still open.",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "ca0b73d1",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "id": "233078a5",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+          "turnId": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
           "sessionId": "main"
         }
       ],
@@ -418,13 +418,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+              "id": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a name for a dog?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360517,
+              "at": 1773480360676,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -440,14 +440,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+              "id": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360517,
-              "startedAt": 1773480360522,
+              "at": 1773480360676,
+              "startedAt": 1773480360681,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -463,14 +463,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+              "id": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360517,
-              "startedAt": 1773480360522,
+              "at": 1773480360676,
+              "startedAt": 1773480360681,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -512,14 +512,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+              "id": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a name for a dog?",
               "state": "working",
               "status": "delegated",
-              "at": 1773480360517,
-              "startedAt": 1773480360522,
+              "at": 1773480360676,
+              "startedAt": 1773480360681,
               "pics": 0,
               "delegatedTo": {
                 "hat": "reviewer",
@@ -533,7 +533,7 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "in progress",
-                  "at": 1773480361208
+                  "at": 1773480361491
                 }
               ],
               "effort": "extreme",
@@ -554,14 +554,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+              "id": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360517,
-              "startedAt": 1773480360522,
+              "at": 1773480360676,
+              "startedAt": 1773480360681,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -571,8 +571,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480361208,
-                  "doneAt": 1773480361226
+                  "at": 1773480361491,
+                  "doneAt": 1773480361504
                 }
               ],
               "effort": "extreme",
@@ -593,15 +593,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "c1368b73-1a3d-4f96-a34f-dca53a76ebfc",
+              "id": "611808f5-ecd4-4b5f-8f38-5d1ce7bb2db2",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360517,
-              "startedAt": 1773480360522,
-              "doneAt": 1773480361232,
+              "at": 1773480360676,
+              "startedAt": 1773480360681,
+              "doneAt": 1773480361512,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -611,8 +611,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480361208,
-                  "doneAt": 1773480361226
+                  "at": 1773480361491,
+                  "doneAt": 1773480361504
                 }
               ],
               "effort": "extreme",
@@ -637,14 +637,14 @@
         {
           "role": "user",
           "content": "And a name for a dog?",
-          "at": 1773480360527,
-          "id": "579a360c"
+          "at": 1773480360691,
+          "id": "04083106"
         },
         {
           "role": "assistant",
           "content": "Rex is a good pick: it is short, easy to call across a park, and it suits a dog of any size. If you want more choices, Biscuit, Pepper and Scout are friendly too, and Captain Barksalot works if the dog has a big personality.",
-          "id": "ca0b73d1",
-          "at": 1773480361161,
+          "id": "233078a5",
+          "at": 1773480361413,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -655,19 +655,31 @@
           "content": "Bobby Tables, second look: Mostly fine, though a reason for Scout would help.",
           "moot": "check",
           "step": true,
-          "id": "2703044c",
-          "at": 1773480361230
+          "id": "a2fbf4b5",
+          "at": 1773480361510
         },
         {
           "role": "assistant",
           "content": "🛰 **Moot over:** Bobby Tables checked: no clear verdict. Result: not finished. Bobby Tables's points above are still open.",
           "moot": "minutes",
           "step": true,
-          "id": "2769589a",
-          "at": 1773480361230
+          "id": "92943ea2",
+          "at": 1773480361510
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (21 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (21 characters) | turn 611808f5",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 611808f5",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 611808f5",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 611808f5",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 611808f5",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 611808f5",
+        "- 2026-03-14, 09:26 | moot | the reviewer gets the question (21 characters) and the answer (224 characters) | turn 611808f5",
+        "- 2026-03-14, 09:26 | moot | extreme: check:unclear | turn 611808f5",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 0.8 s | turn 611808f5"
+      ]
     }
   ],
   "replies": [

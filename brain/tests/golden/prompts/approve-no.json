@@ -19,187 +19,187 @@
         {
           "type": "start",
           "text": "What does plan.md in the inn say? Keep the gist in mind.",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "7a12c4e7",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "id": "390cd71c",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read plan.md",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "remember",
           "summary": "remember: Sam plants the tomatoes around May 20, after the last frost.",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "96793951-eaca-4c2b-824e-27ae9c20ac91",
+          "id": "421404fc-488e-4f59-ae88-d4e18a36924b",
           "text": "remember: Sam plants the tomatoes around May 20, after the last frost. (Bob read a web page or file just before this. Check it is what you asked for.)",
           "allowAll": false,
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "96793951-eaca-4c2b-824e-27ae9c20ac91",
+          "id": "421404fc-488e-4f59-ae88-d4e18a36924b",
           "allowed": false,
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "7a12c4e7",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "askId": "390cd71c",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "It ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "says ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "plant ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tomatoes ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "after ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "last ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "frost, ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "around ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "May ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "20. ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'll ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "keep ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "that ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "in ",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "mind.",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "d36ec633",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "id": "0433e976",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "It says to plant the tomatoes after the last frost, around May 20. I'll keep that in mind.",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
@@ -209,30 +209,30 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 2,
+              "ms": 4,
               "chars": 187,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "d36ec633",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "id": "0433e976",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "turnId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "sessionId": "main"
         }
       ],
@@ -241,13 +241,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e0a82456-9244-4cba-adc3-12698c8f9522",
+              "id": "8402d356-dfec-4924-a779-acf42e5777d9",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does plan.md in the inn say? Keep the gist in mind.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360482,
+              "at": 1773480360607,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -263,14 +263,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e0a82456-9244-4cba-adc3-12698c8f9522",
+              "id": "8402d356-dfec-4924-a779-acf42e5777d9",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does plan.md in the inn say? Keep the gist in mind.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360482,
-              "startedAt": 1773480360486,
+              "at": 1773480360607,
+              "startedAt": 1773480360617,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -286,14 +286,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e0a82456-9244-4cba-adc3-12698c8f9522",
+              "id": "8402d356-dfec-4924-a779-acf42e5777d9",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does plan.md in the inn say? Keep the gist in mind.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360482,
-              "startedAt": 1773480360486,
+              "at": 1773480360607,
+              "startedAt": 1773480360617,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -353,14 +353,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e0a82456-9244-4cba-adc3-12698c8f9522",
+              "id": "8402d356-dfec-4924-a779-acf42e5777d9",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does plan.md in the inn say? Keep the gist in mind.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360482,
-              "startedAt": 1773480360486,
+              "at": 1773480360607,
+              "startedAt": 1773480360617,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -388,15 +388,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e0a82456-9244-4cba-adc3-12698c8f9522",
+              "id": "8402d356-dfec-4924-a779-acf42e5777d9",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does plan.md in the inn say? Keep the gist in mind.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360482,
-              "startedAt": 1773480360486,
-              "doneAt": 1773480361269,
+              "at": 1773480360607,
+              "startedAt": 1773480360617,
+              "doneAt": 1773480361539,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -425,8 +425,8 @@
         {
           "role": "user",
           "content": "What does plan.md in the inn say? Keep the gist in mind.",
-          "at": 1773480360490,
-          "id": "7a12c4e7"
+          "at": 1773480360624,
+          "id": "390cd71c"
         },
         {
           "role": "assistant",
@@ -442,8 +442,8 @@
               }
             }
           ],
-          "id": "4a8c3bad",
-          "at": 1773480361268
+          "id": "5f453935",
+          "at": 1773480361537
         },
         {
           "role": "tool",
@@ -466,8 +466,8 @@
               }
             }
           ],
-          "id": "41485766",
-          "at": 1773480361268
+          "id": "384143fa",
+          "at": 1773480361537
         },
         {
           "role": "tool",
@@ -478,14 +478,14 @@
         {
           "role": "assistant",
           "content": "It says to plant the tomatoes after the last frost, around May 20. I'll keep that in mind.",
-          "id": "d36ec633",
-          "at": 1773480361221,
+          "id": "0433e976",
+          "at": 1773480361468,
           "steps": [
             {
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 2,
+              "ms": 4,
               "chars": 187,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -498,10 +498,10 @@
       ],
       "changes": [
         {
-          "name": "601c073fdc3901f88249.json",
+          "name": "1653d3e28f318c7f41bb.json",
           "sessionId": "main",
-          "askId": "7a12c4e7",
-          "jobId": "e0a82456-9244-4cba-adc3-12698c8f9522",
+          "askId": "390cd71c",
+          "jobId": "8402d356-dfec-4924-a779-acf42e5777d9",
           "bytes": 600,
           "files": [
             {
@@ -509,10 +509,27 @@
               "existed": true,
               "tool": "remember",
               "blob": true,
-              "after": "6dc79d6c301118a046f1efbfe9140aaec517f8855482a2f177a591b8bafd247b"
+              "after": "d3756a31a6b663f962c2130dde922c2a955fab961328fafd26804adbd40104c3"
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (56 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (56 characters) | turn 8402d356",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 8402d356",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 8402d356",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 8402d356",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 8402d356",
+        "- 2026-03-14, 09:26 | tool | read plan.md | turn 8402d356",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 8402d356",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn 8402d356",
+        "- 2026-03-14, 09:26 | approval | asking first: remember right after reading outside text | turn 8402d356",
+        "- 2026-03-14, 09:26 | approval | denied: remember: Sam plants the tomatoes around May 20, after the last frost. (Bob read a web page or file just before this. Check it is what you asked for.) | turn 8402d356",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn 8402d356",
+        "- 2026-03-14, 09:26 | loop | step 3: checking | turn 8402d356",
+        "- 2026-03-14, 09:26 | loop | step 3: answering | turn 8402d356",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 3 steps, 0 retries, 0 corrections, 0.9 s | turn 8402d356"
       ]
     }
   ],

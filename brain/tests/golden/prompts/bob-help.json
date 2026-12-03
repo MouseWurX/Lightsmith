@@ -15,189 +15,189 @@
         {
           "type": "start",
           "text": "Where do I turn on web search in your settings?",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "91c4ca4a",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "id": "ae2cf8b9",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "bob_help",
           "summary": "Help: web search switch",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Web ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "search ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "off ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "right ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now. ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Turn ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "with ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Web ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "search ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "button ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "next ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Effort ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "chat ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "page, ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "or ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "in ",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Settings.",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "da412be7",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "id": "a422e15c",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings.",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
@@ -207,30 +207,30 @@
               "tool": "bob_help",
               "what": "Help: web search switch",
               "ok": true,
-              "ms": 31,
+              "ms": 50,
               "chars": 8463,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "da412be7",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "id": "a422e15c",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+          "turnId": "c03b9350-706d-4119-9145-998335f8f931",
           "sessionId": "main"
         }
       ],
@@ -239,13 +239,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "id": "c03b9350-706d-4119-9145-998335f8f931",
               "sessionId": "main",
               "kind": "research",
               "text": "Where do I turn on web search in your settings?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360532,
+              "at": 1773480360759,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -261,14 +261,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "id": "c03b9350-706d-4119-9145-998335f8f931",
               "sessionId": "main",
               "kind": "research",
               "text": "Where do I turn on web search in your settings?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360532,
-              "startedAt": 1773480360535,
+              "at": 1773480360759,
+              "startedAt": 1773480360766,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -284,14 +284,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "id": "c03b9350-706d-4119-9145-998335f8f931",
               "sessionId": "main",
               "kind": "research",
               "text": "Where do I turn on web search in your settings?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360532,
-              "startedAt": 1773480360535,
+              "at": 1773480360759,
+              "startedAt": 1773480360766,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -345,15 +345,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "b2f01224-673d-41e8-8f19-a72a1369d7b1",
+              "id": "c03b9350-706d-4119-9145-998335f8f931",
               "sessionId": "main",
               "kind": "research",
               "text": "Where do I turn on web search in your settings?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360532,
-              "startedAt": 1773480360535,
-              "doneAt": 1773480361292,
+              "at": 1773480360759,
+              "startedAt": 1773480360766,
+              "doneAt": 1773480361820,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -382,8 +382,8 @@
         {
           "role": "user",
           "content": "Where do I turn on web search in your settings?",
-          "at": 1773480360540,
-          "id": "91c4ca4a"
+          "at": 1773480360775,
+          "id": "ae2cf8b9"
         },
         {
           "role": "assistant",
@@ -399,8 +399,8 @@
               }
             }
           ],
-          "id": "e92f78ce",
-          "at": 1773480361290
+          "id": "cc40a793",
+          "at": 1773480361816
         },
         {
           "role": "tool",
@@ -412,14 +412,14 @@
         {
           "role": "assistant",
           "content": "Web search is off right now. Turn it on with the Web search button next to Effort on the chat page, or in Settings.",
-          "id": "da412be7",
-          "at": 1773480361230,
+          "id": "a422e15c",
+          "at": 1773480361713,
           "steps": [
             {
               "tool": "bob_help",
               "what": "Help: web search switch",
               "ok": true,
-              "ms": 31,
+              "ms": 50,
               "chars": 8463,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -430,7 +430,20 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | research: a message (47 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (47 characters) | turn c03b9350",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn c03b9350",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn c03b9350",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn c03b9350",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn c03b9350",
+        "- 2026-03-14, 09:26 | tool | Help: web search switch | turn c03b9350",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn c03b9350",
+        "- 2026-03-14, 09:26 | loop | step 2: checking | turn c03b9350",
+        "- 2026-03-14, 09:26 | loop | step 2: answering | turn c03b9350",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 1 s | turn c03b9350"
+      ]
     }
   ],
   "replies": [

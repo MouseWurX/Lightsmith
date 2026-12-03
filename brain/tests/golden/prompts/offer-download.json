@@ -18,32 +18,32 @@
         {
           "type": "start",
           "text": "Paint me a lighthouse at dusk, and read it out to me after.",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "fce2bc2a",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "id": "182f8c55",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "offer_setup",
           "summary": "offer to set up: pictures",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "offer-setup",
-          "id": "8319209b394a",
+          "id": "5b1f2aa5fa30",
           "need": "pictures",
           "kind": "download",
           "say": "make pictures",
@@ -69,25 +69,25 @@
           "note": "There's no graphics card here, so it will be slow.",
           "model": null,
           "carryOn": true,
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "offer_setup",
           "summary": "offer to set up: voice",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "offer-setup",
-          "id": "9d65ac40cb12",
+          "id": "5229b5c842b8",
           "need": "voice",
           "kind": "download",
           "say": "read replies aloud",
@@ -113,207 +113,207 @@
           "note": "",
           "model": null,
           "carryOn": true,
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "can't ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "paint ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "or ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "speak ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "yet: ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "two ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cards ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "under ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "chat ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "set ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "both ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "up, ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "carry ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "after.",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "2f6423ae",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "id": "003b31cd",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "use_tools",
           "summary": "Trying again with all his tools",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "All ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "done.",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "791f8e2f",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "id": "121413f4",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "All ",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "done.",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "c12d824a",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "id": "e81e124f",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Bob didn't make a picture you asked for. Ask again, or put it another way.",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I can't paint or speak yet: two cards under the chat set both up, and I carry on after.",
           "correction": "Bob didn't make a picture you asked for. Ask again, or put it another way.",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
@@ -323,7 +323,7 @@
               "tool": "offer_setup",
               "what": "offer to set up: pictures",
               "ok": true,
-              "ms": 13,
+              "ms": 17,
               "chars": 462,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -331,7 +331,7 @@
               "tool": "offer_setup",
               "what": "offer to set up: voice",
               "ok": true,
-              "ms": 8,
+              "ms": 10,
               "chars": 477,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -346,25 +346,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "c12d824a",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "id": "e81e124f",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+          "turnId": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
           "sessionId": "main"
         }
       ],
@@ -373,13 +373,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+              "id": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
               "sessionId": "main",
               "kind": "picture",
               "text": "Paint me a lighthouse at dusk, and read it out to me after.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360500,
+              "at": 1773480360611,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -395,14 +395,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+              "id": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
               "sessionId": "main",
               "kind": "picture",
               "text": "Paint me a lighthouse at dusk, and read it out to me after.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360500,
-              "startedAt": 1773480360503,
+              "at": 1773480360611,
+              "startedAt": 1773480360616,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -418,14 +418,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+              "id": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
               "sessionId": "main",
               "kind": "picture",
               "text": "Paint me a lighthouse at dusk, and read it out to me after.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360500,
-              "startedAt": 1773480360503,
+              "at": 1773480360611,
+              "startedAt": 1773480360616,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -503,15 +503,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "e6aad204-a801-4da5-8a53-d0c01c2bbf30",
+              "id": "5994f5ac-1b19-4a91-bc3f-affdb71f0b32",
               "sessionId": "main",
               "kind": "picture",
               "text": "Paint me a lighthouse at dusk, and read it out to me after.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360500,
-              "startedAt": 1773480360503,
-              "doneAt": 1773480361359,
+              "at": 1773480360611,
+              "startedAt": 1773480360616,
+              "doneAt": 1773480361609,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -540,8 +540,8 @@
         {
           "role": "user",
           "content": "Paint me a lighthouse at dusk, and read it out to me after.",
-          "at": 1773480360508,
-          "id": "fce2bc2a"
+          "at": 1773480360624,
+          "id": "182f8c55"
         },
         {
           "role": "system",
@@ -562,8 +562,8 @@
               }
             }
           ],
-          "id": "acc19b8e",
-          "at": 1773480361357
+          "id": "0e339a96",
+          "at": 1773480361606
         },
         {
           "role": "tool",
@@ -586,8 +586,8 @@
               }
             }
           ],
-          "id": "248bb2ac",
-          "at": 1773480361357
+          "id": "599272d1",
+          "at": 1773480361606
         },
         {
           "role": "tool",
@@ -610,8 +610,8 @@
               }
             }
           ],
-          "id": "e7a2ab55",
-          "at": 1773480361357
+          "id": "de3c87be",
+          "at": 1773480361606
         },
         {
           "role": "tool",
@@ -632,15 +632,15 @@
         {
           "role": "assistant",
           "content": "I can't paint or speak yet: two cards under the chat set both up, and I carry on after.",
-          "id": "c12d824a",
-          "at": 1773480361343,
+          "id": "e81e124f",
+          "at": 1773480361592,
           "correction": "Bob didn't make a picture you asked for. Ask again, or put it another way.",
           "steps": [
             {
               "tool": "offer_setup",
               "what": "offer to set up: pictures",
               "ok": true,
-              "ms": 13,
+              "ms": 17,
               "chars": 462,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -648,7 +648,7 @@
               "tool": "offer_setup",
               "what": "offer to set up: voice",
               "ok": true,
-              "ms": 8,
+              "ms": 10,
               "chars": 477,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -669,7 +669,38 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | picture: a message (59 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (59 characters) | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | 2 things asked: a plan line, and a check at the end | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | setup | offered pictures: download engine:sdcpp, z-image-turbo | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | tool | offer to set up: pictures | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | setup | offered voice: download engine:kokoro, kokoro-v1 | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | tool | offer to set up: voice | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 3: acting (1 call) | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | tool | skipped a repeat of offer_setup | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 4: reading | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 4: checking | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | toolbox | Bob said he could not; added every tool group and asked again | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 4: reading | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 4: checking | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | toolbox | trying again ran nothing new; the first answer stays | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | handoff | asked for picture and it didn't happen; one more go | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 4: reading | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 4: checking | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | toolbox | trying again ran nothing new; the first answer stays | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | handoff | Bob didn't make a picture you asked for. Ask again, or put it another way. | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | loop | step 4: answering | turn 5994f5ac",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 6 steps, 2 retries, 1 correction, 1 s | turn 5994f5ac"
+      ]
     }
   ],
   "replies": [

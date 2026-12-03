@@ -93,62 +93,62 @@
         {
           "type": "start",
           "text": "Hello",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "asked",
-          "id": "649e9faa",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "id": "f18ab061",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "token",
           "text": "Hi ",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "token",
           "text": "Sam.",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "said",
-          "id": "6e4c9d19",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "id": "37d07541",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "final",
           "text": "Hi Sam.",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "answer-id",
-          "id": "6e4c9d19",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "id": "37d07541",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         },
         {
           "type": "done",
-          "turnId": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+          "turnId": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
           "sessionId": "other"
         }
       ],
@@ -157,13 +157,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+              "id": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
               "sessionId": "other",
               "kind": "chat",
               "text": "Hello",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360746,
+              "at": 1773480360782,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -179,14 +179,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+              "id": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
               "sessionId": "other",
               "kind": "chat",
               "text": "Hello",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360746,
-              "startedAt": 1773480360753,
+              "at": 1773480360782,
+              "startedAt": 1773480360787,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -202,14 +202,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+              "id": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
               "sessionId": "other",
               "kind": "chat",
               "text": "Hello",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360746,
-              "startedAt": 1773480360753,
+              "at": 1773480360782,
+              "startedAt": 1773480360787,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -257,15 +257,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "620ece7b-002c-4ffa-86c4-975ea975ae31",
+              "id": "4f7efdb4-b38c-4e50-87f7-a63736cff4cd",
               "sessionId": "other",
               "kind": "chat",
               "text": "Hello",
               "state": "done",
               "status": "completed",
-              "at": 1773480360746,
-              "startedAt": 1773480360753,
-              "doneAt": 1773480361651,
+              "at": 1773480360782,
+              "startedAt": 1773480360787,
+              "doneAt": 1773480361604,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -294,21 +294,31 @@
         {
           "role": "user",
           "content": "Hello",
-          "at": 1773480360767,
-          "id": "649e9faa"
+          "at": 1773480360795,
+          "id": "f18ab061"
         },
         {
           "role": "assistant",
           "content": "Hi Sam.",
-          "id": "6e4c9d19",
-          "at": 1773480361535,
+          "id": "37d07541",
+          "at": 1773480361510,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (5 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (5 characters) | turn 4f7efdb4",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 4f7efdb4",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 4f7efdb4",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 4f7efdb4",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 4f7efdb4",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 4f7efdb4",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.8 s | turn 4f7efdb4"
+      ]
     },
     {
       "post": "/api/chat/compact",
@@ -328,7 +338,7 @@
       ],
       "looked": {
         "inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Water how often?\",\"id\":\"c4u00000\",\"at\":1773476766000},{\"role\":\"assistant\",\"content\":\"Every morning.\",\"id\":\"c4a00000\",\"at\":1773476767000},{\"role\":\"user\",\"content\":\"Thanks\",\"id\":\"c5u00000\",\"at\":1773476768000},{\"role\":\"assistant\",\"content\":\"You're welcome.\",\"id\":\"c5a00000\",\"at\":1773476769000},{\"role\":\"user\",\"content\":\"One more thing\",\"id\":\"c6u00000\",\"at\":1773476770000},{\"role\":\"assistant\",\"content\":\"Go on.\",\"id\":\"c6a00000\",\"at\":1773476771000}]",
-        "inn/bob/sessions/main.summary.json": "{\"summary\":\"Sam and Bob planned the garden: tomatoes, then beans.\",\"upto\":6,\"updated\":1773480361990}",
+        "inn/bob/sessions/main.summary.json": "{\"summary\":\"Sam and Bob planned the garden: tomatoes, then beans.\",\"upto\":6,\"updated\":1773480361956}",
         "inn/bob/sessions/main.older.json": "[{\"id\":\"c1u00000\",\"at\":1773476760000,\"role\":\"user\",\"content\":\"Plan the garden\"},{\"id\":\"c1a00000\",\"at\":1773476761000,\"role\":\"assistant\",\"content\":\"Tomatoes first.\"},{\"id\":\"c2u00000\",\"at\":1773476762000,\"role\":\"user\",\"content\":\"And then?\"},{\"id\":\"c2a00000\",\"at\":1773476763000,\"role\":\"assistant\",\"content\":\"Beans.\"},{\"id\":\"c3u00000\",\"at\":1773476764000,\"role\":\"user\",\"content\":\"Any flowers?\"},{\"id\":\"c3a00000\",\"at\":1773476765000,\"role\":\"assistant\",\"content\":\"Marigolds.\"}]",
         "inn/bob-memory.md": "# Memory\n- The user likes tea (2026-03-01)\n- Sam grows tomatoes (2026-03-14)\n",
         "inn/memory-changes.jsonl": "{\"at\":\"2026-03-14T09:26:00.000Z\",\"by\":\"housekeeping\",\"added\":[\"- Sam grows tomatoes (2026-03-14)\"],\"removed\":[]}\n",
@@ -352,21 +362,25 @@
         {
           "role": "user",
           "content": "Hello",
-          "at": 1773480360767,
-          "id": "649e9faa"
+          "at": 1773480360795,
+          "id": "f18ab061"
         },
         {
           "role": "assistant",
           "content": "Hi Sam.",
-          "id": "6e4c9d19",
-          "at": 1773480361535,
+          "id": "37d07541",
+          "at": 1773480361510,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | chat | summed up and carried on: 6 older messages of chat main moved to its older part",
+        "- 2026-03-14, 09:26 | housekeeping | summed up the early part of chat main; 1 fact to memory"
+      ]
     },
     {
       "post": "/api/chat/compact",
@@ -386,7 +400,7 @@
       ],
       "looked": {
         "inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Water how often?\",\"id\":\"c4u00000\",\"at\":1773476766000},{\"role\":\"assistant\",\"content\":\"Every morning.\",\"id\":\"c4a00000\",\"at\":1773476767000},{\"role\":\"user\",\"content\":\"Thanks\",\"id\":\"c5u00000\",\"at\":1773476768000},{\"role\":\"assistant\",\"content\":\"You're welcome.\",\"id\":\"c5a00000\",\"at\":1773476769000},{\"role\":\"user\",\"content\":\"One more thing\",\"id\":\"c6u00000\",\"at\":1773476770000},{\"role\":\"assistant\",\"content\":\"Go on.\",\"id\":\"c6a00000\",\"at\":1773476771000}]",
-        "inn/bob/sessions/main.summary.json": "{\"summary\":\"Sam and Bob planned the garden: tomatoes, then beans.\",\"upto\":6,\"updated\":1773480361990}",
+        "inn/bob/sessions/main.summary.json": "{\"summary\":\"Sam and Bob planned the garden: tomatoes, then beans.\",\"upto\":6,\"updated\":1773480361956}",
         "inn/bob/sessions/main.older.json": "[{\"id\":\"c1u00000\",\"at\":1773476760000,\"role\":\"user\",\"content\":\"Plan the garden\"},{\"id\":\"c1a00000\",\"at\":1773476761000,\"role\":\"assistant\",\"content\":\"Tomatoes first.\"},{\"id\":\"c2u00000\",\"at\":1773476762000,\"role\":\"user\",\"content\":\"And then?\"},{\"id\":\"c2a00000\",\"at\":1773476763000,\"role\":\"assistant\",\"content\":\"Beans.\"},{\"id\":\"c3u00000\",\"at\":1773476764000,\"role\":\"user\",\"content\":\"Any flowers?\"},{\"id\":\"c3a00000\",\"at\":1773476765000,\"role\":\"assistant\",\"content\":\"Marigolds.\"}]",
         "inn/bob-memory.md": "# Memory\n- The user likes tea (2026-03-01)\n- Sam grows tomatoes (2026-03-14)\n",
         "inn/memory-changes.jsonl": "{\"at\":\"2026-03-14T09:26:00.000Z\",\"by\":\"housekeeping\",\"added\":[\"- Sam grows tomatoes (2026-03-14)\"],\"removed\":[]}\n",
@@ -409,21 +423,22 @@
         {
           "role": "user",
           "content": "Hello",
-          "at": 1773480360767,
-          "id": "649e9faa"
+          "at": 1773480360795,
+          "id": "f18ab061"
         },
         {
           "role": "assistant",
           "content": "Hi Sam.",
-          "id": "6e4c9d19",
-          "at": 1773480361535,
+          "id": "37d07541",
+          "at": 1773480361510,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": []
     }
   ],
   "replies": [

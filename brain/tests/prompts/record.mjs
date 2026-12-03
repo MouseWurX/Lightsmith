@@ -12,7 +12,8 @@
 //   events  every event on /api/events that carries this turn's id, in order (ids and times as Node made them);
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
-//   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
+//   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat;
+//   logbook the lines the turn added to inn/logbook.md, as Node wrote them.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
 // items: the steps ticked on a combined card, as [{ n }];
@@ -125,6 +126,10 @@ async function recordCase(name, c) {
     // turn-changes.js records: each with its files (file, existed, tool, whether a copy was kept, too big, the hash after).
     const changesDir = path.join(home, 'inn', 'bob', 'turn-changes');
     const readChanges = () => { try { return fs.readdirSync(changesDir).filter((n) => n.endsWith('.json')).sort().map((n) => { const r = JSON.parse(fs.readFileSync(path.join(changesDir, n), 'utf8')); return { name: n, sessionId: r.sessionId, askId: r.askId, jobId: r.jobId, bytes: r.bytes, files: r.files.map((f) => ({ file: f.file, existed: f.existed, tool: f.tool, blob: Boolean(f.blob), ...(f.tooBig ? { tooBig: true } : {}), after: f.after === undefined ? 'unset' : f.after })) }; }); } catch { return []; } };
+    // The logbook (inn/logbook.md): the lines each turn added, compared by tests/live.rs (Node's own start-up lines
+    // come before the first turn and are left out, as parity.rs leaves them out).
+    const logbookFile = path.join(home, 'inn', 'logbook.md');
+    const logbookLines = () => { try { return fs.readFileSync(logbookFile, 'utf8').replace(/\r\n/g, '\n').split('\n').filter((l) => l.startsWith('- ')); } catch { return []; } };
     const logged = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } };
     const chats = [];
     const firstRequest = [];
@@ -133,6 +138,7 @@ async function recordCase(name, c) {
       for (const t of c.turns) {
         chats.push(readChat());
         firstRequest.push(logged());
+        const bookFrom = logbookLines().length;
         // startup: a job queue.json held from an earlier run, which Bob picks up by himself 1.5 s after he starts (as the
         // first turn, its events count from the first one after the frames the stream opens with).
         const from = t.startup && !turns.length ? opened : events.length;
@@ -212,6 +218,7 @@ async function recordCase(name, c) {
         try { older = JSON.parse(fs.readFileSync(chatFile.replace(/\.json$/, '.older.json'), 'utf8').replace(/^\uFEFF/, '')); } catch {}
         // The Undo records (turn-changes.js) as they are after the turn.
         const changes = readChanges();
+        const logbook = logbookLines().slice(bookFrom);
         let undo;
         if (t.undo !== undefined) {
           // Undo of an earlier turn (its number): POST /api/turn-undo with that turn's ask id, then which asks still have
@@ -223,7 +230,7 @@ async function recordCase(name, c) {
         }
         // look: files (under the home) as they are after the turn, null when there is none.
         const looked = t.look ? Object.fromEntries(t.look.map((f) => [f, (() => { try { return fs.readFileSync(path.join(home, ...f.split('/')), 'utf8'); } catch { return null; } })()])) : undefined;
-        turns.push({ ...t, ...(looked ? { looked } : {}), final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), ...(reply !== undefined ? { reply } : {}), ...(duringReplies.length ? { duringReplies } : {}), events: mine, others, saved, ...(older ? { older } : {}), changes, ...(undo ? { undoResult: undo } : {}) });
+        turns.push({ ...t, ...(looked ? { looked } : {}), final: mine.filter((e) => e.type === 'final').map((e) => e.text).pop() ?? null, ...(errors.length ? { errors } : {}), ...(reply !== undefined ? { reply } : {}), ...(duringReplies.length ? { duringReplies } : {}), events: mine, others, saved, ...(older ? { older } : {}), changes, logbook, ...(undo ? { undoResult: undo } : {}) });
       }
       chats.push(readChat());
     } finally {

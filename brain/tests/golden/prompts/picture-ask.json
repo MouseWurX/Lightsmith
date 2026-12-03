@@ -15,135 +15,135 @@
         {
           "type": "start",
           "text": "Draw me a picture of a cat",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "e2fdf431",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "id": "a6c4b909",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Here ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cat ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "for ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "you: ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fluffy ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "one.",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "f64dc86b",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "id": "613fa1da",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Sorry, ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "no ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "picture ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "this ",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "time.",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "79faa923",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "id": "42159653",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Bob didn't make a picture you asked for. Ask again, or put it another way.",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Here is a cat for you: a fluffy one.",
           "correction": "Bob didn't make a picture you asked for. Ask again, or put it another way.",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
@@ -160,25 +160,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "79faa923",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "id": "42159653",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+          "turnId": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
           "sessionId": "main"
         }
       ],
@@ -187,13 +187,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+              "id": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
               "sessionId": "main",
               "kind": "picture",
               "text": "Draw me a picture of a cat",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360563,
+              "at": 1773480360603,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -209,14 +209,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+              "id": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
               "sessionId": "main",
               "kind": "picture",
               "text": "Draw me a picture of a cat",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360563,
-              "startedAt": 1773480360567,
+              "at": 1773480360603,
+              "startedAt": 1773480360608,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -232,14 +232,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+              "id": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
               "sessionId": "main",
               "kind": "picture",
               "text": "Draw me a picture of a cat",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360563,
-              "startedAt": 1773480360567,
+              "at": 1773480360603,
+              "startedAt": 1773480360608,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -293,15 +293,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "156ad629-cb36-45ba-a269-ee06cf4bce1b",
+              "id": "9386e7d1-c8dd-4471-811c-f32fdb8c47a0",
               "sessionId": "main",
               "kind": "picture",
               "text": "Draw me a picture of a cat",
               "state": "done",
               "status": "completed",
-              "at": 1773480360563,
-              "startedAt": 1773480360567,
-              "doneAt": 1773480361272,
+              "at": 1773480360603,
+              "startedAt": 1773480360608,
+              "doneAt": 1773480361388,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -330,8 +330,8 @@
         {
           "role": "user",
           "content": "Draw me a picture of a cat",
-          "at": 1773480360571,
-          "id": "e2fdf431"
+          "at": 1773480360614,
+          "id": "a6c4b909"
         },
         {
           "role": "system",
@@ -341,8 +341,8 @@
         {
           "role": "assistant",
           "content": "Here is a cat for you: a fluffy one.",
-          "id": "79faa923",
-          "at": 1773480361257,
+          "id": "42159653",
+          "at": 1773480361367,
           "correction": "Bob didn't make a picture you asked for. Ask again, or put it another way.",
           "steps": [
             {
@@ -362,7 +362,22 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | picture: a message (26 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (26 characters) | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | handoff | asked for picture and it didn't happen; one more go | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | toolbox | trying again ran nothing new; the first answer stays | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | handoff | Bob didn't make a picture you asked for. Ask again, or put it another way. | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 9386e7d1",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 2 retries, 1 correction, 0.8 s | turn 9386e7d1"
+      ]
     }
   ],
   "replies": [

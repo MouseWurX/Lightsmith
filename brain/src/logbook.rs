@@ -48,8 +48,13 @@ pub fn log(cfg: &Value, kind: &str, text: &str) {
 
 /// brain.js log, from inside a chat turn (the line names it).
 pub fn log_turn(cfg: &Value, kind: &str, text: &str, turn: Option<&str>) {
+    log_at(cfg, kind, text, turn, js::now_ms() as i64);
+}
+
+/// brain.js log at a given time (the chat desk's own clock).
+pub fn log_at(cfg: &Value, kind: &str, text: &str, turn: Option<&str>, now_ms: i64) {
     let Some(file) = book(cfg) else { return };
-    let l = line(&zone(cfg), js::now_ms() as i64, kind, text, turn);
+    let l = line(&zone(cfg), now_ms, kind, text, turn);
     let _ = (|| -> std::io::Result<()> {
         if !file.exists() {
             std::fs::write(&file, HEADER)?;

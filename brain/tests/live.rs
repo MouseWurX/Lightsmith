@@ -462,6 +462,42 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
     Value::Array(out)
 }
 
+/// The logbook's kinds the chat desk writes and this test compares: the turn's own lines (brain-run-on.js,
+/// brain-turns.js, turn-log.js, moot.js, solo-effort.js, brain-tool-runs.js, brain-asking.js, together.js), the queue's,
+/// the stop and wait words', the Set it up cards' and the housekeeper's. Left out: "engine" and "model", the engine's
+/// own lines (Lamplight's start and loads, which Lightsmith's engine writes in its own way).
+const LOGBOOK_KINDS: &[&str] = &["chat", "turn", "error", "loop", "honesty", "toolbox", "effort", "facts", "rent", "warn", "moot", "tool", "approval", "handoff", "queue", "jobs", "setup", "housekeeping"];
+
+/// The logbook's lines ("- " first), Windows line ends dropped.
+fn book_lines(file: &Path) -> Vec<String> {
+    std::fs::read_to_string(file).unwrap_or_default().replace("\r\n", "\n").lines().filter(|l| l.starts_with("- ")).map(str::to_string).collect()
+}
+
+/// A turn's logbook lines as compared: the kinds above only, each turn's tag numbered by where it first appears (the
+/// turn's id is random), and a turn's time in seconds as <secs> (Node's is the wall clock; the replay's clock is the
+/// recording's).
+fn norm_book(lines: Vec<String>, tags: &mut Vec<String>) -> Vec<String> {
+    let secs = regex::Regex::new(r", [0-9.]+ s(?P<end> \| turn |$)").unwrap();
+    let tag = regex::Regex::new(r" \| turn (?P<t>\w{1,8})$").unwrap();
+    lines
+        .into_iter()
+        .filter(|l| l.split(" | ").nth(1).is_some_and(|k| LOGBOOK_KINDS.contains(&k)))
+        .map(|l| {
+            let l = secs.replace(&l, ", <secs> s$end").to_string();
+            match tag.captures(&l).map(|c| c["t"].to_string()) {
+                Some(t) => {
+                    let n = tags.iter().position(|x| *x == t).unwrap_or_else(|| {
+                        tags.push(t.clone());
+                        tags.len() - 1
+                    });
+                    tag.replace(&l, format!(" | turn <turn {n}>").as_str()).to_string()
+                }
+                None => l,
+            }
+        })
+        .collect()
+}
+
 /// Where two lists of values first differ.
 fn first_diff(what: &str, want: &[Value], got: &[Value]) -> String {
     for i in 0..want.len().max(got.len()) {
@@ -506,7 +542,7 @@ fn real(p: &Path) -> PathBuf {
 
 // ---- one recording -------------------------------------------------------------------------------------------------
 
-fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
+fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize, usize), String> {
     let case = read(file);
     let name = case["case"].as_str().unwrap_or("?").to_string();
     // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
@@ -537,7 +573,7 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     result
 }
 
-fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
+fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize, usize), String> {
     let root_s = root.display().to_string();
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
     // Ollama-style models folder, and the case's files.
@@ -603,7 +639,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     lightsmith_brain::hk_brain::attach(&brain);
     let session = case.get("session").and_then(Value::as_str).unwrap_or("main").to_string();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
-    let (mut n_req, mut n_ev, mut n_saved, mut n_others) = (0, 0, 0, 0);
+    let (mut n_req, mut n_ev, mut n_saved, mut n_others, mut n_book) = (0, 0, 0, 0, 0);
     let refused = REFUSED.iter().find(|(c, _)| *c == name).map(|(_, why)| *why);
     let (mut want_rands, mut got_rands) = (Vec::new(), Vec::new());
     // Each turn's ask id and job id on both sides, so the Undo records can be compared by turn.
@@ -620,8 +656,11 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let r = desk.queue_button(a["queue"].as_str().unwrap_or(""), &json!({ "id": job }));
         json!({ "status": r.status, "body": r.body })
     };
+    let book = PathBuf::from(loaded["logbook"].as_str().unwrap_or_default());
+    let (mut want_tags, mut got_tags) = (Vec::new(), Vec::new());
     for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
         let before = m.log.lock().unwrap().len();
+        let book_from = book_lines(&book).len();
         // follow: the last job running again (resumed by words, a Tasks button or its own timer), under its own id.
         let mut reply: Option<Value> = None;
         // startup: a job queue.json held from before, which the desk picks up by itself 1.5 s after it starts.
@@ -804,7 +843,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             if !err.contains(why) {
                 return Err(format!("{name} turn {i}: should be refused naming \"{why}\", got {err:?}"));
             }
-            return Ok((n_req, n_ev, n_saved, n_others));
+            return Ok((n_req, n_ev, n_saved, n_others, n_book));
         }
         // The events a `post` turn's route sends itself, and the files it names.
         let hk_events = |evs: &Value| -> Vec<Value> { evs.as_array().into_iter().flatten().filter(|e| ["tidy", "tidy-done", "hands", "settings-changed"].contains(&e["type"].as_str().unwrap_or(""))).cloned().collect() };
@@ -901,13 +940,20 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                 return Err(format!("{name} turn {i}: Undo differs\n  want {want_u}\n  got  {got_u}"));
             }
         }
+        // The logbook lines the turn added, of the kinds the Rust turn writes (LOGBOOK_KINDS).
+        let (want_b, got_b) = (norm_book(turn.get("logbook").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default(), &mut want_tags), norm_book(book_lines(&book)[book_from..].iter().map(|l| scrub_text(l, &root_s)).collect(), &mut got_tags));
+        if want_b != got_b {
+            let (w, g): (Vec<Value>, Vec<Value>) = (want_b.iter().map(|l| json!(l)).collect(), got_b.iter().map(|l| json!(l)).collect());
+            return Err(format!("{name} turn {i}: logbook lines differ at {}", first_diff("line", &w, &g)));
+        }
+        n_book += got_b.len();
         // Node's turn is over once "done" is out; the desk has let go of the job by the next message.
         let until = Instant::now() + Duration::from_secs(5);
         while desk.busy() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
         }
     }
-    Ok((n_req, n_ev, n_saved, n_others))
+    Ok((n_req, n_ev, n_saved, n_others, n_book))
 }
 
 #[test]
@@ -922,19 +968,20 @@ fn live_turns_match_node() {
         files.retain(|f| only.split(',').any(|o| f.file_stem().is_some_and(|s| s == o)));
     }
     let mut failed = Vec::new();
-    let (mut req, mut ev, mut saved, mut other, mut ran) = (0, 0, 0, 0, 0);
+    let (mut req, mut ev, mut saved, mut other, mut lines, mut ran) = (0, 0, 0, 0, 0, 0);
     for f in &files {
         match run_case(f, &clock) {
-            Ok((a, b, c, d)) => {
+            Ok((a, b, c, d, e)) => {
                 req += a;
                 ev += b;
                 saved += c;
                 other += d;
+                lines += e;
                 ran += 1;
             }
             Err(e) => failed.push(e),
         }
     }
-    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet", ran - REFUSED.len(), files.len(), REFUSED.len());
+    eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats, {lines} logbook lines; {} refused by name as not ported yet", ran - REFUSED.len(), files.len(), REFUSED.len());
     assert!(failed.is_empty(), "{} of {} recordings differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
 }

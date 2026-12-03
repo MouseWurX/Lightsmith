@@ -198,7 +198,7 @@ pub fn summarize_older(b: &Brain, cfg: &Value, id: &str) -> Result<bool, String>
     let _ = crate::saving::save_json(&file, &s, 0);
     let n = add_facts(b, cfg, r.get("facts"), "");
     let facts = if n > 0 { format!("; {n} fact{} to memory", if n == 1 { "" } else { "s" }) } else { String::new() };
-    crate::logbook::log(cfg, "housekeeping", &format!("summed up the early part of chat {id}{facts}"));
+    crate::logbook::log_at(cfg, "housekeeping", &format!("summed up the early part of chat {id}{facts}"), None, clock(b) as i64);
     Ok(true)
 }
 
@@ -342,7 +342,7 @@ pub fn refresh_topics(b: &Brain, cfg: &Value, id: &str) -> Result<bool, String> 
     cursors.insert(id.to_string(), js::num(newest));
     save_topics(b, &topics, &cursors);
     if !touched.is_empty() {
-        crate::logbook::log(cfg, "housekeeping", &format!("filed chat {id} under {} topic{}", touched.len(), if touched.len() == 1 { "" } else { "s" }));
+        crate::logbook::log_at(cfg, "housekeeping", &format!("filed chat {id} under {} topic{}", touched.len(), if touched.len() == 1 { "" } else { "s" }), None, clock(b) as i64);
     }
     Ok(true)
 }
@@ -777,6 +777,7 @@ pub fn post_compact(b: &Brain, c: &Call) -> Reply {
     crate::agent::chats::keep_older(&crate::agent::chats::older_file(&sessions, &id), &dropped);
     let keep = crate::agent::chats::history_keep(crate::status::model_for(&cfg, "bob").2.unwrap_or(0));
     crate::agent::chats::save_session(&file, &sessions, &id, &mut msgs, keep, now, crate::agent::live::new_msg_id);
+    crate::logbook::log_at(&cfg, "chat", &format!("summed up and carried on: {} older messages of chat {id} moved to its older part", dropped.len()), None, now);
     let summed = summarize_older(b, &cfg, &id).unwrap_or(false);
     Reply::ok(json!({ "moved": dropped.len(), "kept": msgs.len(), "summed": summed }))
 }

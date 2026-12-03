@@ -15,142 +15,142 @@
         {
           "type": "start",
           "text": "Read notes.txt and read plan.md",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "bc9eac21",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "id": "78073b15",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read notes.txt",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Your ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "notes ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "say: ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "buy ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "milk.",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ed83caee",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "id": "de2970d2",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read plan.md",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Notes: ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "buy ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "milk. ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Plan: ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "plant ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tomatoes.",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "2a9b2292",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "id": "4672041a",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Notes: buy milk. Plan: plant the tomatoes.",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
@@ -160,7 +160,7 @@
               "tool": "read_file",
               "what": "read notes.txt",
               "ok": true,
-              "ms": 3,
+              "ms": 4,
               "chars": 126,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -168,30 +168,30 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 0,
+              "ms": 2,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "2a9b2292",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "id": "4672041a",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "ac547206-e00b-4e24-8d30-5417626a8c71",
+          "turnId": "407e529e-6752-4648-905e-6c4696e9a4ba",
           "sessionId": "main"
         }
       ],
@@ -200,13 +200,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ac547206-e00b-4e24-8d30-5417626a8c71",
+              "id": "407e529e-6752-4648-905e-6c4696e9a4ba",
               "sessionId": "main",
               "kind": "chat",
               "text": "Read notes.txt and read plan.md",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360552,
+              "at": 1773480360611,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -222,14 +222,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ac547206-e00b-4e24-8d30-5417626a8c71",
+              "id": "407e529e-6752-4648-905e-6c4696e9a4ba",
               "sessionId": "main",
               "kind": "chat",
               "text": "Read notes.txt and read plan.md",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360552,
-              "startedAt": 1773480360556,
+              "at": 1773480360611,
+              "startedAt": 1773480360615,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -245,14 +245,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ac547206-e00b-4e24-8d30-5417626a8c71",
+              "id": "407e529e-6752-4648-905e-6c4696e9a4ba",
               "sessionId": "main",
               "kind": "chat",
               "text": "Read notes.txt and read plan.md",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360552,
-              "startedAt": 1773480360556,
+              "at": 1773480360611,
+              "startedAt": 1773480360615,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -318,15 +318,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "ac547206-e00b-4e24-8d30-5417626a8c71",
+              "id": "407e529e-6752-4648-905e-6c4696e9a4ba",
               "sessionId": "main",
               "kind": "chat",
               "text": "Read notes.txt and read plan.md",
               "state": "done",
               "status": "completed",
-              "at": 1773480360552,
-              "startedAt": 1773480360556,
-              "doneAt": 1773480361380,
+              "at": 1773480360611,
+              "startedAt": 1773480360615,
+              "doneAt": 1773480361555,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -355,8 +355,8 @@
         {
           "role": "user",
           "content": "Read notes.txt and read plan.md",
-          "at": 1773480360560,
-          "id": "bc9eac21"
+          "at": 1773480360621,
+          "id": "78073b15"
         },
         {
           "role": "system",
@@ -377,8 +377,8 @@
               }
             }
           ],
-          "id": "572b5189",
-          "at": 1773480361378
+          "id": "65eeafed",
+          "at": 1773480361552
         },
         {
           "role": "tool",
@@ -406,8 +406,8 @@
               }
             }
           ],
-          "id": "7fed54d5",
-          "at": 1773480361378
+          "id": "0239a5cf",
+          "at": 1773480361552
         },
         {
           "role": "tool",
@@ -419,14 +419,14 @@
         {
           "role": "assistant",
           "content": "Notes: buy milk. Plan: plant the tomatoes.",
-          "id": "2a9b2292",
-          "at": 1773480361334,
+          "id": "4672041a",
+          "at": 1773480361491,
           "steps": [
             {
               "tool": "read_file",
               "what": "read notes.txt",
               "ok": true,
-              "ms": 3,
+              "ms": 4,
               "chars": 126,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -434,7 +434,7 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 0,
+              "ms": 2,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -445,7 +445,28 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (31 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (31 characters) | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | 2 things asked: a plan line, and a check at the end | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 407e529e",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 407e529e",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 407e529e",
+        "- 2026-03-14, 09:26 | tool | read notes.txt | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 2: checking | turn 407e529e",
+        "- 2026-03-14, 09:26 | handoff | asked for something and it didn't happen; one more go | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn 407e529e",
+        "- 2026-03-14, 09:26 | tool | read plan.md | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 3: checking | turn 407e529e",
+        "- 2026-03-14, 09:26 | toolbox | the answer after trying again replaces the first | turn 407e529e",
+        "- 2026-03-14, 09:26 | loop | step 3: answering | turn 407e529e",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 4 steps, 2 retries, 0 corrections, 0.9 s | turn 407e529e"
+      ]
     }
   ],
   "replies": [

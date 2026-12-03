@@ -15,192 +15,192 @@
         {
           "type": "start",
           "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "5dc0ebd7",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "id": "643ee736",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: add",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5dc0ebd7",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "askId": "643ee736",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: add",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5dc0ebd7",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "askId": "643ee736",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: done",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5dc0ebd7",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "askId": "643ee736",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: done",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5dc0ebd7",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "askId": "643ee736",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Done: ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "buying ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "seeds ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board, ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "watering ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "tomatoes ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "ticked ",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "off.",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "a38b349a",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "id": "2e2e96d4",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Done: buying seeds is on your board, and watering the tomatoes is ticked off.",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
@@ -210,7 +210,7 @@
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 7,
+              "ms": 10,
               "chars": 82,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -218,7 +218,7 @@
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 4,
+              "ms": 5,
               "chars": 54,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -226,7 +226,7 @@
               "tool": "notice_board",
               "what": "notice board: done",
               "ok": true,
-              "ms": 5,
+              "ms": 6,
               "chars": 70,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -234,30 +234,30 @@
               "tool": "notice_board",
               "what": "notice board: done",
               "ok": true,
-              "ms": 5,
+              "ms": 4,
               "chars": 79,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "a38b349a",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "id": "2e2e96d4",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "turnId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "sessionId": "main"
         }
       ],
@@ -266,13 +266,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360489,
+              "at": 1773480360625,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -288,14 +288,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -311,14 +311,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -360,14 +360,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -383,66 +383,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
-              "pics": 0,
-              "delegatedTo": null,
-              "steps": [],
-              "effort": "low",
-              "home": {
-                "title": "",
-                "folder": "<HOME>/home/inn/painter"
-              }
-            }
-          ]
-        },
-        {
-          "type": "status",
-          "state": "thinking",
-          "detail": "",
-          "model": "qwen3.6:27b"
-        },
-        {
-          "type": "queue",
-          "jobs": [
-            {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
-              "sessionId": "main",
-              "kind": "chat",
-              "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
-              "state": "working",
-              "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
-              "pics": 0,
-              "delegatedTo": null,
-              "steps": [],
-              "effort": "low",
-              "home": {
-                "title": "",
-                "folder": "<HOME>/home/inn/painter"
-              }
-            }
-          ]
-        },
-        {
-          "type": "queue",
-          "jobs": [
-            {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
-              "sessionId": "main",
-              "kind": "chat",
-              "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
-              "state": "working",
-              "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -464,14 +412,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -487,14 +435,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -516,14 +464,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -539,14 +487,66 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "state": "thinking",
+          "detail": "",
+          "model": "qwen3.6:27b"
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
+              "pics": 0,
+              "delegatedTo": null,
+              "steps": [],
+              "effort": "low",
+              "home": {
+                "title": "",
+                "folder": "<HOME>/home/inn/painter"
+              }
+            }
+          ]
+        },
+        {
+          "type": "queue",
+          "jobs": [
+            {
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
+              "sessionId": "main",
+              "kind": "chat",
+              "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
+              "state": "working",
+              "status": "in progress",
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -574,15 +574,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+              "id": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
               "sessionId": "main",
               "kind": "chat",
               "text": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360489,
-              "startedAt": 1773480360495,
-              "doneAt": 1773480361414,
+              "at": 1773480360625,
+              "startedAt": 1773480360632,
+              "doneAt": 1773480361649,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -611,8 +611,8 @@
         {
           "role": "user",
           "content": "Put watering the tomatoes and buying seeds on my board, then tick off the watering.",
-          "at": 1773480360501,
-          "id": "5dc0ebd7"
+          "at": 1773480360642,
+          "id": "643ee736"
         },
         {
           "role": "assistant",
@@ -629,8 +629,8 @@
               }
             }
           ],
-          "id": "d3837e32",
-          "at": 1773480361412
+          "id": "3b36f10a",
+          "at": 1773480361646
         },
         {
           "role": "tool",
@@ -654,8 +654,8 @@
               }
             }
           ],
-          "id": "5599fd3a",
-          "at": 1773480361412
+          "id": "93be9b75",
+          "at": 1773480361646
         },
         {
           "role": "tool",
@@ -679,8 +679,8 @@
               }
             }
           ],
-          "id": "3207ea9d",
-          "at": 1773480361412
+          "id": "ba134a85",
+          "at": 1773480361646
         },
         {
           "role": "tool",
@@ -704,8 +704,8 @@
               }
             }
           ],
-          "id": "bc7f1a14",
-          "at": 1773480361412
+          "id": "381a76af",
+          "at": 1773480361646
         },
         {
           "role": "tool",
@@ -717,14 +717,14 @@
         {
           "role": "assistant",
           "content": "Done: buying seeds is on your board, and watering the tomatoes is ticked off.",
-          "id": "a38b349a",
-          "at": 1773480361357,
+          "id": "2e2e96d4",
+          "at": 1773480361566,
           "steps": [
             {
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 7,
+              "ms": 10,
               "chars": 82,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -732,7 +732,7 @@
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 4,
+              "ms": 5,
               "chars": 54,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -740,7 +740,7 @@
               "tool": "notice_board",
               "what": "notice board: done",
               "ok": true,
-              "ms": 5,
+              "ms": 6,
               "chars": 70,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -748,7 +748,7 @@
               "tool": "notice_board",
               "what": "notice board: done",
               "ok": true,
-              "ms": 5,
+              "ms": 4,
               "chars": 79,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -761,10 +761,10 @@
       ],
       "changes": [
         {
-          "name": "f6af301c6ac646358bd9.json",
+          "name": "07b78ccc778e3c13604f.json",
           "sessionId": "main",
-          "askId": "5dc0ebd7",
-          "jobId": "8c0846cb-38c3-4375-a791-0a02d8caab9c",
+          "askId": "643ee736",
+          "jobId": "f2d1d2b3-6756-4b32-aadd-0cf8e471734b",
           "bytes": 719,
           "files": [
             {
@@ -772,7 +772,7 @@
               "existed": true,
               "tool": "notice_board",
               "blob": true,
-              "after": "cd17fcaba4018425da2278e2d670cdfdcf894b071b2dbdd1c3f20e5cddc045d0"
+              "after": "b6622d643b66f5d627aab5357a520f8b66cb1fe5ab370946452e6d73fd8efbc6"
             },
             {
               "file": "<HOME>/home/inn/notice-board.md",
@@ -783,6 +783,28 @@
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (83 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (83 characters) | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | tool | notice board: add | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | tool | notice board: add | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 3: acting (1 call) | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | tool | notice board: done | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 4: reading | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 4: acting (1 call) | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | tool | notice board: done | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 5: reading | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 5: checking | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | loop | step 5: answering | turn f2d1d2b3",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 5 steps, 0 retries, 0 corrections, 1 s | turn f2d1d2b3"
       ]
     }
   ],

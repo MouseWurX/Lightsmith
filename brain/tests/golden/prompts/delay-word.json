@@ -31,37 +31,37 @@
         {
           "type": "start",
           "text": "Tell me a short story about a lighthouse.",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "fd43fd1a",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "id": "e365d464",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n*(Paused. It waits in Tasks; Resume carries on from the last finished step.)*",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         }
       ],
@@ -70,13 +70,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360494,
+              "at": 1773480360587,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -92,14 +92,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360498,
+              "at": 1773480360587,
+              "startedAt": 1773480360592,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -115,14 +115,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360498,
+              "at": 1773480360587,
+              "startedAt": 1773480360592,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -164,14 +164,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360498,
+              "at": 1773480360587,
+              "startedAt": 1773480360592,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -193,15 +193,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "paused",
               "status": "paused",
-              "at": 1773480360494,
-              "startedAt": 1773480360498,
-              "doneAt": 1773480361463,
+              "at": 1773480360587,
+              "startedAt": 1773480360592,
+              "doneAt": 1773480361612,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -211,7 +211,7 @@
                 "folder": "<HOME>/home/inn/painter"
               },
               "pausedFrom": "working",
-              "pausedAt": 1773480361460
+              "pausedAt": 1773480361607
             }
           ]
         },
@@ -237,11 +237,20 @@
         {
           "role": "user",
           "content": "Tell me a short story about a lighthouse.",
-          "at": 1773480360502,
-          "id": "fd43fd1a"
+          "at": 1773480360601,
+          "id": "e365d464"
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (41 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (41 characters) | turn 30990011",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 30990011",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 30990011",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 30990011",
+        "- 2026-03-14, 09:26 | jobs | stop and wait words: \"delay\" for a working job",
+        "- 2026-03-14, 09:26 | turn | turn ended: Stop was pressed; 1 step, 0 retries, 0 corrections, 1 s | turn 30990011"
+      ]
     },
     {
       "follow": true,
@@ -250,115 +259,115 @@
         {
           "type": "start",
           "text": "Tell me a short story about a lighthouse.",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "4ed8bba0",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "id": "d496a965",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Once ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "there ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "was ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "lighthouse ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "that ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "kept ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "light ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "for ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "boats.",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "30bd7d3b",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "id": "09202f8d",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Once there was a lighthouse that kept a light for the boats.",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "30bd7d3b",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "id": "09202f8d",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+          "turnId": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
           "sessionId": "main"
         }
       ],
@@ -367,15 +376,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480363457,
-              "startedAt": 1773480360498,
-              "doneAt": 1773480361463,
+              "at": 1773480363603,
+              "startedAt": 1773480360592,
+              "doneAt": 1773480361612,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -391,15 +400,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480363457,
-              "startedAt": 1773480363458,
-              "doneAt": 1773480361463,
+              "at": 1773480363603,
+              "startedAt": 1773480363605,
+              "doneAt": 1773480361612,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -420,15 +429,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480363457,
-              "startedAt": 1773480363458,
-              "doneAt": 1773480361463,
+              "at": 1773480363603,
+              "startedAt": 1773480363605,
+              "doneAt": 1773480361612,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -462,15 +471,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "8ad35c2d-7d89-4f98-99df-e01e128b821e",
+              "id": "30990011-128f-4a8c-aa4b-d2c1dd231f91",
               "sessionId": "main",
               "kind": "chat",
               "text": "Tell me a short story about a lighthouse.",
               "state": "done",
               "status": "completed",
-              "at": 1773480363457,
-              "startedAt": 1773480363458,
-              "doneAt": 1773480363535,
+              "at": 1773480363603,
+              "startedAt": 1773480363605,
+              "doneAt": 1773480363771,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -499,8 +508,8 @@
         {
           "role": "user",
           "content": "Tell me a short story about a lighthouse.",
-          "at": 1773480360502,
-          "id": "fd43fd1a"
+          "at": 1773480360601,
+          "id": "e365d464"
         },
         {
           "role": "system",
@@ -510,21 +519,31 @@
         {
           "role": "user",
           "content": "Tell me a short story about a lighthouse.",
-          "at": 1773480363460,
-          "id": "4ed8bba0"
+          "at": 1773480363607,
+          "id": "d496a965"
         },
         {
           "role": "assistant",
           "content": "Once there was a lighthouse that kept a light for the boats.",
-          "id": "30bd7d3b",
-          "at": 1773480363507,
+          "id": "09202f8d",
+          "at": 1773480363713,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | jobs | a delayed job picked itself back up",
+        "- 2026-03-14, 09:26 | honesty | an old ask with no answer, or an old carry-on note, was set aside before the new message | turn 30990011",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (41 characters) | turn 30990011",
+        "- 2026-03-14, 09:26 | loop | carrying on: 1 steps used before, Infinity left | turn 30990011",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 30990011",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 30990011",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 30990011",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.2 s | turn 30990011"
+      ]
     }
   ],
   "replies": [

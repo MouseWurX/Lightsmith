@@ -196,6 +196,30 @@ pub trait Driver {
     }
     /// A run of the loop is over: the groups it used stay for the chat's next messages (brain-prompting.js keepGroups).
     fn keep_groups(&mut self, _used: &[String]) {}
+    /// brain.js log from inside the turn: one logbook line (the driver adds the turn's tag and the time).
+    fn log(&mut self, _kind: &str, _text: &str) {}
+    /// loop-guard.js carriedBudget: what an earlier run of this job used (job.loopUsed: steps, nudges, calls).
+    fn loop_used(&self) -> Option<Value> {
+        None
+    }
+    /// loop-guard.js keepBudget: what this job has used so far, kept on the job (it is saved with the queue).
+    fn keep_budget(&mut self, _used: Value) {}
+    /// A run of the loop ended (or stopped or failed part way): what the turn's "why did it stop" line reads. Node
+    /// reads only the first run's record (turn-log.js: the turn keeps the first ctx it is given).
+    fn run_end(&mut self, _end: &RunEnd) {}
+}
+
+/// What one run of the loop leaves for the turn's logbook line (turn-log.js endWhy and turnSummary).
+#[derive(Debug, Clone, Default)]
+pub struct RunEnd {
+    /// The same call came three times (ctx.repeatStop).
+    pub repeat_stop: bool,
+    /// ctx.endWhy: "stop-after", "steps" or "time".
+    pub end_why: Option<&'static str>,
+    /// ctx.wrapped: which progress guard stopped the tools.
+    pub wrapped: Option<&'static str>,
+    /// ctx.ledger.nudged: the end-of-turn check's one more go (it also adds a "retry" step to the ledger).
+    pub nudged: usize,
 }
 
 /// toolbox.js STICKY_TURNS: a group used in a turn stays for this many more runs of the loop in that chat.
@@ -306,6 +330,18 @@ struct Ctx {
     seen: Vec<String>,
     nudged: usize,
     noted: bool,
+    /// loop-guard.js stage: the stage and step last written to the logbook (ctx.stage, ctx.stageStep).
+    stage: Option<(&'static str, isize)>,
+    /// The step the reply being checked came in (Node's `step` before the loop's increment).
+    step_now: isize,
+    /// ctx.endWhy and ctx.wrapped (as their reasons), for the turn's logbook line.
+    end_why: Option<&'static str>,
+    wrap_why: Option<&'static str>,
+    step_think_said: bool,
+    /// loop-guard.js: send-backs spent (ctx.nudges), calls run (ctx.callsRun), steps an earlier run used.
+    nudges: usize,
+    calls_run: usize,
+    carried_steps: usize,
 }
 
 impl Ctx {
@@ -343,6 +379,14 @@ impl Ctx {
             seen: Vec::new(),
             nudged: 0,
             noted: false,
+            stage: None,
+            step_now: 0,
+            end_why: None,
+            wrap_why: None,
+            step_think_said: false,
+            nudges: 0,
+            calls_run: 0,
+            carried_steps: 0,
         }
     }
 }
@@ -506,19 +550,31 @@ impl Turn<'_> {
             return unsupported("a later part of the job whose ask is no longer the chat's last message");
         }
         self.ran = true;
+        let last_user = self.msgs.iter().rev().find(|m| m["role"] == "user").map(hats_text);
+        let carry_on = self.driver.carry_on();
         if again {
             self.msgs.push(hidden(note));
         } else {
-            prompt::settle_old(&mut self.msgs);
+            if prompt::settle_old(&mut self.msgs) > 0 {
+                self.driver.log("honesty", "an old ask with no answer, or an old carry-on note, was set aside before the new message");
+            }
             let mut user = json!({ "role": "user", "content": self.text });
             // 1.5.38: carrying on after a pause or a restart, the brain is told which steps already finished (the chat
             // shows only the user's own words).
-            if let Some(note) = self.driver.carry_on() {
+            if let Some(note) = carry_on.clone() {
                 user["content"] = json!(format!("{}\n\n{note}", self.text));
                 user["text"] = json!(self.text);
             }
             self.driver.asked(&mut user);
             self.msgs.push(user);
+        }
+        // 1.5.207: a run that carries on (a later part of the job, or after a pause, a restart or a Set it up card)
+        // doesn't put the chat line in the logbook again. Item 248: sizes, never words.
+        if (again || carry_on.is_some()) && last_user.as_deref().is_some_and(|t| t.starts_with(&self.text)) {
+            self.driver.log("chat", "carried on with the same ask");
+        } else {
+            let name = self.env.cfg.get("userName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("User");
+            self.driver.log("chat", &format!("{name}: a message ({} characters)", js::len16(&self.text)));
         }
         let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
         if turn_no % 20 == 7 {
@@ -529,6 +585,19 @@ impl Turn<'_> {
             return unsupported("a long pasted text (loop-help.js PASTED_NOTE)");
         }
         let mut ctx = Ctx::new(&self.text, no_tools);
+        // loop-guard.js carriedBudget: a job that runs again carries on with what it used before (steps, send-backs,
+        // calls). Node's step count is endless at every Effort; a part of a Max or High job gets what's left of its
+        // budget (job.soloLeft).
+        if let Some(used) = self.driver.loop_used() {
+            let n = |k: &str| used.get(k).and_then(Value::as_f64).filter(|x| x.is_finite() && *x > 0.0).unwrap_or(0.0) as usize;
+            ctx.carried_steps = n("steps");
+            ctx.nudges = n("nudges");
+            ctx.calls_run = n("calls");
+            if ctx.carried_steps > 0 {
+                let left = left.map(|l| l.max(2).to_string()).unwrap_or_else(|| "Infinity".into());
+                self.driver.log("loop", &format!("carrying on: {} steps used before, {left} left", ctx.carried_steps));
+            }
+        }
         // Item 171: the last action that finished before Bob was closed (or the job paused), asked for again first
         // thing, hands back its result instead of running twice.
         if let Some((name, args, text)) = super::handoff::last_finished(&self.driver.before()) {
@@ -545,9 +614,11 @@ impl Turn<'_> {
             ctx.steps_asked = guards::asked_steps(&self.text);
             if !ctx.steps_asked.is_empty() {
                 self.msgs.push(hidden(&guards::plan_line(&ctx.steps_asked)));
+                self.driver.log("loop", &format!("{} things asked: a plan line, and a check at the end", ctx.steps_asked.len()));
             }
         }
         let done = self.run_steps(&mut ctx, note, phase, again, left);
+        self.driver.run_end(&RunEnd { repeat_stop: ctx.repeat_stop, end_why: ctx.end_why, wrapped: ctx.wrap_why, nudged: ctx.nudged });
         if done.is_ok() {
             self.driver.keep_groups(&ctx.used);
         }
@@ -586,9 +657,12 @@ impl Turn<'_> {
             if self.driver.stopped() {
                 return unsupported("Stopped.");
             }
+            self.driver.keep_budget(json!({ "steps": ctx.carried_steps + step.max(0) as usize + 1, "nudges": ctx.nudges, "calls": ctx.calls_run }));
+            self.stage(ctx, "reading", step, "");
             // Jobs (job-helps.js): "Stop after this step" pressed (or a wrap word): no more tools, he wraps up.
             if !ctx.last_round && step > 0 && !ctx.soft_stopped && self.driver.stop_after() {
                 ctx.soft_stopped = true;
+                ctx.end_why = Some("stop-after");
                 ctx.no_tools = true;
                 ctx.last_round = true;
                 let ran = steps_ran(&self.msgs[turn_start..]);
@@ -610,6 +684,12 @@ impl Turn<'_> {
             }
             ctx.retrying = false;
             let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
+            // Max on one brain answers without thinking by the owner's rule (step_think), not by Think to plan and
+            // review, so that difference from Node isn't this line's.
+            if think_now != think && !ctx.step_think_said && !(self.solo && self.effort == Effort::Extreme) {
+                ctx.step_think_said = true;
+                self.driver.log("chat", "tool steps: no thinking (planning and the answer keep it)");
+            }
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
             // loopView: old results tidied once the chat is long, and the "where we are" note last.
             let size: usize = self.msgs.iter().map(|m| js_len(m.get("content").and_then(Value::as_str).unwrap_or(""))).sum::<usize>() / 3;
@@ -642,6 +722,8 @@ impl Turn<'_> {
             let mut reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false }, false)?;
             // A round with no tools offered runs no calls, even if the brain writes some anyway.
             if ctx.no_tools && calls_of(&reply).is_some() {
+                let n = calls_of(&reply).map(Vec::len).unwrap_or(0);
+                self.driver.log("loop", &format!("no tools this round, so {n} call{} he asked for did not run", if n == 1 { "" } else { "s" }));
                 if let Some(o) = reply.as_object_mut() {
                     o.remove("tool_calls");
                 }
@@ -663,11 +745,13 @@ impl Turn<'_> {
                 self.driver.said(&mut m);
                 self.msgs[last] = m;
             }
+            ctx.step_now = step;
             step += 1;
             if !has_calls {
                 match self.check_reply(ctx, &mut ri, turn_start, plan_step)? {
                     Next::Again => {
                         step -= 1; // nudged(): a send-back isn't a step
+                        ctx.nudges += 1;
                         continue;
                     }
                     Next::Done => return Ok(()),
@@ -693,8 +777,10 @@ impl Turn<'_> {
             if nudge_ok {
                 self.msgs.push(hidden(guards::CLAIM_NUDGE));
                 ctx.retrying = true;
+                self.driver.log("honesty", "Bob claimed a PC action with no tool result; corrected and asked to retry");
                 return Ok(Next::Again);
             }
+            self.driver.log("honesty", "Bob claimed a PC action with no tool result; corrected (no send-back left this turn)");
         }
         if !ctx.observe_checked && !self.msgs[turn_start..].iter().any(|m| m["role"] == "tool") && guards::claims_observation(&text) {
             ctx.observe_checked = true;
@@ -702,16 +788,23 @@ impl Turn<'_> {
             if nudge_ok {
                 self.msgs.push(hidden(&guards::OBSERVE_NUDGE.replace("{{USER}}", &who)));
                 ctx.retrying = true;
+                self.driver.log("honesty", "Bob described an observation with no tool result; corrected and asked to answer again");
                 return Ok(Next::Again);
             }
+            self.driver.log("honesty", "Bob described an observation with no tool result; corrected (no send-back left this turn)");
         }
         let empty = js::trim(&text).is_empty();
         if !empty {
             self.check_said(ctx, ri);
+        }
+        let step = ctx.step_now;
+        self.stage(ctx, "checking", step, "");
+        if !empty {
             // After "I can't" and one more go, one answer stays (cant-retry.js settleCant).
             if let Some((at, tools_then)) = ctx.cant_at.filter(|c| Some(c.0) != *ri) {
                 ctx.cant_at = None;
                 let ran = self.msgs.iter().filter(|m| m["role"] == "tool").count() > tools_then;
+                self.driver.log("toolbox", if ran { "the answer after trying again replaces the first" } else { "trying again ran nothing new; the first answer stays" });
                 let first = self.msgs.remove(at);
                 if let Some(i) = ri.as_mut() {
                     if *i > at {
@@ -725,8 +818,12 @@ impl Turn<'_> {
         }
         let text = content(self, ri);
         let says_cant = guards::says_cant(&text);
-        if !empty && !ctx.cant_retried && says_cant && !guards::cant_reason(&text, &self.msgs[turn_start..]).is_empty() {
-            ctx.cant_retried = true;
+        if !empty && !ctx.cant_retried && says_cant {
+            let why = guards::cant_reason(&text, &self.msgs[turn_start..]);
+            if !why.is_empty() {
+                ctx.cant_retried = true;
+                self.driver.log("toolbox", &format!("Bob said he could not, and {why}; no second go with every tool"));
+            }
         }
         if !ctx.cant_retried && nudge_ok && says_cant {
             let groups = ctx.groups.as_mut().expect("groups are set");
@@ -748,6 +845,7 @@ impl Turn<'_> {
                 }
                 self.msgs.push(hidden(if empty { guards::EMPTY_NUDGE } else { guards::CANT_NUDGE }));
                 ctx.retrying = true;
+                self.driver.log("toolbox", if empty { "Bob gave an empty reply; added every tool group and asked again" } else { "Bob said he could not; added every tool group and asked again" });
                 self.driver.event(json!({ "type": "token", "text": "\n\n" }));
                 return Ok(Next::Again);
             }
@@ -762,6 +860,7 @@ impl Turn<'_> {
                 self.driver.event(json!({ "type": "correction", "text": guards::EMPTY_NOTE }));
                 self.msgs.push(json!({ "role": "assistant", "content": "", "correction": guards::EMPTY_NOTE }));
             }
+            self.driver.log("toolbox", "Bob gave an empty reply twice");
         } else if self.check_turn(ctx, ri, nudge_ok, plan_step) {
             // One answer stays, as after "I can't" (cant-retry.js). A reply corrected for a claim isn't kept.
             let corrected = ri.is_some_and(|i| self.msgs[i].get("correction").is_some());
@@ -783,6 +882,7 @@ impl Turn<'_> {
             ctx.promise_checked = true;
             self.msgs.push(hidden(guards::PROMISE_NUDGE));
             ctx.retrying = true;
+            self.driver.log("honesty", "Bob said he would do something but called no tool; asked him to do it now");
             self.driver.event(json!({ "type": "token", "text": "\n\n" }));
             return Ok(Next::Again);
         }
@@ -793,8 +893,10 @@ impl Turn<'_> {
             if let Some(i) = *ri {
                 self.msgs[i]["content"] = json!(format!("{text}{}", guards::PROMISE_UNDONE_LINE));
             }
+            self.driver.log("warn", "he promised an action twice and called no tool; told the user it was not done");
         }
         // The answer: said but not done, the record, a tool set aside.
+        self.stage(ctx, "answering", step, "");
         self.check_said(ctx, ri);
         self.check_record(ctx, ri);
         let off = self.driver_struck();
@@ -806,8 +908,19 @@ impl Turn<'_> {
                 let c = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
                 self.msgs[i]["content"] = json!(format!("{c}\n\n{line}"));
             }
+            self.driver.log("tool", &format!("offered to look at {} after the job", off.join(", ")));
         }
         Ok(Next::Done)
+    }
+
+    /// loop-guard.js stage: the turn's stage at each step in the logbook, once per stage and step.
+    fn stage(&mut self, ctx: &mut Ctx, name: &'static str, step: isize, extra: &str) {
+        if ctx.stage == Some((name, step)) {
+            return;
+        }
+        ctx.stage = Some((name, step));
+        let extra = if extra.is_empty() { String::new() } else { format!(" ({extra})") };
+        self.driver.log("loop", &format!("step {}: {name}{extra}", step + 1));
     }
 
     fn driver_struck(&self) -> Vec<String> {
@@ -857,9 +970,10 @@ impl Turn<'_> {
         let text = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
         let pending: std::collections::HashSet<String> = self.driver.pending().into_iter().collect();
         if let Some((kind, note)) = guards::said_not_done(&text, &ctx.actions, &off, &pending) {
-            let kind = if kind == "switch" { "setting".to_string() } else { kind };
-            self.driver.event(json!({ "type": "correction", "text": note, "kind": kind }));
+            let shown = if kind == "switch" { "setting".to_string() } else { kind.clone() };
+            self.driver.event(json!({ "type": "correction", "text": note, "kind": shown }));
             self.msgs[i]["correction"] = json!(note);
+            self.driver.log("honesty", &format!("said but not done ({kind}): {note}"));
         }
     }
 
@@ -877,6 +991,7 @@ impl Turn<'_> {
             let note = v.notes.join(" ");
             self.driver.event(json!({ "type": "correction", "text": note, "kind": v.kinds[0] }));
             self.msgs[i]["correction"] = json!(note);
+            self.driver.log("honesty", &format!("answer checked against the record ({}): {note}", v.kinds.join(", ")));
         }
     }
 
@@ -904,12 +1019,15 @@ impl Turn<'_> {
                 g.add(id);
             }
             self.msgs.push(hidden(nudge));
+            let asked = ctx.expect.as_ref().map(|e| e.kind.clone()).filter(|k| !k.is_empty()).unwrap_or_else(|| "something".into());
+            self.driver.log("handoff", &format!("asked for {asked} and it didn't happen; one more go"));
             self.driver.event(json!({ "type": "token", "text": "\n\n" }));
             return true;
         }
         if let Some(note) = &v.note {
             self.correct(ri, note, kind);
             ctx.noted = true;
+            self.driver.log("handoff", note);
         }
         false
     }
@@ -927,6 +1045,12 @@ impl Turn<'_> {
         };
         let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
         guards::fix_calls(&mut calls, &schema, &mut ctx.bounced).map_err(super::Unsupported)?;
+        for c in &calls {
+            if let Some(f) = c.get("fixed").and_then(Value::as_array).filter(|f| !f.is_empty()) {
+                let what: Vec<String> = f.iter().map(|x| js::string(Some(x))).collect();
+                self.driver.log("tool", &format!("{}: mended the call ({})", c.pointer("/function/name").and_then(Value::as_str).unwrap_or(""), what.join(", ")));
+            }
+        }
         let names: Vec<&str> = offered.iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str)).collect();
         for c in calls.iter_mut() {
             let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -935,6 +1059,7 @@ impl Turn<'_> {
             }
             if ctx.no_tools {
                 c["bounce"] = json!("(Not run: no tools are offered for this step. Answer with what you have.)");
+                self.driver.log("tool", &format!("{name} wasn't offered this step; not run"));
             } else if groups.group_of(&name).is_none() {
                 return unsupported(format!("a call to {name}, which this job can't be offered (brain.js NOT_OFFERED)"));
             }
@@ -951,10 +1076,13 @@ impl Turn<'_> {
         let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
         let mut dropped: Vec<Value> = Vec::new();
         if calls.len() > guards::MAX_CALLS_PER_REPLY {
+            self.driver.log("tool", &format!("one reply asked for {} tool calls; ran the first {}", calls.len(), guards::MAX_CALLS_PER_REPLY));
             dropped = calls.split_off(guards::MAX_CALLS_PER_REPLY);
         }
         // The calls past six leave the saved reply too (Node cuts reply.tool_calls); bounce and fixed marks stay on it.
         self.msgs[last]["tool_calls"] = Value::Array(calls.clone());
+        let step = ctx.step_now;
+        self.stage(ctx, "acting", step, &format!("{} call{}", calls.len(), if calls.len() == 1 { "" } else { "s" }));
         // 1.5.41: two or more OKs in this reply go on one card (together.js askTogether), before anything runs.
         self.driver.together(&calls)?;
         // Two or more look-ups in one reply run side by side (brain-prompting.js lookTogether): their "tool" lines first.
@@ -979,6 +1107,8 @@ impl Turn<'_> {
                 .map(|(i, _)| i)
                 .collect();
             if picked.len() >= 2 {
+                let names: Vec<&str> = picked.iter().map(|i| calls[*i].pointer("/function/name").and_then(Value::as_str).unwrap_or("")).collect();
+                self.driver.log("tool", &format!("{} look-ups side by side: {}", picked.len(), names.join(", ")));
                 for i in picked {
                     let r = self.driver.tool(&calls[i], &self.msgs)?;
                     early.insert(i, r);
@@ -1015,17 +1145,22 @@ impl Turn<'_> {
             let before = self.driver.before();
             if let Some(b) = call.get("bounce").and_then(Value::as_str) {
                 text = b.to_string();
+                self.driver.log("tool", &format!("{name}: not run, {}", slice16(b, 9, 160)));
             } else if let Some(note) = super::handoff::done_before(&before, &name, &args) {
                 // Item 245: this exact action finished before Bob restarted (or the job paused). It isn't done twice.
                 text = note;
+                self.driver.log("tool", &format!("{name}: not run again, it finished before the restart"));
             } else if again == "stop" {
                 ctx.repeat_stop = true;
                 text = "(Not run: this exact call came three times this turn, so the turn has stopped.)".into();
+                self.driver.log("tool", &format!("{name} asked for three times with the same input; stopped the turn"));
             } else if doing && ctx.last_doing.as_ref().is_some_and(|d| d.0 == key) {
                 text = format!("(Not done again: that exact call just ran. Its result: {}) Report that result; don't repeat the call.", js::slice(&ctx.last_doing.as_ref().unwrap().1, 300));
+                self.driver.log("tool", &format!("skipped a repeat of {name}"));
                 ctx.repeat_skips += 1;
             } else if again == "repeat" {
                 text = guards::repeat_note(&ctx.calls_seen.get(&key).map(|e| e.1.clone()).unwrap_or_default());
+                self.driver.log("tool", &format!("skipped a repeat of {name}"));
                 ctx.repeat_skips += 1;
             } else {
                 let res = match early.remove(&i) {
@@ -1033,6 +1168,7 @@ impl Turn<'_> {
                     None => self.driver.tool(call, &self.msgs)?,
                 };
                 ran += 1;
+                ctx.calls_run += 1;
                 ran_it = true;
                 if let Some(a) = res.action.clone() {
                     ctx.actions.push(a);
@@ -1051,6 +1187,7 @@ impl Turn<'_> {
                 }
                 if was == "same" && !volatile {
                     ctx.repeat_skips += 1;
+                    self.driver.log("tool", &format!("{name} gave the same result as before"));
                 }
                 // trailOf: a short record of the turn's calls for an ending.
                 let bad = t.starts_with("Error:");
@@ -1090,6 +1227,7 @@ impl Turn<'_> {
                     if failed_now && !ctx.alt_tried {
                         ctx.alt_tried = true;
                         ctx.groups.as_mut().unwrap().add("documents");
+                        self.driver.log("tool", &format!("{name} failed; asked Bob to try one other way"));
                     }
                     if !failed_now && !t.contains("said no") {
                         ctx.done_this_turn.push(format!("{name}: {t}"));
@@ -1129,15 +1267,20 @@ impl Turn<'_> {
             ctx.no_tools = true;
             self.msgs.push(hidden(guards::ANSWER_NOW_NUDGE));
             self.driver.event(json!({ "type": "announce", "text": "(I stopped using tools: I kept asking for things I already had. Here's what I have.)" }));
+            self.driver.log("tool", &format!("{} repeat calls skipped this turn; the next round has no tools, so he answers", ctx.repeat_skips));
         }
         if !ctx.no_tools {
             let why = ctx.progress.round(ran, fresh, failed);
             if !why.is_empty() && !ctx.wrapped {
                 ctx.wrapped = true;
+                ctx.wrap_why = Some(why);
                 ctx.no_tools = true;
                 ctx.last_round = true;
                 self.msgs.push(hidden(&guards::wrap_note(why, &who)));
+                self.driver.log("loop", guards::wrap_log(why));
                 self.driver.event(json!({ "type": "announce", "text": guards::loud_line(why) }));
+                let model = self.model().unwrap_or_default();
+                self.driver.log("warn", &format!("a guard stopped the tools: {why} ({}, step {})", if model.is_empty() { "brain" } else { &model }, ctx.step_now + 1));
             }
         }
         self.driver.event(json!({ "type": "token", "text": "\n\n" }));
@@ -1235,11 +1378,13 @@ impl Turn<'_> {
             let end = format!("🛰 **Moot over:** the answer came out as a tool step ({}), not an answer, so there was nothing to check. Result: not finished. Ask me again.", js::slice(js::trim(&draft), 80));
             self.driver.event(json!({ "type": "token", "text": format!("\n\n{end}") }));
             self.msgs.push(json!({ "role": "assistant", "content": end, "moot": "minutes" }));
+            self.driver.log("moot", &format!("{}: the draft was a tool step written out as text, not an answer; no check", effort_name(self.effort)));
             return Ok(());
         }
         let who = who(&self.env.cfg);
         let tool_text: String = added.iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap_or("")).collect::<Vec<_>>().join("\n");
         self.driver.event(json!({ "type": "token", "text": "\n\n---\n**Second look:**\n\n" }));
+        self.driver.log("moot", &format!("the reviewer gets the question ({} characters) and the answer ({} characters)", js::len16(&self.text), js::len16(&draft)));
         let text = self.reviewer(&hats::check_task(&self.text, &who), Think::High, None, false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("{rev}, second look: {text}"), "moot": "check" }));
         if jsre::test(r"corrected answer:", "i", &text) {
@@ -1251,6 +1396,9 @@ impl Turn<'_> {
         let minutes = moot_minutes(&rev, &text);
         self.driver.event(json!({ "type": "token", "text": format!("\n\n{minutes}") }));
         self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
+        // moot.js verdict: "Looks right." is ok, "needs fixes" is fix, anything else unclear.
+        let verdict = if looks_right(&text) { "ok" } else if jsre::test("needs fixes", "i", &text) { "fix" } else { "unclear" };
+        self.driver.log("moot", &format!("{}: check:{verdict}", effort_name(self.effort)));
         Ok(())
     }
 
@@ -1313,12 +1461,24 @@ impl Turn<'_> {
 
     /// soloRun's end: the minutes, said and kept.
     fn solo_minutes(&mut self, max: bool, rounds: &[Round]) {
-        if self.driver.stopped() {
-            return;
+        if !self.driver.stopped() {
+            let minutes = solo_minutes(max, rounds);
+            self.say(&format!("\n\n{minutes}"));
+            self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
         }
-        let minutes = solo_minutes(max, rounds);
-        self.say(&format!("\n\n{minutes}"));
-        self.msgs.push(json!({ "role": "assistant", "content": minutes, "moot": "minutes" }));
+        // solo-effort.js: each round's kind and verdict, also when the job was stopped.
+        let list: Vec<String> = rounds
+            .iter()
+            .map(|r| match r {
+                Round::Gate { ok } => format!("gate:{}", if *ok { "ok" } else { "improve" }),
+                Round::Step => "step".into(),
+                Round::Stopped { .. } => "stopped".into(),
+                Round::Budget { .. } => "budget".into(),
+                Round::Check { ok, .. } => format!("check:{}", if *ok { "ok" } else { "improve" }),
+                Round::Improve { .. } => "improve".into(),
+            })
+            .collect();
+        self.driver.log("effort", &format!("{} on one brain: {}", if max { "max" } else { "high" }, list.join(", ")));
     }
 
     /// Effort on one brain at High: the job, his own review, one round to improve it.
@@ -1549,6 +1709,23 @@ fn solo_opening(max: bool) -> &'static str {
 }
 
 /// m.text ?? m.content
+/// `s.slice(a, b)` in UTF-16 units.
+fn slice16(s: &str, a: usize, b: usize) -> String {
+    let u: Vec<u16> = s.encode_utf16().collect();
+    let (a, b) = (a.min(u.len()), b.min(u.len()));
+    String::from_utf16_lossy(&u[a..b.max(a)])
+}
+
+/// The Effort as Node names it (cleanEffort).
+fn effort_name(e: Effort) -> &'static str {
+    match e {
+        Effort::Low => "low",
+        Effort::Medium => "medium",
+        Effort::High => "high",
+        Effort::Extreme => "extreme",
+    }
+}
+
 fn hats_text(m: &Value) -> String {
     m.get("text").filter(|v| !v.is_null()).or_else(|| m.get("content")).and_then(Value::as_str).unwrap_or("").to_string()
 }

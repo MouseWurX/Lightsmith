@@ -19,32 +19,32 @@
         {
           "type": "start",
           "text": "Please save a.txt and change my shopping list.",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "5827deb0",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "id": "898caeca",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "ask_together",
           "summary": "asked for 3 OKs at once",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "02afdd66-4889-45a3-a60d-e37f38d8858f",
+          "id": "56a30a45-8c3f-4a5b-b25e-9685afed322b",
           "text": "Here they all are, so you can see the whole job before any of it starts.",
           "allowAll": false,
           "hand": true,
@@ -63,33 +63,33 @@
               "say": ""
             }
           ],
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "02afdd66-4889-45a3-a60d-e37f38d8858f",
+          "id": "56a30a45-8c3f-4a5b-b25e-9685afed322b",
           "allowed": true,
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "write_file",
           "summary": "write ~/Documents/a.txt",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "allowed-earlier",
           "text": "Create <HOME>/home/Documents/a.txt (6 bytes)",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
@@ -103,36 +103,36 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fa.txt",
               "bytes": 6,
               "canOpen": true,
-              "at": 1773480361204,
+              "at": 1773480361456,
               "tool": "write_file"
             }
           ],
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5827deb0",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "askId": "898caeca",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/shopping.txt",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "allowed-earlier",
           "text": "Edit <HOME>/home/Documents/shopping.txt",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
@@ -146,28 +146,28 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fshopping.txt",
               "bytes": 22,
               "canOpen": true,
-              "at": 1773480361250,
+              "at": 1773480361517,
               "tool": "edit_file"
             }
           ],
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5827deb0",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "askId": "898caeca",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "approval",
-          "id": "6fe3808c-2a49-4023-8ea3-e5346f88a6a7",
+          "id": "69572cb3-b42e-43cf-bb9d-e927f5cbbe97",
           "text": "Here they all are, so you can see the whole job before any of it starts.",
           "allowAll": false,
           "hand": true,
@@ -186,27 +186,27 @@
               "say": ""
             }
           ],
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "approval-result",
-          "id": "6fe3808c-2a49-4023-8ea3-e5346f88a6a7",
+          "id": "69572cb3-b42e-43cf-bb9d-e927f5cbbe97",
           "allowed": true,
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "write_file",
           "summary": "write ~/Documents/c.txt",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "allowed-earlier",
           "text": "Create <HOME>/home/Documents/c.txt (6 bytes)",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
@@ -220,30 +220,30 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fc.txt",
               "bytes": 6,
               "canOpen": true,
-              "at": 1773480361319,
+              "at": 1773480361617,
               "tool": "write_file"
             }
           ],
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5827deb0",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "askId": "898caeca",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "edit_file",
           "summary": "edit ~/Documents/shopping.txt",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "allowed-earlier",
           "text": "Edit <HOME>/home/Documents/shopping.txt",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
@@ -257,125 +257,125 @@
               "url": "/api/file?path=<HOME>%2Fhome%2FDocuments%2Fshopping.txt",
               "bytes": 27,
               "canOpen": true,
-              "at": 1773480361334,
+              "at": 1773480361640,
               "tool": "edit_file"
             }
           ],
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "5827deb0",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "askId": "898caeca",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Saved ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a.txt ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "c.txt, ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "shopping ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "list ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "says ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "oat ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "milk ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "duck ",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "eggs.",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "8b6a9116",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "id": "1d2b68e7",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Saved a.txt and c.txt, and your shopping list now says oat milk and duck eggs.",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
@@ -385,7 +385,7 @@
               "tool": "ask_together",
               "what": "asked for 3 OKs at once",
               "ok": true,
-              "ms": 11,
+              "ms": 17,
               "chars": 219,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -393,7 +393,7 @@
               "tool": "write_file",
               "what": "write ~/Documents/a.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 9,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -401,7 +401,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 9,
+              "ms": 6,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -409,7 +409,7 @@
               "tool": "write_file",
               "what": "write ~/Documents/c.txt",
               "ok": true,
-              "ms": 6,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -417,30 +417,30 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 5,
+              "ms": 8,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "8b6a9116",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "id": "1d2b68e7",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "turnId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "sessionId": "main"
         }
       ],
@@ -449,13 +449,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360495,
+              "at": 1773480360616,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -471,14 +471,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -494,14 +494,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -561,14 +561,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -584,14 +584,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -613,14 +613,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -636,14 +636,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -677,14 +677,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -700,14 +700,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -723,14 +723,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -746,14 +746,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -781,15 +781,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "f1eda250-f566-4c81-a13d-b02a229ac286",
+              "id": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
               "sessionId": "main",
               "kind": "chat",
               "text": "Please save a.txt and change my shopping list.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360495,
-              "startedAt": 1773480360498,
-              "doneAt": 1773480361406,
+              "at": 1773480360616,
+              "startedAt": 1773480360621,
+              "doneAt": 1773480361763,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -818,8 +818,8 @@
         {
           "role": "user",
           "content": "Please save a.txt and change my shopping list.",
-          "at": 1773480360503,
-          "id": "5827deb0"
+          "at": 1773480360627,
+          "id": "898caeca"
         },
         {
           "role": "system",
@@ -865,8 +865,8 @@
               }
             }
           ],
-          "id": "118338cc",
-          "at": 1773480361405
+          "id": "f5c10dda",
+          "at": 1773480361761
         },
         {
           "role": "tool",
@@ -890,8 +890,8 @@
               }
             }
           ],
-          "id": "bf15a020",
-          "at": 1773480361405
+          "id": "b8ea718c",
+          "at": 1773480361761
         },
         {
           "role": "tool",
@@ -916,8 +916,8 @@
               }
             }
           ],
-          "id": "84ed8cf1",
-          "at": 1773480361405
+          "id": "4cae4214",
+          "at": 1773480361761
         },
         {
           "role": "tool",
@@ -952,8 +952,8 @@
               }
             }
           ],
-          "id": "941a4337",
-          "at": 1773480361405
+          "id": "1aed542f",
+          "at": 1773480361761
         },
         {
           "role": "tool",
@@ -972,8 +972,8 @@
         {
           "role": "assistant",
           "content": "Saved a.txt and c.txt, and your shopping list now says oat milk and duck eggs.",
-          "id": "8b6a9116",
-          "at": 1773480361361,
+          "id": "1d2b68e7",
+          "at": 1773480361677,
           "media": [
             {
               "type": "file",
@@ -1002,7 +1002,7 @@
               "tool": "ask_together",
               "what": "asked for 3 OKs at once",
               "ok": true,
-              "ms": 11,
+              "ms": 17,
               "chars": 219,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1010,7 +1010,7 @@
               "tool": "write_file",
               "what": "write ~/Documents/a.txt",
               "ok": true,
-              "ms": 10,
+              "ms": 9,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1018,7 +1018,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 9,
+              "ms": 6,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1026,7 +1026,7 @@
               "tool": "write_file",
               "what": "write ~/Documents/c.txt",
               "ok": true,
-              "ms": 6,
+              "ms": 11,
               "chars": 50,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -1034,7 +1034,7 @@
               "tool": "edit_file",
               "what": "edit ~/Documents/shopping.txt",
               "ok": true,
-              "ms": 5,
+              "ms": 8,
               "chars": 84,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -1047,10 +1047,10 @@
       ],
       "changes": [
         {
-          "name": "043034f6700ee910996a.json",
+          "name": "93a7ad3d4d3e8b46ce6f.json",
           "sessionId": "main",
-          "askId": "5827deb0",
-          "jobId": "f1eda250-f566-4c81-a13d-b02a229ac286",
+          "askId": "898caeca",
+          "jobId": "520d03a3-cb1c-402e-b22b-2ab5ad030def",
           "bytes": 608,
           "files": [
             {
@@ -1058,7 +1058,7 @@
               "existed": true,
               "tool": "write_file",
               "blob": true,
-              "after": "4ee534427fd8b0063f60f6e80f6d434bfb939b98f3a83afe473adeb82f377abd"
+              "after": "a267ea522874df81f62b9a947c9998951bf58be8f20d1b0381a49d7b547e5a97"
             },
             {
               "file": "<HOME>/home/Documents/a.txt",
@@ -1072,7 +1072,7 @@
               "existed": false,
               "tool": "write_file",
               "blob": false,
-              "after": "d87ffb8a7c3999ce8e2d14f041e8b59e1900da53255e367fc2eb4ce8b3eea698"
+              "after": "163ed06a7890d55c9604be05b357edd74e4fd65b36de40009a7e2d45b92ee375"
             },
             {
               "file": "<HOME>/home/Documents/shopping.txt",
@@ -1090,6 +1090,37 @@
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (46 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (46 characters) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | 2 things asked: a plan line, and a check at the end | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 520d03a3",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | approval | together, Bob gave a reason (14 characters) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | approval | together: allowed 2 of 2: Create <HOME>/home/Documents/a.txt (6 bytes) / Edit <HOME>/home/Documents/shopping.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | tool | asked for 3 OKs at once | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | approval | allowed on the combined card: Create <HOME>/home/Documents/a.txt (6 bytes) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | tool | write ~/Documents/a.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 3: acting (1 call) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | approval | allowed on the combined card: Edit <HOME>/home/Documents/shopping.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | tool | edit ~/Documents/shopping.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 4: reading | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 4: acting (2 calls) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | approval | together: allowed 2 of 2: Create <HOME>/home/Documents/c.txt (6 bytes) / Edit <HOME>/home/Documents/shopping.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | approval | allowed on the combined card: Create <HOME>/home/Documents/c.txt (6 bytes) | turn 520d03a3",
+        "- 2026-03-14, 09:26 | tool | write ~/Documents/c.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | approval | allowed on the combined card: Edit <HOME>/home/Documents/shopping.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | tool | edit ~/Documents/shopping.txt | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 5: reading | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 5: checking | turn 520d03a3",
+        "- 2026-03-14, 09:26 | loop | step 5: answering | turn 520d03a3",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 5 steps, 0 retries, 0 corrections, 1.1 s | turn 520d03a3"
       ]
     }
   ],

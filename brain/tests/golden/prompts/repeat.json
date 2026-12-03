@@ -15,56 +15,56 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "ef253b3c",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "id": "bf3f8e4d",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read plan.md",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n(I asked for the same thing three times, so I've stopped. Could you point me at what I'm missing?)",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "stuck",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "(I asked for the same thing three times, so I've stopped. Could you point me at what I'm missing?)",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
@@ -74,30 +74,30 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 2,
+              "ms": 3,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "58ed9c2a",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "id": "d65301e9",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+          "turnId": "daee7fe7-ec7c-4697-b306-633d59907fb8",
           "sessionId": "main"
         }
       ],
@@ -106,13 +106,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+              "id": "daee7fe7-ec7c-4697-b306-633d59907fb8",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360490,
+              "at": 1773480360595,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -128,14 +128,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+              "id": "daee7fe7-ec7c-4697-b306-633d59907fb8",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360490,
-              "startedAt": 1773480360494,
+              "at": 1773480360595,
+              "startedAt": 1773480360600,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -151,14 +151,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+              "id": "daee7fe7-ec7c-4697-b306-633d59907fb8",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360490,
-              "startedAt": 1773480360494,
+              "at": 1773480360595,
+              "startedAt": 1773480360600,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -218,15 +218,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "14fadcf4-0d2d-4501-b939-b0ebbbb0b4d3",
+              "id": "daee7fe7-ec7c-4697-b306-633d59907fb8",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360490,
-              "startedAt": 1773480360494,
-              "doneAt": 1773480361214,
+              "at": 1773480360595,
+              "startedAt": 1773480360600,
+              "doneAt": 1773480361399,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -255,8 +255,8 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360498,
-          "id": "ef253b3c"
+          "at": 1773480360608,
+          "id": "bf3f8e4d"
         },
         {
           "role": "assistant",
@@ -272,8 +272,8 @@
               }
             }
           ],
-          "id": "9c6cd051",
-          "at": 1773480361211
+          "id": "e278098d",
+          "at": 1773480361396
         },
         {
           "role": "tool",
@@ -296,8 +296,8 @@
               }
             }
           ],
-          "id": "cc1536c8",
-          "at": 1773480361211
+          "id": "25fdeef0",
+          "at": 1773480361396
         },
         {
           "role": "tool",
@@ -319,8 +319,8 @@
               }
             }
           ],
-          "id": "1dc97910",
-          "at": 1773480361211
+          "id": "a9abea85",
+          "at": 1773480361396
         },
         {
           "role": "tool",
@@ -336,20 +336,36 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 2,
+              "ms": 3,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "id": "58ed9c2a",
-          "at": 1773480361211,
+          "id": "d65301e9",
+          "at": 1773480361396,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (29 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (29 characters) | turn daee7fe7",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn daee7fe7",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn daee7fe7",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn daee7fe7",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn daee7fe7",
+        "- 2026-03-14, 09:26 | tool | read plan.md | turn daee7fe7",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn daee7fe7",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn daee7fe7",
+        "- 2026-03-14, 09:26 | tool | skipped a repeat of read_file | turn daee7fe7",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn daee7fe7",
+        "- 2026-03-14, 09:26 | loop | step 3: acting (1 call) | turn daee7fe7",
+        "- 2026-03-14, 09:26 | tool | read_file asked for three times with the same input; stopped the turn | turn daee7fe7",
+        "- 2026-03-14, 09:26 | turn | turn ended: the same call came three times; 3 steps, 0 retries, 0 corrections, 0.8 s | turn daee7fe7"
+      ]
     }
   ],
   "replies": [

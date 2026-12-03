@@ -15,124 +15,124 @@
         {
           "type": "start",
           "text": "Remember that my bike is blue, and put fixing it on my board.",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "05bdd144",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "id": "1f703663",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "remember",
           "summary": "remember: Sam's bike is blue.",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "05bdd144",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "askId": "1f703663",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "notice_board",
           "summary": "notice board: add",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "turn-changed",
-          "askId": "05bdd144",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "askId": "1f703663",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Remembered, ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fixing ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "bike ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "your ",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "board.",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "07768910",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "id": "763b126c",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Remembered, and fixing the bike is on your board.",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
@@ -142,7 +142,7 @@
               "tool": "remember",
               "what": "remember: Sam's bike is blue.",
               "ok": true,
-              "ms": 8,
+              "ms": 18,
               "chars": 11,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -150,30 +150,30 @@
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 6,
+              "ms": 8,
               "chars": 65,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "07768910",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "id": "763b126c",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "turnId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "sessionId": "main"
         }
       ],
@@ -182,13 +182,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360494,
+              "at": 1773480360577,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -204,14 +204,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -227,14 +227,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -276,14 +276,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -299,14 +299,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -328,14 +328,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -351,14 +351,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -386,15 +386,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
-              "doneAt": 1773480361272,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
+              "doneAt": 1773480361514,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -423,8 +423,8 @@
         {
           "role": "user",
           "content": "Remember that my bike is blue, and put fixing it on my board.",
-          "at": 1773480360504,
-          "id": "05bdd144"
+          "at": 1773480360588,
+          "id": "1f703663"
         },
         {
           "role": "system",
@@ -445,8 +445,8 @@
               }
             }
           ],
-          "id": "700efa4a",
-          "at": 1773480361270
+          "id": "28764414",
+          "at": 1773480361507
         },
         {
           "role": "tool",
@@ -470,8 +470,8 @@
               }
             }
           ],
-          "id": "cc86c235",
-          "at": 1773480361270
+          "id": "6d18d444",
+          "at": 1773480361507
         },
         {
           "role": "tool",
@@ -483,14 +483,14 @@
         {
           "role": "assistant",
           "content": "Remembered, and fixing the bike is on your board.",
-          "id": "07768910",
-          "at": 1773480361215,
+          "id": "763b126c",
+          "at": 1773480361390,
           "steps": [
             {
               "tool": "remember",
               "what": "remember: Sam's bike is blue.",
               "ok": true,
-              "ms": 8,
+              "ms": 18,
               "chars": 11,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -498,7 +498,7 @@
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 6,
+              "ms": 8,
               "chars": 65,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -511,10 +511,10 @@
       ],
       "changes": [
         {
-          "name": "daf8dcf7dd646950b9a7.json",
+          "name": "fd060dc0504b04f4bca9.json",
           "sessionId": "main",
-          "askId": "05bdd144",
-          "jobId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "askId": "1f703663",
+          "jobId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "bytes": 605,
           "files": [
             {
@@ -522,7 +522,7 @@
               "existed": true,
               "tool": "remember",
               "blob": true,
-              "after": "c875c010ac503be3cb2e22e1020285f2304629043b9381734a0fd26d15c87e84"
+              "after": "2b1b1eee516cdc4deedb04302d3060f7534a4eca902b32dd22180a361b03501f"
             },
             {
               "file": "<HOME>/home/inn/bob-memory.md",
@@ -540,6 +540,23 @@
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (61 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (61 characters) | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | 2 things asked: a plan line, and a check at the end | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 7829163f",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 7829163f",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn 7829163f",
+        "- 2026-03-14, 09:26 | tool | remember: Sam's bike is blue. | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | step 2: acting (1 call) | turn 7829163f",
+        "- 2026-03-14, 09:26 | tool | notice board: add | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | step 3: reading | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | step 3: checking | turn 7829163f",
+        "- 2026-03-14, 09:26 | loop | step 3: answering | turn 7829163f",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 3 steps, 0 retries, 0 corrections, 0.9 s | turn 7829163f"
       ]
     },
     {
@@ -555,55 +572,55 @@
         {
           "type": "start",
           "text": "Thanks.",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "881299ea",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "id": "4f435253",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "You're ",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "welcome.",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "6e894d4f",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "id": "eadedb98",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "You're welcome.",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "6e894d4f",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "id": "eadedb98",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+          "turnId": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
           "sessionId": "main"
         }
       ],
@@ -612,15 +629,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
-              "doneAt": 1773480361272,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
+              "doneAt": 1773480361514,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -631,13 +648,13 @@
               }
             },
             {
-              "id": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+              "id": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480361608,
+              "at": 1773480361845,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -653,15 +670,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
-              "doneAt": 1773480361272,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
+              "doneAt": 1773480361514,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -672,14 +689,14 @@
               }
             },
             {
-              "id": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+              "id": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361608,
-              "startedAt": 1773480361611,
+              "at": 1773480361845,
+              "startedAt": 1773480361910,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -695,15 +712,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
-              "doneAt": 1773480361272,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
+              "doneAt": 1773480361514,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -714,14 +731,14 @@
               }
             },
             {
-              "id": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+              "id": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361608,
-              "startedAt": 1773480361611,
+              "at": 1773480361845,
+              "startedAt": 1773480361910,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -755,15 +772,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+              "id": "7829163f-d8bf-4e12-b692-0ddac94bf070",
               "sessionId": "main",
               "kind": "chat",
               "text": "Remember that my bike is blue, and put fixing it on my board.",
               "state": "done",
               "status": "completed",
-              "at": 1773480360494,
-              "startedAt": 1773480360499,
-              "doneAt": 1773480361272,
+              "at": 1773480360577,
+              "startedAt": 1773480360582,
+              "doneAt": 1773480361514,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -774,15 +791,15 @@
               }
             },
             {
-              "id": "41c41a3f-2418-4401-80e1-9eacc76f4317",
+              "id": "e3a963ea-64e6-4fc9-bf64-5cdb32f54854",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361608,
-              "startedAt": 1773480361611,
-              "doneAt": 1773480361688,
+              "at": 1773480361845,
+              "startedAt": 1773480361910,
+              "doneAt": 1773480362055,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -811,8 +828,8 @@
         {
           "role": "user",
           "content": "Remember that my bike is blue, and put fixing it on my board.",
-          "at": 1773480360504,
-          "id": "05bdd144"
+          "at": 1773480360588,
+          "id": "1f703663"
         },
         {
           "role": "system",
@@ -833,8 +850,8 @@
               }
             }
           ],
-          "id": "700efa4a",
-          "at": 1773480361270
+          "id": "28764414",
+          "at": 1773480361507
         },
         {
           "role": "tool",
@@ -858,8 +875,8 @@
               }
             }
           ],
-          "id": "cc86c235",
-          "at": 1773480361270
+          "id": "6d18d444",
+          "at": 1773480361507
         },
         {
           "role": "tool",
@@ -871,14 +888,14 @@
         {
           "role": "assistant",
           "content": "Remembered, and fixing the bike is on your board.",
-          "id": "07768910",
-          "at": 1773480361215,
+          "id": "763b126c",
+          "at": 1773480361390,
           "steps": [
             {
               "tool": "remember",
               "what": "remember: Sam's bike is blue.",
               "ok": true,
-              "ms": 8,
+              "ms": 18,
               "chars": 11,
               "brain": "Brain (qwen3.6:27b)"
             },
@@ -886,7 +903,7 @@
               "tool": "notice_board",
               "what": "notice board: add",
               "ok": true,
-              "ms": 6,
+              "ms": 8,
               "chars": 65,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -899,14 +916,14 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480361612,
-          "id": "881299ea"
+          "at": 1773480361912,
+          "id": "4f435253"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "6e894d4f",
-          "at": 1773480361663,
+          "id": "eadedb98",
+          "at": 1773480362004,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -915,10 +932,10 @@
       ],
       "changes": [
         {
-          "name": "daf8dcf7dd646950b9a7.json",
+          "name": "fd060dc0504b04f4bca9.json",
           "sessionId": "main",
-          "askId": "05bdd144",
-          "jobId": "a160a299-d102-40e5-9ab9-7ff541055a6b",
+          "askId": "1f703663",
+          "jobId": "7829163f-d8bf-4e12-b692-0ddac94bf070",
           "bytes": 605,
           "files": [
             {
@@ -926,7 +943,7 @@
               "existed": true,
               "tool": "remember",
               "blob": true,
-              "after": "c875c010ac503be3cb2e22e1020285f2304629043b9381734a0fd26d15c87e84"
+              "after": "2b1b1eee516cdc4deedb04302d3060f7534a4eca902b32dd22180a361b03501f"
             },
             {
               "file": "<HOME>/home/inn/bob-memory.md",
@@ -944,6 +961,14 @@
             }
           ]
         }
+      ],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (7 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (7 characters) | turn e3a963ea",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn e3a963ea",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn e3a963ea",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn e3a963ea",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.1 s | turn e3a963ea"
       ],
       "undoResult": {
         "status": 200,

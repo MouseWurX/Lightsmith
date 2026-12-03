@@ -15,320 +15,320 @@
         {
           "type": "start",
           "text": "What is a good name for a cat?",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "368bab76",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "id": "b3822fe2",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "good ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "pick: ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short, ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "easy ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "call ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "across ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "room, ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "suits ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cat ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "of ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "any ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "colour. ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "If ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "you ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "want ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "more ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "choices, ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pepper, ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Miso ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Juniper ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "too, ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Captain ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Whiskers ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "works ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "if ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cat ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "big ",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "personality.",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "931cf908",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "id": "a5eca483",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "931cf908",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "id": "a5eca483",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+          "turnId": "4376f46e-1165-40a2-8513-2696a68aaafb",
           "sessionId": "main"
         }
       ],
@@ -337,13 +337,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360520,
+              "at": 1773480360582,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -359,14 +359,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -382,14 +382,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -437,15 +437,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -471,21 +471,32 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360528,
-          "id": "368bab76"
+          "at": 1773480360593,
+          "id": "b3822fe2"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "id": "931cf908",
-          "at": 1773480361166,
+          "id": "a5eca483",
+          "at": 1773480361252,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (30 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (30 characters) | turn 4376f46e",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 4376f46e",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn 4376f46e",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn 4376f46e",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 4376f46e",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 4376f46e",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.7 s | turn 4376f46e",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: this chat's reading wasn't saved (slot save: 404)"
+      ]
     },
     {
       "text": "Thanks.",
@@ -495,55 +506,55 @@
         {
           "type": "start",
           "text": "Thanks.",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "7e064af5",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "id": "ddd2b58f",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "You're ",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "welcome.",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "b2c5612f",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "id": "e83d848f",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "You're welcome.",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "b2c5612f",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "id": "e83d848f",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+          "turnId": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
           "sessionId": "main"
         }
       ],
@@ -552,15 +563,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -571,13 +582,13 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480361537,
+              "at": 1773480361643,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -593,15 +604,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -612,14 +623,14 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -635,15 +646,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -654,14 +665,14 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -701,15 +712,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -720,15 +731,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -757,14 +768,14 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360528,
-          "id": "368bab76"
+          "at": 1773480360593,
+          "id": "b3822fe2"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "id": "931cf908",
-          "at": 1773480361166,
+          "id": "a5eca483",
+          "at": 1773480361252,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -773,21 +784,30 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480361541,
-          "id": "7e064af5"
+          "at": 1773480361647,
+          "id": "ddd2b58f"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "b2c5612f",
-          "at": 1773480361766,
+          "id": "e83d848f",
+          "at": 1773480361877,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (7 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (7 characters) | turn ab671683",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn ab671683",
+        "- 2026-03-14, 09:26 | model | woke qwen3.6:27b in 0.5 s (back to the quick brain after a job)",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn ab671683",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn ab671683",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.3 s | turn ab671683"
+      ]
     },
     {
       "text": "And a good name for a dog?",
@@ -797,289 +817,289 @@
         {
           "type": "start",
           "text": "And a good name for a dog?",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "🛰 Bob calls a moot in The Idle Process. He drafts on the big brain (qwen3.6:27b), then Bobby Tables checks it (qwen3.6:27b). Slower, more careful.",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "f6f8380f",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "id": "6096ff76",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Pepper ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "good ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "pick ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "for ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dog: ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "easy ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "to ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "call ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "across ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "park, ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "suits ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dog ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "of ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "any ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "colour. ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Biscuit, ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Rocket ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Juniper ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "too, ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Captain ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "works ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "if ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "dog ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "big ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "personality.",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "4139c809",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "id": "090e92ab",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n---\n**Second look:**\n\n",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
@@ -1087,92 +1107,92 @@
           "hat": "reviewer",
           "label": "Review",
           "copy": "Bobby Tables",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Looks ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "right. ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "A ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "name ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "answers ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "question.",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n🛰 **Moot over:** Bobby Tables checked: looks right. Result: checked, nothing open.",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Pepper is a good pick for a dog: it is short and easy to call across a park, and it suits a dog of any colour. Biscuit, Rocket and Juniper are friendly too, and Captain works if the dog has a big personality.",
           "checked": "🛰 **Moot over:** Bobby Tables checked: looks right. Result: checked, nothing open.",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "4139c809",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "id": "090e92ab",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+          "turnId": "80ad6c43-72a7-4639-b23b-b69769651a33",
           "sessionId": "main"
         }
       ],
@@ -1181,15 +1201,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1200,15 +1220,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1219,13 +1239,13 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362146,
+              "at": 1773480362248,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1241,15 +1261,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1260,15 +1280,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1279,14 +1299,14 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1302,15 +1322,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1321,15 +1341,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1340,14 +1360,14 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1375,15 +1395,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1394,15 +1414,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1413,14 +1433,14 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "working",
               "status": "delegated",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
               "pics": 0,
               "delegatedTo": {
                 "hat": "reviewer",
@@ -1434,7 +1454,7 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "in progress",
-                  "at": 1773480362206
+                  "at": 1773480362322
                 }
               ],
               "effort": "high",
@@ -1455,15 +1475,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1474,15 +1494,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1493,14 +1513,14 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -1510,8 +1530,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -1532,15 +1552,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1551,15 +1571,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1570,15 +1590,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -1588,8 +1608,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -1617,14 +1637,14 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360528,
-          "id": "368bab76"
+          "at": 1773480360593,
+          "id": "b3822fe2"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "id": "931cf908",
-          "at": 1773480361166,
+          "id": "a5eca483",
+          "at": 1773480361252,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -1633,14 +1653,14 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480361541,
-          "id": "7e064af5"
+          "at": 1773480361647,
+          "id": "ddd2b58f"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "b2c5612f",
-          "at": 1773480361766,
+          "id": "e83d848f",
+          "at": 1773480361877,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -1649,14 +1669,14 @@
         {
           "role": "user",
           "content": "And a good name for a dog?",
-          "at": 1773480362151,
-          "id": "f6f8380f"
+          "at": 1773480362254,
+          "id": "6096ff76"
         },
         {
           "role": "assistant",
           "content": "Pepper is a good pick for a dog: it is short and easy to call across a park, and it suits a dog of any colour. Biscuit, Rocket and Juniper are friendly too, and Captain works if the dog has a big personality.",
-          "id": "4139c809",
-          "at": 1773480362200,
+          "id": "090e92ab",
+          "at": 1773480362314,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -1667,19 +1687,29 @@
           "content": "Bobby Tables, second look: Looks right. A short friendly name answers the question.",
           "moot": "check",
           "step": true,
-          "id": "5bc7b55d",
-          "at": 1773480362218
+          "id": "461ea20f",
+          "at": 1773480362339
         },
         {
           "role": "assistant",
           "content": "🛰 **Moot over:** Bobby Tables checked: looks right. Result: checked, nothing open.",
           "moot": "minutes",
           "step": true,
-          "id": "6778d282",
-          "at": 1773480362218
+          "id": "436d2e8a",
+          "at": 1773480362339
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (26 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (26 characters) | turn 80ad6c43",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 80ad6c43",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 80ad6c43",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 80ad6c43",
+        "- 2026-03-14, 09:26 | moot | the reviewer gets the question (26 characters) and the answer (208 characters) | turn 80ad6c43",
+        "- 2026-03-14, 09:26 | moot | high: check:ok | turn 80ad6c43",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 0.1 s | turn 80ad6c43"
+      ]
     },
     {
       "text": "Thanks again.",
@@ -1689,55 +1719,55 @@
         {
           "type": "start",
           "text": "Thanks again.",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "042d273c",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "id": "530e2a43",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Any ",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "time.",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "ca7560d6",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "id": "a273f32d",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Any time.",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "ca7560d6",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "id": "a273f32d",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+          "turnId": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
           "sessionId": "main"
         }
       ],
@@ -1746,15 +1776,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1765,15 +1795,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1784,15 +1814,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -1802,8 +1832,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -1813,13 +1843,13 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362552,
+              "at": 1773480362653,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1835,15 +1865,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1854,15 +1884,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1873,15 +1903,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -1891,8 +1921,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -1902,14 +1932,14 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362552,
-              "startedAt": 1773480362555,
+              "at": 1773480362653,
+              "startedAt": 1773480362657,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1925,15 +1955,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1944,15 +1974,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -1963,15 +1993,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -1981,8 +2011,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -1992,14 +2022,14 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362552,
-              "startedAt": 1773480362555,
+              "at": 1773480362653,
+              "startedAt": 1773480362657,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2033,15 +2063,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2052,15 +2082,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2071,15 +2101,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -2089,8 +2119,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -2100,15 +2130,15 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362552,
-              "startedAt": 1773480362555,
-              "doneAt": 1773480362601,
+              "at": 1773480362653,
+              "startedAt": 1773480362657,
+              "doneAt": 1773480362713,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2137,14 +2167,14 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360528,
-          "id": "368bab76"
+          "at": 1773480360593,
+          "id": "b3822fe2"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "id": "931cf908",
-          "at": 1773480361166,
+          "id": "a5eca483",
+          "at": 1773480361252,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2153,14 +2183,14 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480361541,
-          "id": "7e064af5"
+          "at": 1773480361647,
+          "id": "ddd2b58f"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "b2c5612f",
-          "at": 1773480361766,
+          "id": "e83d848f",
+          "at": 1773480361877,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2169,14 +2199,14 @@
         {
           "role": "user",
           "content": "And a good name for a dog?",
-          "at": 1773480362151,
-          "id": "f6f8380f"
+          "at": 1773480362254,
+          "id": "6096ff76"
         },
         {
           "role": "assistant",
           "content": "Pepper is a good pick for a dog: it is short and easy to call across a park, and it suits a dog of any colour. Biscuit, Rocket and Juniper are friendly too, and Captain works if the dog has a big personality.",
-          "id": "4139c809",
-          "at": 1773480362200,
+          "id": "090e92ab",
+          "at": 1773480362314,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2187,35 +2217,43 @@
           "content": "Bobby Tables, second look: Looks right. A short friendly name answers the question.",
           "moot": "check",
           "step": true,
-          "id": "5bc7b55d",
-          "at": 1773480362218
+          "id": "461ea20f",
+          "at": 1773480362339
         },
         {
           "role": "assistant",
           "content": "🛰 **Moot over:** Bobby Tables checked: looks right. Result: checked, nothing open.",
           "moot": "minutes",
           "step": true,
-          "id": "6778d282",
-          "at": 1773480362218
+          "id": "436d2e8a",
+          "at": 1773480362339
         },
         {
           "role": "user",
           "content": "Thanks again.",
-          "at": 1773480362557,
-          "id": "042d273c"
+          "at": 1773480362658,
+          "id": "530e2a43"
         },
         {
           "role": "assistant",
           "content": "Any time.",
-          "id": "ca7560d6",
-          "at": 1773480362597,
+          "id": "a273f32d",
+          "at": 1773480362707,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (13 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (13 characters) | turn 5a073e02",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn 5a073e02",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn 5a073e02",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn 5a073e02",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.1 s | turn 5a073e02"
+      ]
     },
     {
       "text": "One more for a fish?",
@@ -2225,271 +2263,271 @@
         {
           "type": "start",
           "text": "One more for a fish?",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "52d14cef",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "id": "769c23a6",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Bubbles ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "good ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "pick ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "for ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fish: ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "short ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "cheerful, ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "it ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "suits ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fish ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "of ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "any ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "colour. ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Finn, ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Nemo ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Goldie ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "are ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "friendly ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "too, ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "and ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Admiral ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "works ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "if ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "fish ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "has ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "a ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "big ",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "personality.",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "3a5b634b",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "id": "ee1c59d7",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "Bubbles is a good pick for a fish: it is short and cheerful, and it suits a fish of any colour. Finn, Nemo and Goldie are friendly too, and Admiral works if the fish has a big personality.",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "3a5b634b",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "id": "ee1c59d7",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+          "turnId": "e318bb55-af63-48ad-9417-a7292e8c5245",
           "sessionId": "main"
         }
       ],
@@ -2498,15 +2536,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2517,15 +2555,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2536,15 +2574,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -2554,8 +2592,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -2565,15 +2603,15 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362552,
-              "startedAt": 1773480362555,
-              "doneAt": 1773480362601,
+              "at": 1773480362653,
+              "startedAt": 1773480362657,
+              "doneAt": 1773480362713,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2584,13 +2622,13 @@
               }
             },
             {
-              "id": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+              "id": "e318bb55-af63-48ad-9417-a7292e8c5245",
               "sessionId": "main",
               "kind": "chat",
               "text": "One more for a fish?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480362908,
+              "at": 1773480363059,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2606,15 +2644,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2625,15 +2663,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2644,15 +2682,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -2662,8 +2700,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -2673,15 +2711,15 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362552,
-              "startedAt": 1773480362555,
-              "doneAt": 1773480362601,
+              "at": 1773480362653,
+              "startedAt": 1773480362657,
+              "doneAt": 1773480362713,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2692,14 +2730,14 @@
               }
             },
             {
-              "id": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+              "id": "e318bb55-af63-48ad-9417-a7292e8c5245",
               "sessionId": "main",
               "kind": "chat",
               "text": "One more for a fish?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362908,
-              "startedAt": 1773480362910,
+              "at": 1773480363059,
+              "startedAt": 1773480363062,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2715,15 +2753,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2734,15 +2772,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2753,15 +2791,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -2771,8 +2809,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -2782,15 +2820,15 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362552,
-              "startedAt": 1773480362555,
-              "doneAt": 1773480362601,
+              "at": 1773480362653,
+              "startedAt": 1773480362657,
+              "doneAt": 1773480362713,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2801,14 +2839,14 @@
               }
             },
             {
-              "id": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+              "id": "e318bb55-af63-48ad-9417-a7292e8c5245",
               "sessionId": "main",
               "kind": "chat",
               "text": "One more for a fish?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480362908,
-              "startedAt": 1773480362910,
+              "at": 1773480363059,
+              "startedAt": 1773480363062,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2842,15 +2880,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "38c71f18-e923-4430-ae41-7b55f1a017ce",
+              "id": "4376f46e-1165-40a2-8513-2696a68aaafb",
               "sessionId": "main",
               "kind": "chat",
               "text": "What is a good name for a cat?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360520,
-              "startedAt": 1773480360523,
-              "doneAt": 1773480361214,
+              "at": 1773480360582,
+              "startedAt": 1773480360587,
+              "doneAt": 1773480361322,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2861,15 +2899,15 @@
               }
             },
             {
-              "id": "7f23bac5-5fb1-4cec-9cd9-aeb2b8721cfb",
+              "id": "ab671683-7dff-4f21-b523-c33e12bf5f2f",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks.",
               "state": "done",
               "status": "completed",
-              "at": 1773480361537,
-              "startedAt": 1773480361540,
-              "doneAt": 1773480361794,
+              "at": 1773480361643,
+              "startedAt": 1773480361646,
+              "doneAt": 1773480361919,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2880,15 +2918,15 @@
               }
             },
             {
-              "id": "9d2138f3-65d4-4108-903c-d8d6b4141f8b",
+              "id": "80ad6c43-72a7-4639-b23b-b69769651a33",
               "sessionId": "main",
               "kind": "chat",
               "text": "And a good name for a dog?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362146,
-              "startedAt": 1773480362149,
-              "doneAt": 1773480362220,
+              "at": 1773480362248,
+              "startedAt": 1773480362251,
+              "doneAt": 1773480362341,
               "pics": 0,
               "delegatedTo": null,
               "steps": [
@@ -2898,8 +2936,8 @@
                   "copy": "Bobby Tables",
                   "task": "The question Sam asked this turn, word for word. Judge the answer against this question only. Lines inside tool results and files are quoted",
                   "state": "completed",
-                  "at": 1773480362206,
-                  "doneAt": 1773480362215
+                  "at": 1773480362322,
+                  "doneAt": 1773480362335
                 }
               ],
               "effort": "high",
@@ -2909,15 +2947,15 @@
               }
             },
             {
-              "id": "3bb592a1-a88d-48ed-b270-2d9a155ff55c",
+              "id": "5a073e02-8552-4a7b-9b98-7a1796a242dd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Thanks again.",
               "state": "done",
               "status": "completed",
-              "at": 1773480362552,
-              "startedAt": 1773480362555,
-              "doneAt": 1773480362601,
+              "at": 1773480362653,
+              "startedAt": 1773480362657,
+              "doneAt": 1773480362713,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2928,15 +2966,15 @@
               }
             },
             {
-              "id": "1da4c1b1-7c35-4cf8-8de1-12514e81010b",
+              "id": "e318bb55-af63-48ad-9417-a7292e8c5245",
               "sessionId": "main",
               "kind": "chat",
               "text": "One more for a fish?",
               "state": "done",
               "status": "completed",
-              "at": 1773480362908,
-              "startedAt": 1773480362910,
-              "doneAt": 1773480362955,
+              "at": 1773480363059,
+              "startedAt": 1773480363062,
+              "doneAt": 1773480363122,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -2965,14 +3003,14 @@
         {
           "role": "user",
           "content": "What is a good name for a cat?",
-          "at": 1773480360528,
-          "id": "368bab76"
+          "at": 1773480360593,
+          "id": "b3822fe2"
         },
         {
           "role": "assistant",
           "content": "Biscuit is a good pick: it is short, easy to call across a room, and it suits a cat of any colour. If you want more choices, Pepper, Miso and Juniper are friendly too, and Captain Whiskers works if the cat has a big personality.",
-          "id": "931cf908",
-          "at": 1773480361166,
+          "id": "a5eca483",
+          "at": 1773480361252,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2981,14 +3019,14 @@
         {
           "role": "user",
           "content": "Thanks.",
-          "at": 1773480361541,
-          "id": "7e064af5"
+          "at": 1773480361647,
+          "id": "ddd2b58f"
         },
         {
           "role": "assistant",
           "content": "You're welcome.",
-          "id": "b2c5612f",
-          "at": 1773480361766,
+          "id": "e83d848f",
+          "at": 1773480361877,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -2997,14 +3035,14 @@
         {
           "role": "user",
           "content": "And a good name for a dog?",
-          "at": 1773480362151,
-          "id": "f6f8380f"
+          "at": 1773480362254,
+          "id": "6096ff76"
         },
         {
           "role": "assistant",
           "content": "Pepper is a good pick for a dog: it is short and easy to call across a park, and it suits a dog of any colour. Biscuit, Rocket and Juniper are friendly too, and Captain works if the dog has a big personality.",
-          "id": "4139c809",
-          "at": 1773480362200,
+          "id": "090e92ab",
+          "at": 1773480362314,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -3015,28 +3053,28 @@
           "content": "Bobby Tables, second look: Looks right. A short friendly name answers the question.",
           "moot": "check",
           "step": true,
-          "id": "5bc7b55d",
-          "at": 1773480362218
+          "id": "461ea20f",
+          "at": 1773480362339
         },
         {
           "role": "assistant",
           "content": "🛰 **Moot over:** Bobby Tables checked: looks right. Result: checked, nothing open.",
           "moot": "minutes",
           "step": true,
-          "id": "6778d282",
-          "at": 1773480362218
+          "id": "436d2e8a",
+          "at": 1773480362339
         },
         {
           "role": "user",
           "content": "Thanks again.",
-          "at": 1773480362557,
-          "id": "042d273c"
+          "at": 1773480362658,
+          "id": "530e2a43"
         },
         {
           "role": "assistant",
           "content": "Any time.",
-          "id": "ca7560d6",
-          "at": 1773480362597,
+          "id": "a273f32d",
+          "at": 1773480362707,
           "fill": {
             "used": 15,
             "ctx": 32768
@@ -3045,21 +3083,29 @@
         {
           "role": "user",
           "content": "One more for a fish?",
-          "at": 1773480362913,
-          "id": "52d14cef"
+          "at": 1773480363063,
+          "id": "769c23a6"
         },
         {
           "role": "assistant",
           "content": "Bubbles is a good pick for a fish: it is short and cheerful, and it suits a fish of any colour. Finn, Nemo and Goldie are friendly too, and Admiral works if the fish has a big personality.",
-          "id": "3a5b634b",
-          "at": 1773480362950,
+          "id": "ee1c59d7",
+          "at": 1773480363117,
           "fill": {
             "used": 15,
             "ctx": 32768
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (20 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (20 characters) | turn e318bb55",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn e318bb55",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn e318bb55",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn e318bb55",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 0 corrections, 0.1 s | turn e318bb55"
+      ]
     }
   ],
   "replies": [

@@ -15,70 +15,70 @@
         {
           "type": "start",
           "text": "What does my plan say?",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "🛰 Bob calls a moot in The Idle Process. He drafts on the big brain (qwen3.6:27b), then Bobby Tables checks it (qwen3.6:27b). Slower, more careful. Patches is asleep on the warm part of the server rack.",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "ec2f0e53",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "id": "d9b950f2",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "tool",
           "name": "read_file",
           "summary": "read plan.md",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "list_folder: ",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "inn",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "63a1d295",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "id": "dd92d497",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "\n\n🛰 **Moot over:** the answer came out as a tool step (list_folder: inn), not an answer, so there was nothing to check. Result: not finished. Ask me again.",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "list_folder: inn",
           "checked": "🛰 **Moot over:** the answer came out as a tool step (list_folder: inn), not an answer, so there was nothing to check. Result: not finished. Ask me again.",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
@@ -88,30 +88,30 @@
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 2,
+              "ms": 4,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "63a1d295",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "id": "dd92d497",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+          "turnId": "be19b0fa-4d59-4b01-a305-488c01ad5728",
           "sessionId": "main"
         }
       ],
@@ -120,13 +120,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+              "id": "be19b0fa-4d59-4b01-a305-488c01ad5728",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does my plan say?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360495,
+              "at": 1773480360633,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -142,14 +142,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+              "id": "be19b0fa-4d59-4b01-a305-488c01ad5728",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does my plan say?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360499,
+              "at": 1773480360633,
+              "startedAt": 1773480360640,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -165,14 +165,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+              "id": "be19b0fa-4d59-4b01-a305-488c01ad5728",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does my plan say?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360495,
-              "startedAt": 1773480360499,
+              "at": 1773480360633,
+              "startedAt": 1773480360640,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -226,15 +226,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "2453e4de-21bd-4859-aaf2-2c4d52513d84",
+              "id": "be19b0fa-4d59-4b01-a305-488c01ad5728",
               "sessionId": "main",
               "kind": "chat",
               "text": "What does my plan say?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360495,
-              "startedAt": 1773480360499,
-              "doneAt": 1773480361231,
+              "at": 1773480360633,
+              "startedAt": 1773480360640,
+              "doneAt": 1773480361489,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -260,8 +260,8 @@
         {
           "role": "user",
           "content": "What does my plan say?",
-          "at": 1773480360505,
-          "id": "ec2f0e53"
+          "at": 1773480360650,
+          "id": "d9b950f2"
         },
         {
           "role": "assistant",
@@ -277,8 +277,8 @@
               }
             }
           ],
-          "id": "0bb970ec",
-          "at": 1773480361229
+          "id": "69d909b1",
+          "at": 1773480361487
         },
         {
           "role": "tool",
@@ -290,14 +290,14 @@
         {
           "role": "assistant",
           "content": "list_folder: inn",
-          "id": "63a1d295",
-          "at": 1773480361184,
+          "id": "dd92d497",
+          "at": 1773480361401,
           "steps": [
             {
               "tool": "read_file",
               "what": "read plan.md",
               "ok": true,
-              "ms": 2,
+              "ms": 4,
               "chars": 172,
               "brain": "Brain (qwen3.6:27b)"
             }
@@ -312,11 +312,27 @@
           "content": "🛰 **Moot over:** the answer came out as a tool step (list_folder: inn), not an answer, so there was nothing to check. Result: not finished. Ask me again.",
           "moot": "minutes",
           "step": true,
-          "id": "b9a817e1",
-          "at": 1773480361229
+          "id": "72724dcc",
+          "at": 1773480361487
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (22 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (22 characters) | turn be19b0fa",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn be19b0fa",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn be19b0fa",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn be19b0fa",
+        "- 2026-03-14, 09:26 | loop | step 1: acting (1 call) | turn be19b0fa",
+        "- 2026-03-14, 09:26 | tool | read plan.md | turn be19b0fa",
+        "- 2026-03-14, 09:26 | loop | step 2: reading | turn be19b0fa",
+        "- 2026-03-14, 09:26 | chat | tool steps: no thinking (planning and the answer keep it) | turn be19b0fa",
+        "- 2026-03-14, 09:26 | loop | step 2: checking | turn be19b0fa",
+        "- 2026-03-14, 09:26 | loop | step 2: answering | turn be19b0fa",
+        "- 2026-03-14, 09:26 | moot | high: the draft was a tool step written out as text, not an answer; no check | turn be19b0fa",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 2 steps, 0 retries, 0 corrections, 0.8 s | turn be19b0fa",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: this chat's reading wasn't saved (slot save: 404)"
+      ]
     }
   ],
   "replies": [

@@ -694,6 +694,8 @@ struct Inner {
     downloads: Mutex<Option<Arc<dyn Downloads>>>,
     /// brain.lastActivity: the last message, turn end, session switch or click (any POST), for the idle round.
     last_activity: std::sync::atomic::AtomicI64,
+    /// retry.js ErrorTally: tool errors per day (tool-errors.json), and the tools named as failing today.
+    tally: Mutex<super::tool_errors::Tally>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -705,7 +707,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), tally: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -785,7 +787,7 @@ impl Desk {
     /// brain.js log, for the desk's own lines (outside a turn).
     fn log(&self, kind: &str, text: &str) {
         if let Ok(env) = (self.inner.setup.env)() {
-            crate::logbook::log(&env.cfg, kind, text);
+            crate::logbook::log_at(&env.cfg, kind, text, None, (self.inner.setup.now)());
         }
     }
 
@@ -960,8 +962,12 @@ impl Desk {
         }
         let job = Job { id: id.clone(), session, kind: guess_kind(&text).into(), text, effort, state: "waiting".into(), at: (self.inner.setup.now)(), title: js::slice(&title, 80), folder, who: super::who(&cfg), ..Job::default() };
         let mut st = self.inner.st.lock().unwrap();
+        let kind = job.kind.clone();
+        let chars = js::len16(&job.text);
         st.queue.push(job);
         self.save_queue(&mut st);
+        // Item 248: sizes, never words.
+        self.log("queue", &format!("{kind}: a message ({chars} characters)"));
         let ahead = st.queue.iter().filter(|j| j.waiting() && j.id != id).count() + usize::from(st.running.is_some());
         self.start_worker(&mut st);
         Reply::ok(json!({ "jobId": id, "turnId": id, "ahead": ahead }))
@@ -1058,7 +1064,15 @@ impl Desk {
                 }
             }
         };
+        let mut state = st.queue.iter().find(|j| j.id == id).map(|j| j.state.clone()).unwrap_or_else(|| job.state.clone());
+        // Node's pump runs inside resumeJob, so a job resumed while nothing runs is already working when the line is
+        // written; here the worker picks it up on its own thread a moment later.
+        let first = st.queue.iter().find(|j| j.waiting() && !j.drop_after && j.after.is_none()).map(|j| j.id.clone());
+        if state == "waiting" && st.running.is_none() && first.as_deref() == Some(id.as_str()) {
+            state = "working".into();
+        }
         drop(st);
+        self.log("jobs", &format!("stop and wait words: \"{}\" for a {state} job", word.kind.name()));
         self.inner.bus.send(json!({ "type": "busy-note", "sessionId": session, "text": line }));
         Some(Reply::ok(json!({ "jobId": null, "turnId": null, "ahead": 0, "answered": line, "heard": word.kind.name() })))
     }
@@ -1119,6 +1133,7 @@ impl Desk {
             let session = j.session.clone();
             if me.resume_in(&mut st, &id) {
                 drop(st);
+                me.log("jobs", "a delayed job picked itself back up");
                 me.inner.bus.send(json!({ "type": "busy-note", "sessionId": session, "text": stop_words::RESUMED_LATER }));
             }
         });
@@ -1298,6 +1313,13 @@ impl Desk {
     /// The running job's "Stop after this step" (job.stopAfter).
     fn stop_after_of(&self, id: &str) -> bool {
         self.inner.st.lock().unwrap().queue.iter().any(|j| j.id == id && j.stop_after)
+    }
+
+    /// loop-guard.js keepBudget: what the job has used, kept on it (queue.json carries it, as Node's job object does).
+    fn keep_budget(&self, id: &str, used: Value) {
+        if let Some(j) = self.inner.st.lock().unwrap().queue.iter_mut().find(|j| j.id == id) {
+            j.extra.insert("loopUsed".into(), used);
+        }
     }
 
     /// What the running job is doing now (meanwhile.js watch.step), for the alarm word's line.
@@ -1542,7 +1564,7 @@ impl Desk {
         let env = (s.env)();
         // saveSession's historyKeep, by the chat brain's context (brain-mode.js chatBrain).
         let keep = env.as_ref().map(|e| chats::history_keep(crate::status::model_for(&e.cfg, "bob").2.unwrap_or(0))).unwrap_or(chats::MAX_HISTORY);
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), asks: 0, corrections_said: 0, first_end: None, loop_used: job.extra.get("loopUsed").cloned() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -1587,10 +1609,33 @@ impl Desk {
             } else {
                 let text = e.to_string();
                 emit(json!({ "type": "error", "text": text }));
+                // Item 207: the real cause in the logbook.
+                live.log_line("error", &js::slice(&text, 500));
                 if !msgs.last().is_some_and(|m| m["role"] == "assistant" && js::truthy(m.get("failed"))) {
                     msgs.push(json!({ "role": "assistant", "content": "", "correction": format!("⚠ {}", js::slice(&text, 400)), "failed": true, "at": (s.now)() }));
                 }
             }
+        }
+        // Items 249 and 246 (turn-log.js): why the turn stopped, with its counts and time, never chat words.
+        {
+            let stopped = stop.load(Ordering::SeqCst);
+            let end = live.first_end.clone().unwrap_or_default();
+            let why = if stopped {
+                "stop"
+            } else if res.is_err() {
+                "error"
+            } else if end.repeat_stop {
+                "repeats"
+            } else if let Some(w) = end.end_why {
+                w
+            } else {
+                end.wrapped.filter(|w| why_words(w).is_some()).unwrap_or("done")
+            };
+            let error = match (&res, why) {
+                (Err(e), "error") => e.to_string(),
+                _ => String::new(),
+            };
+            live.log_line("turn", &why_line(why, live.asks, 2 * end.nudged, live.corrections_said, (s.now)() - started, &error));
         }
         // startTurn's finally: the steps go with the answer, the chat is saved, the answer's id and the fill.
         let last_answer = |msgs: &[Value]| msgs.iter().rposition(|m| m["role"] == "assistant" && !has_calls(m) && !js::truthy(m.get("step")));
@@ -1694,6 +1739,36 @@ impl Desk {
     }
 }
 
+/// turn-log.js STOP_WHY: the reasons a turn ends, in words.
+fn why_words(why: &str) -> Option<&'static str> {
+    Some(match why {
+        "done" => "answered",
+        "stop" => "Stop was pressed",
+        "parked" => "Gaming took the card; the job waits",
+        "steps" => "ran out of steps",
+        "repeats" => "the same call came three times",
+        "time" => "the job's time limit was used up",
+        "stop-after" => "\"Stop after this step\" was pressed",
+        "error" => "an error",
+        "busy" => "the graphics card was busy",
+        "handed" => "handed to another session or brain",
+        "calls" => "the calls-per-turn limit was reached",
+        "stale" => "rounds kept finding nothing new",
+        "errors" => "every call kept failing",
+        "cycle" => "it went back and forth with nothing changing",
+        _ => return None,
+    })
+}
+
+/// turn-log.js whyLine: the reason, the counts and the time (tenths of a second), never words from the chat.
+fn why_line(why: &str, steps: usize, retries: usize, corrections: usize, ms: i64, error: &str) -> String {
+    let tenths = ((ms.max(0) as f64) / 100.0).round() / 10.0;
+    let secs = if tenths.fract() == 0.0 { format!("{}", tenths as i64) } else { format!("{tenths}") };
+    let err = if why == "error" && !error.is_empty() { format!(" ({})", js::slice(&error.split_whitespace().collect::<Vec<_>>().join(" "), 120)) } else { String::new() };
+    let s = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    format!("turn ended: {}{err}; {}, {}, {}, {secs} s", why_words(why).unwrap_or(why), s(steps, "step", "steps"), s(retries, "retry", "retries"), s(corrections, "correction", "corrections"))
+}
+
 /// brain-words.js MAX_TRACE: steps kept with an answer.
 const MAX_TRACE: usize = 40;
 
@@ -1785,7 +1860,7 @@ pub fn post_setup_answer(b: &crate::Brain, c: &crate::Call) -> Reply {
     }
     let Some(o) = desk.take_offer(&id) else { return Reply::ok(json!({ "ok": false, "why": "That card is too old now. Ask me again." })) };
     if !yes {
-        crate::logbook::log(&s.cfg, "setup", "Not now");
+        desk.log("setup", "Not now");
         return Reply::ok(json!({ "ok": true, "done": "none" }));
     }
     let Some(sw) = o.sw else {
@@ -1826,7 +1901,7 @@ pub fn post_setup_answer(b: &crate::Brain, c: &crate::Call) -> Reply {
     if saved.is_err() {
         return refused();
     }
-    crate::logbook::log(&s.cfg, "setup", &format!("switched on {sw} (your click)"));
+    desk.log("setup", &format!("switched on {sw} (your click)"));
     if let Some(job) = &o.job {
         desk.carry_on_now(job, &format!("[Bob note, not from the user: the user switched on {name} for this. Do what they asked.]"));
     }
@@ -1853,7 +1928,7 @@ fn setup_plan(b: &crate::Brain, desk: &Desk, cfg: &Value, plan: &Value, job: Opt
     shop.plan_equip(plan.get("equip").filter(|v| js::truthy(Some(v))).unwrap_or(&json!({})));
     if kind == "equip" {
         shop.apply_equip();
-        crate::logbook::log(cfg, "setup", &format!("put {} in its slot (your click)", js::string(plan.pointer("/model/id"))));
+        desk.log("setup", &format!("put {} in its slot (your click)", js::string(plan.pointer("/model/id"))));
         if let Some(job) = job {
             desk.carry_on_now(job, &format!("[Bob note, not from the user: {} is in its slot now. Do what they asked.]", js::string(plan.pointer("/model/name"))));
         }
@@ -1869,7 +1944,7 @@ fn setup_plan(b: &crate::Brain, desk: &Desk, cfg: &Value, plan: &Value, job: Opt
     if let Some(job) = job {
         desk.wait_for_download(job, &ids);
     }
-    crate::logbook::log(cfg, "setup", &format!("downloading {} (your click)", ids.join(", ")));
+    desk.log("setup", &format!("downloading {} (your click)", ids.join(", ")));
     let names: Vec<Value> = js::concat_list(plan.get("items")).iter().map(|i| i.get("name").cloned().unwrap_or(Value::Null)).collect();
     let mut out = json!({ "ok": true, "done": "download", "names": names });
     if let Some(size) = plan.get("size") {
@@ -2052,9 +2127,35 @@ struct Live<'a> {
     /// Carrying on after a pause or a restart: the note and the steps already done (job.carryOn, job.before).
     carry_on: Option<String>,
     before: Vec<Value>,
+    /// turn-log.js: brain requests asked this turn (tstore.asks), corrections said (tstore.corrections), and the first
+    /// run's record (tstore.ctx).
+    asks: usize,
+    corrections_said: usize,
+    first_end: Option<flow::RunEnd>,
+    /// loop-guard.js job.loopUsed: what the job has used, carried into a run that carries on.
+    loop_used: Option<Value>,
 }
 
 impl Live<'_> {
+    /// brain.js log for a line of this turn: the desk's clock, and the turn's tag (the job's id is the turn's id).
+    fn log_line(&self, kind: &str, text: &str) {
+        if let Some(env) = &self.env {
+            crate::logbook::log_at(&env.cfg, kind, text, Some(&self.job), (self.now)());
+        }
+    }
+
+    /// brain-asking.js noteToolError: one more error for this tool today, and the line when it fails far more than usual.
+    fn note_tool_error(&self, name: &str) {
+        let Some(env) = &self.env else { return };
+        let now = (self.now)();
+        let off = env.machine.as_ref().map(|m| (m.local_offset)(now)).unwrap_or(0);
+        let day = run_tools::ymd(now + off * 60_000);
+        let line = self.desk.inner.tally.lock().unwrap().add(env.home.data_dir.join("tool-errors.json"), &day, name);
+        if let Some(l) = line {
+            self.log_line("error", &l);
+        }
+    }
+
     fn emit(&self, ev: Value) {
         (self.emit)(ev)
     }
@@ -2135,15 +2236,26 @@ impl Live<'_> {
         (self.forget)(&id);
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": !said.is_empty() }));
         self.desk.set_state("thinking", "", None, None);
+        // Item 248: the question and the answer stay in the chat.
+        self.log_line("approval", &format!("asked a question with {} choices: {}", list.len(), if said.is_empty() { "no answer" } else { "answered" }));
         Ok(if said.is_empty() { format!("{who} didn't answer. Carry on with your best guess and say which you picked.") } else { format!("{who} picked: {said}") })
     }
 
     /// together.js askOnce: one card with every step on it. Returns how many were allowed.
-    fn ask_once(&mut self, items: &[together::Item]) -> Built<Vec<usize>> {
+    fn ask_once(&mut self, items: &[together::Item], why: Option<&Value>) -> Built<Vec<usize>> {
+        // Item 248: Bob's own words stay in the chat; the logbook keeps their size.
+        if let Some(w) = why.filter(|w| js::truthy(Some(w))) {
+            self.log_line("approval", &format!("together, Bob gave a reason ({} characters)", js::len16(&js::string(Some(w)))));
+        }
         let card = json!({ "text": together::TOGETHER_TEXT, "allowAll": false, "hand": true, "together": items.iter().map(together::Item::card).collect::<Vec<_>>() });
         let answer = self.card(card)?;
         let picks = self.picks.borrow_mut().take();
-        Ok(self.answers.keep(items, answer.allowed(), picks.as_deref()))
+        let allow = answer.allowed();
+        let ok_ns = self.answers.keep(items, allow, picks.as_deref());
+        let texts: Vec<String> = items.iter().map(|i| i.need.text.clone()).collect();
+        let said = if allow { format!("allowed {} of {}", ok_ns.len(), items.len()) } else { "denied all".into() };
+        self.log_line("approval", &format!("together: {said}: {}", js::slice(&texts.join(" / "), 600)));
+        Ok(ok_ns)
     }
 
     /// together.js askTogetherTool's run.
@@ -2159,7 +2271,7 @@ impl Live<'_> {
         if items.is_empty() {
             return Ok(Ok("None of those steps needs an OK. Go ahead and do them.".into()));
         }
-        let ok_ns = self.ask_once(&items)?;
+        let ok_ns = self.ask_once(&items, args.get("why"))?;
         Ok(Ok(together::answer_text(&items, &ok_ns)))
     }
 
@@ -2222,6 +2334,7 @@ impl Live<'_> {
         self.offered.push(what.clone());
         add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)() });
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
+        self.log_line("setup", &format!("offered to switch on {what}"));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
     }
@@ -2245,6 +2358,9 @@ impl Live<'_> {
             "freeGB": plan.get("freeGB").cloned().unwrap_or(Value::Null), "short": or("short", json!(0)), "note": or("note", json!("")),
             "model": or("model", Value::Null), "carryOn": true
         }));
+        let ids: Vec<String> = plan.get("ids").and_then(Value::as_array).into_iter().flatten().map(|x| js::string(Some(x))).collect();
+        let named = if ids.is_empty() { js::string(plan.pointer("/model/id")) } else { ids.join(", ") };
+        self.log_line("setup", &format!("offered {}: {} {named}", n.key, js::string(plan.get("kind"))));
         let say = if plan["kind"] == "equip" {
             format!("{} is already on this replicant matrix but isn't in its slot. A card with a \"Use it\" button is now under this chat.", js::string(plan.pointer("/model/name")))
         } else {
@@ -2256,6 +2372,25 @@ impl Live<'_> {
 }
 
 impl Driver for Live<'_> {
+    fn log(&mut self, kind: &str, text: &str) {
+        self.log_line(kind, text);
+    }
+
+    fn loop_used(&self) -> Option<Value> {
+        self.loop_used.clone()
+    }
+
+    fn keep_budget(&mut self, used: Value) {
+        self.loop_used = Some(used.clone());
+        self.desk.keep_budget(&self.job, used);
+    }
+
+    fn run_end(&mut self, end: &flow::RunEnd) {
+        if self.first_end.is_none() {
+            self.first_end = Some(end.clone());
+        }
+    }
+
     fn asked(&mut self, user: &mut Value) {
         let id = new_msg_id();
         user["at"] = json!((self.now)());
@@ -2308,6 +2443,7 @@ impl Driver for Live<'_> {
             self.copy = ev["copy"].as_str().unwrap_or("").to_string();
         }
         if ev["type"] == "correction" {
+            self.corrections_said += 1;
             let text = ev["text"].as_str().unwrap_or("").to_string();
             if !text.is_empty() {
                 // brain-turns.js: a correction with no kind of its own is 'claims' for the two claim notes.
@@ -2354,6 +2490,8 @@ impl Driver for Live<'_> {
     }
 
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
+        // Item 246: steps per job count every brain request asked.
+        self.asks += 1;
         if self.stopped() {
             return unsupported("Stopped.");
         }
@@ -2468,7 +2606,7 @@ impl Driver for Live<'_> {
         if items.len() < 2 {
             return Ok(());
         }
-        self.ask_once(&items)?;
+        self.ask_once(&items, None)?;
         Ok(())
     }
 
@@ -2501,6 +2639,7 @@ impl Live<'_> {
         let who = super::who(&env.cfg);
         // Item 200: a tool that failed five times in a row in this job isn't run again (before its line in the chat).
         if self.strikes.blocked(&name) {
+            self.log_line("tool", &format!("{name} not run: it failed {} times in this job", guards::STRIKES));
             return Ok(Ran { text: guards::struck_out(&name, &who, &self.strikes.last_error(&name)), ok: None, hinted: true, ..Default::default() });
         }
         self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
@@ -2524,7 +2663,12 @@ impl Live<'_> {
                     Ok(n) => n,
                     // A check that refuses throws in Node: the call ends there, with no step in "How I got here" and
                     // nothing saved, so the turn isn't marked changed.
-                    Err(why) => return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() }),
+                    Err(why) => {
+                        // runTool's catch: the cause in the logbook, and one more error for the tally.
+                        self.log_line("error", &format!("{name}: {}", js::slice(&why, 400)));
+                        self.note_tool_error(&name);
+                        return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() });
+                    }
                 }
             } else {
                 None
@@ -2532,7 +2676,10 @@ impl Live<'_> {
             if after_outside {
                 need = match need {
                     Some(n) => Some(file_tools::Need { text: format!("{}{OUTSIDE_CARD_NOTE}", n.text), diff: n.diff }),
-                    None if KEEPS_FOR_LATER.contains(&name.as_str()) => Some(file_tools::Need { text: format!("{summary}{OUTSIDE_CARD_NOTE}"), diff: None }),
+                    None if KEEPS_FOR_LATER.contains(&name.as_str()) => {
+                        self.log_line("approval", &format!("asking first: {name} right after reading outside text"));
+                        Some(file_tools::Need { text: format!("{summary}{OUTSIDE_CARD_NOTE}"), diff: None })
+                    }
                     None => None,
                 };
             }
@@ -2545,8 +2692,14 @@ impl Live<'_> {
                 if !all {
                     let earlier = if self.answers.any() { self.answers.take(&name, &args, &need) } else { None };
                     match earlier {
-                        Some(together::Earlier::No) => return declined(self, "The user said no to this on the card. Do not try again; say it is fine and ask what to do instead."),
-                        Some(together::Earlier::Ok) => self.emit(json!({ "type": "allowed-earlier", "text": need.text })),
+                        Some(together::Earlier::No) => {
+                            self.log_line("approval", &format!("denied on the combined card: {}", need.text));
+                            return declined(self, "The user said no to this on the card. Do not try again; say it is fine and ask what to do instead.");
+                        }
+                        Some(together::Earlier::Ok) => {
+                            self.log_line("approval", &format!("allowed on the combined card: {}", need.text));
+                            self.emit(json!({ "type": "allowed-earlier", "text": need.text }));
+                        }
                         other => {
                             let unlisted = match other {
                                 Some(together::Earlier::Changed) => " (This changed since the list you saw, so Bob is asking again.)",
@@ -2558,7 +2711,15 @@ impl Live<'_> {
                                 card["diff"] = json!(d);
                             }
                             card["allowAll"] = json!(group.is_some());
+                            let shown = js::string(card.get("text"));
                             let answer = self.card(card)?;
+                            let said = match answer {
+                                Answer::Today => "allowed here for today",
+                                Answer::All => "allowed (rest of job)",
+                                a if a.allowed() => "allowed",
+                                _ => "denied",
+                            };
+                            self.log_line("approval", &format!("{said}: {shown}"));
                             if !answer.allowed() {
                                 return declined(self, SAID_NO);
                             }
@@ -2592,9 +2753,14 @@ impl Live<'_> {
             "offer_setup" => self.offer_setup(&env, &args)?,
             _ => run_tools::run(&ctx, &name, &args)?,
         };
+        // runLimited: a tool that throws hands back its words, and the logbook keeps the cause (item 207).
+        let mut cause: Option<String> = None;
         let mut text = match ran {
             Ok(t) => t,
-            Err(m) => format!("Error: {m}"),
+            Err(m) => {
+                cause = Some(m.clone());
+                format!("Error: {m}")
+            }
         };
         // verify.js afterTool: a saved file is read back.
         let (ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;
@@ -2614,10 +2780,23 @@ impl Live<'_> {
         if changes_things {
             self.desk.save_queue_now();
         }
+        // brain-tool-runs.js: the tool's line in the logbook (its summary), or the error with its cause.
+        if ok {
+            self.log_line("tool", &summary);
+        } else {
+            let said = cause.unwrap_or_else(|| text.strip_prefix("Error:").map(|t| t.trim_start_matches(js::is_js_space)).unwrap_or(&text).to_string());
+            self.log_line("error", &format!("{name}: {}", js::slice(&said, 400)));
+        }
         let mut hinted = false;
-        if !declined_now && (ok || !guards::bad_address(&text)) && self.strikes.record(&name, ok, &text) == guards::STRIKES {
-            text.push_str(&guards::strike_note(&name, &who));
-            hinted = true;
+        if !declined_now && (ok || !guards::bad_address(&text)) {
+            if !ok {
+                self.note_tool_error(&name);
+            }
+            if self.strikes.record(&name, ok, &text) == guards::STRIKES {
+                text.push_str(&guards::strike_note(&name, &who));
+                hinted = true;
+                self.log_line("tool", &format!("{name} failed {} times in this job; set aside for the rest of it", guards::STRIKES));
+            }
         }
         let ms = started.elapsed().as_millis() as u64;
         self.trace.push(json!({ "tool": name, "what": js::slice(&summary, 160), "ok": ok, "ms": ms, "chars": js::len16(&text), "brain": js::slice(&brain_label(&self.model), 80) }));

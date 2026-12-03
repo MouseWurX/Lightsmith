@@ -15,100 +15,100 @@
         {
           "type": "start",
           "text": "Hello Bob, how are you today?",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "asked",
-          "id": "a6c7093e",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "id": "ef2ec024",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "announce",
           "text": "Loading the brain (qwen3.6:27b). Back in about 5 seconds.",
           "seconds": 5,
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "I'm ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "well. ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "Web ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "search ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "is ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "now ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "on, ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "by ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "the ",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "token",
           "text": "way.",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "said",
-          "id": "79db528c",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "id": "580101fb",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "correction",
           "text": "Not yet: Web search is still off. It's in Settings, How Bob works.",
           "kind": "setting",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "final",
           "text": "I'm well. Web search is now on, by the way.",
           "correction": "Not yet: Web search is still off. It's in Settings, How Bob works.",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
@@ -125,25 +125,25 @@
               "brain": "Brain (qwen3.6:27b)"
             }
           ],
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "answer-id",
-          "id": "79db528c",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "id": "580101fb",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "chat-fill",
           "used": 15,
           "ctx": 32768,
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         },
         {
           "type": "done",
-          "turnId": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+          "turnId": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
           "sessionId": "main"
         }
       ],
@@ -152,13 +152,13 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+              "id": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "waiting",
               "status": "queued",
-              "at": 1773480360470,
+              "at": 1773480360683,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -174,14 +174,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+              "id": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360470,
-              "startedAt": 1773480360474,
+              "at": 1773480360683,
+              "startedAt": 1773480360687,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -197,14 +197,14 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+              "id": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "working",
               "status": "in progress",
-              "at": 1773480360470,
-              "startedAt": 1773480360474,
+              "at": 1773480360683,
+              "startedAt": 1773480360687,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -252,15 +252,15 @@
           "type": "queue",
           "jobs": [
             {
-              "id": "6c1308cd-3bb5-4b3e-90d7-75cee1816c3d",
+              "id": "da9fd184-bb53-4ea0-acf6-3333a9cbedfd",
               "sessionId": "main",
               "kind": "chat",
               "text": "Hello Bob, how are you today?",
               "state": "done",
               "status": "completed",
-              "at": 1773480360470,
-              "startedAt": 1773480360474,
-              "doneAt": 1773480361130,
+              "at": 1773480360683,
+              "startedAt": 1773480360687,
+              "doneAt": 1773480361435,
               "pics": 0,
               "delegatedTo": null,
               "steps": [],
@@ -289,14 +289,14 @@
         {
           "role": "user",
           "content": "Hello Bob, how are you today?",
-          "at": 1773480360478,
-          "id": "a6c7093e"
+          "at": 1773480360693,
+          "id": "ef2ec024"
         },
         {
           "role": "assistant",
           "content": "I'm well. Web search is now on, by the way.",
-          "id": "79db528c",
-          "at": 1773480361100,
+          "id": "580101fb",
+          "at": 1773480361381,
           "correction": "Not yet: Web search is still off. It's in Settings, How Bob works.",
           "steps": [
             {
@@ -316,7 +316,18 @@
           }
         }
       ],
-      "changes": []
+      "changes": [],
+      "logbook": [
+        "- 2026-03-14, 09:26 | queue | chat: a message (29 characters)",
+        "- 2026-03-14, 09:26 | chat | Sam: a message (29 characters) | turn da9fd184",
+        "- 2026-03-14, 09:26 | loop | step 1: reading | turn da9fd184",
+        "- 2026-03-14, 09:26 | engine | qwen3.6:27b: Conductor: not driving this load: it needs Brain Engine 43 or newer (this is not Brain Engine) | turn da9fd184",
+        "- 2026-03-14, 09:26 | model | loaded qwen3.6:27b | turn da9fd184",
+        "- 2026-03-14, 09:26 | honesty | said but not done (switch): Not yet: Web search is still off. It's in Settings, How Bob works. | turn da9fd184",
+        "- 2026-03-14, 09:26 | loop | step 1: checking | turn da9fd184",
+        "- 2026-03-14, 09:26 | loop | step 1: answering | turn da9fd184",
+        "- 2026-03-14, 09:26 | turn | turn ended: answered; 1 step, 0 retries, 1 correction, 0.7 s | turn da9fd184"
+      ]
     }
   ],
   "replies": [
