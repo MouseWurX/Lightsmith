@@ -10,9 +10,12 @@
 // "slow down" or a robot check, at most 6 free-page searches for one answer).
 //
 // Refused by name (Unsupported): a PDF or Office link (doc-text.js is not ported), the backup search services with a
-// key (search-backup), and Private web's own route (a proxy or Tor). "Let me finish robot checks" is kept as Node runs
+// key (search-backup). Private web's own route (a proxy or Tor) stops every request as Node does outside the desktop app. "Let me finish robot checks" is kept as Node runs
 // it without the desktop app: there is no browser window here, so nothing is handed over (whyNot says so).
 //
+// Security difference (deliberate, PORT.md): an IPv4 address inside an IPv6 one (::ffff:127.0.0.1, ::7f00:1 and the
+// other mapped, translated and compatible spellings) is checked as that IPv4 address, so the home network and this
+// computer are refused in every spelling, on every hop; Bob's check misses them.
 // Differences: no 20-second limit on a look-up (Node's WEB_TIMEOUT_MS); Lightsmith gives a web call a connect timeout
 // only, and Stop cuts it. The address parser (`Url`) is WHATWG's for http and https links as Bob's tools meet them;
 // a host in other scripts (an IDN) is sent as written, not turned into xn-- form. A character code in a page that
@@ -45,10 +48,12 @@ const AGAIN: &str = "fetch_page again with the same url and";
 
 // ---------- what goes wrong ----------
 
-/// A thrown error (its message) or a path not ported yet.
+/// A thrown error (its message), Private web's route error (e.route: never caught on the way, so the whole look-up
+/// stops), or a path not ported yet.
 #[derive(Debug)]
 enum Thrown {
     Error(String),
+    Route(String),
     Un(Unsupported),
 }
 impl From<Unsupported> for Thrown {
@@ -833,10 +838,31 @@ pub fn is_private_host(host: &str) -> bool {
     if v4 {
         return test(r"^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)", "", &h);
     }
-    if h.contains(':') && ipv6(&h).is_some() {
-        return test("^(::1?$|f[cd]|fe80)", "", &h);
+    if h.contains(':') {
+        if let Some(norm) = ipv6(&h) {
+            // Deliberate difference from Bob (PORT.md, security): an IPv4 address carried inside an IPv6 one, in any
+            // spelling (::ffff:127.0.0.1, which the address parser turns into ::ffff:7f00:1, the long form, the
+            // IPv4-compatible ::7f00:1, the IPv4-translated ::ffff:0:7f00:1), is checked as the IPv4 address it
+            // carries. Bob's check only knows the dotted ::ffff: spelling, which a parsed link never has.
+            if let Some(v4) = embedded_v4(&norm) {
+                return is_private_host(&v4);
+            }
+            return test("^(::1?$|f[cd]|fe80)", "", &h);
+        }
     }
     false
+}
+
+/// The IPv4 address inside an IPv4-mapped (::ffff:0:0/96), IPv4-translated (::ffff:0:0:0/96) or IPv4-compatible
+/// (::/96, but not :: or ::1) IPv6 address, dotted. `norm` is the parser's own form.
+fn embedded_v4(norm: &str) -> Option<String> {
+    let a: std::net::Ipv6Addr = norm.parse().ok()?;
+    let s = a.segments();
+    let tail = |s: &[u16; 8]| format!("{}.{}.{}.{}", s[6] >> 8, s[6] & 0xff, s[7] >> 8, s[7] & 0xff);
+    let mapped = s[..5] == [0; 5] && s[5] == 0xffff;
+    let translated = s[..4] == [0; 4] && s[4] == 0xffff && s[5] == 0;
+    let compatible = s[..6] == [0; 6] && (s[6] != 0 || s[7] > 1);
+    (mapped || translated || compatible).then(|| tail(&s))
 }
 
 // ---------- web-search.js pure parts ----------
@@ -1164,10 +1190,13 @@ impl Web {
         }
     }
 
-    /// private-web.js webGet: Private web's headers when it's on; its route is not ported.
+    /// private-web.js webGet: Private web's headers when it's on. With a route set, Node outside the desktop app has no
+    /// routed fetch (routedFetcher: no globalThis.bobRoute, and Bob ships no undici for a plain proxy), so the request
+    /// stops there and never goes direct (fails closed); Lightsmith does the same.
     fn get(&self, pw: &PrivateWeb, url: &Url, headers: &[(&str, &str)], manual: bool) -> R<Resp> {
         if !pw.route.is_empty() {
-            return Err(Thrown::Un(Unsupported("Private web's own route, a proxy or Tor (private-web.js webGet)".into())));
+            let socks = test("^socks", "i", &pw.route);
+            return Err(Thrown::Route(if socks { "A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web." } else { "Your proxy route works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web." }.into()));
         }
         let mut h: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         if pw.on {
@@ -1306,7 +1335,7 @@ impl Search<'_> {
             match e {
                 Thrown::Error(m) if m == ABORTED || m == "Stopped." => thrown(m),
                 Thrown::Error(m) => Ok(m),
-                Thrown::Un(u) => Err(Thrown::Un(u)),
+                other => Err(other),
             }
         };
         match self.free_page("DuckDuckGo", &ddg_url) {
@@ -1562,7 +1591,7 @@ pub fn run(w: &Web, cfg: &Value, name: &str, args: &Value) -> Built<Result<Strin
     };
     match out {
         Ok(t) => Ok(Ok(t)),
-        Err(Thrown::Error(m)) => Ok(Err(m)),
+        Err(Thrown::Error(m)) | Err(Thrown::Route(m)) => Ok(Err(m)),
         Err(Thrown::Un(u)) => Err(u),
     }
 }
@@ -1647,6 +1676,15 @@ mod tests {
                 Ok(Err(m)) => json!({ "error": m }),
                 Err(u) => panic!("{name}: {u}"),
             };
+            // Deliberate difference from Bob (PORT.md, security): Node reads [::ffff:127.0.0.1] (this computer); Lightsmith
+            // refuses it before asking anything.
+            if name == "v4-mapped" {
+                assert_eq!(c["said"]["ok"].as_str().map(|s| !s.is_empty()), Some(true), "{name}: Node read it");
+                assert_eq!(said, json!({ "error": "I don't open addresses on the home network." }), "{name}: refused here");
+                assert!(fake.asked.lock().unwrap().is_empty(), "{name}: nothing asked");
+                checked += 1;
+                continue;
+            }
             assert_eq!(said, c["said"], "{name}: what it said");
             assert_eq!(Value::Array(fake.asked.lock().unwrap().clone()), c["asked"], "{name}: what it asked");
             let node_waits: Vec<f64> = c["waits"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
@@ -1669,10 +1707,82 @@ mod tests {
         let w = quiet_web(json!({ "https://docs.example/a.pdf": { "status": 200, "headers": { "content-type": "application/pdf" }, "body": "%PDF" } }));
         let cfg = json!({ "webSearch": true });
         assert!(run(&w, &cfg, "fetch_page", &json!({ "url": "https://docs.example/a.pdf" })).unwrap_err().0.contains("doc-text.js"));
-        let routed = json!({ "webSearch": true, "privateWeb": { "route": "socks5://127.0.0.1:9050" } });
-        assert!(run(&w, &routed, "fetch_page", &json!({ "url": "https://docs.example/a.pdf" })).unwrap_err().0.contains("route"));
         let backup = json!({ "webSearch": true, "searchBackup": { "use": { "brave": true } } });
         assert!(run(&w, &backup, "web_search", &json!({ "query": "lamps" })).unwrap_err().0.contains("backup search"));
+    }
+
+    /// private-web.js webGet without the desktop app: a route set means every request stops (fails closed), with the
+    /// route's kind named, and nothing goes direct; the error is never caught along the way (e.route).
+    #[test]
+    fn a_private_web_route_fails_closed() {
+        let pages = json!({ "https://docs.example/a": { "status": 200, "headers": { "content-type": "text/plain" }, "body": "words" } });
+        let socks = json!({ "webSearch": true, "privateWeb": { "route": "socks5://127.0.0.1:9050" } });
+        let proxy = json!({ "webSearch": true, "privateWeb": { "on": true, "route": "http://127.0.0.1:8080/" } });
+        let socks_says = "A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web.";
+        let proxy_says = "Your proxy route works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web.";
+        for (cfg, says) in [(&socks, socks_says), (&proxy, proxy_says)] {
+            for (tool, args) in [("fetch_page", json!({ "url": "https://docs.example/a" })), ("web_search", json!({ "query": "lamps" }))] {
+                let w = quiet_web(pages.clone());
+                assert_eq!(run(&w, cfg, tool, &args).unwrap(), Err(says.to_string()), "{tool}");
+            }
+        }
+        // A route that isn't one (cleanPrivateWeb drops it): the request goes direct as usual.
+        let w = quiet_web(pages);
+        let odd = json!({ "webSearch": true, "privateWeb": { "route": "ftp://127.0.0.1:21" } });
+        assert_eq!(run(&w, &odd, "fetch_page", &json!({ "url": "https://docs.example/a" })).unwrap(), Ok("words".to_string()));
+    }
+
+    /// Deliberate difference from Bob (PORT.md, security): IPv4 addresses inside IPv6 ones are checked as IPv4.
+    #[test]
+    fn home_network_addresses_inside_ipv6_are_refused() {
+        for form in [
+            "[::ffff:127.0.0.1]",
+            "[::ffff:7f00:1]",
+            "[0:0:0:0:0:ffff:7f00:1]",
+            "[::FFFF:192.168.1.1]",
+            "[::ffff:c0a8:101]",
+            "[::ffff:10.0.0.1]",
+            "[::ffff:a9fe:a9fe]",
+            "[::127.0.0.1]",
+            "[::7f00:1]",
+            "[::c0a8:101]",
+            "[::ffff:0:7f00:1]",
+            "[::ffff:0:10.1.2.3]",
+            "::ffff:127.0.0.1",
+            "[::ffff:0.0.0.0]",
+            "[::ffff:100.64.0.1]",
+            "[::ffff:172.16.0.1]",
+        ] {
+            assert!(is_private_host(form), "{form}");
+            let parsed = Url::parse(&format!("http://{form}/")).map(|u| u.hostname().to_string());
+            if let Some(h) = parsed {
+                assert!(is_private_host(&h), "{form} parsed as {h}");
+            }
+        }
+        for public in ["[::ffff:8.8.8.8]", "[::ffff:808:808]", "[::808:808]", "[::ffff:0:808:808]", "[2001:db8::7f00:1]", "[64:ff9b::808:808]"] {
+            assert!(!is_private_host(public), "{public}");
+        }
+        assert!(is_private_host("[::]") && is_private_host("[::1]"));
+    }
+
+    /// The check runs on the first address and on every redirect hop, whatever the IPv6 spelling.
+    #[test]
+    fn fetch_page_refuses_ipv4_inside_ipv6_on_every_hop() {
+        let refused = "I don't open addresses on the home network.";
+        let cfg = json!({ "webSearch": true });
+        for target in ["http://[::ffff:127.0.0.1]:8080/admin", "http://[::ffff:7f00:1]/", "http://[::7f00:1]/", "http://[0:0:0:0:0:ffff:c0a8:0101]/router", "http://[::ffff:0:a00:1]/"] {
+            let w = quiet_web(json!({}));
+            assert_eq!(run(&w, &cfg, "fetch_page", &json!({ "url": target })).unwrap(), Err(refused.to_string()), "{target}");
+            let w = quiet_web(json!({ "https://hop.example/": { "status": 302, "headers": { "location": target }, "body": "" } }));
+            assert_eq!(run(&w, &cfg, "fetch_page", &json!({ "url": "https://hop.example/" })).unwrap(), Err(refused.to_string()), "hop to {target}");
+            let w = quiet_web(json!({
+                "https://hop.example/": { "status": 301, "headers": { "location": "https://two.example/x" }, "body": "" },
+                "https://two.example/x": { "status": 307, "headers": { "location": target }, "body": "" }
+            }));
+            assert_eq!(run(&w, &cfg, "fetch_page", &json!({ "url": "https://hop.example/" })).unwrap(), Err(refused.to_string()), "second hop to {target}");
+        }
+        let w = quiet_web(json!({ "http://[::ffff:808:808]/": { "status": 200, "headers": { "content-type": "text/plain" }, "body": "public" } }));
+        assert_eq!(run(&w, &cfg, "fetch_page", &json!({ "url": "http://[::ffff:8.8.8.8]/" })).unwrap(), Ok("public".to_string()));
     }
 
     #[test]
@@ -1693,7 +1803,7 @@ mod tests {
         assert_eq!(Url::parse("http://[1:0:0:2:0:0:0:3]/").unwrap().hostname(), "[1:0:0:2::3]");
         assert_eq!(Url::parse("http://0300.0250.1/").unwrap().hostname(), "192.168.0.1");
         assert!(Url::parse("http://256.1.1.1/").is_none());
-        assert!(is_private_host("[fe80::1]") && is_private_host("10.0.0.5") && !is_private_host("8.8.8.8") && !is_private_host("[::ffff:7f00:1]"));
+        assert!(is_private_host("[fe80::1]") && is_private_host("10.0.0.5") && !is_private_host("8.8.8.8"));
         assert_eq!(clean_link("https://a.example/p?utm_source=x&q=a+b%21"), "https://a.example/p?q=a+b%21");
         assert_eq!(clean_link("https://a.example/p?q=a%20b"), "https://a.example/p?q=a%20b");
         assert_eq!(clean_link("https://a.example/p?fbclid=1"), "https://a.example/p");

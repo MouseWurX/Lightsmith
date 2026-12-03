@@ -610,13 +610,30 @@ its card to the routine's own event list, which nobody reads; the port keeps nei
 | compare_files | ported (compare-files.js: Myers' difference walked as Bob walks it, word changes, readRoots and the secret files); unit-tested against Bob's compareText. Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files (doc-text.js) answer Unsupported |
 | query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite) |
 | make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. In a chat its diagram event goes out as Node sends it and is kept with the answer (media) and in the ledger (recorded turn make-chart). Node's quirk kept: asked to "draw" a chart, the answer still gets "Bob didn't make a picture you asked for", as a diagram doesn't count as a picture |
-| fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link (doc-text.js) and Private web's own route (a proxy or Tor) answer Unsupported |
+| fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link (doc-text.js) answers Unsupported; Private web's own route fails closed as in Node outside the desktop app |
 | web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services with a key answer Unsupported |
 | office_read, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
 
+Deliberate difference from Bob (security fix): Bob's home-network check (security-web.js isPrivateHost) misses an
+IPv4 address carried inside an IPv6 one. A link to `[::ffff:127.0.0.1]` is read by URL as `[::ffff:7f00:1]`, which
+isPrivateHost doesn't know (it only knows the dotted form), so Bob opens this computer's own pages through it, on the
+first address and on any redirect hop (tests/golden/web.json, case v4-mapped, records Node doing it). Lightsmith
+(web.rs is_private_host) checks the IPv4 address inside every IPv4-mapped (`::ffff:a.b.c.d`, `::ffff:7f00:1`, the
+long form `0:0:0:0:0:ffff:7f00:1`), IPv4-translated (`::ffff:0:a.b.c.d`) and IPv4-compatible (`::a.b.c.d`, `::7f00:1`)
+spelling as the IPv4 address it is, so every loopback and home-network address in them is refused, on every hop.
+Unit tests in web.rs (home_network_addresses_inside_ipv6_are_refused, fetch_page_refuses_ipv4_inside_ipv6_on_every_hop)
+check the spellings, the first address and redirects one and two hops in; the golden case v4-mapped is checked as this
+difference (refused, nothing asked). Public addresses written these ways (`::ffff:8.8.8.8`) are still read. A name
+that resolves to a home address is not checked, in Bob or here (as before).
+
+Private web's own route (a proxy or Tor) is ported as Node runs it outside the desktop app: there is no routed fetch
+there (no globalThis.bobRoute, and Bob ships no undici for a plain proxy), so with a route set every request of the web
+tools stops with Node's words ("A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of
+going direct. ..." or the proxy's), nothing goes direct, and no catch along the way swallows it (e.route); checked
+against Node's webGet and in web.rs (a_private_web_route_fails_closed).
+
 fetch_page and web_search, as Node runs them, kept: a link Node's URL reads as an address on the home network is
-refused, but `[::ffff:127.0.0.1]` is not, as URL writes it `[::ffff:7f00:1]` and isPrivateHost only knows the dotted
-form; the search for the same facts drops the link's numbers and short words ("2026", "story"), so a link may give no
+refused; the search for the same facts drops the link's numbers and short words ("2026", "story"), so a link may give no
 search at all and only the Internet Archive is tried; a link whose path has a bad %-escape throws "URI malformed" when
 it is blocked (sameFactsQuery's decodeURIComponent is outside its try); a link inside a longer text is taken up to the
 first space or quote; with "Let me finish robot checks" on, a search page resting after a robot check counts as
