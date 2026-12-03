@@ -2715,6 +2715,9 @@ pub fn clean_added(list: Option<&Value>) -> Vec<Value> {
 }
 /// catalog-added.js URL_OK.
 fn added_url_ok(u: &str) -> bool {
+    if crate::model_safety::blocked_uploader(u) {
+        return false;
+    }
     let low = u.to_lowercase();
     let rest = if let Some(r) = low.strip_prefix("https://huggingface.co/") {
         r
