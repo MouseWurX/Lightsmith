@@ -472,7 +472,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         }
     }
     // 103 Lock brain memory
-    if is_true(&cfg["lockBrainMemory"]) && !cpu {
+    // Dec 4 2026: never for a lookup-table brain (Qwen 4): locking would hold its whole table in RAM.
+    if is_true(&cfg["lockBrainMemory"]) && !cpu && !x::has_lookup_table(info.as_ref()) {
         let size = file_size(&gguf_file);
         // Number(cfg.gpuVramGB || cfg.cardGB) || 0
         let card = super::js::num0(Some(if truthy(&cfg["gpuVramGB"]) { &cfg["gpuVramGB"] } else { &cfg["cardGB"] })) * 1024f64.powi(3) * 0.9;
@@ -484,7 +485,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         args.push("--no-webui".into());
     }
     let partly = ["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"];
-    let reads_whole = !cpu && lc["loadMode"] != "mmap" && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
+    let reads_whole = !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
     if reads_whole {
         match load_flag(build, f.help.as_deref()) {
             Some("load-mode") => args.extend(sv(&["--load-mode", "none"])),
@@ -545,7 +546,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     }
     {
         let guesser = if cpu || cond.chat > 0 { vec![] } else { x::mtp_args(&gguf_file) };
-        let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser);
+        let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
+        let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
         args.extend(ev);
         if any && be > 0 {
