@@ -6727,7 +6727,7 @@
       "file": "my-table-two-<NOW>.md"
     },
     "files": {
-      "home/inn/bob/lab/results/my-table-two-<DATE>.md": "# My | Table Two\n\n| Brain | Score\\|x |  |\n| --- | --- | --- |\n| One | 61 | true |\n| loose |\n|  |\n|  | a b |\n\nA note\n\n_Made with Bob 1.5.256's Computer Science Lab · 2026-12-03_\n"
+      "home/inn/bob/lab/results/my-table-two-<DATE>.md": "# My | Table Two\n\n| Brain | Score\\|x |  |\n| --- | --- | --- |\n| One | 61 | true |\n| loose |\n|  |\n|  | a b |\n\nA note\n\n_Made with Bob 1.5.256's Computer Science Lab · <NOW>_\n"
     }
   },
   "POST /api/lab/save {\"title\":\"No pic\",\"head\":[\"A\"],\"format\":\"png\"}": {

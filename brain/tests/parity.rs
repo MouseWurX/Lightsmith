@@ -627,8 +627,11 @@ fn masked(text: &str, root: &str, w: Window, json: bool) -> String {
     // A file name's time stamp to the second (the Lab's saved results and Compare: "2026-12-03-09-30-15"), then a bare
     // day ("2026-12-03", the foot of a saved Lab result), each read as the start of that second or day.
     static STAMP: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let stamp = STAMP.get_or_init(|| regex::Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})-(\d{2})-(\d{2}))?\b").unwrap());
+    // The end is "not another digit" rather than \b, since the foot's day sits right before Markdown's closing "_"
+    // (a word character, so \b never matched there and the day was kept as written).
+    let stamp = STAMP.get_or_init(|| regex::Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})-(\d{2})-(\d{2}))?(\d?)").unwrap());
     t = stamp.replace_all(&t, |c: &regex::Captures| {
+        if !c[7].is_empty() { return c[0].to_string(); }
         let n = |i: usize| c.get(i).and_then(|m| m.as_str().parse::<i64>().ok()).unwrap_or(0);
         let days = days_from_civil(n(1), n(2), n(3));
         let at = (((days * 24 + n(4)) * 60 + n(5)) * 60 + n(6)) as u128 * 1000;
