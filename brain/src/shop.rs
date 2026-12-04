@@ -820,6 +820,9 @@ impl Shop {
             if !model_host_allowed(&url) {
                 return Err(format!("I only download from Hugging Face, ModelScope and GitHub. {url} isn't one of those."));
             }
+            if crate::model_safety::blocked_uploader(&url) {
+                return Err(format!("{url} comes from an uploader known to ship harmful brains, so it won't be downloaded."));
+            }
             let r = self.head_file(&url, &a.cut)?;
             let mut size = r.header("x-linked-size").map(js::str_number).filter(|n| *n != 0.0 && !n.is_nan())
                 .or_else(|| if r.status == 200 { r.header("content-length").map(js::str_number) } else { None })

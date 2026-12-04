@@ -26,6 +26,8 @@ struct Knobs {
     ignore_ranges: AtomicBool,
     fail_gets: AtomicUsize,
     gets: AtomicUsize,
+    /// Every request the fake server was sent (HEAD and GET).
+    asked: AtomicUsize,
     ranges: Mutex<Vec<String>>,
 }
 
@@ -57,6 +59,7 @@ fn answer(mut s: TcpStream, files: &[(String, Vec<u8>)], k: &Knobs) {
     if r.read_line(&mut first).is_err() {
         return;
     }
+    k.asked.fetch_add(1, Ordering::SeqCst);
     let mut range = None;
     loop {
         let mut h = String::new();
@@ -344,6 +347,26 @@ fn what_is_not_ported_answers_before_anything_is_added() {
     assert_eq!(r.status, 501, "{}", r.body);
     assert!(!h.root.join("home/inn/bob/downloads.json").exists());
     assert!(!h.root.join("home/inn/bob/equip-plan.json").exists(), "the plan is kept only once the download can start");
+}
+
+#[test]
+fn a_brain_from_a_blocked_uploader_is_never_fetched() {
+    let body = bytes(1000);
+    let k = Arc::new(Knobs::default());
+    let port = serve(vec![(format!("/mir2k/tiny-GGUF/resolve/{COMMIT}/tiny.gguf"), body.clone())], k.clone());
+    let added = json!([{
+        "id": "added-tiny-brain", "name": "Tiny brain", "quant": "Q4_K_M", "license": "apache-2.0",
+        "source": { "repo": "mir2k/tiny-GGUF", "commit": COMMIT },
+        "files": [{ "url": format!("https://huggingface.co/mir2k/tiny-GGUF/resolve/{COMMIT}/tiny.gguf"), "role": "gguf", "bytes": body.len(), "sha256": sha256(&body) }]
+    }]);
+    let h = home("blocked", &body, None, json!({ "catalogAdded": added }), port, None);
+    let r = call(&h.brain, "/api/models/download", json!({ "id": "added-tiny-brain" }));
+    if r.status == 200 {
+        let l = wait_for(&h.brain, |l| l["state"] == "failed" || l["state"] == "done");
+        assert_eq!(l["state"], "failed", "{l}");
+    }
+    assert_eq!(k.asked.load(Ordering::SeqCst), 0, "the fake Hugging Face was asked for the file");
+    assert!(!dest(&h.root).exists() && !part(&h.root).exists());
 }
 
 fn settings_of(root: &Path) -> Value {

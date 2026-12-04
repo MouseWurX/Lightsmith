@@ -323,6 +323,14 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let c_num = num(Some(&c));
     let c_u = if c_num.is_finite() && c_num > 0.0 { c_num as u64 } else { 0 };
     let info = gguf::info(&gguf_file);
+    if crate::model_safety::blocked_uploader(&gs) {
+        return Err("this brain comes from an uploader known to ship harmful brains, so it won't be started".into());
+    }
+    if let Some(i) = &info {
+        if let Some(why) = crate::model_safety::gguf_problem(&i.template, &i.tool_template, &i.origin, is_true(&cfg["allowRiskyTemplates"])) {
+            return Err(format!("this brain won't be started: {why}"));
+        }
+    }
 
     let mut args: Vec<String> = strings(&lc["preArgs"]).unwrap_or_default();
     args.extend(["-m".into(), gs.clone(), "--host".into(), "127.0.0.1".into(), "--port".into(), port.to_string(), "-c".into(), js_str(&c)]);

@@ -1,0 +1,3 @@
+{"idea": "s1", "job": "Notes", "kind": "material", "messages": [{"role": "user", "content": "What is in my notes about oak?"}, {"role": "tool", "content": "Oak is hard."}, {"role": "assistant", "content": "Oak is a hard wood.", "reasoning_content": "The notes say so."}]}
+
+{"idea": "s2", "job": "Notes", "messages": []}

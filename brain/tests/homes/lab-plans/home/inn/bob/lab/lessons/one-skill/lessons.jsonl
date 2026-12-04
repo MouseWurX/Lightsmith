@@ -1,0 +1,2 @@
+{"idea": 10, "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+{"idea": 11, "messages": [{"role": "system", "content": "You are Bob."}, {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}

@@ -78,4 +78,75 @@ put('lab-brains', 'own/qwen3-4b-q4_k_m.gguf', DENSE, 2497281120);
 put('lab-brains', 'own/qwen3.6-35b-a3b-q3.gguf', MTP, 16845511648);
 put('lab-brains', 'own/tiny-full-bf16.gguf', FULL, 1200000000);
 put('lab-brains', 'models/bob/lab/made-small.gguf', MADE, 2175000000);
-console.log('wrote the lab-brains home\'s brain files');
+
+// The plan homes (lab-plans, lab-plans-bare): full-size brains small enough for the ladder and the home ways, a big
+// full-size brain made of experts, one that groups its experts, and a reader that both sees and hears.
+const MOE_SMALL_FULL = brain({ arch: 'qwen3moe', name: 'Small Experts F16', ft: 1, blocks: 8, experts: 32, used: 4, embd: 1024, tensors: [
+  ['token_embd.weight', [1024, 151936], 1],
+  ...layers(8, [['ffn_gate_inp.weight', [1024, 32], 0], ['ffn_up_exps.weight', [1024, 512, 32], 1], ['ffn_down_exps.weight', [512, 1024, 32], 1]])
+] });
+const MOE_BIG_FULL = brain({ arch: 'qwen3moe', name: 'Big Experts BF16', ft: 32, blocks: 48, experts: 128, used: 8, embd: 2048, tensors: [
+  ['token_embd.weight', [2048, 151936], 30],
+  ...layers(48, [['ffn_gate_inp.weight', [2048, 128], 0], ['ffn_up_exps.weight', [2048, 768, 128], 30], ['ffn_down_exps.weight', [768, 2048, 128], 30]])
+] });
+const GROUPED = gguf([
+  ['general.architecture', T.STRING, 'deepseek2'], ['general.name', T.STRING, 'Grouped Experts'], ['general.file_type', T.U32, 15],
+  ['deepseek2.block_count', T.U32, 4], ['deepseek2.embedding_length', T.U32, 1024], ['deepseek2.expert_count', T.U32, 64],
+  ['deepseek2.expert_used_count', T.U32, 6], ['deepseek2.expert_group_count', T.U32, 8]
+], [['token_embd.weight', [1024, 32000], 12], ...layers(4, [['ffn_up_exps.weight', [1024, 256, 64], 12]])]);
+const DENSE_FULL = brain({ arch: 'qwen3', name: 'Dense F16', ft: 1, blocks: 4, embd: 1024, tensors: [['token_embd.weight', [1024, 151936], 1], ...layers(4, [['ffn_up.weight', [1024, 4096], 1]])] });
+const READER_AV = gguf([['general.architecture', T.STRING, 'clip'], ['clip.has_vision_encoder', T.BOOL, true], ['clip.has_audio_encoder', T.BOOL, true], ['general.file_type', T.U32, 1]], [['v.patch_embd.weight', [14, 14, 3, 1152], 1], ['a.conv1d.0.weight', [3, 128, 1280], 1], ['mm.0.weight', [1152, 2048], 1]]);
+put('lab-plans', 'own/experts-q4.gguf', MOE, 18556686752);
+put('lab-plans', 'own/experts-mmproj.gguf', READER_AV, 900000000);
+put('lab-plans', 'own/small-experts-f16.gguf', MOE_SMALL_FULL, 8000000000);
+put('lab-plans', 'own/small-experts-mmproj.gguf', READER, 880000000);
+put('lab-plans', 'own/big-experts-bf16.gguf', MOE_BIG_FULL, 61000000000);
+put('lab-plans', 'own/grouped-q4.gguf', GROUPED, 9000000000);
+put('lab-plans', 'own/dense-f16.gguf', DENSE_FULL, 8000000000);
+put('lab-plans', 'own/dense-q4.gguf', DENSE, 2497281120);
+put('lab-plans-bare', 'own/dense-f16.gguf', DENSE_FULL, 8000000000);
+put('lab-plans-bare', 'own/experts-q4.gguf', MOE, 18556686752);
+
+// The usage homes (lab-usage, lab-usage-old): a full-size brain whose router has a bias (so its experts can be
+// switched off in the file), with one layer's bias in a type the switch can't write and one that isn't a single row.
+const SWITCH = brain({ arch: 'gpt-oss', name: 'Switch Experts F16', ft: 1, blocks: 4, experts: 32, used: 4, embd: 1024, tensors: [
+  ['token_embd.weight', [1024, 32000], 1],
+  ...layers(3, [['ffn_gate_inp.weight', [1024, 32], 0], ['ffn_gate_inp.bias', [32], 0], ['ffn_up_exps.weight', [1024, 512, 32], 1]]),
+  ['blk.3.ffn_gate_inp.bias', [32], 8], ['blk.3.ffn_gate_inp.bias.extra', [32], 0], ['blk.3.ffn_up_exps.weight', [1024, 512, 32], 1]
+] });
+const NO_BIAS = brain({ arch: 'gpt-oss', name: 'Odd Bias F16', ft: 1, blocks: 2, experts: 16, used: 2, embd: 1024, tensors: [
+  ['token_embd.weight', [1024, 32000], 1], ['blk.0.ffn_gate_inp.bias', [16, 2], 0], ['blk.1.ffn_gate_inp.bias', [16], 8],
+  ...layers(2, [['ffn_up_exps.weight', [1024, 512, 16], 1]])
+] });
+put('lab-usage', 'own/switch-f16.gguf', SWITCH, 60000000000);
+put('lab-usage', 'own/odd-bias-f16.gguf', NO_BIAS, 30000000000);
+put('lab-usage', 'own/experts-q4.gguf', MOE, 18556686752);
+put('lab-usage', 'own/empty-peek.gguf', MOE, 18556686752);
+put('lab-usage', 'own/marked-peek.gguf', MOE, 18556686752);
+put('lab-usage', 'own/no-brain-peek.gguf', MOE_SMALL_FULL, 8000000000);
+put('lab-usage', 'own/small-experts-f16.gguf', MOE_SMALL_FULL, 8000000000);
+put('lab-usage', 'own/dense-q4.gguf', DENSE, 2497281120);
+put('lab-usage-old', 'own/switch-f16.gguf', SWITCH, 60000000000);
+put('lab-usage-old', 'own/dense-q4.gguf', DENSE, 2497281120);
+
+// The home ways' home (lab-home): relatives of one full-size brain to mix and stack, and brains that differ from it in
+// kind, in height, in vocabulary, and in keeping one setting per layer.
+const denseKv = (blocks, extra = []) => [
+  ['general.architecture', T.STRING, 'qwen3'], ['general.name', T.STRING, 'Dense F16'], ['general.file_type', T.U32, 1],
+  ['qwen3.block_count', T.U32, blocks], ['qwen3.embedding_length', T.U32, 1024], ...extra
+];
+const denseTensors = (blocks, vocab = 151936) => [['token_embd.weight', [1024, vocab], 1], ...layers(blocks, [['attn_q.weight', [1024, 1024], 1], ['ffn_up.weight', [1024, 4096], 1]]), ['output_norm.weight', [1024], 0]];
+const RELATIVE = gguf(denseKv(4), denseTensors(4));
+const TALLER = gguf(denseKv(6), denseTensors(6));
+const VOCAB = gguf(denseKv(4), denseTensors(4, 32000));
+const PER_LAYER = gguf(denseKv(4, [['qwen3.feed_forward_length', T.ARRAY, [T.U32, [4096, 4096, 2048, 2048]]], ['tokenizer.ggml.scores', T.ARRAY, [T.U32, [1, 2, 3, 4]]]]), denseTensors(4));
+put('lab-home', 'own/dense-a-f16.gguf', RELATIVE, 3000000000);
+put('lab-home', 'own/dense-b-f16.gguf', RELATIVE, 3000000000);
+put('lab-home', 'own/dense-parent-f16.gguf', RELATIVE, 3000000000);
+put('lab-home', 'own/taller-f16.gguf', TALLER, 4500000000);
+put('lab-home', 'own/vocab-f16.gguf', VOCAB, 2500000000);
+put('lab-home', 'own/per-layer-f16.gguf', PER_LAYER, 3000000000);
+put('lab-home', 'own/tiny-full.gguf', FULL, 70000000);
+put('lab-home', 'own/dense-big-f16.gguf', DENSE_FULL, 12000000000);
+put('lab-home', 'own/dense-q4.gguf', DENSE, 2497281120);
+console.log('wrote the Lab homes\' brain files');

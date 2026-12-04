@@ -1,0 +1,4 @@
+{"idea": 1, "job": "coding", "messages": [{"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+{"idea": 2, "job": "chat", "messages": [{"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+{"idea": 3, "job": "tools", "messages": [{"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}
+{"idea": 4, "job": "coding", "messages": [{"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi there."}]}

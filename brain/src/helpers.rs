@@ -228,7 +228,7 @@ fn clean_prompt(p: &Value) -> Option<Map<String, Value>> {
 }
 
 /// `n.toString(36)` for a whole number.
-fn base36(mut n: u64) -> String {
+pub(crate) fn base36(mut n: u64) -> String {
     let digits = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut out = vec![];
     loop {

@@ -142,6 +142,9 @@ fn bad_model(m: &Value, shipped: Option<&Value>) -> &'static str {
     if !get(m, "category").is_some_and(|c| truthy(Some(c)) && c.is_string()) {
         return "no category";
     }
+    if crate::model_safety::entry_blocked(m) {
+        return "comes from an uploader known to ship harmful brains";
+    }
     let files_of = |v: &Value| v.get("files").filter(|f| truthy(Some(f))).cloned().unwrap_or(json!([]));
     let into_of = |v: &Value| v.get("into").filter(|f| truthy(Some(f))).cloned().unwrap_or(json!(""));
     let same = shipped.is_some_and(|s| files_of(s) == files_of(m) && into_of(s) == into_of(m));
