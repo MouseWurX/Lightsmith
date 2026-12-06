@@ -70,14 +70,14 @@ maths in replies, and the plan card. To check one by one against Bob's `app-*.js
 |---|---|---|
 | 1 Activity | built, tests pass; not yet checked in the app | [#29](https://github.com/MouseWurX/Lightsmith/pull/29) |
 | 2 Projects | in review | [#37](https://github.com/MouseWurX/Lightsmith/pull/37) |
-| 3 Files | in review | [#38](https://github.com/MouseWurX/Lightsmith/pull/38) |
-| 4 Models | not started | |
+| 3 Files | merged; not yet checked in the app | [#38](https://github.com/MouseWurX/Lightsmith/pull/38) |
+| 4 Models | merged; not yet checked in the app | [#41](https://github.com/MouseWurX/Lightsmith/pull/41) |
 | 5 Find and Help | not started | |
 | 6 Window-wide switches | not started | |
 | 7 Settings panels | built, merged (#39, #45, #47); not yet checked in the app | [#39](https://github.com/MouseWurX/Lightsmith/pull/39), [#45](https://github.com/MouseWurX/Lightsmith/pull/45), [#47](https://github.com/MouseWurX/Lightsmith/pull/47) |
 | 8 Data tools | not started | |
-| 9 Tools page | built, not yet checked in the app | [#44](https://github.com/MouseWurX/Lightsmith/pull/44) |
-| 10 Routines | built, not yet checked in the app | [#44](https://github.com/MouseWurX/Lightsmith/pull/44) |
-| 11 Everyday plugin | started | [#36](https://github.com/MouseWurX/Lightsmith/pull/36), plugins [#2](https://github.com/MouseWurX/lightsmith-plugins/pull/2) |
+| 9 Tools page | merged; not yet checked in the app | [#44](https://github.com/MouseWurX/Lightsmith/pull/44) |
+| 10 Routines | merged; not yet checked in the app | [#44](https://github.com/MouseWurX/Lightsmith/pull/44) |
+| 11 Everyday plugin | merged; not yet checked in the app | [#36](https://github.com/MouseWurX/Lightsmith/pull/36), plugins [#2](https://github.com/MouseWurX/lightsmith-plugins/pull/2) |
 
 Update this table when a workstream starts or merges. A workstream is done only after a person used it in the app.

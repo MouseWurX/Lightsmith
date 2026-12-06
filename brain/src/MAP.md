@@ -1,0 +1,29 @@
+# brain/src: code map
+
+The Rust port of Bob's brain program. Route by route status: [../PORT.md](../PORT.md). The chat turn and agent loop:
+[agent/MAP.md](agent/MAP.md). Routes and their groups (off by default until switched on): `lib.rs` `ROUTES`.
+
+## The Lab (`lab*.rs`; group `lab-jobs` and the Lab read groups)
+
+Changes to the Lab need the owner's review (AGENTS.md).
+
+| File | What it holds |
+|---|---|
+| `lab.rs` | The Lab's read routes: recipe list, measures, brain scores, runs |
+| `lab_view.rs` | GET /api/lab and the Playground pages that read brain files |
+| `lab_pages.rs` | The step pages that only read files (/api/lab/steps, /protocol, /pipelines) |
+| `lab_plans.rs` | What a job would do and what stands in its way (plan, estimate, checks) |
+| `lab_writes.rs`, `lab_jobs.rs` | File-only POST jobs: recipes, Compare, the engine pick, the Forge start switch |
+| `lab_run.rs` | The job runner: one Lab job at a time (POST /api/lab/start, /stop), its run in the run list, progress events, starting and stopping helper programs and servers, Peek inside's held engine |
+| `lab_queue.rs` | The job queue and the check after engine updates |
+| `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
+| `lab_ladder.rs` | The Playground's size ladder |
+| `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
+| `lab_usage.rs`, `lab_cut.rs` | The usage map's reads, cut recipes, and the Lab's own cutter |
+| `lab_gguf.rs` | The Lab's GGUF reader and writer |
+| `lab_steps.rs` | Free steps, the training protocol's steps and pipelines |
+| `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
+| `lab_library.rs`, `lab_export.rs`, `lab_survey.rs` | The lesson library, a set exported as a zip, the lesson builder's survey |
+| `lab_guard.rs` | Guard rails practice, Save as lesson |
+
+Tests: `../tests/lab_run.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).

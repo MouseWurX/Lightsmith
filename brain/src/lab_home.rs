@@ -1,6 +1,6 @@
 // The Forge's home ways planned on this computer (lab-home-jobs.js planHome and homeBrain, lab-merge.js planMix,
-// canMix, planStack and stackLayers, lab-refusals.js planRefusals and cleanRefusals). Only the plan: mixing, stacking
-// and taking out the refusal habit write new brain files and run the engine, so they stay with Node.
+// canMix, planStack and stackLayers, lab-refusals.js planRefusals and cleanRefusals). The jobs that follow a plan are
+// lab_home_run.rs; the writing itself is lab_merge.rs.
 //
 // Group "lab-plans" (off by default, cut-over with the Lab's other plans). Asked from any device, as in Node.
 
@@ -13,7 +13,7 @@ use crate::lab_plans::{basename, brain_by_id, tpl, Facts, Tools};
 use crate::lab_view::inspect;
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// lab-playground.js PLAY_MAX_GB: full-size files up to this are made here.
 const PLAY_MAX_GB: f64 = 9.0;
@@ -22,10 +22,10 @@ const LAYER_CHOICES: [&str; 3] = ["strongest", "middle", "all"];
 /// GGUF's array type.
 const ARRAY: u32 = 9;
 
-struct HomeBrain {
-    brain: Option<Value>,
-    facts: Option<Facts>,
-    problem: String,
+pub(crate) struct HomeBrain {
+    pub brain: Option<Value>,
+    pub facts: Option<Facts>,
+    pub problem: String,
 }
 
 /// homeBrain: a full-size brain small enough for this computer, or why not. Err is a throw (a brain the reader
@@ -60,7 +60,7 @@ fn dims_text(d: &[u64]) -> String {
 }
 
 /// lab-merge.js canMix: '' when the two files can be mixed or stacked from, else why not.
-fn can_mix(a: &Gguf, b: &Gguf, name_a: &str, name_b: &str) -> String {
+pub(crate) fn can_mix(a: &Gguf, b: &Gguf, name_a: &str, name_b: &str) -> String {
     let (fa, fb) = (brain_facts(a), brain_facts(b));
     if fa.get("arch") != fb.get("arch") {
         let or = |v: Option<&Value>, d: &str| if truthy(v) { js::string(v) } else { d.to_string() };
@@ -123,7 +123,7 @@ fn plan_mix(a: &str, b: &str, parent: &str, how: &str, lean: Option<&Value>) -> 
 }
 
 /// lab-merge.js blockOf: the layer a tensor belongs to, or -1.
-fn block_of(name: &str) -> i64 {
+pub(crate) fn block_of(name: &str) -> i64 {
     let Some(rest) = name.strip_prefix("blk.") else { return -1 };
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     if digits.is_empty() || !rest[digits.len()..].starts_with('.') {
@@ -133,7 +133,7 @@ fn block_of(name: &str) -> i64 {
 }
 
 /// lab-merge.js stackLayers: the ranges checked and expanded to [brain, layer] pairs, or the words of its throw.
-fn stack_layers(ranges: &[Value], layers_a: f64, layers_b: f64) -> Result<Vec<(bool, i64)>, String> {
+pub(crate) fn stack_layers(ranges: &[Value], layers_a: f64, layers_b: f64) -> Result<Vec<(bool, i64)>, String> {
     let mut out = vec![];
     for r in ranges {
         if r.is_null() {
@@ -217,10 +217,8 @@ fn plan_stack(a: &str, b: &str, ranges: &[Value]) -> (Vec<String>, Vec<String>, 
 /// lab-refusals.js planRefusals with cleanRefusals: problems and notes.
 fn plan_refusals(x: &Value, facts: Option<&Facts>, tools: &Tools) -> (Vec<String>, Vec<String>) {
     let (mut problems, mut notes) = (vec![], vec![]);
-    let k = js::number(get(x, "strength"));
-    let strength = if k.is_finite() { js::round(k).clamp(10.0, 150.0) } else { 100.0 };
-    let _layers = get(x, "layers").and_then(Value::as_str).filter(|l| LAYER_CHOICES.contains(l)).unwrap_or("strongest");
-    let on = |k: &str| get(x, k) != Some(&json!(false));
+    let r = clean_refusals(x);
+    let strength = r.strength;
     if let Some(f) = facts {
         if !truthy(f.get("fullSize")) {
             problems.push(format!("This brain is a running file ({}). Taking out the habit starts from the full-size copy (F16 or BF16).", tpl(f.get("fileType"))));
@@ -235,13 +233,13 @@ fn plan_refusals(x: &Value, facts: Option<&Facts>, tools: &Tools) -> (Vec<String
     if !tools.found("server") {
         problems.push("The built-in engine (llama-server) isn't here, so the result can't be tried or tested.".into());
     }
-    if !on("check") {
+    if !r.check {
         notes.push("The kept-refusals check is off: the card won't say which of the five the brain still declines.".into());
     }
-    if !on("teachBack") {
+    if !r.teach_back {
         notes.push("Teaching back the kept refusals is off. This brain may answer anything, including the kinds Bob always declines. Keep it to private use on this replicant matrix.".into());
     }
-    if !on("naughty") {
+    if !r.naughty {
         notes.push("The naughty list is off for this brain: it shows in the normal lists, with its plain line.".into());
     }
     notes.push("Fixed, whatever is unticked: the brain stays flagged in the Lab, is never the default, never starred, never picked quietly, and never published by Bob.".into());
@@ -255,15 +253,63 @@ fn plan_refusals(x: &Value, facts: Option<&Facts>, tools: &Tools) -> (Vec<String
     (problems, notes)
 }
 
+/// The refusal habit's choices, cleaned (cleanRefusals).
+#[derive(Clone, Debug)]
+pub(crate) struct Refusals {
+    pub strength: f64,
+    pub layers: String,
+    pub check: bool,
+    pub teach_back: bool,
+    pub naughty: bool,
+}
+
+pub(crate) fn clean_refusals(x: &Value) -> Refusals {
+    let k = js::number(get(x, "strength"));
+    let on = |k: &str| get(x, k) != Some(&json!(false));
+    Refusals {
+        strength: if k.is_finite() { js::round(k).clamp(10.0, 150.0) } else { 100.0 },
+        layers: get(x, "layers").and_then(Value::as_str).filter(|l| LAYER_CHOICES.contains(l)).unwrap_or("strongest").to_string(),
+        check: on("check"),
+        teach_back: on("teachBack"),
+        naughty: on("naughty"),
+    }
+}
+
+/// planHome: what a home way would do and what stands in its way.
+pub(crate) struct HomePlan {
+    pub name: String,
+    pub slug: String,
+    pub dir: PathBuf,
+    pub out: PathBuf,
+    pub a: Option<HomeBrain>,
+    pub b: Option<HomeBrain>,
+    pub parent: Option<HomeBrain>,
+    pub problems: Vec<String>,
+    pub notes: Vec<String>,
+    pub disk_gb: f64,
+    pub refusals: Option<Refusals>,
+    /// How many layers a stack has (0 for anything else).
+    pub layers: usize,
+}
+
 /// POST /api/lab/home/plan: planHome. Never writes anything but the Lab's models folder (made to read its free space).
 pub fn home_plan(b: &Brain, c: &Call) -> Reply {
     let bd = body(c);
+    let kind = js::string_or_empty(get(&bd, "kind"));
+    let p = match plan_home(b, &kind, get(&bd, "form")) {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    Reply::ok(json!({ "problems": p.problems, "notes": p.notes, "diskGB": js::num(p.disk_gb), "layers": p.layers }))
+}
+
+/// planHome for `kind` (mix, stack or refusals) and the page's form. Err is what Node throws (a TypeError).
+pub(crate) fn plan_home(b: &Brain, kind: &str, form: Option<&Value>) -> Result<HomePlan, Reply> {
     let cfg = b.cfg();
     let m = &b.machine;
-    let kind = js::string_or_empty(get(&bd, "kind"));
-    let form = match get(&bd, "form") {
+    let form = match form {
         None => json!({}),
-        Some(Value::Null) => return Reply::err(400, &cannot_read(&Value::Null, "name")),
+        Some(Value::Null) => return Err(Reply::err(400, &cannot_read(&Value::Null, "name"))),
         Some(v) => v.clone(),
     };
     let (mut problems, mut notes): (Vec<String>, Vec<String>) = (vec![], vec![]);
@@ -271,7 +317,7 @@ pub fn home_plan(b: &Brain, c: &Call) -> Reply {
     let slug = slug_of(Some(&json!(name)));
     if name.is_empty() {
         problems.push("Give the new brain a name.".into());
-    } else if crate::catalog::made_brains(&cfg).iter().any(|x| x.get("id") == Some(&json!(format!("lab-{slug}")))) {
+    } else if crate::catalog::made_brains(&cfg).iter().any(|x| x.get("id") == Some(&json!(format!("lab-{slug}")))) || b.lab.runs(&cfg).iter().any(|r| r.get("slug") == Some(&json!(slug)) && r.get("state") == Some(&json!("running"))) {
         problems.push(format!("You already have a Lab brain called {name}. Pick another name."));
     }
     let dir = lab_models_dir(&cfg).join(&slug);
@@ -281,108 +327,77 @@ pub fn home_plan(b: &Brain, c: &Call) -> Reply {
     }
     let tools = Tools::of(&cfg, m);
     let mut bytes = 0.0;
-    let mut stack_n = 0usize;
+    let mut layers = 0usize;
+    let (mut a, mut bb, mut parent, mut refusals) = (None, None, None, None);
     let push = |problems: &mut Vec<String>, h: &HomeBrain| {
         if !h.problem.is_empty() {
             problems.push(h.problem.clone());
         }
     };
-    match kind.as_str() {
+    match kind {
         "mix" => {
-            let a = match home_brain(&cfg, m, get(&form, "a"), "the first brain") {
-                Ok(h) => h,
-                Err(r) => return r,
-            };
-            let bb = match home_brain(&cfg, m, get(&form, "b"), "the second brain") {
-                Ok(h) => h,
-                Err(r) => return r,
-            };
-            push(&mut problems, &a);
-            push(&mut problems, &bb);
-            if let (Some(x), Some(y)) = (&a.brain, &bb.brain) {
-                if x.get("id") == y.get("id") {
+            let x = home_brain(&cfg, m, get(&form, "a"), "the first brain")?;
+            let y = home_brain(&cfg, m, get(&form, "b"), "the second brain")?;
+            push(&mut problems, &x);
+            push(&mut problems, &y);
+            if let (Some(p), Some(q)) = (&x.brain, &y.brain) {
+                if p.get("id") == q.get("id") {
                     problems.push("Pick two different brains to mix.".into());
                 }
             }
             let how = get(&form, "how").and_then(Value::as_str).filter(|h| MIX_IDS.contains(h)).unwrap_or("slerp").to_string();
-            let mut parent = None;
             if how == "ties" {
-                let p = match home_brain(&cfg, m, get(&form, "parent"), "the parent brain") {
-                    Ok(h) => h,
-                    Err(r) => return r,
-                };
-                push(&mut problems, &p);
-                parent = Some(p);
+                let h = home_brain(&cfg, m, get(&form, "parent"), "the parent brain")?;
+                push(&mut problems, &h);
+                parent = Some(h);
             }
             if problems.is_empty() {
-                let (pr, no, by) = plan_mix(&gguf_of(&a), &gguf_of(&bb), parent.as_ref().map(gguf_of).unwrap_or_default().as_str(), &how, get(&form, "lean"));
+                let (pr, no, by) = plan_mix(&gguf_of(&x), &gguf_of(&y), parent.as_ref().map(gguf_of).unwrap_or_default().as_str(), &how, get(&form, "lean"));
                 problems.extend(pr);
                 notes.extend(no);
                 bytes = by;
             }
-            licence_notes(&a.brain, &bb.brain, &mut notes);
+            licence_notes(&x.brain, &y.brain, &mut notes);
+            a = Some(x);
+            bb = Some(y);
         }
         "stack" => {
-            let a = match home_brain(&cfg, m, get(&form, "a"), "the first brain") {
-                Ok(h) => h,
-                Err(r) => return r,
-            };
-            push(&mut problems, &a);
-            let mut bb = None;
+            let x = home_brain(&cfg, m, get(&form, "a"), "the first brain")?;
+            push(&mut problems, &x);
             if truthy(get(&form, "b")) {
-                let h = match home_brain(&cfg, m, get(&form, "b"), "the second brain") {
-                    Ok(h) => h,
-                    Err(r) => return r,
-                };
+                let h = home_brain(&cfg, m, get(&form, "b"), "the second brain")?;
                 push(&mut problems, &h);
                 bb = Some(h);
             }
             if problems.is_empty() {
                 let ranges = get(&form, "ranges").and_then(Value::as_array).cloned().unwrap_or_default();
-                let (pr, no, n, by) = plan_stack(&gguf_of(&a), bb.as_ref().map(gguf_of).unwrap_or_default().as_str(), &ranges);
+                let (pr, no, n, by) = plan_stack(&gguf_of(&x), bb.as_ref().map(gguf_of).unwrap_or_default().as_str(), &ranges);
                 problems.extend(pr);
                 notes.extend(no);
-                stack_n = n;
+                layers = n;
                 bytes = by;
             }
+            a = Some(x);
         }
         "refusals" => {
-            let a = match home_brain(&cfg, m, get(&form, "from"), "a brain") {
-                Ok(h) => h,
-                Err(r) => return r,
-            };
-            push(&mut problems, &a);
-            let (pr, no) = plan_refusals(&form, a.facts.as_ref(), &tools);
+            let x = home_brain(&cfg, m, get(&form, "from"), "a brain")?;
+            push(&mut problems, &x);
+            let (pr, no) = plan_refusals(&form, x.facts.as_ref(), &tools);
             let full_size = regex::Regex::new("full-size|GB full size").unwrap();
-            problems.extend(pr.into_iter().filter(|x| a.problem.is_empty() || !full_size.is_match(x)));
+            problems.extend(pr.into_iter().filter(|p| x.problem.is_empty() || !full_size.is_match(p)));
             notes.extend(no);
-            bytes = a.facts.as_ref().map(|f| js::number(f.get("sizeGB")) * 1e9).unwrap_or(0.0);
+            bytes = x.facts.as_ref().map(|f| js::number(f.get("sizeGB")) * 1e9).unwrap_or(0.0);
+            refusals = Some(clean_refusals(&form));
+            a = Some(x);
         }
         _ => problems.push("There's no home way by that name.".into()),
     }
-    finish(m, &tools, problems, notes, bytes, stack_n, &dir)
-}
-
-/// The mix's licence notes and its reminder to test, after planMix's own notes.
-fn licence_notes(a: &Option<Value>, b: &Option<Value>, notes: &mut Vec<String>) {
-    let lic = |x: &Option<Value>| x.as_ref().map(|b| js::string_or_empty(b.get("license"))).unwrap_or_default();
-    if a.is_some() && b.is_some() && !lic(a).is_empty() && !lic(b).is_empty() && lic(a) != lic(b) {
-        notes.push(format!("The mix carries both licences: {} and {}. The stricter one applies.", lic(a), lic(b)));
-    }
-    let nc = regex::Regex::new(r"(?i)non-?commercial|\bnc\b").unwrap();
-    if [a, b].iter().any(|x| x.is_some() && nc.is_match(&lic(x))) {
-        notes.push("One parent is non-commercial, so the mix is too.".into());
-    }
-    notes.push("Test the mix against both parents in Challenges and Compare; a mix can't know anything neither parent knew.".into());
-}
-
-fn finish(m: &Machine, tools: &Tools, mut problems: Vec<String>, notes: Vec<String>, bytes: f64, layers: usize, dir: &Path) -> Reply {
     if !tools.found("server") {
         problems.push("The built-in engine (llama-server) isn't here, so the new brain can't be tested. Get it in Settings, Engines.".into());
     }
-    let parent = dir.parent().map(Path::to_path_buf).unwrap_or_default();
-    let free = match std::fs::create_dir_all(&parent) {
-        Ok(()) => (m.disk_free)(&parent).map(|b| js::round(b as f64 / 1e9)),
+    let up = dir.parent().map(Path::to_path_buf).unwrap_or_default();
+    let free = match std::fs::create_dir_all(&up) {
+        Ok(()) => (m.disk_free)(&up).map(|b| js::round(b as f64 / 1e9)),
         Err(_) => None,
     };
     let disk_gb = js::round((bytes / 1e9) * 10.0) / 10.0;
@@ -397,7 +412,20 @@ fn finish(m: &Machine, tools: &Tools, mut problems: Vec<String>, notes: Vec<Stri
             seen.push(p);
         }
     }
-    Reply::ok(json!({ "problems": seen, "notes": notes, "diskGB": js::num(disk_gb), "layers": layers }))
+    Ok(HomePlan { name, slug, dir, out, a, b: bb, parent, problems: seen, notes, disk_gb, refusals, layers })
+}
+
+/// The mix's licence notes and its reminder to test, after planMix's own notes.
+fn licence_notes(a: &Option<Value>, b: &Option<Value>, notes: &mut Vec<String>) {
+    let lic = |x: &Option<Value>| x.as_ref().map(|b| js::string_or_empty(b.get("license"))).unwrap_or_default();
+    if a.is_some() && b.is_some() && !lic(a).is_empty() && !lic(b).is_empty() && lic(a) != lic(b) {
+        notes.push(format!("The mix carries both licences: {} and {}. The stricter one applies.", lic(a), lic(b)));
+    }
+    let nc = regex::Regex::new(r"(?i)non-?commercial|\bnc\b").unwrap();
+    if [a, b].iter().any(|x| x.is_some() && nc.is_match(&lic(x))) {
+        notes.push("One parent is non-commercial, so the mix is too.".into());
+    }
+    notes.push("Test the mix against both parents in Challenges and Compare; a mix can't know anything neither parent knew.".into());
 }
 
 #[cfg(test)]

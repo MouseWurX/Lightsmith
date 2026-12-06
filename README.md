@@ -12,7 +12,7 @@ Status: early. Nothing here is released yet.
 |---|---|---|
 | `app/` | lightsmith | The main window: navigation rail, brain connection and event stream. Pages plug in through `shell/`. `LIGHTSMITH_CUBE=1` shows the brain cube in the rail (off by default). |
 | `shell/` | lightsmith-shell | The contract between the window and its pages: the `Page` trait and the shared context (`Ctx::spawn` runs brain calls off the drawing thread). |
-| `pages/*` | lightsmith-page-* | One crate per page: chat, activity (tasks, model state, downloads), lab (with Forge), plugins, settings (with first-run setup). |
+| `pages/*` | lightsmith-page-* | One crate per page: chat, activity (tasks, model state, downloads), files (made files and the References shelf), models, tools and routines, lab (with Forge), plugins, settings (with first-run setup). Each has a `MAP.md`; [CODEMAP.md](CODEMAP.md) links them. |
 | `ui/` | lightsmith-ui | Design system (tokens, line icons, components) and the first screens: the settings window (12 sections plus Advanced, search, reset) and the 8-step first-run setup. `settings-catalog.json` maps every setting of the existing app to its new place and wording. |
 | `quick/` | bob-quick | Quick view: chat and ask box in a small native window, with the brain cube (off unless `BOB_QUICK_CUBE=1`). |
 | `term/` | bob-term | The assistant in a terminal. |

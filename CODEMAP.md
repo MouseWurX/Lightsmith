@@ -7,10 +7,15 @@ detail; this file links them all.
 ## Maps
 
 - [brain/PORT.md](brain/PORT.md): the brain, route group by route group.
-- [brain/src/agent/MAP.md](brain/src/agent/MAP.md): the agent loop.
-- [pages/activity/MAP.md](pages/activity/MAP.md): the Activity page.
-- [pages/tools/MAP.md](pages/tools/MAP.md): the Tools page and the Routines page.
-- [pages/settings/MAP.md](pages/settings/MAP.md): the settings page, its forms and panels.
+- [brain/src/MAP.md](brain/src/MAP.md): the Rust brain's modules.
+- [brain/src/agent/MAP.md](brain/src/agent/MAP.md): the agent loop (the chat turn).
+- [brain/tests/MAP.md](brain/tests/MAP.md): the brain's tests, parity homes and goldens.
+- [pages/activity/MAP.md](pages/activity/MAP.md): Activity: tasks, the model's state, downloads.
+- [pages/files/MAP.md](pages/files/MAP.md): Files: made files and the References shelf.
+- [pages/models/MAP.md](pages/models/MAP.md): Models: catalog with fit, downloads, models on this computer, roles.
+- [pages/tools/MAP.md](pages/tools/MAP.md): Tools and Routines.
+- [pages/plugins/MAP.md](pages/plugins/MAP.md): Plugins: the host and every plugin view.
+- [pages/settings/MAP.md](pages/settings/MAP.md): Settings: forms, panels, first-run setup.
 - [ui/src/MAP.md](ui/src/MAP.md): the design system and themes.
 
 ## Handoffs
@@ -18,11 +23,17 @@ detail; this file links them all.
 One per pull request in [docs/handoffs/](docs/handoffs/):
 
 - [bob-parity.md](docs/handoffs/bob-parity.md): the gap list and the Activity page (#29).
-- [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): one brain loads the main brain once (#32).
-- [tools-routines.md](docs/handoffs/tools-routines.md): the Tools and Routines pages (#44).
-- [settings-forms.md](docs/handoffs/settings-forms.md): real forms instead of raw JSON in Settings (#39).
+- [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): brain port slice 6, the Lab's job runner (#30).
+- [chat-memory.md](docs/handoffs/chat-memory.md): trim old chat, never stop (#33).
+- [everyday-plugin.md](docs/handoffs/everyday-plugin.md): the Everyday plugin (#36).
+- [files-page.md](docs/handoffs/files-page.md): the Files page (#38).
+- [models-page.md](docs/handoffs/models-page.md): the Models page (#41).
+- [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): no needless brain swaps in One brain mode (#32).
+- [settings-forms.md](docs/handoffs/settings-forms.md): Settings forms instead of raw JSON (#39).
 - [settings-panels.md](docs/handoffs/settings-panels.md): Back up or restore, Health and Pair a phone panels (#45).
-- [settings-themes.md](docs/handoffs/settings-themes.md): themes on the whole window and custom themes (#47).
+- [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (#47).
+- [tacco-alt-codes.md](docs/handoffs/tacco-alt-codes.md): TACCO and Alt Codes plugins (#34).
+- [tools-routines.md](docs/handoffs/tools-routines.md): the Tools and Routines pages (#44).
 
 ## Where things live
 
@@ -53,6 +64,8 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `pages/activity/src/model.rs` | Activity rules with no drawing: which buttons each task or download gets, their wording, and the call each sends. |
 | `pages/lab/src/lib.rs`, `kit.rs` | The Lab page and the tool contract its tools share (owner review area). |
 | `pages/lab/src/tools/*` | One module per Lab tool (Forge, builder, datasets, benchmarks, fine-tuning, quantization ladder, router tracing and more); `tools/mod.rs` lists them in order. |
+| `pages/files/` | Files: what the assistant made, with preview and open-in-folder, and the References shelf; see its MAP.md. |
+| `pages/models/` | Models: the catalog with fit to this computer, downloads, models on this computer, roles; see its MAP.md. |
 | `pages/tools/` | Tools (Hands: folders, recipes, file jobs, made tools, connected apps, schedules) and Routines (list, runs, step editor, n8n import); see its MAP.md. |
 | `pages/plugins/src/lib.rs` | Plugins: catalog, install, update, remove; adds installed plugins' pages to the rail. |
 | `pages/plugins/src/store.rs`, `spec.rs` | Where plugins live and how they download (sha256-checked); a plugin's page file. |
