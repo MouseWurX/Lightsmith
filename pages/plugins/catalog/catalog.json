@@ -70,27 +70,50 @@
       "version": "1.0.0"
     },
     {
-      "description": "Early preview. Spoken cockpit callouts from Star Citizen telemetry, tested against recorded sessions. Reading the live game is Windows only and not built yet.",
+      "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. The game runs on Windows.",
       "files": [
         {
           "path": "pages/copilot.json",
-          "sha256": "91e39bd115ea9222c2e196d8af7514398e56909849e34922b3553dd9411c53f3",
-          "size": 90,
+          "sha256": "e98584179a43e66634f1553ab7fd0cb2a6dc319a2bd3cd89bf762c1fdf7afb71",
+          "size": 543,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/pages/copilot.json"
         },
         {
           "path": "plugin.json",
-          "sha256": "ebc03656c511adae53bf4059f3bf3c2cb6d78bde68980b9937528a95331b6b1e",
-          "size": 424,
+          "sha256": "7885ccadeb1e50a60db294a904a7ab5fd50c04fbc314631dd8a3b913ff942cc2",
+          "size": 542,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
       "id": "star-citizen",
-      "name": "Star Citizen co-pilot",
+      "name": "TACCO for Star Citizen",
       "permissions": [
         "files"
       ],
-      "version": "0.1.0"
+      "version": "0.3.0"
+    },
+    {
+      "description": "Find any character by name or code and copy it. On Windows, type any character anywhere: tap Right Ctrl, type its code, press Enter. Off until you turn it on.",
+      "files": [
+        {
+          "path": "pages/alt-codes.json",
+          "sha256": "24721668f5a8bbf7d81011b50f7ec574c535a09dcd2b5c1cfcde567a607c66e2",
+          "size": 66581,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/alt-codes/pages/alt-codes.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "06c8f94305a25f4f4f30fd56faaadd8346049678780087d36c9efc342f9c15dc",
+          "size": 403,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/alt-codes/plugin.json"
+        }
+      ],
+      "id": "alt-codes",
+      "name": "Alt Codes",
+      "permissions": [
+        "files"
+      ],
+      "version": "1.0.0"
     }
   ],
   "version": 1
