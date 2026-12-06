@@ -91,29 +91,6 @@
         "files"
       ],
       "version": "0.3.0"
-    },
-    {
-      "description": "Find any character by name or code and copy it. On Windows, type any character anywhere: tap Right Ctrl, type its code, press Enter. Off until you turn it on.",
-      "files": [
-        {
-          "path": "pages/alt-codes.json",
-          "sha256": "24721668f5a8bbf7d81011b50f7ec574c535a09dcd2b5c1cfcde567a607c66e2",
-          "size": 66581,
-          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/alt-codes/pages/alt-codes.json"
-        },
-        {
-          "path": "plugin.json",
-          "sha256": "06c8f94305a25f4f4f30fd56faaadd8346049678780087d36c9efc342f9c15dc",
-          "size": 403,
-          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/alt-codes/plugin.json"
-        }
-      ],
-      "id": "alt-codes",
-      "name": "Alt Codes",
-      "permissions": [
-        "files"
-      ],
-      "version": "1.0.0"
     }
   ],
   "version": 1
