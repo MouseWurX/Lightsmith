@@ -39,7 +39,7 @@ pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 /// page-text.js MAX_DOC_DOWNLOAD: a PDF or document link is read whole up to this.
 pub const MAX_DOC_DOWNLOAD: usize = 20 * 1024 * 1024;
 pub const MAX_PAGE: usize = 15000;
-const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Bob/0.1";
+const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lightsmith/0.1";
 /// web-search.js FREE_PER_ANSWER and GAP_MS.
 pub const FREE_PER_ANSWER: u32 = 6;
 const GAP_MS: [f64; 2] = [5000.0, 10000.0];
@@ -726,7 +726,7 @@ pub fn page_block(status: u16, html: &str) -> String {
             return "a Cloudflare check".into();
         }
         if test("captcha", "i", &h) {
-            return "a robot check".into();
+            return "a CAPTCHA".into();
         }
         return if status == 429 { "too many visits (429)".into() } else { format!("a block ({status})") };
     }
@@ -734,7 +734,7 @@ pub fn page_block(status: u16, html: &str) -> String {
         return "a Cloudflare check".into();
     }
     if test(r"<title>[^<]*(captcha|are you a robot|verify you are human)[^<]*</title>|g-recaptcha|h-captcha|hcaptcha\.com/1/api", "i", &h) {
-        return "a robot check".into();
+        return "a CAPTCHA".into();
     }
     if test("checking your browser before accessing", "i", &h) {
         return "a \"checking your browser\" page".into();
@@ -1250,7 +1250,7 @@ impl Web {
     fn request(&self, pw: &PrivateWeb, req: &Req, url: &Url, headers: &[(&str, &str)], manual: bool) -> R<Resp> {
         if !pw.route.is_empty() {
             let socks = test("^socks", "i", &pw.route);
-            return Err(Thrown::Route(if socks { "A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web." } else { "Your proxy route works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web." }.into()));
+            return Err(Thrown::Route(if socks { "Web requests through a SOCKS proxy (such as Tor) are not supported yet, so the request was stopped rather than sent directly. Settings, Tools, Proxy." } else { "Web requests through a proxy are not supported yet, so the request was stopped rather than sent directly. Settings, Tools, Proxy." }.into()));
         }
         let mut h: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         if pw.on {
@@ -1329,7 +1329,7 @@ impl Search<'_> {
             (s.rest.get(&host).copied().unwrap_or(0.0) - self.w.now(), s.checked.contains(&host))
         };
         if resting > 0.0 && checked {
-            return Ok(Free::Skip { checked: true, why: format!("{name} showed a robot check, so I'm leaving it alone for {}", mins_left(resting)) });
+            return Ok(Free::Skip { checked: true, why: format!("{name} showed a CAPTCHA, so it is skipped for {}", mins_left(resting)) });
         }
         if resting > 0.0 {
             return Ok(Free::Skip { checked: false, why: format!("{name} asked me to slow down, so I'm leaving it alone for {}", mins_left(resting)) });
@@ -1404,7 +1404,7 @@ impl Search<'_> {
         let backup_first = backup && (self.pw.on || side_by_side);
         if backup_first {
             if let Some((id, list)) = self.ask_backups(cfg, &q, &w, &mut tried)? {
-                return Ok(format!("(From {}, {}.)\n{}", service(id).name, if self.pw.on { "first because Private web is on" } else { "side by side with your other searches" }, result_lines(&list)));
+                return Ok(format!("(From {}, {}.)\n{}", service(id).name, if self.pw.on { "first because Private browsing is on" } else { "side by side with your other searches" }, result_lines(&list)));
             }
         }
         let enc = crate::files::encode_uri_component;
@@ -1421,7 +1421,7 @@ impl Search<'_> {
         match self.free_page("DuckDuckGo", &ddg_url) {
             Ok(Free::Skip { checked: true, .. }) if person => {
                 blocked.push("DuckDuckGo");
-                why = "DuckDuckGo showed its robot check".into();
+                why = "DuckDuckGo showed a CAPTCHA".into();
             }
             Ok(Free::Skip { why: s, .. }) => {
                 skipped.push(s.clone());
@@ -1430,7 +1430,7 @@ impl Search<'_> {
             Ok(Free::Got { status, ok, html }) => {
                 if blocked_page(status, &html) {
                     blocked.push("DuckDuckGo");
-                        why = "DuckDuckGo showed its robot check".into();
+                        why = "DuckDuckGo showed a CAPTCHA".into();
                 } else if ok {
                     match parse_ddg(&html) {
                         Ok(l) => list = l,
@@ -1489,16 +1489,16 @@ impl Search<'_> {
         let politely = if skipped.is_empty() { String::new() } else { format!(" {}.", seen.join("; ")) };
         if !blocked.is_empty() {
             let more = if !backup {
-                " A search service with your own key can stand in: Settings, Connections, Search API keys (each off unless you turn it on).".to_string()
+                " A search provider with your own API key can stand in: Settings, Tools, Search provider (each is off until you turn it on).".to_string()
             } else if !tried.is_empty() {
                 format!(" The backup search didn't help: {}.", tried.join("; "))
             } else {
-                " The search service you turned on has no key yet: Settings, Connections, Search API keys.".to_string()
+                " The search provider you turned on has no API key yet: Settings, Tools, Search provider.".to_string()
             };
-            return Ok(format!("The search pages are blocking this computer right now ({} showed a robot check). I don't get round those.{politely}{more} fetch_page still works for a link you already have.", blocked.join(" and ")));
+            return Ok(format!("The search pages are blocking this computer right now ({} showed a CAPTCHA). CAPTCHAs are never bypassed.{politely}{more} fetch_page still works for a link you already have.", blocked.join(" and ")));
         }
         if !skipped.is_empty() && !backup {
-            return Ok(format!("No results: I keep to the free search pages' manners.{politely} A search service with your own key can stand in: Settings, Connections, Search API keys."));
+            return Ok(format!("No results: the free search pages limit how often they can be used.{politely} A search provider with your own API key can stand in: Settings, Tools, Search provider."));
         }
         Ok(format!("No results (or the search pages changed). Try different words.{politely}{}", if tried.is_empty() { String::new() } else { format!(" The backup search: {}.", tried.join("; ")) }))
     }
@@ -2182,8 +2182,9 @@ mod tests {
                 checked += 1;
                 continue;
             }
-            assert_eq!(said, c["said"], "{name}: what it said");
-            assert_eq!(Value::Array(fake.asked.lock().unwrap().clone()), c["asked"], "{name}: what it asked");
+            let lightsmith = super::super::house::value_as_lightsmith;
+            assert_eq!(said, lightsmith(&c["said"]), "{name}: what it said");
+            assert_eq!(Value::Array(fake.asked.lock().unwrap().clone()), lightsmith(&c["asked"]), "{name}: what it asked");
             let node_waits: Vec<f64> = c["waits"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
             assert_eq!(waits.lock().unwrap().clone(), node_waits, "{name}: its waits");
             if let Some(f) = free {
@@ -2209,8 +2210,8 @@ mod tests {
         let pages = json!({ "https://docs.example/a": { "status": 200, "headers": { "content-type": "text/plain" }, "body": "words" } });
         let socks = json!({ "webSearch": true, "privateWeb": { "route": "socks5://127.0.0.1:9050" } });
         let proxy = json!({ "webSearch": true, "privateWeb": { "on": true, "route": "http://127.0.0.1:8080/" } });
-        let socks_says = "A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web.";
-        let proxy_says = "Your proxy route works in the Bob desktop app for now, so I stopped instead of going direct. Settings, Connections, Private web.";
+        let socks_says = "Web requests through a SOCKS proxy (such as Tor) are not supported yet, so the request was stopped rather than sent directly. Settings, Tools, Proxy.";
+        let proxy_says = "Web requests through a proxy are not supported yet, so the request was stopped rather than sent directly. Settings, Tools, Proxy.";
         for (cfg, says) in [(&socks, socks_says), (&proxy, proxy_says)] {
             for (tool, args) in [("fetch_page", json!({ "url": "https://docs.example/a" })), ("web_search", json!({ "query": "lamps" }))] {
                 let w = quiet_web(pages.clone());

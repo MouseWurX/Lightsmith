@@ -994,7 +994,7 @@ impl Turn<'_> {
             .map(|s| {
                 let r#where = match s.key.as_str() {
                     _ if s.held => "the \u{270b} Hands switch on the chat page",
-                    "web" => "Settings, How Bob works",
+                    "web" => super::house::WEB_PLACE,
                     "workshop" => "Settings, Other apps",
                     _ => "Settings, Hands",
                 };

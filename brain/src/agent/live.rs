@@ -2276,7 +2276,7 @@ impl Live<'_> {
             return unsupported("offer_setup for a Hand this system doesn't have, or only as a trial");
         };
         let (place, can, privacy) = match hand {
-            None if what == "web" => ("Settings, How Bob works", "look things up on the internet".to_string(), "Only the search words and page addresses leave your replicant matrix (your computer)."),
+            None if what == "web" => (super::house::WEB_PLACE, "look things up on the internet".to_string(), "Only search terms and page addresses leave this computer."),
             None => ("Settings, Other apps", "run your ComfyUI workflows".to_string(), ""),
             Some(id) => ("Settings, Hands", hand_can(id).map(str::to_string).unwrap_or_else(|| sw.name.trim_start_matches("Let Bob use Hands, ").to_string()), ""),
         };

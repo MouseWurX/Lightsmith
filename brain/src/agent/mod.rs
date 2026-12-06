@@ -23,6 +23,7 @@ pub mod guards;
 pub mod chats;
 pub mod handoff;
 pub mod hats;
+pub mod house;
 pub mod jsre;
 pub mod live;
 pub mod prompt;

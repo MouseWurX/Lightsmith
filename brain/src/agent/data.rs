@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 pub const MAX_CSV: u64 = 100 * 1024 * 1024;
 pub const MAX_ROWS: usize = 200;
 pub const MAX_POINTS: usize = 60;
-const DATA_OFF: &str = "Asking questions of data files is off. It's in Settings, How Bob works, 🧰 More tools: \"Let Bob ask questions of data files\".";
-const CHART_OFF: &str = "Drawing charts from data is off. It's in Settings, How Bob works, 🧰 More tools: \"Let Bob draw charts from data\".";
+const DATA_OFF: &str = "Query data files is off. It can be turned on in Settings, Tools, Query data files.";
+const CHART_OFF: &str = "Charts are off. They can be turned on in Settings, Tools, Charts.";
 
 /// One value as SQLite gives it back: nothing, a number or text.
 #[derive(Clone, Debug, PartialEq)]

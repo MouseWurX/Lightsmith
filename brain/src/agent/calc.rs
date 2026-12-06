@@ -17,7 +17,7 @@ use serde_json::Value;
 use std::cmp::Ordering;
 
 const MAX_DIGITS: usize = 400;
-const OFF: &str = "The calculator is off. It's in Settings, How Bob works, 🧰 More tools: \"Let Bob use a calculator\".";
+const OFF: &str = "The calculator is off. It can be turned on in Settings, Tools, Calculator.";
 const FUNC_NAMES: &[&str] = &["sqrt", "cbrt", "abs", "round", "floor", "ceil", "sin", "cos", "tan", "asin", "acos", "atan", "sind", "cosd", "tand", "ln", "log", "log10", "log2", "exp", "min", "max", "avg", "sum"];
 
 type R<T> = Result<T, String>;

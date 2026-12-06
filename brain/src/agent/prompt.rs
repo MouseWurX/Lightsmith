@@ -158,7 +158,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     if super::run_tools::web_on(cfg) {
         prompt += &format!("\n\n{}", words::LINK_PROMPT);
     } else {
-        prompt += &fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK });
+        prompt += &super::house::reword(&fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK }));
     }
     // A family's hidden tools are never named to it (tool-sets.js): every family this slice builds for hides
     // ask_specialist (Qwen), so its lines go; Qwen also hides pick_session, so no session line.

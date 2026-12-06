@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 pub const MAX_LINES: usize = 50000;
 pub const MAX_BYTES: u64 = 30 * 1024 * 1024;
 const SHOW: usize = 14000;
-const OFF: &str = "Comparing files is off. It's in Settings, How Bob works, 🧰 More tools: \"Let Bob compare files\".";
+const OFF: &str = "Compare files is off. It can be turned on in Settings, Tools, Compare files.";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Op {

@@ -542,7 +542,8 @@ fn real(p: &Path) -> PathBuf {
 // ---- one recording -------------------------------------------------------------------------------------------------
 
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
-    let case = read(file);
+    // Lightsmith's wording (agent/house.rs) in place of Bob's, everywhere in the recording; every other byte must match.
+    let case = lightsmith_brain::agent::house::value_as_lightsmith(&read(file));
     let name = case["case"].as_str().unwrap_or("?").to_string();
     // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
     // text, and an error names the home folder.
