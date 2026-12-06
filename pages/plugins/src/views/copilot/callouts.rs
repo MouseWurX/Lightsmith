@@ -113,6 +113,8 @@ impl Default for Settings {
 /// The built-in rules, used when the page file brings none and as the base it changes.
 /// Field names follow `feed::Telemetry`; they will be checked against the game once there is a recording.
 pub const DEFAULTS: &str = r#"[
+  {"id":"shield-down","when":{"field":"shield","below":1},"say":"Shields down","cooldown":20,"priority":7,"rearm":10,"key":"shield-all"},
+  {"id":"missile-warning","when":{"field":"warnings","has":"missile"},"say":"Missile warning","cooldown":8,"priority":9},
   {"id":"shield-front-down","when":{"field":"shield_front","below":1},"say":"Shields front down","cooldown":20,"priority":6,"rearm":10,"key":"shield-front"},
   {"id":"shield-rear-down","when":{"field":"shield_rear","below":1},"say":"Shields rear down","cooldown":20,"priority":6,"rearm":10,"key":"shield-rear"},
   {"id":"shield-left-down","when":{"field":"shield_left","below":1},"say":"Shields left down","cooldown":20,"priority":5,"rearm":10,"key":"shield-left"},
