@@ -640,6 +640,10 @@ pub const COND_CACHE_MIB: u64 = 4096;
 pub const FILL_FROM_BE: u64 = 39;
 pub const FILL_STEP_FROM_BE: u64 = 42;
 pub const APU_MAX_STEP: u64 = 2048;
+/// The conductor's memory ladder (memory_ladder.rs): off unless engineTuning.memoryLadder is true, as everything new.
+pub fn memory_ladder_on(cfg: &Value) -> bool {
+    conductor_on(cfg) && at(cfg, &["engineTuning", "memoryLadder"]) == &Value::Bool(true)
+}
 pub fn conductor_picked(cfg: &Value) -> bool {
     at(cfg, &["engineTuning", "mode"]) == "conductor"
 }
