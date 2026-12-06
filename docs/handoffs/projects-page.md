@@ -2,6 +2,14 @@
 
 Branch `claude/project-thread-xteeai`, pull request #37 (draft). Code map: [pages/projects/MAP.md](../../pages/projects/MAP.md).
 
+## Code map locations
+
+- [pages/projects/MAP.md](../../pages/projects/MAP.md): the page itself (`src/lib.rs` state and calls, `src/model.rs`
+  data and wording, `src/view.rs` drawing, `tests/fake_brain.rs`).
+- [shell/MAP.md](../../shell/MAP.md): `Ctx::open_chat`, added here.
+- [pages/chat/MAP.md](../../pages/chat/MAP.md): `ChatPage::show` takes `open_chat`.
+- `app/src/main.rs` `pages()`: the one line that adds the page.
+
 ## Where it stands (2026-12-06)
 
 - Built: topics by project (note, suggested update, still open, pin, rename, merge, forget after, forget with
