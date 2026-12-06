@@ -190,3 +190,13 @@ fn the_client_passes_the_privacy_confirmation_and_reports_the_status() {
     assert_eq!(client::refusal(st, &v).as_deref(), Some("Pick a folder first."));
     assert!(client::call("http://127.0.0.1:9", "GET", "/x", None, "").is_err());
 }
+
+#[test]
+fn the_model_catalog_and_model_roles_rows_open_the_models_page() {
+    for k in ["activeModels", "sessionBrains"] {
+        let mut w = wiring();
+        assert!(w.action(k).is_empty(), "{k}: no call");
+        assert!(w.editor.is_none(), "{k}: no JSON editor");
+        assert_eq!(w.go_to, Some("models"), "{k}");
+    }
+}
