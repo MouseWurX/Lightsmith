@@ -13,7 +13,11 @@ both change `engine/args.rs` and this uses GUPPI's `Built.notes`.
   saying why (`extras::mtp_note`). A file whose MTP layers were cut in conversion gets its own note.
 - Tests: `brain/tests/mtp_args.rs` (fails if the Conductor drops MTP again, or if MTP goes off with no named reason);
   `engine_args.rs` parity cases that now differ from Bob are marked `unlikeBob`.
-- Speed on npc: see the PR description (measured with Lamplight directly, with and without MTP).
+- npc model files (header check, Dec 6): every Qwen 4 35B-A3B file there (qwen4exp, 41 blocks, 256 experts) has
+  `nextn_predict_layers = 1` and its MTP tensors in blk.40, so the head is built in; no separate MTP file is needed.
+  The engine there (Lamplight build 12359) carries `qwen4exp` and `draft-mtp`. Not yet proven by a real load.
+- Speed on npc: not measured yet. The GPU lock was held by the GUPPI bench; the A/B (no MTP, then 1, 2, 3 guesses)
+  runs after it.
 
 ## Next
 
