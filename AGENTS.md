@@ -10,6 +10,19 @@ engine. Read [README.md](README.md) first, then [ARCHITECTURE.md](ARCHITECTURE.m
 [docs/decisions.md](docs/decisions.md) (why things are as they are; append-only), [CONTRIBUTING.md](CONTRIBUTING.md)
 and [RELEASES.md](RELEASES.md).
 
+## The goal (rule one)
+
+Lightsmith is **a nice, simple, but powerful agent harness**. Every change is judged against that first. In practice:
+
+- **No confirmation gates** except for truly dangerous acts (deleting the user's files, spending money, sending
+  something outside the computer). When autonomy is on, the agent just does the work.
+- **No options nested inside options.** One plain setting per thing, findable by its everyday name. If a feature
+  needs a sub-menu of switches, rethink the feature.
+- **Integrations just work.** Connecting a model, a tool or an app takes no hand-editing of files or keys beyond the
+  one thing only the user can give (such as a sign-in).
+- **Done means a person checked it in the real app.** Tests passing is not done. A feature is done only after a human
+  has used it in the running app and said it works; until then the pull request says "not yet checked in the app".
+
 ## Names
 
 | Name | What it is |
