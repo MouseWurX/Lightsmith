@@ -1,1 +1,30 @@
-{ "id": "star-citizen", "title": "Star Citizen", "icon": "agents", "view": "sc-copilot" }
+{
+ "id": "star-citizen",
+ "title": "TACCO",
+ "icon": "agents",
+ "view": "sc-copilot",
+ "data": {
+  "manufacturers": {
+   "AEGS": "Aegis",
+   "ANVL": "Anvil",
+   "ARGO": "Argo",
+   "BANU": "Banu",
+   "CNOU": "Consolidated Outland",
+   "CRUS": "Crusader",
+   "DRAK": "Drake",
+   "ESPR": "Esperia",
+   "GAMA": "Gatac",
+   "GRIN": "Greycat",
+   "KRIG": "Kruger",
+   "MISC": "MISC",
+   "MRAI": "Mirai",
+   "ORIG": "Origin",
+   "RSI": "RSI",
+   "TMBL": "Tumbril",
+   "VNCL": "Vanduul",
+   "XIAN": "Aopoa",
+   "XNAA": "Aopoa"
+  },
+  "ships": {}
+ }
+}

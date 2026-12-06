@@ -156,6 +156,16 @@ See also: #chat
 
 # Pages
 
+## Files {#files}
+words: made files references shelf pictures characters scenes styles images documents audio preview show in folder
+Files has two tabs.
+
+- **Made files**: files created in chat, such as images, documents, audio and 3D models, with a preview. Open opens a file in its usual app; Show in folder shows where it is; Copy path copies its location.
+- **References**: pictures of characters, scenes, styles and objects to use when generating images and video. Add pictures with Add pictures or by dropping them on the page: PNG, JPEG or WebP. Pictures are turned upright, resized to at most 2048 px, and camera details are removed.
+
+Mention a reference's name in chat to generate images or video from it. Each reference has notes for the details to keep, such as clothing or colours.
+See also: #chat
+
 ## Lab {#lab}
 words: models forge cut merge heal train evaluate test datasets console playground
 The Lab is where models are made, cut, merged and tested. Each Lab tool, such as Forge, is listed on the left of the page; Find anything opens a tool by its name.

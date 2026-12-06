@@ -272,7 +272,7 @@ fn the_shipped_catalog_matches_its_files() {
     let (entries, problems) = rules::parse_catalog(&raw).unwrap();
     assert!(problems.is_empty(), "{problems:?}");
     let ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
-    assert_eq!(ids, vec!["games", "adventure", "journey", "star-citizen"]);
+    assert_eq!(ids, vec!["games", "adventure", "journey", "star-citizen", "alt-codes"]);
     for e in &entries {
         for f in &e.files {
             let b = std::fs::read(root.join(&e.id).join(&f.path)).unwrap();

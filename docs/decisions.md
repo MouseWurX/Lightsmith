@@ -22,3 +22,10 @@ which one it replaces. Format: date, decision, why.
   open Bob issues move here and Bob is archived with a link.
 - **2026-12-06. Release runbook first.** Releases follow `RELEASES.md`: tags `vX.Y.Z`, `SHA256SUMS.txt` with GitHub
   artifact attestations, a fixed hardware test order.
+- **2026-12-06. Plugins keep their own data in `<home>/plugin-data/<id>/`.** An update replaces a plugin's folder,
+  so settings and recordings a plugin view keeps (TACCO's game folder and recordings, Alt Codes' switch) live beside
+  it instead. Removing a plugin leaves that folder.
+- **2026-12-06. TACCO reads Star Citizen's local telemetry with our own small gRPC reader.** The game serves an
+  undocumented gRPC stream on 127.0.0.1 (address in Game.log). We use h2 plus a hand-written protobuf reader instead
+  of tonic and generated code, to keep the app small; read-only (the game's action calls are not used), and only an
+  address on this computer is ever read.
