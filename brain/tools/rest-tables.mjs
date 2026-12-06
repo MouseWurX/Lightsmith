@@ -58,6 +58,10 @@ const watchMath = await load('public/lab-watch-math.js');
 const labBest = await load('src/lab-best.js');
 const engines = await load('src/engines.js');
 const labPlus = await load('src/lab-plus.js');
+// The Lab's plans (POST /api/lab/plan and the other plan routes, lab_plans.rs).
+const labTest = await load('src/lab-test.js');
+const labEstimate = await load('src/lab-estimate.js');
+const rental = await load('src/rental.js');
 const plusCore = await load('public/lab-plus-core.js');
 // lab-context.js keeps its forgetting window to itself: read from its source text.
 const ctxSrc = fs.readFileSync(path.join(app, 'src', 'lab-context.js'), 'utf8');
@@ -198,6 +202,16 @@ const tables = {
     good: labBest.GOOD,
     gap: labBest.GAP,
     taste: { questions: labPlus.TASTE_QUESTIONS, min: labPlus.TASTE_MIN, max: labPlus.TASTE_MAX, judgeMin: plusCore.JUDGE_MIN }
+  },
+  labPlans: {
+    parts: labTest.PARTS,
+    templates: labTemplates.TEMPLATES,
+    recipes: recipes.RECIPES,
+    devices: recipes.DEVICES,
+    typeShare: recipes.TYPE_SHARE,
+    rentedRates: labEstimate.RENTED_RATES,
+    bobLessons: labEstimate.BOB_LESSONS,
+    cards: Object.fromEntries(Object.entries(rental.CARDS).map(([id, c]) => [id, { name: c.name, perHour: c.perHour }]))
   }
 };
 fs.mkdirSync(out, { recursive: true });

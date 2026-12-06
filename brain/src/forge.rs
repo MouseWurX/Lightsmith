@@ -405,6 +405,10 @@ pub fn parse_hf_ref(input: &str, kind: &str) -> Result<Option<Value>, String> {
     if !name_ok || (!rev.is_empty() && !rev_ok(&rev)) {
         return Ok(None);
     }
+    // Lightsmith only (not in lab-hf.js): never fetch from an uploader known to ship harmful brains.
+    if crate::model_safety::blocked_uploader(&s) {
+        return Ok(None);
+    }
     if !file.is_empty() {
         let lowf = file.to_ascii_lowercase();
         let ext = [".jsonl", ".json", ".parquet", ".csv"].iter().find(|e| lowf.ends_with(*e)).map(|e| e.len());
@@ -1483,6 +1487,8 @@ mod tests {
         assert_eq!(parse_hf_ref("-a/b", "model").unwrap(), None);
         assert_eq!(parse_hf_ref("hf:datasets/a/b:../x.json", "model").unwrap(), None);
         assert!(parse_hf_ref("https://huggingface.co/datasets/a/b/blob/main/%zz.json", "model").is_err());
+        assert_eq!(parse_hf_ref("https://huggingface.co/mir2k/x", "model").unwrap(), None);
+        assert_eq!(parse_hf_ref("hf:datasets/Timdedid/y", "model").unwrap(), None);
         assert_eq!(parse_hf_ref("a/b?x=1#y/", "model").unwrap().unwrap()["repo"], "a/b");
     }
 

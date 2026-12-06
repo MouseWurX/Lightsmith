@@ -855,7 +855,7 @@ fn merge_tuning(cur: Option<&Value>, change: &Value) -> Value {
     if let Some(mode) = js::str_in(get(change, "mode"), &["bob", "hand", "conductor"]) {
         t["mode"] = json!(mode);
     }
-    for k in ["fitWindow", "readerOnDemand", "liveLayers"] {
+    for k in ["fitWindow", "readerOnDemand", "liveLayers", "guessDial"] {
         if let Some(Value::Bool(on)) = get(change, k) {
             let o = t.as_object_mut().unwrap();
             if *on {

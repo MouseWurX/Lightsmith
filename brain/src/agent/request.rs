@@ -34,6 +34,10 @@ pub fn family_of(model: &str) -> Option<&'static str> {
     });
     // `${arch} ${name} ${model}` with no file metadata; JS toLowerCase on the name.
     let hay = format!("  {}", model.to_lowercase());
+    // Dec 4 2026: Qwen 4 (engine/extras.rs is_qwen4).
+    if crate::engine::extras::is_qwen4(&hay) {
+        return Some("qwen4");
+    }
     ["gemma4", "gpt-oss", "qwen3-coder", "qwen3.5", "qwen3", "qwen2.5"].into_iter().zip(r.iter()).find(|(_, re)| re.is_match(&hay)).map(|(f, _)| f)
 }
 
@@ -50,6 +54,9 @@ fn sampling_table(key: &str) -> Option<Preset> {
         "qwen3.5-thinking" => &[("temperature", 1.0), ("top_p", 0.95), ("top_k", 20.0), ("min_p", 0.0), ("presence_penalty", 0.0), ("repeat_penalty", 1.0)],
         "qwen3.5-thinking-coding" => &[("temperature", 0.6), ("top_p", 0.95), ("top_k", 20.0), ("min_p", 0.0), ("presence_penalty", 0.0), ("repeat_penalty", 1.0)],
         "qwen2.5" => &[("temperature", 0.7), ("top_p", 0.8), ("top_k", 20.0), ("min_p", 0.0), ("repeat_penalty", 1.05)],
+        // Dec 4 2026: Qwen 4's model card (no separate coding set, so coding uses the thinking one).
+        "qwen4" => &[("temperature", 0.7), ("top_p", 0.8), ("top_k", 20.0), ("min_p", 0.0), ("presence_penalty", 1.5), ("repeat_penalty", 1.0)],
+        "qwen4-thinking" => &[("temperature", 1.0), ("top_p", 0.95), ("top_k", 20.0), ("min_p", 0.0), ("presence_penalty", 0.0), ("repeat_penalty", 1.0)],
         _ => return None,
     })
 }
@@ -67,6 +74,7 @@ pub fn sampling_for(model: &str, tools: bool, think: Think, coding: bool) -> Vec
             (_, true) => "qwen3.5-thinking-coding",
             _ => "qwen3.5-thinking",
         },
+        Some("qwen4") if think != Think::Off => "qwen4-thinking",
         Some(f) => f,
         None => "",
     };
@@ -74,8 +82,24 @@ pub fn sampling_for(model: &str, tools: bool, think: Think, coding: bool) -> Vec
     base.iter().map(|&(k, v)| (k, if tools && k == "temperature" { v.min(TOOL_TEMP) } else { v })).collect()
 }
 
-/// model-family.js thinkKwargs.
+/// model-family.js thinkKwargs, the part at the top of the request: Qwen 4 reads reasoning_effort there (inside
+/// chat_template_kwargs alone the engine answers HTTP 500).
+pub fn think_top(family: Option<&str>, think: Think) -> Option<&'static str> {
+    if family != Some("qwen4") {
+        return None;
+    }
+    match think {
+        Think::Off => Some("off"),
+        Think::High => Some("xhigh"),
+        _ => None,
+    }
+}
+
+/// model-family.js thinkKwargs (the chat_template_kwargs part).
 pub fn think_kwargs(family: Option<&str>, think: Think) -> Option<Value> {
+    if family == Some("qwen4") {
+        return None;
+    }
     if family == Some("gpt-oss") {
         return match think {
             Think::Off => Some(json!({ "reasoning_effort": "low" })),
@@ -207,5 +231,27 @@ pub fn body(ask: &Ask) -> Built<Value> {
     if let Some(kw) = think_kwargs(family_of(ask.model), ask.think) {
         b.insert("chat_template_kwargs".into(), kw);
     }
+    if let Some(effort) = think_top(family_of(ask.model), ask.think) {
+        b.insert("reasoning_effort".into(), json!(effort));
+    }
     Ok(Value::Object(b))
+}
+
+#[cfg(test)]
+mod qwen4_tests {
+    use super::*;
+
+    #[test]
+    fn qwen4_settings_and_thinking_switch() {
+        let on = sampling_for("qwen4-35b-a3b", false, Think::Own, false);
+        assert!(on.contains(&("temperature", 1.0)) && on.contains(&("top_p", 0.95)) && on.contains(&("presence_penalty", 0.0)));
+        let off = sampling_for("qwen4-35b-a3b", false, Think::Off, false);
+        assert!(off.contains(&("temperature", 0.7)) && off.contains(&("top_p", 0.8)) && off.contains(&("presence_penalty", 1.5)));
+        assert_eq!(think_kwargs(Some("qwen4"), Think::Off), None);
+        assert_eq!(think_top(Some("qwen4"), Think::Off), Some("off"));
+        assert_eq!(think_top(Some("qwen4"), Think::High), Some("xhigh"));
+        assert_eq!(think_top(Some("qwen4"), Think::Own), None);
+        assert_eq!(think_top(Some("qwen3.5"), Think::Off), None);
+        assert_eq!(think_kwargs(Some("qwen3.5"), Think::Off), Some(json!({ "enable_thinking": false })));
+    }
 }

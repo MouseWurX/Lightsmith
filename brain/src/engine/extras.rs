@@ -210,7 +210,21 @@ pub fn spec_gate_env(env: &Env) -> Env {
     }
     Env::from([("LLAMA_SPEC_GATE".into(), "0.3".into())])
 }
-pub fn everyday_turbo_args(cfg: &Value, build: u64, args: &[String], cpu: bool, guesser: &[String]) -> Vec<String> {
+/// Dec 4 2026 (Unsloth's Qwen 4 guide), engine-extras.js tableGuesses: a lookup-table brain's own guesser (Qwen 4)
+/// guesses 1 word when part of the brain sits in RAM (2 ran slower there), 2 when it is all on the card.
+pub fn table_guesses(args: &[String]) -> i64 {
+    if has_any(args, &["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"]) {
+        1
+    } else {
+        2
+    }
+}
+/// model-family.js hasLookupTable: a brain whose big lookup table (Qwen 4's and Flash-Next's n-gram table) the
+/// engine reads from the drive as words need it, which works only while the file is memory-mapped.
+pub fn has_lookup_table(info: Option<&gguf::Info>) -> bool {
+    info.is_some_and(|i| i.arch.to_lowercase() == "qwen4exp")
+}
+pub fn everyday_turbo_args(cfg: &Value, build: u64, args: &[String], cpu: bool, guesser: &[String], max: Option<i64>) -> Vec<String> {
     if cfg["turboEveryday"] == Value::Bool(false) || cpu || guesser.is_empty() || !new_spec_flags(build) {
         return vec![];
     }
@@ -218,7 +232,7 @@ pub fn everyday_turbo_args(cfg: &Value, build: u64, args: &[String], cpu: bool, 
         return vec![];
     }
     let mut out = guesser.to_vec();
-    out.extend(draft_num_args(build, Some(TURBO_EVERYDAY_MAX), None));
+    out.extend(draft_num_args(build, Some(max.unwrap_or(TURBO_EVERYDAY_MAX)), None));
     out
 }
 /// containerThreads: `limit` is the container's processor limit (containerCpus), read by the caller.
@@ -693,6 +707,16 @@ pub fn fill_env(cache_mib: u64, be: u64, env: &Env, step: u64) -> Env {
     }
     out
 }
+/// The Conductor's guess dial (engineTuning.guessDial, off by default): when the brain guesses ahead (its own
+/// head or a drafter), Lamplight 0224 (`LLAMA_SPEC_WIDTH=auto`) picks each round's guess count from how often
+/// the last guesses held, so the count rises with confidence and falls when guesses miss. `--draft-max` stays
+/// the ceiling. A hand-set LLAMA_SPEC_WIDTH wins. Gain unproven in our lab, as we have yet to test (flat on the 27B so far).
+pub fn guess_dial_env(cfg: &Value, env: &Env, guessing: bool) -> Env {
+    if !guessing || !conductor_on(cfg) || !is_true(at(cfg, &["engineTuning", "guessDial"])) || env_set(env, "LLAMA_SPEC_WIDTH") {
+        return Env::new();
+    }
+    Env::from([("LLAMA_SPEC_WIDTH".into(), "auto".into())])
+}
 pub fn mtp_spare_env(env: &Env, step: u64) -> Env {
     if env.get("LLAMA_MOE_CACHE_FILL").map(String::as_str) != Some("1") || env_set(env, "LLAMA_MOE_CACHE_FILL_SPARE_MIB") {
         return Env::new();
@@ -856,6 +880,11 @@ pub fn family_of(model: &str, info: Option<&gguf::Info>) -> Option<&'static str>
     if re("qwen[-_ ]?3[-_ ]?coder") || re("qwen3moe.*coder") || re("coder.*qwen3") || (arch.starts_with("qwen3") && hay.contains("coder")) {
         return Some("qwen3-coder");
     }
+    // Dec 4 2026: Qwen 4, by name only (its file kind qwen4exp is Flash-Next's too).
+    let named = format!("{} {model}", info.map(|i| i.name.as_str()).unwrap_or("")).to_lowercase();
+    if is_qwen4(&named) {
+        return Some("qwen4");
+    }
     let a35 = ["qwen35", "qwen36", "qwen37", "qwen38", "qwen39", "qwen3next"].iter().any(|p| arch.starts_with(p));
     if a35 || re("qwen[-_ ]?3\\.[5-9]") {
         return Some("qwen3.5");
@@ -869,6 +898,20 @@ pub fn family_of(model: &str, info: Option<&gguf::Info>) -> Option<&'static str>
     None
 }
 
+/// "qwen4" (or "qwen 4", "qwen-4") not followed by a digit, a dot or "exp".
+pub fn is_qwen4(hay: &str) -> bool {
+    let h = hay.as_bytes();
+    (0..h.len()).any(|i| {
+        if !hay[i..].starts_with("qwen") {
+            return false;
+        }
+        let mut j = i + 4;
+        if matches!(h.get(j), Some(b'-' | b'_' | b' ')) {
+            j += 1;
+        }
+        h.get(j) == Some(&b'4') && !matches!(h.get(j + 1), Some(b'0'..=b'9' | b'.')) && !hay[j + 1..].starts_with("exp")
+    })
+}
 /// A tiny matcher for the fixed patterns family_of uses: literals, `[-_ ]?`, `[-_:]`, `[5-9]`, `\.`, `\b` and `.*`.
 #[doc(hidden)]
 pub fn re_like(hay: &str, pat: &str) -> bool {
@@ -948,6 +991,7 @@ pub fn template_for(lc: &Value, model: &str, gguf_file: &Path, force: bool, temp
         "qwen3" => "qwen3.jinja",
         "qwen3-coder" => "qwen3-coder.jinja",
         "qwen3.5" => "qwen3.5.jinja",
+        "qwen4" => return None, // no template of ours: its file's own stands
         _ => "qwen2.5.jinja",
     };
     let full = template_dir.join(file);
@@ -958,6 +1002,30 @@ pub fn template_for(lc: &Value, model: &str, gguf_file: &Path, force: bool, temp
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_guess_dial_is_off_by_default_and_only_turns_on_with_the_conductor_and_a_guesser() {
+        let none = Env::new();
+        let on = json!({ "engineTuning": { "mode": "conductor", "guessDial": true } });
+        assert!(guess_dial_env(&json!({}), &none, true).is_empty());
+        assert!(guess_dial_env(&json!({ "engineTuning": { "mode": "hand", "guessDial": true } }), &none, true).is_empty());
+        assert!(guess_dial_env(&on, &none, false).is_empty());
+        assert_eq!(guess_dial_env(&on, &none, true).get("LLAMA_SPEC_WIDTH").map(String::as_str), Some("auto"));
+        let hand = Env::from([("LLAMA_SPEC_WIDTH".to_string(), "4".to_string())]);
+        assert!(guess_dial_env(&on, &hand, true).is_empty());
+    }
+
+    #[test]
+    fn qwen4_family_and_table_brains() {
+        assert_eq!(family_of("qwen4-35b-a3b", None), Some("qwen4"));
+        assert_eq!(family_of("Qwen4-35B-A3B-Heretic", None), Some("qwen4"));
+        let fnx = gguf::Info { arch: "qwen4exp".into(), name: "Qwen3.8 Flash Next".into(), ..Default::default() };
+        assert_eq!(family_of("x", Some(&fnx)), Some("qwen3.5"));
+        assert!(has_lookup_table(Some(&fnx)));
+        assert!(!is_qwen4("qwen4exp") && !is_qwen4("qwen45") && is_qwen4("qwen 4 35b"));
+        assert_eq!(table_guesses(&sv(&["--fit", "on"])), 1);
+        assert_eq!(table_guesses(&sv(&["-ngl", "999"])), 2);
+    }
 
     #[test]
     fn families_and_the_little_matcher() {

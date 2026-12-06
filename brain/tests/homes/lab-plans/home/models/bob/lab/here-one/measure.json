@@ -1,0 +1,12 @@
+{
+ "brain": {
+  "name": "Here One"
+ },
+ "when": "2026-12-01T10:00:00Z",
+ "where": {
+  "place": "here"
+ },
+ "cost": {
+  "dollars": 3
+ }
+}

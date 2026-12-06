@@ -2010,7 +2010,7 @@ pub fn clean_tuning(t: Option<&Value>) -> Value {
     let mut out = Map::new();
     out.insert("mode".into(), sv(mode));
     out.insert("brains".into(), Value::Object(brains));
-    for k in ["fitWindow", "readerOnDemand", "liveLayers"] {
+    for k in ["fitWindow", "readerOnDemand", "liveLayers", "guessDial"] {
         if is_true(t.and_then(|x| get(x, k))) {
             out.insert(k.into(), Value::Bool(true));
         }
@@ -2021,7 +2021,7 @@ pub fn clean_tuning(t: Option<&Value>) -> Value {
 pub(crate) fn saved_tuning(t: &Value) -> Value {
     let mut out = Map::new();
     out.insert("mode".into(), t["mode"].clone());
-    for k in ["fitWindow", "readerOnDemand", "liveLayers"] {
+    for k in ["fitWindow", "readerOnDemand", "liveLayers", "guessDial"] {
         if is_true(get(t, k)) {
             out.insert(k.into(), Value::Bool(true));
         }
@@ -2725,6 +2725,9 @@ pub fn clean_added(list: Option<&Value>) -> Vec<Value> {
 }
 /// catalog-added.js URL_OK.
 fn added_url_ok(u: &str) -> bool {
+    if crate::model_safety::blocked_uploader(u) {
+        return false;
+    }
     let low = u.to_lowercase();
     let rest = if let Some(r) = low.strip_prefix("https://huggingface.co/") {
         r
