@@ -9,18 +9,21 @@
 // per-step notes (Max's step notes, "Where we are") go at the tail.
 
 use super::hats::{self, looks_right};
-use super::{guards, jsre, run_tools};
+use super::{chats, guards, jsre, run_tools};
 use crate::js;
 use std::collections::HashMap;
 use super::prompt::{self, js_len};
 use super::request::{self, family_of, Ask, Think};
 use super::tools::{self, Groups};
-use super::{check_settings, is_true, unsupported, who, words, Built, Effort, Env};
+use super::{check_settings, is_true, stop_plainly, unsupported, who, words, Built, Effort, Env};
 use serde_json::{json, Value};
 
 /// The chat memory the Low chat brain is loaded with on a brain file whose own length can't be read (fitCtx; the
 /// recordings' brain files are stand-ins). A brain loaded with a size sends it as max_tokens.
 pub const LOW_CTX: u64 = 32768;
+
+/// What an older tool result of a turn too big for the chat memory says instead (Turn::fit_memory).
+pub const SET_ASIDE: &str = "(This result was set aside to fit the chat memory. Run the tool again if it is still needed.)";
 /// solo-effort.js: replies a Max or High job may make in all (SOLO_CALLS), and what each review counts (REVIEW_STEPS).
 const SOLO_CALLS: usize = 96;
 const REVIEW_STEPS: usize = 6;
@@ -196,6 +199,9 @@ pub trait Driver {
     }
     /// A run of the loop is over: the groups it used stay for the chat's next messages (brain-prompting.js keepGroups).
     fn keep_groups(&mut self, _used: &[String]) {}
+    /// The turn left the chat's first `from` messages out to fit the chat memory: the save moves them to the older
+    /// file, so the next turn starts where this one's requests did.
+    fn trimmed(&mut self, _from: usize) {}
 }
 
 /// toolbox.js STICKY_TURNS: a group used in a turn stays for this many more runs of the loop in that chat.
@@ -258,6 +264,8 @@ pub struct Turn<'a> {
     /// job.soloSeen and job.soloLedger: a High or Max job's repeat guard and record, through all its parts.
     solo_seen: HashMap<String, (usize, String)>,
     solo_actions: Vec<guards::Action>,
+    /// The first message of the chat the requests send: the ones before it were left out to fit the chat memory.
+    view_from: usize,
 }
 
 /// What the loop does after a check: one more step, or the turn's answer is in.
@@ -430,7 +438,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     check_settings(&env.cfg)?;
     check_env(env)?;
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new() };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), view_from: 0 };
     let base = t.msgs.len();
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
@@ -487,6 +495,45 @@ impl Turn<'_> {
             Some(m) => Ok(m.to_string()),
             None => unsupported("no brain in the main slot (Node says so in the chat)"),
         }
+    }
+
+    /// Keeps what a request sends within the chat memory (`memory` tokens), leaving room for the reply. `fixed` is
+    /// what every request carries besides the chat (system prompt, turn note, tool list). Over the limit, the oldest
+    /// exchanges before this turn are left out in one chunk, back to two thirds of the limit (chats::cut_point), so the
+    /// start of the prompt stays the same for many steps and turns and the engine's prompt cache holds. A turn too big
+    /// on its own sets its oldest tool results aside, oldest first. If even the turn's own words don't fit, the turn
+    /// stops and says how to go on.
+    fn fit_memory(&mut self, turn_start: usize, memory: usize, fixed: usize) -> Built<()> {
+        let reply_room = (memory / 4).min(16384);
+        let limit = memory.saturating_sub(reply_room);
+        let size = |msgs: &[Value]| fixed + chats::tokens(msgs);
+        if size(&self.msgs[self.view_from..]) <= limit {
+            return Ok(());
+        }
+        let low = (limit * 2 / 3).saturating_sub(fixed);
+        let turn_start = turn_start.max(self.view_from);
+        // The earliest exchange from which the chat, this turn included, fits `low`; else this turn's own ask.
+        let from = chats::cut_point(&self.msgs, self.view_from, usize::MAX, low).min(turn_start);
+        if from > self.view_from {
+            self.view_from = from;
+            self.driver.trimmed(from);
+        }
+        // The turn on its own is still too big: its oldest tool results go, keeping the latest round.
+        if size(&self.msgs[self.view_from..]) > limit {
+            let last_tool = self.msgs.iter().rposition(|m| m["role"] == "assistant" && calls_of(m).is_some()).unwrap_or(self.msgs.len());
+            for i in turn_start..last_tool {
+                if size(&self.msgs[self.view_from..]) <= limit * 2 / 3 {
+                    break;
+                }
+                if self.msgs[i]["role"] == "tool" && self.msgs[i]["content"].as_str() != Some(SET_ASIDE) {
+                    self.msgs[i]["content"] = json!(SET_ASIDE);
+                }
+            }
+        }
+        if size(&self.msgs[self.view_from..]) > limit {
+            return stop_plainly(format!("This request needs more chat memory than the Size setting gives ({memory} tokens). Raise Size in Settings, or ask for less at once."));
+        }
+        Ok(())
     }
 
     /// Sends one request and returns the answer.
@@ -611,22 +658,22 @@ impl Turn<'_> {
             ctx.retrying = false;
             let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
-            // loopView: old results tidied once the chat is long, and the "where we are" note last.
-            let size: usize = self.msgs.iter().map(|m| js_len(m.get("content").and_then(Value::as_str).unwrap_or(""))).sum::<usize>() / 3;
-            if size as f64 > loaded_ctx.unwrap_or(32768) as f64 * 0.5 {
-                return unsupported("a chat long enough that older tool results are set aside (loop-help.js tidyOld)");
-            }
-            if self.msgs[..turn_start].iter().any(|m| m["role"] == "tool" && m.get("tool_name").and_then(Value::as_str).is_some_and(tools::hand_tool)) {
+            if self.msgs[self.view_from..turn_start].iter().any(|m| m["role"] == "tool" && m.get("tool_name").and_then(Value::as_str).is_some_and(tools::hand_tool)) {
                 return unsupported("an older Hand tool result in the chat (brain-words.js staleHandErrors)");
-            }
-            let mut view: Vec<Value> = self.msgs.clone();
-            let track = if ctx.last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who) };
-            if !track.is_empty() {
-                view.push(json!({ "role": "system", "content": track }));
             }
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
             let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
+            // Bob stopped with "more than this brain can hold" once a chat outgrew the memory; Lightsmith leaves the
+            // oldest exchanges out instead, in one chunk (fit_memory).
+            let memory = loaded_ctx.map(|c| c as usize).or_else(|| crate::status::model_for(&env.cfg, "bob").2.map(|c| c as usize)).unwrap_or(LOW_CTX as usize);
+            let fixed = (js_len(&steady) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
+            self.fit_memory(turn_start, memory, fixed)?;
+            let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
+            let track = if ctx.last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who) };
+            if !track.is_empty() {
+                view.push(json!({ "role": "system", "content": track }));
+            }
             let mut messages = vec![json!({ "role": "system", "content": steady })];
             // 1.5.207: one short line while a switch offered on a card waits for its press (said-done.js pendingLine).
             let mut note_text = base_note.clone();

@@ -39,9 +39,15 @@ use std::fmt;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Unsupported(pub String);
 
+/// Marks an `Unsupported` that is a plain stop for the person to act on, not a gap in the port.
+const PLAIN: char = '\u{1}';
+
 impl fmt::Display for Unsupported {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "not ported yet: {}", self.0)
+        match self.0.strip_prefix(PLAIN) {
+            Some(text) => f.write_str(text),
+            None => write!(f, "not ported yet: {}", self.0),
+        }
     }
 }
 
@@ -49,6 +55,11 @@ pub type Built<T> = Result<T, Unsupported>;
 
 pub(crate) fn unsupported<T>(why: impl Into<String>) -> Built<T> {
     Err(Unsupported(why.into()))
+}
+
+/// The turn stops with `text` as its error, word for word: something the person can change, such as the Size setting.
+pub(crate) fn stop_plainly<T>(text: impl Into<String>) -> Built<T> {
+    Err(Unsupported(format!("{PLAIN}{}", text.into())))
 }
 
 /// The computer, as Bob's prompts name it (hands-settings.js handsOs).
