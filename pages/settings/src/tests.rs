@@ -285,3 +285,28 @@ fn a_form_waits_until_every_field_is_valid() {
     f.outcome = Some(true);
     assert!(matches!(&w.form_drain()[0], Call::Post { body, .. } if body["housekeeping"]["addFolder"] == json!("/media/videos") && body["housekeeping"].get("extraFolders").is_none()));
 }
+
+#[test]
+fn backup_health_and_phone_open_their_own_panels() {
+    let mut w = wiring();
+    let calls = w.action("action.backup");
+    assert!(matches!(&calls[..], [Call::Panel(r)] if r.method == "GET" && r.route == "/api/backup"));
+    assert!(matches!(w.panel, Some(Panel::Backup(_))));
+    let calls = w.on_panel("view", Ok((200, json!({ "parts": [{ "id": "chats", "label": "Chats" }] }))));
+    assert!(calls.is_empty());
+    let Some(Panel::Backup(b)) = w.panel.as_mut() else { panic!() };
+    b.save();
+    assert!(matches!(&w.panel_drain()[..], [Call::Panel(r)] if r.route == "/api/backup/save" && r.body["parts"] == json!(["chats"])));
+    let Some(Panel::Backup(b)) = w.panel.as_mut() else { panic!() };
+    b.closed = true;
+    w.panel_drain();
+    assert!(w.panel.is_none());
+    // A health fix that opens a page closes the panel and goes there.
+    w.action("action.healthPage");
+    let Some(Panel::Health(h)) = w.panel.as_mut() else { panic!() };
+    h.fix("go:lab");
+    w.panel_drain();
+    assert!(w.panel.is_none() && w.go_to == Some("lab"));
+    w.go_to = None;
+    assert!(matches!(&w.action("action.pairPhone")[..], [Call::Panel(r)] if r.route == "/api/phone-access"));
+}

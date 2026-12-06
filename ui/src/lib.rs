@@ -4,6 +4,7 @@
 pub mod icons;
 pub mod tokens;
 pub mod form;
+pub mod panels;
 pub mod screens;
 pub mod widgets;
 

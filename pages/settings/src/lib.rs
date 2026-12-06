@@ -6,7 +6,8 @@
 //! (`local` in the route map) are kept in Lightsmith's own preferences file.
 //!
 //! A setting that holds more than one value (personality, presets, cleanup rules, linked devices and the like) opens
-//! as a form described in `forms.json` (FORMS.md). The few that have no form yet open as plain JSON.
+//! as a form described in `forms.json` (FORMS.md). Back up or restore, the Health page and Pair a phone open panels of
+//! their own (`lightsmith_ui::panels`). The few that have neither yet open as plain JSON.
 //!
 //! On a fresh profile (the brain's `setupDone` is false) the page opens the 8-card setup instead.
 pub mod client;
@@ -15,6 +16,7 @@ pub mod setup;
 
 use lightsmith_shell::{Ctx, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
+use lightsmith_ui::panels::{Backup, Health, Phone, Request};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{badge, button, Kind, Status};
@@ -57,6 +59,18 @@ pub enum Call {
     Get { route: String },
     Save { key: String, route: String, body: Value, privacy_ok: String },
     Post { tag: String, route: String, body: Value },
+    /// A call one of the panels (backup, health, phone) asked for.
+    Panel(Request),
+}
+
+/// The settings that open a panel of their own rather than a form.
+pub enum Panel { Backup(Backup), Health(Health), Phone(Phone) }
+
+impl Panel {
+    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out) } }
+    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed } }
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r) } }
+    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx) } }
 }
 
 /// A privacy card waiting for an answer: the change that asked for it and the brain's cards.
@@ -80,6 +94,7 @@ pub struct Wiring {
     pub editor: Option<Editor>,
     pub forms: Value,
     pub form: Option<Form>,
+    pub panel: Option<Panel>,
     /// Last answer per GET route.
     pub answers: HashMap<String, Value>,
     /// What each save asked for, until the read-back shows whether the brain kept it.
@@ -99,7 +114,7 @@ impl Wiring {
         let screen = Settings::new(catalog);
         let keys: Vec<String> = screen.catalog.iter().filter(|r| r["type"] != "merge").filter_map(|r| r["key"].as_str().map(str::to_string)).collect();
         let rows = screen.catalog.iter().filter_map(|r| Some((r["key"].as_str()?.to_string(), r.clone()))).collect();
-        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, forms: shipped_forms(), form: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, keys, rows };
+        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, forms: shipped_forms(), form: None, panel: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, keys, rows };
         let locals: Vec<(String, Value)> = w.keys.iter().filter(|k| w.route(k).local).filter_map(|k| Some((k.clone(), w.local.values.get(k)?.clone()))).collect();
         for (k, v) in locals { w.screen.load(&k, v); }
         w
@@ -197,6 +212,27 @@ impl Wiring {
         out
     }
 
+    /// What the open panel asks for; closes it when Close is pressed, and follows a fix that opens a page.
+    pub fn panel_drain(&mut self) -> Vec<Call> {
+        let Some(p) = self.panel.as_mut() else { return vec![] };
+        if let Panel::Health(h) = p {
+            if let Some(page) = h.go_to.take() {
+                match page.as_str() {
+                    "chat" => self.go_to = Some("chat"), "lab" => self.go_to = Some("lab"), "plugins" => self.go_to = Some("plugins"),
+                    _ => h.note = (Status::Off, "That page is not in Lightsmith yet.".into()),
+                }
+            }
+        }
+        let out = p.out().into_iter().map(Call::Panel).collect();
+        if p.closed() || self.go_to.is_some() { self.panel = None; }
+        out
+    }
+
+    pub fn on_panel(&mut self, what: &str, result: Result<(u16, Value), String>) -> Vec<Call> {
+        if let Some(p) = self.panel.as_mut() { p.answer(what, result); }
+        self.panel_drain()
+    }
+
     /// The brain's answer to a form's save or remove. A form that adds items stays open for the next one.
     pub fn on_form(&mut self, key: &str, result: Result<(u16, Value), String>) -> Vec<Call> {
         let r = self.route(key);
@@ -239,6 +275,8 @@ impl Wiring {
     pub fn action(&mut self, key: &str) -> Vec<Call> {
         if key == "action.setup" { self.run_setup = true; return vec![]; }
         if self.forms["forms"].get(key).is_some() { return self.open_form(key); }
+        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), _ => None };
+        if let Some(p) = panel { self.panel = Some(p); return self.panel_drain(); }
         let r = self.route(key);
         let title = self.rows.get(key).and_then(|x| x["label"].as_str()).unwrap_or(key).to_string();
         let a = r.action.clone().unwrap_or(Value::Null);
@@ -354,6 +392,7 @@ impl SettingsPage {
                     cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), &privacy_ok)))
                 }
                 Call::Post { tag, route, body } => cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), ""))),
+                Call::Panel(r) => cx.spawn(ID, format!("panel:{}", r.what), move |_| wrap(client::call(&base, r.method, &r.route, if r.method == "GET" { None } else { Some(&r.body) }, ""))),
             }
         }
     }
@@ -454,6 +493,7 @@ impl Page for SettingsPage {
             }
             return;
         }
+        if let Some(what) = r.tag.strip_prefix("panel:") { let c = self.w.on_panel(what, res); self.run(c, cx); return; }
         if let Some(key) = r.tag.strip_prefix("form:") { let c = self.w.on_form(key, res); self.run(c, cx); return; }
         if let Some(key) = r.tag.strip_prefix("action:") { let c = self.w.on_action(key, res); self.run(c, cx); return; }
         if let Ok(tag) = serde_json::from_str::<Value>(&r.tag) {
@@ -492,8 +532,13 @@ impl Page for SettingsPage {
         self.editor(ui, cx);
         self.w.screen.show(ui);
         if let Some(f) = self.w.form.as_mut() { f.show(ui.ctx()); }
+        if let Some(p) = self.w.panel.as_mut() {
+            if let Panel::Backup(b) = p { b.now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0); }
+            p.show(ui.ctx());
+        }
         let mut calls = self.w.drain();
         calls.extend(self.w.form_drain());
+        calls.extend(self.w.panel_drain());
         self.run(calls, cx);
         if let Some(p) = self.w.go_to.take() { cx.go_to = Some(p); }
     }

@@ -213,7 +213,7 @@ impl Form {
         if let Some((st, word)) = self.note.clone() { ui.add_space(SPACE[1]); badge(ui, st, &word); }
         ui.add_space(SPACE[2]);
         let spec = self.spec.clone();
-        ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show(ui, |ui| {
+        ScrollArea::vertical().max_height(height).min_scrolled_height(height.min(420.0)).auto_shrink([false, true]).show(ui, |ui| {
             ui.set_width(ui.available_width());
             if let Some(it) = spec.get("items") { self.existing(ui, it); }
             for f in spec["fields"].as_array().into_iter().flatten() { self.field(ui, f, &[]); }
