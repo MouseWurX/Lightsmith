@@ -499,9 +499,9 @@
       "section": "general",
       "advanced": false,
       "label": "Notifications",
-      "description": "Shows system notifications when a reply or task finishes in the background.",
+      "description": "Shows a system notification when a reply finishes or an approval waits while the window is in the background.",
       "type": "switch",
-      "default": true,
+      "default": false,
       "store": "browser",
       "was": "Notifications (left menu)"
     },

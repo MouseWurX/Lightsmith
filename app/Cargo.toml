@@ -24,3 +24,18 @@ lightsmith-page-chat = { path = "../pages/chat" }
 lightsmith-page-lab = { path = "../pages/lab" }
 lightsmith-page-plugins = { path = "../pages/plugins" }
 lightsmith-page-settings = { path = "../pages/settings" }
+# Window-wide switches (src/desktop/). Each is off until its setting turns it on, except the tray, which follows the
+# brain's "Keep running in the tray" (on in Bob). Linux needs no GTK: the tray speaks StatusNotifierItem over D-Bus
+# (ksni), notifications go over D-Bus too, and the shortcut uses X11 where there is one.
+notify-rust = "4"
+global-hotkey = "0.11"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = { version = "0.28", default-features = false }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+
+# Launch at startup on Windows: this user's Run key, no administrator rights.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry"] }

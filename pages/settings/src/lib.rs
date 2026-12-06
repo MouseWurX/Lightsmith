@@ -15,37 +15,13 @@ use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{badge, button, Kind, Status};
 use routes::{resolve, Route};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 const ID: &str = "settings";
 
-/// Lightsmith's own preferences file: the settings Bob kept in its browser storage.
-#[derive(Debug, Default)]
-pub struct LocalPrefs { pub path: Option<PathBuf>, pub values: Map<String, Value> }
-
-impl LocalPrefs {
-    /// `LIGHTSMITH_PREFS`, or prefs.json in the platform's settings folder.
-    pub fn default_path() -> Option<PathBuf> {
-        if let Some(p) = std::env::var_os("LIGHTSMITH_PREFS") { return Some(p.into()); }
-        let base = if cfg!(windows) { std::env::var_os("APPDATA").map(PathBuf::from) }
-            else if cfg!(target_os = "macos") { std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support")) }
-            else { std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))) };
-        base.map(|b| b.join("Lightsmith").join("prefs.json"))
-    }
-    pub fn open(path: Option<PathBuf>) -> Self {
-        let values = path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str::<Value>(&t.replace('\r', "")).ok())
-            .and_then(|v| v.as_object().cloned()).unwrap_or_default();
-        LocalPrefs { path, values }
-    }
-    pub fn set(&mut self, key: &str, v: Value) -> Result<(), String> {
-        self.values.insert(key.into(), v);
-        let Some(p) = &self.path else { return Ok(()) };
-        if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
-        std::fs::write(p, serde_json::to_string_pretty(&self.values).unwrap_or_default()).map_err(|e| e.to_string())
-    }
-}
+/// Lightsmith's own preferences file (moved to the shell, so the window reads the same switches).
+pub use lightsmith_shell::prefs::LocalPrefs;
 
 /// A brain call the page wants made. The page turns each into a `Ctx::spawn`; the tests look at them directly.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,8 +57,11 @@ pub struct Wiring {
     pub run_setup: bool,
     /// Action rows that need a second press to confirm (removing the app).
     pub confirm: Option<String>,
+    /// Keys the brain or the preferences file answered a save for, for the window to act on (`Ctx::saved`).
+    pub saved_keys: Vec<String>,
     keys: Vec<String>,
     rows: HashMap<String, Value>,
+    seen_locals: u64,
 }
 
 impl Wiring {
@@ -90,11 +69,21 @@ impl Wiring {
         let screen = Settings::new(catalog);
         let keys: Vec<String> = screen.catalog.iter().filter(|r| r["type"] != "merge").filter_map(|r| r["key"].as_str().map(str::to_string)).collect();
         let rows = screen.catalog.iter().filter_map(|r| Some((r["key"].as_str()?.to_string(), r.clone()))).collect();
-        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, keys, rows };
-        let locals: Vec<(String, Value)> = w.keys.iter().filter(|k| w.route(k).local).filter_map(|k| Some((k.clone(), w.local.values.get(k)?.clone()))).collect();
-        for (k, v) in locals { w.screen.load(&k, v); }
+        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, saved_keys: vec![], keys, rows, seen_locals: 0 };
+        w.load_locals();
         w
     }
+
+    /// Shows the saved values of the settings kept in Lightsmith's own file (again after the window changed one,
+    /// such as Launch at startup read back from the system).
+    pub fn load_locals(&mut self) {
+        self.seen_locals = self.local.changes();
+        let locals: Vec<(String, Value)> = self.keys.iter().filter(|k| self.route(k).local).filter_map(|k| Some((k.clone(), self.local.get(k)?))).collect();
+        for (k, v) in locals { self.screen.load(&k, v); }
+    }
+
+    /// True when the file's values changed since they were last shown.
+    pub fn locals_changed(&self) -> bool { self.local.changes() != self.seen_locals }
 
     pub fn route(&self, key: &str) -> Route { resolve(&self.routes, key) }
 
@@ -127,6 +116,8 @@ impl Wiring {
         let r = self.route(key);
         if r.local {
             let note = match self.local.set(key, v) { Ok(()) => (Status::Ok, "Saved.".to_string()), Err(e) => (Status::Bad, format!("Not saved: {}", e)) };
+            self.seen_locals = self.local.changes();
+            self.saved_keys.push(key.into());
             self.screen.notes.insert(key.into(), note);
             return None;
         }
@@ -205,6 +196,7 @@ impl Wiring {
                 vec![]
             }
             Ok((status, body)) => {
+                self.saved_keys.push(key.into());
                 if let Some(why) = client::refusal(status, &body) { self.screen.notes.insert(key.into(), (Status::Bad, format!("Not saved: {}", why))); }
                 else if r.write_only.is_some() { self.screen.notes.insert(key.into(), (Status::Ok, "Saved.".into())); }
                 back
@@ -247,7 +239,7 @@ pub struct SettingsPage {
 }
 
 impl SettingsPage {
-    pub fn new() -> Self { Self::with(routes::shipped(), catalog(), LocalPrefs::open(LocalPrefs::default_path())) }
+    pub fn new() -> Self { Self::with(routes::shipped(), catalog(), LocalPrefs::open(None)) }
     pub fn with(routes: Value, catalog: Value, local: LocalPrefs) -> Self { SettingsPage { w: Wiring::new(routes, catalog, local), setup: None, pending: 0 } }
 
     fn run(&mut self, calls: Vec<Call>, cx: &mut Ctx) {
@@ -345,7 +337,13 @@ impl Page for SettingsPage {
     fn icon(&self) -> &'static str { "settings" }
     fn slot(&self) -> Slot { Slot::Footer }
 
-    fn start(&mut self, cx: &mut Ctx) { let c = self.w.start(); self.run(c, cx); }
+    fn start(&mut self, cx: &mut Ctx) {
+        // The window's own copy of the preferences, so a switch saved here is the one the window acts on.
+        self.w.local = cx.prefs.clone();
+        self.w.load_locals();
+        let c = self.w.start();
+        self.run(c, cx);
+    }
 
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // The brain came (Lightsmith started it) or came back (a restart): read everything again.
@@ -364,7 +362,7 @@ impl Page for SettingsPage {
         }
         if let Some(key) = r.tag.strip_prefix("action:") { let c = self.w.on_action(key, res); self.run(c, cx); return; }
         if let Ok(tag) = serde_json::from_str::<Value>(&r.tag) {
-            if let Some(key) = tag["save"].as_str() { let c = self.w.on_saved(key, tag["value"].clone(), res); self.run(c, cx); }
+            if let Some(key) = tag["save"].as_str() { let c = self.w.on_saved(key, tag["value"].clone(), res); self.run(c, cx); cx.saved.append(&mut self.w.saved_keys); }
             return;
         }
         let Some(st) = self.setup.as_mut() else { return };
@@ -395,11 +393,13 @@ impl Page for SettingsPage {
             if st.screen.finished { self.finish_setup(cx); }
             return;
         }
+        if self.w.locals_changed() { self.w.load_locals(); }
         self.privacy_card(ui, cx);
         self.editor(ui, cx);
         self.w.screen.show(ui);
         let calls = self.w.drain();
         self.run(calls, cx);
+        cx.saved.append(&mut self.w.saved_keys);
         if let Some(p) = self.w.go_to.take() { cx.go_to = Some(p); }
     }
 }

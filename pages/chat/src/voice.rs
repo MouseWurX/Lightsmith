@@ -257,6 +257,13 @@ impl Recorder {
         self.on && self.take.lock().map(|t| !t.full() && !t.ended).unwrap_or(false)
     }
 
+    /// What was recorded since the last call, as 16 kHz mono, while recording goes on (the wake word's listener).
+    pub fn take_samples(&mut self) -> Vec<f32> {
+        if !self.on { return vec![]; }
+        let (rate, samples) = match self.take.lock() { Ok(mut t) => (t.rate, std::mem::take(&mut t.samples)), Err(_) => return vec![] };
+        wav::resample(&samples, rate, TRANSCRIBE_RATE)
+    }
+
     /// The recent peak, 0 to 1, for a meter.
     pub fn level(&self) -> f32 {
         if !self.on { return 0.0; }

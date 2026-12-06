@@ -2,11 +2,13 @@
 // API) and the brain's event stream, and hands each frame to the page in front. Pages live in pages/* and implement
 // lightsmith_shell::Page; adding one is one line in `pages()`.
 //
-//   lightsmith [--port 7777] [--light]
+//   lightsmith [--port 7777] [--light] [--hidden]
+//   --hidden: start in the tray (Launch at startup uses it); without a tray, the window opens as usual.
 //   If no brain answers on the port, Lightsmith starts Bob's brain program itself (app/src/host.rs) and stops it on close.
 //   LIGHTSMITH_CUBE=1 shows the brain cube at the top of the rail (off by default; drawn on the CPU, about 9% of one
 //   core while writing and nothing at rest in our cloud test, unproven on home computers as we have yet to test).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod desktop;
 mod host;
 
 use egui::{CentralPanel, CornerRadius, Frame, Margin, Panel, RichText, Sense, Vec2};
@@ -19,7 +21,9 @@ use bob_quick::cube::Cube;
 use serde_json::Value;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
+use desktop::Desktop;
 use host::{Ask, Host};
+use lightsmith_shell::LocalPrefs;
 
 fn pages() -> Vec<Box<dyn Page>> {
     vec![
@@ -30,15 +34,16 @@ fn pages() -> Vec<Box<dyn Page>> {
     ]
 }
 
-struct Opts { port: u16, light: bool }
+struct Opts { port: u16, light: bool, hidden: bool }
 
 fn opts() -> Opts {
-    let mut o = Opts { port: std::env::var("BOB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7777), light: false };
+    let mut o = Opts { port: std::env::var("BOB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7777), light: false, hidden: false };
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         match x.as_str() {
             "--port" => { if let Some(p) = a.next().and_then(|p| p.parse().ok()) { o.port = p; } }
             "--light" => o.light = true,
+            "--hidden" => o.hidden = true,
             _ => {}
         }
     }
@@ -64,6 +69,8 @@ struct App {
     trouble: Option<String>,
     events_tx: Sender<Value>,
     ctx: egui::Context,
+    /// Notifications, the tray, the global shortcut and launch at startup (desktop/).
+    desktop: Desktop,
 }
 
 impl App {
@@ -71,7 +78,11 @@ impl App {
         lightsmith_ui::install(ctx, if o.light { Theme::light() } else { Theme::dark() });
         let brain = Brain::new(o.port);
         let c = ctx.clone();
-        let (cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        let (mut cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        // The real prefs.json, shared by the settings page and the window's own switches.
+        cx.prefs = LocalPrefs::shared();
+        let w = ctx.clone();
+        let desktop = Desktop::new(cx.prefs.clone(), move || w.request_repaint(), o.hidden);
         let mut cube = Cube::new();
         cube.set_on(cube_wanted(std::env::var("LIGHTSMITH_CUBE").ok().as_deref()));
         let (etx, events) = channel();
@@ -87,7 +98,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone() };
+            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), desktop };
         if listen_now { app.listen(); }
         app
     }
@@ -111,7 +122,7 @@ impl App {
                 Ask::Message { .. } | Ask::Problem(_) => self.questions.push(a),
                 Ask::Busy(t) => self.busy = Some(t),
                 Ask::BusyDone => self.busy = None,
-                Ask::Show => self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus),
+                Ask::Show => self.desktop.show(&self.ctx),
                 Ask::Quit => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                 Ask::Stopped => { self.online = false; self.trouble = Some("The brain program stopped.".into()); }
             }
@@ -154,18 +165,21 @@ impl App {
 
     fn pump(&mut self) {
         self.take_asks();
+        let active = self.ctx.input(|i| i.viewport().focused.unwrap_or(true) && i.viewport().minimized != Some(true));
         while let Ok(ev) = self.events.try_recv() {
             match ev.get("type").and_then(|t| t.as_str()) {
                 // The pages hear these too (to read again after a gap).
                 Some("quick-lost") => self.online = false,
-                Some("quick-connected") => { self.online = true; self.trouble = None; }
+                Some("quick-connected") => { self.online = true; self.trouble = None; self.desktop.connected(&mut self.cx); }
                 _ => self.online = true,
             }
+            self.desktop.on_event(&ev, active);
             self.cube.on_event(&ev);
             for p in self.pages.iter_mut() { p.on_event(&ev, &mut self.cx); }
         }
         while let Ok(r) = self.replies.try_recv() {
             if r.page == "app" {
+                if self.desktop.on_reply(&r) { continue; }
                 // Animation off in the brain's look settings keeps the cube still.
                 if let Ok(v) = &r.result { self.still = v.get("still").and_then(|s| s.as_bool()).unwrap_or(false); }
                 continue;
@@ -205,6 +219,7 @@ impl App {
             badge(ui, s, word);
             if let Some(why) = &self.trouble { ui.label(RichText::new(why).size(CAPTION).color(t.muted)); }
             if let Some(b) = &self.busy { ui.label(RichText::new(b).size(CAPTION).color(t.muted)); }
+            if let Some(n) = &self.desktop.note { ui.label(RichText::new(n).size(CAPTION).color(t.muted)); }
         });
         CentralPanel::default().frame(Frame::new()).show_inside(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
@@ -236,9 +251,13 @@ impl App {
 impl egui_software_backend::App for App {
     fn on_exit(&mut self, _ctx: &egui::Context) { self.host.stop(); }
 
+    /// With the tray up, the close button hides the window and Lightsmith keeps running ("Keep running in the tray").
+    fn on_close_requested(&mut self, ctx: &egui::Context) -> bool { self.desktop.close_requested(ctx) }
+
     fn ui(&mut self, ui: &mut egui::Ui, _backend: &mut SoftwareBackend) {
         if !self.started {
             self.started = true;
+            self.desktop.start(&mut self.cx);
             for p in self.pages.iter_mut() { p.start(&mut self.cx); }
             if self.cube.is_on() { self.cx.spawn("app", "look", |b| b.get("/api/look")); }
         }
@@ -252,9 +271,12 @@ impl egui_software_backend::App for App {
         if !full { Panel::left("rail").resizable(false).exact_size(208.0)
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
             .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
+        for p in self.pages.iter_mut() { p.tick(ui.ctx(), &mut self.cx); }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);
+        if self.desktop.frame(ui.ctx(), &mut self.cx) { ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close); }
+        self.cx.saved.clear();
         self.apply_rail_changes();
         if let Some(id) = self.cx.go_to.take() {
             if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }

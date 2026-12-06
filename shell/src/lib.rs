@@ -4,11 +4,14 @@
 //! the event stream; it calls `on_event` on every page for every brain event and `show` on the page in front.
 //! Pages never block the drawing thread: network calls go through [`Ctx::spawn`], which runs them on a worker and
 //! delivers the result to the page's `on_reply` on a later frame.
+pub mod prefs;
+
 use serde_json::Value;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
 pub use bob_talk::net::Bob as Brain;
+pub use prefs::LocalPrefs;
 
 /// Where a page sits in the navigation rail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +42,11 @@ pub struct Ctx {
     pub add_pages: Vec<Box<dyn Page>>,
     /// Ids of pages to take out of the rail at the end of this frame (a plugin removed). Core pages can't be removed.
     pub remove_pages: Vec<String>,
+    /// Lightsmith's own switches, shared by the settings page and the window. In memory only until the window
+    /// sets it to `LocalPrefs::shared()` (prefs.json), so tests never touch the real file.
+    pub prefs: LocalPrefs,
+    /// Setting keys saved this frame (by the settings page), so the window can act on the ones it owns.
+    pub saved: Vec<String>,
     tx: Sender<Reply>,
     repaint: Arc<dyn Fn() + Send + Sync>,
 }
@@ -46,7 +54,7 @@ pub struct Ctx {
 impl Ctx {
     pub fn new(brain: Brain, repaint: impl Fn() + Send + Sync + 'static) -> (Self, Receiver<Reply>) {
         let (tx, rx) = std::sync::mpsc::channel();
-        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
+        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), prefs: LocalPrefs::open(None), saved: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
     }
 
     /// Runs a brain call off the drawing thread. `f` gets a clone of the brain client; its result arrives at the
@@ -87,6 +95,9 @@ pub trait Page {
     fn on_event(&mut self, _ev: &Value, _cx: &mut Ctx) {}
     /// The answer to a call this page started with `Ctx::spawn`.
     fn on_reply(&mut self, _r: Reply, _cx: &mut Ctx) {}
+    /// Every frame, whether or not this page is in front (work that must go on in the background, such as
+    /// listening for the wake word). `ctx` asks for the next frame.
+    fn tick(&mut self, _ctx: &egui::Context, _cx: &mut Ctx) {}
     /// Draws the page into the content area.
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx);
 }

@@ -1,0 +1,35 @@
+# egui_software_backend 0.0.3 (https://github.com/DGriffin91/egui_software_backend, MIT OR Apache-2.0, both licences
+# kept here), used through [patch.crates-io] in the workspace. Our changes are listed in PATCHES.md; everything else is
+# the published crate. Examples, tests and the test_render feature are left out.
+[package]
+edition = "2024"
+name = "egui_software_backend"
+version = "0.0.3"
+description = "A CPU software render backend for egui (with Lightsmith's patches: PATCHES.md)."
+homepage = "https://github.com/DGriffin91/egui_software_backend"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/DGriffin91/egui_software_backend"
+publish = false
+
+[features]
+default = ["std", "winit"]
+log = ["dep:log"]
+raster_stats = ["std"]
+rayon = ["dep:rayon"]
+std = []
+winit = ["dep:winit", "softbuffer", "egui-winit", "bytemuck"]
+
+[lib]
+name = "egui_software_backend"
+path = "src/lib.rs"
+
+[dependencies]
+bytemuck = { version = "1.25", optional = true }
+constify = "0.0.1"
+egui = { version = "0.34", default-features = false }
+egui-winit = { version = "0.34", optional = true, default-features = false }
+log = { version = "0.4", optional = true }
+rayon = { version = "1.11.0", optional = true }
+softbuffer = { version = "0.4", optional = true }
+strength_reduce = "0.2.4"
+winit = { version = "0.30", optional = true }

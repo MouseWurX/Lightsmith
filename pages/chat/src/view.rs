@@ -53,12 +53,10 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     // A reply being written: the panel's clock and work line move on.
     if p.conv.busy() { ui.ctx().request_repaint_after(Duration::from_millis(500)); }
 
-    p.pump_voice(cx);
-    if p.dictating || p.reading() { ui.ctx().request_repaint_after(Duration::from_millis(100)); }
     for a in acts {
         match a {
             Act::Dictate => p.dictate(cx),
-            Act::ReadToggle => { p.read_replies = !p.read_replies; if !p.read_replies { p.stop_reading(); } }
+            Act::ReadToggle => { let on = !p.read_replies; p.set_read_replies(on, cx); }
             Act::StopReading => p.stop_reading(),
             Act::Open(id) => p.open_chat(&id, cx),
             Act::New => p.new_chat(cx),
@@ -549,9 +547,13 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                 if button(ui, Btn::Ghost, Some("attach"), "Attach").on_hover_text("Attach PNG, JPEG or WebP images, up to 4 per message and 15 MB each. You can also drop them on the window.").clicked() { acts.push(Act::Attach); }
                 effort_picker(p, ui);
                 if p.can_speak() {
-                    let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply in this chat is read aloud. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply in this chat read aloud with the brain's voice.") };
+                    let (label, tip) = if p.read_replies { ("Read aloud: On", "Each finished reply is read aloud, in every chat. Press to turn it off.") } else { ("Read aloud: Off", "Press to have each finished reply read aloud with the brain's voice, in every chat.") };
                     if button(ui, Btn::Ghost, Some("speaker"), label).on_hover_text(tip).clicked() { acts.push(Act::ReadToggle); }
                     if p.reading() && button(ui, Btn::Ghost, Some("close"), "Stop reading").clicked() { acts.push(Act::StopReading); }
+                    if p.listening {
+                        let word = if p.armed_until.is_some() { "Listening for your request" } else { "Listening for \"Hey Lightsmith\"" };
+                        lightsmith_ui::widgets::badge(ui, lightsmith_ui::widgets::Status::Ok, word).on_hover_text("Wake word is on (Settings, Voice). Say \"Hey Lightsmith\" and your request. Speech is transcribed by the brain and nothing is kept.");
+                    }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if p.conv.busy() {
