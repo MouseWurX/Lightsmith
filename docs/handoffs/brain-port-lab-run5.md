@@ -22,6 +22,8 @@ by default (group `lab-jobs`).
 - Tests build paths with join (the Windows fix from #30), applied to the new tests too.
 - A Lab test ("a step ends with the brain") failed once in a full local run and passed on reruns. Likely cause: the
   fake programs wrote each log line in two writes, so two running at once could merge lines. Now one write per line.
+- Windows CI: parity differed on Give it eyes' reader ids (`here-...`, the end of the reader's full path in base64,
+  so each machine's temp folder and slashes). Ignored in `brain/tests/cases.json` like the Forge's keep file ids.
 - Linux: `TZ=America/Edmonton cargo test --locked -p lightsmith-brain -p bob-core` passes. Windows and Mac: CI.
 - Needs the owner's OK to merge (Lab change; he said "merge on green" for slice 6).
 

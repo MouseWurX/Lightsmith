@@ -61,6 +61,11 @@
     "/api/adventure/export/camp-two": {
       "/made": "when the campaign file was made: a clock"
     },
+    "/api/lab/senses/match": {
+      "/here/0/id": "a reader's id is the end of its full path in base64, which is each home copy's own temp folder (and its slashes on Windows)",
+      "/here/1/id": "a reader's id is the end of its full path in base64, which is each home copy's own temp folder (and its slashes on Windows)",
+      "/here/2/id": "a reader's id is the end of its full path in base64, which is each home copy's own temp folder (and its slashes on Windows)"
+    },
     "/api/lab/forge": {
       "/keepFiles/0/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/1/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
