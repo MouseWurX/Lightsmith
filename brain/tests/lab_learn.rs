@@ -154,8 +154,8 @@ fn home(tag: &str, port: u16, loaded: Option<(&str, Option<u64>)>, cfg: Value) -
     let root = std::env::temp_dir().join(format!("ls-learn-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let home_dir = root.join("home");
-    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
-    std::fs::write(home_dir.join("inn/bob/settings.json"), "{}").unwrap();
+    std::fs::create_dir_all(home_dir.join("inn").join("bob")).unwrap();
+    std::fs::write(home_dir.join("inn").join("bob").join("settings.json"), "{}").unwrap();
     let config_file = root.join("config.json");
     std::fs::write(&config_file, cfg.to_string()).unwrap();
     let home = Home::new(config_file, Some(home_dir.clone()), &cfg);

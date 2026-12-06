@@ -226,7 +226,9 @@ fn script(dir: &Path) -> Value {
 
 fn note(dir: &Path, line: &str) {
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("fake.log")) {
-        let _ = writeln!(f, "{line}");
+        // One write per line: two fakes running at once append to the same log, and a line written in two parts
+        // could be split by the other's.
+        let _ = f.write_all(format!("{line}\n").as_bytes());
     }
 }
 
@@ -2180,9 +2182,9 @@ fn finished(rx: &Receiver<Value>) -> Value {
 fn eyes_attached_tried_and_measured() {
     let lab = lab_home("senses", json!({ "reply": "Purple and orange, 2, on the left." }), json!({}));
     let rx = lab.brain.lab.listen();
-    let eyes = lab.root.join("home/own/eyes-8.gguf");
+    let eyes = lab.root.join("home").join("own").join("eyes-8.gguf");
     eyes_reader(&eyes, 8);
-    let narrow = lab.root.join("home/own/eyes-16.gguf");
+    let narrow = lab.root.join("home").join("own").join("eyes-16.gguf");
     eyes_reader(&narrow, 16);
 
     // A brain with no reader can't be tried.
@@ -2195,7 +2197,7 @@ fn eyes_attached_tried_and_measured() {
     let done = finished(&rx);
     assert_eq!(done["ok"], false);
     assert!(done["error"].as_str().unwrap().starts_with("Doesn't line up: its translator speaks 16-wide, and this brain listens 8-wide."), "{done}");
-    assert!(!lab.root.join("home/inn/bob/lab/senses/attached.json").exists());
+    assert!(!lab.root.join("home").join("inn").join("bob").join("lab").join("senses").join("attached.json").exists());
 
     // One that does: the pair goes into Bob as a brain of its own, the reader used where it is.
     let r = lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": eyes.to_string_lossy() }));
@@ -2207,12 +2209,12 @@ fn eyes_attached_tried_and_measured() {
     let run = runs.as_array().unwrap().last().unwrap();
     assert_eq!(run["report"]["attached"], json!({ "id": "lab-bias-experts-eyes", "name": "Bias Experts with eyes (made in the Lab)", "senses": ["sight"] }));
     assert_eq!((run["state"].clone(), run["progress"].clone(), run["stepLabel"].clone()), (json!("done"), json!(100), json!("")));
-    let made = read(&lab.root.join("home/inn/bob/lab/made.json"));
+    let made = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("made.json"));
     let pair = made.as_array().unwrap().iter().find(|m| m["id"] == "lab-bias-experts-eyes").unwrap();
     assert_eq!(pair["mmproj"], json!(eyes.to_string_lossy()));
     // An own brain's jobs are [] (truthy, so not Node's fallback of ["bob"]), and eyes are added.
     assert_eq!(pair["jobs"], json!(["eyes"]));
-    let settings = read(&lab.root.join("home/inn/bob/settings.json"));
+    let settings = read(&lab.root.join("home").join("inn").join("bob").join("settings.json"));
     assert_eq!(settings["llamacpp"]["models"]["lab-bias-experts-eyes"]["mmproj"], json!(eyes.to_string_lossy()));
     // It is one of the Lab's brains now, with eyes.
     let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
@@ -2253,7 +2255,7 @@ fn eyes_attached_tried_and_measured() {
     assert_eq!(run["report"]["senses"]["packs"], json!({ "sight": { "score": 21, "right": 3, "of": 14 }, "hearing": { "score": 17, "right": 1, "of": 6 } }));
     assert_eq!(run["report"]["misses"]["sight"].as_array().unwrap().len(), 6);
     assert_eq!(run["step"], "quiz", "Measure's own runner leaves the last step named");
-    let kept = read(&lab.root.join("home/inn/bob/lab/senses/measures.json"));
+    let kept = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("senses").join("measures.json"));
     assert_eq!(kept[0]["brain"], "own-moe");
     assert!(kept[0]["quiz"].is_number(), "{kept}");
     lab.all_stopped();
@@ -2285,9 +2287,9 @@ fn eyes_from_hugging_face_and_forgotten() {
     lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": "hf:someone/eyes:mmproj-eyes.gguf" }));
     let done = finished(&rx);
     assert_eq!(done["ok"], true, "{done}");
-    let got = lab.root.join("home/models/bob/lab/senses/someone-eyes/mmproj-eyes.gguf");
+    let got = lab.root.join("home").join("models").join("bob").join("lab").join("senses").join("someone-eyes").join("mmproj-eyes.gguf");
     assert_eq!(std::fs::read(&got).unwrap(), bytes);
-    let senses = lab.root.join("home/inn/bob/lab/senses");
+    let senses = lab.root.join("home").join("inn").join("bob").join("lab").join("senses");
     let left: Vec<String> = std::fs::read_dir(&senses).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     assert_eq!(left, ["attached.json"], "a peek file was left behind");
     // The key went to huggingface.co only, never on to the address the file was sent to.
@@ -2302,12 +2304,12 @@ fn eyes_from_hugging_face_and_forgotten() {
     let r = lab.post("/api/lab/senses/forget", json!({ "id": "lab-bias-experts-eyes" }));
     assert_eq!(r.body, json!({ "forgot": "lab-bias-experts-eyes" }));
     assert!(!got.exists());
-    assert_eq!(read(&lab.root.join("home/inn/bob/lab/made.json")), json!([]));
+    assert_eq!(read(&lab.root.join("home").join("inn").join("bob").join("lab").join("made.json")), json!([]));
     // Its row is kept as null, as Node's saveSettings keeps it.
-    assert_eq!(read(&lab.root.join("home/inn/bob/settings.json"))["llamacpp"]["models"]["lab-bias-experts-eyes"], Value::Null);
+    assert_eq!(read(&lab.root.join("home").join("inn").join("bob").join("settings.json"))["llamacpp"]["models"]["lab-bias-experts-eyes"], Value::Null);
     // A reader of your own is never deleted.
-    let mine = lab.root.join("home/own/moe-mmproj.gguf");
-    std::fs::write(lab.root.join("home/inn/bob/lab/senses/attached.json"), json!([{ "id": "lab-x-eyes", "reader": mine.to_string_lossy() }]).to_string()).unwrap();
+    let mine = lab.root.join("home").join("own").join("moe-mmproj.gguf");
+    std::fs::write(lab.root.join("home").join("inn").join("bob").join("lab").join("senses").join("attached.json"), json!([{ "id": "lab-x-eyes", "reader": mine.to_string_lossy() }]).to_string()).unwrap();
     lab.post("/api/lab/senses/forget", json!({ "id": "lab-x-eyes" }));
     assert!(mine.exists());
 }
@@ -2343,7 +2345,7 @@ fn the_context_ladder_and_the_forgetting_chat() {
     let asks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("ask\t")).collect();
     assert_eq!(asks.len(), 6, "{asks:#?}");
     assert!(asks.iter().all(|a| a.contains("\tfalse\t")), "{asks:#?}");
-    let kept = read(&lab.root.join("home/inn/bob/lab/context/own-moe.json"));
+    let kept = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("context").join("own-moe.json"));
     assert_eq!(kept[0]["brain"]["id"], "own-moe");
     lab.all_stopped();
 }
@@ -2360,7 +2362,7 @@ fn a_diffusion_brain_fills_its_block_in() {
     let lab = lab_home("diffusion", json!({ "reply": "The sky is blue." }), json!({}));
     let ext = if cfg!(windows) { ".exe" } else { "" };
     std::fs::copy(std::env::current_exe().unwrap(), lab.tools.join(format!("llama-diffusion-cli{ext}"))).unwrap();
-    let dream = lab.root.join("home/own/llada.gguf");
+    let dream = lab.root.join("home").join("own").join("llada.gguf");
     write_gguf_file(&dream, &[k("general.architecture", W::Str("llada".into()))], &[]);
     let mut cfg = read(&lab.root.join("config.json"));
     cfg["ownModels"].as_array_mut().unwrap().push(json!({ "id": "own-llada", "name": "Blocks", "gguf": dream.to_string_lossy() }));
@@ -2490,7 +2492,7 @@ fn a_full_size_brain_brought_in_from_hugging_face() {
     assert_eq!(r.body, json!({ "ok": false, "error": "Hugging Face has no model called someone/none." }));
 
     // A part left from before that the server won't continue is thrown away, and the file comes down whole.
-    let dir = lab.root.join("home/models/bob/lab/full-size");
+    let dir = lab.root.join("home").join("models").join("bob").join("lab").join("full-size");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("big-BF16.gguf.part"), b"old").unwrap();
     let r = lab.post("/api/lab/full/get", json!({ "input": "someone/big-GGUF" }));
@@ -2501,7 +2503,7 @@ fn a_full_size_brain_brought_in_from_hugging_face() {
     assert_eq!(std::fs::read(&got).unwrap(), bytes);
     assert!(!dir.join("big-BF16.gguf.part").exists());
     // On Bob's list after the brains already there.
-    let own = read(&lab.root.join("home/inn/bob/settings.json"))["ownModels"].clone();
+    let own = read(&lab.root.join("home").join("inn").join("bob").join("settings.json"))["ownModels"].clone();
     let ids: Vec<&str> = own.as_array().unwrap().iter().map(|o| o["id"].as_str().unwrap()).collect();
     assert_eq!(ids, ["own-moe", "own-bias", "own-big-gguf"]);
     assert_eq!(own[2], json!({ "id": "own-big-gguf", "name": "big-GGUF", "gguf": got.to_string_lossy() }));
@@ -2531,7 +2533,7 @@ fn mtp_tried_with_a_draft() {
     let lab = lab_home("turbo", json!({ "reply": "def average(path): ..." }), json!({}));
     let rx = lab.brain.lab.listen();
     // A brain of the same family a third of the size or less guesses for the main one.
-    let tiny = lab.root.join("home/own/tiny.gguf");
+    let tiny = lab.root.join("home").join("own").join("tiny.gguf");
     write_gguf_file(&tiny, &[k("general.architecture", W::Str("qwen3moe".into()))], &[]);
     let mut cfg = read(&lab.root.join("config.json"));
     cfg["ownModels"].as_array_mut().unwrap().push(json!({ "id": "own-tiny", "name": "Tiny", "gguf": tiny.to_string_lossy() }));
@@ -2555,12 +2557,12 @@ fn mtp_tried_with_a_draft() {
     assert_eq!(servers.len(), 3, "{servers:#?}");
     assert!(!servers[0].contains("\t-md\t"));
     assert!(servers[1].contains(&format!("\t-md\t{}\t--spec-draft-n-max\t2\t--spec-draft-n-min\t0\t-ngld\t99\t", tiny.to_string_lossy())), "{}", servers[1]);
-    let kept = read(&lab.root.join("home/inn/bob/lab/turbo/own-moe.json"));
+    let kept = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("turbo").join("own-moe.json"));
     assert_eq!(kept[0]["brain"]["id"], "own-moe");
     // Use this in Bob: the brain's MTP row.
     let r = lab.post("/api/lab/turbo/use", json!({ "brain": "own-moe", "draft": "own-tiny", "guess": 4 }));
     assert!(r.body["line"].as_str().unwrap().starts_with("MTP is on for Test Experts, with Tiny guessing 4 words ahead."), "{}", r.body);
-    assert_eq!(read(&lab.root.join("home/inn/bob/settings.json"))["llamacpp"]["turbo"]["own-moe"], json!({ "on": true, "mtp": false, "draft": "own-tiny", "max": 4 }));
+    assert_eq!(read(&lab.root.join("home").join("inn").join("bob").join("settings.json"))["llamacpp"]["turbo"]["own-moe"], json!({ "on": true, "mtp": false, "draft": "own-tiny", "max": 4 }));
     lab.all_stopped();
 }
 

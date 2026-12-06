@@ -46,9 +46,9 @@ impl Drop for Home_ {
 fn home(tag: &str, pages: Vec<Page>, key: bool) -> Home_ {
     let root = std::env::temp_dir().join(format!("ls-libhf-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("home/inn/bob")).unwrap();
+    std::fs::create_dir_all(root.join("home").join("inn").join("bob")).unwrap();
     std::fs::write(root.join("config.json"), "{}").unwrap();
-    std::fs::write(root.join("home/inn/bob/settings.json"), "{}").unwrap();
+    std::fs::write(root.join("home").join("inn").join("bob").join("settings.json"), "{}").unwrap();
     let h = Home::from_env(&|k| match k {
         "BOB_CONFIG" => Some(root.join("config.json").to_string_lossy().into()),
         "BOB_AGENT_DIR" => Some(root.join("home").to_string_lossy().into()),
@@ -100,13 +100,13 @@ fn a_set_comes_down_with_its_licence() {
     let r = add(&h.brain, json!({ "from": "someone/chats:data/train_1.jsonl" }));
     assert_eq!(r.status, 200, "{}", r.body);
     assert_eq!(r.body, json!({ "id": "added-chats", "name": "chats", "count": 2, "skipped": 1, "license": "apache-2.0" }));
-    let dir = h.root.join("home/inn/bob/lab/lessons/added-chats");
+    let dir = h.root.join("home").join("inn").join("bob").join("lab").join("lessons").join("added-chats");
     let added: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("added.json")).unwrap()).unwrap();
     assert_eq!(added["source"], "someone/chats");
     assert_eq!(added["link"], "https://huggingface.co/datasets/someone/chats");
     assert_eq!(added["privateOnly"], false);
     assert!(dir.join("parts.json").exists());
-    let downloads = h.root.join("home/inn/bob/lab/downloads");
+    let downloads = h.root.join("home").join("inn").join("bob").join("lab").join("downloads");
     assert_eq!(std::fs::read_dir(&downloads).map(|d| d.count()).unwrap_or(0), 0, "the downloaded file stays");
     // The key went to huggingface.co only, never to the address it was sent on to.
     let asked = h.fake.asked.lock().unwrap().clone();
