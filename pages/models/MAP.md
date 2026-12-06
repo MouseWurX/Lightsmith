@@ -1,7 +1,7 @@
 # Models page: code map
 
 The Models page (`pages/models`, crate `lightsmith-page-models`). Added to the rail by one line in
-`app/src/main.rs` `pages()`. Handoff: [docs/handoff/models-page.md](../../docs/handoff/models-page.md).
+`app/src/main.rs` `pages()`. Handoff: [docs/handoffs/models-page.md](../../docs/handoffs/models-page.md).
 
 | File | What it holds |
 |---|---|
