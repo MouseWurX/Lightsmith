@@ -1,0 +1,35 @@
+name: Hardware report
+description: Tell us how Lightsmith runs on your computer, handheld or phone, good or bad.
+labels: ["hardware report"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Computer, handheld or phone model, or the parts (processor, graphics card and its memory, RAM).
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lightsmith version
+      description: From Settings, About, or the download's name.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model you ran (if any)
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened
+      description: What worked, what didn't, and speed in tokens a second if you saw it.
+    validations:
+      required: true
