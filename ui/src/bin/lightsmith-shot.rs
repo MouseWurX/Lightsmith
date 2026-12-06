@@ -1,6 +1,7 @@
 // Pictures of Lightsmith's screens with no window, drawn on the CPU like the app itself:
 //   lightsmith-shot OUT_DIR [--light] [--scale 2]
-// It writes components.png, settings.png, settings-general.png and setup.png, for review and for the look checks.
+// It writes components.png, settings.png, settings-general.png, setup.png, find.png and help.png, for review and for
+// the look checks.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use lightsmith_ui::screens;
@@ -46,5 +47,23 @@ fn main() {
     setup.card = 4;
     setup.hw = screens::Hardware { gpu: "Example GPU".into(), vram_gb: 16.0, ram_gb: 32.0 };
     shot(&mut r, &ctx, Vec2::new(760.0, 560.0), scale, |c| { setup.show(c); }).save_png(out.join("setup.png")).unwrap();
-    println!("Wrote components.png, settings.png, settings-general.png and setup.png to {}", out.display());
+    // Find anything over an empty window, with a query typed, and Help at the Effort topic.
+    let topics = lightsmith_ui::help::all_topics(&screens::catalog());
+    let mut items: Vec<lightsmith_ui::find::Item> = [("chat", "Chat"), ("lab", "Lab"), ("help", "Help"), ("plugins", "Plugins"), ("settings", "Settings")]
+        .iter().map(|(id, t)| lightsmith_ui::find::Item::page(id, t, "")).collect();
+    for s in screens::catalog()["settings"].as_array().unwrap() {
+        items.push(lightsmith_ui::find::Item { label: s["label"].as_str().unwrap_or("").into(), kind: "Setting".into(), words: format!("{} {}", s["description"].as_str().unwrap_or(""), s["was"].as_str().unwrap_or("")), page: "settings".into(), key: String::new() });
+    }
+    for t in &topics { items.push(lightsmith_ui::find::Item { label: t.title.clone(), kind: "Help".into(), words: t.words.clone(), page: "help".into(), key: t.id.clone() }); }
+    let mut find = lightsmith_ui::find::Find::default();
+    find.open(items);
+    find.query = "read".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| { find.is_open = true; let _ = find.show(c.ctx()); }).save_png(out.join("find.png")).unwrap();
+    let mut help = lightsmith_ui::help::Help::new(topics);
+    help.open("effort");
+    let bg = t.background;
+    shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin::same(24))).show_inside(c, |ui| help.show(ui));
+    }).save_png(out.join("help.png")).unwrap();
+    println!("Wrote components.png, settings.png, settings-general.png, setup.png, find.png and help.png to {}", out.display());
 }
