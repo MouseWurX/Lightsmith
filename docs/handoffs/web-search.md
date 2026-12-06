@@ -11,9 +11,9 @@ Branch `claude/project-thread-o8wfnr`, [PR #35](https://github.com/MouseWurX/Lig
   and the IPv4-in-IPv6 home-network security fix. The Rust agent no longer refuses the Web search setting.
 - **Lightsmith wording:** Web search and its tools no longer carry Bob's emoji, name or Settings places. One table,
   `brain/src/agent/house.rs`; the parity tests apply it to Bob's recordings, so everything else still matches Node.
-- **Tests:** full `cargo build --release --locked --workspace && cargo test --release --locked --workspace` on Linux
-  passed before the wording change (758 tests). After it: prompts, live, checks, routine_runs and the agent unit tests
-  pass; full run result is in the PR.
+- **Tests:** full `cargo build --release --locked --workspace && cargo test --release --locked --workspace` on Linux:
+  759 passed, 0 failed (with the wording change). CI's first Windows run failed in `tests/engine_setups.rs`: its
+  expected paths were written with "/" and the brain writes Windows paths with "\"; fixed in the test (`sep`).
 - **Not yet checked in the app.** Nobody has run a real search in the running app yet.
 
 ## Next steps

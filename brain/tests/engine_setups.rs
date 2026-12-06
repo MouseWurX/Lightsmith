@@ -20,6 +20,11 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// A path written with "/" in this computer's separator, so expected paths read as the brain writes them on Windows.
+fn sep(p: &str) -> String {
+    p.replace('/', std::path::MAIN_SEPARATOR_STR)
+}
+
 fn sha256(b: &[u8]) -> String {
     lightsmith_brain::hash::sha256_hex(b)
 }
@@ -271,7 +276,7 @@ impl Drop for Home_ {
 fn home(tag: &str, port: u16, win: bool) -> Home_ {
     let root = std::env::temp_dir().join(format!("ls-setups-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("home/inn/bob")).unwrap();
+    std::fs::create_dir_all(root.join(sep("home/inn/bob"))).unwrap();
     std::fs::write(root.join("config.json"), "{}").unwrap();
     let h = Home::from_env(&|k| match k {
         "BOB_CONFIG" => Some(root.join("config.json").to_string_lossy().into()),
@@ -374,8 +379,8 @@ fn the_voices_get_bobs_own_python_and_their_marks() {
     uv_release(&h.pc, &uv_name, &uv_body);
     let l = get_engine(&h, "engine:kokoro");
     assert_eq!((l["state"].clone(), l["note"].clone()), (json!("done"), json!(format!("{uv_name} ({UV_TAG})"))), "{l}");
-    let ws = h.root.join("home/audio-workshop");
-    let own = h.root.join("home/python/cpython-3.12.10-linux-x86_64-gnu/bin/python3.12");
+    let ws = h.root.join(sep("home/audio-workshop"));
+    let own = h.root.join(sep("home/python/cpython-3.12.10-linux-x86_64-gnu/bin/python3.12"));
     assert!(ws.join("uv").exists() && own.exists());
     let runs = h.pc.runs.lock().unwrap().clone();
     let uv = ws.join("uv").to_string_lossy().into_owned();
@@ -383,11 +388,11 @@ fn the_voices_get_bobs_own_python_and_their_marks() {
     assert_eq!(words, vec![
         vec!["python".to_string(), "install".into(), "3.12.10".into()],
         vec!["venv".to_string(), "--python".into(), own.to_string_lossy().into(), ws.join("venv-kokoro").to_string_lossy().into()],
-        vec!["pip".to_string(), "install".into(), "--python".into(), ws.join("venv-kokoro/bin/python").to_string_lossy().into(), "kokoro-onnx==0.6.1".into(), "soundfile==0.13.1".into()],
+        vec!["pip".to_string(), "install".into(), "--python".into(), ws.join(sep("venv-kokoro/bin/python")).to_string_lossy().into(), "kokoro-onnx==0.6.1".into(), "soundfile==0.13.1".into()],
     ]);
     assert!(runs.iter().all(|r| r.exe == uv && r.cwd.as_deref() == Some(ws.as_path())));
     // Bob's own Python comes into his folder; uv may then use it from there, and never downloads one by itself.
-    assert_eq!(runs[0].env.get("UV_PYTHON_INSTALL_DIR"), Some(&h.root.join("home/python").to_string_lossy().into_owned()));
+    assert_eq!(runs[0].env.get("UV_PYTHON_INSTALL_DIR"), Some(&h.root.join(sep("home/python")).to_string_lossy().into_owned()));
     assert_eq!(runs[0].env.get("UV_PYTHON_DOWNLOADS").map(String::as_str), Some("automatic"));
     assert_eq!(runs[1].env.get("UV_PYTHON_PREFERENCE").map(String::as_str), Some("managed"));
     assert_eq!(runs[1].env.get("UV_PYTHON_DOWNLOADS").map(String::as_str), Some("never"));
@@ -423,20 +428,20 @@ fn the_audio_workshop_sets_up_music_and_sound_effects() {
     let h = home("audio", port, false);
     uv_release(&h.pc, &uv_name, &uv_body);
     // A Python Bob got before is here already.
-    let own = h.root.join("home/python/cpython-3.12.7-linux-x86_64-gnu/bin/python3.12");
+    let own = h.root.join(sep("home/python/cpython-3.12.7-linux-x86_64-gnu/bin/python3.12"));
     touch(&own);
     h.pc.k.sac.store(1, Ordering::SeqCst);
     let l = get_engine(&h, "engine:audio");
     assert_eq!(l["state"], "done", "{l}");
-    let ws = h.root.join("home/audio-workshop");
-    assert_eq!(read(&ws.join("ace-step-1.5/pyproject.toml")), "[project]");
+    let ws = h.root.join(sep("home/audio-workshop"));
+    assert_eq!(read(&ws.join(sep("ace-step-1.5/pyproject.toml"))), "[project]");
     assert!(!ws.join("ace-tmp").exists() && !ws.join("ace-step-1.5.zip").exists());
     let runs = h.pc.runs.lock().unwrap().clone();
     let firsts: Vec<&str> = runs.iter().map(|r| r.args[0].as_str()).collect();
     assert_eq!(firsts, ["sync", "sync", "venv", "pip", "pip"], "held back once, then tried again");
     assert_eq!(runs[0].cwd.as_deref(), Some(ws.join("ace-step-1.5").as_path()));
     assert_eq!(runs[0].args, ["sync", "--python", &own.to_string_lossy()]);
-    assert_eq!(runs[3].args[3..], [ws.join("venv/bin/python").to_string_lossy().as_ref(), "torch==2.7.1", "torchaudio==2.7.1", "--index-url", "https://download.pytorch.org/whl/cu128"]);
+    assert_eq!(runs[3].args[3..], [ws.join(sep("venv/bin/python")).to_string_lossy().as_ref(), "torch==2.7.1", "torchaudio==2.7.1", "--index-url", "https://download.pytorch.org/whl/cu128"]);
     assert_eq!(runs[4].args[4..], ["diffusers", "transformers", "accelerate", "scipy"]);
     let ready = json_of(&ws.join("ready.json"));
     assert_eq!((ready["music"].clone(), ready["sfx"].clone(), ready["python"].clone()), (json!(true), json!(true), json!(own.to_string_lossy())), "{ready}");
@@ -474,11 +479,11 @@ fn on_windows_bobs_own_python_comes_from_nuget() {
     }));
     let l = get_engine(&h, "engine:kokoro");
     assert_eq!(l["state"], "done", "{l}");
-    let py = h.root.join("home/python/python.exe");
+    let py = h.root.join(sep("home/python/python.exe"));
     assert_eq!(read(&py), "MZ python");
-    assert_eq!(read(&h.root.join("home/python/Lib/os.py")), "# os");
-    assert!(!h.root.join("home/python.nupkg.part").exists() && !h.root.join("home/python.download").exists());
-    let mark = json_of(&h.root.join("home/python/bob-python.json"));
+    assert_eq!(read(&h.root.join(sep("home/python/Lib/os.py"))), "# os");
+    assert!(!h.root.join(sep("home/python.nupkg.part")).exists() && !h.root.join(sep("home/python.download")).exists());
+    let mark = json_of(&h.root.join(sep("home/python/bob-python.json")));
     assert_eq!((mark["version"].clone(), mark["from"].clone()), (json!("3.12.10"), json!("https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg")));
     let runs = h.pc.runs.lock().unwrap().clone();
     // py -3.12 and py -3.11 asked first (no launcher here), then uv with only the computer's own Python allowed.
@@ -487,14 +492,14 @@ fn on_windows_bobs_own_python_comes_from_nuget() {
     assert_eq!(uv_runs.len(), 2);
     assert_eq!(uv_runs[0].env.get("UV_PYTHON_PREFERENCE").map(String::as_str), Some("only-system"));
     assert!(!uv_runs[0].env.contains_key("UV_PYTHON_INSTALL_DIR"));
-    assert_eq!(uv_runs[1].args[3], h.root.join("home/audio-workshop/venv-kokoro").join("Scripts").join("python.exe").to_string_lossy());
+    assert_eq!(uv_runs[1].args[3], h.root.join(sep("home/audio-workshop/venv-kokoro")).join("Scripts").join("python.exe").to_string_lossy());
 
     // A package that came through damaged is refused (and not tried again: it names Python).
-    std::fs::remove_dir_all(h.root.join("home/python")).unwrap();
+    std::fs::remove_dir_all(h.root.join(sep("home/python"))).unwrap();
     h.brain.shop().use_pins(pins_with(|p| p["audio"]["ownPython"]["sha256"] = json!("0".repeat(64))));
     let l = get_engine(&h, "engine:kokoro");
     assert_eq!((l["state"].clone(), l["error"].clone()), (json!("failed"), json!("The Python download came through damaged (checksum didn't match). Press Try again.")), "{l}");
-    assert!(!h.root.join("home/python.nupkg.part").exists());
+    assert!(!h.root.join(sep("home/python.nupkg.part")).exists());
 }
 
 fn wheel(name: &str, body: &[u8]) -> Value {
@@ -515,11 +520,11 @@ fn the_3d_workshop_sets_up_and_says_when_a_model_is_gated() {
     let h = home("model3d", port, true);
     uv_release(&h.pc, &uv_name, &uv_body);
     h.brain.shop().use_pins(pins_with(|p| p["model3d"]["addons"] = json!({ "release": "model3d-addons-t", "win-x64": [wheel("a-1-py3-none-any.whl", &w1), wheel("b-1-cp312-win_amd64.whl", &w2)] })));
-    let own = h.root.join("home/python/python.exe");
+    let own = h.root.join(sep("home/python/python.exe"));
     touch(&own);
     let l = get_engine(&h, "engine:model3d");
     assert_eq!(l["state"], "done", "{l}");
-    let shop = h.root.join("home/3d-workshop");
+    let shop = h.root.join(sep("home/3d-workshop"));
     let vpy = shop.join("venv").join("Scripts").join("python.exe").to_string_lossy().into_owned();
     let runs = h.pc.runs.lock().unwrap().clone();
     assert_eq!(runs[0].args, ["--version"], "the Python found is checked for 3.12");
@@ -531,13 +536,13 @@ fn the_3d_workshop_sets_up_and_says_when_a_model_is_gated() {
     assert_eq!(runs[3].args, ["pip", "install", "--python", &vpy, "--no-deps", &wdir.join("a-1-py3-none-any.whl").to_string_lossy(), &wdir.join("b-1-cp312-win_amd64.whl").to_string_lossy()]);
     assert_eq!(read(&wdir.join("b-1-cp312-win_amd64.whl")), "wheel two");
     assert!(runs[4].args.contains(&"triton-windows>=3.3,<3.4".to_string()) && runs[4].args.ends_with(&["--index-strategy".to_string(), "unsafe-best-match".into()]));
-    assert_eq!(read(&shop.join("trellis2/trellis2/__init__.py")), "# trellis");
-    assert_eq!(json_of(&shop.join("trellis2/bob-trellis2.json"))["commit"], commit);
+    assert_eq!(read(&shop.join(sep("trellis2/trellis2/__init__.py"))), "# trellis");
+    assert_eq!(json_of(&shop.join(sep("trellis2/bob-trellis2.json")))["commit"], commit);
     let weights = &runs[5];
     assert_eq!((weights.exe.as_str(), weights.args[0].as_str()), (vpy.as_str(), Path::new("/nonexistent-app/model3d/bob-trellis.py").to_string_lossy().as_ref()));
     assert_eq!((weights.env.get("HF_TOKEN").map(String::as_str), weights.env.get("PYTHONUNBUFFERED").map(String::as_str)), (Some("hf_test"), Some("1")));
     let job: Value = serde_json::from_str(&weights.input).unwrap();
-    assert_eq!((job["action"].clone(), job["models"].clone()), (json!("download"), json!(h.root.join("home/models/bob/3d").to_string_lossy())));
+    assert_eq!((job["action"].clone(), job["models"].clone()), (json!("download"), json!(h.root.join(sep("home/models/bob/3d")).to_string_lossy())));
     let ready = json_of(&shop.join("ready.json"));
     assert_eq!((ready["ready"].clone(), ready["python"].clone(), ready["release"].clone(), ready["trellis"].clone()), (json!(true), json!(own.to_string_lossy()), json!("model3d-addons-t"), json!(commit)), "{ready}");
     assert!(read(&shop.join("ready.json")).contains("\n  \"ready\": true"), "two-space JSON, as Node writes it");
@@ -598,13 +603,13 @@ fn libreoffice_unpacks_with_msiexec_and_its_line_as_written() {
     h.brain.shop().use_pins(pins_with(|p| p["office"] = pin("https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.2.2/win/x86_64/LibreOffice_test_Win_x86-64.msi")));
     let l = get_engine(&h, "engine:libreoffice");
     assert_eq!((l["state"].clone(), l["note"].clone()), (json!("done"), json!("LibreOffice_test_Win_x86-64.msi (26.8.2.2)")), "{l}");
-    let folder = h.root.join("home/libreoffice");
+    let folder = h.root.join(sep("home/libreoffice"));
     let ran = h.pc.runs.lock().unwrap().clone();
     assert_eq!(ran.len(), 1);
     assert!(ran[0].exe.ends_with("msiexec.exe") && ran[0].exe.starts_with("C:\\Windows"), "{}", ran[0].exe);
-    let msi_path = h.root.join("home/libreoffice-download/LibreOffice_test_Win_x86-64.msi");
+    let msi_path = h.root.join(sep("home/libreoffice-download/LibreOffice_test_Win_x86-64.msi"));
     assert_eq!(ran[0].args[0], format!("/a \"{}\" /qn TARGETDIR=\"{}\"", msi_path.to_string_lossy(), folder.to_string_lossy()));
-    assert!(folder.join("program/soffice.exe").exists() && !h.root.join("home/libreoffice-download").exists());
+    assert!(folder.join(sep("program/soffice.exe")).exists() && !h.root.join(sep("home/libreoffice-download")).exists());
     let mark = json_of(&folder.join("bob-libreoffice.json"));
     assert_eq!((mark["version"].clone(), mark["asset"].clone()), (json!("26.8.2.2"), json!("LibreOffice_test_Win_x86-64.msi")));
     assert_eq!(engine_row(&h.brain, "libreoffice")["installed"], true);
@@ -629,8 +634,8 @@ fn a_zip_engine_on_linux_without_unzip_uses_bobs_own() {
     h.pc.pages.lock().unwrap().insert(format!("https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/{tested}"), json!({ "tag_name": tested, "assets": [a] }));
     let l = get_engine(&h, "engine:llamacpp");
     assert_eq!(l["state"], "done", "{l}");
-    let dir = h.root.join("home/llama.cpp");
+    let dir = h.root.join(sep("home/llama.cpp"));
     assert_eq!(read(&dir.join("llama-server")), "server");
-    assert!(dir.join("libllama.so").exists() && !h.root.join("home/llama.cpp.unzip").exists() && !dir.join(format!("{name}.part")).exists());
+    assert!(dir.join("libllama.so").exists() && !h.root.join(sep("home/llama.cpp.unzip")).exists() && !dir.join(format!("{name}.part")).exists());
     assert!(h.pc.runs.lock().unwrap().is_empty(), "no outside program ran");
 }
