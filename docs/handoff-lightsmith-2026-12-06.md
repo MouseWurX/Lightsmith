@@ -87,9 +87,9 @@ brain on by default, an installer, and a test on the owner's desktop and laptop.
 4. Test on the owner's desktop and laptop (speed, memory, that it is usable), then the switch-over plan in section 2.
 5. #18 memory ladder: wire the hooks, run it on the desktop (needs the owner's go), then decide default.
 6. Release tooling from RELEASES.md: `release.yml`, `[workspace.package]` version, `rust-toolchain.toml`.
-7. The Lab: Bob draft PR #450 holds the Lab Workbench, rented quants and cuts, the rental chat that makes lessons, merge
-   methods and the parent council (Models project). When Lightsmith replaces Bob, these flows need porting. A Lab the owner can run himself (making quants and cuts without an agent). The Models project builds the method; the
-   screens are here. Bob draft PR #450 started a Lab Workbench in Bob; port the design, don't extend Bob.
+7. The Lab the owner can run himself (quants and cuts without an agent). Bob draft PR #450 holds the Lab Workbench,
+   rented quants and cuts, the rental chat that makes lessons, merge methods, and the parent council's start. The
+   Models project owns the methods; the screens come here. Port the design when Lightsmith replaces Bob; don't extend Bob.
 8. Quick cube: save the view and zoom between runs (`View::to_array` and `zoom`); promised, not done.
 9. #21 guess dial: sets `LLAMA_SPEC_WIDTH=auto` only when the Conductor is on and a guesser is loaded (a hand-set value
    wins); needs Lamplight 0224 (in `lamplight-next`, Lamplight 48). The Conductor already drops the MTP head, so it
