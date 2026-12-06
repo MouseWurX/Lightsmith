@@ -1,0 +1,97 @@
+{
+  "plugins": [
+    {
+      "description": "Word, number and board games with the assistant: twenty questions, hangman, trivia, chess and more. The app keeps score and checks every move.",
+      "files": [
+        {
+          "path": "pages/games.json",
+          "sha256": "f3e94e3073224cce555dbd087b88a430320124132fdb6196c0282bfb1c89c1fe",
+          "size": 72,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/games/pages/games.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "e75e4c0d09a188dd8ba9601d1d664bc4a59ad8c0ac5f6e8ff93cc1a0e4cff2c9",
+          "size": 285,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/games/plugin.json"
+        }
+      ],
+      "id": "games",
+      "name": "Games",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "description": "A tabletop role-playing game with the assistant as game master. Pick a setting and a character, play cards, roll dice and keep campaigns between sessions.",
+      "files": [
+        {
+          "path": "pages/adventure.json",
+          "sha256": "a4712f63c8bbd5077df9920ad0c57920d7013fec7fb4440d4bf38193b1627e5e",
+          "size": 81,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/adventure/pages/adventure.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "7cd85ae502ef2d8538132076eab285bc67f33eed31e301c0d4037ab0976df318",
+          "size": 309,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/adventure/plugin.json"
+        }
+      ],
+      "id": "adventure",
+      "name": "Adventure",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "description": "A tile-map role-playing game. Explore generated lands, towns and dungeons; bosses you beat raise your Adventure characters.",
+      "files": [
+        {
+          "path": "pages/journey.json",
+          "sha256": "ef09817ba5d155d063cb7aa4fd742defe48862ac28cb8cd35635f7738147bed4",
+          "size": 76,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/journey/pages/journey.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "1015846932200fe94e8d305741431dcd063d2560d22a34485a42134a235173c0",
+          "size": 272,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/journey/plugin.json"
+        }
+      ],
+      "id": "journey",
+      "name": "Journey",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "description": "Early preview. Spoken cockpit callouts from Star Citizen telemetry, tested against recorded sessions. Reading the live game is Windows only and not built yet.",
+      "files": [
+        {
+          "path": "pages/copilot.json",
+          "sha256": "91e39bd115ea9222c2e196d8af7514398e56909849e34922b3553dd9411c53f3",
+          "size": 90,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/pages/copilot.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "ebc03656c511adae53bf4059f3bf3c2cb6d78bde68980b9937528a95331b6b1e",
+          "size": 424,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
+        }
+      ],
+      "id": "star-citizen",
+      "name": "Star Citizen co-pilot",
+      "permissions": [
+        "files"
+      ],
+      "version": "0.1.0"
+    }
+  ],
+  "version": 1
+}

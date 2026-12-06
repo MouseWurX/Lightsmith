@@ -1,0 +1,8 @@
+{
+  "id": "games",
+  "name": "Games",
+  "version": "1.0.0",
+  "permissions": ["brain"],
+  "pages": ["pages/games.json"],
+  "description": "Word, number and board games with the assistant: twenty questions, hangman, trivia, chess and more. The app keeps score and checks every move."
+}
