@@ -45,6 +45,8 @@ Several agents and people work here, often one after another with no shared chat
 - **Handing over unfinished work:** end the PR description with a `## Handoff` section: where it stands, the next
   step, and anything that failed. The next agent starts there.
 - **Read code instead of guessing.** Check the file before you describe it.
+- **Current project handoff:** [docs/handoff-lightsmith-2026-12-06.md](docs/handoff-lightsmith-2026-12-06.md) (state,
+  open work in order, and the handshake with the old project).
 
 ## Verify (one command)
 
