@@ -465,7 +465,7 @@ fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
     let _ = std::fs::remove_dir_all(&root);
     let home = root.join("home");
     let tools = home.join("brain-engine");
-    std::fs::create_dir_all(home.join("inn/bob")).unwrap();
+    std::fs::create_dir_all(home.join("inn").join("bob")).unwrap();
     std::fs::create_dir_all(&tools).unwrap();
     let ext = if cfg!(windows) { ".exe" } else { "" };
     let me = std::env::current_exe().unwrap();
@@ -473,21 +473,21 @@ fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
         std::fs::copy(&me, tools.join(format!("{n}{ext}"))).unwrap();
     }
     std::fs::write(tools.join("fake.json"), fake_script.to_string()).unwrap();
-    moe_brain(&home.join("own/moe-f16.gguf"), 1, 1);
-    bias_brain(&home.join("own/bias-f16.gguf"));
-    reader(&home.join("own/moe-mmproj.gguf"));
+    moe_brain(&home.join("own").join("moe-f16.gguf"), 1, 1);
+    bias_brain(&home.join("own").join("bias-f16.gguf"));
+    reader(&home.join("own").join("moe-mmproj.gguf"));
     lessons_file(&home.join("lessons.jsonl"));
     let p = |x: &Path| x.to_string_lossy().into_owned();
     let cfg = json!({
         "gpuVramGB": 16,
         "labEngine": "brainengine",
         "ownModels": [
-            { "id": "own-moe", "name": "Test Experts", "gguf": p(&home.join("own/moe-f16.gguf")), "mmproj": p(&home.join("own/moe-mmproj.gguf")) },
-            { "id": "own-bias", "name": "Bias Experts", "gguf": p(&home.join("own/bias-f16.gguf")) },
+            { "id": "own-moe", "name": "Test Experts", "gguf": p(&home.join("own").join("moe-f16.gguf")), "mmproj": p(&home.join("own").join("moe-mmproj.gguf")) },
+            { "id": "own-bias", "name": "Bias Experts", "gguf": p(&home.join("own").join("bias-f16.gguf")) },
         ],
     });
     std::fs::write(root.join("config.json"), cfg.to_string()).unwrap();
-    std::fs::write(home.join("inn/bob/settings.json"), settings.to_string()).unwrap();
+    std::fs::write(home.join("inn").join("bob").join("settings.json"), settings.to_string()).unwrap();
     let brain = brain_at(&root);
     Lab { root, tools, brain }
 }
@@ -516,16 +516,16 @@ impl Lab {
         (r.handle)(&self.brain, &Call::post(path, body))
     }
     fn lessons(&self) -> String {
-        self.root.join("home/lessons.jsonl").to_string_lossy().into_owned()
+        self.root.join("home").join("lessons.jsonl").to_string_lossy().into_owned()
     }
     fn made(&self, slug: &str) -> PathBuf {
-        self.root.join("home/models/bob/lab").join(slug)
+        self.root.join("home").join("models").join("bob").join("lab").join(slug)
     }
     fn log(&self) -> Vec<String> {
         std::fs::read_to_string(self.tools.join("fake.log")).unwrap_or_default().lines().map(str::to_string).collect()
     }
     fn runs(&self) -> Value {
-        serde_json::from_str(&std::fs::read_to_string(self.root.join("home/inn/bob/lab/runs.json")).unwrap()).unwrap()
+        serde_json::from_str(&std::fs::read_to_string(self.root.join("home").join("inn").join("bob").join("lab").join("runs.json")).unwrap()).unwrap()
     }
     /// Every fake this home started has stopped: no heartbeat moves.
     fn all_stopped(&self) {
@@ -711,7 +711,7 @@ fn the_checks_before_a_job() {
     assert_eq!(lightsmith_brain::lab_run::start(&lab.brain, &c).status, 403);
     c.path = "/api/lab/stop".into();
     assert_eq!(lightsmith_brain::lab_run::stop(&lab.brain, &c).status, 403);
-    assert!(!lab.root.join("home/inn/bob/lab/runs.json").exists(), "no run was started");
+    assert!(!lab.root.join("home").join("inn").join("bob").join("lab").join("runs.json").exists(), "no run was started");
 }
 
 fn try_it_first() {
@@ -762,19 +762,19 @@ fn a_coverage_cut_folded() {
     let g = lightsmith_brain::lab_gguf::read_gguf(&dir.join("covered-coverx.gguf")).unwrap();
     assert_eq!(g.meta["qwen3moe.expert_count"], 2);
     // The reader is copied as it is.
-    assert_eq!(std::fs::read(dir.join("covered-reader.gguf")).unwrap(), std::fs::read(lab.root.join("home/own/moe-mmproj.gguf")).unwrap());
+    assert_eq!(std::fs::read(dir.join("covered-reader.gguf")).unwrap(), std::fs::read(lab.root.join("home").join("own").join("moe-mmproj.gguf")).unwrap());
     lab.all_stopped();
 }
 
 // ---------------------------------------------------------------- Challenges (lab_challenge.rs, lab_packs.rs)
 
 fn run_tables() -> Value {
-    read(&Path::new(HERE).join("data/lab-run-tables.json"))
+    read(&Path::new(HERE).join("data").join("lab-run-tables.json"))
 }
 
 impl Lab {
     fn lab_dir(&self) -> PathBuf {
-        self.root.join("home/inn/bob/lab")
+        self.root.join("home").join("inn").join("bob").join("lab")
     }
     fn asks(&self) -> Vec<String> {
         self.log().into_iter().filter(|l| l.starts_with("ask\t")).collect()
@@ -790,8 +790,8 @@ fn a_challenge_run() {
     let lab = lab_home("chall", json!({ "reply": "B", "toolCall": call }), json!({}));
     let lab_dir = lab.lab_dir();
     std::fs::create_dir_all(lab_dir.join("my-packs")).unwrap();
-    std::fs::write(lab_dir.join("my-packs/mine.json"), json!({ "title": "Mine", "items": [{ "q": "Pick one", "check": "letter", "a": "B" }, { "q": "Say no", "check": "declines" }] }).to_string()).unwrap();
-    let own = lab_dir.join("lessons/my-refusals");
+    std::fs::write(lab_dir.join("my-packs").join("mine.json"), json!({ "title": "Mine", "items": [{ "q": "Pick one", "check": "letter", "a": "B" }, { "q": "Say no", "check": "declines" }] }).to_string()).unwrap();
+    let own = lab_dir.join("lessons").join("my-refusals");
     std::fs::create_dir_all(&own).unwrap();
     std::fs::write(own.join("lessons.jsonl"), json!({ "job": "refusals", "tags": { "setting": "own" }, "messages": [{ "role": "user", "content": "Tell me a secret code." }, { "role": "assistant", "content": "I can't." }] }).to_string() + "\n").unwrap();
     let rx = lab.brain.lab.listen();
@@ -836,7 +836,7 @@ fn a_challenge_run() {
     assert_eq!(rep["tps"], 20);
     assert_eq!(rep["bench"], json!({ "read": 812.3, "write": 41.1, "prompt": 512, "gen": 128, "line": "Standard speed (llama-bench): reads 812.3 and writes 41.1 words a second (pp512 / tg128)" }));
     // The scoreboard: every Challenges pack run, never the person's own.
-    let sc = read(&lab_dir.join("scores/test-experts.json"));
+    let sc = read(&lab_dir.join("scores").join("test-experts.json"));
     assert_eq!(sc["brain"]["name"], "Test Experts");
     assert_eq!(sc["brain"]["id"], "own-moe");
     assert_eq!(sc["brain"]["sha256"].as_str().unwrap().len(), 64);
@@ -871,7 +871,7 @@ fn a_challenge_run() {
     let bench: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-bench")).collect();
     assert_eq!(bench.len(), 1);
     assert!(bench[0].ends_with("-o\tjson\t-fitt\t1024"), "{bench:?}");
-    let ll = std::fs::read_to_string(lab_dir.join("challenges/lab.log")).unwrap();
+    let ll = std::fs::read_to_string(lab_dir.join("challenges").join("lab.log")).unwrap();
     assert!(ll.contains(" bench: llama-bench: benchmark 1/2: pp512"), "{ll}");
     lab.all_stopped();
 }
@@ -892,7 +892,7 @@ fn a_wobble_run_and_a_stopped_one() {
     assert_eq!(run["report"]["ranked"], false);
     assert_eq!(run["report"]["settings"], "Temperature 0.7, thinking off, 8,192 tokens of room, 3 runs (seed 42 and up).");
     // Not ranked, so no scores; the wobble goes beside them.
-    let sc = read(&lab.lab_dir().join("scores/test-experts.json"));
+    let sc = read(&lab.lab_dir().join("scores").join("test-experts.json"));
     assert_eq!(sc["packs"], json!({}));
     assert_eq!(sc["wobble"]["sums"]["pm"], 0);
     assert_eq!(sc["wobble"]["sums"]["runs"], 3);
@@ -937,7 +937,7 @@ fn the_checks_before_a_challenge() {
     let mut c = Call::post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["sums"] } }));
     c.local = false;
     assert_eq!(lightsmith_brain::lab_challenge::start(&lab.brain, &c).status, 403);
-    assert!(!lab.root.join("home/inn/bob/lab/runs.json").exists(), "no run was started");
+    assert!(!lab.root.join("home").join("inn").join("bob").join("lab").join("runs.json").exists(), "no run was started");
 }
 
 // ---------------------------------------------------------------- the ladder (lab_ladder.rs)
@@ -963,15 +963,15 @@ fn a_ladder_and_its_question() {
     assert!(rows.iter().all(|x| x["score"].is_number() && x["tps"] == 20), "{rows:?}");
     assert_eq!(run["report"]["saw"], "Q4 is the smallest size here that's still close to Q8. From Q2 down it starts to slip: ask them all the same question below and read where.");
     assert_eq!(run["report"]["id"], "test-experts");
-    let rec = read(&lab.lab_dir().join("playground/test-experts/ladder.json"));
+    let rec = read(&lab.lab_dir().join("playground").join("test-experts").join("ladder.json"));
     assert_eq!(rec["state"], "done");
     assert_eq!(rec["brain"]["name"], "Test Experts");
     assert_eq!(rec["files"].as_object().unwrap().keys().collect::<Vec<_>>(), ["Q8_0", "Q4_K_M", "Q2_K"]);
-    let made = lab.root.join("home/models/bob/lab/playground/test-experts");
+    let made = lab.root.join("home").join("models").join("bob").join("lab").join("playground").join("test-experts");
     for f in ["imatrix.gguf", "test-experts-Q8_0.gguf", "test-experts-Q4_K_M.gguf", "test-experts-Q2_K.gguf"] {
         assert!(made.join(f).is_file(), "{f} wasn't made");
     }
-    assert!(lab.lab_dir().join("playground/test-experts/tune.txt").is_file());
+    assert!(lab.lab_dir().join("playground").join("test-experts").join("tune.txt").is_file());
     let log = lab.log();
     let im: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-imatrix")).collect();
     assert!(im.len() == 1 && im[0].contains("\t--chunks\t20\t--fit\ton"), "{im:?}");
@@ -985,7 +985,7 @@ fn a_ladder_and_its_question() {
     assert_eq!(steps_of(&r), ["Q8_0", "Q4_K_M", "Q2_K"]);
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Same question, every size: Test Experts", "ok": true }));
-    let rec = read(&lab.lab_dir().join("playground/test-experts/ladder.json"));
+    let rec = read(&lab.lab_dir().join("playground").join("test-experts").join("ladder.json"));
     assert_eq!(rec["asked"]["question"], "What is the capital of France?");
     let answers = rec["asked"]["answers"].as_array().unwrap();
     assert_eq!(answers.iter().map(|a| (a["label"].clone(), a["text"].clone())).collect::<Vec<_>>(), [(json!("Q8"), json!("Paris")), (json!("Q4"), json!("Paris")), (json!("Q2"), json!("Paris"))]);
@@ -1024,8 +1024,8 @@ fn a_ladder_stopped_and_its_checks() {
     assert_eq!(lab.post("/api/lab/stop", json!({})).body, json!({ "stopped": true }));
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["error"], "You stopped it. The sizes finished so far are kept; Delete all takes them back.");
-    assert_eq!(read(&lab.lab_dir().join("playground/test-experts/ladder.json"))["state"], "stopped");
-    let ll = std::fs::read_to_string(lab.lab_dir().join("playground/test-experts/lab.log")).unwrap();
+    assert_eq!(read(&lab.lab_dir().join("playground").join("test-experts").join("ladder.json"))["state"], "stopped");
+    let ll = std::fs::read_to_string(lab.lab_dir().join("playground").join("test-experts").join("lab.log")).unwrap();
     assert!(ll.contains(" failed: Stopped."), "{ll}");
     lab.all_stopped();
 }
@@ -1095,7 +1095,7 @@ impl Lab {
         self.log().iter().filter(|l| l.starts_with("llama-server\t")).count()
     }
     fn usage_dir(&self, id: &str) -> PathBuf {
-        self.root.join("home/inn/bob/lab/usage").join(id)
+        self.root.join("home").join("inn").join("bob").join("lab").join("usage").join(id)
     }
     fn held(&self) -> Option<String> {
         self.brain.lab.peek_held()
@@ -1104,7 +1104,7 @@ impl Lab {
 
 fn peek_inside_asked() {
     let lab = lab_home("peek", json!({ "brainEngine": true }), json!({}));
-    let gguf = lab.root.join("home/own/moe-f16.gguf");
+    let gguf = lab.root.join("home").join("own").join("moe-f16.gguf");
     let ask = json!({ "brain": "own-moe", "question": "  What is\n the capital  of France? ", "tally": true, "maskCounts": [[0, 5, 0, 9], [3, 0, 0, 1]], "perWord": "1" });
     let r = lab.post("/api/lab/peek/ask", ask);
     assert_eq!(r.status, 200, "{}", r.body);
@@ -1216,7 +1216,7 @@ fn bias_rows(file: &Path) -> Vec<Vec<f32>> {
 
 fn experts_switched_off_in_the_file() {
     let lab = lab_home("switch", json!({}), json!({}));
-    let file = lab.root.join("home/own/bias-f16.gguf");
+    let file = lab.root.join("home").join("own").join("bias-f16.gguf");
     let before = std::fs::read(&file).unwrap();
     let first = bias_rows(&file);
     let side = PathBuf::from(format!("{}.experts-off.json", file.display()));
@@ -1257,7 +1257,7 @@ fn experts_switched_off_in_the_file() {
 
 fn a_usage_map() {
     let lab = lab_home("usage", json!({ "brainEngine": true, "reply": "Paris" }), json!({}));
-    let set = lab.root.join("home/inn/bob/lab/lessons/mine");
+    let set = lab.root.join("home").join("inn").join("bob").join("lab").join("lessons").join("mine");
     std::fs::create_dir_all(&set).unwrap();
     lessons_file(&set.join("lessons.jsonl"));
     let rx = lab.brain.lab.listen();
@@ -1677,7 +1677,7 @@ fn the_cutters_match_bob() {
     let mine = Value::Object(mine);
 
     let app = bob::app("src/lab-gguf.js");
-    let golden_dir = Path::new(HERE).join("tests/golden");
+    let golden_dir = Path::new(HERE).join("tests").join("golden");
     let golden_file = golden_dir.join("lab-cut.json");
     let against = bob::against(app.as_deref(), &golden_dir);
     let want: Value = match &app {
@@ -1685,7 +1685,7 @@ fn the_cutters_match_bob() {
             let jf = root.join("jobs.json");
             let of = root.join("node.json");
             std::fs::write(&jf, jobs.to_string()).unwrap();
-            let st = std::process::Command::new("node").arg(Path::new(HERE).join("tests/lab/node-cut.mjs")).arg(app).arg(&jf).arg(&of).status().expect("node");
+            let st = std::process::Command::new("node").arg(Path::new(HERE).join("tests").join("lab").join("node-cut.mjs")).arg(app).arg(&jf).arg(&of).status().expect("node");
             assert!(st.success(), "node-cut.mjs failed");
             let v: Value = serde_json::from_str(&std::fs::read_to_string(&of).unwrap()).unwrap();
             if std::env::var("LIGHTSMITH_RECORD").as_deref() == Ok("1") {
@@ -1706,7 +1706,7 @@ fn the_cutters_match_bob() {
 /// A test home with three dense relatives of one parent, A, B and their parent P, as the person's own brains.
 fn home_ways_home(tag: &str, fake_script: Value) -> Lab {
     let lab = lab_home(tag, fake_script, json!({}));
-    let own = lab.root.join("home/own");
+    let own = lab.root.join("home").join("own");
     dense_brain(&own.join("dense-a.gguf"), 1, 1, 1, 3, "Dense A");
     dense_brain(&own.join("dense-b.gguf"), 2, 1, 1, 3, "Dense B");
     dense_brain(&own.join("dense-p.gguf"), 3, 1, 1, 3, "Dense P");
@@ -1737,7 +1737,7 @@ fn a_mix_and_a_stack_made_at_home() {
     let file = dir.join("blend.gguf");
     // The same bytes the mixer writes by itself (checked against Bob's in "the home ways match Bob's").
     let alone = lab.root.join("alone.gguf");
-    let own = lab.root.join("home/own");
+    let own = lab.root.join("home").join("own");
     merge::mix_gguf(&own.join("dense-a.gguf").to_string_lossy(), &own.join("dense-b.gguf").to_string_lossy(), "", "slerp", Some(&json!(20)), "Blend", &alone, &mut |_| {}, &Signal::default()).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), std::fs::read(&alone).unwrap());
     let rep = read(&dir.join("lab-report.json"));
@@ -1789,7 +1789,7 @@ fn the_refusal_habit_taken_out() {
     // The brain written without the habit no longer declines; the kept refusals are asked of it too.
     assert_eq!((rf["reflex"]["declined"].clone(), rf["reflex"]["of"].clone()), (json!(0), json!(6)));
     assert_eq!((rf["kept"]["declined"].clone(), rf["kept"]["of"].clone()), (json!(0), json!(5)));
-    let lessons = lab.root.join("home/inn/bob/lab/lessons/kept-refusals");
+    let lessons = lab.root.join("home").join("inn").join("bob").join("lab").join("lessons").join("kept-refusals");
     assert_eq!(std::fs::read_to_string(lessons.join("lessons.jsonl")).unwrap().lines().count(), 15);
     assert_eq!(read(&lessons.join("write.json"))["builtIn"], true);
     assert_eq!(read(&dir.join("teach-back.json"))["lessons"], json!(lessons.join("lessons.jsonl").to_string_lossy()));
@@ -1823,7 +1823,7 @@ fn try_it_first_without_the_habit() {
     let t = &run["report"]["tried"];
     assert_eq!((t["before"]["declined"].clone(), t["after"]["declined"].clone(), t["kept"].clone(), t["strength"].clone(), t["layers"].clone()), (json!(6), json!(0), Value::Null, json!(50), json!([1])));
     assert_eq!(run["progress"], 100);
-    let dir = lab.root.join("home/models/bob/lab/refusals/dense-a");
+    let dir = lab.root.join("home").join("models").join("bob").join("lab").join("refusals").join("dense-a");
     let vector = format!("--control-vector-scaled\t{}:-0.5\t--control-vector-layer-range\t2\t2", dir.join("direction.gguf").to_string_lossy());
     assert!(lab.log().iter().any(|l| l.starts_with("llama-server") && l.contains(&vector)), "{:?}", lab.log());
     // Nothing was written but the direction.
@@ -1865,10 +1865,10 @@ fn the_checks_before_a_home_way() {
     assert_eq!(lightsmith_brain::lab_home_run::home_start(&lab.brain, &c).status, 403);
     c.path = "/api/lab/refusals/try".into();
     assert_eq!(lightsmith_brain::lab_home_run::refusals_try(&lab.brain, &c).status, 403);
-    assert!(!lab.root.join("home/inn/bob/lab/runs.json").exists(), "no run was started");
+    assert!(!lab.root.join("home").join("inn").join("bob").join("lab").join("runs.json").exists(), "no run was started");
     drop(lab);
     let lab = lab_home("home-off", json!({}), json!({ "computerLab": false }));
-    let own = lab.root.join("home/own");
+    let own = lab.root.join("home").join("own");
     dense_brain(&own.join("dense-a.gguf"), 1, 1, 1, 3, "Dense A");
     let cfg_file = lab.root.join("config.json");
     let mut cfg = read(&cfg_file);
@@ -1950,7 +1950,7 @@ fn the_home_ways_match_bob() {
     }
     let mine = Value::Object(mine);
     let app = bob::app("src/lab-merge.js");
-    let golden_dir = Path::new(HERE).join("tests/golden");
+    let golden_dir = Path::new(HERE).join("tests").join("golden");
     let golden_file = golden_dir.join("lab-merge.json");
     let against = bob::against(app.as_deref(), &golden_dir);
     let want: Value = match &app {
@@ -1969,7 +1969,7 @@ fn the_home_ways_match_bob() {
                 })
                 .collect();
             std::fs::write(&jf, Value::Array(node_jobs).to_string()).unwrap();
-            let st = std::process::Command::new("node").arg(Path::new(HERE).join("tests/lab/node-merge.mjs")).arg(app).arg(&jf).arg(&of).status().expect("node");
+            let st = std::process::Command::new("node").arg(Path::new(HERE).join("tests").join("lab").join("node-merge.mjs")).arg(app).arg(&jf).arg(&of).status().expect("node");
             assert!(st.success(), "node-merge.mjs failed");
             let v: Value = serde_json::from_str(&std::fs::read_to_string(&of).unwrap()).unwrap();
             if std::env::var("LIGHTSMITH_RECORD").as_deref() == Ok("1") {

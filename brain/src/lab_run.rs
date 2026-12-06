@@ -317,6 +317,15 @@ pub fn dir_log(dir: PathBuf) -> impl Fn(&str) {
 }
 
 /// path.basename.
+/// A program's plain name for a message: no folder, and no ".exe" on Windows (the same words on every system).
+fn program_name(p: &Path) -> String {
+    let b = base(p);
+    match b.len().checked_sub(4) {
+        Some(i) if b.is_char_boundary(i) && b[i..].eq_ignore_ascii_case(".exe") => b[..i].to_string(),
+        _ => b,
+    }
+}
+
 pub(crate) fn base(p: &Path) -> String {
     crate::lab_plans::basename(&js::ps(p))
 }
@@ -373,7 +382,7 @@ pub fn run_tool(exe: &Path, args: &[String], env: &[(String, String)], stop: &Si
         Some(code) => {
             let lines: Vec<&str> = t.split('\n').filter(|l| !l.is_empty()).collect();
             let last = lines[lines.len().saturating_sub(2)..].join(" | ");
-            Err(format!("{} stopped (code {}): {last}", base(exe), code.map(|c| c.to_string()).unwrap_or_else(|| "null".into())))
+            Err(format!("{} stopped (code {}): {last}", program_name(exe), code.map(|c| c.to_string()).unwrap_or_else(|| "null".into())))
         }
         None => Err(STOPPED.into()),
     }
@@ -1085,12 +1094,11 @@ impl Lab {
     /// lab.js freePeek: Peek inside's engine goes (any other Lab job, Stop on Peek inside, three idle minutes, or a
     /// trace-less engine). Its server is stopped after the lock is let go.
     pub fn free_peek(&self) {
-        let held = {
-            let mut st = self.lock();
-            st.peek_gen += 1;
-            st.peek.take()
-        };
-        drop(held);
+        // The engine stops before Peek inside says it holds none, so nothing sees "let go" while it still runs (on
+        // Windows a stopped process takes a moment). Stopping it doesn't need the Lab, so it can't wait on itself.
+        let mut st = self.lock();
+        st.peek_gen += 1;
+        st.peek = None;
     }
 
     /// Whether Peek inside's engine is held now, and for which brain file.
