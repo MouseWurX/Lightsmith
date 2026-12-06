@@ -37,6 +37,8 @@ pub struct Cactus {
 impl Cactus {
     /// Opens the engine library and loads Mirage's weights into it.
     pub fn open(engine: &Path, weights: &Path, threads: usize) -> Result<Cactus, String> {
+        // Before the engine starts its own threads: they inherit the limit.
+        let _ = crate::cpu::limit(threads);
         let weights_bytes = std::fs::read(weights).map_err(|e| format!("can't read the model file {} ({e})", weights.display()))?;
         // SAFETY: opening a library runs its initialisers. The file is the pinned, checksummed Cactus engine
         // (fetch.rs), and this runs in the helper process only.
@@ -104,6 +106,8 @@ impl Engine for Cactus {
     }
 
     fn set_threads(&mut self, threads: usize) {
+        // The engine's own setting is ignored on Windows (see cpu.rs), so the process limit does the work.
+        let _ = crate::cpu::limit(threads);
         // SAFETY: plain integer argument.
         unsafe { (self.set_threads)(threads.clamp(1, 256) as c_int) }
     }

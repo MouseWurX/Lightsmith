@@ -16,6 +16,7 @@
 
 pub mod cactus;
 pub mod client;
+pub mod cpu;
 pub mod engine;
 pub mod fetch;
 pub mod frame;

@@ -26,3 +26,12 @@ png = "0.18"
 [[bin]]
 name = "lightsmith-vision"
 path = "src/bin/lightsmith-vision.rs"
+
+# Why libc and windows-sys: Cactus's engine ignores its own thread setting on Windows (measured on npc: about ten
+# cores busy at any setting), so the helper limits itself instead: which cores it may run on (affinity) and a lower
+# priority, so a game keeps the CPU. Both are already in the workspace's lock file.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }

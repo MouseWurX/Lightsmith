@@ -1704,12 +1704,14 @@ dependencies = [
 name = "lightsmith-vision"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "libloading",
  "miniz_oxide 0.8.9",
  "png",
  "serde_json",
  "sha2",
  "ureq",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

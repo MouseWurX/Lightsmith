@@ -2,8 +2,8 @@
 //! the graphics card. During play it gets a small share; GUPPI (docs/guppi.md) may set the count itself instead.
 
 /// Threads for this computer: half the logical cores, at most 8, when nothing else needs them; one or two while a
-/// game runs. Unproven in our lab, as we have yet to test: the right numbers come from the npc measurements
-/// (docs/handoffs/mirage-vision.md).
+/// game runs. The helper enforces it with core affinity and a lower priority (cpu.rs), since the engine's own
+/// setting does nothing on Windows. Speed at each count with that limit is unproven in our lab, as we have yet to test.
 pub fn threads_for(logical_cores: usize, gaming: bool) -> usize {
     let cores = logical_cores.max(1);
     if gaming {
