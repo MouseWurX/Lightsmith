@@ -665,30 +665,23 @@
       "section": "appearance",
       "advanced": false,
       "label": "Theme",
-      "description": "The color theme for the whole app.",
+      "description": "The color theme for the whole window. System follows your computer's light or dark setting.",
       "type": "select",
-      "optionsFrom": "public/themes.js",
-      "default": "moondust",
+      "default": "system",
       "was": "Theme",
       "options": [
-        "inn",
-        "moondust",
-        "nightside",
-        "otterbend",
-        "rivercoil",
-        "emberfall",
-        "hullplate",
-        "homestead",
-        "sandbar",
-        "longthaw",
+        "system",
+        "dark",
+        "light",
         "hc-dark",
-        "hc-light",
-        "drydock",
-        "drydock-night",
-        "mercury",
-        "sodium",
-        "thallium",
-        "neon"
+        "hc-light"
+      ],
+      "optionLabels": [
+        "System",
+        "Dark",
+        "Light",
+        "High contrast dark",
+        "High contrast light"
       ]
     },
     {
@@ -696,21 +689,21 @@
       "section": "appearance",
       "advanced": true,
       "label": "Accent color",
-      "description": "The accent color for the Lamplight and Terminal themes, and the app icon.",
+      "description": "The accent color of the Dark and Light themes.",
       "type": "select",
       "options": [
-        "mercury",
         "sodium",
-        "neon",
-        "gas"
+        "mercury",
+        "thallium",
+        "neon"
       ],
       "optionLabels": [
-        "Mercury",
-        "Sodium",
-        "Neon",
-        "Gas"
+        "Amber",
+        "Blue",
+        "Green",
+        "Rose"
       ],
-      "default": "mercury",
+      "default": "sodium",
       "was": "Lamp"
     },
     {
@@ -718,10 +711,11 @@
       "section": "appearance",
       "advanced": true,
       "label": "Custom themes",
-      "description": "Create or edit your own theme on the Style page.",
+      "description": "Make and edit your own color themes. They appear in the Theme list.",
       "type": "action",
       "default": [],
-      "was": "Your own theme"
+      "was": "Your own theme",
+      "action": "Edit"
     },
     {
       "key": "textSize",

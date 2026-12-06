@@ -25,6 +25,8 @@ fn pages() -> Vec<Box<dyn Page>> {
     vec![
         Box::new(lightsmith_page_chat::ChatPage::new()),
         Box::new(lightsmith_page_lab::LabPage::new()),
+        Box::new(lightsmith_page_tools::ToolsPage::new()),
+        Box::new(lightsmith_page_tools::RoutinesPage::new()),
         Box::new(lightsmith_page_plugins::PluginsPage::new()),
         Box::new(lightsmith_page_settings::SettingsPage::new()),
     ]
@@ -71,7 +73,8 @@ impl App {
         lightsmith_ui::install(ctx, if o.light { Theme::light() } else { Theme::dark() });
         let brain = Brain::new(o.port);
         let c = ctx.clone();
-        let (cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        let (mut cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        cx.window = Some(ctx.clone());
         let mut cube = Cube::new();
         cube.set_on(cube_wanted(std::env::var("LIGHTSMITH_CUBE").ok().as_deref()));
         let (etx, events) = channel();

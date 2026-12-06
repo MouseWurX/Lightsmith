@@ -1561,8 +1561,15 @@ impl Desk {
             return;
         }
         let link = self.inner.setup.link.clone();
-        let ctx = Some(flow::LOW_CTX);
-        if !link.loaded(&model, ctx) {
+        // One brain: the main brain already held, at whatever size, stays as it is (no reload for size alone); one
+        // not held loads at the chat brain's size, as every step of a job asks.
+        let held = link.current().is_some_and(|(m, _)| m == model);
+        let (keep, ctx) = match flow::one_brain_ctx(cfg, held) {
+            Some(None) => (true, None),
+            Some(size) => (false, size),
+            None => (false, Some(flow::LOW_CTX)),
+        };
+        if !keep && !link.loaded(&model, ctx) {
             self.set_state("waking", "Waking up...", Some(json!(model)), None);
             self.inner.bus.send(json!({ "type": "brain" }));
             let _ = link.ensure(&model, ctx, &mut |_, _| {});
@@ -2359,6 +2366,10 @@ impl Driver for Live<'_> {
             Some((m, c)) if m == model && (asked.is_none() || c == asked) => c,
             _ => asked,
         }
+    }
+
+    fn holds(&self, model: &str) -> bool {
+        self.link.current().is_some_and(|(m, _)| m == model)
     }
 
     fn sticky(&self) -> Vec<String> {
