@@ -32,6 +32,9 @@ pub struct Ctx {
     pub brain: Brain,
     /// Set by a page to bring another page to the front (by id) at the end of this frame.
     pub go_to: Option<&'static str>,
+    /// Set by a page to open this saved chat (its session id) in Chat; set `go_to` to "chat" with it. The chat page
+    /// takes it the next time it is drawn.
+    pub open_chat: Option<String>,
     /// Status line text for the window footer (cleared each frame by the window).
     pub status: Option<String>,
     /// Pages to add to the rail at the end of this frame (installed plugins). They go after the Main pages, get
@@ -46,7 +49,7 @@ pub struct Ctx {
 impl Ctx {
     pub fn new(brain: Brain, repaint: impl Fn() + Send + Sync + 'static) -> (Self, Receiver<Reply>) {
         let (tx, rx) = std::sync::mpsc::channel();
-        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
+        (Ctx { brain, go_to: None, open_chat: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
     }
 
     /// Runs a brain call off the drawing thread. `f` gets a clone of the brain client; its result arrives at the

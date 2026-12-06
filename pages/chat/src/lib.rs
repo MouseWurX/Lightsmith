@@ -412,5 +412,9 @@ impl Page for ChatPage {
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) { view::show(self, ui, cx); }
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
+        // Another page (Projects) asked for a chat: open it, and fetch the list again in case its pins changed.
+        if let Some(id) = cx.open_chat.take() { self.load_chats(cx); self.open_chat(&id, cx); }
+        view::show(self, ui, cx);
+    }
 }

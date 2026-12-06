@@ -23,4 +23,5 @@ lightsmith-ui = { path = "../ui" }
 lightsmith-page-chat = { path = "../pages/chat" }
 lightsmith-page-lab = { path = "../pages/lab" }
 lightsmith-page-plugins = { path = "../pages/plugins" }
+lightsmith-page-projects = { path = "../pages/projects" }
 lightsmith-page-settings = { path = "../pages/settings" }
