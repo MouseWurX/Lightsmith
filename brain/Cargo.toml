@@ -46,3 +46,14 @@ doc = false
 [[test]]
 name = "engine_life"
 harness = false
+
+# The Lab job runner's test is its own fake llama-server, llama-imatrix and llama-quantize (see it), so it runs without
+# libtest.
+[[test]]
+name = "lab_run"
+harness = false
+
+# The lesson builder's survey test is its own fake LibreOffice Python (see it), so it runs without libtest.
+[[test]]
+name = "lab_survey"
+harness = false

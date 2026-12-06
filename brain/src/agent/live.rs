@@ -49,6 +49,8 @@ pub trait Link: Send + Sync {
     fn current(&self) -> Option<(String, Option<u64>)> {
         None
     }
+    /// Lets go of every brain the engine holds (a Lab job needs the card). A link that holds none does nothing.
+    fn unload_all(&self) {}
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -83,6 +85,9 @@ impl Link for EngineLink {
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()
+    }
+    fn unload_all(&self) {
+        self.engines.main.stop();
     }
     fn port(&self) -> u16 {
         self.engines.main.report().port
@@ -1558,9 +1563,11 @@ impl Desk {
             self.inner.st.lock().unwrap().approvals.remove(id);
         };
         let env = (s.env)();
-        // saveSession's historyKeep, by the chat brain's context (brain-mode.js chatBrain).
-        let keep = env.as_ref().map(|e| chats::history_keep(crate::status::model_for(&e.cfg, "bob").2.unwrap_or(0))).unwrap_or(chats::MAX_HISTORY);
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default() };
+        // The chat brain's memory (the Size setting), for the trim when the chat is saved (chats::Fit). The count kept
+        // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
+        let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
+        let keep = chats::history_keep(size.unwrap_or(0));
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0 };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -1619,14 +1626,17 @@ impl Desk {
             }
             emit(json!({ "type": "steps", "list": list }));
         }
-        self.save(&file, &mut msgs, keep, &job.session);
+        // What the engine really holds the brain with, when a reply said so; else the Size setting.
+        let memory = live.stats.map(|(_, ctx)| ctx as usize).filter(|c| *c > 0).or(size.map(|c| c as usize)).unwrap_or(flow::LOW_CTX as usize);
+        let fit = chats::Fit { keep, ctx: memory };
+        self.save(&file, &mut msgs, &fit, live.cut, &job.session);
         if let Some(id) = last_answer(&msgs).and_then(|i| msgs[i].get("id").cloned()) {
             emit(json!({ "type": "answer-id", "id": id }));
         }
         if let Some((used, ctx)) = live.stats {
             if let Some(i) = last_answer(&msgs) {
                 msgs[i]["fill"] = json!({ "used": used, "ctx": ctx });
-                self.save(&file, &mut msgs, keep, &job.session);
+                self.save(&file, &mut msgs, &fit, 0, &job.session);
             }
             emit(json!({ "type": "chat-fill", "used": used, "ctx": ctx }));
         }
@@ -1704,11 +1714,11 @@ impl Desk {
         true
     }
 
-    /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat keeps its last
-    /// `keep` messages (the older ones go to its older file, chats.rs), pictures stay on the shelf, and the file is
-    /// written in one go.
-    fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, keep: usize, session: &str) {
-        chats::save_session(file, &self.inner.setup.sessions, session, msgs, keep, (self.inner.setup.now)(), new_msg_id);
+    /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat is trimmed in
+    /// chunks to fit (chats::trim_chunked; the first `cut` messages go first, as the turn left them out), the older
+    /// ones go to its older file, pictures stay on the shelf, and the file is written in one go.
+    fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, fit: &chats::Fit, cut: usize, session: &str) {
+        chats::save_turn(file, &self.inner.setup.sessions, session, msgs, fit, cut, (self.inner.setup.now)(), new_msg_id);
     }
 }
 
@@ -2045,6 +2055,8 @@ struct Live<'a> {
     trace: Vec<Value>,
     /// The last reply's tokens and the chat memory (for the meter).
     stats: Option<(u64, u64)>,
+    /// The chat's first messages this turn left out to fit the chat memory (flow.rs Turn::fit_memory).
+    cut: usize,
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
     ask_id: Option<String>,
@@ -2295,6 +2307,10 @@ impl Driver for Live<'_> {
 
     fn carry_on(&self) -> Option<String> {
         self.carry_on.clone()
+    }
+
+    fn trimmed(&mut self, from: usize) {
+        self.cut = from;
     }
 
     fn loaded_ctx(&self, model: &str, asked: Option<u64>) -> Option<u64> {

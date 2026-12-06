@@ -24,6 +24,7 @@ use host::{Ask, Host};
 fn pages() -> Vec<Box<dyn Page>> {
     vec![
         Box::new(lightsmith_page_chat::ChatPage::new()),
+        Box::new(lightsmith_page_files::FilesPage::new()),
         Box::new(lightsmith_page_lab::LabPage::new()),
         Box::new(lightsmith_page_models::ModelsPage::new()),
         Box::new(lightsmith_page_tools::ToolsPage::new()),

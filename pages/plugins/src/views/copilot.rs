@@ -1,9 +1,9 @@
-//! The Star Citizen co-pilot (view "sc-copilot"): spoken callouts from the game's telemetry.
+//! TACCO, the Star Citizen co-pilot (view "sc-copilot"): spoken callouts from the game's telemetry.
 //!
-//! The game (Windows only) can run a local telemetry server, turned on by a line in its user.cfg. This first pass is
-//! read-only and works from a recorded session:
-//! - `feed`: the readings ([`feed::Telemetry`]), frames, and the [`feed::Replay`] of a recording in JSON lines. The live
-//!   reader for the game's server is not built yet; it waits for a recording to be built against.
+//! The game (Windows) runs a local telemetry server once a line in its user.cfg turns it on. Everything here is
+//! read-only: it never presses anything in the game.
+//! - `feed`: the readings ([`feed::Telemetry`]), frames, and the [`feed::Replay`] of a recording in JSON lines.
+//! - `live`: finding the game's server in Game.log, reading its gRPC stream, and recording sessions for replay.
 //! - `callouts`: layer 1, rules with cooldowns, hysteresis, a quiet start and de-duplication, on the CPU.
 //! - `speak`: numbers and units in words.
 //! - `user_cfg`: adding and undoing the telemetry lines in the game's user.cfg.
@@ -27,14 +27,13 @@ use std::time::{Duration, Instant};
 
 pub mod callouts;
 pub mod feed;
+pub mod live;
 pub mod speak;
 pub mod user_cfg;
 
 use callouts::{Callout, Callouts, Rule, Settings};
 use feed::{Feed, Replay, Telemetry};
 
-/// The user.cfg step stays switched off in the page until the setting names are checked against a game build.
-const USER_CFG_READY: bool = false;
 /// Callouts kept in the log.
 const LOG_LINES: usize = 200;
 /// Largest recording read, in bytes (an hour at 20 updates a second is well under this).
@@ -47,13 +46,17 @@ pub enum Msg {
     Update { t: u64, state: Box<Telemetry>, said: Vec<Callout>, quiet: bool },
     Failed(String),
     Done { stopped: bool },
+    /// The live reader's connection changed.
+    Live(live::Link),
+    /// The live session was recorded here.
+    Recorded(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 enum Playback { Idle, Loading, Playing, Finished, Stopped, Failed(String) }
 
-/// A replay running on its own thread. Dropping it stops the thread.
-struct Run { stop: Arc<AtomicBool>, rx: Receiver<Msg> }
+/// A replay or live session running on its own thread. Dropping it stops the thread.
+struct Run { stop: Arc<AtomicBool>, rx: Receiver<Msg>, live: bool }
 
 impl Drop for Run {
     fn drop(&mut self) { self.stop.store(true, Ordering::Relaxed); }
@@ -76,15 +79,22 @@ pub struct CopilotView {
     t: u64,
     quiet: bool,
     log: VecDeque<Callout>,
-    cfg_path: String,
     cfg_note: Option<(Status, String)>,
+    names: live::decode::Names,
+    /// The live connection while reading the game.
+    link: Option<live::Link>,
+    /// The game's install folder (holding LIVE, PTU, ...).
+    game_dir: String,
+    /// Record live sessions for replay. Off by default.
+    record: bool,
+    /// This plugin's own data folder, kept across updates: <home>/plugin-data/<id>. None in tests.
+    data_dir: Option<PathBuf>,
 }
 
 impl CopilotView {
     pub fn new(spec: PageSpec) -> Self {
         let (rules, settings, rule_errors) = callouts::load(&spec.data);
         CopilotView {
-            spec,
             rules,
             settings,
             rule_errors,
@@ -99,13 +109,55 @@ impl CopilotView {
             t: 0,
             quiet: false,
             log: VecDeque::new(),
-            cfg_path: String::new(),
             cfg_note: None,
+            names: live::decode::Names::from_data(&spec.data),
+            link: None,
+            game_dir: live::discover::DEFAULT_GAME_DIR.to_string(),
+            record: false,
+            data_dir: data_dir(&spec),
+            spec,
         }
+    }
+
+    fn settings_file(&self) -> Option<PathBuf> { self.data_dir.as_ref().map(|d| d.join("settings.json")) }
+
+    fn load_settings(&mut self) {
+        let Some(v) = self.settings_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
+        if let Some(d) = v.get("game_dir").and_then(serde_json::Value::as_str).filter(|d| !d.trim().is_empty()) { self.game_dir = d.to_string(); }
+        if let Some(r) = v.get("record").and_then(serde_json::Value::as_bool) { self.record = r; }
+    }
+
+    fn save_settings(&self) {
+        let Some(f) = self.settings_file() else { return };
+        let v = serde_json::json!({ "game_dir": self.game_dir.trim(), "record": self.record });
+        if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(f, v.to_string());
+    }
+
+    fn recordings_dir(&self) -> Option<PathBuf> { self.data_dir.as_ref().map(|d| d.join("recordings")) }
+
+    fn game_path(&self) -> PathBuf { PathBuf::from(self.game_dir.trim().trim_matches('"')) }
+
+    fn start_live(&mut self, cx: &Ctx) {
+        let (tx, rx) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let engine = Callouts::new(self.rules.clone(), self.settings);
+        let record_to = if self.record { self.recordings_dir().map(|d| live::next_recording(&d)) } else { None };
+        let (speak, halt, wake, names, source) = (self.speak.clone(), stop.clone(), cx.waker(), self.names.clone(), live::Source::Game(self.game_path()));
+        std::thread::spawn(move || {
+            live::run(live::Run { source, names, record_to, speak: &speak, stop: &halt, tx: &tx, wake: &wake }, engine);
+        });
+        self.run = Some(Run { stop, rx, live: true });
+        self.link = Some(live::Link::Connecting(String::new()));
+        self.playback = Playback::Idle;
+        self.state = Telemetry::default();
+        self.t = 0;
+        self.quiet = false;
     }
 
     fn start_replay(&mut self, cx: &Ctx) {
         let path = PathBuf::from(self.path.trim().trim_matches('"'));
+        self.link = None;
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
         let engine = Callouts::new(self.rules.clone(), self.settings);
@@ -122,7 +174,7 @@ impl CopilotView {
             };
             if sent { wake(); }
         });
-        self.run = Some(Run { stop, rx });
+        self.run = Some(Run { stop, rx, live: false });
         self.playback = Playback::Loading;
         self.state = Telemetry::default();
         self.frames = 0;
@@ -156,9 +208,11 @@ impl CopilotView {
                     finished = true;
                 }
                 Ok(Msg::Done { stopped }) => {
-                    self.playback = if stopped { Playback::Stopped } else { Playback::Finished };
+                    if !run.live { self.playback = if stopped { Playback::Stopped } else { Playback::Finished }; }
                     finished = true;
                 }
+                Ok(Msg::Live(l)) => self.link = Some(l),
+                Ok(Msg::Recorded(p)) => self.path = p.display().to_string(),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     finished = true;
@@ -168,44 +222,73 @@ impl CopilotView {
         }
         if finished {
             self.run = None;
+            self.link = None;
             if matches!(self.playback, Playback::Loading | Playback::Playing) {
                 self.playback = Playback::Stopped;
             }
         }
     }
 
-    fn status_card(&self, ui: &mut Ui) {
+    fn live_card(&mut self, ui: &mut Ui, cx: &Ctx) {
+        let live = self.run.as_ref().is_some_and(|r| r.live);
+        let replaying = self.run.as_ref().is_some_and(|r| !r.live);
         card(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(strong("Live telemetry", SUBTITLE).color(widgets::theme(ui).text));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { badge(ui, Status::Off, "Off"); });
+            let (s, word) = match &self.link {
+                None => (Status::Off, "Off"),
+                Some(live::Link::Waiting(_)) => (Status::Busy, "Waiting for the game"),
+                Some(live::Link::Connecting(_)) => (Status::Busy, "Connecting"),
+                Some(live::Link::Connected(_)) => (Status::Ok, "Connected"),
+                Some(live::Link::Lost(_)) => (Status::Warn, "Reconnecting"),
+            };
+            setting_row(ui, "Read the game",
+                "Reads the running game's telemetry on this computer and starts again by itself when you restart the game. Needs telemetry turned on in user.cfg (below).",
+                |ui| {
+                    if live {
+                        if button(ui, Kind::Secondary, Some("close"), "Stop").clicked() {
+                            if let Some(r) = &self.run { r.stop.store(true, Ordering::Relaxed); }
+                        }
+                    } else if ui.add_enabled_ui(!replaying, |ui| button(ui, Kind::Primary, Some("next"), "Start")).inner.clicked() {
+                        self.save_settings();
+                        self.start_live(cx);
+                    }
+                });
+            pad(ui, |ui| {
+                badge(ui, s, word);
+                match &self.link {
+                    Some(live::Link::Waiting(why) | live::Link::Lost(why)) => muted(ui, why),
+                    Some(live::Link::Connected(a)) => muted(ui, &format!("Reading telemetry from {a}.")),
+                    _ => {}
+                }
+                if replaying { muted(ui, "Stop the replay to read the game."); }
+                ui.add_space(SPACE[1]);
+                ui.label(RichText::new("Game folder").size(SMALL).color(widgets::theme(ui).muted));
+                ui.add_enabled_ui(!live, |ui| {
+                    if ui.add(egui::TextEdit::singleline(&mut self.game_dir).hint_text(live::discover::DEFAULT_GAME_DIR).desired_width(f32::INFINITY)).lost_focus() {
+                        self.save_settings();
+                    }
+                });
             });
-            ui.add_space(SPACE[1]);
-            body(ui, "Not connected: the game isn't sending telemetry.");
-            muted(ui, "Waiting for a recorded session to build the live reader against. Until then, you can try the callouts with a replay below.");
-            muted(ui, "Live reading is Windows only, because the game runs on Windows. The game's newest test builds (PTU) currently have telemetry switched off.");
+            let can_record = self.data_dir.is_some();
+            if setting_row(ui, "Record sessions",
+                "Keeps each live session as a recording you can replay below, in Lightsmith's folder for this plugin. Readings only: no sound, no screen, no keys.",
+                |ui| ui.add_enabled_ui(can_record && !live, |ui| switch(ui, &mut self.record).changed()).inner) {
+                self.save_settings();
+            }
         });
     }
 
     fn user_cfg_card(&mut self, ui: &mut Ui) {
-        let ready = USER_CFG_READY && cfg!(windows);
+        let ready = cfg!(windows);
         card(ui, |ui| {
             setting_row(ui, "Turn on telemetry in the game's user.cfg",
-                "Adds the telemetry lines with a backup, and Undo takes them out again. Game actions stay off, and the option that opens telemetry to your network is never added. Windows only.",
+                "Adds the telemetry line to user.cfg in each channel folder of the game (LIVE, PTU and so on), keeping a backup; Undo takes it out again. Game actions stay off, and the option that opens telemetry to your network is never added. Restart the game afterwards.",
                 |ui| ui.add_enabled_ui(ready, |ui| {
-                    if button(ui, Kind::Secondary, None, "Undo").clicked() { self.cfg_note = Some(cfg_result(user_cfg::turn_off(Path::new(self.cfg_path.trim())), false)); }
-                    if button(ui, Kind::Primary, None, "Turn on").clicked() { self.cfg_note = Some(cfg_result(user_cfg::turn_on(Path::new(self.cfg_path.trim())), true)); }
+                    if button(ui, Kind::Secondary, None, "Undo").clicked() { self.cfg_note = Some(cfg_all(&self.game_path(), false)); }
+                    if button(ui, Kind::Primary, None, "Turn on").clicked() { self.save_settings(); self.cfg_note = Some(cfg_all(&self.game_path(), true)); }
                 }));
-            ui.add_enabled_ui(ready, |ui| {
-                pad(ui, |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.cfg_path).hint_text("Path to user.cfg in your game folder (LIVE)").desired_width(f32::INFINITY));
-                });
-            });
             pad(ui, |ui| {
-                if !cfg!(windows) {
-                    muted(ui, "Not available on this system: the game and its user.cfg are on Windows only.");
-                } else if !USER_CFG_READY {
-                    muted(ui, "Available once the setting names are checked against a game build.");
+                if !ready {
+                    muted(ui, "Not available on this system: the game and its user.cfg are on Windows.");
                 }
                 if let Some((s, note)) = &self.cfg_note { badge(ui, *s, note); }
             });
@@ -230,16 +313,21 @@ impl CopilotView {
 
     fn replay_card(&mut self, ui: &mut Ui, cx: &Ctx) {
         let running = self.run.is_some();
+        let live = self.run.as_ref().is_some_and(|r| r.live);
         card(ui, |ui| {
             setting_row(ui, "Replay a recorded session",
                 "Plays a recording (JSON lines, one frame per line) through the callouts at real speed. Works on every system.",
                 |ui| {
-                    if running {
+                    if running && !live {
                         if button(ui, Kind::Secondary, Some("close"), "Stop").clicked() {
                             if let Some(r) = &self.run { r.stop.store(true, Ordering::Relaxed); }
                         }
-                    } else if button(ui, Kind::Primary, Some("next"), "Play").clicked() && !self.path.trim().is_empty() {
+                    } else if !live && button(ui, Kind::Primary, Some("next"), "Play").clicked() && !self.path.trim().is_empty() {
                         self.start_replay(cx);
+                    }
+                    let latest = self.recordings_dir().and_then(|d| live::recordings(&d).into_iter().next());
+                    if let (false, Some(p)) = (running, latest) {
+                        if button(ui, Kind::Ghost, None, "Latest recording").clicked() { self.path = p.display().to_string(); }
                     }
                 });
             pad(ui, |ui| {
@@ -271,7 +359,7 @@ impl CopilotView {
             pad(ui, |ui| {
                 ui.label(strong("Readings", SUBTITLE).color(widgets::theme(ui).text));
                 ui.add_space(SPACE[1]);
-                let shields = [("front", s.shield_front), ("rear", s.shield_rear), ("left", s.shield_left), ("right", s.shield_right), ("top", s.shield_top), ("bottom", s.shield_bottom)]
+                let shields = [("all", s.shield), ("front", s.shield_front), ("rear", s.shield_rear), ("left", s.shield_left), ("right", s.shield_right), ("top", s.shield_top), ("bottom", s.shield_bottom)]
                     .iter().filter_map(|(n, v)| v.map(|v| format!("{n} {v:.0}"))).collect::<Vec<_>>().join(", ");
                 let rows: [(&str, String); 14] = [
                     ("Ship", s.ship.clone().unwrap_or_else(none)),
@@ -285,7 +373,7 @@ impl CopilotView {
                     ("Landing gear", onoff(s.gear_down, "Down", "Up")),
                     ("Health", pct(s.health)),
                     ("Oxygen", pct(s.oxygen)),
-                    ("Suit temperature", s.temperature.map(|v| format!("{v:.0} °C")).unwrap_or_else(none)),
+                    ("Temperature around you", s.temperature.map(|v| format!("{v:.0} °C")).unwrap_or_else(none)),
                     ("Weapons", match (s.weapons_armed, s.ammo, s.missiles) {
                         (None, None, None) => none(),
                         (a, ammo, m) => [a.map(|a| if a { "armed".to_string() } else { "safe".to_string() }), ammo.map(|v| format!("ammunition {v:.0} %")), m.map(|v| format!("{v:.0} missiles"))]
@@ -338,6 +426,7 @@ impl Page for CopilotView {
     fn title(&self) -> &'static str { self.spec.title }
     fn icon(&self) -> &'static str { self.spec.icon }
     fn removable(&self) -> bool { true }
+    fn start(&mut self, _cx: &mut Ctx) { self.load_settings(); }
     fn show(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         self.drain();
         egui::ScrollArea::vertical().id_salt("sc-copilot").auto_shrink([false, false]).show(ui, |ui| {
@@ -345,9 +434,9 @@ impl Page for CopilotView {
             ui.add_space(SPACE[3]);
             ui.label(strong(self.spec.title, TITLE).color(t.text));
             ui.add_space(SPACE[0]);
-            ui.label(RichText::new("Spoken callouts from Star Citizen's telemetry, worked out on your computer with no model. Read-only: it never presses anything in the game.").size(BODY).color(t.muted));
+            ui.label(RichText::new("Callouts from Star Citizen's telemetry, worked out on your computer with no model. Read-only: it never presses anything in the game.").size(BODY).color(t.muted));
             ui.add_space(SPACE[3]);
-            self.status_card(ui);
+            self.live_card(ui, cx);
             ui.add_space(SPACE[2]);
             self.callouts_card(ui);
             ui.add_space(SPACE[2]);
@@ -359,7 +448,7 @@ impl Page for CopilotView {
             ui.add_space(SPACE[2]);
             self.user_cfg_card(ui);
             ui.add_space(SPACE[3]);
-            ui.label(RichText::new("Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0).").size(CAPTION).color(t.muted));
+            ui.label(RichText::new("Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0). The telemetry layout follows the sc-telemetry project's notes. Star Citizen's telemetry is not a documented API and may change with any patch.").size(CAPTION).color(t.muted));
             ui.add_space(SPACE[3]);
         });
     }
@@ -406,6 +495,30 @@ fn read_recording(path: &Path) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "The recording isn't plain text (UTF-8).".into())
 }
 
+/// This plugin's data folder, which an update leaves alone: <home>/plugin-data/<plugin id>, beside <home>/plugins.
+fn data_dir(spec: &PageSpec) -> Option<PathBuf> {
+    if spec.dir.as_os_str().is_empty() { return None; }
+    let home = spec.dir.parent()?.parent()?;
+    Some(home.join("plugin-data").join(&spec.plugin))
+}
+
+/// Turns telemetry on or off in every channel's user.cfg under the game folder.
+fn cfg_all(game_dir: &Path, on: bool) -> (Status, String) {
+    let files = user_cfg::channel_files(game_dir);
+    if files.is_empty() {
+        return (Status::Bad, format!("No game channel folder (LIVE, PTU, ...) in {}. Check the game folder above.", game_dir.display()));
+    }
+    let mut changed = false;
+    for f in &files {
+        let r = if on { user_cfg::turn_on(f) } else { user_cfg::turn_off(f) };
+        match r {
+            Ok(c) => changed |= c,
+            Err(e) => return (Status::Bad, format!("{}: {e}", f.display())),
+        }
+    }
+    cfg_result(Ok(changed), on)
+}
+
 fn cfg_result(r: Result<bool, String>, on: bool) -> (Status, String) {
     match (r, on) {
         (Ok(true), true) => (Status::Ok, "Telemetry lines added. Restart the game to use them.".into()),
@@ -437,11 +550,6 @@ fn pad(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
         ui.set_width(ui.available_width());
         body(ui);
     });
-}
-
-fn body(ui: &mut Ui, text: &str) {
-    let t = widgets::theme(ui);
-    pad(ui, |ui| { ui.label(RichText::new(text).size(BODY).color(t.text)); });
 }
 
 fn muted(ui: &mut Ui, text: &str) {
