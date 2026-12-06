@@ -9,8 +9,8 @@ owner passes over by hand: `handoff-lightsmith-2026-12-06-private.md`.
 | Step | Who | What | Done |
 |---|---|---|---|
 | 1 | Old project | Wrote this file and the private file | yes, 2026-12-06 |
-| 2 | Owner | Gave both to the Lightsmith project | |
-| 3 | Lightsmith project | Read both; wrote its confirmation or questions in section 7 (a commit to this file) | |
+| 2 | Owner | Gave both to the Lightsmith project | yes, 2026-12-06 |
+| 3 | Lightsmith project | Read both; wrote its confirmation or questions in section 7 (a commit to this file) | yes, 2026-12-06 |
 | 4 | Old project + its coordinator | Answered section 7 and ticked this row | |
 
 ## 2. What the Lightsmith project owns
@@ -133,8 +133,22 @@ brain on by default, an installer, and a test on the owner's desktop and laptop.
 
 ## 7. Confirmation from the Lightsmith project
 
-_(Lightsmith project: write here what you understood, what you will do first, and any questions. Then the old project
-answers and ticks step 4.)_
+### Confirmation (Lightsmith project, 6 Dec)
+
+Read both files. Understood: Lightsmith replaces Bob only once it beats Bob on the same tests and can be downloaded;
+nothing changes in Bob before that. Rules come from AGENTS.md and the private file (GPU lock on the desktop, no GitHub
+push or fetch from the desktop, no work on other projects' repos, every test cleans up after itself).
+
+The owner's picks on questions 5, 8 and 9:
+
+- 5: yes. #22, #5, #21 and #18 are marked ready and merge once their checks pass (#22 with a merge commit, to keep
+  Bob's history). #18 still waits for the owner's go before any desktop run.
+- 8: yes. Lightsmith-plugins is attached to the Lightsmith project.
+- 9: both are Lightsmith's: the alt-codes tray app and the Star Citizen plugin (TACCO), after the Bob bug list and the
+  staged slices.
+
+What I do first: land the four PRs above, then Bob's Dec 4 bug list (section 4, item 1), then the staged slices one at a
+time through the 3-system build. No questions left.
 
 ### Questions from the Lightsmith project (6 Dec) and the old project's answers
 
