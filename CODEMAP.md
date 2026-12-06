@@ -10,6 +10,8 @@ detail; this file links them all.
 - [brain/src/agent/MAP.md](brain/src/agent/MAP.md): the agent loop.
 - [pages/activity/MAP.md](pages/activity/MAP.md): the Activity page.
 - [pages/tools/MAP.md](pages/tools/MAP.md): the Tools page and the Routines page.
+- [pages/settings/MAP.md](pages/settings/MAP.md): the settings page, its forms and panels.
+- [ui/src/MAP.md](ui/src/MAP.md): the design system and themes.
 
 ## Handoffs
 
@@ -18,6 +20,9 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [bob-parity.md](docs/handoffs/bob-parity.md): the gap list and the Activity page (#29).
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): one brain loads the main brain once (#32).
 - [tools-routines.md](docs/handoffs/tools-routines.md): the Tools and Routines pages (#44).
+- [settings-forms.md](docs/handoffs/settings-forms.md): real forms instead of raw JSON in Settings (#39).
+- [settings-panels.md](docs/handoffs/settings-panels.md): Back up or restore, Health and Pair a phone panels (#45).
+- [settings-themes.md](docs/handoffs/settings-themes.md): themes on the whole window and custom themes (#47).
 
 ## Where things live
 
