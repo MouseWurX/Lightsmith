@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "forms": {
+    "personality": {
+      "title": "Personality",
+      "intro": "Each slider adjusts one aspect of the assistant's tone. The middle position is the default and adds nothing to its instructions. Honesty, safety and asking before acting are not affected.",
+      "defaults": { "wit": 2, "puns": 2, "tangents": 2, "mood": 2, "nerd": 2, "length": 2, "formality": 2, "musing": 2, "tinker": 2, "curiosity": 2, "drive": 2 },
+      "fields": [
+        { "kind": "slider", "path": "wit", "label": "Dry humour", "left": "None", "right": "Very dry", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "puns", "label": "Wordplay", "left": "None", "right": "Frequent", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "tangents", "label": "Side notes", "left": "Stays on topic", "right": "Wanders", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "mood", "label": "Outlook", "left": "Pessimistic", "right": "Optimistic", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "nerd", "label": "Pop-culture references", "left": "None", "right": "Frequent", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "length", "label": "Reply length", "left": "Brief", "right": "Conversational", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "formality", "label": "Formality", "left": "Formal", "right": "Casual", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "musing", "label": "Remarks about being software", "left": "Never", "right": "Often", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "tinker", "label": "Suggests tools to build", "left": "Rarely", "right": "Often", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "curiosity", "label": "Curiosity", "left": "Task only", "right": "Very curious", "min": 0, "max": 4, "default": 2 },
+        { "kind": "slider", "path": "drive", "label": "Initiative", "left": "Waits to be asked", "right": "Proposes next steps", "min": 0, "max": 4, "default": 2 }
+      ]
+    },
+    "houseStyle": {
+      "title": "House style",
+      "intro": "Defaults used when a request does not specify them. Leave a field empty and the assistant chooses, then tells you what it chose.",
+      "fields": [
+        { "kind": "heading", "label": "Music" },
+        { "kind": "text", "path": "music.style", "label": "Genre and mood", "hint": "For example: chiptune, upbeat", "max": 80, "empty": "remove" },
+        { "kind": "number", "path": "music.seconds", "label": "Length", "unit": "seconds", "min": 10, "max": 240, "empty": "remove", "hint": "Automatic" },
+        { "kind": "choice", "path": "music.vocals", "label": "Vocals", "options": [["", "Automatic"], ["instrumental", "Instrumental"], ["lyrics", "With lyrics"]], "default": "", "empty": "remove" },
+        { "kind": "heading", "label": "Images" },
+        { "kind": "text", "path": "pictures.style", "label": "Style", "hint": "For example: clean digital art, soft light", "max": 80, "empty": "remove" },
+        { "kind": "choice", "path": "pictures.shape", "label": "Aspect ratio", "options": [["", "Automatic"], ["square", "Square"], ["wide", "Landscape"], ["tall", "Portrait"]], "default": "", "empty": "remove" },
+        { "kind": "heading", "label": "Video clips" },
+        { "kind": "text", "path": "video.style", "label": "Style", "hint": "For example: cinematic, slow camera", "max": 80, "empty": "remove" },
+        { "kind": "number", "path": "video.seconds", "label": "Length", "unit": "seconds", "min": 1, "max": 5, "empty": "remove", "hint": "Automatic" },
+        { "kind": "heading", "label": "Sound effects" },
+        { "kind": "number", "path": "sfx.seconds", "label": "Length", "unit": "seconds", "min": 1, "max": 20, "empty": "remove", "hint": "Automatic" },
+        { "kind": "heading", "label": "Times of day", "help": "The time each word means in a request such as \"remind me this evening\"." },
+        { "kind": "time", "path": "times.morning", "label": "Morning", "empty": "remove" },
+        { "kind": "time", "path": "times.afternoon", "label": "Afternoon", "empty": "remove" },
+        { "kind": "time", "path": "times.evening", "label": "Evening", "empty": "remove" },
+        { "kind": "time", "path": "times.night", "label": "Night", "empty": "remove" }
+      ]
+    },
+    "presetList": {
+      "title": "Presets",
+      "intro": "A preset is a saved set of instructions and settings that you can pick for a chat. Presets apply once the Presets setting is on.",
+      "fields": [
+        { "kind": "list", "path": "", "noun": "preset", "title": "name", "untitled": "Untitled preset", "max": 30, "empty": "No presets yet.",
+          "new": { "name": "New preset", "instructions": "", "brain": "", "effort": "", "temperature": null, "tools": "usual" },
+          "item": [
+            { "kind": "text", "path": "name", "label": "Name", "max": 40 },
+            { "kind": "longtext", "path": "instructions", "label": "Instructions", "help": "How the assistant works or speaks in chats that use this preset.", "hint": "For example: Act as a writing coach. Keep answers short and suggest one fix per weak sentence.", "max": 4000, "rows": 5 },
+            { "kind": "choice", "path": "brain", "label": "Model", "help": "Only models already assigned to a role are listed.", "options": [["", "Default model"]], "from": { "path": "brains" }, "default": "" },
+            { "kind": "choice", "path": "effort", "label": "Starting effort", "options": [["", "Default"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["extreme", "Extreme"]], "default": "" },
+            { "kind": "number", "path": "temperature", "label": "Temperature", "help": "From 0 to 2. Empty uses the model's default.", "min": 0, "max": 2, "decimals": 2, "empty": null, "hint": "Default" },
+            { "kind": "tools", "path": "tools", "label": "Tools", "from": { "path": "groups", "value": "id", "label": "label" } }
+          ] }
+      ]
+    },
+    "checkins.checks": {
+      "title": "Check-in topics",
+      "intro": "What each scheduled check-in looks at. You are only notified when something needs your attention.",
+      "fields": [
+        { "kind": "switch", "path": "downloads", "label": "Downloads", "help": "Failed or stalled downloads." },
+        { "kind": "switch", "path": "tasks", "label": "Tasks", "help": "Tasks that failed or are waiting for you." },
+        { "kind": "switch", "path": "schedules", "label": "Schedules", "help": "Scheduled jobs that did not run." },
+        { "kind": "switch", "path": "disk", "label": "Disk space", "help": "A drive running low on free space." }
+      ]
+    },
+    "housekeeping": {
+      "title": "Cleanup rules",
+      "intro": "How long each kind of item is kept before cleanup offers to remove it. Pinned and kept items are never removed.",
+      "fields": [
+        { "kind": "switch", "path": "enabled", "label": "Run cleanup", "help": "Look for old items on a schedule." },
+        { "kind": "switch", "path": "wakeBrain", "label": "Load a model when needed", "help": "Loads a model to summarise chats before removing them. Leave off while gaming." },
+        { "kind": "heading", "label": "Chats" },
+        { "kind": "duration", "path": "chats", "label": "Items older than", "min": 1, "max": 999, "units": [["days", "Days"], ["weeks", "Weeks"], ["months", "Months"]] },
+        { "kind": "choice", "path": "chats.mode", "label": "When found", "options": [["ask", "Ask me first"], ["auto", "Remove automatically"]] },
+        { "kind": "heading", "label": "Images and clips you made" },
+        { "kind": "duration", "path": "pictures", "label": "Items older than", "min": 1, "max": 999, "units": [["days", "Days"], ["weeks", "Weeks"], ["months", "Months"]] },
+        { "kind": "choice", "path": "pictures.mode", "label": "When found", "options": [["ask", "Ask me first"], ["auto", "Remove automatically"]] },
+        { "kind": "heading", "label": "Sounds and music you made" },
+        { "kind": "duration", "path": "sounds", "label": "Items older than", "min": 1, "max": 999, "units": [["days", "Days"], ["weeks", "Weeks"], ["months", "Months"]] },
+        { "kind": "choice", "path": "sounds.mode", "label": "When found", "options": [["ask", "Ask me first"], ["auto", "Remove automatically"]] },
+        { "kind": "heading", "label": "Finished tasks" },
+        { "kind": "duration", "path": "tasks", "label": "Items older than", "min": 1, "max": 999, "units": [["minutes", "Minutes"], ["hours", "Hours"], ["days", "Days"], ["weeks", "Weeks"], ["months", "Months"]] },
+        { "kind": "choice", "path": "tasks.mode", "label": "When found", "options": [["ask", "Ask me first"], ["auto", "Remove automatically"]] },
+        { "kind": "heading", "label": "Logs" },
+        { "kind": "duration", "path": "logs", "label": "Items older than", "min": 1, "max": 999, "units": [["days", "Days"], ["weeks", "Weeks"], ["months", "Months"]] },
+        { "kind": "choice", "path": "logs.mode", "label": "When found", "options": [["ask", "Ask me first"], ["auto", "Remove automatically"]] },
+        { "kind": "heading", "label": "Files in your folders", "help": "Files here are never removed without asking." },
+        { "kind": "duration", "path": "folders", "label": "Items older than", "min": 1, "max": 999, "units": [["days", "Days"], ["weeks", "Weeks"], ["months", "Months"]] },
+        { "kind": "lines", "path": "extraFolders", "label": "Folders", "help": "One full folder path per line. Add or remove one folder per save.", "hint": "For example: C:\\Users\\you\\Videos" }
+      ],
+      "save": { "listDiff": { "path": "extraFolders", "add": "addFolder", "remove": "removeFolder", "oneAtATime": "Add or remove one folder per save." } }
+    },
+    "selfWork": {
+      "title": "Repository settings",
+      "intro": "Repositories the assistant may work on. Each one gets its own working copy, and changes come back to you as a branch and a patch to review.",
+      "fields": [
+        { "kind": "switch", "path": "enabled", "label": "Work on repositories" },
+        { "kind": "choice", "path": "picked", "label": "Model", "options": [["", "Automatic (largest available)"]], "from": { "route": "self", "path": "brains", "value": "id", "label": "name", "only": "here" }, "default": "" },
+        { "kind": "choice", "path": "ctx", "label": "Context size", "options": [[524288, "512K tokens"], [1048576, "1M tokens"]] },
+        { "kind": "switch", "path": "helpers", "label": "Let linked devices help" },
+        { "kind": "list", "path": "repos", "label": "Repositories", "noun": "repository", "title": "name", "untitled": "New repository", "max": 20, "fixed": "own",
+          "fixedNote": "Included by default. It cannot be removed.",
+          "new": { "name": "", "source": "" },
+          "item": [
+            { "kind": "text", "path": "name", "label": "Name", "max": 40, "hint": "Taken from the source when empty" },
+            { "kind": "text", "path": "source", "label": "Source", "help": "An https link with no password in it, or a full folder path on this computer.", "hint": "https://github.com/owner/repo" }
+          ] }
+      ],
+      "save": { "rename": { "picked": "model" }, "keep": ["enabled", "model", "ctx", "helpers", "repos"] }
+    },
+    "netVoiceMap": {
+      "title": "Device voices",
+      "intro": "The voice used for each linked device, so you can tell them apart when they speak.",
+      "fields": [
+        { "kind": "map", "path": "", "keysFrom": { "route": "/api/settings", "path": "netBobs" }, "empty": "No linked devices yet.",
+          "value": { "kind": "choice", "options": [["auto", "Automatic"]], "from": { "route": "/api/settings", "path": "kokoroVoices" }, "default": "auto" } }
+      ]
+    },
+    "comfy": {
+      "title": "ComfyUI connection",
+      "intro": "Where ComfyUI runs. Changes apply after a restart.",
+      "fields": [
+        { "kind": "text", "path": "url", "label": "Address", "hint": "http://127.0.0.1:8188" },
+        { "kind": "text", "path": "workflowFile", "label": "Workflow file", "help": "A workflow saved in API format. Empty uses the built-in one.", "empty": "remove" },
+        { "kind": "text", "path": "promptNodeId", "label": "Prompt node", "help": "The node that receives the prompt.", "empty": "remove" },
+        { "kind": "number", "path": "timeoutSeconds", "label": "Time limit", "unit": "seconds", "min": 1, "max": 86400, "empty": "remove", "hint": "Default" }
+      ]
+    },
+    "maestro": {
+      "title": "Wan2GP connection",
+      "intro": "Where Wan2GP runs. Changes apply after a restart.",
+      "fields": [
+        { "kind": "text", "path": "url", "label": "Address", "hint": "http://127.0.0.1:42003", "empty": "remove" },
+        { "kind": "text", "path": "outputsDir", "label": "Output folder", "help": "Where Wan2GP saves its clips, if it runs on this computer.", "empty": "remove" },
+        { "kind": "number", "path": "fps", "label": "Frame rate", "unit": "fps", "min": 1, "max": 120, "empty": "remove", "hint": "24" },
+        { "kind": "number", "path": "timeoutSeconds", "label": "Time limit", "unit": "seconds", "min": 1, "max": 86400, "empty": "remove", "hint": "3600" }
+      ]
+    },
+    "projects": {
+      "title": "Project paths",
+      "intro": "Name a folder once and refer to it by name in chat. Changes apply after a restart.",
+      "fields": [
+        { "kind": "map", "path": "", "noun": "project", "keyHint": "Project name", "empty": "No projects yet.",
+          "value": { "kind": "text", "hint": "Full folder path", "new": "" } }
+      ]
+    },
+    "share.borrow.bobs": {
+      "title": "Linked devices",
+      "intro": "Other computers running Lightsmith that this one can send work to.",
+      "items": { "heading": "Linked", "empty": "No linked devices yet.", "title": "name", "detail": "address", "addHeading": "Link a device",
+                 "remove": { "body": { "removeBob": "{address}" } } },
+      "post": { "wrap": "addBob" },
+      "submit": "Link device",
+      "new": { "name": "", "address": "", "passcode": "" },
+      "fields": [
+        { "kind": "text", "path": "name", "label": "Name", "hint": "For example: Office PC", "max": 40, "required": true },
+        { "kind": "text", "path": "address", "label": "Address", "hint": "100.64.0.2:8080", "required": true },
+        { "kind": "text", "path": "passcode", "label": "Passcode", "help": "The passcode set on that device, 6 to 64 characters.", "max": 64, "secret": true, "required": true }
+      ]
+    },
+    "share.borrow.pick": {
+      "title": "Device selection rules",
+      "intro": "How a job is assigned when more than one linked device can take it. Your list order breaks any remaining tie.",
+      "post": { "wrap": "jobPick" },
+      "submit": "Save",
+      "fields": [
+        { "kind": "picks", "path": "rules", "ordered": true, "label": "Rules, in order", "help": "Each rule only decides between devices the rules above it left tied.",
+          "options": [["leastBusy", "Least busy"], ["fastest", "Fastest"], ["biggest", "Most graphics memory"], ["closest", "Closest on the network"], ["computers", "Computers before phones"]] },
+        { "kind": "switch", "path": "homeOnly", "label": "Home network only" },
+        { "kind": "switch", "path": "computersOnly", "label": "Computers only" },
+        { "kind": "choice", "path": "maxQueue", "label": "Skip devices with more queued jobs than", "options": [[0, "No limit"], [1, "1"], [2, "2"], [3, "3"], [5, "5"]], "default": 0 }
+      ]
+    },
+    "codingAgents.agents": {
+      "title": "Coding agents",
+      "intro": "Coding agents the assistant can hand work to on this computer.",
+      "items": { "heading": "Added", "empty": "No coding agents yet.", "title": "name", "detail": "folder", "addHeading": "Add a coding agent",
+                 "remove": { "route": "/api/coding-agents/{id}/remove", "body": {} } },
+      "post": { "wrap": "add" },
+      "submit": "Add agent",
+      "new": { "kind": "claude", "folder": "", "name": "", "edits": false, "account": "", "owner": "" },
+      "fields": [
+        { "kind": "choice", "path": "kind", "label": "Agent", "from": { "path": "kinds", "value": "id", "label": "name" } },
+        { "kind": "text", "path": "name", "label": "Name", "hint": "For example: Site helper", "max": 40, "required": true },
+        { "kind": "text", "path": "folder", "label": "Folder", "help": "The full path of an existing folder the agent works in.", "required": true },
+        { "kind": "switch", "path": "edits", "label": "Allow file edits" },
+        { "kind": "text", "path": "account", "label": "Account", "help": "Optional. A separate sign-in for this agent.", "max": 40 },
+        { "kind": "text", "path": "owner", "label": "Owner", "help": "Optional. Whose account runs it.", "max": 30 }
+      ]
+    },
+    "discord.mod": {
+      "title": "Discord moderation",
+      "intro": "Rules the bot applies in your server. Channel and role fields take numeric IDs.",
+      "post": { "wrap": "mod" },
+      "submit": "Save",
+      "fields": [
+        { "kind": "switch", "path": "enabled", "label": "Moderate the server" },
+        { "kind": "lines", "path": "channels", "label": "Channels", "help": "One channel ID per line. Empty moderates every channel the bot can see.", "when": "enabled" },
+        { "kind": "text", "path": "logChannel", "label": "Log channel", "hint": "Channel ID", "when": "enabled" },
+        { "kind": "lines", "path": "modRoles", "label": "Moderator roles", "help": "One role ID per line. Members with these roles are never moderated.", "when": "enabled" },
+        { "kind": "heading", "label": "Spam" },
+        { "kind": "switch", "path": "spam", "label": "Remove spam" },
+        { "kind": "number", "path": "floodCount", "label": "Messages in a burst", "min": 2, "max": 50, "when": "spam" },
+        { "kind": "number", "path": "dupeCount", "label": "Repeated messages", "min": 2, "max": 20, "when": "spam" },
+        { "kind": "number", "path": "mentionCount", "label": "Mentions in one message", "min": 2, "max": 50, "when": "spam" },
+        { "kind": "heading", "label": "Content" },
+        { "kind": "switch", "path": "scamLinks", "label": "Remove scam links" },
+        { "kind": "switch", "path": "slurs", "label": "Remove slurs" },
+        { "kind": "switch", "path": "invites", "label": "Remove invites to other servers" },
+        { "kind": "lines", "path": "words", "label": "Blocked words", "help": "One per line." },
+        { "kind": "lines", "path": "links", "label": "Blocked sites", "help": "One domain per line, such as example.com." },
+        { "kind": "switch", "path": "needOk", "label": "Ask me before acting" },
+        { "kind": "switch", "path": "askBrain", "label": "Let the model judge unclear cases" },
+        { "kind": "heading", "label": "Penalties" },
+        { "kind": "number", "path": "warnTimeout", "label": "Warnings before a timeout", "min": 0, "max": 20 },
+        { "kind": "number", "path": "timeoutMinutes", "label": "Timeout length", "unit": "minutes", "min": 1, "max": 10080 },
+        { "kind": "number", "path": "kickAt", "label": "Strikes before a kick", "help": "0 never kicks.", "min": 0, "max": 50 },
+        { "kind": "number", "path": "banAt", "label": "Strikes before a ban", "help": "0 never bans.", "min": 0, "max": 50 },
+        { "kind": "number", "path": "forgetDays", "label": "Strikes expire after", "unit": "days", "min": 1, "max": 365 },
+        { "kind": "heading", "label": "Raids" },
+        { "kind": "switch", "path": "raid", "label": "Detect raids" },
+        { "kind": "number", "path": "raidJoins", "label": "Joins that count as a raid", "min": 3, "max": 500, "when": "raid" },
+        { "kind": "number", "path": "raidMinutes", "label": "Within", "unit": "minutes", "min": 1, "max": 1440, "when": "raid" },
+        { "kind": "number", "path": "raidSlow", "label": "Slow mode during a raid", "unit": "seconds", "min": 5, "max": 21600, "when": "raid" },
+        { "kind": "heading", "label": "Welcome and roles" },
+        { "kind": "switch", "path": "welcome", "label": "Welcome new members" },
+        { "kind": "text", "path": "welcomeChannel", "label": "Welcome channel", "hint": "Channel ID", "when": "welcome" },
+        { "kind": "longtext", "path": "welcomeText", "label": "Welcome message", "max": 500, "rows": 3, "when": "welcome" },
+        { "kind": "text", "path": "verifyRole", "label": "Role given after verifying", "hint": "Role ID" },
+        { "kind": "lines", "path": "selfRoles", "label": "Roles members can give themselves", "help": "One role ID per line." },
+        { "kind": "longtext", "path": "rules", "label": "Server rules", "max": 1500, "rows": 4 },
+        { "kind": "switch", "path": "reports", "label": "Let members report messages" },
+        { "kind": "text", "path": "prefix", "label": "Command prefix", "hint": "!", "max": 2 }
+      ]
+    }
+  }
+}
