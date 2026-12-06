@@ -1,7 +1,16 @@
 # Handoff: Everyday plugin
 
 Bob parity workstream 11 (docs/parity.md). Pull requests: Lightsmith #36 (branch `claude/project-thread-pwo03b`) and
-MouseWurX/Lightsmith-plugins #2 (the catalog copy). Code map: `pages/plugins/MAP.md`, section Everyday.
+MouseWurX/Lightsmith-plugins #2 (the catalog copy).
+
+## Code map locations
+
+- `pages/plugins/MAP.md`, sections "Views" and "Everyday": the view, its state and the calls it makes.
+- `pages/plugins/MAP.md`, section "The plugin host": the catalog (`catalog/everyday/`, `catalog.json`,
+  `src/bin/make-catalog.rs`) and the shipped-catalog test.
+- `brain/src/everyday.rs` and brain/PORT.md rows "everyday", "everyday-live", "everyday: more": the brain routes
+  the page reads.
+- `ui/line-icons.js`: the `calendar` icon.
 
 ## Where it stands (6 Dec 2026)
 
