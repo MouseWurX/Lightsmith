@@ -18,7 +18,7 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
 /// lab-usage.js and lab-recipes.js writeJson: compact, through a .part file.
-fn write_compact(f: &Path, v: &Value) -> std::io::Result<()> {
+pub(crate) fn write_compact(f: &Path, v: &Value) -> std::io::Result<()> {
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d)?;
     }
@@ -28,17 +28,17 @@ fn write_compact(f: &Path, v: &Value) -> std::io::Result<()> {
 }
 
 /// usageFolder: <lab>/usage/<slug of the brain's id, or its name>.
-fn usage_folder(cfg: &Value, brain: &Value) -> PathBuf {
+pub(crate) fn usage_folder(cfg: &Value, brain: &Value) -> PathBuf {
     let id = brain.get("id").filter(|v| truthy(Some(v))).or_else(|| brain.get("name"));
     lab_dir(cfg).join("usage").join(slug_of(id))
 }
 
-fn keep_file_of(cfg: &Value, brain: &Value) -> PathBuf {
+pub(crate) fn keep_file_of(cfg: &Value, brain: &Value) -> PathBuf {
     usage_folder(cfg, brain).join(format!("{}-keep.json", slug_of(brain.get("name"))))
 }
 
 /// readPeek: peek-counts.json read with JSON.parse (a byte-order mark makes it missing), or None.
-fn read_peek(cfg: &Value, brain: &Value) -> Option<Value> {
+pub(crate) fn read_peek(cfg: &Value, brain: &Value) -> Option<Value> {
     js::read_json_strict(&usage_folder(cfg, brain).join("peek-counts.json")).filter(|v| !v.is_null())
 }
 
@@ -55,23 +55,24 @@ fn has_things(peek: &Option<Value>) -> bool {
 // ---------------------------------------------------------------- the coverage rule (lab-gguf.js coverageKeep)
 
 /// One count row per layer, or None for a layer without experts.
-type Counts = Vec<Option<Vec<f64>>>;
+pub(crate) type Counts = Vec<Option<Vec<f64>>>;
 
-struct Share {
-    name: Value,
-    average: f64,
-    worst: f64,
-    worst_layer: Value,
+pub(crate) struct Share {
+    pub name: Value,
+    pub average: f64,
+    pub worst: f64,
+    pub worst_layer: Value,
 }
 
-struct Coverage {
-    keep: Vec<Option<Vec<usize>>>,
-    k: f64,
-    shares: Vec<Share>,
+pub(crate) struct Coverage {
+    pub keep: Vec<Option<Vec<usize>>>,
+    pub k: f64,
+    pub shares: Vec<Share>,
+    pub sizes: Vec<usize>,
 }
 
 /// counts read as numbers; Err when a row isn't a list of numbers (Node would do arithmetic on whatever is there).
-fn counts_of(v: Option<&Value>) -> Result<Counts, Reply> {
+pub(crate) fn counts_of(v: Option<&Value>) -> Result<Counts, Reply> {
     let bad = || Reply::err(501, "Counts that aren't lists of numbers aren't ported to Lightsmith yet.");
     let Some(Value::Array(rows)) = v else { return Err(bad()) };
     rows.iter()
@@ -85,7 +86,7 @@ fn counts_of(v: Option<&Value>) -> Result<Counts, Reply> {
 
 /// coverageKeep: per layer, the experts that hold `cover` of every skill's routing (`strong_cover` for the strong
 /// skills), padded with the busiest overall to K (the largest such set, or `keep`), then cut to `max` / raised to `min`.
-fn coverage_keep(skills: &[(Value, Counts)], cover: f64, strong: &[String], strong_cover: f64, keep: f64, max: f64, min: f64) -> Coverage {
+pub(crate) fn coverage_keep(skills: &[(Value, Counts)], cover: f64, strong: &[String], strong_cover: f64, keep: f64, max: f64, min: f64) -> Coverage {
     let l = skills.iter().map(|s| s.1.len()).max().unwrap_or(0);
     let e = skills.iter().flat_map(|s| s.1.iter().flatten().map(|r| r.len())).max().unwrap_or(0);
     let covering = |row: &[f64], c: f64| -> Vec<usize> {
@@ -218,14 +219,14 @@ fn coverage_keep(skills: &[(Value, Counts)], cover: f64, strong: &[String], stro
             }
         })
         .collect();
-    Coverage { keep: out, k, shares }
+    Coverage { keep: out, k, shares, sizes }
 }
 
 fn pct(x: f64) -> Value {
     js::num(js::round(1000.0 * x) / 10.0)
 }
 
-fn keep_value(keep: &[Option<Vec<usize>>]) -> Value {
+pub(crate) fn keep_value(keep: &[Option<Vec<usize>>]) -> Value {
     Value::Array(keep.iter().map(|r| r.as_ref().map(|ids| json!(ids)).unwrap_or(Value::Null)).collect())
 }
 
@@ -236,7 +237,7 @@ fn things_of(peek: &Value) -> Result<Vec<(Value, Counts)>, Reply> {
 
 // ---------------------------------------------------------------- the usage map's lists (lab-usage.js usageLists)
 
-fn usage_lists(peek: &Value, sizes: &[f64]) -> Result<Value, Reply> {
+pub(crate) fn usage_lists(peek: &Value, sizes: &[f64]) -> Result<Value, Reply> {
     let Some(brain) = peek.get("brain").filter(|b| !b.is_null()) else {
         // peek.brain.experts on a missing brain reads "undefined", on a null one "null".
         return Err(Reply::err(400, &cannot_read(peek.get("brain").unwrap_or(&json!(false)), "experts")));
@@ -389,7 +390,7 @@ fn scan_for(file: &Path, want: &[&[u8]], found: &mut [bool]) -> bool {
 
 /// lab-peek.js traceBuilt: does this Brain Engine build report its experts (the trace's request fields are in the
 /// program, or in the llama libraries beside it, as plain text)? (experts, heads), or None when it can't be read.
-fn trace_built(exe: &Path) -> Option<(bool, bool)> {
+pub(crate) fn trace_built(exe: &Path) -> Option<(bool, bool)> {
     let want: [&[u8]; 2] = [b"expert_trace_heads", b"expert_trace"];
     let mut found = [false, false];
     if !scan_for(exe, &want, &mut found) {
@@ -409,13 +410,13 @@ fn trace_built(exe: &Path) -> Option<(bool, bool)> {
 }
 
 /// lab-switch.js routerBias: does the brain carry a router bias (one F32 or F16 row per layer)?
-fn router_bias(gguf: &str) -> bool {
+pub(crate) fn router_bias(gguf: &str) -> bool {
     let re = regex::Regex::new(r"^blk\.(\d+)\.ffn_gate_inp\.bias$").unwrap();
     read_gguf(Path::new(gguf)).map(|g| g.tensors.iter().any(|t| re.is_match(&t.name) && (t.kind == 0 || t.kind == 1) && t.dims.len() == 1)).unwrap_or(false)
 }
 
 /// lab-switch.js switchState: the experts switched off in the file, from the note beside it.
-fn switch_state(gguf: &str) -> Value {
+pub(crate) fn switch_state(gguf: &str) -> Value {
     let Some(j) = js::read_json_strict(Path::new(&format!("{gguf}.experts-off.json"))) else { return Value::Null };
     if j.get("v") != Some(&json!(1)) || !truthy(j.get("off")) {
         return Value::Null;
@@ -443,8 +444,8 @@ fn switch_state(gguf: &str) -> Value {
     json!({ "off": js::num(total), "layers": per.len(), "perLayer": per, "when": or(j.get("when"), json!("")) })
 }
 
-const NO_ENGINE: &str = "The live view needs Brain Engine, the Lab's engine. Get it in Settings, Engines: Brain Engine.";
-const NO_TRACE: &str = "This Brain Engine build doesn't report which experts it picked yet. The map still shows what the usage map counted; the live view comes with the next Brain Engine build.";
+pub(crate) const NO_ENGINE: &str = "The live view needs Brain Engine, the Lab's engine. Get it in Settings, Engines: Brain Engine.";
+pub(crate) const NO_TRACE: &str = "This Brain Engine build doesn't report which experts it picked yet. The map still shows what the usage map counted; the live view comes with the next Brain Engine build.";
 
 /// POST /api/lab/peek: peekView and the switch card. Asked from any device; another device gets no keep file name.
 pub fn peek(b: &Brain, c: &Call) -> Reply {
@@ -457,7 +458,8 @@ pub fn peek(b: &Brain, c: &Call) -> Reply {
     };
     let facts = inspect(&brain).ok().flatten();
     let be = crate::lab_view::brain_engine(&cfg, m);
-    let trace_ok = if be.found { trace_built(&be.path).map(|t| t.0) } else { None };
+    // this.peekTraceOk ?? this.traceProbe()?.experts ?? null: what the last question found, else the scan.
+    let trace_ok = b.lab.peek_trace_ok().or_else(|| if be.found { trace_built(&be.path).map(|t| t.0) } else { None });
     let bname = tpl(brain.get("name"));
     let has_experts = facts.as_ref().is_some_and(|f| truthy(f.get("experts")));
     let live = if !has_experts {
@@ -530,7 +532,7 @@ pub fn peek(b: &Brain, c: &Call) -> Reply {
 }
 
 /// lab-peek.js keepFromLit: per layer, the experts the trace lit, padded to one size with the busiest of the rest.
-fn keep_from_lit(counts: &Counts, used: f64) -> Vec<Option<Vec<usize>>> {
+pub(crate) fn keep_from_lit(counts: &Counts, used: f64) -> Vec<Option<Vec<usize>>> {
     let lit = counts.iter().flatten().map(|r| r.iter().filter(|v| **v > 0.0).count() as f64).fold(if used == 0.0 || used.is_nan() { 1.0 } else { used }, f64::max);
     counts
         .iter()
@@ -554,39 +556,40 @@ pub fn peek_keep(b: &Brain, c: &Call) -> Reply {
     let bd = body(c);
     let cfg = b.cfg();
     let m = &b.machine;
-    let id = js::string_or_empty(get(&bd, "brain"));
-    let Some(brain) = brain_by_id(&cfg, m, Some(&json!(id))) else {
-        return Reply::err(400, "Pick a brain first.");
+    match keep_file_for(&cfg, m, get(&bd, "brain"), get(&bd, "counts")) {
+        Ok((file, experts)) => Reply::ok(json!({ "file": m.path_text(&file), "experts": experts })),
+        Err(r) => r,
+    }
+}
+
+/// lab-peek-jobs.js peekKeep: the keep file of a lit-up set (written now), or the tally's. Answers the file and its
+/// expert count.
+pub(crate) fn keep_file_for(cfg: &Value, m: &crate::Machine, brain_id: Option<&Value>, counts: Option<&Value>) -> Result<(PathBuf, Value), Reply> {
+    let id = js::string_or_empty(brain_id);
+    let Some(brain) = brain_by_id(cfg, m, Some(&json!(id))) else {
+        return Err(Reply::err(400, "Pick a brain first."));
     };
-    let facts = match inspect(&brain) {
-        Ok(f) => f,
-        Err(e) => return Reply::err(400, &e),
-    };
-    if let Some(list) = get(&bd, "counts").and_then(Value::as_array).filter(|l| !l.is_empty()) {
+    let facts = inspect(&brain).map_err(|e| Reply::err(400, &e))?;
+    if let Some(list) = counts.and_then(Value::as_array).filter(|l| !l.is_empty()) {
         let Some(f) = &facts else {
-            return Reply::err(400, &cannot_read(&Value::Null, "used"));
+            return Err(Reply::err(400, &cannot_read(&Value::Null, "used")));
         };
-        let counts = match counts_of(Some(&Value::Array(list.clone()))) {
-            Ok(c) => c,
-            Err(r) => return r,
-        };
+        let counts = counts_of(Some(&Value::Array(list.clone())))?;
         let layers = keep_from_lit(&counts, js::number(f.get("used")));
         let experts = layers.iter().flatten().next().map(Vec::len).unwrap_or(0);
         let bname = tpl(brain.get("name"));
-        let file = usage_folder(&cfg, &brain).join(format!("{}-lit-keep.json", slug_of(brain.get("name"))));
+        let file = usage_folder(cfg, &brain).join(format!("{}-lit-keep.json", slug_of(brain.get("name"))));
         let rec = json!({ "name": format!("{bname} (lit experts)"), "experts": experts, "layers": keep_value(&layers), "source": "peek", "brain": { "name": brain.get("name").cloned().unwrap_or(Value::Null) } });
-        if let Err(e) = write_json(&file, &rec) {
-            return Reply::err(400, &e.to_string());
-        }
-        return Reply::ok(json!({ "file": m.path_text(&file), "experts": experts }));
+        write_json(&file, &rec).map_err(|e| Reply::err(400, &e.to_string()))?;
+        return Ok((file, json!(experts)));
     }
-    let file = keep_file_of(&cfg, &brain);
+    let file = keep_file_of(cfg, &brain);
     if !js::exists(&file) {
-        return Reply::err(400, "There's no tally for this brain yet. Tick Keep count and ask it a few things first, or run the usage map.");
+        return Err(Reply::err(400, "There's no tally for this brain yet. Tick Keep count and ask it a few things first, or run the usage map."));
     }
     let j = js::read_json_strict(&file).unwrap_or(json!({}));
     let n = js::number(get(&j, "experts"));
-    Reply::ok(json!({ "file": m.path_text(&file), "experts": js::num(if n.is_nan() { 0.0 } else { n }) }))
+    Ok((file, js::num(if n.is_nan() { 0.0 } else { n })))
 }
 
 // ---------------------------------------------------------------- cut recipes (lab-recipes.js applyRecipe)
