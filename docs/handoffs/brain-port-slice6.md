@@ -11,6 +11,13 @@ protocol and pipelines, mixing and stacking, taking out the refusal habit, and t
 default (group `lab-jobs`). Code: `brain/src/lab_run.rs`, `lab_jobs.rs`, `lab_queue.rs`, `lab_peek.rs`,
 `lab_steps.rs`, `lab_merge.rs`, `lab_survey.rs`; tests `brain/tests/lab_run.rs`. Status per route: `brain/PORT.md`.
 
+## Code map
+
+- [brain/src/MAP.md](../../brain/src/MAP.md), section "The Lab": every file this slice adds or changes.
+- [brain/PORT.md](../../brain/PORT.md): the Lab jobs row (what is left).
+- `brain/src/lib.rs` `ROUTES`, group `lab-jobs`.
+- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): `Link::unload_all` (a Lab job frees the card).
+
 ## State
 
 - Linux: `TZ=America/Edmonton cargo test --locked -p lightsmith-brain -p bob-core` passes.
