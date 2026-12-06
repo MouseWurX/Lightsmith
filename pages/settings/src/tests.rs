@@ -125,19 +125,14 @@ fn actions_post_confirm_or_open_an_editor() {
     assert!(matches!(&w.action("action.helpBundle")[0], Call::Post { route, .. } if route == "/api/help-bundle"));
     assert!(w.action("action.uninstall").is_empty(), "removing the app asks for a second press");
     assert!(matches!(&w.action("action.uninstall")[0], Call::Post { route, .. } if route == "/api/uninstall"));
-    // A request with blanks opens as a form.
-    assert!(w.action("share.borrow.bobs").is_empty());
-    assert_eq!(w.editor.as_ref().unwrap().send.as_deref(), Some("/api/share-brains"));
+    // A setting with no form yet opens as JSON, read and saved through its route.
+    w.on_get("/api/settings", json!({ "engineTuning": { "threads": 8 } }));
+    w.action("engineTuning");
+    assert!(w.editor.as_ref().unwrap().text.contains("\"threads\": 8"));
     w.editor.as_mut().unwrap().text = "{ not json".into();
     assert!(w.editor_done(true).is_empty() && !w.editor.as_ref().unwrap().error.is_empty());
-    w.editor.as_mut().unwrap().text = r#"{ "addBob": { "name": "Desk", "address": "100.64.0.2:7777", "passcode": "abcdef" } }"#.into();
-    assert!(matches!(&w.editor_done(true)[0], Call::Post { body, .. } if body["addBob"]["name"] == "Desk"));
-    // An object Bob edited in its own panel is edited here and saved through its route.
-    w.on_get("/api/settings", json!({ "personality": { "wit": 2 } }));
-    w.action("personality");
-    assert!(w.editor.as_ref().unwrap().text.contains("\"wit\": 2"));
-    w.editor.as_mut().unwrap().text = r#"{ "wit": 3 }"#.into();
-    assert!(matches!(&w.editor_done(true)[0], Call::Save { body, .. } if body == &json!({ "personality": { "wit": 3 } })));
+    w.editor.as_mut().unwrap().text = r#"{ "threads": 6 }"#.into();
+    assert!(matches!(&w.editor_done(true)[0], Call::Save { body, .. } if body == &json!({ "engineTuning": { "threads": 6 } })));
     w.action("action.setup");
     assert!(w.run_setup);
 }
@@ -199,4 +194,167 @@ fn the_model_catalog_and_model_roles_rows_open_the_models_page() {
         assert!(w.editor.is_none(), "{k}: no JSON editor");
         assert_eq!(w.go_to, Some("models"), "{k}");
     }
+}
+
+#[test]
+fn every_form_names_a_setting_the_catalog_has_and_a_known_field_kind() {
+    let w = wiring();
+    let kinds = ["heading", "color", "contrast", "duration", "switch", "slider", "text", "longtext", "number", "time", "choice", "lines", "picks", "tools", "list", "map"];
+    fn walk(f: &Value, kinds: &[&str], key: &str) {
+        let k = f["kind"].as_str().unwrap_or("");
+        assert!(kinds.contains(&k), "{}: unknown field kind {:?}", key, k);
+        for sub in f["item"].as_array().into_iter().flatten() { walk(sub, kinds, key); }
+        if let Some(v) = f.get("value") { let mut v = v.clone(); v["kind"] = v.get("kind").cloned().unwrap_or(json!("text")); walk(&v, kinds, key); }
+        // What you read (labels, help, choices) never says Bob; the brain's own field names may.
+        let mut shown = f.clone();
+        for k in ["path", "from", "keysFrom", "item", "value"] { shown.as_object_mut().unwrap().remove(k); }
+        assert!(!shown.to_string().to_lowercase().contains("bob"), "{}: the form says Bob", key);
+    }
+    for (key, spec) in w.forms["forms"].as_object().unwrap() {
+        assert!(w.screen.catalog.iter().any(|r| r["key"] == json!(key)), "forms.json names {} which is not in the catalog", key);
+        assert!(!spec["title"].as_str().unwrap_or("").is_empty(), "{} has no title", key);
+        for f in spec["fields"].as_array().unwrap() { walk(f, &kinds, key); }
+        if spec.get("post").is_some() { assert!(w.route(key).action.and_then(|a| a.get("post").cloned()).is_some(), "{} posts but its route has no action post", key); }
+    }
+}
+
+#[test]
+fn a_form_reads_fresh_edits_and_saves_through_the_route() {
+    let mut w = wiring();
+    let calls = w.action("personality");
+    assert!(calls.contains(&Call::Get { route: "/api/settings".into() }));
+    assert!(w.editor.is_none());
+    w.on_get("/api/settings", json!({ "personality": { "wit": 4 } }));
+    let f = w.form.as_mut().unwrap();
+    assert_eq!(f.value["wit"], json!(4));
+    assert_eq!(f.value["puns"], json!(2), "a dial the brain left out shows its default");
+    assert!(f.note.is_none(), "loading is over");
+    f.value["puns"] = json!(0);
+    f.outcome = Some(true);
+    let calls = w.form_drain();
+    assert!(matches!(&calls[0], Call::Post { tag, route, body } if tag == "form:personality" && route == "/api/settings" && body["personality"]["puns"] == json!(0) && body["personality"]["wit"] == json!(4)));
+    // Refused: the form stays open and says why.
+    w.on_form("personality", Ok((400, json!({ "error": "That did not work" }))));
+    assert!(w.form.as_ref().unwrap().note.as_ref().unwrap().1.contains("That did not work"));
+    // Kept: the form closes and the row says so.
+    let again = w.on_form("personality", Ok((200, json!({}))));
+    assert!(w.form.is_none());
+    assert_eq!(w.screen.notes["personality"].1, "Saved.");
+    assert_eq!(again, vec![Call::Get { route: "/api/settings".into() }]);
+}
+
+#[test]
+fn an_add_form_lists_what_exists_removes_and_adds() {
+    let mut w = wiring();
+    w.action("share.borrow.bobs");
+    w.on_get("/api/share-brains", json!({ "borrow": { "bobs": [{ "name": "Den", "address": "100.64.0.2:7777" }] } }));
+    let f = w.form.as_mut().unwrap();
+    assert_eq!(f.items.len(), 1);
+    assert_eq!(f.value["name"], json!(""), "the add fields start empty");
+    f.removals.push(f.items[0].clone());
+    let calls = w.form_drain();
+    assert_eq!(calls, vec![Call::Post { tag: "form:share.borrow.bobs".into(), route: "/api/share-brains".into(), body: json!({ "removeBob": "100.64.0.2:7777" }) }]);
+    let f = w.form.as_mut().unwrap();
+    f.value["name"] = json!("Office");
+    f.value["address"] = json!("100.64.0.3:7777");
+    f.outcome = Some(true);
+    assert!(w.form_drain().is_empty(), "the passcode is required");
+    assert_eq!(w.form.as_ref().unwrap().note.as_ref().unwrap().1, "Passcode is required.");
+    let f = w.form.as_mut().unwrap();
+    f.value["passcode"] = json!("abcdef");
+    f.outcome = Some(true);
+    let calls = w.form_drain();
+    assert!(matches!(&calls[0], Call::Post { body, .. } if body == &json!({ "addBob": { "name": "Office", "address": "100.64.0.3:7777", "passcode": "abcdef" } })));
+    w.on_form("share.borrow.bobs", Ok((200, json!({}))));
+    let f = w.form.as_ref().unwrap();
+    assert_eq!(f.value["name"], json!(""), "ready for the next one");
+    assert_eq!(f.note.as_ref().unwrap().1, "Done.");
+    // A coding agent is removed through its own route.
+    w.form = None;
+    w.action("codingAgents.agents");
+    w.on_get("/api/coding-agents", json!({ "agents": [{ "id": "a1b2", "name": "Site", "folder": "/work" }], "kinds": [{ "id": "claude", "name": "Claude Code" }] }));
+    let f = w.form.as_mut().unwrap();
+    assert_eq!(f.choices(&f.spec["fields"][0].clone()), vec![(json!("claude"), "Claude Code".to_string())]);
+    f.removals.push(f.items[0].clone());
+    assert!(matches!(&w.form_drain()[0], Call::Post { route, .. } if route == "/api/coding-agents/a1b2/remove"));
+}
+
+#[test]
+fn a_form_waits_until_every_field_is_valid() {
+    let mut w = wiring();
+    w.action("housekeeping");
+    w.on_get("/api/settings", json!({ "housekeeping": { "enabled": true, "extraFolders": [] } }));
+    let f = w.form.as_mut().unwrap();
+    f.problems.insert("chats.n".into(), "Offer to remove after: enter a number from 1 to 999".into());
+    f.outcome = Some(true);
+    assert!(w.form_drain().is_empty());
+    assert_eq!(w.form.as_ref().unwrap().note.as_ref().unwrap().0, Status::Bad);
+    let f = w.form.as_mut().unwrap();
+    f.problems.clear();
+    f.value["extraFolders"] = json!(["/media/videos"]);
+    f.outcome = Some(true);
+    assert!(matches!(&w.form_drain()[0], Call::Post { body, .. } if body["housekeeping"]["addFolder"] == json!("/media/videos") && body["housekeeping"].get("extraFolders").is_none()));
+}
+
+#[test]
+fn backup_health_and_phone_open_their_own_panels() {
+    let mut w = wiring();
+    let calls = w.action("action.backup");
+    assert!(matches!(&calls[..], [Call::Panel(r)] if r.method == "GET" && r.route == "/api/backup"));
+    assert!(matches!(w.panel, Some(Panel::Backup(_))));
+    let calls = w.on_panel("view", Ok((200, json!({ "parts": [{ "id": "chats", "label": "Chats" }] }))));
+    assert!(calls.is_empty());
+    let Some(Panel::Backup(b)) = w.panel.as_mut() else { panic!() };
+    b.save();
+    assert!(matches!(&w.panel_drain()[..], [Call::Panel(r)] if r.route == "/api/backup/save" && r.body["parts"] == json!(["chats"])));
+    let Some(Panel::Backup(b)) = w.panel.as_mut() else { panic!() };
+    b.closed = true;
+    w.panel_drain();
+    assert!(w.panel.is_none());
+    // A health fix that opens a page closes the panel and goes there.
+    w.action("action.healthPage");
+    let Some(Panel::Health(h)) = w.panel.as_mut() else { panic!() };
+    h.fix("go:lab");
+    w.panel_drain();
+    assert!(w.panel.is_none() && w.go_to == Some("lab"));
+    w.go_to = None;
+    assert!(matches!(&w.action("action.pairPhone")[..], [Call::Panel(r)] if r.route == "/api/phone-access"));
+}
+
+#[test]
+fn appearance_settings_make_the_window_look() {
+    let mut w = wiring();
+    w.on_get("/api/settings", json!({ "style": { "theme": "my-ocean", "lamp": "mercury", "motion": "off",
+        "custom": [{ "id": "my-ocean", "name": "Ocean", "colors": { "bg": "#e8f4f8", "accent": "#005f73" } }] }, "textSize": 120 }));
+    assert!(w.screen.options["style.theme"].iter().any(|(i, l)| i == "my-ocean" && l == "Ocean"), "your themes join the Theme list");
+    let l = w.look(true);
+    assert!(!l.theme.dark && l.zoom == 1.2 && !l.motion);
+    assert_eq!(l.theme.accent, lightsmith_ui::themes::hex("#005f73").unwrap(), "your theme keeps its own accent");
+    // Picking a theme changes the look at once, before the brain answers.
+    w.screen.set("style.theme", json!("dark"));
+    let l = w.look(false);
+    assert!(l.theme.dark);
+    assert_eq!(l.theme.accent, accent("mercury", true), "Dark takes the accent colour");
+    w.screen.set("style.theme", json!("system"));
+    assert!(!w.look(false).theme.dark && w.look(true).theme.dark);
+    // A theme id from Bob shows as the nearest of Lightsmith's, without saving anything.
+    let mut w = wiring();
+    w.on_get("/api/settings", json!({ "style": { "theme": "sandbar" } }));
+    assert_eq!(w.screen.values["style.theme"], json!("light"));
+    assert!(w.drain().is_empty());
+}
+
+#[test]
+fn custom_themes_are_edited_as_a_list_and_get_ids() {
+    let mut w = wiring();
+    w.action("style.custom");
+    w.on_get("/api/settings", json!({ "style": { "custom": [{ "id": "my-ocean", "name": "Ocean", "colors": { "bg": "#e8f4f8" } }] } }));
+    let f = w.form.as_mut().unwrap();
+    let mut list = f.value.as_array().unwrap().clone();
+    list.push(json!({ "name": "Deep Sea", "colors": { "bg": "#001020" } }));
+    f.value = json!(list);
+    f.outcome = Some(true);
+    let calls = w.form_drain();
+    assert!(matches!(&calls[0], Call::Post { route, body, .. } if route == "/api/settings"
+        && body["style"]["custom"][0]["id"] == json!("my-ocean") && body["style"]["custom"][1]["id"] == json!("my-deep-sea")));
 }

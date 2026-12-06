@@ -35,3 +35,5 @@ Pull request: #41 (branch `claude/project-thread-bijo4x`). Bob parity workstream
 ## What failed or was changed on the way
 
 - Status badges in right-to-left rows stretched; `side_badge` sizes them to their words.
+- Main gained the Tools and Routines pages (Dec 6) while this was open: merged main in; the conflicts were only the
+  workspace list, app dependencies, the `pages()` lines and two new Settings tests, all kept.
