@@ -1,14 +1,20 @@
-# pages/settings: code map
+# Settings page: code map
 
-The Settings page and first-run setup, wired to the brain.
+Lightsmith's Settings window and first-run setup (`lightsmith-page-settings`). Every setting in
+`ui/settings-catalog.json` is read and saved through the brain's API.
 
-| Where | What |
+| What | Where |
 |---|---|
-| `src/lib.rs` `Wiring` | Reads and saves each setting, privacy cards, JSON editors, action rows, read-back after save |
-| `src/lib.rs` `SettingsPage` | The page; full window during setup |
-| `src/lib.rs` `finds`, `open_found` | Sections and settings in Find anything; opening one shows it by searching its label |
-| `src/lib.rs` `LocalPrefs` | Settings Bob kept in its web page, saved in Lightsmith's prefs.json |
-| `src/routes.rs`, `routes.json`, `ROUTES.md` | Where each setting lives in the brain's API |
-| `src/setup.rs` | First-run setup filled from the brain (hardware, recommended models) |
-| `src/client.rs` | HTTP to the brain (connect time limit only) |
-| `src/tests.rs`, `tests/live.rs` | Fake-brain tests; live test when LIGHTSMITH_LIVE_BRAIN is set |
+| Where each setting is read and saved (route map) | `routes.json`, described in `ROUTES.md`; resolved by `src/routes.rs` (`resolve`, `Route::read_from`, `Route::body`, `reads`) |
+| The forms for settings that hold more than one value | `forms.json`, described in `FORMS.md`; drawn by `ui/src/form.rs` |
+| Page wiring: reads, saves, read-back, privacy cards, action rows, forms | `src/lib.rs`: `Wiring` (`on_get`, `drain`, `action`, `open_form`, `form_drain`, `on_form`, `on_saved`, `privacy_done`, `on_action`) |
+| The backup, health and phone panels: opening, their calls, their answers | `src/lib.rs`: `Panel`, `Wiring::panel_drain`, `on_panel`, `Call::Panel` (tag `panel:`); drawn by `ui/src/panels.rs` |
+| Appearance on the window (theme, accent, text size, animations), live | `src/lib.rs`: `Wiring::look`, `Look`, `accent`, `apply_look`, `SettingsPage::refresh_look`; the window's context is `Ctx::window` (`shell/src/lib.rs`), set in `app/src/main.rs` |
+| Plain JSON editor (settings with no form yet: Models and Performance rows) | `src/lib.rs`: `Editor`, `Wiring::editor_done`, `SettingsPage::editor` |
+| Turning calls into brain requests, routing answers | `src/lib.rs`: `SettingsPage::run`, `on_reply` (tags `get:`, `form:`, `panel:`, `action:`, save JSON) |
+| HTTP to the brain | `src/client.rs` (`call`, `refusal`) |
+| First-run setup (8 cards) | `src/setup.rs`; screen in `ui/src/screens.rs` (`Setup`) |
+| Settings kept by Lightsmith itself | `src/lib.rs`: `LocalPrefs` (prefs.json) |
+| Tests | `src/tests.rs` (wiring, forms), `tests/live.rs` (against a running brain, skipped unless `LIGHTSMITH_LIVE_BRAIN`) |
+| Round-trip check of every key against a running brain | `tools/roundtrip.py`, `tools/fresh-check.sh` |
+| Sections and settings in Find anything (Ctrl+K); opening one shows it by searching its label | `src/lib.rs`: `finds`, `open_found` (the `Page` methods from `shell/src/lib.rs`) |

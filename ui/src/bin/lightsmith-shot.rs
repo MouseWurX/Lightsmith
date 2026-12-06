@@ -1,10 +1,12 @@
 // Pictures of Lightsmith's screens with no window, drawn on the CPU like the app itself:
 //   lightsmith-shot OUT_DIR [--light] [--scale 2]
-// It writes components.png, settings.png, settings-general.png, setup.png, find.png and help.png, for review and for
-// the look checks.
+// It writes components.png, settings.png, settings-general.png, setup.png, form-*.png and panel-*.png (the settings forms
+// in pages/settings/forms.json and the backup, health and phone panels, with sample values), find.png and help.png,
+// for review and for the look checks.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
-use lightsmith_ui::screens;
+use lightsmith_ui::{form, panels, screens};
+use serde_json::json;
 use lightsmith_ui::tokens::Theme;
 use std::path::PathBuf;
 
@@ -12,8 +14,9 @@ fn shot(r: &mut EguiSoftwareRender, ctx: &Context, size: Vec2, scale: f32, mut d
     let (w, h) = ((size.x * scale) as usize, (size.y * scale) as usize);
     let mut buf = vec![[0u8; 4]; w * h];
     // A few frames: the first one lays out and loads fonts and icons, the later ones draw with them settled.
-    for _ in 0..4 {
-        let input = RawInput { screen_rect: Some(Rect::from_min_size(Default::default(), size)), ..Default::default() };
+    // Each frame is a second apart, so fades (a dialog opening) have finished.
+    for i in 0..4 {
+        let input = RawInput { screen_rect: Some(Rect::from_min_size(Default::default(), size)), time: Some(i as f64), ..Default::default() };
         ctx.set_pixels_per_point(scale);
         let out = ctx.run_ui(input, |ui| draw(ui));
         let prims = ctx.tessellate(out.shapes, out.pixels_per_point);
@@ -47,6 +50,53 @@ fn main() {
     setup.card = 4;
     setup.hw = screens::Hardware { gpu: "Example GPU".into(), vram_gb: 16.0, ram_gb: 32.0 };
     shot(&mut r, &ctx, Vec2::new(760.0, 560.0), scale, |c| { setup.show(c); }).save_png(out.join("setup.png")).unwrap();
+    // The settings forms, over the section they open from, with sample values.
+    let forms: serde_json::Value = serde_json::from_str(include_str!("../../../pages/settings/forms.json")).unwrap();
+    let samples = [
+        ("personality", "personalization", json!({ "wit": 3, "puns": 1, "length": 1 }), json!({})),
+        ("presetList", "personalization", json!([{ "name": "Writing coach", "instructions": "Keep answers short and suggest one fix per weak sentence.", "brain": "", "effort": "medium", "temperature": 0.7, "tools": "none" }]), json!({ "brains": ["qwen3-14b"], "groups": [] })),
+        ("housekeeping", "data", json!({ "enabled": true, "wakeBrain": false, "chats": { "n": 3, "unit": "months", "mode": "ask" }, "pictures": { "n": 6, "unit": "months", "mode": "ask" }, "extraFolders": [] }), json!({})),
+        ("share.borrow.bobs", "devices", json!(null), json!({})),
+        ("share.borrow.pick", "devices", json!({ "rules": ["leastBusy", "fastest"], "homeOnly": true, "computersOnly": false, "maxQueue": 2 }), json!({})),
+    ];
+    for (key, section, value, source) in samples {
+        let mut f = form::Form::new(key, forms["forms"][key].clone(), Some(value), "/api/x");
+        f.sources.insert("/api/x".into(), source);
+        if key == "share.borrow.bobs" { f.items = vec![json!({ "name": "Office PC", "address": "100.64.0.2:7777" })]; }
+        set.section = section.into();
+        shot(&mut r, &ctx, Vec2::new(960.0, 720.0), scale, |c| { set.show(c); f.show(c.ctx()); }).save_png(out.join(format!("form-{}.png", key))).unwrap();
+    }
+    // Themes: the custom themes form, then Appearance in high contrast light and in a custom theme.
+    let custom = json!([{ "id": "my-ocean", "name": "Ocean", "colors": { "bg": "#e8f4f8", "panel": "#ffffff", "card": "#d9ecf2", "line": "#a9cbd6", "text": "#0b2530", "muted": "#3e5d68", "accent": "#005f73", "good": "#1d7a4f", "warn": "#8a5a00", "bad": "#b3261e" } }]);
+    let mut f = form::Form::new("style.custom", forms["forms"]["style.custom"].clone(), Some(custom.clone()), "/api/x");
+    set.section = "appearance".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); f.show(c.ctx()); }).save_png(out.join("form-style.custom.png")).unwrap();
+    for (name, theme) in [("hc-light", Theme::high_contrast_light()), ("ocean", lightsmith_ui::themes::resolve("my-ocean", &custom, true))] {
+        lightsmith_ui::set_theme(&ctx, theme);
+        shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| set.show(c)).save_png(out.join(format!("theme-{}.png", name))).unwrap();
+    }
+    lightsmith_ui::set_theme(&ctx, t);
+    // The panels: Back up or restore, Health, Pair a phone, with sample answers.
+    let now = 1765029900000.0;
+    let mut b = panels::Backup::open();
+    b.answer("view", Ok((200, json!({ "parts": [{ "id": "chats", "label": "Chats and notes", "what": "Every chat, pin and note." }, { "id": "settings", "label": "Settings", "what": "Everything in Settings." }, { "id": "made", "label": "Files you made", "what": "Images, sounds and documents." }], "keysHere": 4, "minPasscode": 8, "settings": { "auto": true, "every": "week", "keep": 5, "folder": "D:\\Backups" }, "state": { "lastAuto": now - 2.0 * 86400e3, "lastFile": "D:\\Backups\\lightsmith-2026-12-04.zip" } }))));
+    b.now = now;
+    set.section = "data".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); b.show(c.ctx()); }).save_png(out.join("panel-backup.png")).unwrap();
+    let mut h = panels::Health::open();
+    h.answer("view", Ok((200, json!({ "checks": [
+        { "label": "Engine", "level": "ok", "says": "Lamplight is running and answering." },
+        { "label": "Graphics memory", "level": "warn", "says": "14.9 of 16 GB in use. A second model will not fit.", "fix": { "id": "unload", "label": "Unload idle models" } },
+        { "label": "Disk space", "level": "info", "says": "212 GB free on the models drive." },
+        { "label": "Recent errors", "level": "bad", "says": "2 downloads failed in the last hour.", "lines": ["qwen3-14b: connection reset"], "fix": { "id": "retry", "label": "Retry downloads" } } ] }))));
+    set.section = "advanced".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 720.0), scale, |c| { set.show(c); h.show(c.ctx()); }).save_png(out.join("panel-health.png")).unwrap();
+    let mut ph = panels::Phone::open();
+    ph.answer("view", Ok((200, json!({ "enabled": true, "live": true, "hosts": ["100.64.0.5"], "found": ["100.64.0.5"], "port": 7795, "passcodeSet": true, "homeNet": false, "firewall": { "os": "win", "ruleHere": true } }))));
+    ph.answer("change", Ok((200, json!({ "passcode": "483920" }))));
+    ph.note = Default::default();
+    set.section = "devices".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); ph.show(c.ctx()); }).save_png(out.join("panel-phone.png")).unwrap();
     // Find anything over an empty window, with a query typed, and Help at the Effort topic.
     let topics = lightsmith_ui::help::all_topics(&screens::catalog());
     let mut items: Vec<lightsmith_ui::find::Item> = [("chat", "Chat"), ("lab", "Lab"), ("help", "Help"), ("plugins", "Plugins"), ("settings", "Settings")]
@@ -65,5 +115,5 @@ fn main() {
     shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| {
         egui::CentralPanel::default().frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin::same(24))).show_inside(c, |ui| help.show(ui));
     }).save_png(out.join("help.png")).unwrap();
-    println!("Wrote components.png, settings.png, settings-general.png, setup.png, find.png and help.png to {}", out.display());
+    println!("Wrote components.png, settings.png, settings-general.png, setup.png, the form pictures, find.png and help.png to {}", out.display());
 }

@@ -5,6 +5,8 @@ work moves; the newest state is at the top of "Where it stands".
 
 ## Where it stands
 
+- 6 Dec 2026, later: main merged in (Tools, Routines, Settings forms and panels, themes). Help gained Tools and
+  Routines topics; Find anything lists the new pages on its own. Full build and tests pass again.
 - 6 Dec 2026: built, full build and tests pass on Linux, ready for review; the 3-system CI build is running. Merge
   once it is green.
 - **Not yet checked in the app.** A person needs to press Ctrl+K (Cmd+K on a Mac) and F1 in the running window.
@@ -21,7 +23,7 @@ work moves; the newest state is at the top of "Where it stands".
 ## Code map
 
 Code map files for what this work touches: [shell/MAP.md](../../shell/MAP.md), [app/MAP.md](../../app/MAP.md),
-[ui/MAP.md](../../ui/MAP.md), [pages/help/MAP.md](../../pages/help/MAP.md), [pages/settings/MAP.md](../../pages/settings/MAP.md),
+[ui/src/MAP.md](../../ui/src/MAP.md), [pages/help/MAP.md](../../pages/help/MAP.md), [pages/settings/MAP.md](../../pages/settings/MAP.md),
 [pages/chat/MAP.md](../../pages/chat/MAP.md), [pages/plugins/MAP.md](../../pages/plugins/MAP.md). The locations this work added or changed:
 
 | Path | What it holds |

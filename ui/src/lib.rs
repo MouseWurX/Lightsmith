@@ -5,7 +5,10 @@ pub mod find;
 pub mod help;
 pub mod icons;
 pub mod tokens;
+pub mod form;
+pub mod panels;
 pub mod screens;
+pub mod themes;
 pub mod widgets;
 
 use egui::{Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id, Stroke, TextStyle};

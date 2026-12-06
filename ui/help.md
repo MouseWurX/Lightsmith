@@ -163,6 +163,31 @@ The Lab is where models are made, cut, merged and tested. Each Lab tool, such as
 Lab work runs on your GPU and can take hours. A tool shows its own progress, and jobs continue when you switch pages.
 See also: #find
 
+## Tools {#tools}
+words: hands permissions folders allowed commands scripts file jobs custom tools mcp server schedules autonomy logbook sandbox
+Tools lists what the assistant can use on this computer: allowed folders, saved commands, custom tools and MCP servers.
+
+- **Allowed folders**: the folders the assistant may read and change.
+- **Commands and scripts**: saved commands you can run yourself. Their output appears in Chat.
+- **File jobs**: changes the assistant made to your files, each with Undo.
+- **Custom tools**: tools the assistant made, and tool packs. They run in an isolated environment; Check sandbox confirms it still holds.
+- **MCP servers**: a new server is added switched off. Press Check, then switch it on.
+- **Schedules**: jobs set to run at set times. Run schedules while Lightsmith is closed adds a scheduled task for your account only, with no administrator rights.
+
+Every action is also written to the logbook.
+See also: #approvals, #routines
+
+## Routines {#routines}
+words: automation workflow steps trigger n8n import approve canvas blueprint run schedule
+A routine is a job you build from steps. Once you approve it, it runs by itself; the model is used only in Ask the model steps.
+
+- **Build**: drag pins to wire steps together, right-click to add a step, use the wheel to zoom. Delete removes the selection.
+- **Approve**: a routine runs only after you approve it. Any later change to its steps needs your approval again. A comment never needs approval.
+- **Run, Test and Stop**: Test runs once with sample input, and steps that change things only say what they would do. Each run is kept with its result.
+- **Versions**: roll back to an earlier version.
+- **Import**: brings in a saved routine or an n8n workflow, switched off. Steps Lightsmith can't do are marked Needs replacing.
+See also: #tools, #approvals
+
 ## Plugins {#plugins}
 words: extensions add-ons catalog install update remove games optional features
 Plugins add optional features to Lightsmith. Each plugin appears in the navigation rail only after you install it, and leaves when you remove it.

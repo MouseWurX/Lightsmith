@@ -1,0 +1,601 @@
+// The settings panels that are more than a form: Back up or restore, the Health page and Pair a phone. Each is drawn
+// as a dialog over the settings window from the brain's answers. Nothing here calls the brain: a panel queues
+// `Request`s in `out`, the settings page makes them and hands each answer back with `answer`.
+use crate::tokens::*;
+use crate::widgets::{badge, button, divider, heading, strong, switch, theme, Kind, Status};
+use egui::{ComboBox, Frame, Margin, RichText, ScrollArea, Stroke, TextEdit, Ui};
+use serde_json::{json, Value};
+
+/// A call a panel wants made. `what` comes back with the answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Request { pub what: String, pub method: &'static str, pub route: String, pub body: Value }
+
+fn get(what: &str, route: &str) -> Request { Request { what: what.into(), method: "GET", route: route.into(), body: Value::Null } }
+fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.into(), method: "POST", route: route.into(), body } }
+
+/// The brain's reason when it says no: its `error`, or the status.
+pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
+    match r {
+        Err(e) => Some(e.clone()),
+        Ok((st, b)) if *st >= 400 || b.get("ok") == Some(&json!(false)) => Some(b["error"].as_str().or(b["why"].as_str()).map(str::to_string).unwrap_or_else(|| format!("the brain answered {}", st))),
+        _ => None,
+    }
+}
+
+fn file_name(p: &str) -> &str { p.rsplit(['/', '\\']).next().unwrap_or(p) }
+fn st(v: &Value, k: &str) -> String { match v.get(k) { Some(Value::String(s)) => s.clone(), Some(Value::Number(n)) => n.to_string(), _ => String::new() } }
+
+/// A brain time (milliseconds, or an ISO string in UTC) in milliseconds.
+pub fn ms_of(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64().filter(|x| *x > 0.0),
+        Value::String(x) if x.len() >= 19 => {
+            let n = |a: usize, b: usize| x.get(a..b).and_then(|p| p.parse::<i64>().ok());
+            let (y, m, d, hh, mm, ss) = (n(0, 4)?, n(5, 7)?, n(8, 10)?, n(11, 13)?, n(14, 16)?, n(17, 19)?);
+            // Days since 1970 from a civil date (Howard Hinnant's algorithm).
+            let y2 = if m <= 2 { y - 1 } else { y };
+            let era = y2.div_euclid(400); let yoe = y2 - era * 400;
+            let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+            let days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+            Some(((days * 86400 + hh * 3600 + mm * 60 + ss) * 1000) as f64)
+        }
+        _ => None,
+    }
+}
+
+/// How long ago, in words ("3 hours ago"): no time zone needed.
+pub fn ago(v: &Value, now_ms: f64) -> String {
+    let Some(t) = ms_of(v) else { return String::new() };
+    let mins = ((now_ms - t) / 60000.0).max(0.0) as i64;
+    let n = |x: i64, unit: &str| format!("{} {}{} ago", x, unit, if x == 1 { "" } else { "s" });
+    match mins { 0 => "just now".into(), 1..=59 => n(mins, "minute"), 60..=1439 => n(mins / 60, "hour"), 1440..=2879 => "yesterday".into(), _ => n(mins / 1440, "day") }
+}
+
+/// One line of feedback: green when done, red when refused, muted otherwise.
+fn say(ui: &mut Ui, s: Status, text: &str) {
+    if text.is_empty() { return; }
+    let t = theme(ui);
+    let c = match s { Status::Ok => t.success, Status::Bad => t.danger, Status::Warn => t.warning, _ => t.muted };
+    ui.label(RichText::new(text).size(SMALL).color(c));
+}
+
+fn muted(ui: &mut Ui, text: &str) { let t = theme(ui); ui.label(RichText::new(text).size(SMALL).color(t.muted)); }
+
+/// The dialog every panel sits in. Returns true when it should close.
+fn dialog(ctx: &egui::Context, id: &str, title: &str, body: impl FnOnce(&mut Ui)) -> bool {
+    let t = crate::theme_of(ctx);
+    let height = (ctx.content_rect().height() - 160.0).max(240.0);
+    let mut close = false;
+    let r = egui::Modal::new(egui::Id::new(("settings-panel", id)))
+        .frame(Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[4] as i8)))
+        .show(ctx, |ui| {
+            ui.set_width(560.0_f32.min(ctx.content_rect().width() - 64.0));
+            ui.horizontal(|ui| {
+                ui.label(strong(title, SUBTITLE).color(t.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if button(ui, Kind::Ghost, None, "Close").clicked() { close = true; } });
+            });
+            ui.add_space(SPACE[1]);
+            ScrollArea::vertical().max_height(height).min_scrolled_height(height).auto_shrink([false, true]).show(ui, |ui| { ui.set_width(ui.available_width()); body(ui); });
+        });
+    close || r.should_close()
+}
+
+fn row(ui: &mut Ui, label: &str, help: &str, control: impl FnOnce(&mut Ui)) {
+    let t = theme(ui);
+    ui.horizontal(|ui| {
+        let right = 260.0_f32.min(ui.available_width() * 0.5);
+        ui.vertical(|ui| {
+            ui.set_width(ui.available_width() - right - SPACE[2]);
+            ui.label(RichText::new(label).color(t.text));
+            if !help.is_empty() { ui.label(RichText::new(help).size(SMALL).color(t.muted)); }
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
+    });
+    ui.add_space(SPACE[1]);
+}
+
+// ------------------------------------------------------------------------------------------------ Back up or restore
+
+#[derive(Default)]
+pub struct Backup {
+    /// GET /api/backup: parts, keysHere, minPasscode, settings, state, lastRestore, waiting, canRestart.
+    pub view: Value,
+    pub parts: Vec<String>,
+    pub keys: bool,
+    pub pass: String,
+    pub pass2: String,
+    pub save_note: (Status, String),
+    /// The backup picked to restore (POST /api/backup/pick).
+    pub pick: Option<Value>,
+    pub rparts: Vec<String>,
+    pub rkeys: bool,
+    pub rpass: String,
+    pub restore_note: (Status, String),
+    pub folder: String,
+    pub auto_note: (Status, String),
+    pub busy: bool,
+    /// Now, in milliseconds since 1970, for "3 hours ago" (set by the page).
+    pub now: f64,
+    pub out: Vec<Request>,
+    pub closed: bool,
+}
+
+impl Backup {
+    pub fn open() -> Self { let mut b = Backup::default(); b.out.push(get("view", "/api/backup")); b }
+
+    fn min_pass(&self) -> usize { self.view["minPasscode"].as_u64().unwrap_or(8) as usize }
+
+    /// Why Save cannot go yet, if it cannot.
+    pub fn save_problem(&self) -> Option<String> {
+        if self.parts.is_empty() && !self.keys { return Some("Choose at least one part to back up.".into()); }
+        if self.keys && self.pass.chars().count() < self.min_pass() { return Some(format!("The passcode needs at least {} characters.", self.min_pass())); }
+        if self.keys && self.pass != self.pass2 { return Some("The two passcodes are different.".into()); }
+        None
+    }
+
+    pub fn save(&mut self) {
+        if let Some(p) = self.save_problem() { self.save_note = (Status::Bad, p); return; }
+        self.busy = true;
+        self.save_note = (Status::Busy, "Choose where to save the backup in the window that opened.".into());
+        self.out.push(post("save", "/api/backup/save", json!({ "parts": self.parts, "keys": self.keys, "passcode": if self.keys { self.pass.clone() } else { String::new() } })));
+    }
+
+    pub fn restore(&mut self) {
+        let Some(p) = &self.pick else { return };
+        if self.rkeys && self.rpass.is_empty() { self.restore_note = (Status::Bad, "Type the passcode the keys were locked with, or turn off Keys and passcodes.".into()); return; }
+        if self.rparts.is_empty() && !self.rkeys { self.restore_note = (Status::Bad, "Choose at least one part to restore.".into()); return; }
+        self.busy = true;
+        self.restore_note = (Status::Busy, "Restoring.".into());
+        self.out.push(post("restore", "/api/backup/restore", json!({ "file": p["file"], "parts": self.rparts, "keys": self.rkeys, "passcode": if self.rkeys { self.rpass.clone() } else { String::new() } })));
+    }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        self.busy = false;
+        let no = refused(&r);
+        let body = r.map(|x| x.1).unwrap_or(Value::Null);
+        match what {
+            "view" => {
+                if let Some(e) = no { self.save_note = (Status::Bad, format!("Could not read the backup settings: {}", e)); return; }
+                if self.parts.is_empty() && self.view.is_null() { self.parts = body["parts"].as_array().into_iter().flatten().filter_map(|p| p["id"].as_str().map(str::to_string)).collect(); }
+                if self.folder.is_empty() { self.folder = st(&body["settings"], "folder"); }
+                self.view = body;
+            }
+            "save" => match no {
+                Some(e) => self.save_note = (Status::Bad, format!("Not saved: {}", e)),
+                None if body.get("cancelled") == Some(&json!(true)) || body["file"].is_null() => self.save_note = (Status::Off, "Cancelled.".into()),
+                None => {
+                    let keys = body["keys"].as_u64().unwrap_or(0);
+                    self.save_note = (Status::Ok, format!("Saved {} ({} files{}).", file_name(&st(&body, "file")), st(&body, "files"), if keys > 0 { format!(", {} keys locked", keys) } else { String::new() }));
+                    self.pass.clear(); self.pass2.clear();
+                }
+            },
+            "pick" => match no {
+                Some(e) => self.restore_note = (Status::Bad, e),
+                None if body["file"].is_null() => self.restore_note = (Status::Off, String::new()),
+                None => {
+                    self.rparts = body["parts"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_string)).collect();
+                    self.rkeys = false; self.rpass.clear();
+                    self.restore_note = (Status::Off, String::new());
+                    self.pick = Some(body);
+                }
+            },
+            "restore" => match no {
+                Some(e) => self.restore_note = (Status::Bad, format!("Not restored: {}", e)),
+                None => {
+                    let mut s = format!("{} files are ready and go in at the next start.", st(&body, "files"));
+                    let k = &body["keys"];
+                    for (f, words) in [("restored", "Keys put back"), ("kept", "Keys kept as they were")] {
+                        let l: Vec<&str> = k[f].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                        if !l.is_empty() { s.push_str(&format!(" {}: {}.", words, l.join(", "))); }
+                    }
+                    let failed: Vec<&str> = k["failed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                    self.restore_note = if failed.is_empty() { (Status::Ok, s) } else { (Status::Warn, format!("{} Could not save {}: enter them again in Settings.", s, failed.join(", "))) };
+                    self.pick = None;
+                    self.view["waiting"] = json!(true);
+                }
+            },
+            "restart" => if let Some(e) = no { self.restore_note = (Status::Bad, e) } else { self.restore_note = (Status::Busy, "Restarting.".into()) },
+            "browse" => match no {
+                Some(e) => self.auto_note = (Status::Bad, e),
+                None => if let Some(f) = body["folder"].as_str().filter(|f| !f.is_empty()) { self.folder = f.into(); self.auto(json!({ "folder": f })); },
+            },
+            "auto" => match no {
+                Some(e) => self.auto_note = (Status::Bad, format!("Not saved: {}", e)),
+                None => { for k in ["settings", "state"] { if body.get(k).is_some() { self.view[k] = body[k].clone(); } } self.auto_note = (Status::Ok, "Saved.".into()); }
+            },
+            "now" => match no {
+                Some(e) => self.auto_note = (Status::Bad, e),
+                None => { if body.get("state").is_some() { self.view["state"] = body["state"].clone(); } self.auto_note = (Status::Ok, format!("Saved {}.", file_name(&st(&body, "file")))); }
+            },
+            _ => {}
+        }
+    }
+
+    fn auto(&mut self, patch: Value) { self.auto_note = (Status::Busy, "Saving.".into()); self.out.push(post("auto", "/api/backup", json!({ "backup": patch }))); }
+
+    pub fn show(&mut self, ctx: &egui::Context) { if dialog(ctx, "backup", "Back up or restore", |ui| self.body(ui)) { self.closed = true; } }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        if self.view.is_null() { say(ui, self.save_note.0, if self.save_note.1.is_empty() { "Loading." } else { &self.save_note.1 }); return; }
+        let v = self.view.clone();
+        // Save
+        heading(ui, "Save a backup");
+        muted(ui, "Choose what goes in. The computer asks where to save the file.");
+        for p in v["parts"].as_array().into_iter().flatten() {
+            let id = st(p, "id");
+            let mut on = self.parts.contains(&id);
+            row(ui, &st(p, "label"), &st(p, "what"), |ui| { if switch(ui, &mut on).changed() { if on { self.parts.push(id.clone()) } else { self.parts.retain(|x| x != &id) } } });
+        }
+        row(ui, "Keys and passcodes", &format!("API keys, bot tokens and the device passcode ({} on this computer), locked with a passcode you type here. Restoring them needs the same passcode.", st(&v, "keysHere")), |ui| { switch(ui, &mut self.keys); });
+        if self.keys {
+            row(ui, "Passcode", &format!("At least {} characters. Keep it somewhere safe.", self.min_pass()), |ui| { ui.add(TextEdit::singleline(&mut self.pass).password(true).desired_width(200.0)); });
+            row(ui, "Type it again", "", |ui| { ui.add(TextEdit::singleline(&mut self.pass2).password(true).desired_width(200.0)); });
+        }
+        if ui.add_enabled_ui(!self.busy, |ui| button(ui, Kind::Primary, None, "Save a backup")).inner.clicked() { self.save(); }
+        say(ui, self.save_note.0, &self.save_note.1);
+
+        // Restore
+        ui.add_space(SPACE[2]);
+        heading(ui, "Restore from a backup");
+        if let Some(r) = v.get("lastRestore").filter(|r| r.is_object()) {
+            muted(ui, &format!("Last restore: {} files, {}.{}", st(r, "placed"), ago(&r["at"], self.now), if st(r, "keptIn").is_empty() { String::new() } else { format!(" What was here before is in {}.", st(r, "keptIn")) }));
+        }
+        if v["waiting"] == json!(true) {
+            say(ui, Status::Ok, "A restore is ready. It goes in when the app starts again.");
+            if v["canRestart"] == json!(true) && button(ui, Kind::Secondary, None, "Restart now").clicked() { self.out.push(post("restart", "/api/backup/restart", json!({}))); }
+        }
+        match self.pick.clone() {
+            None => { if ui.add_enabled_ui(!self.busy, |ui| button(ui, Kind::Secondary, None, "Choose a backup file")).inner.clicked() { self.busy = true; self.out.push(post("pick", "/api/backup/pick", json!({}))); } }
+            Some(p) => {
+                let t = theme(ui);
+                Frame::new().stroke(Stroke::new(1.0_f32, t.border)).corner_radius(egui::CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(strong(file_name(&st(&p, "file")), BODY).color(t.text));
+                    let os = match st(&p, "platform").as_str() { "win32" => " on Windows", "darwin" => " on macOS", "linux" => " on Linux", _ => "" };
+                    muted(ui, &format!("Made {}{}{}{}.", ago(&p["made"], self.now), if st(&p, "version").is_empty() { String::new() } else { format!(" by version {}", st(&p, "version")) }, os, if p["auto"] == json!(true) { " (automatic)" } else { "" }));
+                    let names: Vec<(String, String)> = v["parts"].as_array().into_iter().flatten().map(|x| (st(x, "id"), st(x, "label"))).collect();
+                    for id in p["parts"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                        let label = names.iter().find(|(i, _)| i == id).map(|(_, l)| l.clone()).unwrap_or_else(|| id.to_string());
+                        let mut on = self.rparts.iter().any(|x| x == id);
+                        row(ui, &label, &format!("{} files", st(&p["counts"], id)), |ui| { if switch(ui, &mut on).changed() { if on { self.rparts.push(id.into()) } else { self.rparts.retain(|x| x != id) } } });
+                    }
+                    if p["keys"] == json!(true) {
+                        row(ui, "Keys and passcodes", "A key this computer already has is kept as it is.", |ui| { switch(ui, &mut self.rkeys); });
+                        if self.rkeys { row(ui, "Passcode", "The passcode the keys were locked with.", |ui| { ui.add(TextEdit::singleline(&mut self.rpass).password(true).desired_width(200.0)); }); }
+                    } else { muted(ui, "This backup holds no keys. Enter them again in Settings where each one is used."); }
+                    muted(ui, "Files with the same name are replaced; what was here is kept in the archive folder. Phone access, Discord, Telegram, rented GPUs, cloud models, tools, schedules and automatic backup come back turned off.");
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled_ui(!self.busy, |ui| button(ui, Kind::Primary, None, "Restore")).inner.clicked() { self.restore(); }
+                        if button(ui, Kind::Ghost, None, "Choose another").clicked() { self.pick = None; }
+                    });
+                });
+            }
+        }
+        say(ui, self.restore_note.0, &self.restore_note.1);
+
+        // Automatic
+        ui.add_space(SPACE[2]);
+        heading(ui, "Automatic backup");
+        let s = v["settings"].clone();
+        let mut on = s["auto"] == json!(true);
+        row(ui, "Back up automatically", "Saves a backup to the folder below and keeps the newest few. Automatic backups never hold keys.", |ui| {
+            if switch(ui, &mut on).changed() { let f = self.folder.clone(); self.auto(json!({ "auto": on, "folder": f })); }
+        });
+        let mut browse = false;
+        let mut save_folder = false;
+        row(ui, "Folder", "A folder on another drive, or one your cloud storage copies.", |ui| {
+            browse = button(ui, Kind::Secondary, None, "Browse").clicked();
+            let r = ui.add(TextEdit::singleline(&mut self.folder).hint_text("Not set").desired_width(180.0));
+            save_folder = r.lost_focus() && self.folder != st(&s, "folder");
+        });
+        if browse { self.out.push(post("browse", "/api/backup/browse", json!({}))); }
+        if save_folder { let f = self.folder.clone(); self.auto(json!({ "folder": f })); }
+        let every = if st(&s, "every") == "day" { "day" } else { "week" };
+        let mut pick = every;
+        row(ui, "How often", "", |ui| {
+            ComboBox::from_id_salt("backup-every").selected_text(if every == "day" { "Every day" } else { "Every week" }).width(160.0).show_ui(ui, |ui| {
+                ui.selectable_value(&mut pick, "day", "Every day");
+                ui.selectable_value(&mut pick, "week", "Every week");
+            });
+        });
+        if pick != every { self.auto(json!({ "every": pick })); }
+        let keep = s["keep"].as_i64().unwrap_or(5);
+        let mut k = keep;
+        row(ui, "Keep the newest", "", |ui| { ui.add(egui::DragValue::new(&mut k).range(1..=30).suffix(" backups")); });
+        if k != keep { self.auto(json!({ "keep": k })); }
+        let has_folder = !st(&s, "folder").is_empty();
+        if ui.add_enabled_ui(has_folder && !self.busy, |ui| button(ui, Kind::Secondary, None, "Back up now")).inner.clicked() { self.auto_note = (Status::Busy, "Saving.".into()); self.out.push(post("now", "/api/backup/now", json!({}))); }
+        let a = &v["state"];
+        if !st(a, "lastError").is_empty() { say(ui, Status::Bad, &format!("The last automatic backup failed: {}", st(a, "lastError"))); }
+        else if ms_of(&a["lastAuto"]).is_some() { muted(ui, &format!("Last one: {}{}.", ago(&a["lastAuto"], self.now), if st(a, "lastFile").is_empty() { String::new() } else { format!(", {}", file_name(&st(a, "lastFile"))) })); }
+        say(ui, self.auto_note.0, &self.auto_note.1);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Health
+
+#[derive(Default)]
+pub struct Health {
+    /// GET /api/health: { checks: [{ label, level, says, lines, fix: { id, label } }] }.
+    pub view: Value,
+    pub note: (Status, String),
+    /// A page a fix asks to open ("go:<page>").
+    pub go_to: Option<String>,
+    pub out: Vec<Request>,
+    pub closed: bool,
+}
+
+pub fn level(l: &str) -> (Status, &'static str) {
+    match l { "ok" => (Status::Ok, "Fine"), "info" => (Status::Off, "Note"), "warn" => (Status::Warn, "Check"), _ => (Status::Bad, "Needs attention") }
+}
+
+impl Health {
+    pub fn open() -> Self { let mut h = Health::default(); h.out.push(get("view", "/api/health")); h }
+
+    pub fn fix(&mut self, id: &str) {
+        if let Some(page) = id.strip_prefix("go:") { self.go_to = Some(page.into()); return; }
+        self.note = (Status::Busy, "Working.".into());
+        self.out.push(post("fix", "/api/health", json!({ "fix": id })));
+    }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        match refused(&r) {
+            Some(e) => self.note = (Status::Bad, if what == "fix" { format!("That did not work: {}", e) } else { format!("Could not read the health checks: {}", e) }),
+            None => {
+                let body = r.map(|x| x.1).unwrap_or(Value::Null);
+                if body.get("checks").is_some() { self.view = body; }
+                self.note = if what == "fix" { (Status::Ok, "Done. The checks below are fresh.".into()) } else { (Status::Off, String::new()) };
+            }
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) { if dialog(ctx, "health", "Health", |ui| self.body(ui)) { self.closed = true; } }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        let t = theme(ui);
+        muted(ui, "This page only looks. Nothing changes until you press a fix.");
+        say(ui, self.note.0, &self.note.1);
+        if self.view.is_null() { if self.note.1.is_empty() { muted(ui, "Checking."); } return; }
+        let checks = self.view["checks"].as_array().cloned().unwrap_or_default();
+        // What needs you first.
+        let rank = |c: &Value| match c["level"].as_str() { Some("ok") => 3, Some("info") => 2, Some("warn") => 1, _ => 0 };
+        let mut sorted = checks.clone();
+        sorted.sort_by_key(rank);
+        let mut press = None;
+        for (i, c) in sorted.iter().enumerate() {
+            if i > 0 { divider(ui); }
+            ui.add_space(SPACE[1]);
+            ui.horizontal(|ui| {
+                let (s, word) = level(c["level"].as_str().unwrap_or(""));
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width() - 150.0);
+                    ui.horizontal(|ui| { ui.label(strong(&st(c, "label"), BODY).color(t.text)); badge(ui, s, word); });
+                    ui.label(RichText::new(st(c, "says")).size(SMALL).color(t.muted));
+                    for l in c["lines"].as_array().into_iter().flatten().filter_map(Value::as_str) { ui.label(RichText::new(l).monospace().size(SMALL).color(t.muted)); }
+                });
+                if let Some(f) = c.get("fix").filter(|f| f.is_object()) {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if button(ui, Kind::Secondary, None, &st(f, "label")).clicked() { press = Some(st(f, "id")); } });
+                }
+            });
+        }
+        ui.add_space(SPACE[2]);
+        if button(ui, Kind::Ghost, None, "Check again").clicked() { self.note = (Status::Off, String::new()); self.out.push(get("view", "/api/health")); }
+        if let Some(id) = press { self.fix(&id); }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Pair a phone
+
+#[derive(Default)]
+pub struct Phone {
+    /// GET /api/phone-access: enabled, live, hosts, found, home, homeNet, passcodeSet, port, firewall.
+    pub view: Value,
+    /// A passcode just made: shown once.
+    pub passcode: String,
+    pub restart: bool,
+    /// "Make a new passcode" signs every phone out, so it takes a second press.
+    pub confirm_new: bool,
+    pub note: (Status, String),
+    pub out: Vec<Request>,
+    pub closed: bool,
+}
+
+impl Phone {
+    pub fn open() -> Self { let mut p = Phone::default(); p.out.push(get("view", "/api/phone-access")); p }
+
+    fn change(&mut self, patch: Value) { self.note = (Status::Busy, "Working.".into()); self.out.push(post("change", "/api/phone-access", patch)); }
+
+    /// Turning access on makes a passcode when there is none yet.
+    pub fn turn(&mut self, on: bool) {
+        let patch = if on && self.view["passcodeSet"] != json!(true) { json!({ "enabled": true, "newPasscode": true }) } else { json!({ "enabled": on }) };
+        self.change(patch);
+    }
+
+    pub fn new_passcode(&mut self) {
+        if !self.confirm_new { self.confirm_new = true; self.note = (Status::Warn, "A new passcode signs out every paired phone and device. Press again to make one.".into()); return; }
+        self.confirm_new = false;
+        self.change(json!({ "newPasscode": true }));
+    }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        if let Some(e) = refused(&r) { self.note = (Status::Bad, e); return; }
+        let body = r.map(|x| x.1).unwrap_or(Value::Null);
+        match what {
+            "view" | "find" => {
+                self.view = body;
+                // "Check again": keep the addresses found now.
+                if what == "find" { let found = self.view["found"].clone(); if found.as_array().is_some_and(|a| !a.is_empty()) { self.change(json!({ "hosts": found })); } else { self.note = (Status::Warn, "No Tailscale address found on this computer.".into()); } }
+            }
+            "firewall" => {
+                if body.get("firewall").is_some() { self.view["firewall"] = body["firewall"].clone(); }
+                self.note = if body["ok"] == json!(true) { (Status::Ok, "Done.".into()) } else { (Status::Bad, st(&body, "why")) };
+            }
+            _ => {
+                if let Some(o) = body.as_object() { for (k, v) in o { if k != "passcode" { self.view[k] = v.clone(); } } }
+                if let Some(p) = body["passcode"].as_str() { self.passcode = p.into(); }
+                if body["restart"] == json!(true) { self.restart = true; }
+                self.note = (Status::Ok, "Saved.".into());
+            }
+        }
+    }
+
+    /// Addresses to type into the phone: Tailscale first, then the home network when that is on.
+    pub fn addresses(&self) -> Vec<String> {
+        let v = &self.view;
+        let list = |k: &str| v[k].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
+        let mut out = list("hosts");
+        if out.is_empty() { out = list("found"); }
+        if v["homeNet"] == json!(true) { out.extend(list("home")); }
+        out
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) { if dialog(ctx, "phone", "Pair a phone", |ui| self.body(ui)) { self.closed = true; } }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        let t = theme(ui);
+        if self.view.is_null() { say(ui, self.note.0, if self.note.1.is_empty() { "Loading." } else { &self.note.1 }); return; }
+        let v = self.view.clone();
+        muted(ui, "Your phone connects to this computer over Tailscale, or over your home network when that is on, using the address and passcode below.");
+        ui.add_space(SPACE[1]);
+        let mut on = v["enabled"] == json!(true);
+        row(ui, "Linked device access", "Turning this off disconnects every phone at once.", |ui| { if switch(ui, &mut on).changed() { self.turn(on); } });
+        if self.restart { say(ui, Status::Warn, "Restart the app to apply this."); }
+        else if on && v["live"] != json!(true) { say(ui, Status::Warn, "On, but this computer is not on Tailscale or a home network yet. Start Tailscale and sign in; this is picked up within a minute."); }
+        let mut home = v["homeNet"] == json!(true);
+        row(ui, "Home network access", "Phones on your home network connect directly. Traffic there is not encrypted by Tailscale, so use it only on a network you trust.", |ui| { if switch(ui, &mut home).changed() { self.change(json!({ "homeNet": home })); } });
+
+        heading(ui, "Address");
+        let addrs = self.addresses();
+        if addrs.is_empty() { muted(ui, "No address found. Install Tailscale on this computer and sign in, or turn on Home network access."); }
+        for a in &addrs {
+            let port = st(&v, "port");
+            let full = if port.is_empty() || a.contains(':') { a.clone() } else { format!("{}:{}", a, port) };
+            ui.label(RichText::new(full).monospace().color(t.text));
+        }
+        if button(ui, Kind::Ghost, None, "Check again").clicked() { self.out.push(get("find", "/api/phone-access")); }
+
+        heading(ui, "Passcode");
+        if !self.passcode.is_empty() {
+            ui.label(RichText::new(&self.passcode).monospace().size(SUBTITLE).color(t.text));
+            say(ui, Status::Warn, "Type this into your phone now. It is not shown again.");
+        } else if v["passcodeSet"] == json!(true) { muted(ui, "Set. It is shown only once, when it is made."); }
+        else { muted(ui, "Not set. Turning on access makes one."); }
+        if button(ui, if self.confirm_new { Kind::Danger } else { Kind::Secondary }, None, if self.confirm_new { "Make a new passcode and sign out phones" } else { "Make a new passcode" }).clicked() { self.new_passcode(); }
+
+        if on {
+            let f = &v["firewall"];
+            let rule = |add: bool| post("firewall", "/api/phone-access/firewall", json!({ "add": add }));
+            match st(f, "os").as_str() {
+                "win" if f["behind"] == json!(true) || f["ruleHere"] != json!(true) => {
+                    heading(ui, "Firewall");
+                    muted(ui, "Windows Firewall may block phones. One rule allows this app's port only from Tailscale addresses (and your home network when that is on). Windows asks you to approve the change.");
+                    if button(ui, Kind::Secondary, None, if f["behind"] == json!(true) { "Update the firewall rule" } else { "Add the firewall rule" }).clicked() { self.note = (Status::Busy, "Waiting for Windows.".into()); self.out.push(rule(true)); }
+                }
+                "win" => {
+                    heading(ui, "Firewall");
+                    muted(ui, "Windows Firewall allows Tailscale through to this app.");
+                    if button(ui, Kind::Ghost, None, "Remove the firewall rule").clicked() { self.out.push(rule(false)); }
+                }
+                "linux" if !st(f, "line").is_empty() => { heading(ui, "Firewall"); muted(ui, &format!("Your {} firewall may block Tailscale. Run this in a terminal:", st(f, "firewall"))); ui.label(RichText::new(st(f, "line")).monospace().size(SMALL).color(t.text)); }
+                "mac" => { heading(ui, "Firewall"); muted(ui, "If the macOS firewall is on, it asks once whether this app may accept incoming connections. Choose Allow."); }
+                _ => {}
+            }
+        }
+        heading(ui, "On the phone");
+        muted(ui, "Android: install Tailscale and sign in with the same account, open the app, add the address above, then enter the passcode. iPhone: in Safari, open the address followed by /phone/, enter the passcode, then Share, Add to Home Screen.");
+        say(ui, self.note.0, &self.note.1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_save_checks_the_passcode_then_sends_the_parts() {
+        let mut b = Backup::open();
+        assert_eq!(b.out.remove(0), get("view", "/api/backup"));
+        b.answer("view", Ok((200, json!({ "parts": [{ "id": "chats", "label": "Chats" }, { "id": "notes", "label": "Notes" }], "minPasscode": 8, "settings": { "folder": "/backups" } }))));
+        assert_eq!(b.parts, vec!["chats", "notes"]);
+        assert_eq!(b.folder, "/backups");
+        b.keys = true;
+        b.pass = "short".into();
+        b.save();
+        assert!(b.out.is_empty() && b.save_note.1.contains("at least 8"));
+        b.pass = "long enough".into();
+        b.pass2 = "long enougH".into();
+        b.save();
+        assert!(b.out.is_empty() && b.save_note.1.contains("different"));
+        b.pass2 = "long enough".into();
+        b.save();
+        assert_eq!(b.out.remove(0).body, json!({ "parts": ["chats", "notes"], "keys": true, "passcode": "long enough" }));
+        b.answer("save", Ok((200, json!({ "file": "/x/backup 2026.zip", "files": 12, "keys": 3 }))));
+        assert_eq!(b.save_note.1, "Saved backup 2026.zip (12 files, 3 keys locked).");
+        assert!(b.pass.is_empty());
+    }
+
+    #[test]
+    fn backup_restore_picks_then_restores_the_chosen_parts() {
+        let mut b = Backup::open();
+        b.out.clear();
+        b.answer("view", Ok((200, json!({ "parts": [] }))));
+        b.answer("pick", Ok((200, json!({ "file": "/x/b.zip", "parts": ["chats", "notes"], "counts": { "chats": 4, "notes": 1 }, "keys": true }))));
+        b.rparts.retain(|p| p == "chats");
+        b.rkeys = true;
+        b.restore();
+        assert!(b.out.is_empty() && b.restore_note.1.contains("passcode"));
+        b.rpass = "secret pass".into();
+        b.restore();
+        assert_eq!(b.out.last().unwrap().body, json!({ "file": "/x/b.zip", "parts": ["chats"], "keys": true, "passcode": "secret pass" }));
+        b.answer("restore", Ok((200, json!({ "files": 4, "keys": { "restored": ["HF_TOKEN"], "kept": [], "failed": [] } }))));
+        assert!(b.pick.is_none() && b.view["waiting"] == json!(true));
+        assert_eq!(b.restore_note.1, "4 files are ready and go in at the next start. Keys put back: HF_TOKEN.");
+        b.answer("restore", Ok((400, json!({ "error": "Wrong passcode" }))));
+        assert_eq!(b.restore_note, (Status::Bad, "Not restored: Wrong passcode".into()));
+    }
+
+    #[test]
+    fn health_fixes_post_or_open_a_page() {
+        let mut h = Health::open();
+        h.out.clear();
+        h.answer("view", Ok((200, json!({ "checks": [{ "label": "Disk", "level": "warn", "says": "Low", "fix": { "id": "tidy", "label": "Tidy up" } }] }))));
+        h.fix("tidy");
+        assert_eq!(h.out.remove(0), post("fix", "/api/health", json!({ "fix": "tidy" })));
+        h.fix("go:lab");
+        assert!(h.out.is_empty() && h.go_to.as_deref() == Some("lab"));
+        h.answer("fix", Ok((500, json!({ "error": "busy" }))));
+        assert_eq!(h.note, (Status::Bad, "That did not work: busy".into()));
+        assert_eq!(h.view["checks"][0]["label"], json!("Disk"), "a refused fix keeps the checks");
+    }
+
+    #[test]
+    fn phone_access_makes_a_passcode_once_and_asks_twice_before_replacing_it() {
+        let mut p = Phone::open();
+        p.out.clear();
+        p.answer("view", Ok((200, json!({ "enabled": false, "passcodeSet": false, "hosts": [], "found": ["100.64.0.5"], "port": 8080 }))));
+        assert_eq!(p.addresses(), vec!["100.64.0.5"]);
+        p.turn(true);
+        assert_eq!(p.out.remove(0).body, json!({ "enabled": true, "newPasscode": true }));
+        p.answer("change", Ok((200, json!({ "enabled": true, "passcodeSet": true, "passcode": "483920" }))));
+        assert_eq!(p.passcode, "483920");
+        assert!(p.view.get("passcode").is_none(), "the passcode is only held to show once");
+        p.new_passcode();
+        assert!(p.out.is_empty() && p.confirm_new);
+        p.new_passcode();
+        assert_eq!(p.out.remove(0).body, json!({ "newPasscode": true }));
+        p.turn(false);
+        assert_eq!(p.out.remove(0).body, json!({ "enabled": false }));
+    }
+
+    #[test]
+    fn times_read_as_how_long_ago() {
+        assert_eq!(ms_of(&json!("2025-12-06T14:05:00.000Z")), Some(1765029900000.0));
+        let now = 1765029900000.0;
+        assert_eq!(ago(&json!(now - 30_000.0), now), "just now");
+        assert_eq!(ago(&json!(now - 60_000.0), now), "1 minute ago");
+        assert_eq!(ago(&json!("2025-12-06T11:05:00Z"), now), "3 hours ago");
+        assert_eq!(ago(&json!(now - 30.0 * 3600e3), now), "yesterday");
+        assert_eq!(ago(&json!(now - 5.0 * 86400e3), now), "5 days ago");
+        assert_eq!(ago(&json!(0), now), "");
+    }
+}
