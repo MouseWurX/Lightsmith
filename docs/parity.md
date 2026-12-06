@@ -76,8 +76,8 @@ maths in replies, and the plan card. To check one by one against Bob's `app-*.js
 | 6 Window-wide switches | not started | |
 | 7 Settings panels | started | [#39](https://github.com/MouseWurX/Lightsmith/pull/39) |
 | 8 Data tools | not started | |
-| 9 Tools page | not started | |
-| 10 Routines | not started | |
+| 9 Tools page | built, not yet checked in the app | [#44](https://github.com/MouseWurX/Lightsmith/pull/44) |
+| 10 Routines | built, not yet checked in the app | [#44](https://github.com/MouseWurX/Lightsmith/pull/44) |
 | 11 Everyday plugin | started | [#36](https://github.com/MouseWurX/Lightsmith/pull/36), plugins [#2](https://github.com/MouseWurX/lightsmith-plugins/pull/2) |
 
 Update this table when a workstream starts or merges. A workstream is done only after a person used it in the app.

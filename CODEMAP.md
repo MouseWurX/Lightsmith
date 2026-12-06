@@ -9,12 +9,15 @@ detail; this file links them all.
 - [brain/PORT.md](brain/PORT.md): the brain, route group by route group.
 - [brain/src/agent/MAP.md](brain/src/agent/MAP.md): the agent loop.
 - [pages/activity/MAP.md](pages/activity/MAP.md): the Activity page.
+- [pages/tools/MAP.md](pages/tools/MAP.md): the Tools page and the Routines page.
 
 ## Handoffs
 
 One per pull request in [docs/handoffs/](docs/handoffs/):
 
 - [bob-parity.md](docs/handoffs/bob-parity.md): the gap list and the Activity page (#29).
+- [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): one brain loads the main brain once (#32).
+- [tools-routines.md](docs/handoffs/tools-routines.md): the Tools and Routines pages (#44).
 
 ## Where things live
 
@@ -45,6 +48,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `pages/activity/src/model.rs` | Activity rules with no drawing: which buttons each task or download gets, their wording, and the call each sends. |
 | `pages/lab/src/lib.rs`, `kit.rs` | The Lab page and the tool contract its tools share (owner review area). |
 | `pages/lab/src/tools/*` | One module per Lab tool (Forge, builder, datasets, benchmarks, fine-tuning, quantization ladder, router tracing and more); `tools/mod.rs` lists them in order. |
+| `pages/tools/` | Tools (Hands: folders, recipes, file jobs, made tools, connected apps, schedules) and Routines (list, runs, step editor, n8n import); see its MAP.md. |
 | `pages/plugins/src/lib.rs` | Plugins: catalog, install, update, remove; adds installed plugins' pages to the rail. |
 | `pages/plugins/src/store.rs`, `spec.rs` | Where plugins live and how they download (sha256-checked); a plugin's page file. |
 | `pages/plugins/src/views/*` | The views plugin pages can name: Adventure, Games, Journey, Star Citizen co-pilot. |

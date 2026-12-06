@@ -1601,6 +1601,7 @@ dependencies = [
  "lightsmith-page-lab",
  "lightsmith-page-plugins",
  "lightsmith-page-settings",
+ "lightsmith-page-tools",
  "lightsmith-shell",
  "lightsmith-ui",
  "open",
@@ -1679,6 +1680,18 @@ dependencies = [
  "lightsmith-ui",
  "serde_json",
  "ureq",
+]
+
+[[package]]
+name = "lightsmith-page-tools"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "egui_software_backend",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "resvg",
+ "serde_json",
 ]
 
 [[package]]

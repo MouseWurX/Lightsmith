@@ -25,3 +25,4 @@ lightsmith-page-activity = { path = "../pages/activity" }
 lightsmith-page-lab = { path = "../pages/lab" }
 lightsmith-page-plugins = { path = "../pages/plugins" }
 lightsmith-page-settings = { path = "../pages/settings" }
+lightsmith-page-tools = { path = "../pages/tools" }
