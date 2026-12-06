@@ -20,6 +20,10 @@ work moves; the newest state is at the top of "Where it stands".
 
 ## Code map
 
+Code map files for what this work touches: [shell/MAP.md](../../shell/MAP.md), [app/MAP.md](../../app/MAP.md),
+[ui/MAP.md](../../ui/MAP.md), [pages/help/MAP.md](../../pages/help/MAP.md), [pages/settings/MAP.md](../../pages/settings/MAP.md),
+[pages/chat/MAP.md](../../pages/chat/MAP.md), [pages/plugins/MAP.md](../../pages/plugins/MAP.md). The locations this work added or changed:
+
 | Path | What it holds |
 |---|---|
 | `shell/src/lib.rs` | `Findable`, and the optional `Page::words`, `Page::finds`, `Page::open_found` that feed Find anything |
