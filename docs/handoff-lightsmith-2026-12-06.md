@@ -41,10 +41,23 @@ brain on by default, an installer, and a test on the owner's desktop and laptop.
   CONTRIBUTING, RELEASES.md runbook (this file builds on it).
 - **Qwen 4 35B-A3B** is in the catalog with its own settings, thinking switch, and word table left on the drive (#20).
   Best known engine setup on the owner's desktop: expert cache 8000 MiB, no MTP, about 100 tok/s writing.
-- **Open question for the owner:** merge Bob's history into this repo (no file changes) and move Bob's open issues here
-  at launch, then archive Bob. Recommended over renaming Bob, which would break Bob's updater. Awaiting his pick.
+- **Bob's history: decided** (the owner, 6 Dec). Bob's main (865 commits) is merged into PR #22's branch with
+  `git merge -s ours` (no file changes). **PR #22 must be merged with "Create a merge commit"**; squash or rebase drops
+  the history. Merge #22 first, then this PR (#26). At launch: move Bob's open issues here and archive Bob with a link.
+  Bob is not renamed (that would break Bob's update check).
+- **Branch rule on main:** the owner made it (no bypass, no force-push) but its required-checks list is empty, so it
+  gates nothing yet. He must edit the rule and add the three checks: "build (windows-latest, windows-x64, .exe)",
+  "build (macos-latest, mac-arm64)", "build (ubuntu-latest, linux-x64)". Cloud agents can't set branch protection.
+- Good first issues: #23 rust-toolchain.toml, #24 one workspace version, #25 Mac Info.plist version from Cargo.toml.
 
 ## 4. Open work, in priority order
+
+0. **The owner's usability bar** (6 Dec: "I don't even want to use Bob, he's such an inconvenience"): every account is
+   a key pasted once in Settings (never "add an environment variable"), kept locked; a chat head with a key opens its
+   own chat with that company's model; only truly dangerous acts ask; Settings is one list (no Simple/Advanced, no
+   cards that open folds); adding an agent turns agents on. **Decided:** chatting on his own API key (Claude, OpenAI,
+   Gemini) has one guard, a monthly dollar limit beside the key (default $20), and no approval cards. Rented machines
+   keep their caps and cards.
 
 1. **Don't carry Bob's bugs over.** The owner's 4 Dec list, each to be fixed in Lightsmith (and checked by a person in
    the running app, per AGENTS.md):
@@ -58,17 +71,52 @@ brain on by default, an installer, and a test on the owner's desktop and laptop.
    - The right pane still exists; it should be gone.
    - On Qwen 4, the agent said it had no folder-create tool ("couldn't find mkdir").
    - The status bar says the whole model is on the card when it isn't.
+   - "Add a brain from a file" picker is broken (being reproduced in Bob).
+   Root causes found in Bob (Bob PR #449), to design out here:
+   - Outside text (read_file contents) overrode Autonomy: the cause of "asks for everything" (119 cards on 4 Dec).
+   - Chat memory: one Size setting next to the chat meter, up to the model's native maximum (Qwen 4: 1M); the default
+     is the biggest that fits; drop the oldest messages instead of stopping.
+   - Windows: built-ins (mkdir, start, type) and .cmd shims (npm, npx) need cmd.exe. Parse Qwen 4's XML tool calls.
+   - edit_file must match across CRLF and trailing spaces (232 failures in graded runs).
+   - One "No" covers one step only. `git stash` is not "sending code out".
+   - A pasted key must be found again (Bob's Windows key cache fell back wrongly and showed "No key yet").
+   - Skills only where graded runs show failures, none where the agent does well, and short.
+   - Lessons and held-out tests never cross: "Save as a lesson" and "Save as a test" are separate and refuse each other.
 2. Land the staged brain-port slices (section 3), one at a time, through the 3-system build.
 3. Merge #5 plugins; build an installer; turn the Rust brain on by default.
 4. Test on the owner's desktop and laptop (speed, memory, that it is usable), then the switch-over plan in section 2.
 5. #18 memory ladder: wire the hooks, run it on the desktop (needs the owner's go), then decide default.
 6. Release tooling from RELEASES.md: `release.yml`, `[workspace.package]` version, `rust-toolchain.toml`.
-7. A Lab the owner can run himself (making quants and cuts without an agent). The Models project builds the method; the
+7. The Lab: Bob draft PR #450 holds the Lab Workbench, rented quants and cuts, the rental chat that makes lessons, merge
+   methods and the parent council (Models project). When Lightsmith replaces Bob, these flows need porting. A Lab the owner can run himself (making quants and cuts without an agent). The Models project builds the method; the
    screens are here. Bob draft PR #450 started a Lab Workbench in Bob; port the design, don't extend Bob.
-8. Older: trim visible switches to about 55, a custom-instructions setting, rename the `bob-*` crates, a domain
+8. Quick cube: save the view and zoom between runs (`View::to_array` and `zoom`); promised, not done.
+9. #21 guess dial: sets `LLAMA_SPEC_WIDTH=auto` only when the Conductor is on and a guesser is loaded (a hand-set value
+   wins); needs Lamplight 0224 (in `lamplight-next`, Lamplight 48). The Conductor already drops the MTP head, so it
+   mostly affects drafters.
+10. Older: switch the kit's bob_ref to main after Bob #426 merges; trim visible switches to about 55, a custom-instructions setting, rename the `bob-*` crates, a domain
    (lightsmith .com/.ai/.app/.dev are taken).
 
-## 5. Where things are
+## 5. Decisions and facts worth keeping
+
+- **Quick cube** (`quick/src/cube.rs`, `cube/logic.rs`), the owner's decisions: the cube alone is the lantern (no cage,
+  ring, chain or foot); lit experts are see-through (LIT_GLASS 0.25, top face +0.1), lit only while picked, no trail;
+  drag left/right spins it, up/down tips it, the wheel zooms 0.5 to 3; one click opens the menu with "Turn and zoom by
+  hand" (off by default, or `BOB_QUICK_CUBE_TURN=1`) and "Reset fNRI Orientation" (his wording); no double-click reset.
+  CPU cost: 0 at rest, ~10% of a core while words stream, ~7% turning (Bob's cube used 1.1 to 1.9 cores).
+- **Releases:** agents get a 403 creating releases. Dispatch `kit.yml` with `preview=true`; it publishes
+  `preview-<sha>` only when every kit's tests pass. Releases need the owner's go.
+- **Claude through the native Messages API** (as Bob's `app/src/anthropic-chat.js` does): adaptive thinking with summary
+  display, effort from the app's effort, never replay thinking blocks (the history isn't append-only). Prices used
+  6 Dec: Opus 5.5 $4/$20, Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50 per 1M tokens; recheck before showing costs.
+- **CI:** the macOS arm64 runner sometimes never starts ("not acquired by Runner"): capacity, re-run once. The parity
+  mask knows three forms of the home folder (backslash, JSON-escaped, and "/" for "\"); fix the mask, not the brain,
+  unless Bob itself differs. `cargo fmt --check` flags most files until one formatting pass.
+- FUNDING.yml's Sponsor button shows only after MouseWurX joins GitHub Sponsors. Lightsmith is native Rust, not Tauri
+  (Bob Light was the Tauri trial). Code signing (SignPath) needs more public visibility before reapplying.
+- The dissertation (Models project, Bob repo `app/docs/dissertation/`) records the project's results.
+
+## 5b. Where things are
 
 - Rules: [AGENTS.md](../AGENTS.md). Design intent: [ARCHITECTURE.md](../ARCHITECTURE.md). Decisions:
   [docs/decisions.md](decisions.md). Releases: [RELEASES.md](../RELEASES.md). Moving from Bob:
