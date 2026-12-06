@@ -65,6 +65,16 @@ fn main() {
         set.section = section.into();
         shot(&mut r, &ctx, Vec2::new(960.0, 720.0), scale, |c| { set.show(c); f.show(c.ctx()); }).save_png(out.join(format!("form-{}.png", key))).unwrap();
     }
+    // Themes: the custom themes form, then Appearance in high contrast light and in a custom theme.
+    let custom = json!([{ "id": "my-ocean", "name": "Ocean", "colors": { "bg": "#e8f4f8", "panel": "#ffffff", "card": "#d9ecf2", "line": "#a9cbd6", "text": "#0b2530", "muted": "#3e5d68", "accent": "#005f73", "good": "#1d7a4f", "warn": "#8a5a00", "bad": "#b3261e" } }]);
+    let mut f = form::Form::new("style.custom", forms["forms"]["style.custom"].clone(), Some(custom.clone()), "/api/x");
+    set.section = "appearance".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); f.show(c.ctx()); }).save_png(out.join("form-style.custom.png")).unwrap();
+    for (name, theme) in [("hc-light", Theme::high_contrast_light()), ("ocean", lightsmith_ui::themes::resolve("my-ocean", &custom, true))] {
+        lightsmith_ui::set_theme(&ctx, theme);
+        shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| set.show(c)).save_png(out.join(format!("theme-{}.png", name))).unwrap();
+    }
+    lightsmith_ui::set_theme(&ctx, t);
     // The panels: Back up or restore, Health, Pair a phone, with sample answers.
     let now = 1765029900000.0;
     let mut b = panels::Backup::open();

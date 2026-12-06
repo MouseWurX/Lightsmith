@@ -71,7 +71,8 @@ impl App {
         lightsmith_ui::install(ctx, if o.light { Theme::light() } else { Theme::dark() });
         let brain = Brain::new(o.port);
         let c = ctx.clone();
-        let (cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        let (mut cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        cx.window = Some(ctx.clone());
         let mut cube = Cube::new();
         cube.set_on(cube_wanted(std::env::var("LIGHTSMITH_CUBE").ok().as_deref()));
         let (etx, events) = channel();

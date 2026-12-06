@@ -152,6 +152,18 @@ impl Form {
             if let Some(a) = added.first() { set(&mut v, &path_of(s(d, "add")), Some((*a).clone())); }
             if let Some(g) = gone.first() { set(&mut v, &path_of(s(d, "remove")), Some((*g).clone())); }
         }
+        // List items with no id get one made from their name ("my-ocean"), unique in the list.
+        if let Some(n) = save.get("newIds") {
+            let p = path_of(s(n, "path"));
+            if let Some(Value::Array(a)) = get(&v, &p).cloned() {
+                let mut taken: Vec<String> = a.iter().filter_map(|x| x["id"].as_str().map(str::to_string)).collect();
+                let a: Vec<Value> = a.into_iter().map(|mut x| {
+                    if x["id"].as_str().is_none_or(str::is_empty) { let id = crate::themes::new_id(x[s(n, "from")].as_str().unwrap_or(""), &taken); taken.push(id.clone()); x["id"] = json!(id); }
+                    x
+                }).collect();
+                set(&mut v, &p, Some(Value::Array(a)));
+            }
+        }
         if let Some(r) = save.get("rename").and_then(Value::as_object) {
             for (from, to) in r {
                 let x = get(&v, &path_of(from)).cloned();
@@ -331,6 +343,20 @@ impl Form {
                     next = Some(Some(Value::Object(o)));
                 }
             }),
+            // "#rrggbb", picked with the colour picker; empty shows the field's default colour.
+            "color" => row(ui, &label, &help, |ui| {
+                let shown_c = cur.as_str().and_then(crate::themes::hex).or_else(|| f.get("default").and_then(Value::as_str).and_then(crate::themes::hex)).unwrap_or(egui::Color32::GRAY);
+                let mut rgb = [shown_c.r(), shown_c.g(), shown_c.b()];
+                ui.label(RichText::new(format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2])).monospace().size(SMALL).color(t.muted));
+                if egui::color_picker::color_edit_button_srgb(ui, &mut rgb).changed() { next = Some(Some(json!(format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2])))); }
+            }),
+            // Read-only: the colour pairs at `path` that read poorly.
+            "contrast" => {
+                let problems = crate::themes::contrast_problems(&cur);
+                if problems.is_empty() { badge(ui, Status::Ok, "All text reads well"); }
+                for p in problems { badge(ui, Status::Warn, &p); }
+                ui.add_space(SPACE[1]);
+            }
             "choice" => row(ui, &label, &help, |ui| {
                 let opts = self.choices(f);
                 let cur = if cur.is_null() { f.get("default").cloned().unwrap_or(Value::Null) } else { cur.clone() };

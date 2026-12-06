@@ -18,6 +18,8 @@ use lightsmith_shell::{Ctx, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
 use lightsmith_ui::panels::{Backup, Health, Phone, Request};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
+use lightsmith_ui::themes;
+use lightsmith_ui::tokens::Theme;
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{badge, button, Kind, Status};
 use routes::{resolve, Route};
@@ -79,6 +81,31 @@ pub struct Privacy { pub key: String, pub value: Value, pub cards: Vec<Value> }
 
 /// The forms in `forms.json`, by setting key.
 pub fn shipped_forms() -> Value { serde_json::from_str(include_str!("../forms.json")).expect("forms.json is valid") }
+
+/// How the window looks, from the Appearance settings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look { pub theme: Theme, pub zoom: f32, pub motion: bool }
+
+/// The accent colours of the Dark and Light themes (the brain's lamp names).
+pub fn accent(lamp: &str, dark: bool) -> egui::Color32 {
+    let h: u32 = match (lamp, dark) {
+        ("mercury", true) => 0x4f8cff, ("mercury", false) => 0x2457c5,
+        ("thallium", true) => 0x10b981, ("thallium", false) => 0x0b7a55,
+        ("neon", true) => 0xf43f5e, ("neon", false) => 0xb4234a,
+        (_, true) => 0xe0a84e, (_, false) => 0x8f5e12,
+    };
+    egui::Color32::from_rgb((h >> 16) as u8, (h >> 8) as u8, h as u8)
+}
+
+/// egui has no reduced-motion signal; "Follow system" animates until it does.
+fn system_reduced_motion() -> bool { false }
+
+/// Puts a look on the window: the theme (live), the text size and animations.
+pub fn apply_look(ctx: &egui::Context, l: &Look) {
+    lightsmith_ui::set_theme(ctx, l.theme);
+    ctx.set_zoom_factor(l.zoom);
+    ctx.global_style_mut(|s| s.animation_time = if l.motion { 1.0 / 12.0 } else { 0.0 });
+}
 
 /// A setting with no form yet, edited as JSON (the model and speed rows, until their own pages replace them).
 #[derive(Clone, Debug)]
@@ -160,7 +187,29 @@ impl Wiring {
                 }
             }
         }
+        if route == "/api/settings" {
+            let custom = answer["style"]["custom"].clone();
+            self.screen.options.insert("style.theme".into(), themes::choices(&custom));
+            // A theme id from Bob shows as the nearest of Lightsmith's; nothing is saved until you pick one.
+            if let Some(id) = self.screen.values.get("style.theme").and_then(Value::as_str).map(str::to_string) {
+                if !themes::choices(&custom).iter().any(|(i, _)| *i == id) { self.screen.load("style.theme", json!(if themes::resolve(&id, &custom, true).dark { "dark" } else { "light" })); }
+            }
+        }
         self.answers.insert(route.into(), answer);
+    }
+
+    /// What the window should look like now: theme, text size (as a zoom factor) and whether things animate.
+    pub fn look(&self, system_dark: bool) -> Look {
+        let v = |k: &str| self.screen.values.get(k).cloned().unwrap_or(Value::Null);
+        let custom = self.answers.get("/api/settings").map(|a| a["style"]["custom"].clone()).unwrap_or(Value::Null);
+        let id = v("style.theme").as_str().unwrap_or("system").to_string();
+        let mut theme = themes::resolve(&id, &custom, system_dark);
+        // The accent colour applies to Dark and Light, not to high contrast or your own themes.
+        let yours = custom.as_array().is_some_and(|c| c.iter().any(|t| t["id"] == json!(id)));
+        if !yours && (theme == Theme::dark() || theme == Theme::light()) { theme = theme.with_accent(accent(v("style.lamp").as_str().unwrap_or("sodium"), theme.dark)); }
+        let zoom = (v("textSize").as_f64().unwrap_or(100.0).clamp(80.0, 160.0) / 100.0) as f32;
+        let motion = match v("style.motion").as_str() { Some("off") => false, Some("system") => !system_reduced_motion(), _ => true };
+        Look { theme, zoom, motion }
     }
 
     /// Opens the form for `key`, and reads what it shows fresh from the brain.
@@ -372,13 +421,15 @@ struct SetupState { screen: Setup, plan: setup::Plan, models: Value, home: Strin
 
 pub struct SettingsPage {
     w: Wiring,
+    /// The look last put on the window.
+    applied: Option<Look>,
     setup: Option<SetupState>,
     pending: usize,
 }
 
 impl SettingsPage {
     pub fn new() -> Self { Self::with(routes::shipped(), catalog(), LocalPrefs::open(LocalPrefs::default_path())) }
-    pub fn with(routes: Value, catalog: Value, local: LocalPrefs) -> Self { SettingsPage { w: Wiring::new(routes, catalog, local), setup: None, pending: 0 } }
+    pub fn with(routes: Value, catalog: Value, local: LocalPrefs) -> Self { SettingsPage { w: Wiring::new(routes, catalog, local), applied: None, setup: None, pending: 0 } }
 
     fn run(&mut self, calls: Vec<Call>, cx: &mut Ctx) {
         for c in calls {
@@ -419,6 +470,13 @@ impl SettingsPage {
             }
             Ok(Value::Null)
         });
+    }
+
+    /// Puts the Appearance settings on the window when they change (as you pick them, and when the brain answers).
+    fn refresh_look(&mut self, ctx: &egui::Context) {
+        if !self.w.answers.contains_key("/api/settings") { return; }
+        let l = self.w.look(ctx.system_theme().is_none_or(|t| t == egui::Theme::Dark));
+        if self.applied != Some(l) { apply_look(ctx, &l); self.applied = Some(l); }
     }
 
     fn privacy_card(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
@@ -490,6 +548,8 @@ impl Page for SettingsPage {
             if let Ok((200, body)) = &res {
                 if route == "/api/settings" && body.get("setupDone") == Some(&json!(false)) && self.setup.is_none() && self.w.answers.get(route).is_none() { self.open_setup(cx); }
                 self.w.on_get(route, body.clone());
+                // The saved theme goes on the window as soon as the brain answers, whichever page is in front.
+                if route == "/api/settings" { if let Some(win) = cx.window.clone() { self.refresh_look(&win); } }
             }
             return;
         }
@@ -537,6 +597,7 @@ impl Page for SettingsPage {
             p.show(ui.ctx());
         }
         let mut calls = self.w.drain();
+        self.refresh_look(&ui.ctx().clone());
         calls.extend(self.w.form_drain());
         calls.extend(self.w.panel_drain());
         self.run(calls, cx);

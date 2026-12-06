@@ -189,7 +189,7 @@ fn the_client_passes_the_privacy_confirmation_and_reports_the_status() {
 #[test]
 fn every_form_names_a_setting_the_catalog_has_and_a_known_field_kind() {
     let w = wiring();
-    let kinds = ["heading", "duration", "switch", "slider", "text", "longtext", "number", "time", "choice", "lines", "picks", "tools", "list", "map"];
+    let kinds = ["heading", "color", "contrast", "duration", "switch", "slider", "text", "longtext", "number", "time", "choice", "lines", "picks", "tools", "list", "map"];
     fn walk(f: &Value, kinds: &[&str], key: &str) {
         let k = f["kind"].as_str().unwrap_or("");
         assert!(kinds.contains(&k), "{}: unknown field kind {:?}", key, k);
@@ -309,4 +309,42 @@ fn backup_health_and_phone_open_their_own_panels() {
     assert!(w.panel.is_none() && w.go_to == Some("lab"));
     w.go_to = None;
     assert!(matches!(&w.action("action.pairPhone")[..], [Call::Panel(r)] if r.route == "/api/phone-access"));
+}
+
+#[test]
+fn appearance_settings_make_the_window_look() {
+    let mut w = wiring();
+    w.on_get("/api/settings", json!({ "style": { "theme": "my-ocean", "lamp": "mercury", "motion": "off",
+        "custom": [{ "id": "my-ocean", "name": "Ocean", "colors": { "bg": "#e8f4f8", "accent": "#005f73" } }] }, "textSize": 120 }));
+    assert!(w.screen.options["style.theme"].iter().any(|(i, l)| i == "my-ocean" && l == "Ocean"), "your themes join the Theme list");
+    let l = w.look(true);
+    assert!(!l.theme.dark && l.zoom == 1.2 && !l.motion);
+    assert_eq!(l.theme.accent, lightsmith_ui::themes::hex("#005f73").unwrap(), "your theme keeps its own accent");
+    // Picking a theme changes the look at once, before the brain answers.
+    w.screen.set("style.theme", json!("dark"));
+    let l = w.look(false);
+    assert!(l.theme.dark);
+    assert_eq!(l.theme.accent, accent("mercury", true), "Dark takes the accent colour");
+    w.screen.set("style.theme", json!("system"));
+    assert!(!w.look(false).theme.dark && w.look(true).theme.dark);
+    // A theme id from Bob shows as the nearest of Lightsmith's, without saving anything.
+    let mut w = wiring();
+    w.on_get("/api/settings", json!({ "style": { "theme": "sandbar" } }));
+    assert_eq!(w.screen.values["style.theme"], json!("light"));
+    assert!(w.drain().is_empty());
+}
+
+#[test]
+fn custom_themes_are_edited_as_a_list_and_get_ids() {
+    let mut w = wiring();
+    w.action("style.custom");
+    w.on_get("/api/settings", json!({ "style": { "custom": [{ "id": "my-ocean", "name": "Ocean", "colors": { "bg": "#e8f4f8" } }] } }));
+    let f = w.form.as_mut().unwrap();
+    let mut list = f.value.as_array().unwrap().clone();
+    list.push(json!({ "name": "Deep Sea", "colors": { "bg": "#001020" } }));
+    f.value = json!(list);
+    f.outcome = Some(true);
+    let calls = w.form_drain();
+    assert!(matches!(&calls[0], Call::Post { route, body, .. } if route == "/api/settings"
+        && body["style"]["custom"][0]["id"] == json!("my-ocean") && body["style"]["custom"][1]["id"] == json!("my-deep-sea")));
 }
