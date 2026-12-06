@@ -17,6 +17,7 @@ Status: early. Nothing here is released yet.
 | `quick/` | bob-quick | Quick view: chat and ask box in a small native window, with the brain cube (off unless `BOB_QUICK_CUBE=1`). |
 | `term/` | bob-term | The assistant in a terminal. |
 | `talk/` | bob-talk | Client for the brain's local API, shared by quick view and the terminal. Connect time limit only, never a whole-request limit. |
+| `vision/` | lightsmith-vision | Vision: the Mirage model (scene, objects, text, masks, relations) on the CPU in a small helper program, with pinned downloads. Off by default. |
 | `core/` | bob-core | Rust front door that passes requests to the brain, with a route table and a plugin manifest reader. |
 
 Crate names still use the old prefix; they will be renamed.

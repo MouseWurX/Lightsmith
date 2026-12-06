@@ -1,0 +1,28 @@
+[package]
+name = "lightsmith-vision"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's eyes: Cactus Compute's Mirage vision model (scene, objects, text, masks, relations, decisions in one pass) run on the CPU in a small helper program. Off by default."
+license = "GPL-3.0-only"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde_json = "1"
+# Every downloaded file is checked against a pinned sha256 before it is used.
+sha2 = "0.10"
+# Engine and weights come over https from Hugging Face. A connect time limit only, never a whole-request one.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# Why miniz_oxide: Cactus publishes its engine library inside a Python wheel (a zip). One member is inflated from it;
+# no zip crate is needed for that. Already in the workspace's lock file.
+miniz_oxide = "0.8"
+# Why libloading: the helper program opens Cactus's engine library (libcactus.dll, .so, .dylib) at run time, so
+# Lightsmith builds and runs without it and fetches it only when vision is turned on. Already in the lock file.
+libloading = "0.8"
+# Why png: the helper's `look` command reads a picture from disk to time and check the model. Already in the lock file.
+png = "0.18"
+
+[[bin]]
+name = "lightsmith-vision"
+path = "src/bin/lightsmith-vision.rs"
