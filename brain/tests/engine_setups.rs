@@ -539,7 +539,7 @@ fn the_3d_workshop_sets_up_and_says_when_a_model_is_gated() {
     assert_eq!(read(&shop.join(sep("trellis2/trellis2/__init__.py"))), "# trellis");
     assert_eq!(json_of(&shop.join(sep("trellis2/bob-trellis2.json")))["commit"], commit);
     let weights = &runs[5];
-    assert_eq!((weights.exe.as_str(), weights.args[0].as_str()), (vpy.as_str(), Path::new("/nonexistent-app/model3d/bob-trellis.py").to_string_lossy().as_ref()));
+    assert_eq!((weights.exe.as_str(), weights.args[0].as_str()), (vpy.as_str(), Path::new("/nonexistent-app").join("model3d").join("bob-trellis.py").to_string_lossy().as_ref()));
     assert_eq!((weights.env.get("HF_TOKEN").map(String::as_str), weights.env.get("PYTHONUNBUFFERED").map(String::as_str)), (Some("hf_test"), Some("1")));
     let job: Value = serde_json::from_str(&weights.input).unwrap();
     assert_eq!((job["action"].clone(), job["models"].clone()), (json!("download"), json!(h.root.join(sep("home/models/bob/3d")).to_string_lossy())));
