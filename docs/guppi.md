@@ -1,5 +1,7 @@
 # GUPPI and Gaming mode
 
+Code map: `brain/src/engine/MAP.md`. Handoff: `docs/handoffs/guppi-gaming.md`.
+
 The owner's spec (Dec 6 2026), and where each part stands. Everything here is off by default until it has been tried
 on real hardware; each part names its switch.
 
