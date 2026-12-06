@@ -9,6 +9,8 @@
 //!
 //! The program starts with `--hidden`: in the tray when the tray is on, else as a normal window.
 //! The state is read back from the system at every start, so turning it off elsewhere shows here too.
+// Each system uses only its own part; the tests check them all.
+#![cfg_attr(not(test), allow(dead_code))]
 use std::path::{Path, PathBuf};
 
 pub const ID: &str = "ca.mousewurx.lightsmith";

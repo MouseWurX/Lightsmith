@@ -31,6 +31,8 @@ fn pages() -> Vec<Box<dyn Page>> {
         Box::new(lightsmith_page_lab::LabPage::new()),
         Box::new(lightsmith_page_plugins::PluginsPage::new()),
         Box::new(lightsmith_page_settings::SettingsPage::new()),
+        // Data tools: opened from Settings (not in the rail); also the lock screen while the passcode lock is on.
+        Box::new(lightsmith_page_data::DataPage::new()),
     ]
 }
 
@@ -230,6 +232,14 @@ impl App {
 }
 
 impl App {
+    /// Another person signed in, or the lock opened: every page starts again from the brain, so nothing of the one
+    /// before stays on screen. Installed plugins put their pages back when the Plugins page starts.
+    fn restart_pages(&mut self) {
+        self.pages = pages();
+        for p in self.pages.iter_mut() { p.start(&mut self.cx); }
+        self.front = 0;
+    }
+
     /// Plugin pages coming and going (Ctx::add_pages / remove_pages), applied between frames.
     fn apply_rail_changes(&mut self) {
         let front_id = self.pages[self.front].id();
@@ -278,6 +288,7 @@ impl egui_software_backend::App for App {
         if self.desktop.frame(ui.ctx(), &mut self.cx) { ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close); }
         self.cx.saved.clear();
         self.apply_rail_changes();
+        if std::mem::take(&mut self.cx.restart_pages) { self.restart_pages(); }
         if let Some(id) = self.cx.go_to.take() {
             if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }
         }

@@ -1732,6 +1732,24 @@
     "at": "$v"
    },
    "note": "HH:MM; anything else is saved as 09:00."
+  },
+  "action.tidy": {
+   "action": {
+    "goTo": "data"
+   },
+   "note": "Opens Data tools (pages/data)."
+  },
+  "action.passcode": {
+   "action": {
+    "goTo": "data"
+   },
+   "note": "Opens Data tools (pages/data)."
+  },
+  "action.people": {
+   "action": {
+    "goTo": "data"
+   },
+   "note": "Opens Data tools (pages/data)."
   }
  }
 }

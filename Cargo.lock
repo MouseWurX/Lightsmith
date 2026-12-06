@@ -1783,6 +1783,7 @@ dependencies = [
  "global-hotkey",
  "ksni",
  "lightsmith-page-chat",
+ "lightsmith-page-data",
  "lightsmith-page-lab",
  "lightsmith-page-plugins",
  "lightsmith-page-settings",
@@ -1820,6 +1821,19 @@ dependencies = [
  "lightsmith-ui",
  "resvg",
  "rfd 0.18.0",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "lightsmith-page-data"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "egui_software_backend",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "resvg",
  "serde_json",
  "ureq",
 ]

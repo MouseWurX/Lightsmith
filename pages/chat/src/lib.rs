@@ -331,7 +331,7 @@ fn agent() -> ureq::Agent { ureq::Agent::config_builder().timeout_connect(Some(D
 
 /// POST /api/speak: the WAV, or the brain's reason there is none (no voice set up).
 fn speak(base: &str, body: &Value) -> Result<Vec<u8>, String> {
-    let mut r = agent().post(&format!("{}/api/speak", base)).header("x-bob", "1").send_json(body)
+    let mut r = lightsmith_shell::net::signed(agent().post(&format!("{}/api/speak", base)).header("x-bob", "1")).send_json(body)
         .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
     let ok = r.status().is_success();
     let bytes = r.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())?;
@@ -342,7 +342,7 @@ fn speak(base: &str, body: &Value) -> Result<Vec<u8>, String> {
 
 /// POST /api/transcribe: a 16 kHz mono WAV in, `{ text }` out.
 fn transcribe(b: &Brain, wav: &[u8]) -> Result<Value, String> {
-    let mut r = agent().post(&format!("{}/api/transcribe", b.base)).header("x-bob", "1").header("content-type", "audio/wav").send(wav)
+    let mut r = lightsmith_shell::net::signed(agent().post(&format!("{}/api/transcribe", b.base)).header("x-bob", "1").header("content-type", "audio/wav")).send(wav)
         .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
     let ok = r.status().is_success();
     let v: Value = serde_json::from_str(&r.body_mut().read_to_string().unwrap_or_default()).unwrap_or(Value::Null);
@@ -357,9 +357,9 @@ pub fn enc(s: &str) -> String {
 /// POST /api/refs?kind=chat&name=: the image's bytes, with Lightsmith's header. A time limit on connecting only.
 pub fn upload(b: &Brain, name: &str, bytes: &[u8]) -> Result<Value, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
-    let mut r = agent.post(&format!("{}/api/refs?kind=chat&name={}", b.base, enc(name)))
+    let mut r = lightsmith_shell::net::signed(agent.post(&format!("{}/api/refs?kind=chat&name={}", b.base, enc(name)))
         .header("x-bob", "1")
-        .header("content-type", "application/octet-stream")
+        .header("content-type", "application/octet-stream"))
         .send(bytes)
         .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
     let ok = r.status().is_success();

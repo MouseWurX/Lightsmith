@@ -11,6 +11,8 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
 pub use bob_talk::net::Bob as Brain;
+/// The brain client's helpers (the passcode lock's cookie) for pages with their own HTTP calls.
+pub use bob_talk::net;
 pub use prefs::LocalPrefs;
 
 /// Where a page sits in the navigation rail.
@@ -20,6 +22,8 @@ pub enum Slot {
     Main,
     /// Bottom group (Plugins, Settings).
     Footer,
+    /// Not in the rail: opened from another page (Data tools, from Settings).
+    Hidden,
 }
 
 /// What a background call hands back: the request's tag and the brain's answer or error.
@@ -42,6 +46,9 @@ pub struct Ctx {
     pub add_pages: Vec<Box<dyn Page>>,
     /// Ids of pages to take out of the rail at the end of this frame (a plugin removed). Core pages can't be removed.
     pub remove_pages: Vec<String>,
+    /// Set when the person using the app changed (another profile signed in): the window starts every page again,
+    /// so nothing of the one before stays on screen.
+    pub restart_pages: bool,
     /// Lightsmith's own switches, shared by the settings page and the window. In memory only until the window
     /// sets it to `LocalPrefs::shared()` (prefs.json), so tests never touch the real file.
     pub prefs: LocalPrefs,
@@ -54,7 +61,7 @@ pub struct Ctx {
 impl Ctx {
     pub fn new(brain: Brain, repaint: impl Fn() + Send + Sync + 'static) -> (Self, Receiver<Reply>) {
         let (tx, rx) = std::sync::mpsc::channel();
-        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), prefs: LocalPrefs::open(None), saved: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
+        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), restart_pages: false, prefs: LocalPrefs::open(None), saved: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
     }
 
     /// Runs a brain call off the drawing thread. `f` gets a clone of the brain client; its result arrives at the

@@ -4811,6 +4811,17 @@
       "was": "Auto-tidy"
     },
     {
+      "key": "action.tidy",
+      "section": "data",
+      "advanced": false,
+      "label": "Tidy up",
+      "description": "Lists chats, images and logs you haven't used for longer than your cleanup rules, to move to the trash or keep.",
+      "type": "action",
+      "default": null,
+      "action": "Review",
+      "was": "Tidy up (menu)"
+    },
+    {
       "key": "housekeeping.wakeBrain",
       "section": "data",
       "advanced": true,
@@ -4850,6 +4861,17 @@
       "default": false,
       "store": "config.json",
       "was": "Ask for a passcode to open Bob"
+    },
+    {
+      "key": "action.passcode",
+      "section": "data",
+      "advanced": false,
+      "label": "Passcode",
+      "description": "Makes or changes the passcode, turns the lock on or off, and locks the app now.",
+      "type": "action",
+      "default": null,
+      "action": "Open",
+      "was": "Passcode lock (Settings panel)"
     },
     {
       "key": "lock.encrypt",
@@ -4905,6 +4927,17 @@
       "type": "switch",
       "default": false,
       "was": "Users"
+    },
+    {
+      "key": "action.people",
+      "section": "data",
+      "advanced": false,
+      "label": "People and switching",
+      "description": "Adds, renames or removes people, and switches who is signed in.",
+      "type": "action",
+      "default": null,
+      "action": "Open",
+      "was": "Switch user (menu)"
     },
     {
       "key": "settingsUndo",

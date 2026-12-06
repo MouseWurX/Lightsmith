@@ -24,6 +24,7 @@ lightsmith-page-chat = { path = "../pages/chat" }
 lightsmith-page-lab = { path = "../pages/lab" }
 lightsmith-page-plugins = { path = "../pages/plugins" }
 lightsmith-page-settings = { path = "../pages/settings" }
+lightsmith-page-data = { path = "../pages/data" }
 # Window-wide switches (src/desktop/). Each is off until its setting turns it on, except the tray, which follows the
 # brain's "Keep running in the tray" (on in Bob). Linux needs no GTK: the tray speaks StatusNotifierItem over D-Bus
 # (ksni), notifications go over D-Bus too, and the shortcut uses X11 where there is one.

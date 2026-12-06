@@ -16,8 +16,8 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 391, "no setting is dropped");
-    assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
+    assert_eq!(w.keys.len(), 394, "no setting is dropped (391 of Bob's, and the three Data tools rows)");
+    assert!(kinds.0 > 340 && kinds.1 == 5, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
 
