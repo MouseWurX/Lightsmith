@@ -91,6 +91,217 @@
         "files"
       ],
       "version": "0.1.0"
+    },
+    {
+      "description": "Ready-made routines for email: a morning inbox brief, alerts for people who matter, a bills and receipts log, and requests turned into to-dos. Read-only; nothing is ever sent.",
+      "files": [
+        {
+          "path": "pages/email-automations.json",
+          "sha256": "d7d1377f758223101eacd0e3fe33ff73b2ab950f64ea9f60791660411427cccf",
+          "size": 1898,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/email-automations/pages/email-automations.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "33eab383902d92239147309cf6762a2e70aa8c8ed2d8c85c823c30e4cbffae14",
+          "size": 370,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/email-automations/plugin.json"
+        },
+        {
+          "path": "routines/bills-and-receipts-log.json",
+          "sha256": "27db474b8a4d2b57e5443d2b299ca87731f34b0343bd9186385dc8c8aa14c6c7",
+          "size": 1816,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/email-automations/routines/bills-and-receipts-log.json"
+        },
+        {
+          "path": "routines/email-requests-to-todos.json",
+          "sha256": "9d71e1cd51e7302aa721fd307eb2dfd565c328ac4a7d2a9c94932e2c11cdf86c",
+          "size": 1733,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/email-automations/routines/email-requests-to-todos.json"
+        },
+        {
+          "path": "routines/morning-inbox-brief.json",
+          "sha256": "857a2c244dce263520440caba7959569c9d6d2cfb06510bc4204de11a32002e2",
+          "size": 1341,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/email-automations/routines/morning-inbox-brief.json"
+        },
+        {
+          "path": "routines/sender-alert.json",
+          "sha256": "3315b758e931c822c1e6f9ff6636010b4d01e694953f7312ba32cbd2e4e90bac",
+          "size": 1009,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/email-automations/routines/sender-alert.json"
+        }
+      ],
+      "id": "email-automations",
+      "name": "Email automations",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "description": "Ready-made routines for your calendar: today's agenda each morning, a look at the week ahead, and what to prepare for today's meetings. Read-only.",
+      "files": [
+        {
+          "path": "pages/calendar-automations.json",
+          "sha256": "67f5c513b826bc3471137a2b588653e76b6409358b418878039f82852c78ce1b",
+          "size": 1773,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/calendar-automations/pages/calendar-automations.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "d37fa8580da09109a0db36c9aa07a1aa88b5613f0a90b1b95c2282a89af1548e",
+          "size": 350,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/calendar-automations/plugin.json"
+        },
+        {
+          "path": "routines/meeting-prep.json",
+          "sha256": "1559b3917bcb4158f35226d61c6d1ab3f6622e0a138c4cf6977645eded1cbb1f",
+          "size": 1669,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/calendar-automations/routines/meeting-prep.json"
+        },
+        {
+          "path": "routines/morning-agenda.json",
+          "sha256": "ace0ca9331a3daededfdb8ebb999683f5a8a0f510454ee8ad273fe2f8b616b24",
+          "size": 1246,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/calendar-automations/routines/morning-agenda.json"
+        },
+        {
+          "path": "routines/week-ahead.json",
+          "sha256": "0ee74e11bb81b65a41cd0b8a405195c7e3771c8717f227d6124cd707cb7c30b2",
+          "size": 1700,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/calendar-automations/routines/week-ahead.json"
+        }
+      ],
+      "id": "calendar-automations",
+      "name": "Calendar automations",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "description": "Ready-made routines for documents and spreadsheets: turn new Word files into PDFs, sum up new documents as they arrive, and a weekly report from a spreadsheet.",
+      "files": [
+        {
+          "path": "pages/office-automations.json",
+          "sha256": "08165fb26eb0ec0239081ee264e4ccde3931a566de32abebff0e86b7e30d38d1",
+          "size": 2228,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/office-automations/pages/office-automations.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "38bc104e669348b807c87f395e0aa00a535dfd582199df403f4ce139acf323fd",
+          "size": 357,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/office-automations/plugin.json"
+        },
+        {
+          "path": "routines/summarize-new-documents.json",
+          "sha256": "819877ca219e66ba110a95c33e80708cdacaa15c7cb9b48de889100b60b81bbf",
+          "size": 1319,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/office-automations/routines/summarize-new-documents.json"
+        },
+        {
+          "path": "routines/weekly-spreadsheet-report.json",
+          "sha256": "9bb926a24ecf6b6e73a05c8398376ec79f58184a8726f96cab2d285ff23654e5",
+          "size": 1758,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/office-automations/routines/weekly-spreadsheet-report.json"
+        },
+        {
+          "path": "routines/word-to-pdf.json",
+          "sha256": "8300411b960b074a555cab9916a359d4ca9ea30bf020040b9cc4a0e32a695240",
+          "size": 926,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/office-automations/routines/word-to-pdf.json"
+        }
+      ],
+      "id": "office-automations",
+      "name": "Office automations",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "description": "Ready-made routines for folders: tidy Downloads into subfolders each week, keep a log of new files, and a note when something lands in a folder you care about.",
+      "files": [
+        {
+          "path": "pages/file-automations.json",
+          "sha256": "1275e4348469735a407e3e808397dc393f8daa6d729e53ba92e831a899137097",
+          "size": 2348,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/file-automations/pages/file-automations.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "e30175ee6b1919fc38ce8fd3134bce890658159189131d617f8bfa9fd72c0dd8",
+          "size": 351,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/file-automations/plugin.json"
+        },
+        {
+          "path": "routines/new-file-note.json",
+          "sha256": "9ca3920a3cb70cf2bb1e05f09bec38d19fac80299a8e32880255320b68dc04f8",
+          "size": 619,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/file-automations/routines/new-file-note.json"
+        },
+        {
+          "path": "routines/new-files-log.json",
+          "sha256": "ee7d465d9d973f8b5a5b077bba1eacfc02441449302e79681f482514cf3d74fd",
+          "size": 648,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/file-automations/routines/new-files-log.json"
+        },
+        {
+          "path": "routines/tidy-downloads.json",
+          "sha256": "71d15980d41d1b8bbf48970087f7cdeba1e36e9f09b1ff0b9c1753cf6248107c",
+          "size": 1013,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/file-automations/routines/tidy-downloads.json"
+        }
+      ],
+      "id": "file-automations",
+      "name": "File automations",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "description": "Ready-made routines for the web: watch a price, a daily news brief on topics you pick, and a log of changes to a page.",
+      "files": [
+        {
+          "path": "pages/web-automations.json",
+          "sha256": "1837369e7e764703980e5bff9c52cd51e606284a9d86f6e93e626fc6c3177cf2",
+          "size": 2022,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/web-automations/pages/web-automations.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "1ffac89c2986c46a72ac5f85ceed70e943f9ccd049234930abd05fc5243d8f96",
+          "size": 307,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/web-automations/plugin.json"
+        },
+        {
+          "path": "routines/daily-news-brief.json",
+          "sha256": "424ececdbc5c35ebc916222bc8114aa477afaf5203eb9bee42fa9e4009fd0bb7",
+          "size": 1313,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/web-automations/routines/daily-news-brief.json"
+        },
+        {
+          "path": "routines/page-change-log.json",
+          "sha256": "2f49f3a1374d37f39dbb571b32ff8236ac7884adba694bef647082b15f36004d",
+          "size": 714,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/web-automations/routines/page-change-log.json"
+        },
+        {
+          "path": "routines/price-watch.json",
+          "sha256": "fae0e1f5804f260e9189c0fcfe06758482c5a17f4a83c4d07b62add8c3da4e9e",
+          "size": 652,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/web-automations/routines/price-watch.json"
+        }
+      ],
+      "id": "web-automations",
+      "name": "Web automations",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
     }
   ],
   "version": 1

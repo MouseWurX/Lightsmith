@@ -1650,8 +1650,10 @@ name = "lightsmith-page-plugins"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "egui_software_backend",
  "lightsmith-shell",
  "lightsmith-ui",
+ "resvg",
  "serde_json",
  "sha2",
  "ureq",

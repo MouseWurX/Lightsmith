@@ -1,0 +1,50 @@
+{
+  "bobRoutine": 1,
+  "id": "word-to-pdf",
+  "name": "Make PDFs of new Word documents",
+  "what": "When a Word document turns up in a folder you pick, makes a PDF of it next to the original and posts a line in the Routines chat.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.file",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "folder": "",
+        "pattern": "*.docx"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "convert_file",
+        "path": "{{n1.path}}",
+        "to": "pdf"
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "out.chat",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "text": "Made a PDF of {{n1.name}}.\n{{n2.text}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    }
+  ]
+}

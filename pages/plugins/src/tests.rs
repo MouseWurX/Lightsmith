@@ -272,7 +272,7 @@ fn the_shipped_catalog_matches_its_files() {
     let (entries, problems) = rules::parse_catalog(&raw).unwrap();
     assert!(problems.is_empty(), "{problems:?}");
     let ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
-    assert_eq!(ids, vec!["games", "adventure", "journey", "star-citizen"]);
+    assert_eq!(ids, vec!["games", "adventure", "journey", "star-citizen", "email-automations", "calendar-automations", "office-automations", "file-automations", "web-automations"]);
     for e in &entries {
         for f in &e.files {
             let b = std::fs::read(root.join(&e.id).join(&f.path)).unwrap();
@@ -308,4 +308,32 @@ fn live_catalog_installs_and_removes_every_plugin() {
     let left = std::fs::read_dir(&st.dir).unwrap().count();
     let _ = std::fs::remove_dir_all(&home);
     assert_eq!(left, 0);
+}
+
+/// Every automation plugin's page reads, lists its routines with no problems, and every blank has a label and a kind
+/// the view knows. (brain/tests/automation_plugins.rs checks the routines themselves against the brain.)
+#[test]
+fn shipped_automation_pages_list_their_routines() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("catalog");
+    let mut total = 0;
+    for id in ["email-automations", "calendar-automations", "office-automations", "file-automations", "web-automations"] {
+        let dir = root.join(id);
+        let m = rules::parse_manifest(&std::fs::read_to_string(dir.join("plugin.json")).unwrap(), id).unwrap();
+        assert_eq!(m.permissions, vec!["brain".to_string()], "{id} asks only for the brain");
+        let s = spec::read(&m, &dir, &m.pages[0]).unwrap();
+        assert_eq!(s.view, "automations");
+        let st = views::automations::state::State::load(&s.data, &dir);
+        assert!(st.problems.is_empty(), "{id}: {:?}", st.problems);
+        assert!(st.items.len() >= 3, "{id}");
+        for it in &st.items {
+            assert!(!it.what.is_empty() && !it.needs.is_empty(), "{id}: {}", it.name);
+            for a in &it.asks {
+                if !a.value.is_empty() {
+                    assert!(views::automations::state::check_value(a).is_ok(), "{id}: {} {}", it.name, a.label);
+                }
+            }
+        }
+        total += st.items.len();
+    }
+    assert_eq!(total, 16);
 }

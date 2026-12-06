@@ -5,7 +5,8 @@ use lightsmith_page_plugins::{rules, store};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-const ORDER: &[&str] = &["games", "adventure", "journey", "star-citizen"];
+const ORDER: &[&str] = &["games", "adventure", "journey", "star-citizen", "email-automations", "calendar-automations",
+    "office-automations", "file-automations", "web-automations"];
 const BASE: &str = "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD";
 
 fn files(dir: &Path, rel: &str, out: &mut Vec<String>) {
