@@ -203,6 +203,8 @@ struct FakeLink {
     port: u16,
     secs: u64,
     loaded: Mutex<Option<(String, Option<u64>)>>,
+    /// How many times a brain was loaded (each one a swap or a first load).
+    loads: AtomicUsize,
 }
 
 fn same_brain(l: &Option<(String, Option<u64>)>, model: &str, ctx: Option<u64>) -> bool {
@@ -222,6 +224,7 @@ impl Link for FakeLink {
             return Ok(());
         }
         loading(self.secs, l.as_ref().map(|(m, _)| m.clone()));
+        self.loads.fetch_add(1, Ordering::SeqCst);
         *l = Some((model.to_string(), ctx));
         Ok(())
     }
@@ -586,7 +589,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
 
     let clock = Arc::new(AtomicI64::new(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock))));
     let m = mock(case["replies"].as_array().cloned().unwrap_or_default(), clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
-    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None) });
+    let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
     let desk = Desk::new(Setup {
@@ -937,4 +940,132 @@ fn live_turns_match_node() {
     }
     eprintln!("live: {} of {} recordings as Node: {req} requests, {ev} events, {other} queue and status events, {saved} saved chats; {} refused by name as not ported yet", ran - REFUSED.len(), files.len(), REFUSED.len());
     assert!(failed.is_empty(), "{} of {} recordings differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
+}
+
+/// Bob's Dec 4 bug, designed out (docs/bob-bugs-dec4.md): with Skip approvals on, a turn that reads a file and then
+/// keeps something (approve-yes's replies) runs with no card at all. In Bob the file's text brought the card back.
+#[test]
+fn skip_approvals_shows_no_card_even_after_outside_text() {
+    let mut case = read(&Path::new(HERE).join("tests/golden/prompts/approve-yes.json"));
+    case["settings"]["hands"] = json!({ "free": true });
+    let root = short_temp().join(format!("ls-free-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+    for (k, v) in case["settings"].as_object().unwrap() {
+        cfg[k.as_str()] = v.clone();
+    }
+    let home_dir = root.join("home");
+    std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+    for (rel, body) in case["files"].as_object().unwrap() {
+        std::fs::write(home_dir.join(rel), body.as_str().unwrap()).unwrap();
+    }
+    let config_file = root.join("config.json");
+    std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+    let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+    let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+    let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+    let m = mock(case["replies"].as_array().cloned().unwrap(), clock.clone(), 0);
+    let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+    let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+    let c2 = clock.clone();
+    let desk = Desk::new(Setup {
+        env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+        link,
+        now: Box::new(move || c2.load(Ordering::SeqCst)),
+        zone: "UTC".into(),
+        sessions: home.data_dir.join("sessions"),
+    });
+    let rx = desk.subscribe();
+    let turn = &case["turns"][0];
+    let r = desk.chat(&json!({ "sessionId": "main", "text": turn["text"], "effort": "low" }));
+    let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+    let (mut cards, mut done, mut tools) = (0, false, Vec::new());
+    let until = Instant::now() + Duration::from_secs(60);
+    while !done && Instant::now() < until {
+        let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+        if ev["type"] == "approval" {
+            cards += 1;
+            desk.approve(&json!({ "id": ev["id"], "allow": true }));
+        }
+        if ev["type"] == "tool" {
+            tools.push(ev["name"].as_str().unwrap_or("").to_string());
+        }
+        done = ev["type"] == "done" && ev["turnId"] == json!(id);
+    }
+    assert!(done, "the turn ends");
+    assert_eq!(cards, 0, "no card with Skip approvals on, even after read_file");
+    assert_eq!(tools, ["read_file", "remember"], "both steps ran");
+    let until = Instant::now() + Duration::from_secs(5);
+    while desk.busy() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(m);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Bob's Dec 4 bug "needless brain swaps in one-brain mode", designed out (docs/bob-bugs-dec4.md): with One brain on,
+/// a Medium turn, the wake after it, a Low turn and another Medium turn all run on one load of the main brain, at one
+/// chat memory size, so every request sends the same max_tokens. With it off the same turns load the brain again
+/// after the Medium job, as Bob's brain does (the recordings' way, kept).
+#[test]
+fn one_brain_loads_the_brain_once() {
+    fn run(one_brain: bool) -> (usize, Vec<Option<u64>>) {
+        let root = short_temp().join(format!("ls-one-{}-{}", one_brain, std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+        cfg["userName"] = json!("Sam");
+        cfg["models"] = json!({ "bob": "qwen3.6:27b" });
+        cfg["oneBrain"] = json!(one_brain);
+        let home_dir = root.join("home");
+        std::fs::create_dir_all(home_dir.join("inn/bob")).unwrap();
+        let config_file = root.join("config.json");
+        std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+        let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+        let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+        let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+        let replies = vec![json!({ "content": "Biscuit." }), json!({ "content": "Pepper." }), json!({ "content": "Miso." })];
+        let m = mock(replies, clock.clone(), 0);
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+        let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+        let c2 = clock.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+            link: link.clone(),
+            now: Box::new(move || c2.load(Ordering::SeqCst)),
+            zone: "UTC".into(),
+            sessions: home.data_dir.join("sessions"),
+        });
+        let rx = desk.subscribe();
+        for (text, effort) in [("A name for a cat?", "medium"), ("Another one?", "low"), ("One more?", "medium")] {
+            let r = desk.chat(&json!({ "sessionId": "main", "text": text, "effort": effort }));
+            let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+            let until = Instant::now() + Duration::from_secs(60);
+            let mut done = false;
+            while !done && Instant::now() < until {
+                let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+                if ev["type"] == "error" {
+                    panic!("the turn failed: {ev}");
+                }
+                done = ev["type"] == "done" && ev["turnId"] == json!(id);
+            }
+            assert!(done, "the {effort} turn ends");
+            let until = Instant::now() + Duration::from_secs(5);
+            while desk.busy() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        let sent: Vec<Option<u64>> = m.log.lock().unwrap().iter().filter_map(|b| serde_json::from_str::<Value>(b).ok()).filter(|b| b["stream"] != false).map(|b| b["max_tokens"].as_u64()).collect();
+        let loads = link.loads.load(Ordering::SeqCst);
+        drop(desk);
+        drop(m);
+        let _ = std::fs::remove_dir_all(&root);
+        (loads, sent)
+    }
+    let (loads, sent) = run(true);
+    assert_eq!(loads, 1, "One brain: the main brain loads once for all three turns");
+    assert_eq!(sent, vec![Some(32768); 3], "One brain: every request runs on the same chat memory size");
+    let (loads, _) = run(false);
+    assert!(loads >= 2, "One brain off: the brain loads again after the Medium job (Bob's way), got {loads}");
 }

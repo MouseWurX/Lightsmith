@@ -5,8 +5,8 @@ MouseWurX/Lightsmith-plugins #2 (the catalog copy).
 
 ## Code map locations
 
-- `pages/plugins/MAP.md`, sections "Views" and "Everyday": the view, its state and the calls it makes.
-- `pages/plugins/MAP.md`, section "The plugin host": the catalog (`catalog/everyday/`, `catalog.json`,
+- `pages/plugins/MAP.md`, rows `src/views/everyday.rs` and `everyday_state.rs`, and section "Everyday": the view, its state and the calls it makes.
+- `pages/plugins/MAP.md`, section "Catalog" and the `make-catalog` row: the catalog (`catalog/everyday/`, `catalog.json`,
   `src/bin/make-catalog.rs`) and the shipped-catalog test.
 - `brain/src/everyday.rs` and brain/PORT.md rows "everyday", "everyday-live", "everyday: more": the brain routes
   the page reads.
@@ -26,8 +26,8 @@ MouseWurX/Lightsmith-plugins #2 (the catalog copy).
 ## Next steps
 
 1. Merge #36 once CI passes, then plugins #2 (never the other way round: an older Lightsmith shows "needs a newer
-   version" for the page). Plugins #1 also changes `catalog.json`; whichever merges second regenerates it with
-   `lightsmith-make-catalog` and copies it over.
+   version" for the page). Main (with #34's Alt Codes) was merged into #36 and the catalog regenerated; plugins #2
+   must carry that same `catalog.json`.
 2. A person installs Everyday in the running app, Windows first: each switch, a focus run start and stop, Save as CSV,
    and the today card's times (the Windows clock reader is unproven in our lab, as we have yet to test it there).
 3. Set row 11 in docs/parity.md's Status table once #29 (which adds that file) is merged; the parity thread was asked.

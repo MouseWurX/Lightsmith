@@ -1499,8 +1499,15 @@ impl Desk {
             return;
         }
         let link = self.inner.setup.link.clone();
-        let ctx = Some(flow::LOW_CTX);
-        if !link.loaded(&model, ctx) {
+        // One brain: the main brain already held, at whatever size, stays as it is (no reload for size alone); one
+        // not held loads at the chat brain's size, as every step of a job asks.
+        let held = link.current().is_some_and(|(m, _)| m == model);
+        let (keep, ctx) = match flow::one_brain_ctx(cfg, held) {
+            Some(None) => (true, None),
+            Some(size) => (false, size),
+            None => (false, Some(flow::LOW_CTX)),
+        };
+        if !keep && !link.loaded(&model, ctx) {
             self.set_state("waking", "Waking up...", Some(json!(model)), None);
             self.inner.bus.send(json!({ "type": "brain" }));
             let _ = link.ensure(&model, ctx, &mut |_, _| {});
@@ -1970,10 +1977,13 @@ fn pick_answer(added: &mut [Value]) -> (String, Option<Value>, Option<String>, O
     }
 }
 
-/// hands-settings.js freeOn: "Work without asking" (Settings, Hands; off by default).
-fn free_on(cfg: &Value) -> bool {
+/// "Skip approvals" (`hands.free`, Settings; off by default), Lightsmith's autonomy switch. A deliberate difference from
+/// Bob's hands-settings.js freeOn (docs/bob-bugs-dec4.md): it doesn't need Hands switched on, and while it is on no
+/// card is shown, even after a file or page was read this turn (in Bob that outside text brought the cards back, the
+/// cause of "asks for everything"). The kill switch (`hands.held`) still turns it off.
+pub(crate) fn free_on(cfg: &Value) -> bool {
     let yes = |p: &str| cfg.pointer(p) == Some(&json!(true));
-    yes("/hands/enabled") && yes("/hands/free") && !yes("/hands/held")
+    yes("/hands/free") && !yes("/hands/held")
 }
 
 /// setup-offer.js HAND_CAN: what a Hand lets Bob do, as the Set it up card says it.
@@ -2296,6 +2306,10 @@ impl Driver for Live<'_> {
         }
     }
 
+    fn holds(&self, model: &str) -> bool {
+        self.link.current().is_some_and(|(m, _)| m == model)
+    }
+
     fn sticky(&self) -> Vec<String> {
         self.desk.inner.sticky.lock().unwrap().iter().find(|(s, _)| *s == self.session).map(|(_, g)| g.groups()).unwrap_or_default()
     }
@@ -2548,10 +2562,11 @@ impl Live<'_> {
                 };
             }
             let group = file_tools::approval_group(&name);
+            // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
+            if free_on(&env.cfg) {
+                need = None;
+            }
             if let Some(need) = need {
-                if !after_outside && free_on(&env.cfg) {
-                    return unsupported("\"Work without asking\" (the auto-approved line instead of a card)");
-                }
                 let all =group.is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
                 if !all {
                     let earlier = if self.answers.any() { self.answers.take(&name, &args, &need) } else { None };
@@ -2775,5 +2790,15 @@ mod tests {
         assert_eq!(pick_answer(&mut added).0, "Done.");
         assert_eq!(added[1]["step"], json!(true));
         assert!(added[3].get("step").is_none());
+    }
+
+    /// Bob's Dec 4 bug (docs/bob-bugs-dec4.md): Skip approvals is one switch; it needs no Hands, and the kill switch wins.
+    #[test]
+    fn skip_approvals_is_one_switch() {
+        assert!(super::free_on(&json!({ "hands": { "free": true } })));
+        assert!(super::free_on(&json!({ "hands": { "enabled": true, "free": true } })));
+        assert!(!super::free_on(&json!({ "hands": { "free": true, "held": true } })));
+        assert!(!super::free_on(&json!({ "hands": { "enabled": true } })));
+        assert!(!super::free_on(&json!({})));
     }
 }
