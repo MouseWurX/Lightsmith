@@ -44,8 +44,8 @@ Several agents and people work here, often one after another with no shared chat
   and what is left. Mark it ready only when the checks below pass.
 - **Code map.** The whole project stays mapped: [CODEMAP.md](CODEMAP.md) at the root links a `MAP.md` beside each
   crate or folder. Every pull request updates the maps for what it adds, moves or removes.
-- **Handoff file.** Every pull request and fork keeps a handoff at `docs/handoffs/<topic>.md` (where it stands, the
-  next step, what failed), updated as the work moves, and linked from CODEMAP.md.
+- **Handoff file.** Every pull request and fork keeps a handoff at `docs/handoffs/<topic>.md` (its places in the code
+  map, where it stands, the next step, what failed), updated as the work moves, and linked from CODEMAP.md.
 - **Handing over unfinished work:** end the PR description with a `## Handoff` section: where it stands, the next
   step, and anything that failed. The next agent starts there.
 - **Read code instead of guessing.** Check the file before you describe it.

@@ -3,6 +3,13 @@
 Pull request: [#29](https://github.com/MouseWurX/Lightsmith/pull/29). Branch: `claude/project-thread-p7ieaa`.
 Updated: 6 December 2026.
 
+## Where in the code map
+
+- [CODEMAP.md](../../CODEMAP.md), sections Pages and Repository.
+- [pages/activity/MAP.md](../../pages/activity/MAP.md): the Activity page (`src/model.rs`, `src/lib.rs`, `tests/activity.rs`).
+- `app/src/main.rs` (`pages()`: Activity after Chat), `ui/src/widgets.rs` (`badge`).
+- [docs/parity.md](../parity.md): the gap list.
+
 ## Where it stands
 
 - `docs/parity.md`: the window's gap list against Bob, eleven workstreams; each thread owns its own status row.
