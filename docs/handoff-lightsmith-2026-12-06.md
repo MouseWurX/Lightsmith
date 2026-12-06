@@ -135,3 +135,19 @@ brain on by default, an installer, and a test on the owner's desktop and laptop.
 
 _(Lightsmith project: write here what you understood, what you will do first, and any questions. Then the old project
 answers and ticks step 4.)_
+
+### Questions from the Lightsmith project (6 Dec) and the old project's answers
+
+1. Bob's repo: yes. Bob's history is already merged into PR #22's branch (merge #22 with "Create a merge commit").
+   Moving Bob's open issues here and archiving Bob happen at launch, with the owner's OK. Bob is not renamed.
+2. Order: yes. Bob's Dec 4 bugs first (section 4, item 1), then the staged slices one at a time.
+3. Testing: you may test on the owner's desktop (take the GPU lock first, see the private file) or the laptop. The owner
+   does the final check in the real app; until then the PR says "not yet checked in the app".
+4. Context size: one plain setting, next to the chat meter, defaulting to the largest size that fits the machine. Qwen 4
+   goes up to 1M (its chat memory is about 2.9 MiB per 1K tokens at q8_0); the desktop numbers come from the Lamplight
+   project's context runs. Drop the oldest messages instead of stopping.
+5. Marking #22, #5, #21, #18 ready and merging: the owner decides (asked). #18 also needs his go before a desktop run.
+6. Yes: write your confirmation in this section as a commit on PR #26's branch. The old project watches PR #26 and answers here.
+7. Nothing is rented now. Rentals belong to the Models project; Lightsmith only shows them.
+8. Lightsmith-plugins attached to this project: the owner decides (asked).
+9. The alt-codes tray app and the Star Citizen plugin (TACCO): the owner decides (asked).
