@@ -21,6 +21,24 @@ use serde_json::{json, Value};
 /// The chat memory the Low chat brain is loaded with on a brain file whose own length can't be read (fitCtx; the
 /// recordings' brain files are stand-ins). A brain loaded with a size sends it as max_tokens.
 pub const LOW_CTX: u64 = 32768;
+
+/// One brain (Bob's Dec 4 bug "needless brain swaps", designed out): the main brain does every step at every Effort,
+/// and the engine never loads it again just to change its chat memory size. A step asks for a size only when the
+/// brain isn't held yet, and then the chat brain's own size (the chat memory Size setting, `sessionCtx.normal`, else
+/// LOW_CTX), which the wake after a job uses too, so a Medium job, its review and the next Low message all run on the
+/// one load. `held` is whether the engine holds the main brain now. None means One brain is off: the step asks what
+/// its Effort asks (Node's way).
+pub fn one_brain_ctx(cfg: &Value, held: bool) -> Option<Option<u64>> {
+    if !is_true(cfg, "/oneBrain") {
+        return None;
+    }
+    Some(if held { None } else { Some(chat_ctx(cfg)) })
+}
+
+/// The chat brain's size: what `status::model_for` gives the main brain, else LOW_CTX.
+pub fn chat_ctx(cfg: &Value) -> u64 {
+    crate::status::model_for(cfg, "bob").2.and_then(|c| u64::try_from(c).ok()).filter(|c| *c > 0).unwrap_or(LOW_CTX)
+}
 /// solo-effort.js: replies a Max or High job may make in all (SOLO_CALLS), and what each review counts (REVIEW_STEPS).
 const SOLO_CALLS: usize = 96;
 const REVIEW_STEPS: usize = 6;
@@ -189,6 +207,11 @@ pub trait Driver {
     /// it was loaded with when the step asks for none. A driver with no engine of its own sends what was asked.
     fn loaded_ctx(&self, _model: &str, asked: Option<u64>) -> Option<u64> {
         asked
+    }
+    /// Whether the engine holds `model` now, at any chat memory size. With One brain on, a brain already held is used
+    /// as it is (see `one_brain_ctx`). A driver with no engine of its own holds nothing.
+    fn holds(&self, _model: &str) -> bool {
+        false
     }
     /// The tool groups this chat used in its last few messages (brain.stickyGroups).
     fn sticky(&self) -> Vec<String> {
@@ -575,6 +598,7 @@ impl Turn<'_> {
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };
+        let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
         ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?);
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;

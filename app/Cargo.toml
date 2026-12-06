@@ -24,4 +24,5 @@ lightsmith-page-chat = { path = "../pages/chat" }
 lightsmith-page-lab = { path = "../pages/lab" }
 lightsmith-page-plugins = { path = "../pages/plugins" }
 lightsmith-page-settings = { path = "../pages/settings" }
+lightsmith-page-tools = { path = "../pages/tools" }
 lightsmith-page-files = { path = "../pages/files" }
