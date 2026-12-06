@@ -296,6 +296,9 @@ pub enum CardKind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tick { pub id: String, pub on: bool, pub blocked: bool }
 
+/// What a card says once its job ended before anyone answered it.
+pub const CLOSED: &str = "Closed: the job ended";
+
 #[derive(Clone, Debug)]
 pub struct CardState {
     pub ev: Value,
@@ -670,7 +673,16 @@ impl Conversation {
             }
         }
         // A finished turn is saved with its message ids (Edit, Try again, Delete need them): load it again.
-        if t == "done" && self.mine(ev) { self.reload = true; }
+        if t == "done" && self.mine(ev) {
+            self.reload = true;
+            // A card still open when its job ends (Stop, an error, the brain moving on) can't be answered any more:
+            // close it so it doesn't stay lit and waiting in the chat.
+            let turn = s(ev, "turnId");
+            for c in self.cards.values_mut().filter(|c| c.answer.is_none()) {
+                let ct = s(&c.ev, "turnId");
+                if turn.is_empty() || ct.is_empty() || ct == turn { c.answer = Some(CLOSED.into()); }
+            }
+        }
         // The panel takes the steps, drafts and fixes of a turn it holds; the chat model keeps its own record too.
         let (text, chars) = (s(ev, "text").to_string(), ev.get("chars").and_then(|c| c.as_u64()).map(|n| n as usize));
         let summary = if s(ev, "summary").is_empty() { s(ev, "name").to_string() } else { s(ev, "summary").to_string() };
@@ -874,6 +886,20 @@ mod tests {
         assert_eq!(c.cards["a1"].answer.as_deref(), Some("Allowed"));
         c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t" }));
         assert!(c.thinks["t"].head(Instant::now(), false).ends_with("waited for you"));
+    }
+
+    #[test]
+    fn a_card_left_open_when_its_job_ends_is_closed() {
+        let mut c = Conversation::new("main", true);
+        turn(&mut c, vec![
+            ev(json!({ "type": "start", "sessionId": "main", "turnId": "t" })),
+            ev(json!({ "type": "approval", "sessionId": "main", "turnId": "t", "id": "a1", "text": "Run npm test" })),
+            ev(json!({ "type": "approval", "sessionId": "main", "turnId": "t", "id": "a2", "text": "Write notes.md" })),
+        ]);
+        c.on_event(&json!({ "type": "approval-result", "id": "a1", "allowed": true }));
+        c.on_event(&json!({ "type": "done", "sessionId": "main", "turnId": "t" }));
+        assert_eq!(c.cards["a1"].answer.as_deref(), Some("Allowed"), "an answered card keeps its answer");
+        assert_eq!(c.cards["a2"].answer.as_deref(), Some(CLOSED), "no card stays open after its job");
     }
 
     #[test]
