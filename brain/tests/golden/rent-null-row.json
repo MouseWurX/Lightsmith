@@ -1,0 +1,18 @@
+{
+  "GET /api/rent": {
+    "status": 500,
+    "body": {
+      "error": "Cannot read properties of null (reading 'at')"
+    }
+  },
+  "POST /api/rent/settings {\"caps\":{\"month\":1}}": {
+    "status": 500,
+    "body": {
+      "error": "Cannot read properties of null (reading 'at')"
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"rentals\": {\n    \"enabled\": {},\n    \"caps\": {\n      \"month\": 1,\n      \"job\": 0,\n      \"minutes\": 0\n    },\n    \"list\": [],\n    \"current\": \"\",\n    \"warned\": {}\n  }\n}",
+      "home/inn/logbook.md": "- <NOW> | settings | rented brains: caps\n"
+    }
+  }
+}

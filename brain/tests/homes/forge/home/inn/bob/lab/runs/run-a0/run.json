@@ -1,0 +1,9 @@
+{
+  "id": "run-a0",
+  "pipeline": "alpha",
+  "pipelineStep": 0,
+  "step": "baseline-eval",
+  "name": "Baseline eval",
+  "state": "failed",
+  "started": "2026-11-05T09:00:00.000Z"
+}

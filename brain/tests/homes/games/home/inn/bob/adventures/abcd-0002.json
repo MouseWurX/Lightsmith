@@ -1,0 +1,15 @@
+{
+ "id": "abcd-0002",
+ "title": "The miller's daughter",
+ "settingText": "Classic fantasy",
+ "pace": "short",
+ "scenes": [],
+ "at": 1764800000000,
+ "status": "over",
+ "party": [
+  {
+   "name": "Ada"
+  },
+  7
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "todayCard": true,
+ "checkins": {
+  "enabled": true,
+  "how": "hours",
+  "hours": 3,
+  "at": "25:00"
+ }
+}

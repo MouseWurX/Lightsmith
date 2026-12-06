@@ -1,0 +1,31 @@
+{
+  "GET /api/adventure/storybook/camp-one": {
+    "status": 409,
+    "body": {
+      "error": "(g.scenes || []) is not iterable"
+    }
+  },
+  "GET /api/chats/save?id=talk": {
+    "status": 403,
+    "body": {
+      "error": "Saving and bringing in chats is off. Turn on \"Export and import chats\" in Settings, How Bob works."
+    }
+  },
+  "GET /api/song?path=inn/notes/tone.wav": {
+    "status": 500,
+    "body": {
+      "error": "The \"paths[0]\" argument must be of type string. Received undefined"
+    }
+  },
+  "GET /api/thumb?path=inn/notes/clip.mp4": {
+    "status": 404,
+    "body": {
+      "error": "no FFmpeg for clips"
+    }
+  },
+  "GET /api/trace-log/text": {
+    "status": 200,
+    "type": "text/plain; charset=utf-8",
+    "text": "The monitoring log is empty. Turn it on in Settings, then ask me something."
+  }
+}

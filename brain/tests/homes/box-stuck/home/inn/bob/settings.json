@@ -1,0 +1,8 @@
+{
+ "moreTools": {
+  "emailHost": "imap.example.org",
+  "emailUser": "someone@example.org",
+  "emailSendHost": "smtp.example.net",
+  "emailSendPort": 2525
+ }
+}

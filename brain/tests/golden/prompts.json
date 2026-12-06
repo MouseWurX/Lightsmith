@@ -1,0 +1,117 @@
+{
+  "GET /api/honesty": {
+    "status": 200,
+    "body": {
+      "scores": {
+        "10": {
+          "answers": 2,
+          "corrected": 0,
+          "score": null,
+          "kinds": {},
+          "line": "Honesty: 0 corrections in 2 answers so far"
+        },
+        "big-brain": {
+          "answers": 40,
+          "corrected": 6,
+          "score": 85,
+          "kinds": {
+            "sent": 1,
+            "number": 4,
+            "claims": 4
+          },
+          "line": "Honesty: 85 out of 100 (6 of 40 answers corrected; most often he gave a number no result had)"
+        },
+        "new-brain": {
+          "answers": 3,
+          "corrected": 1,
+          "score": null,
+          "kinds": {
+            "other": 1
+          },
+          "line": "Honesty: 1 correction in 3 answers so far"
+        },
+        "one": {
+          "answers": 1,
+          "corrected": 1,
+          "score": null,
+          "kinds": {},
+          "line": "Honesty: 1 correction in 1 answer so far"
+        },
+        "over": {
+          "answers": 12,
+          "corrected": 12,
+          "score": 0,
+          "kinds": {
+            "mystery": 2
+          },
+          "line": "Honesty: 0 out of 100 (12 of 12 answers corrected; most often he was corrected)"
+        },
+        "plain": {
+          "answers": 10,
+          "corrected": 0,
+          "score": 100,
+          "kinds": {},
+          "line": "Honesty: 100 out of 100 (0 of 10 answers corrected)"
+        },
+        "half": {
+          "answers": 16,
+          "corrected": 2,
+          "score": 88,
+          "kinds": "abc",
+          "line": "Honesty: 88 out of 100 (2 of 16 answers corrected; most often he was corrected)"
+        }
+      }
+    }
+  },
+  "GET /api/prompts": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "prompts": [
+        {
+          "id": "a1",
+          "name": "Sum it up",
+          "text": "Sum up {file}.\nThen more.\nEnd"
+        },
+        {
+          "id": "b-2",
+          "name": "No name here, so the first forty charact",
+          "text": "No name here, so the first forty characters of the words become the name of it"
+        },
+        {
+          "id": "7",
+          "name": "12",
+          "text": "345"
+        },
+        {
+          "text": "Same id again",
+          "name": "Repeat"
+        },
+        {
+          "id": "cccccccccccccccccccccccccccccccccccccccc",
+          "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "text": "t"
+        }
+      ],
+      "starters": [
+        {
+          "name": "Sum it up",
+          "text": "Sum up {file} in five short points."
+        },
+        {
+          "name": "Explain simply",
+          "text": "Explain {topic} in plain words, as if I'm new to it."
+        },
+        {
+          "name": "Check my writing",
+          "text": "Fix the spelling and grammar in this, and keep my wording:\n\n{text}"
+        },
+        {
+          "name": "Plan my day",
+          "text": "It's {day} {date}. Help me plan the rest of today around: {tasks}"
+        }
+      ],
+      "canPick": false
+    }
+  }
+}

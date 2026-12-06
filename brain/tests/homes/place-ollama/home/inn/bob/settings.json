@@ -1,0 +1,11 @@
+{
+  "setupDone": true,
+  "engine": "ollama",
+  "turbo": true,
+  "brainPlace": { "qwen3.6-35b-a3b": { "mode": "hand", "cpuMoe": 16 } },
+  "brainMemType": { "qwen3:8b": "smallest" },
+  "brainCtxOn": true,
+  "brainCtxStretch": true,
+  "brainCtx": { "qwen3:8b": 65536, "qwen3.6-35b-a3b": 524288 },
+  "sessionBrains": { "small": "", "gaming": "" }
+}

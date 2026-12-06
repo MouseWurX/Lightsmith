@@ -1,0 +1,26 @@
+{
+ "run": "ready",
+ "rungs": [
+  {
+   "name": "r1",
+   "keep": 96,
+   "hours": 19
+  },
+  {
+   "name": "r2",
+   "nickname": "Two",
+   "keep": "cover",
+   "hours": 20
+  }
+ ],
+ "quants": "Q4_K_M,Q8_0",
+ "gpus": [
+  "NVIDIA H200"
+ ],
+ "hours_max": 48,
+ "dollars_max": 200,
+ "volume": {
+  "gb": 0
+ },
+ "teacher_model": "bobs/Riker/model"
+}

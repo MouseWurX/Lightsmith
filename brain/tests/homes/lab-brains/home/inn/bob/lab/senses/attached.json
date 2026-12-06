@@ -1,0 +1,1 @@
+[ { "id": "lab-big-experts-eyes", "name": "Big Experts with eyes (made in the Lab)", "brain": "own-moe", "senses": ["sight"], "reader": "<ROOT>/home/own/qwen3-30b-a3b-mmproj-f16.gguf", "from": "a file", "at": 9 }, { "id": "gone", "reader": "<ROOT>/home/own/nope.gguf" } ]

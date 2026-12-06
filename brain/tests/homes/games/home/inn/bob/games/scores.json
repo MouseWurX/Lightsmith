@@ -1,0 +1,29 @@
+{
+ "hangman": {
+  "played": 3,
+  "won": 2,
+  "lost": 1,
+  "drawn": 0,
+  "streak": 1,
+  "best": 2
+ },
+ "_daily": {
+  "letters": {
+   "last": "2020-01-02",
+   "streak": 4,
+   "best": 6,
+   "days": {
+    "2020-01-01": "won",
+    "2020-01-02": "won"
+   }
+  },
+  "ladder": {
+   "last": "",
+   "streak": 0,
+   "best": 0,
+   "days": {
+    "2020-01-03": "lost"
+   }
+  }
+ }
+}

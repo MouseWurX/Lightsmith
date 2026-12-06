@@ -1,0 +1,9 @@
+{
+ "todayCard": true,
+ "checkins": {
+  "enabled": true,
+  "how": "weekdays",
+  "at": "7:30",
+  "own": "check the mail"
+ }
+}

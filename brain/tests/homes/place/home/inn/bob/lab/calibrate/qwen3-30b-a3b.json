@@ -1,0 +1,37 @@
+[
+ {
+  "at": 1762000000000,
+  "when": "2026-11-01",
+  "model": "qwen3-30b-a3b",
+  "name": "Qwen3 30B A3B",
+  "layers": 48,
+  "ctx": 32768,
+  "rows": [
+   {
+    "id": "auto",
+    "cpuMoe": null,
+    "tps": 30.5,
+    "firstWordS": 0.4
+   },
+   {
+    "id": "m0",
+    "cpuMoe": 0,
+    "tps": 31.0,
+    "firstWordS": 0.5
+   },
+   {
+    "id": "m10",
+    "cpuMoe": 10,
+    "tps": 33.9,
+    "firstWordS": 0.5
+   }
+  ],
+  "best": {
+   "mode": "hand",
+   "cpuMoe": 10,
+   "tps": 33.9,
+   "autoTps": 30.5,
+   "why": "By hand with 10 was fastest: about 33.9 words a second against 30.5 on Auto."
+  }
+ }
+]

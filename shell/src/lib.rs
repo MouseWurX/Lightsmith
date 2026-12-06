@@ -77,6 +77,8 @@ pub trait Page {
     /// Line icon name from `ui/line-icons.js`.
     fn icon(&self) -> &'static str;
     fn slot(&self) -> Slot { Slot::Main }
+    /// True while the page needs the whole window (first-run setup): the window hides the rail until it is false.
+    fn full_window(&self) -> bool { false }
     /// Whether the window may take this page out (`Ctx::remove_pages`). Only plugin pages say yes.
     fn removable(&self) -> bool { false }
     /// Called once, after the window opens, with the brain reachable or not.

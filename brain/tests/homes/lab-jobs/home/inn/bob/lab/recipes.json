@@ -1,0 +1,4 @@
+[
+ {"template": "", "name": "Old one", "from": "own-mine", "lessons": {"kind": "chats", "file": "", "set": "", "chunks": 200}, "smaller": {"sight": false, "hearing": false, "cut": null, "files": [], "measure": false, "try": false, "tryStop": false}, "test": {"compare": true}, "at": 1762000000000},
+ {"template": "", "name": "Keep me", "from": "", "lessons": {"kind": "none", "file": "", "set": "", "chunks": 200}, "smaller": {"sight": false, "hearing": false, "cut": null, "files": [], "measure": false, "try": false, "tryStop": false}, "test": {"compare": true}, "at": 1762000000001}
+]

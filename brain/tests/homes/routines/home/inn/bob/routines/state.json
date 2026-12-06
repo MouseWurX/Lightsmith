@@ -1,0 +1,34 @@
+{
+ "daily": {
+  "approved": {
+   "hash": "1f00e60bea",
+   "at": 1764100000000,
+   "lines": [
+    "Starts: when you press Run now",
+    "Saves \"notes.md\" in the routine's own folder (adding to it)"
+   ]
+  },
+  "on": true,
+  "fails": 0,
+  "onAt": 1764100000000,
+  "lastRun": {
+   "at": 1764300000000,
+   "status": "failed",
+   "error": "The disk was full."
+  }
+ },
+ "changed": {
+  "approved": {
+   "hash": "deadbeef12",
+   "at": 1764000000000,
+   "lines": []
+  },
+  "on": true,
+  "paused": "Paused after 2 failed runs in a row. Last: no network",
+  "fails": 2,
+  "nextDue": 1764400000000
+ },
+ "gone": {
+  "on": true
+ }
+}

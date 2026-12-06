@@ -1,0 +1,98 @@
+{
+ "updated": "2026-12-31",
+ "models": [
+  {
+   "id": "qwen3-4b",
+   "family": "Qwen",
+   "category": "chat",
+   "jobs": [
+    "bob",
+    "small",
+    "ledger",
+    "scout",
+    "painter",
+    "gaming",
+    "office",
+    "phone"
+   ],
+   "name": "Qwen3 4B (newest list)",
+   "published": "2025-08-06",
+   "what": "Tiny and quick. Bob's Gaming brain (on the processor), and the Brain on 4 to 6 GB cards.",
+   "sizeGB": 2.5,
+   "vramGB": 4,
+   "license": "Apache 2.0",
+   "commercial": true,
+   "pick": "tiny",
+   "files": [
+    {
+     "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+     "role": "gguf",
+     "verify": true,
+     "bytes": 2497281120,
+     "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"
+    }
+   ],
+   "use": {
+    "models": {
+     "bob": "$model",
+     "scout": "$model",
+     "painter": "$model"
+    }
+   },
+   "params": 4,
+   "phoneFit": "Second choice on an 8 GB phone; a bit slower than Gemma 4 E2B."
+  },
+  {
+   "id": "fresh-brain-1",
+   "name": "Fresh Brain 1",
+   "family": "Fresh",
+   "category": "chat",
+   "jobs": [
+    "bob"
+   ],
+   "sizeGB": 5.1,
+   "vramGB": 7,
+   "published": "2026-12-20",
+   "gated": true,
+   "gatedWhy": "Its maker asks you to agree to their terms first.",
+   "files": [
+    {
+     "url": "https://huggingface.co/fresh/Fresh-1-GGUF/resolve/1111111111111111111111111111111111111111/fresh-1-Q4_K_M.gguf",
+     "role": "gguf",
+     "bytes": 5100000000,
+     "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+   ]
+  },
+  {
+   "id": "future-brain",
+   "name": "Future",
+   "family": "Fresh",
+   "category": "chat",
+   "minBob": "9.9.9",
+   "files": [
+    {
+     "url": "https://huggingface.co/fresh/Future-GGUF/resolve/1111111111111111111111111111111111111111/future.gguf",
+     "role": "gguf",
+     "bytes": 1,
+     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+   ]
+  },
+  {
+   "id": "raon-1-nano",
+   "name": "Raon-1 Nano (newer)",
+   "family": "Raon",
+   "category": "chat",
+   "engineMin": 37,
+   "ollama": "raon1:nano"
+  }
+ ],
+ "bigBrains": [
+  {
+   "id": "big-new",
+   "name": "Big New",
+   "hf": "org/Big-New"
+  }
+ ]
+}

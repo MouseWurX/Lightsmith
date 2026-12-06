@@ -1,0 +1,34 @@
+{
+ "useOllama": true,
+ "catalogUpdates": false,
+ "computerLab": false,
+ "labEngine": "weird",
+ "chatPresets": false,
+ "cloudHelpers": {
+  "anthropic": {
+   "enabled": true,
+   "model": "claude-opus-5-5"
+  },
+  "openrouter": {
+   "enabled": true
+  }
+ },
+ "catalogRemoved": [
+  "gemma4-26b",
+  "qwen3-coder-30b",
+  "kokoro-v1",
+  42,
+  "bad id!"
+ ],
+ "sessionBrains": {
+  "small": "",
+  "gaming": "gemma4:e4b",
+  "deep": "gemma4:26b"
+ },
+ "housekeeping": {
+  "embedModel": "mxbai-embed-large"
+ },
+ "downloads": {
+  "resumeOnStart": false
+ }
+}

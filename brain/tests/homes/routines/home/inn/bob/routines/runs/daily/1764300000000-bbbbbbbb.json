@@ -1,0 +1,16 @@
+{
+ "id": "bbbbbbbb-2222-4222-8222-222222222222",
+ "routine": "daily",
+ "name": "Daily notes",
+ "hash": "1f00e60bea",
+ "dry": true,
+ "startedAt": 1764300000000,
+ "trigger": {},
+ "status": "failed",
+ "steps": [],
+ "done": {},
+ "resumed": 0,
+ "error": "The disk was full.",
+ "failedAt": "n3",
+ "endedAt": 1764300000900
+}

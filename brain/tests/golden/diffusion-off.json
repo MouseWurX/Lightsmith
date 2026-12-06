@@ -1,0 +1,8 @@
+{
+  "GET /api/lab/diffusion": {
+    "status": 403,
+    "body": {
+      "error": "The Computer Science Lab is off."
+    }
+  }
+}

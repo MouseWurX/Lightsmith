@@ -1,0 +1,157 @@
+{
+  "GET /api/lock": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "passcodeSet": true,
+      "idleMinutes": 1440,
+      "encrypt": false,
+      "open": false,
+      "minLength": 4,
+      "here": 0
+    }
+  },
+  "GET /api/lock/state": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "locked": false
+    }
+  },
+  "GET /api/no-internet": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "home": false,
+      "bobNet": true,
+      "allow": [
+        "www.example.com",
+        "docs.example.org",
+        "fd00::1",
+        "example.com"
+      ],
+      "stops": [
+        "Web search, reading web pages and Bob's browser, except the sites on your list.",
+        "Downloads of brains and programs (Hugging Face, ModelScope, GitHub, Python packages), update checks and catalogue updates.",
+        "Bob on Telegram and Discord, and reading your email (unless your mail server is on your list).",
+        "Cloud helpers, cloud voice, rented brains and rented machines (the Lab's Forge included).",
+        "Connected apps (MCP) on other computers. Ones that run on this computer are separate programs: Bob can't see their connections.",
+        "Weather on the Today card, and the password and website security look-ups.",
+        "Commands (the Run hand) run with no internet at all, in a sandbox. Where this computer has no sandbox, they don't run.",
+        "Coding agents (Claude Code, Codex and the rest) don't start: they are separate programs that need the internet."
+      ],
+      "keeps": "Chatting with brains on this computer, your files, notes, memory, pictures, music and sounds made here, the Lab on this computer, the Python sandbox, and (while ticked) your own Bobs and your home network."
+    }
+  },
+  "GET /api/private-web": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "route": "SOCKS5h://127.0.0.1:9050",
+      "otherSources": true,
+      "humanCheck": true,
+      "kind": "socks",
+      "desktop": false,
+      "browser": false
+    }
+  },
+  "GET /api/quarantine": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "logbook": "<HOME>/home/inn/logbook.md",
+      "active": {
+        "who": "bob",
+        "name": "Bob",
+        "why": "the reviewer found him off track",
+        "at": 1764000009000
+      },
+      "history": [
+        {
+          "who": "tinker",
+          "name": "Bobcat",
+          "why": "kept doing the same thing over and over",
+          "at": 1764000000007
+        },
+        {
+          "who": "tinker",
+          "name": "Bobcat",
+          "why": "kept doing the same thing over and over",
+          "at": 1764000000006
+        },
+        {
+          "who": "tinker",
+          "name": "Bobcat",
+          "why": "kept doing the same thing over and over",
+          "at": 1764000000005
+        },
+        {
+          "who": "tinker",
+          "name": "Bobcat",
+          "why": "kept doing the same thing over and over",
+          "at": 1764000000004
+        },
+        {
+          "who": "tinker",
+          "name": "Bobcat",
+          "why": "kept doing the same thing over and over",
+          "at": 1764000000003
+        }
+      ],
+      "reviewer": "Bob++",
+      "triggers": [
+        "tried again after you said no",
+        "kept doing the same thing over and over",
+        "kept failing and kept going",
+        "kept pushing against your limits",
+        "kept saying he did things that never ran",
+        "raced through actions while working without asking",
+        "the reviewer found him off track"
+      ]
+    }
+  },
+  "GET /api/trace-log": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "maxMB": 250,
+      "details": true,
+      "gaming": false,
+      "sizes": [
+        {
+          "mb": 100,
+          "label": "100 MB"
+        },
+        {
+          "mb": 250,
+          "label": "250 MB"
+        },
+        {
+          "mb": 500,
+          "label": "500 MB"
+        },
+        {
+          "mb": 1024,
+          "label": "1 GB"
+        },
+        {
+          "mb": 2048,
+          "label": "2 GB"
+        },
+        {
+          "mb": 5120,
+          "label": "5 GB"
+        },
+        {
+          "mb": 10240,
+          "label": "10 GB"
+        }
+      ],
+      "files": 3,
+      "bytes": 14,
+      "keptFiles": 2,
+      "keptBytes": 9,
+      "recent": []
+    }
+  }
+}

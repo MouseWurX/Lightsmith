@@ -1,0 +1,20 @@
+#!/bin/sh
+# A stand-in for Lamplight's llama-server (Brain Engine 46): only --help, shaped like the real one, with the 3-bit and
+# 2-bit chat memory types, Progressive Memory and Turbo's sharp start. Nothing else runs.
+# Shell builtins only, so it runs with nothing on the PATH (the parity test gives the brains none).
+while IFS= read -r line; do printf '%s\n' "$line"; done <<'HELP'
+----- common params -----
+
+-h,    --help, --usage                  print usage and exit
+-ctk,  --cache-type-k TYPE              KV cache data type for K
+                                        allowed values: f32, f16, bf16, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1, q3_0, q2_kv
+                                        (default: f16)
+-ctv,  --cache-type-v TYPE              KV cache data type for V
+                                        allowed values: f32, f16, bf16, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1, q3_0, q2_kv
+                                        (default: f16)
+-np,   --parallel N                     number of parallel sequences to decode (default: 1)
+
+Lamplight keys:
+  LLAMA_KV_TIERS   Progressive Memory: sharper copies of the newest tokens ("q8_0:8192,q4_0:65536")
+  LLAMA_KV_SINK    Turbo's sharp start: the first tokens kept at 16-bit ("f16:128")
+HELP

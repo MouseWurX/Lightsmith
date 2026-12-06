@@ -1,0 +1,47 @@
+{
+ "big-brain": {
+  "answers": 40,
+  "corrected": 6,
+  "kinds": {
+   "sent": 1,
+   "number": 4,
+   "claims": 4
+  }
+ },
+ "new-brain": {
+  "answers": 3,
+  "corrected": 1,
+  "kinds": {
+   "other": 1
+  }
+ },
+ "one": {
+  "answers": 1,
+  "corrected": 1
+ },
+ "never": {
+  "answers": 0,
+  "corrected": 0
+ },
+ "over": {
+  "answers": "12",
+  "corrected": 50,
+  "kinds": {
+   "mystery": 2
+  }
+ },
+ "plain": {
+  "answers": 10,
+  "corrected": 0,
+  "kinds": {}
+ },
+ "half": {
+  "answers": 16,
+  "corrected": 2,
+  "kinds": "abc"
+ },
+ "10": {
+  "answers": 2
+ },
+ "broken": null
+}

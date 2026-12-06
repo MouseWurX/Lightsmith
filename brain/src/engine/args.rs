@@ -1,0 +1,681 @@
+// The llama-server command line and environment, built exactly as Bob's src/llamacpp.js does (buildArgs, and the
+// environment part of startEngineNow). Lamplight carries over unchanged: the same flags, the same keys, in the same
+// order, from the same settings. tests/engine_args.rs runs Bob's own code on the same fixtures and compares.
+//
+// What Node reads from the computer while building comes in as `Facts` (memory, processors, what the engine's --help
+// says), and what Node's engine object remembers between loads comes in as `Memory`, so the builder itself never
+// reads the computer beyond the brain files and the engine's marker files beside it, as Node does.
+//
+// Not ported yet (the builder says so instead of guessing; the load stays Node's until they are): brains on built-in
+// graphics (sharedGraphics), GUPPI fits his working memory to the card (smallStepFit), Hot experts on the card
+// (hotExperts), the second brain beside a job, Bob-Net spreading, and brains found only through Bob's catalogue.
+
+use super::extras::{self as x, has, has_any, sv, Caps, Env, Speeds};
+use super::gguf;
+use super::js::{at, int, is_true, js_num, js_str, num, pos_int, strings, truthy};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+pub const DEFAULT_CTX: u64 = 32768;
+pub const CACHE_REUSE: u64 = 256;
+
+/// What Node reads from the computer while it builds a start.
+#[derive(Debug, Clone)]
+pub struct Facts {
+    /// os.freemem()
+    pub free_ram: f64,
+    /// What a container's memory limit leaves (containerFreeBytes; infinite outside one).
+    pub container_free: f64,
+    pub total_ram: f64,
+    pub cpus: usize,
+    pub cpu_model: String,
+    pub arm: bool,
+    /// process.platform: linux, win32, darwin, android.
+    pub platform: String,
+    /// What the engine's --help offers for the chat memory (kvCaps).
+    pub caps: Caps,
+    /// The engine's --help text, for the load flag when no marker names the build (None: not asked or no answer).
+    pub help: Option<String>,
+    /// The container's processor limit (containerCpus), when there is one.
+    pub container_limit: Option<i64>,
+    /// What the battery watch last saw (Laptop mode).
+    pub on_battery: bool,
+    /// Bob's chat templates (src/templates).
+    pub template_dir: PathBuf,
+}
+
+/// GUPPI's calibration for this brain on this PC (guppi-profile.js), as the engine uses it.
+#[derive(Debug, Clone, Default)]
+pub struct Profile {
+    pub fit_target_mib: f64,
+    pub ub_cap: f64,
+    pub cpu_moe: Option<i64>,
+    pub wddm_budget: bool,
+    pub keep_bob: bool,
+    pub cap: f64,
+    pub fill_spare_mib: f64,
+}
+
+/// What the engine remembers between loads (Node keeps these on its LlamaCpp object).
+#[derive(Debug, Clone, Default)]
+pub struct Memory {
+    /// The last prompts' sizes in tokens (Reading speed Auto, the Conductor's load step).
+    pub recent_prompts: Vec<f64>,
+    /// Brains loaded without --cache-reuse after an "Invalid input batch".
+    pub no_reuse: BTreeSet<String>,
+    /// Brains whose picture reader is let go for room.
+    pub eyes_shut: BTreeSet<String>,
+    /// Brains that get their family's chat template even though their file has one (reliability 228).
+    pub forced_templates: Vec<String>,
+    /// A step that left the card short before, per brain.
+    pub cond_cap: BTreeMap<String, u64>,
+    pub profile: Option<Profile>,
+    pub speeds: Option<Speeds>,
+}
+
+/// The Conductor's plan for this load.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Cond {
+    pub chat: u64,
+    pub max: u64,
+    pub load: u64,
+    pub cache_base: u64,
+    pub win_full: u64,
+    pub spare_mib: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct Built {
+    pub args: Vec<String>,
+    /// Engine tuning's keys and the ones Bob adds for this load (Node's tuneEnv).
+    pub tune_env: Env,
+    pub cond: Cond,
+    pub gguf: PathBuf,
+}
+
+/// A brain's files (resolve).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Files {
+    pub gguf: PathBuf,
+    pub mmproj: Option<PathBuf>,
+    pub args: Option<Vec<String>>,
+}
+
+fn lc(cfg: &Value) -> &Value {
+    &cfg["llamacpp"]
+}
+
+/// Ollama name or a brain set in llamacpp.models -> its files.
+pub fn resolve(cfg: &Value, model: &str) -> Result<Files, String> {
+    let o = at(lc(cfg), &["models", model]);
+    match o {
+        Value::Object(m) => {
+            return Ok(Files {
+                gguf: PathBuf::from(m.get("gguf").map(js_str).unwrap_or_default()),
+                mmproj: m.get("mmproj").filter(|v| truthy(v)).map(|v| PathBuf::from(js_str(v))),
+                args: m.get("args").and_then(strings),
+            })
+        }
+        v if truthy(v) => return Ok(Files { gguf: PathBuf::from(js_str(v)), mmproj: None, args: None }),
+        _ => {}
+    }
+    // Bob's catalogue (catalog.json, Get models) is looked at first in Node; not ported, so only Ollama's folder here.
+    let dir = lc(cfg)["ollamaModelsDir"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(cfg["agentDir"].as_str().unwrap_or("")).join("models"));
+    let (name, tag) = model.split_once(':').unwrap_or((model, "latest"));
+    let tag = tag.split(':').next().unwrap_or("latest");
+    let parts: Vec<&str> = if name.contains('/') { name.split('/').collect() } else { vec!["library", name] };
+    let mut manifest = dir.join("manifests").join("registry.ollama.ai");
+    for p in parts {
+        manifest = manifest.join(p);
+    }
+    manifest = manifest.join(tag);
+    let m = super::super::home::read_json(&manifest).ok_or_else(|| format!("I can't find the model files for {model} (looked in {}).", manifest.display()))?;
+    let blob = |ty: &str| {
+        m["layers"].as_array().and_then(|l| l.iter().find(|x| x["mediaType"] == format!("application/vnd.ollama.image.{ty}"))).map(|l| dir.join("blobs").join(js_str(&l["digest"]).replacen(':', "-", 1)))
+    };
+    let gguf = blob("model").ok_or_else(|| format!("{model} has no model file in its manifest."))?;
+    Ok(Files { gguf, mmproj: blob("projector"), args: None })
+}
+
+/// The llama-server Bob starts: the one set by hand, or the one in his engine folder.
+pub fn exe_path(cfg: &Value, platform: &str) -> PathBuf {
+    match lc(cfg)["exe"].as_str().filter(|s| !s.is_empty()) {
+        Some(e) => PathBuf::from(e),
+        None => PathBuf::from(cfg["agentDir"].as_str().unwrap_or("")).join("llama.cpp").join(if platform == "win32" { "llama-server.exe" } else { "llama-server" }),
+    }
+}
+
+fn read_marker(f: &Path, bom: bool) -> Option<Value> {
+    let t = std::fs::read_to_string(f).ok()?;
+    let t = if bom { t.strip_prefix('\u{feff}').unwrap_or(&t).to_string() } else { t };
+    serde_json::from_str(&t).ok()
+}
+fn b_number(v: &Value) -> u64 {
+    let s = js_str(v);
+    let n = x_num(s.strip_prefix('b').unwrap_or(&s));
+    if n.is_finite() && n > 0.0 {
+        n as u64
+    } else {
+        0
+    }
+}
+fn x_num(s: &str) -> f64 {
+    super::js::str_num(s)
+}
+/// The llama.cpp build number from the marker beside the engine, then the one in Bob's engine folder (0: unknown).
+pub fn build_no(cfg: &Value, exe: &Path) -> u64 {
+    let own = PathBuf::from(cfg["agentDir"].as_str().unwrap_or("")).join("llama.cpp");
+    for dir in [exe.parent().map(Path::to_path_buf).unwrap_or_default(), own] {
+        if let Some(n) = read_marker(&dir.join("bob-llamacpp.json"), false).map(|m| b_number(&m["version"])).filter(|n| *n > 0) {
+            return n;
+        }
+        if let Some(n) = read_marker(&dir.join("bob-brainengine.json"), true).map(|m| b_number(&m["base"])).filter(|n| *n > 0) {
+            return n;
+        }
+    }
+    0
+}
+/// public/engine-name.js brainEngineBuild(tag).n: Lamplight's own build number from its release name (0: not Lamplight).
+pub fn be_number(tag: &str) -> u64 {
+    let t = tag.trim();
+    let Some(rest) = t.strip_prefix("brain-engine-") else { return 0 };
+    if let Some(v) = rest.strip_prefix('v') {
+        return if !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) { v.parse().unwrap_or(0) } else { 0 };
+    }
+    if let Some((a, b)) = rest.split_once('b') {
+        if !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) && !b.is_empty() && b.chars().all(|c| c.is_ascii_digit()) {
+            return a.parse().unwrap_or(0);
+        }
+    }
+    0
+}
+/// Lamplight's build number from the marker next to the engine (beNo).
+pub fn be_no(exe: &Path) -> u64 {
+    let Some(dir) = exe.parent() else { return 0 };
+    read_marker(&dir.join("bob-brainengine.json"), true).map(|m| be_number(&js_str(&m["version"]))).unwrap_or(0)
+}
+/// The flag that loads a brain without memory-mapping: by build number, else from the engine's own --help.
+pub fn load_flag(build: u64, help: Option<&str>) -> Option<&'static str> {
+    if build > 0 {
+        return Some(if build >= 12032 { "load-mode" } else { "no-mmap" });
+    }
+    let h = help?;
+    let word = |w: &str| h.match_indices(w).any(|(i, m)| h[i + m.len()..].chars().next().is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_')));
+    if word("--load-mode") {
+        Some("load-mode")
+    } else if word("--no-mmap") {
+        Some("no-mmap")
+    } else {
+        None
+    }
+}
+
+fn help_has_kv(text: &str, ty: &str) -> bool {
+    let Some(at) = text.find("--cache-type-v") else { return false };
+    let t = &text[at..];
+    let Some(s) = t.find("allowed values:") else { return false };
+    let mut lines = t[s..].split('\n');
+    let mut block = lines.next().unwrap_or("").to_string();
+    for l in lines {
+        let l2 = l.strip_prefix('\r').unwrap_or(l);
+        let _ = l2;
+        // (?:\r?\n[ \t]+[^-\s][^\n]*): the \r belongs to the line before, so a following line starts right after \n.
+        let rest = l.trim_start_matches([' ', '\t']);
+        if rest.len() < l.len() && rest.chars().next().is_some_and(|c| c != '-' && !c.is_whitespace()) {
+            block.push('\n');
+            block.push_str(l);
+        } else {
+            break;
+        }
+    }
+    block.match_indices(ty).any(|(i, m)| {
+        let pre = block[..i].chars().last();
+        let post = block[i + m.len()..].chars().next();
+        let w = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+        !w(pre) && !w(post)
+    })
+}
+fn word_in(text: &str, w: &str) -> bool {
+    text.match_indices(w).any(|(i, m)| {
+        let ok = |c: Option<char>| c.is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
+        ok(text[..i].chars().last()) && ok(text[i + m.len()..].chars().next())
+    })
+}
+/// kvCaps: what the engine's --help offers for the chat memory, checked against what its card files can run.
+pub fn kv_caps(exe: &Path, help: Option<&str>, platform: &str) -> Caps {
+    let named = exe.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("llama-server"));
+    let (Some(text), true) = (help, named && exe.exists()) else { return Caps::default() };
+    let dir = exe.parent().unwrap_or(Path::new("."));
+    let files: Vec<String> = std::fs::read_dir(dir).map(|r| r.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_lowercase()).collect()).unwrap_or_default();
+    let vk = read_marker(&dir.join("lamplight-vulkan.json"), true).filter(Value::is_object);
+    let vk_kv = |t: &str| vk.as_ref().and_then(|v| v["kv"].as_array()).is_some_and(|a| a.iter().any(|x| x == t));
+    let any = |p: &str| files.iter().any(|f| f.contains(p));
+    let vulkan_only = any("ggml-vulkan") && !any("ggml-cuda");
+    let card_ok = platform != "darwin" && (any("ggml-cuda") || (!any("ggml-metal") && (!vulkan_only || vk_kv("q3_0"))));
+    if !card_ok {
+        return Caps::default();
+    }
+    let (vq2, lse) = if vulkan_only { (vk_kv("q2_kv"), vk.as_ref().is_some_and(|v| v["lse"] == Value::Bool(true))) } else { (true, true) };
+    let q3 = help_has_kv(text, "q3_0");
+    Caps { q3, tiers: q3 && word_in(text, "LLAMA_KV_TIERS") && lse, q2: q3 && help_has_kv(text, "q2_kv") && vq2, sink: word_in(text, "LLAMA_KV_SINK") && lse }
+}
+
+fn file_size(p: &Path) -> f64 {
+    std::fs::metadata(p).map(|m| m.len() as f64).unwrap_or(0.0)
+}
+fn bigger_than_memory(cfg: &Value, f: &Facts, gguf_file: &Path) -> bool {
+    let size = match std::fs::metadata(gguf_file) {
+        Ok(m) => m.len() as f64,
+        Err(_) => return false,
+    };
+    let ram = f.total_ram - 6e9;
+    let card = x::card_gb(cfg) * 1e9 * 0.8;
+    ram > 0.0 && size > ram + card
+}
+fn ctx_value(ctx: Option<u64>, cfg: &Value) -> Value {
+    match ctx.filter(|c| *c > 0) {
+        Some(c) => Value::from(c),
+        None => match &lc(cfg)["ctx"] {
+            v if truthy(v) => v.clone(),
+            _ => Value::from(DEFAULT_CTX),
+        },
+    }
+}
+fn remove_pair(args: &mut Vec<String>, flag: &str) -> bool {
+    match args.iter().position(|a| a == flag) {
+        Some(i) => {
+            args.drain(i..(i + 2).min(args.len()));
+            true
+        }
+        None => false,
+    }
+}
+
+/// Everything llama-server is started with (buildArgs), for the main engine. `card` is the Gaming card plan
+/// ('none', 'borrow', 'whole') when the brain runs on the processor in the Gaming session.
+#[allow(clippy::too_many_arguments)]
+pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: Option<&str>, port: u16, exe: &Path, f: &Facts, mem: &Memory) -> Result<Built, String> {
+    for (on, what) in [
+        (is_true(&cfg["sharedGraphics"]), "brains on built-in graphics"),
+        (x::step_fit_on(cfg), "GUPPI fits his working memory to the card"),
+        (is_true(&cfg["hotExperts"]), "Hot experts on the card"),
+    ] {
+        if on {
+            return Err(format!("not ported yet: {what}"));
+        }
+    }
+    let lc = lc(cfg);
+    let files = resolve(cfg, model)?;
+    let gguf_file = files.gguf.clone();
+    let gs = gguf_file.to_string_lossy().into_owned();
+    let build = build_no(cfg, exe);
+    let be = be_no(exe);
+    let n = |v: &Value, flag: &str| pos_int(v).map(|n| vec![flag.to_string(), n.to_string()]).unwrap_or_default();
+    let model_args: Vec<String> = files.args.clone().or_else(|| strings(&lc["modelArgs"][model]).filter(|a| !a.is_empty())).unwrap_or_default();
+    let lc_args: Option<Vec<String>> = strings(&lc["args"]);
+    let mut hand = lc_args.clone().unwrap_or_default();
+    hand.extend(model_args.iter().cloned());
+    let tune = x::tuning_args(cfg, model, &hand, cpu);
+    let mut env = tune.env.clone();
+    let tuned_step = tune.taken.iter().any(|t| t == "-ub") || int(&lc["batch"]).is_some() || int(&lc["ubatch"]).is_some();
+    let c = ctx_value(ctx, cfg);
+    let c_num = num(Some(&c));
+    let c_u = if c_num.is_finite() && c_num > 0.0 { c_num as u64 } else { 0 };
+    let info = gguf::info(&gguf_file);
+    if crate::model_safety::blocked_uploader(&gs) {
+        return Err("this brain comes from an uploader known to ship harmful brains, so it won't be started".into());
+    }
+    if let Some(i) = &info {
+        if let Some(why) = crate::model_safety::gguf_problem(&i.template, &i.tool_template, &i.origin, is_true(&cfg["allowRiskyTemplates"])) {
+            return Err(format!("this brain won't be started: {why}"));
+        }
+    }
+
+    let mut args: Vec<String> = strings(&lc["preArgs"]).unwrap_or_default();
+    args.extend(["-m".into(), gs.clone(), "--host".into(), "127.0.0.1".into(), "--port".into(), port.to_string(), "-c".into(), js_str(&c)]);
+    // layerArgs
+    if cpu && card == Some("whole") {
+        args.extend(sv(&["-ngl", "999"]));
+    } else if cpu {
+        args.extend(sv(&["-ngl", "0"]));
+    } else if let Some(l) = int(&lc["gpuLayers"]) {
+        args.extend(["-ngl".into(), l.to_string()]);
+    }
+    args.push("--jinja".into());
+    // stretchArgs (Long memory)
+    if (x::stretch_on(cfg) || x::self_work_on(cfg)) && !lc_args.as_ref().is_some_and(|a| has(a, "--rope-scaling")) {
+        if let Some(i) = &info {
+            if let (Some((native, most)), Some(train)) = (x::stretch_plan(i), i.ctx_train) {
+                if c_num > train as f64 && c_num <= most as f64 {
+                    args.extend(x::yarn_args(c_u, native));
+                }
+            }
+        }
+    }
+    let no_eyes = strings(&lc["noEyes"]).unwrap_or_default();
+    if let Some(mm) = &files.mmproj {
+        if lc["vision"] != Value::Bool(false) && !no_eyes.iter().any(|m| m == model) && !mem.eye_shut(model) {
+            args.extend(["--mmproj".into(), mm.to_string_lossy().into_owned()]);
+        }
+    }
+    args.extend(x::mem_args(cfg, model, lc_args.as_deref(), f.caps));
+    // threads
+    if let (true, Some((t, range))) = (cpu, x::cpu_plan(cfg, f.cpus, &f.cpu_model)) {
+        args.extend(["-t".into(), t.to_string()]);
+        if let Some(r) = range {
+            args.extend(["--cpu-range".into(), r]);
+        }
+    } else if let Some(t) = x::laptop_threads(cfg, f.cpus, f.on_battery) {
+        args.extend(["-t".into(), t.to_string()]);
+    } else if pos_int(&lc["threads"]).is_some() {
+        args.extend(n(&lc["threads"], "-t"));
+    } else if let Some(t) = x::container_threads(cfg, f.cpus, f.container_limit) {
+        args.extend(["-t".into(), t.to_string()]);
+    }
+    args.extend(n(&lc["batch"], "-b"));
+    args.extend(n(&lc["ubatch"], "-ub"));
+    let hand_batch = tune.taken.iter().any(|t| t == "-ub") || pos_int(&lc["batch"]).is_some() || pos_int(&lc["ubatch"]).is_some();
+    args.extend(x::reading_args(cfg, cpu, hand_batch, &mem.recent_prompts, model));
+    if cpu && is_true(&cfg["readyWhileTyping"]) {
+        args.extend(["--slot-save-path".into(), x::start_dir(cfg).to_string_lossy().into_owned()]);
+    } else if x::chat_places_on(cfg) {
+        args.extend(["--slot-save-path".into(), x::places_dir(cfg).to_string_lossy().into_owned()]);
+    }
+    args.extend(model_args.iter().cloned());
+    args.extend(tune.args.iter().cloned());
+    match int(&lc["nCpuMoe"][model]) {
+        Some(k) => args.extend(["--n-cpu-moe".into(), k.to_string()]),
+        None => args.extend(x::place_args(cfg, model, cpu, info.as_ref().and_then(|i| i.shape.as_ref()).map(|s| s.layers).unwrap_or(0))),
+    }
+    // --fit, unless a placement is pinned by hand or fit is off
+    let fit_on = match &lc["fit"] {
+        Value::Bool(b) => *b,
+        _ => build >= 12000,
+    };
+    let pinned = has_any(&args, &["--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor", "--fit"]);
+    if !pinned && !cpu && fit_on {
+        args.extend(sv(&["--fit", "on"]));
+    } else if !has(&args, "-ngl") {
+        args.extend(sv(&["-ngl", "999"]));
+    }
+    let prof = mem.profile.clone();
+    let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
+    let hand_step = has_any(&hand, &step_flags);
+    // The Conductor
+    let mut cond = Cond::default();
+    let card_bytes = x::card_gb(cfg) * 1024f64.powi(3);
+    if x::conductor_on(cfg) && (x::conductor_picked(cfg) || x::conductor_default_fits(be)) && !cpu && !tuned_step && !hand_step {
+        if !has(&args, "--slot-save-path") {
+            args.extend(["--slot-save-path".into(), x::data_dir(cfg).join("conductor").to_string_lossy().into_owned()]);
+        }
+        cond.chat = match args.iter().rposition(|a| a == "-ub") {
+            Some(i) => {
+                let v = num(args.get(i + 1).map(|s| Value::String(s.clone())).as_ref());
+                if v.is_finite() && v != 0.0 {
+                    v as u64
+                } else {
+                    x::CHAT_STEP
+                }
+            }
+            None => 512,
+        };
+        if let Some(p) = &prof {
+            if p.fit_target_mib > 0.0 && has(&args, "--fit") && !has_any(&args, &["--fit-target", "-fitt"]) {
+                args.extend(["--fit-target".into(), js_num(p.fit_target_mib)]);
+            }
+            if p.ub_cap > 0.0 {
+                for fl in ["-ub", "--ubatch-size", "-b", "--batch-size"] {
+                    while remove_pair(&mut args, fl) {}
+                }
+                args.extend(["-b".into(), "512".into(), "-ub".into(), js_num(p.ub_cap)]);
+                cond.chat = p.ub_cap as u64;
+            }
+            if let (Some(k), true, None) = (p.cpu_moe, has(&args, "--fit"), int(&lc["nCpuMoe"][model])) {
+                for fl in ["--fit", "--fit-target", "-fitt", "-ngl", "--n-gpu-layers"] {
+                    remove_pair(&mut args, fl);
+                }
+                args.extend(["--n-cpu-moe".into(), k.to_string(), "-ngl".into(), "999".into()]);
+            }
+            if p.wddm_budget && f.platform == "win32" && !env.contains_key("GGML_CUDA_WDDM_BUDGET") {
+                env.insert("GGML_CUDA_WDDM_BUDGET".into(), "1".into());
+            }
+        }
+        let keep_bob = prof.as_ref().is_some_and(|p| p.keep_bob);
+        if !has(&args, "--moe-cache-mib") && !keep_bob && be >= x::FILL_FROM_BE && x::cond_cache_wanted(info.as_ref().map(|i| i.experts).unwrap_or(0), file_size(&gguf_file), card_bytes) {
+            args.extend(["--moe-cache-mib".into(), x::COND_CACHE_MIB.to_string()]);
+        }
+        cond.cache_base = args.iter().rposition(|a| a == "--moe-cache-mib").map(|i| num(args.get(i + 1).map(|s| Value::String(s.clone())).as_ref())).filter(|v| v.is_finite() && *v > 0.0).map(|v| v as u64).unwrap_or(0);
+        cond.win_full = if x::conductor_on(cfg) && is_true(at(cfg, &["engineTuning", "fitWindow"])) && cond.cache_base > 0 { c_u } else { 0 };
+        cond.max = x::read_step_for(c_u);
+        if let Some(cap) = mem.cond_cap.get(model).filter(|c| **c > 0) {
+            cond.max = cond.chat.max(cond.max.min(*cap));
+        }
+        if let Some(p) = prof.as_ref().filter(|p| p.cap > 0.0) {
+            cond.max = cond.chat.max(cond.max.min(p.cap as u64));
+        }
+        if keep_bob {
+            cond.max = cond.chat;
+        }
+        let recent: Vec<f64> = mem.recent_prompts.iter().copied().filter(|v| *v > 0.0).collect();
+        let read_tok = if recent.is_empty() { 16384.0 } else { recent.iter().sum::<f64>() / recent.len() as f64 };
+        cond.max = x::load_step_by_speed(mem.speeds.as_ref(), cond.chat, cond.max, read_tok);
+        let fill = x::fill_env(cond.cache_base, be, &env, cond.max);
+        let at_read = cond.max > cond.chat && fill.contains_key("LLAMA_MOE_CACHE_FILL");
+        if at_read {
+            args = x::load_at_step(&args, cond.max);
+        }
+        cond.load = if at_read { cond.max.max(cond.chat) } else { cond.chat };
+        if fill.contains_key("LLAMA_MOE_CACHE_FILL") {
+            cond.spare_mib = prof.as_ref().filter(|p| p.fill_spare_mib > 0.0).map(|p| p.fill_spare_mib as u64).unwrap_or(0);
+            env.extend(fill);
+        }
+    }
+    // 103 Lock brain memory
+    // Dec 4 2026: never for a lookup-table brain (Qwen 4): locking would hold its whole table in RAM.
+    if is_true(&cfg["lockBrainMemory"]) && !cpu && !x::has_lookup_table(info.as_ref()) {
+        let size = file_size(&gguf_file);
+        // Number(cfg.gpuVramGB || cfg.cardGB) || 0
+        let card = super::js::num0(Some(if truthy(&cfg["gpuVramGB"]) { &cfg["gpuVramGB"] } else { &cfg["cardGB"] })) * 1024f64.powi(3) * 0.9;
+        let room = x::lock_room(f.total_ram, f.free_ram, (size - card).max(0.0), &f.platform, f.arm);
+        let add = x::lock_memory_args(cfg, &args, cpu, room);
+        args.extend(add);
+    }
+    if build >= 4100 && !has(&args, "--no-webui") && !has(&args, "--webui") {
+        args.push("--no-webui".into());
+    }
+    let partly = ["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"];
+    let reads_whole = !cpu && lc["loadMode"] != "mmap" && !x::has_lookup_table(info.as_ref()) && !has_any(&args, &["--mmap", "--no-mmap", "--load-mode", "-lm"]) && has_any(&args, &partly) && !bigger_than_memory(cfg, f, &gguf_file);
+    if reads_whole {
+        match load_flag(build, f.help.as_deref()) {
+            Some("load-mode") => args.extend(sv(&["--load-mode", "none"])),
+            Some(_) => args.push("--no-mmap".into()),
+            None => {}
+        }
+    } else if !cpu && build >= 12032 && !has_any(&args, &["-nr", "--no-repack", "--repack"]) && has_any(&args, &partly) && bigger_than_memory(cfg, f, &gguf_file) {
+        args.push("--no-repack".into());
+    }
+    if !has_any(&args, &["-np", "--parallel"]) {
+        args.extend(sv(&["-np", "1"]));
+    }
+    if build >= 4500 && !has(&args, "--cache-reuse") && !mem.no_reuse.contains(model) {
+        args.extend(["--cache-reuse".into(), CACHE_REUSE.to_string()]);
+    }
+    if build >= 7000 && !has_any(&args, &["--cache-ram", "-cram"]) {
+        let file = file_size(&gguf_file);
+        let floor = env.get("LLAMA_MOE_RAM_FLOOR_MIB").map(|v| x_num(v)).unwrap_or(f64::NAN);
+        let keep = if floor.is_finite() && floor > 0.0 { floor } else { 512.0 } * 1048576.0;
+        let brain_ram = if cpu || has(&args, "--moe-cache-mib") { file } else { (file - card_bytes).max(0.0) };
+        args.extend(["--cache-ram".into(), x::ram_cache_mib(f.free_ram.min(f.container_free), brain_ram, keep).to_string()]);
+    }
+    if !has_any(&args, &["--chat-template", "--chat-template-file"]) {
+        if let Some(t) = x::template_for(lc, model, &gguf_file, mem.forced_templates.iter().any(|m| m == model), &f.template_dir) {
+            args.extend(["--chat-template-file".into(), t.to_string_lossy().into_owned()]);
+        }
+    }
+    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone() });
+    // Speculative decoding: MTP or a draft brain picked for this brain (the Lab), then the one draft for every brain.
+    let tb = &lc["turbo"][model];
+    // tb.max || 8, then whole numbers only (draftNumArgs)
+    let tmax = || if truthy(&tb["max"]) { int(&tb["max"]) } else { Some(8) };
+    if truthy(&tb["on"]) && !cpu && (truthy(&tb["mtp"]) || (truthy(&tb["draft"]) && tb["draft"] != model)) {
+        let guess = if truthy(&tb["mtp"]) { x::mtp_args(&gguf_file) } else { vec![] };
+        if truthy(&tb["mtp"]) && guess.is_empty() {
+            return done(args, env, cond);
+        }
+        if truthy(&tb["mtp"]) {
+            args.extend(guess);
+            args.extend(x::draft_num_args(build, tmax(), None));
+        } else if let Ok(d) = resolve(cfg, &js_str(&tb["draft"])) {
+            args.extend(["-md".into(), d.gguf.to_string_lossy().into_owned()]);
+            args.extend(x::draft_num_args(build, tmax(), Some(0)));
+            args.extend(sv(&["-ngld", "99"]));
+        }
+        let kg = x::keep_guesses_args(cfg, &args, be);
+        args.extend(kg);
+        return done(args, env, cond);
+    }
+    let d = &lc["draft"];
+    if truthy(&d["model"]) && d["model"] != model && d["enabled"] != Value::Bool(false) && !cpu {
+        let dm = js_str(&d["model"]);
+        let draft = if Path::new(&dm).is_absolute() || dm.to_lowercase().ends_with(".gguf") { dm } else { resolve(cfg, &dm)?.gguf.to_string_lossy().into_owned() };
+        let or = |v: &Value, d: i64| if v.is_null() { Some(d) } else { int(v) };
+        args.extend(["-md".into(), draft]);
+        args.extend(x::draft_num_args(build, or(&d["max"], 16), or(&d["min"], 1)));
+        args.extend(["-ngld".into(), if d["ngld"].is_null() { "99".into() } else { js_str(&d["ngld"]) }]);
+    }
+    {
+        let guesser = if cpu || cond.chat > 0 { vec![] } else { x::mtp_args(&gguf_file) };
+        let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
+        let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
+        let any = !ev.is_empty();
+        args.extend(ev);
+        if any && be > 0 {
+            let g = x::spec_gate_env(&env);
+            env.extend(g);
+        }
+        if args.windows(2).any(|w| w[0] == "--spec-type" && w[1].split(',').any(|t| t == "draft-mtp")) {
+            let s = x::mtp_spare_env(&env, cond.load);
+            env.extend(s);
+        }
+    }
+    if cond.spare_mib > 0 && env.get("LLAMA_MOE_CACHE_FILL").map(String::as_str) == Some("1") && !tune.env.contains_key("LLAMA_MOE_CACHE_FILL_SPARE_MIB") {
+        let now = env.get("LLAMA_MOE_CACHE_FILL_SPARE_MIB").map(|v| x_num(v)).filter(|v| v.is_finite() && *v != 0.0).unwrap_or(512.0);
+        if cond.spare_mib as f64 > now {
+            env.insert("LLAMA_MOE_CACHE_FILL_SPARE_MIB".into(), cond.spare_mib.to_string());
+        }
+    }
+    {
+        let rb = args.iter().position(|a| a == "--mmproj").and_then(|i| args.get(i + 1)).map(|p| file_size(Path::new(p)) as u64).unwrap_or(0);
+        let rs = x::reader_spare_env(&env, &tune.env, rb);
+        env.extend(rs);
+    }
+    let cg = x::copy_guess_args(cfg, build, &args);
+    args.extend(cg);
+    let kg = x::keep_guesses_args(cfg, &args, be);
+    args.extend(kg);
+    done(args, env, cond)
+}
+
+impl Memory {
+    fn eye_shut(&self, model: &str) -> bool {
+        self.eyes_shut.contains(model)
+    }
+}
+
+/// The keys the engine is started with on top of Bob's own environment (startEngineNow), given that environment.
+/// Returns only what is added or changed.
+#[allow(clippy::too_many_arguments)]
+pub fn start_env(cfg: &Value, model: &str, ctx: Option<u64>, built: &Built, card: Option<&str>, parent: &Env, exe: &Path, f: &Facts) -> Env {
+    let args = &built.args;
+    let be = be_no(exe);
+    let mut env = parent.clone();
+    if card == Some("none") {
+        env.insert("CUDA_VISIBLE_DEVICES".into(), "-1".into());
+    }
+    if has(args, "--moe-cache-mib") && x::turbo_standins(cfg) {
+        env.extend([("LLAMA_MOE_STANDIN".to_string(), "rank".to_string()), ("LLAMA_MOE_STANDIN_MAX".into(), "2".into())]);
+    } else if has(args, "--moe-cache-mib") && x::turbo_drive_standins(cfg) {
+        env.insert("LLAMA_MOE_STANDIN".into(), "drive".into());
+    }
+    env.extend(x::keep_guesses_env(cfg, args, be));
+    if card != Some("none") {
+        env.extend(x::copy_per_pass_env(cfg, be));
+    }
+    env.extend(built.tune_env.clone());
+    let c = num(Some(&ctx_value(ctx, cfg)));
+    env.extend(x::tiers_env(cfg, model, c, f.caps, args));
+    env.extend(x::sink_env(cfg, model, c, f.caps, args));
+    let rr = x::register_ram_env(&env, &f.platform, args, card == Some("none"));
+    env.extend(rr);
+    let db = x::doorbell_env(&env);
+    env.extend(db);
+    // libDirEnv: Linux finds the engine's own libraries beside it
+    if ["linux", "android", "freebsd"].contains(&f.platform.as_str()) {
+        if let Some(dir) = exe.parent().map(|d| d.to_string_lossy().into_owned()).filter(|d| !d.is_empty() && d != ".") {
+            let old = env.get("LD_LIBRARY_PATH").cloned().unwrap_or_default();
+            if !old.split(':').any(|p| p == dir) {
+                env.insert("LD_LIBRARY_PATH".into(), if old.is_empty() { dir } else { format!("{dir}:{old}") });
+            }
+        }
+    }
+    env.into_iter().filter(|(k, v)| parent.get(k) != Some(v)).collect()
+}
+
+/// config.js pickLlamaExe: which llama-server Bob uses. A program set by hand outside his folders wins; then Lamplight
+/// in his home (unless switched off); then his own llama.cpp; on Linux one on the PATH; else where his own would be.
+pub fn pick_exe(configured: &str, agent_dir: &Path, brain_engine: Option<bool>, platform: &str, exists: &dyn Fn(&Path) -> bool, on_path: &dyn Fn(&str) -> Option<PathBuf>) -> PathBuf {
+    let everyday = agent_dir.join("llama.cpp");
+    let be = agent_dir.join("brain-engine");
+    let within = |dir: &Path, p: &Path| p.strip_prefix(dir).is_ok();
+    let conf = (!configured.is_empty()).then(|| PathBuf::from(configured));
+    if let Some(c) = &conf {
+        if exists(c) && !within(&everyday, c) && !within(&be, c) {
+            return c.clone();
+        }
+    }
+    let name = if platform == "win32" { "llama-server.exe" } else { "llama-server" };
+    let look = |dir: &Path, subs: &[&str]| subs.iter().map(|s| if s.is_empty() { dir.join(name) } else { dir.join(s).join(name) }).find(|p| exists(p));
+    if brain_engine != Some(false) {
+        if let Some(p) = look(&be, &["", "bin"]) {
+            return p;
+        }
+    }
+    if let Some(c) = &conf {
+        if exists(c) && within(&everyday, c) {
+            return c.clone();
+        }
+    }
+    if let Some(p) = look(&everyday, &["", "bin", "Release", "build/bin"]) {
+        return p;
+    }
+    if platform == "linux" {
+        if let Some(q) = on_path(name) {
+            return q;
+        }
+    }
+    match conf {
+        Some(c) if !within(&be, &c) => c,
+        _ => everyday.join(name),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lamplight_names_and_help_text() {
+        assert_eq!(be_number("brain-engine-47b12359"), 47);
+        assert_eq!(be_number("brain-engine-v4"), 4);
+        assert_eq!(be_number("brain-engine-b12282"), 0);
+        assert_eq!(be_number("b12359"), 0);
+        let help = "--cache-type-v TYPE  KV cache data type for V\n                     allowed values: f32, f16, q8_0,\n                     q4_0, q3_0, q2_kv\n                     (env: LLAMA_KV_TIERS)\n-fa";
+        assert!(help_has_kv(help, "q3_0"));
+        assert!(help_has_kv(help, "q2_kv"));
+        assert!(!help_has_kv(help, "q5_1"));
+        assert_eq!(load_flag(0, Some("--no-mmap  do not memory-map")), Some("no-mmap"));
+        assert_eq!(load_flag(12032, None), Some("load-mode"));
+        assert_eq!(load_flag(0, None), None);
+    }
+}

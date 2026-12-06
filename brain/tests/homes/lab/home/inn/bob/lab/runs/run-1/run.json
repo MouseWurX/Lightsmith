@@ -1,0 +1,18 @@
+{
+ "id": "run-1",
+ "step": "baseline-eval",
+ "started": "2026-11-01T10:00:00Z",
+ "state": "done",
+ "inputs": [
+  {
+   "path": "<ROOT>/home/own/mine.gguf",
+   "kind": "brain"
+  }
+ ],
+ "outputs": [
+  {
+   "path": "<ROOT>/home/out.json",
+   "kind": "report"
+  }
+ ]
+}

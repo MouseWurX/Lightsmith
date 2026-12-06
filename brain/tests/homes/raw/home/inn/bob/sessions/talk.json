@@ -1,0 +1,51 @@
+[
+ {
+  "role": "user",
+  "content": "Hello **there**, Bob! Café → done ✓ 😀",
+  "at": 1764700000000,
+  "media": [
+   {
+    "kind": "image",
+    "url": "/images/sun%20set.png"
+   },
+   {
+    "kind": "",
+    "name": "notes.txt"
+   }
+  ]
+ },
+ {
+  "role": "assistant",
+  "content": "## Hi\nHere is `code` and a [link](https://example.invalid).\n\n```js\nlet x = 1;\n```\nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+  "at": 1764700060000
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "id": "1"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "content": "result"
+ },
+ {
+  "role": "user",
+  "content": "forgotten line",
+  "forgotten": true
+ },
+ {
+  "role": "user",
+  "text": "my own words",
+  "content": "wrapped words",
+  "at": 0
+ },
+ {
+  "role": "assistant",
+  "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "at": 1764700120000
+ }
+]

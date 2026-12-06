@@ -1,0 +1,4 @@
+{
+ "format": 1,
+ "sheet": "[{\"date\":\"2025-01-05\",\"total\":1.25,\"currency\":\"EUR\",\"category\":\"food\"},{\"date\":\"2025-01-09\",\"total\":\"2.5\",\"currency\":\"EUR\",\"category\":\"food\"},{\"date\":\"2025-01-10\",\"total\":4,\"category\":\"food\"},{\"date\":\"2025-01-11\",\"currency\":\"GBP\"},{\"date\":\"2025-01-12\",\"total\":null,\"currency\":\"GBP\"},{\"date\":\"2025-01-12\",\"total\":3,\"currency\":\"GBP\"}]"
+}

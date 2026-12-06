@@ -1,0 +1,231 @@
+{
+  "GET /api/lab/forge": {
+    "status": 200,
+    "body": {
+      "live": null,
+      "allowed": false,
+      "hasKey": false,
+      "methods": [
+        {
+          "id": "smaller",
+          "title": "Make it smaller",
+          "what": "The same brain in a smaller file, Q8 down to Q2.",
+          "where": "here",
+          "ready": true,
+          "use": "make",
+          "tips": [
+            "Make the small file from the full-size one, never from another small file.",
+            "Q4 is the usual sweet spot; the Smaller ladder (Test tab) shows where your brain starts to slip."
+          ]
+        },
+        {
+          "id": "cut",
+          "title": "Cut experts",
+          "what": "A smaller brain with fewer experts in each layer, keeping every skill covered or the busiest experts.",
+          "where": "both",
+          "ready": true,
+          "use": "make",
+          "tips": [
+            "Count the experts on work like yours before you cut, so the right ones stay.",
+            "A small cut can run as it is. A big one needs teaching back afterwards."
+          ]
+        },
+        {
+          "id": "heal",
+          "title": "Teach a cut brain back",
+          "what": "A cut brain taught back towards the brain it came from, so the gaps close.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+          "use": "forge",
+          "tips": [
+            "A full pass or nothing: half a pass teaches half a habit.",
+            "Set the time cap above the estimate, or a full pass quietly stops early."
+          ]
+        },
+        {
+          "id": "teach",
+          "title": "Teach it a lesson set",
+          "what": "A brain that has learned your lessons, from a set you wrote or built in the Lab.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+          "use": "forge",
+          "tips": [
+            "A few hundred lessons teach habits and a voice, not facts by heart.",
+            "Keep some general text in the mix, so it doesn't forget everything else."
+          ]
+        },
+        {
+          "id": "thinking",
+          "title": "Teach it a way of thinking",
+          "what": "A brain that thinks the way you pick. Choose several thought paths (concise, creative, critical, step by step, plan first, check your work) and a personality alignment (good, neutral or evil), each with a share. Blend them into one habit, or tag them so you can switch at chat time. A teacher writes the lessons with that thinking, and the brain is taught them, with how sure the teacher was of each word.",
+          "where": "both",
+          "ready": false,
+          "why": "Write the thinking lessons here with the lesson writer (thinking on); teaching them is a rented run. Practice with marked answers (maths and code) comes later.",
+          "use": "forge",
+          "tips": [
+            "Blend on purpose: give each path a clear share, or tag them to switch; a little of everything teaches a muddle.",
+            "Alignment is tone and character. The kept refusals stay unless you take them out separately.",
+            "Teach from how sure the teacher was of each word, not only the words it wrote.",
+            "Check it on Riddles and reasoning and Sums before and after."
+          ]
+        },
+        {
+          "id": "mix",
+          "title": "Mix two brains",
+          "what": "One brain from two fine-tunes of the same parent: an even mix, a smooth blend, or keep what each changed.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Only relatives mix: both brains must come from the same parent.",
+            "Test the mix against both parents in Compare."
+          ]
+        },
+        {
+          "id": "stack",
+          "title": "Stack layers",
+          "what": "A taller brain from the layers of one or two matching brains, end to end.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Stacked brains nearly always ramble until they're taught back. This is for seeing what happens."
+          ]
+        },
+        {
+          "id": "refusals",
+          "title": "Take out the refusal habit",
+          "what": "A brain that no longer declines by reflex. Nothing is trained: one direction is taken out of its weights.",
+          "where": "here",
+          "ready": true,
+          "why": "",
+          "use": "home",
+          "tips": [
+            "Try it first at run time, then make the file.",
+            "Use the lowest strength that stops the reflex; measure before and after.",
+            "Teaching back the refusals Bob always keeps is on by default, and the brain stays flagged in the Lab."
+          ]
+        },
+        {
+          "id": "blend",
+          "title": "Blend two Bobs",
+          "what": "A Bob that keeps what both kept and mixes what both relearned.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card and the next Forge build.",
+          "use": "",
+          "tips": [
+            "Both must be cut from the same Bob.",
+            "A blend can't know anything neither parent knew."
+          ]
+        },
+        {
+          "id": "fold",
+          "title": "Fold experts",
+          "what": "A smaller Bob where similar experts are merged instead of dropped.",
+          "where": "rented",
+          "ready": false,
+          "why": "Needs a rented card and the next Forge build.",
+          "use": "",
+          "tips": [
+            "Compare a fold with a plain cut of the same size before keeping it."
+          ]
+        },
+        {
+          "id": "stitch",
+          "title": "Stitch brains in as experts",
+          "what": "A new mixture-of-experts brain whose experts are whole brains you already have, with a new router.",
+          "where": "rented",
+          "ready": false,
+          "why": "Later: needs a rented card for the short teaching-back it always needs.",
+          "use": "",
+          "tips": [
+            "The seams show until it's taught back."
+          ]
+        },
+        {
+          "id": "fewer",
+          "title": "Teach it to need fewer experts",
+          "what": "A brain that stays sharp when handhelds run it with only a few experts per word.",
+          "where": "rented",
+          "ready": false,
+          "why": "An experiment, on a rented card, with the next Forge build.",
+          "use": "",
+          "tips": [
+            "Compare it at several experts-per-word settings, not just one."
+          ]
+        }
+      ],
+      "leftOut": [
+        [
+          "Round robin training",
+          "Normal training already does it: for every word the router picks a few experts, and only those learn."
+        ],
+        [
+          "Every expert on for every word",
+          "It blurs the experts into generalists, loses what makes the brain fast, and costs much more."
+        ],
+        [
+          "Forcing coding experts on for coding",
+          "Experts split by word pattern, not by topic, so there is no clean set to force."
+        ],
+        [
+          "Expert offloading",
+          "That's how a brain runs, not a new brain: Bob already keeps experts in memory when a brain is too big for the graphics card."
+        ]
+      ],
+      "found": true,
+      "looked": [],
+      "runs": [],
+      "brains": [],
+      "plans": [],
+      "saved": [
+        "eyes"
+      ],
+      "keepFiles": [],
+      "lessonSets": [],
+      "skills": []
+    }
+  },
+  "POST /api/lab/forge/card {\"id\":\"eyes\"}": {
+    "status": 200,
+    "body": {
+      "id": "eyes",
+      "brains": [
+        {
+          "name": "e",
+          "nickname": "",
+          "hours": 1
+        }
+      ],
+      "quants": "",
+      "cards": "x",
+      "hours": 2,
+      "dollars": 3,
+      "volume": 0,
+      "problems": [
+        "Starting Forge runs from the Lab is off. Turn on \"Let the Lab start Forge runs\" first.",
+        "There's no RUNPOD_API_KEY for the rental service. Settings > Rented brains says how to add it; it stays in your environment, never in Bob's files."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/forge/plan {\"form\":{\"rungs\":[{\"keep\":4}],\"brain\":{\"pick\":\"forge:\"}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Choose the brain to start from."
+      ],
+      "notes": [
+        "The caps are 0, so this plan can be saved and read but never started. Type the hours and dollars you'll allow before a run."
+      ],
+      "hours": 11,
+      "text": "{\n \"run\": \"lab-plan\",\n \"rungs\": [\n  {\n   \"name\": \"rung1\",\n   \"from\": \"teacher\",\n   \"keep\": 4,\n   \"hours\": 9\n  }\n ],\n \"quants\": \"Q4_K_M\",\n \"heal\": {\n  \"experts\": \"lora\",\n  \"epochs\": 1\n },\n \"hours_max\": 0,\n \"dollars_max\": 0,\n \"note\": \"Written in Bob's Computer Science Lab.\"\n}"
+    },
+    "files": {}
+  }
+}

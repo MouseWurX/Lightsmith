@@ -1,0 +1,162 @@
+# The Lightsmith kit: everything to run Lightsmith on its own, for Windows, Mac and Linux, kept as run artifacts for
+# 14 days. It holds the Lightsmith programs, the official Node (checked against nodejs.org's SHASUMS256.txt) and the
+# brain program it runs until the Rust brain replaces it: Bob's app files (public repository MouseWurX/Bob, at
+# `bob_ref`), which need no packages. Unzip anywhere and open lightsmith; it uses the same home, chats and settings
+# as an installed Bob, and joins Bob's brain instead if Bob is already open.
+# Only by hand (Actions > Kit > Run workflow). With `preview` ticked, and only when every kit's tests pass, it also
+# publishes the three kits as a GitHub pre-release named preview-<commit> (for testing, never a finished release).
+name: Kit
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Lightsmith commit or branch (default: main)'
+        required: false
+        default: main
+      bob_ref:
+        # The brain's starter (app/light/start-core.mjs) and the brain changes it needs are on Bob PR #426's branch,
+        # not on Bob's main yet; switch the default to main once #426 merges.
+        description: 'Bob commit or branch for the brain program'
+        required: false
+        default: claude/project-thread-ozgyip
+      preview:
+        description: 'Also publish the kits as a pre-release (only if every test passes)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24.22.1' # the Node inside Bob's Electron, so the brain runs on the same Node
+
+jobs:
+  kit:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+            ext: .exe
+            node: win-x64.zip
+          - os: macos-latest
+            name: mac-arm64
+            ext: ''
+            node: darwin-arm64.tar.gz
+          - os: ubuntu-latest
+            name: linux-x64
+            ext: ''
+            node: linux-x64.tar.xz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: MouseWurX/Bob
+          ref: ${{ inputs.bob_ref }}
+          path: bob-src
+      - name: Test
+        run: cargo test --release --locked --workspace
+      - name: Build
+        run: cargo build --release --locked --workspace --bins
+      - name: Assemble
+        shell: bash
+        run: |
+          set -euo pipefail
+          k=dist/lightsmith
+          mkdir -p "$k/node" "$k/brain/light"
+          for b in lightsmith bob-quick bob-term bob-core; do cp "target/release/$b${{ matrix.ext }}" "$k/"; done
+          cp LICENSE README.md "$k/"
+          a=bob-src/app
+          cp -R "$a/electron" "$a/src" "$a/public" "$a/audio" "$a/model3d" "$a/installer" "$k/brain/"
+          cp "$a/catalog.json" "$a/config.example.json" "$a/package.json" "$k/brain/"
+          cp "$a/light/start-core.mjs" "$a/light/browser.mjs" "$k/brain/light/"
+          cp bob-src/LICENSE "$k/brain/LICENSE"
+          (cd bob-src && git rev-parse HEAD) > "$k/brain/BOB-COMMIT.txt"
+          f="node-v$NODE_VERSION-${{ matrix.node }}"
+          curl -fsSLO "https://nodejs.org/dist/v$NODE_VERSION/$f"
+          curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" -o sums.txt
+          want=$(grep " $f\$" sums.txt | cut -d' ' -f1)
+          if command -v sha256sum >/dev/null; then got=$(sha256sum "$f" | cut -d' ' -f1); else got=$(shasum -a 256 "$f" | cut -d' ' -f1); fi
+          [ -n "$want" ] && [ "$want" = "$got" ] || { echo "Node's checksum doesn't match ($got, expected $want)"; exit 1; }
+          case "$f" in
+            *.zip) unzip -q "$f"; d="${f%.zip}"; cp "$d/node.exe" "$d/LICENSE" "$k/node/" ;;
+            *.tar.gz) tar xzf "$f"; d="${f%.tar.gz}"; mkdir -p "$k/node/bin"; cp "$d/bin/node" "$k/node/bin/"; cp "$d/LICENSE" "$k/node/" ;;
+            *.tar.xz) tar xJf "$f"; d="${f%.tar.xz}"; mkdir -p "$k/node/bin"; cp "$d/bin/node" "$k/node/bin/"; cp "$d/LICENSE" "$k/node/" ;;
+          esac
+          du -sh "$k"
+      # Mac: one Lightsmith.app holding the whole kit (not signed yet, so the first open is right-click > Open).
+      # Dictate asks for the microphone, which macOS allows only with NSMicrophoneUsageDescription.
+      - name: Mac app bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=dist/Lightsmith.app/Contents
+          mkdir -p "$a/MacOS" "$a/Resources"
+          mv dist/lightsmith/* "$a/MacOS/"
+          cat > "$a/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Lightsmith</string>
+            <key>CFBundleDisplayName</key><string>Lightsmith</string>
+            <key>CFBundleIdentifier</key><string>ca.mousewurx.lightsmith</string>
+            <key>CFBundleExecutable</key><string>lightsmith</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleVersion</key><string>0.1.0</string>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSMicrophoneUsageDescription</key><string>Lightsmith uses the microphone only while you dictate a message.</string>
+          </dict>
+          </plist>
+          PLIST
+          sed -i '' 's/^          //' "$a/Info.plist"
+          plutil -lint "$a/Info.plist"
+          mv dist/Lightsmith.app dist/lightsmith/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lightsmith-kit-${{ matrix.name }}
+          path: dist/lightsmith
+          retention-days: 14
+
+  preview:
+    needs: kit
+    if: ${{ inputs.preview }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: lightsmith-kit-*
+          path: kits
+      - name: Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse --short=7 HEAD)
+          cd kits
+          for d in lightsmith-kit-*; do (cd "$d" && zip -qr -9 "../$d.zip" .); done
+          sha256sum lightsmith-kit-*.zip > SHA256SUMS.txt
+          cat > notes.md <<NOTES
+          Preview build of Lightsmith from $sha, for testing. Not a finished release.
+
+          Unzip anywhere and open lightsmith (Windows: lightsmith\\lightsmith.exe; Mac: Lightsmith.app, right-click > Open the first time). It uses the same home folder, chats and settings as Bob. Close Bob fully first, or Lightsmith joins Bob's running brain. The programs are not signed yet.
+
+          Brain files from Bob ${{ inputs.bob_ref }}. Checksums in SHA256SUMS.txt.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "preview-$sha" lightsmith-kit-*.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --prerelease --title "Lightsmith preview $sha" --notes-file notes.md

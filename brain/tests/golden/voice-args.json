@@ -1,0 +1,745 @@
+{
+  "hear": {
+    "whisper-default": {
+      "text": "Hello there.",
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/whisper.cpp/whisper-cli",
+            "args": [
+              "-m",
+              "<ROOT>/models/ggml-base.en.bin",
+              "-f",
+              "<ROOT>/tmp/bob-0a1b2c3d-1111-4222-8333-444455556666.wav",
+              "-l",
+              "en",
+              "-nt",
+              "-np",
+              "-t",
+              "6",
+              "-ng"
+            ],
+            "env": {},
+            "stdin": ""
+          }
+        }
+      ]
+    },
+    "whisper-own": {
+      "text": "Hello there.",
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/bin/whisper",
+            "args": [
+              "--flash",
+              "-m",
+              "<ROOT>/models/ggml-base.en.bin",
+              "-f",
+              "<ROOT>/tmp/bob-0a1b2c3d-1111-4222-8333-444455556666.wav",
+              "-l",
+              "de",
+              "-nt",
+              "-np",
+              "-t",
+              "3"
+            ],
+            "env": {},
+            "stdin": ""
+          }
+        }
+      ]
+    },
+    "whisper-no-model": {
+      "error": "I have no ears yet. Pick a \"Hearing you\" model in Get models (left menu).",
+      "seen": []
+    },
+    "whisper-unset": {
+      "error": "I have no ears yet. Pick a \"Hearing you\" model in Get models (left menu).",
+      "seen": []
+    },
+    "gaming": {
+      "error": "I'm not listening while Gaming mode is on, so your game keeps the processor. Turn Gaming off and I'll hear you again.",
+      "seen": []
+    },
+    "ollama": {
+      "text": "heard",
+      "seen": [
+        {
+          "web": {
+            "url": "http://127.0.0.1:11434/api/chat",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "json": {
+              "model": "gemma4:e4b",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Transcribe this audio exactly as spoken, in English. Reply with only the spoken words, no quotes, no notes. If nothing is said, reply with nothing.",
+                  "images": [
+                    "UklGRjAwMDBXQVZFZm10IHRlc3Qtd2F2ZS1ieXRlcw=="
+                  ]
+                }
+              ],
+              "stream": false,
+              "keep_alive": "10m",
+              "options": {
+                "temperature": 0,
+                "num_gpu": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ollama-own": {
+      "text": "heard",
+      "seen": [
+        {
+          "web": {
+            "url": "http://127.0.0.1:9/api/chat",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "json": {
+              "model": "hear:small",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Transcribe this audio exactly as spoken, in English. Reply with only the spoken words, no quotes, no notes. If nothing is said, reply with nothing.",
+                  "audio": [
+                    "UklGRjAwMDBXQVZFZm10IHRlc3Qtd2F2ZS1ieXRlcw=="
+                  ]
+                }
+              ],
+              "stream": false,
+              "keep_alive": "30s",
+              "options": {
+                "temperature": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ollama-off": {
+      "text": "Hello there.",
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/whisper.cpp/whisper-cli",
+            "args": [
+              "-m",
+              "<ROOT>/models/ggml-base.en.bin",
+              "-f",
+              "<ROOT>/tmp/bob-0a1b2c3d-1111-4222-8333-444455556666.wav",
+              "-l",
+              "en",
+              "-nt",
+              "-np",
+              "-t",
+              "6",
+              "-ng"
+            ],
+            "env": {},
+            "stdin": ""
+          }
+        }
+      ]
+    },
+    "http": {
+      "text": "heard",
+      "seen": [
+        {
+          "web": {
+            "url": "http://127.0.0.1:9/v1/audio/transcriptions",
+            "headers": {
+              "authorization": "Bearer k-test"
+            },
+            "form": [
+              [
+                "file",
+                "speech.wav;audio/wav;31"
+              ],
+              [
+                "model",
+                "whisper-1"
+              ],
+              [
+                "language",
+                "en"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "http-env-key": {
+      "text": "heard",
+      "seen": [
+        {
+          "web": {
+            "url": "http://127.0.0.1:9/hear",
+            "headers": {
+              "authorization": "Bearer env-key"
+            },
+            "form": [
+              [
+                "file",
+                "speech.wav;audio/wav;31"
+              ],
+              [
+                "language",
+                "fr"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "http-no-url": {
+      "error": "Voice input needs stt.url in config.json.",
+      "seen": []
+    },
+    "ears": {
+      "text": "heard",
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/llama.cpp/llama-server",
+            "args": [
+              "-m",
+              "<ROOT>/ears/gemma-4-E4B-it-Q4_0.gguf",
+              "--mmproj",
+              "<ROOT>/ears/mmproj-gemma-4-E4B-it-Q8_0.gguf",
+              "--no-mmproj-offload",
+              "--host",
+              "127.0.0.1",
+              "--port",
+              "8094",
+              "-c",
+              "4096",
+              "-ngl",
+              "0",
+              "-t",
+              "3",
+              "-np",
+              "1"
+            ],
+            "env": {
+              "CUDA_VISIBLE_DEVICES": "-1",
+              "LD_LIBRARY_PATH": "<ROOT>/llama.cpp"
+            },
+            "stdin": ""
+          }
+        },
+        {
+          "web": {
+            "url": "http://127.0.0.1:8094/v1/chat/completions",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "json": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Transcribe this audio exactly as spoken. Reply with only the spoken words, no quotes, no notes. If nothing is said, reply with nothing. The language is English."
+                    },
+                    {
+                      "type": "input_audio",
+                      "input_audio": {
+                        "data": "UklGRjAwMDBXQVZFZm10IHRlc3Qtd2F2ZS1ieXRlcw==",
+                        "format": "wav"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "temperature": 0,
+              "max_tokens": 512,
+              "stream": false,
+              "chat_template_kwargs": {
+                "enable_thinking": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ears-own": {
+      "text": "heard",
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/llama.cpp/llama-server",
+            "args": [
+              "--log-disable",
+              "-m",
+              "<ROOT>/ears/gemma-4-E4B-it-Q4_0.gguf",
+              "--mmproj",
+              "<ROOT>/ears/mmproj-gemma-4-E4B-it-Q8_0.gguf",
+              "--no-mmproj-offload",
+              "--host",
+              "127.0.0.1",
+              "--port",
+              "9103",
+              "-c",
+              "4096",
+              "-ngl",
+              "0",
+              "-t",
+              "3",
+              "-np",
+              "1"
+            ],
+            "env": {
+              "CUDA_VISIBLE_DEVICES": "-1",
+              "LD_LIBRARY_PATH": "<ROOT>/llama.cpp"
+            },
+            "stdin": ""
+          }
+        },
+        {
+          "web": {
+            "url": "http://127.0.0.1:9103/v1/chat/completions",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "json": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Transcribe this audio exactly as spoken. Reply with only the spoken words, no quotes, no notes. If nothing is said, reply with nothing. The language is es."
+                    },
+                    {
+                      "type": "input_audio",
+                      "input_audio": {
+                        "data": "UklGRjAwMDBXQVZFZm10IHRlc3Qtd2F2ZS1ieXRlcw==",
+                        "format": "wav"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "temperature": 0,
+              "max_tokens": 512,
+              "stream": false,
+              "chat_template_kwargs": {
+                "enable_thinking": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ears-port": {
+      "text": "heard",
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/llama.cpp/llama-server",
+            "args": [
+              "-m",
+              "<ROOT>/ears/gemma-4-E4B-it-Q4_0.gguf",
+              "--mmproj",
+              "<ROOT>/ears/mmproj-gemma-4-E4B-it-Q8_0.gguf",
+              "--no-mmproj-offload",
+              "--host",
+              "127.0.0.1",
+              "--port",
+              "9200",
+              "-c",
+              "4096",
+              "-ngl",
+              "0",
+              "-t",
+              "3",
+              "-np",
+              "1"
+            ],
+            "env": {
+              "CUDA_VISIBLE_DEVICES": "-1",
+              "LD_LIBRARY_PATH": "<ROOT>/llama.cpp"
+            },
+            "stdin": ""
+          }
+        },
+        {
+          "web": {
+            "url": "http://127.0.0.1:9200/v1/chat/completions",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "json": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Transcribe this audio exactly as spoken. Reply with only the spoken words, no quotes, no notes. If nothing is said, reply with nothing. The language is English."
+                    },
+                    {
+                      "type": "input_audio",
+                      "input_audio": {
+                        "data": "UklGRjAwMDBXQVZFZm10IHRlc3Qtd2F2ZS1ieXRlcw==",
+                        "format": "wav"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "temperature": 0,
+              "max_tokens": 512,
+              "stream": false,
+              "chat_template_kwargs": {
+                "enable_thinking": false
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "say": {
+    "piper": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/piper/piper",
+            "args": [
+              "--model",
+              "<ROOT>/models/en_US-ryan-high.onnx",
+              "--config",
+              "<ROOT>/models/en_US-ryan-high.onnx.json",
+              "--output_file",
+              "<ROOT>/tmp/bob-say-0a1b2c3d.wav"
+            ],
+            "env": {},
+            "stdin": "Hello there, see a link and x.\n"
+          }
+        }
+      ]
+    },
+    "piper-fast": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/piper/piper",
+            "args": [
+              "-q",
+              "--model",
+              "<ROOT>/models/en_US-ryan-high.onnx",
+              "--config",
+              "<ROOT>/models/ryan.json",
+              "--output_file",
+              "<ROOT>/tmp/bob-say-0a1b2c3d.wav",
+              "--length_scale",
+              "0.8",
+              "--speaker",
+              "2"
+            ],
+            "env": {},
+            "stdin": "Quick. (code) Done\n"
+          }
+        }
+      ]
+    },
+    "piper-slow": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/piper/piper",
+            "args": [
+              "--model",
+              "<ROOT>/models/en_US-ryan-high.onnx",
+              "--config",
+              "<ROOT>/models/en_US-ryan-high.onnx.json",
+              "--output_file",
+              "<ROOT>/tmp/bob-say-0a1b2c3d.wav",
+              "--length_scale",
+              "2"
+            ],
+            "env": {},
+            "stdin": "Slow words\n"
+          }
+        }
+      ]
+    },
+    "piper-very-fast": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/piper/piper",
+            "args": [
+              "--model",
+              "<ROOT>/models/en_US-ryan-high.onnx",
+              "--config",
+              "<ROOT>/models/en_US-ryan-high.onnx.json",
+              "--output_file",
+              "<ROOT>/tmp/bob-say-0a1b2c3d.wav",
+              "--length_scale",
+              "0.5"
+            ],
+            "env": {},
+            "stdin": "Very fast\n"
+          }
+        }
+      ]
+    },
+    "piper-missing": {
+      "error": "Bob's own voice isn't set up. Pick one in Settings, Brains (Senses and tools, Voice).",
+      "seen": []
+    },
+    "nothing-to-say": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/piper/piper",
+            "args": [
+              "--model",
+              "<ROOT>/models/en_US-ryan-high.onnx",
+              "--config",
+              "<ROOT>/models/en_US-ryan-high.onnx.json",
+              "--output_file",
+              "<ROOT>/tmp/bob-say-0a1b2c3d.wav"
+            ],
+            "env": {},
+            "stdin": "(code)\n"
+          }
+        }
+      ]
+    },
+    "kokoro": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/py/kokoro",
+            "args": [
+              "-u",
+              "<APP>/audio/bob-voice.py"
+            ],
+            "env": {
+              "HF_HOME": "<ROOT>/models/audio",
+              "PYTHONIOENCODING": "utf-8"
+            },
+            "stdin": "{\"id\":\"0a1b2c3d\",\"engine\":\"kokoro\",\"text\":\"Hi from Kokoro.\",\"out\":\"<ROOT>/tmp/bob-say-0a1b2c3d.wav\",\"speed\":1,\"model\":\"<ROOT>/models/en_US-ryan-high.onnx\",\"voices\":\"<ROOT>/models/ryan.json\",\"voice\":\"am_onyx\"}\n"
+          }
+        }
+      ]
+    },
+    "kokoro-voice": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/py/kokoro",
+            "args": [
+              "-u",
+              "<APP>/audio/bob-voice.py"
+            ],
+            "env": {
+              "HF_HOME": "<ROOT>/models/audio",
+              "PYTHONIOENCODING": "utf-8"
+            },
+            "stdin": "{\"id\":\"0a1b2c3d\",\"engine\":\"kokoro\",\"text\":\"Another Bob.\",\"out\":\"<ROOT>/tmp/bob-say-0a1b2c3d.wav\",\"speed\":1.1,\"model\":\"<ROOT>/models/en_US-ryan-high.onnx\",\"voices\":\"<ROOT>/models/ryan.json\",\"voice\":\"bf_emma\"}\n"
+          }
+        }
+      ]
+    },
+    "kokoro-bad-voice": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/py/kokoro",
+            "args": [
+              "<ROOT>/own-voice.py"
+            ],
+            "env": {
+              "HF_HOME": "<ROOT>/elsewhere/audio",
+              "PYTHONIOENCODING": "utf-8"
+            },
+            "stdin": "{\"id\":\"0a1b2c3d\",\"engine\":\"kokoro\",\"text\":\"Unknown voice.\",\"out\":\"<ROOT>/tmp/bob-say-0a1b2c3d.wav\",\"speed\":1,\"model\":\"<ROOT>/models/en_US-ryan-high.onnx\",\"voices\":\"<ROOT>/models/ryan.json\",\"voice\":\"bm_lewis\"}\n"
+          }
+        }
+      ]
+    },
+    "chatterbox": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/py/chatter",
+            "args": [
+              "-u",
+              "<APP>/audio/bob-voice.py"
+            ],
+            "env": {
+              "HF_HOME": "<ROOT>/models/audio",
+              "PYTHONIOENCODING": "utf-8"
+            },
+            "stdin": "{\"id\":\"0a1b2c3d\",\"engine\":\"chatterbox\",\"text\":\"Copy my voice.\",\"out\":\"<ROOT>/tmp/bob-say-0a1b2c3d.wav\",\"speed\":1,\"ref\":\"<ROOT>/inn/voices/bob.wav\"}\n"
+          }
+        }
+      ]
+    },
+    "chatterbox-no-ref": {
+      "bytes": 4,
+      "seen": [
+        {
+          "program": {
+            "exe": "<ROOT>/py/chatter",
+            "args": [
+              "-u",
+              "<APP>/audio/bob-voice.py"
+            ],
+            "env": {
+              "HF_HOME": "<ROOT>/models/audio",
+              "PYTHONIOENCODING": "utf-8"
+            },
+            "stdin": "{\"id\":\"0a1b2c3d\",\"engine\":\"chatterbox\",\"text\":\"No reference.\",\"out\":\"<ROOT>/tmp/bob-say-0a1b2c3d.wav\",\"speed\":1}\n"
+          }
+        }
+      ]
+    }
+  },
+  "xai": {
+    "hear": {
+      "text": "heard",
+      "seen": [
+        {
+          "web": {
+            "url": "https://api.x.ai/v1/stt",
+            "headers": {
+              "authorization": "Bearer xai-test"
+            },
+            "form": [
+              [
+                "language",
+                "en"
+              ],
+              [
+                "file",
+                "speech.wav;audio/wav;31"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "hear-de": {
+      "text": "heard",
+      "seen": [
+        {
+          "web": {
+            "url": "https://api.x.ai/v1/stt",
+            "headers": {
+              "authorization": "Bearer xai-test"
+            },
+            "form": [
+              [
+                "language",
+                "de"
+              ],
+              [
+                "file",
+                "speech.wav;audio/wav;31"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "say": {
+      "bytes": 4,
+      "seen": [
+        {
+          "web": {
+            "url": "https://api.x.ai/v1/tts",
+            "headers": {
+              "authorization": "Bearer xai-test",
+              "content-type": "application/json"
+            },
+            "json": {
+              "text": "Hello from xAI.",
+              "voice_id": "ara",
+              "language": "en",
+              "output_format": {
+                "codec": "wav",
+                "sample_rate": 24000
+              }
+            }
+          }
+        }
+      ]
+    },
+    "say-bad-voice": {
+      "bytes": 4,
+      "seen": [
+        {
+          "web": {
+            "url": "https://api.x.ai/v1/tts",
+            "headers": {
+              "authorization": "Bearer xai-test",
+              "content-type": "application/json"
+            },
+            "json": {
+              "text": "Hi",
+              "voice_id": "eve",
+              "language": "en",
+              "output_format": {
+                "codec": "wav",
+                "sample_rate": 24000
+              }
+            }
+          }
+        }
+      ]
+    },
+    "say-empty": {
+      "error": "Nothing to say.",
+      "seen": []
+    }
+  },
+  "words": [
+    "Plain words.",
+    "Look at code and (code) then a link and a link (z).",
+    "Stars bold under head quote pipe tilde",
+    "spaced out lines",
+    "http:// nothing after, https://",
+    "unclosed fence and tick",
+    "naïve café 日本語 end"
+  ],
+  "names": [
+    "bf_emma",
+    "bf_emma",
+    "bm_daniel",
+    "af_sky",
+    "bm_daniel",
+    "",
+    "",
+    "am_eric"
+  ],
+  "clean": [
+    "Hello.",
+    "Quoted",
+    "",
+    "",
+    "it's",
+    "plain"
+  ]
+}

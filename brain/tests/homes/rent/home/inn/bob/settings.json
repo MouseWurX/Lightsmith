@@ -1,0 +1,100 @@
+{
+ "rentals": {
+  "enabled": {
+   "openrouter": true,
+   "together": false,
+   "runpod": true,
+   "nope": true,
+   "vast": "yes",
+   "other": true
+  },
+  "warned": {
+   "runpod": true,
+   "vast": false
+  },
+  "caps": {
+   "month": 20,
+   "job": "2.5",
+   "minutes": 90.6,
+   "extra": 1
+  },
+  "list": [
+   {
+    "id": "orouter1",
+    "service": "openrouter",
+    "model": "qwen/qwen3-235b-a22b",
+    "name": "Big Qwen",
+    "inPerM": 0.2,
+    "outPerM": 0.6
+   },
+   {
+    "id": "together1",
+    "service": "together",
+    "model": "meta/llama",
+    "inPerM": "0.88"
+   },
+   {
+    "id": "gemini01",
+    "service": "gemini",
+    "model": "gemini-4-neon"
+   },
+   {
+    "id": "rpserv01",
+    "service": "runpod-serverless",
+    "model": "Qwen/Qwen3-30B-A3B",
+    "card": "80",
+    "cards": 4,
+    "endpointId": "ep-1234",
+    "perHour": 2.5
+   },
+   {
+    "id": "rpmach01",
+    "service": "runpod",
+    "model": "owner/repo/file.gguf",
+    "card": "141",
+    "cards": "8",
+    "region": "EU-RO-1"
+   },
+   {
+    "id": "vast0001",
+    "service": "vast",
+    "model": "m",
+    "card": "toString"
+   },
+   {
+    "id": "lambda01",
+    "service": "lambda-machine",
+    "model": "x/y",
+    "card": "99"
+   },
+   {
+    "id": "other001",
+    "service": "other",
+    "model": "local-model",
+    "address": "http://192.0.2.1:8000/v1/",
+    "keyEnv": "MY_OWN_KEY"
+   },
+   {
+    "id": "other002",
+    "service": "other",
+    "model": "m2",
+    "address": "https://bad host"
+   },
+   {
+    "id": "orouter1",
+    "service": "openrouter",
+    "model": "dup"
+   },
+   {
+    "id": "nosvc001",
+    "model": "x"
+   },
+   {
+    "id": "badmodel",
+    "service": "together",
+    "model": "has space inside!"
+   }
+  ],
+  "current": "rpmach01"
+ }
+}

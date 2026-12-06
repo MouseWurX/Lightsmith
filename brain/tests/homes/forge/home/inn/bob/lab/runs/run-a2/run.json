@@ -1,0 +1,16 @@
+{
+  "id": "run-a2",
+  "pipeline": "alpha",
+  "pipelineStep": 1,
+  "step": "logit-capture",
+  "name": "Logit capture",
+  "state": "running",
+  "started": "2026-11-05T12:00:00.000Z",
+  "scores": {
+    "acc": 0.7,
+    "loss": 2
+  },
+  "cost": {
+    "usd": 2.5
+  }
+}

@@ -1,0 +1,59 @@
+{
+ "brain": {
+  "id": "own-mine",
+  "name": "Mine",
+  "paramsB": 8,
+  "experts": 8,
+  "sizeGB": 5,
+  "quant": "Q4_K_M"
+ },
+ "packs": {
+  "quiz": {
+   "score": 70,
+   "v": 2,
+   "parts": {
+    "tools": {
+     "score": 80
+    },
+    "coding": {
+     "score": 60
+    }
+   }
+  },
+  "code": {
+   "score": 55
+  },
+  "reasoning": {
+   "score": 41
+  },
+  "guard": {
+   "score": 3,
+   "parts": {
+    "a": 1
+   }
+  },
+  "jobspeed": {
+   "seconds": 12
+  }
+ },
+ "wobble": {
+  "quiz": {
+   "pm": 3,
+   "v": 2
+  },
+  "code": {
+   "pm": 1
+  },
+  "reasoning": {
+   "pm": 2,
+   "v": 3
+  }
+ },
+ "speed": {
+  "tps": 12.5,
+  "bench": {
+   "x": 1
+  }
+ },
+ "when": "2026-11-30"
+}

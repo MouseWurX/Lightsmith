@@ -1,0 +1,10 @@
+{
+ "schemaVersion": 2,
+ "layers": [
+  {
+   "mediaType": "application/vnd.ollama.image.model",
+   "digest": "sha256:qwen3-coder30b",
+   "size": 1
+  }
+ ]
+}

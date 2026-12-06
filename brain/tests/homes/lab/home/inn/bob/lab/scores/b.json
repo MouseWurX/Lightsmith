@@ -1,0 +1,20 @@
+{
+ "brain": {
+  "name": "Made Small",
+  "paramsB": 1.5
+ },
+ "packs": {
+  "quiz": {
+   "score": 50,
+   "parts": {
+    "tools": {
+     "score": 10
+    }
+   }
+  },
+  "reasoning": {
+   "score": 30
+  }
+ },
+ "when": "2026-11-29"
+}

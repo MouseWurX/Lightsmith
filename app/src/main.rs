@@ -156,8 +156,9 @@ impl App {
         self.take_asks();
         while let Ok(ev) = self.events.try_recv() {
             match ev.get("type").and_then(|t| t.as_str()) {
-                Some("quick-lost") => { self.online = false; continue; }
-                Some("quick-connected") => { self.online = true; self.trouble = None; continue; }
+                // The pages hear these too (to read again after a gap).
+                Some("quick-lost") => self.online = false,
+                Some("quick-connected") => { self.online = true; self.trouble = None; }
                 _ => self.online = true,
             }
             self.cube.on_event(&ev);
@@ -184,24 +185,30 @@ impl App {
         let mut entry = |ui: &mut egui::Ui, i: usize, p: &dyn Page, front: bool| {
             let fill = if front { t.surface2 } else { egui::Color32::TRANSPARENT };
             let tint = if front { t.text } else { t.muted };
-            let r = Frame::new().fill(fill).corner_radius(CornerRadius::same(RADIUS_CONTROL)).inner_margin(Margin::symmetric(SPACE[2] as i8, SPACE[1] as i8))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        if let Some(img) = icon(ui.ctx(), p.icon(), ICON, tint) { ui.add(img); }
-                        ui.label(RichText::new(p.title()).color(tint));
-                    });
-                }).response.interact(Sense::click());
+            let (rect, r) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ICON + 2.0 * SPACE[1]), Sense::click());
+            let hover = r.hovered() && !front;
+            let fill = if hover { t.surface2.gamma_multiply(0.6) } else { fill };
+            ui.painter().rect_filled(rect, CornerRadius::same(RADIUS_CONTROL), fill);
+            let ic = egui::Rect::from_min_size(rect.min + Vec2::new(SPACE[2], SPACE[1]), Vec2::splat(ICON));
+            if let Some(img) = icon(ui.ctx(), p.icon(), ICON, tint) { img.paint_at(ui, ic); }
+            ui.painter().text(egui::pos2(ic.max.x + SPACE[2], rect.center().y), egui::Align2::LEFT_CENTER, p.title(), egui::FontId::proportional(BODY), tint);
             if r.clicked() { pick = Some(i); }
         };
-        for (i, p) in self.pages.iter().enumerate().filter(|(_, p)| p.slot() == Slot::Main) { entry(ui, i, p.as_ref(), i == self.front); }
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+        // Footer group (Plugins, Settings) and the brain's status pinned to the bottom, the main pages from the top.
+        let foot: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Footer).collect();
+        let main: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Main).collect();
+        Panel::bottom("rail-foot").resizable(false).frame(Frame::new()).show_inside(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
+            for &i in &foot { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            ui.add_space(SPACE[2]);
             let (word, s) = if self.online { ("Brain connected", Status::Ok) } else if self.host.owns_brain() && self.trouble.is_none() { ("Brain starting", Status::Busy) } else { ("Brain not connected", Status::Warn) };
+            badge(ui, s, word);
             if let Some(why) = &self.trouble { ui.label(RichText::new(why).size(CAPTION).color(t.muted)); }
             if let Some(b) = &self.busy { ui.label(RichText::new(b).size(CAPTION).color(t.muted)); }
-            badge(ui, s, word);
-            ui.add_space(SPACE[1]);
-            for (i, p) in self.pages.iter().enumerate().filter(|(_, p)| p.slot() == Slot::Footer).collect::<Vec<_>>().into_iter().rev() { entry(ui, i, p.as_ref(), i == self.front); }
+        });
+        CentralPanel::default().frame(Frame::new()).show_inside(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
+            for &i in &main { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
         });
         if let Some(i) = pick { self.front = i; }
     }
@@ -238,9 +245,13 @@ impl egui_software_backend::App for App {
         self.pump();
         self.cx.status = None;
         let t = lightsmith_ui::theme_of(ui.ctx());
-        Panel::left("rail").resizable(false).exact_size(208.0)
+        // A page in front that claims the whole window (first-run setup) hides the rail; so does a page elsewhere
+        // that claims it, which is brought to the front.
+        if let Some(i) = self.pages.iter().position(|p| p.full_window()) { self.front = i; }
+        let full = self.pages[self.front].full_window();
+        if !full { Panel::left("rail").resizable(false).exact_size(208.0)
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
-            .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); });
+            .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);

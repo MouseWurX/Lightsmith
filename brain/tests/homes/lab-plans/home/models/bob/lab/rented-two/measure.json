@@ -1,0 +1,12 @@
+{
+ "brain": {
+  "name": "Rented Two"
+ },
+ "when": "2026-11-20T10:00:00Z",
+ "where": {
+  "place": "rented"
+ },
+ "cost": {
+  "dollars": "51.25"
+ }
+}

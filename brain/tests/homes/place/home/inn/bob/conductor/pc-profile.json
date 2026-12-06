@@ -1,0 +1,80 @@
+{
+ "v": 1,
+ "at": 1764400000000,
+ "pc": {
+  "os": "linux",
+  "cardGB": 16,
+  "ramGB": 62.5,
+  "sharedGraphics": false,
+  "be": 43,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "cardMiB": 16303,
+  "idleC": 38
+ },
+ "brains": {
+  "qwen3.6-35b-a3b": {
+   "name": "Qwen3.6 35B-A3B",
+   "when": "2026-11-29",
+   "cap": 4096,
+   "keepBob": false,
+   "beatsBob": true,
+   "why": "GUPPI's 4096 step read 2.1 times as fast as Bob's pick.",
+   "speeds": {
+    "read": {
+     "512": 1450
+    },
+    "write": {
+     "512": 46
+    }
+   },
+   "rows": [
+    {
+     "id": "bob",
+     "step": 512,
+     "cache": false,
+     "readTps": 1450.5,
+     "tps": 46.0,
+     "firstWordS": 11.3,
+     "peakC": 61,
+     "smMedMHz": 2805,
+     "minFreeMiB": 2100,
+     "sameWords": true,
+     "extra": "not shown"
+    },
+    {
+     "id": "s2048",
+     "step": 2048,
+     "cache": true,
+     "readTps": 2950.1,
+     "tps": 49.2,
+     "firstWordS": 5.6,
+     "peakC": 66,
+     "smMedMHz": 2790,
+     "minFreeMiB": 900,
+     "throttle": [
+      "thermal"
+     ]
+    },
+    {
+     "id": "s4096",
+     "step": 4096,
+     "cache": true,
+     "failed": "The card went under its 512 MB margin.",
+     "trip": "card",
+     "peakC": 70
+    }
+   ]
+  },
+  "gpt-oss-20b": {
+   "cap": 0,
+   "beatsBob": false,
+   "rows": []
+  },
+  "qwen3-8b-q8": {
+   "name": "",
+   "when": null,
+   "why": "Bob's pick was as fast.",
+   "beatsBob": "yes"
+  }
+ }
+}

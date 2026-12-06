@@ -1,0 +1,16 @@
+{
+ "id": "own-id",
+ "brain": {
+  "name": "Twin",
+  "paramsB": "45"
+ },
+ "packs": {
+  "quiz": {
+   "score": 5,
+   "v": "2"
+  }
+ },
+ "speed": {
+  "tps": 0
+ }
+}
