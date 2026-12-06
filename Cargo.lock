@@ -1650,11 +1650,14 @@ name = "lightsmith-page-plugins"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "libc",
  "lightsmith-shell",
  "lightsmith-ui",
+ "rfd 0.18.0",
  "serde_json",
  "sha2",
  "ureq",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
