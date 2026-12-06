@@ -2,6 +2,13 @@
 
 Pull request: #38, branch `claude/project-thread-9frfww`. Code map: `pages/files/MAP.md`.
 
+## Code map locations
+
+- `pages/files/MAP.md`: every file of the page and every brain route it calls, with the function that calls it.
+- `README.md`, crate table, `pages/*` row: the Files page among the other pages.
+- `app/src/main.rs`, `pages()`: the one line that puts the page in the rail, between Chat and Lab.
+- Brain side of the routes: `brain/PORT.md`, rows "files", "files: raw" and "refs".
+
 ## Where it stands (6 Dec 2026)
 
 - Built: Made files (list, filters, search, preview, Open, Show in folder, Copy path) and References (grouped grid,
