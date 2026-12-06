@@ -1,7 +1,7 @@
 # Handoff: chat memory (trim old chat, never stop)
 
 PRs: [#33](https://github.com/MouseWurX/Lightsmith/pull/33) (brain, merged), and the Size control and memory meter on
-the chat page (branch `claude/project-thread-0kt4n7`, open).
+the chat page (branch `claude/chat-size-17965989121382`, open).
 Bug: "Chat memory stops with 'more than this brain can hold'" in [docs/bob-bugs-dec4.md](../bob-bugs-dec4.md).
 Fixed in the Rust brain only (the owner's pick, 6 Dec).
 
