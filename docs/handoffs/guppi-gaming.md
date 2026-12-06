@@ -3,6 +3,18 @@
 Pull request: #31, branch `claude/project-thread-0udbej`. Plugins repo: Lightsmith-plugins #1 (merge after #31).
 Code map: `brain/src/engine/MAP.md`. Spec and switches: `docs/guppi.md`.
 
+## Code map locations
+
+| Map | What this work touches there |
+|---|---|
+| `brain/src/engine/MAP.md` | `guppi.rs` (new), `args.rs`, `extras.rs`, `server.rs`, `mod.rs`; Gaming mode's `brain/src/gaming.rs` is listed there too |
+| `brain/src/agent/MAP.md` | `live.rs`: the desk's hold for a game, the small-model override, engine notes into the chat |
+| `core/MAP.md` | `src/plugins.rs`: the manifest's `games` key |
+| `pages/plugins/MAP.md` | `src/lib.rs`: the keep-a-small-model switch; `catalog/star-citizen` 0.2.0 |
+
+Also changed, no map of their own yet: `brain/src/settings.rs`, `settings_write.rs`, `config.rs`, `place.rs` (the new
+settings and context sizes), `ui/settings-catalog.json` (two settings), `pages/settings/src/tests.rs` (setting count).
+
 ## Where it stands (6 Dec 2026)
 
 - Built, all off by default: Automatic speed settings (`guppiDials`), Gaming mode when a game starts (`gamingAuto`),
