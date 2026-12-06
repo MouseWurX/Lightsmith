@@ -558,6 +558,9 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
             let s = x::mtp_spare_env(&env, cond.load);
             env.extend(s);
         }
+        let guessing = args.windows(2).any(|w| w[0] == "--spec-type" || w[0] == "-md");
+        let g = x::guess_dial_env(cfg, &env, guessing);
+        env.extend(g);
     }
     if cond.spare_mib > 0 && env.get("LLAMA_MOE_CACHE_FILL").map(String::as_str) == Some("1") && !tune.env.contains_key("LLAMA_MOE_CACHE_FILL_SPARE_MIB") {
         let now = env.get("LLAMA_MOE_CACHE_FILL_SPARE_MIB").map(|v| x_num(v)).filter(|v| v.is_finite() && *v != 0.0).unwrap_or(512.0);
