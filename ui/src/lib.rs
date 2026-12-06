@@ -3,6 +3,7 @@
 // are line icons.
 pub mod icons;
 pub mod tokens;
+pub mod form;
 pub mod screens;
 pub mod widgets;
 
