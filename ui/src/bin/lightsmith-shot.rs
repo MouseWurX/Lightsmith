@@ -1,10 +1,10 @@
 // Pictures of Lightsmith's screens with no window, drawn on the CPU like the app itself:
 //   lightsmith-shot OUT_DIR [--light] [--scale 2]
-// It writes components.png, settings.png, settings-general.png, setup.png and form-*.png (the settings forms in
-// pages/settings/forms.json, with sample values), for review and for the look checks.
+// It writes components.png, settings.png, settings-general.png, setup.png and form-*.png and panel-*.png (the settings forms
+// in pages/settings/forms.json and the backup, health and phone panels, with sample values), for review and for the look checks.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
-use lightsmith_ui::{form, screens};
+use lightsmith_ui::{form, panels, screens};
 use serde_json::json;
 use lightsmith_ui::tokens::Theme;
 use std::path::PathBuf;
@@ -65,5 +65,36 @@ fn main() {
         set.section = section.into();
         shot(&mut r, &ctx, Vec2::new(960.0, 720.0), scale, |c| { set.show(c); f.show(c.ctx()); }).save_png(out.join(format!("form-{}.png", key))).unwrap();
     }
+    // Themes: the custom themes form, then Appearance in high contrast light and in a custom theme.
+    let custom = json!([{ "id": "my-ocean", "name": "Ocean", "colors": { "bg": "#e8f4f8", "panel": "#ffffff", "card": "#d9ecf2", "line": "#a9cbd6", "text": "#0b2530", "muted": "#3e5d68", "accent": "#005f73", "good": "#1d7a4f", "warn": "#8a5a00", "bad": "#b3261e" } }]);
+    let mut f = form::Form::new("style.custom", forms["forms"]["style.custom"].clone(), Some(custom.clone()), "/api/x");
+    set.section = "appearance".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); f.show(c.ctx()); }).save_png(out.join("form-style.custom.png")).unwrap();
+    for (name, theme) in [("hc-light", Theme::high_contrast_light()), ("ocean", lightsmith_ui::themes::resolve("my-ocean", &custom, true))] {
+        lightsmith_ui::set_theme(&ctx, theme);
+        shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| set.show(c)).save_png(out.join(format!("theme-{}.png", name))).unwrap();
+    }
+    lightsmith_ui::set_theme(&ctx, t);
+    // The panels: Back up or restore, Health, Pair a phone, with sample answers.
+    let now = 1765029900000.0;
+    let mut b = panels::Backup::open();
+    b.answer("view", Ok((200, json!({ "parts": [{ "id": "chats", "label": "Chats and notes", "what": "Every chat, pin and note." }, { "id": "settings", "label": "Settings", "what": "Everything in Settings." }, { "id": "made", "label": "Files you made", "what": "Images, sounds and documents." }], "keysHere": 4, "minPasscode": 8, "settings": { "auto": true, "every": "week", "keep": 5, "folder": "D:\\Backups" }, "state": { "lastAuto": now - 2.0 * 86400e3, "lastFile": "D:\\Backups\\lightsmith-2026-12-04.zip" } }))));
+    b.now = now;
+    set.section = "data".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); b.show(c.ctx()); }).save_png(out.join("panel-backup.png")).unwrap();
+    let mut h = panels::Health::open();
+    h.answer("view", Ok((200, json!({ "checks": [
+        { "label": "Engine", "level": "ok", "says": "Lamplight is running and answering." },
+        { "label": "Graphics memory", "level": "warn", "says": "14.9 of 16 GB in use. A second model will not fit.", "fix": { "id": "unload", "label": "Unload idle models" } },
+        { "label": "Disk space", "level": "info", "says": "212 GB free on the models drive." },
+        { "label": "Recent errors", "level": "bad", "says": "2 downloads failed in the last hour.", "lines": ["qwen3-14b: connection reset"], "fix": { "id": "retry", "label": "Retry downloads" } } ] }))));
+    set.section = "advanced".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 720.0), scale, |c| { set.show(c); h.show(c.ctx()); }).save_png(out.join("panel-health.png")).unwrap();
+    let mut ph = panels::Phone::open();
+    ph.answer("view", Ok((200, json!({ "enabled": true, "live": true, "hosts": ["100.64.0.5"], "found": ["100.64.0.5"], "port": 7795, "passcodeSet": true, "homeNet": false, "firewall": { "os": "win", "ruleHere": true } }))));
+    ph.answer("change", Ok((200, json!({ "passcode": "483920" }))));
+    ph.note = Default::default();
+    set.section = "devices".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); ph.show(c.ctx()); }).save_png(out.join("panel-phone.png")).unwrap();
     println!("Wrote components.png, settings.png, settings-general.png, setup.png and the form pictures to {}", out.display());
 }

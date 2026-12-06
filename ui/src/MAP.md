@@ -7,8 +7,10 @@ pages own those.
 |---|---|
 | Fonts, theme install, theme lookup | `lib.rs` (`fonts`, `install`, `set_theme`, `theme_of`) |
 | Colours, type sizes, spacing, radii | `tokens.rs` (`Theme`, `TYPE`, `SPACE`, `RADIUS_*`) |
+| Themes: built-in list, Bob theme ids, custom themes (`style.custom`), contrast checks | `themes.rs` (`BUILT_IN`, `resolve`, `choices`, `Theme::from_colors`, `contrast_problems`, `new_id`) |
 | Line icons (from `line-icons.js`) | `icons.rs` |
 | Components: button, switch, badge, setting row, connector row, heading, search, wizard card | `widgets.rs` |
 | Settings screen (sections, search, rows), first-run setup, component gallery | `screens.rs` (`Settings`, `Setup`, `Gallery`); catalog in `../settings-catalog.json` |
 | Forms for multi-value settings (spec-driven dialog) | `form.rs` (`Form`, `path_of`, `get`, `set`, `check`); specs in `pages/settings/forms.json` |
+| Back up or restore, Health page, Pair a phone (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Request`, `refused`, `ago`) |
 | Pictures of screens with no window | `bin/lightsmith-shot.rs` (`--features shot`) |

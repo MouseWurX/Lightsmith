@@ -24,7 +24,7 @@ Models page and the performance work replace.
 | `new` | What an add form starts from, and returns to after each add. |
 | `items` | For add forms: the existing items (the key's read value, a list) shown above the fields, each with Remove. `title` and `detail` name the fields shown; `remove` is `{ "route": "...", "body": {...} }`, where `{field}` is replaced with the item's value (the route defaults to `action.post`). |
 | `submit` | The Save button's words ("Link device"). |
-| `save` | How the edited value is shaped before sending: `rename` (`{ "from": "to" }`), `keep` (top-level fields to send), `listDiff` (a list the brain changes one entry at a time: `{ "path", "add", "remove", "oneAtATime" }`). |
+| `save` | How the edited value is shaped before sending: `rename` (`{ "from": "to" }`), `keep` (top-level fields to send), `listDiff` (a list the brain changes one entry at a time: `{ "path", "add", "remove", "oneAtATime" }`), `newIds` (list items with no `id` get one made from a field: `{ "path", "from" }`, as `my-<name>`). |
 
 ## Fields
 
@@ -45,6 +45,8 @@ Every field has `kind` and, except headings, `path` (dotted, from the setting's 
 | `lines` | A list of strings, one per line. | `hint`, `rows`. |
 | `picks` | A list of chosen values. | `options`, `from`, `ordered` (adds Move up; the order is saved). |
 | `tools` | `"usual"`, `"none"` or a list of tool groups. | `from` (the groups). |
+| `color` | `"#rrggbb"`, with a colour picker. | `default` (shown while empty). |
+| `contrast` | Nothing: shows which colour pairs at `path` read poorly (WCAG 4.5:1 for text, 3:1 for the accent). | |
 | `list` | A list of objects, each a collapsible card. | `item` (its fields), `new`, `title`, `noun` ("Add preset"), `max`, `ordered`, `fixed` (a field that marks items you cannot change; they are not sent back), `fixedNote`. |
 | `map` | An object of name to value. | `value` (the field for each value), `keysFrom` (fixed names from the brain; otherwise names are added and removed), `noun`, `keyHint`. |
 

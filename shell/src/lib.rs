@@ -39,6 +39,8 @@ pub struct Ctx {
     pub add_pages: Vec<Box<dyn Page>>,
     /// Ids of pages to take out of the rail at the end of this frame (a plugin removed). Core pages can't be removed.
     pub remove_pages: Vec<String>,
+    /// The window's egui context, for changes that apply to the whole window (the theme, text size). Set by the app.
+    pub window: Option<egui::Context>,
     tx: Sender<Reply>,
     repaint: Arc<dyn Fn() + Send + Sync>,
 }
@@ -46,7 +48,7 @@ pub struct Ctx {
 impl Ctx {
     pub fn new(brain: Brain, repaint: impl Fn() + Send + Sync + 'static) -> (Self, Receiver<Reply>) {
         let (tx, rx) = std::sync::mpsc::channel();
-        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), tx, repaint: Arc::new(repaint) }, rx)
+        (Ctx { brain, go_to: None, status: None, add_pages: Vec::new(), remove_pages: Vec::new(), window: None, tx, repaint: Arc::new(repaint) }, rx)
     }
 
     /// Runs a brain call off the drawing thread. `f` gets a clone of the brain client; its result arrives at the

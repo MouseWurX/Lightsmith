@@ -6,7 +6,8 @@
 //! (`local` in the route map) are kept in Lightsmith's own preferences file.
 //!
 //! A setting that holds more than one value (personality, presets, cleanup rules, linked devices and the like) opens
-//! as a form described in `forms.json` (FORMS.md). The few that have no form yet open as plain JSON.
+//! as a form described in `forms.json` (FORMS.md). Back up or restore, the Health page and Pair a phone open panels of
+//! their own (`lightsmith_ui::panels`). The few that have neither yet open as plain JSON.
 //!
 //! On a fresh profile (the brain's `setupDone` is false) the page opens the 8-card setup instead.
 pub mod client;
@@ -15,7 +16,10 @@ pub mod setup;
 
 use lightsmith_shell::{Ctx, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
+use lightsmith_ui::panels::{Backup, Health, Phone, Request};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
+use lightsmith_ui::themes;
+use lightsmith_ui::tokens::Theme;
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{badge, button, Kind, Status};
 use routes::{resolve, Route};
@@ -57,6 +61,18 @@ pub enum Call {
     Get { route: String },
     Save { key: String, route: String, body: Value, privacy_ok: String },
     Post { tag: String, route: String, body: Value },
+    /// A call one of the panels (backup, health, phone) asked for.
+    Panel(Request),
+}
+
+/// The settings that open a panel of their own rather than a form.
+pub enum Panel { Backup(Backup), Health(Health), Phone(Phone) }
+
+impl Panel {
+    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out) } }
+    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed } }
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r) } }
+    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx) } }
 }
 
 /// A privacy card waiting for an answer: the change that asked for it and the brain's cards.
@@ -65,6 +81,31 @@ pub struct Privacy { pub key: String, pub value: Value, pub cards: Vec<Value> }
 
 /// The forms in `forms.json`, by setting key.
 pub fn shipped_forms() -> Value { serde_json::from_str(include_str!("../forms.json")).expect("forms.json is valid") }
+
+/// How the window looks, from the Appearance settings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look { pub theme: Theme, pub zoom: f32, pub motion: bool }
+
+/// The accent colours of the Dark and Light themes (the brain's lamp names).
+pub fn accent(lamp: &str, dark: bool) -> egui::Color32 {
+    let h: u32 = match (lamp, dark) {
+        ("mercury", true) => 0x4f8cff, ("mercury", false) => 0x2457c5,
+        ("thallium", true) => 0x10b981, ("thallium", false) => 0x0b7a55,
+        ("neon", true) => 0xf43f5e, ("neon", false) => 0xb4234a,
+        (_, true) => 0xe0a84e, (_, false) => 0x8f5e12,
+    };
+    egui::Color32::from_rgb((h >> 16) as u8, (h >> 8) as u8, h as u8)
+}
+
+/// egui has no reduced-motion signal; "Follow system" animates until it does.
+fn system_reduced_motion() -> bool { false }
+
+/// Puts a look on the window: the theme (live), the text size and animations.
+pub fn apply_look(ctx: &egui::Context, l: &Look) {
+    lightsmith_ui::set_theme(ctx, l.theme);
+    ctx.set_zoom_factor(l.zoom);
+    ctx.global_style_mut(|s| s.animation_time = if l.motion { 1.0 / 12.0 } else { 0.0 });
+}
 
 /// A setting with no form yet, edited as JSON (the model and speed rows, until their own pages replace them).
 #[derive(Clone, Debug)]
@@ -80,6 +121,7 @@ pub struct Wiring {
     pub editor: Option<Editor>,
     pub forms: Value,
     pub form: Option<Form>,
+    pub panel: Option<Panel>,
     /// Last answer per GET route.
     pub answers: HashMap<String, Value>,
     /// What each save asked for, until the read-back shows whether the brain kept it.
@@ -99,7 +141,7 @@ impl Wiring {
         let screen = Settings::new(catalog);
         let keys: Vec<String> = screen.catalog.iter().filter(|r| r["type"] != "merge").filter_map(|r| r["key"].as_str().map(str::to_string)).collect();
         let rows = screen.catalog.iter().filter_map(|r| Some((r["key"].as_str()?.to_string(), r.clone()))).collect();
-        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, forms: shipped_forms(), form: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, keys, rows };
+        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, forms: shipped_forms(), form: None, panel: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, keys, rows };
         let locals: Vec<(String, Value)> = w.keys.iter().filter(|k| w.route(k).local).filter_map(|k| Some((k.clone(), w.local.values.get(k)?.clone()))).collect();
         for (k, v) in locals { w.screen.load(&k, v); }
         w
@@ -145,7 +187,29 @@ impl Wiring {
                 }
             }
         }
+        if route == "/api/settings" {
+            let custom = answer["style"]["custom"].clone();
+            self.screen.options.insert("style.theme".into(), themes::choices(&custom));
+            // A theme id from Bob shows as the nearest of Lightsmith's; nothing is saved until you pick one.
+            if let Some(id) = self.screen.values.get("style.theme").and_then(Value::as_str).map(str::to_string) {
+                if !themes::choices(&custom).iter().any(|(i, _)| *i == id) { self.screen.load("style.theme", json!(if themes::resolve(&id, &custom, true).dark { "dark" } else { "light" })); }
+            }
+        }
         self.answers.insert(route.into(), answer);
+    }
+
+    /// What the window should look like now: theme, text size (as a zoom factor) and whether things animate.
+    pub fn look(&self, system_dark: bool) -> Look {
+        let v = |k: &str| self.screen.values.get(k).cloned().unwrap_or(Value::Null);
+        let custom = self.answers.get("/api/settings").map(|a| a["style"]["custom"].clone()).unwrap_or(Value::Null);
+        let id = v("style.theme").as_str().unwrap_or("system").to_string();
+        let mut theme = themes::resolve(&id, &custom, system_dark);
+        // The accent colour applies to Dark and Light, not to high contrast or your own themes.
+        let yours = custom.as_array().is_some_and(|c| c.iter().any(|t| t["id"] == json!(id)));
+        if !yours && (theme == Theme::dark() || theme == Theme::light()) { theme = theme.with_accent(accent(v("style.lamp").as_str().unwrap_or("sodium"), theme.dark)); }
+        let zoom = (v("textSize").as_f64().unwrap_or(100.0).clamp(80.0, 160.0) / 100.0) as f32;
+        let motion = match v("style.motion").as_str() { Some("off") => false, Some("system") => !system_reduced_motion(), _ => true };
+        Look { theme, zoom, motion }
     }
 
     /// Opens the form for `key`, and reads what it shows fresh from the brain.
@@ -197,6 +261,27 @@ impl Wiring {
         out
     }
 
+    /// What the open panel asks for; closes it when Close is pressed, and follows a fix that opens a page.
+    pub fn panel_drain(&mut self) -> Vec<Call> {
+        let Some(p) = self.panel.as_mut() else { return vec![] };
+        if let Panel::Health(h) = p {
+            if let Some(page) = h.go_to.take() {
+                match page.as_str() {
+                    "chat" => self.go_to = Some("chat"), "lab" => self.go_to = Some("lab"), "plugins" => self.go_to = Some("plugins"),
+                    _ => h.note = (Status::Off, "That page is not in Lightsmith yet.".into()),
+                }
+            }
+        }
+        let out = p.out().into_iter().map(Call::Panel).collect();
+        if p.closed() || self.go_to.is_some() { self.panel = None; }
+        out
+    }
+
+    pub fn on_panel(&mut self, what: &str, result: Result<(u16, Value), String>) -> Vec<Call> {
+        if let Some(p) = self.panel.as_mut() { p.answer(what, result); }
+        self.panel_drain()
+    }
+
     /// The brain's answer to a form's save or remove. A form that adds items stays open for the next one.
     pub fn on_form(&mut self, key: &str, result: Result<(u16, Value), String>) -> Vec<Call> {
         let r = self.route(key);
@@ -239,6 +324,8 @@ impl Wiring {
     pub fn action(&mut self, key: &str) -> Vec<Call> {
         if key == "action.setup" { self.run_setup = true; return vec![]; }
         if self.forms["forms"].get(key).is_some() { return self.open_form(key); }
+        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), _ => None };
+        if let Some(p) = panel { self.panel = Some(p); return self.panel_drain(); }
         let r = self.route(key);
         let title = self.rows.get(key).and_then(|x| x["label"].as_str()).unwrap_or(key).to_string();
         let a = r.action.clone().unwrap_or(Value::Null);
@@ -334,13 +421,15 @@ struct SetupState { screen: Setup, plan: setup::Plan, models: Value, home: Strin
 
 pub struct SettingsPage {
     w: Wiring,
+    /// The look last put on the window.
+    applied: Option<Look>,
     setup: Option<SetupState>,
     pending: usize,
 }
 
 impl SettingsPage {
     pub fn new() -> Self { Self::with(routes::shipped(), catalog(), LocalPrefs::open(LocalPrefs::default_path())) }
-    pub fn with(routes: Value, catalog: Value, local: LocalPrefs) -> Self { SettingsPage { w: Wiring::new(routes, catalog, local), setup: None, pending: 0 } }
+    pub fn with(routes: Value, catalog: Value, local: LocalPrefs) -> Self { SettingsPage { w: Wiring::new(routes, catalog, local), applied: None, setup: None, pending: 0 } }
 
     fn run(&mut self, calls: Vec<Call>, cx: &mut Ctx) {
         for c in calls {
@@ -354,6 +443,7 @@ impl SettingsPage {
                     cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), &privacy_ok)))
                 }
                 Call::Post { tag, route, body } => cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), ""))),
+                Call::Panel(r) => cx.spawn(ID, format!("panel:{}", r.what), move |_| wrap(client::call(&base, r.method, &r.route, if r.method == "GET" { None } else { Some(&r.body) }, ""))),
             }
         }
     }
@@ -380,6 +470,13 @@ impl SettingsPage {
             }
             Ok(Value::Null)
         });
+    }
+
+    /// Puts the Appearance settings on the window when they change (as you pick them, and when the brain answers).
+    fn refresh_look(&mut self, ctx: &egui::Context) {
+        if !self.w.answers.contains_key("/api/settings") { return; }
+        let l = self.w.look(ctx.system_theme().is_none_or(|t| t == egui::Theme::Dark));
+        if self.applied != Some(l) { apply_look(ctx, &l); self.applied = Some(l); }
     }
 
     fn privacy_card(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
@@ -451,9 +548,12 @@ impl Page for SettingsPage {
             if let Ok((200, body)) = &res {
                 if route == "/api/settings" && body.get("setupDone") == Some(&json!(false)) && self.setup.is_none() && self.w.answers.get(route).is_none() { self.open_setup(cx); }
                 self.w.on_get(route, body.clone());
+                // The saved theme goes on the window as soon as the brain answers, whichever page is in front.
+                if route == "/api/settings" { if let Some(win) = cx.window.clone() { self.refresh_look(&win); } }
             }
             return;
         }
+        if let Some(what) = r.tag.strip_prefix("panel:") { let c = self.w.on_panel(what, res); self.run(c, cx); return; }
         if let Some(key) = r.tag.strip_prefix("form:") { let c = self.w.on_form(key, res); self.run(c, cx); return; }
         if let Some(key) = r.tag.strip_prefix("action:") { let c = self.w.on_action(key, res); self.run(c, cx); return; }
         if let Ok(tag) = serde_json::from_str::<Value>(&r.tag) {
@@ -492,8 +592,14 @@ impl Page for SettingsPage {
         self.editor(ui, cx);
         self.w.screen.show(ui);
         if let Some(f) = self.w.form.as_mut() { f.show(ui.ctx()); }
+        if let Some(p) = self.w.panel.as_mut() {
+            if let Panel::Backup(b) = p { b.now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0); }
+            p.show(ui.ctx());
+        }
         let mut calls = self.w.drain();
+        self.refresh_look(&ui.ctx().clone());
         calls.extend(self.w.form_drain());
+        calls.extend(self.w.panel_drain());
         self.run(calls, cx);
         if let Some(p) = self.w.go_to.take() { cx.go_to = Some(p); }
     }
