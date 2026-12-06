@@ -6,7 +6,8 @@
 //! - POST /api/chat { sessionId, text, effort, refs } to ask; the reply streams on /api/events
 //! - POST /api/approve for cards, POST /api/stop to stop
 //! - POST /api/refs?kind=chat&name= (the image's bytes) for attachments
-//! - GET /api/settings for "Show reasoning", "Plain status messages" and "Effort on one model"
+//! - GET /api/settings for "Show reasoning", "Plain status messages", "Effort on one model" and Size
+//! - POST /api/settings { sessionCtx } when Size changes (the chat memory meter beside it reads chat-fill events)
 //!
 //! The state lives in `model` (no drawing, tested on a fake event stream); `view` draws it.
 pub mod model;
@@ -33,6 +34,10 @@ pub struct ChatPage {
     pub solo: bool,
     /// "Plain status messages": the reasoning panel keeps one work line.
     pub plain: bool,
+    /// Size: the main chat's memory (sessionCtx.normal); None is Automatic.
+    pub size: Option<u64>,
+    /// sessionCtx as the brain has it, so a Size change keeps the other sessions' sizes.
+    pub session_ctx: Value,
     pub attach: Vec<Attachment>,
     pub uploading: usize,
     /// The line above the composer: (text, is a problem).
@@ -63,7 +68,7 @@ impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
             conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
-            solo: false, plain: false, attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
+            solo: false, plain: false, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
         }
@@ -81,6 +86,16 @@ impl ChatPage {
         let s2 = sid.clone();
         cx.spawn(ID, format!("history:{}", sid), move |b| b.get(&format!("/api/history?session={}", enc(&sid))));
         cx.spawn(ID, format!("turn-changes:{}", s2), move |b| b.get(&format!("/api/turn-changes?session={}", enc(&s2))));
+    }
+
+    /// Size: the main chat's memory, saved in Settings (POST /api/settings). The model loads at the new size with the
+    /// next message.
+    pub fn set_size(&mut self, size: Option<u64>, cx: &mut Ctx) {
+        if size == self.size { return; }
+        let body = model::size_body(&self.session_ctx, size);
+        self.size = size;
+        if let Some(sc) = body.get("sessionCtx") { self.session_ctx = sc.clone(); }
+        cx.spawn(ID, "size", move |b| b.post("/api/settings", &body));
     }
 
     /// Whether this system has voice at all (Windows, macOS, Linux). The brain may still have no voice set up; it says so.
@@ -250,6 +265,8 @@ impl ChatPage {
         self.solo = v.get("soloEffort").and_then(|x| x.as_bool()) == Some(true);
         self.plain = v.get("statusJokes").and_then(|x| x.as_bool()) == Some(false);
         self.conv.redo_on = v.get("chatRedo").and_then(|x| x.as_bool()) != Some(false);
+        self.size = model::size_from(v);
+        self.session_ctx = v.get("sessionCtx").filter(|x| x.is_object()).cloned().unwrap_or_else(|| json!({}));
         if think != self.conv.think_on {
             self.conv.think_on = think;
             if !self.conv.busy() && self.opened { self.load_history(cx); }
@@ -350,6 +367,7 @@ impl Page for ChatPage {
         let tag = r.tag.as_str();
         match (tag, r.result) {
             ("settings", Ok(v)) => self.apply_settings(&v, cx),
+            ("size", Ok(_)) => self.say("Size saved. It applies from the next message.", false),
             ("chats", Ok(v)) => {
                 self.chats = model::parse_chats(&v);
                 if !self.opened {

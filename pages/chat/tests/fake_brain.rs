@@ -295,6 +295,8 @@ fn pictures_of_the_page() {
         w.until("the card", |p| p.conv.cards.contains_key("card-1"));
         if let Some(th) = w.page.conv.thinks.get_mut("t1") { th.open = true; }
         w.page.input = "Also check the tests".into();
+        // The chat memory meter beside Size, as a reply's chat-fill leaves it.
+        w.page.conv.on_event(&serde_json::json!({ "type": "chat-fill", "sessionId": "main", "used": 21000, "ctx": 32768 }));
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
     }
 }
