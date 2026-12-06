@@ -33,7 +33,7 @@ Pictures of the screens with no window:
 ## Builds
 
 `.github/workflows/build.yml` tests and builds on Windows, Mac and Linux, by hand or on pull requests that are ready
-for review (never drafts). It publishes no release.
+for review (never drafts). It publishes no release. Releases follow [RELEASES.md](RELEASES.md).
 
 ## Rules
 
@@ -43,6 +43,43 @@ for review (never drafts). It publishes no release.
 - Calls to a model server: connect time limit only, check `/health` before calling a server lost, and keep the prompt
   prefix stable so the server's cache works.
 - Untested claims read "unproven in our lab, as we have yet to test".
+
+## Help without writing code
+
+Lightsmith needs testers as much as programmers. If you can spare five minutes:
+
+- **Run it on unusual hardware** (handhelds, small or non-NVIDIA graphics cards, ARM laptops, old machines) and send a
+  [hardware report](https://github.com/MouseWurX/lightsmith/issues/new?template=hardware-report.yml), good or bad.
+- **Report how the phone apps behave** on your Android phone or iPhone, with the same report.
+- **Translate** the app into your language: open an issue and we'll point you to the text.
+- **Tell us where the wording confused you.** Plain words are a feature.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rest, including your first code change. Everyone who helps is thanked below.
+
+## How it's made
+
+Lightsmith is built by one person working with AI agents, in the open. The rules every contributor follows, human or
+agent, are in [AGENTS.md](AGENTS.md) (`CLAUDE.md` and `GEMINI.md` point to it). Releases follow
+[RELEASES.md](RELEASES.md), so anyone can check how a download was made.
+
+## Credits
+
+Lightsmith grew out of [Bob](https://github.com/MouseWurX/Bob) and runs models through
+[Lamplight](https://github.com/MouseWurX/lamplight), built on [llama.cpp](https://github.com/ggml-org/llama.cpp) by the
+ggml authors (MIT).
+
+**Thank you to everyone who has pitched in**, to Lightsmith and to Bob before it:
+
+- [bfs2021](https://github.com/bfs2021): Adventure's Met tab keeps the scene a character was met in (Bob 1.5.130).
+- [miargue](https://github.com/miargue): the window title goes back after an Adventure ends ([Bob #13](https://github.com/MouseWurX/Bob/pull/13)).
+- [mohdmunis161](https://github.com/mohdmunis161): word bubbles that keep the menu in place ([Bob #62](https://github.com/MouseWurX/Bob/pull/62)).
+- [Citizen Fog (underwoodcharley-cmyk)](https://github.com/underwoodcharley-cmyk): an honest Gaming memory note ([Bob #313](https://github.com/MouseWurX/Bob/pull/313)).
+
+Testing and releases: **Porter**, a Claude assistant made by Anthropic, carried Bob's builds through testing on real
+hardware and out the door as releases, and wrote down how, so Lightsmith's releases don't depend on any one memory.
+Thanks, Porter.
+
+If Lightsmith is useful to you, a star or the Sponsor button on this page genuinely helps.
 
 ## Licence
 
