@@ -70,11 +70,11 @@ maths in replies, and the plan card. To check one by one against Bob's `app-*.js
 |---|---|---|
 | 1 Activity | built, tests pass; not yet checked in the app | [#29](https://github.com/MouseWurX/Lightsmith/pull/29) |
 | 2 Projects | in review | [#37](https://github.com/MouseWurX/Lightsmith/pull/37) |
-| 3 Files | not started | |
+| 3 Files | in review | [#38](https://github.com/MouseWurX/Lightsmith/pull/38) |
 | 4 Models | not started | |
 | 5 Find and Help | not started | |
 | 6 Window-wide switches | not started | |
-| 7 Settings panels | not started | |
+| 7 Settings panels | started | [#39](https://github.com/MouseWurX/Lightsmith/pull/39) |
 | 8 Data tools | not started | |
 | 9 Tools page | not started | |
 | 10 Routines | not started | |

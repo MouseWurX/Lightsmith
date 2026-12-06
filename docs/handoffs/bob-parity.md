@@ -1,0 +1,23 @@
+# Handoff: Bob parity (gap list and the Activity page)
+
+Pull request: [#29](https://github.com/MouseWurX/Lightsmith/pull/29). Branch: `claude/project-thread-p7ieaa`.
+Updated: 6 December 2026.
+
+## Where it stands
+
+- `docs/parity.md`: the window's gap list against Bob, eleven workstreams; each thread owns its own status row.
+- Activity page (workstream 1): built, 9 tests pass, full workspace build and tests pass (703). Not yet checked in
+  the app.
+- Badge widget now drawn at the size of its words (it stretched across right-to-left rows).
+- `CODEMAP.md` added at the root, with per-folder `MAP.md` files and `docs/handoffs/` linked from it.
+
+## Next step
+
+- A person opens Activity in the running app with a real task queue and a download, and checks every button.
+- Possible follow-up: a count of tasks waiting on you beside Activity in the rail (`ActivityPage::needs_you` is
+  ready; the rail has no badge slot yet).
+
+## What failed or is open
+
+- In the headless test pictures, icons are missing from the second (light) picture: a test-harness artefact (the
+  icon textures were uploaded to the first renderer). The app draws them.
