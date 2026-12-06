@@ -60,6 +60,7 @@ The builder returns `Unsupported` naming the setting or situation instead of sen
 
 ## Node behaviour worth knowing
 
+- **One brain (Bob's Dec 4 bug, needless brain swaps).** With One brain on, a step asks for a chat memory size only when the main brain isn't held yet (`flow::one_brain_ctx`, the chat brain's size), and `Desk::wake` keeps a held main brain as it is, so a Medium job, its review and the next Low message share one load. With it off, steps ask as Node does (the recordings are unchanged). tests/live.rs `one_brain_loads_the_brain_once`.
 - **A Bob bug fixed in Lightsmith (deliberate difference).** Max with Effort on one brain thinks on every request in Node (`soloThink` returns 'high' for every phase). The owner's rule (Dec 1) is thinking on plan and review steps only, off for tool steps, drafts and the answer, at every Effort including Max. flow.rs `step_think` follows the rule: Max's plan thinks, its steps and answer don't. tests/prompts.rs (`deliberate`) checks those requests equal Node's in everything but the thinking switch and the sampling preset it picks, and that they say `enable_thinking: false` (3 requests in the solo-max recording).
 - The moot's check task leaves `{{USER}}` unreplaced in what the reviewer reads (moot.js CHECK_TASK). Ported as is.
 - The reviewer's system prompt carries the live time (`this.now()`), not the "given in the note" wording, so a review's prefix changes every minute.
