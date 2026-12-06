@@ -203,6 +203,35 @@ pub fn mtp_args(gguf_file: &Path) -> Vec<String> {
         None => vec![],
     }
 }
+/// The note when MTP was picked for a model in the Lab but its file has no MTP layers.
+pub const MTP_PICKED_NONE: &str = "MTP is picked for this model, but its file has no MTP layers, so it runs without MTP.";
+/// Why a model with its own MTP head runs without it this load, as one line for the chat; None when MTP is in use
+/// or the model has none. MTP must never go missing without a word (the owner, Dec 6 2026).
+/// `has_guesser`: mtp_args found a head in the file or an MTP file beside it.
+pub fn mtp_note(cfg: &Value, build: u64, args: &[String], cpu: bool, info: Option<&gguf::Info>, has_guesser: bool) -> Option<String> {
+    if spec_types(args).iter().any(|t| t == "draft-mtp") {
+        return None;
+    }
+    if !has_guesser {
+        return info.filter(|i| i.mtp_in_header > 0).map(|_| {
+            "This model file lists MTP layers, but they were removed when it was converted, so it runs without MTP. A copy that keeps them is faster.".to_string()
+        });
+    }
+    let why = if cpu {
+        "it runs on the CPU"
+    } else if cfg["turboEveryday"] == Value::Bool(false) {
+        "\"MTP for everyday models\" is off in Settings, Performance"
+    } else if !new_spec_flags(build) {
+        "this engine build is too old for it; update Lamplight"
+    } else if has_any(args, DRAFT_BRAIN) {
+        "a draft model is set for it"
+    } else if args.iter().any(|a| a == "--spec-type") {
+        "speculative decoding is set by hand for it"
+    } else {
+        "of a launcher rule with no note yet; please report this"
+    };
+    Some(format!("This model has built-in MTP, but it is off because {why}."))
+}
 pub const TURBO_EVERYDAY_MAX: i64 = 3;
 pub fn spec_gate_env(env: &Env) -> Env {
     if env.contains_key("LLAMA_SPEC_GATE") && !env["LLAMA_SPEC_GATE"].is_empty() {

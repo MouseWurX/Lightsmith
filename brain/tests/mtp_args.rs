@@ -1,0 +1,153 @@
+// MTP on the engine's command line (engine/args.rs, extras::mtp_note). A model with its own MTP head uses it for every
+// reply, the Conductor driving or not, and whenever anything keeps it off the load carries a note that says why.
+// Dec 6 2026: Bob's launcher (ported as-is) left MTP out whenever the Conductor ran, which is the default, so Qwen 4
+// never used its head and nothing said so. These tests keep that from coming back. Every model file is a small GGUF
+// header in a temp folder removed when the test ends; nothing on the computer is read and no program is started.
+
+use lightsmith_brain::engine::args::{build_args, exe_path, Built, Facts, Memory};
+use lightsmith_brain::engine::extras::Caps;
+use lightsmith_brain::engine::gguf::write_fixture;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+struct Temp(PathBuf);
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn temp(tag: &str) -> Temp {
+    let d = std::env::temp_dir().join(format!("ls-mtp-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("home/brain-engine")).unwrap();
+    std::fs::create_dir_all(d.join("templates")).unwrap();
+    std::fs::write(d.join("home/brain-engine/llama-server"), "").unwrap();
+    Temp(d)
+}
+
+/// A Qwen 4 header (its lookup-table architecture) whose MTP layer is listed, and whose tensors are there when `head`.
+fn qwen4(root: &Path, head: bool) -> PathBuf {
+    let p = root.join(if head { "brains/qwen4.gguf" } else { "brains/qwen4-stripped.gguf" });
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    let a = "qwen4exp";
+    let kv = vec![
+        ("general.architecture".to_string(), json!(a)),
+        ("general.name".to_string(), json!("Qwen4 35B A3B")),
+        (format!("{a}.context_length"), json!(1048576)),
+        (format!("{a}.block_count"), json!(12)),
+        (format!("{a}.attention.head_count_kv"), json!(8)),
+        (format!("{a}.attention.key_length"), json!(128)),
+        (format!("{a}.attention.value_length"), json!(128)),
+        (format!("{a}.expert_count"), json!(128)),
+        (format!("{a}.nextn_predict_layers"), json!(1)),
+        ("tokenizer.chat_template".to_string(), json!("{%- for message in messages %}{{- message.content }}{%- endfor %}")),
+    ];
+    let tensors: Vec<String> = if head { vec!["blk.12.nextn.eh_proj.weight".into()] } else { vec![] };
+    write_fixture(&p, &kv, &tensors, 1 << 20).unwrap();
+    p
+}
+
+fn start(root: &Path, gguf: &Path, extra: Value, cpu: bool) -> Built {
+    let r = root.to_string_lossy();
+    let mut cfg = json!({
+        "agentDir": format!("{r}/home"), "innDir": format!("{r}/home/inn"), "dataDir": format!("{r}/home/inn/bob"),
+        "engine": "llamacpp", "gpuVramGB": 16, "models": { "bob": "q" },
+        "llamacpp": { "exe": format!("{r}/home/brain-engine/llama-server"), "port": 18080, "models": { "q": gguf.to_string_lossy() } }
+    });
+    for (k, v) in extra.as_object().unwrap() {
+        if k == "llamacpp" {
+            for (k2, v2) in v.as_object().unwrap() {
+                cfg["llamacpp"][k2] = v2.clone();
+            }
+        } else {
+            cfg[k] = v.clone();
+        }
+    }
+    let facts = Facts {
+        free_ram: 24e9,
+        container_free: f64::INFINITY,
+        total_ram: 34359738368.0,
+        cpus: 8,
+        cpu_model: "Test CPU".into(),
+        arm: false,
+        platform: "linux".into(),
+        caps: Caps::default(),
+        help: None,
+        container_limit: None,
+        on_battery: false,
+        template_dir: root.join("templates"),
+    };
+    let exe = exe_path(&cfg, "linux");
+    build_args(&cfg, "q", None, cpu, None, 18080, &exe, &facts, &Memory::default()).unwrap()
+}
+
+fn mtp_on(b: &Built) -> bool {
+    b.args.windows(2).any(|w| w[0] == "--spec-type" && w[1].split(',').any(|t| t == "draft-mtp"))
+}
+fn mtp_note(b: &Built) -> Option<&String> {
+    b.notes.iter().find(|n| n.contains("MTP"))
+}
+
+#[test]
+fn qwen4_uses_its_mtp_head_while_the_conductor_drives() {
+    let t = temp("cond");
+    let g = qwen4(&t.0, true);
+    for mode in [json!("conductor"), Value::Null] {
+        for guppi in [false, true] {
+            let b = start(&t.0, &g, json!({ "engineTuning": { "mode": mode }, "guppiDials": guppi }), false);
+            assert!(mtp_on(&b), "mode {mode}, GUPPI {guppi}: {:?}", b.args);
+            assert!(mtp_note(&b).is_none(), "{:?}", b.notes);
+        }
+    }
+    let b = start(&t.0, &g, json!({ "engineTuning": { "mode": "conductor" } }), false);
+    assert!(b.cond.chat > 0, "the Conductor planned this load: {:?}", b.args);
+}
+
+#[test]
+fn every_reason_mtp_is_off_is_said() {
+    let t = temp("why");
+    let g = qwen4(&t.0, true);
+    let off = start(&t.0, &g, json!({ "turboEveryday": false }), false);
+    assert!(!mtp_on(&off));
+    assert!(mtp_note(&off).is_some_and(|n| n.contains("\"MTP for everyday models\" is off")), "{:?}", off.notes);
+    let cpu = start(&t.0, &g, json!({}), true);
+    assert!(!mtp_on(&cpu));
+    assert!(mtp_note(&cpu).is_some_and(|n| n.contains("runs on the CPU")), "{:?}", cpu.notes);
+    let hand = start(&t.0, &g, json!({ "llamacpp": { "modelArgs": { "q": ["--spec-type", "ngram-mod"] } } }), false);
+    if !mtp_on(&hand) {
+        assert!(mtp_note(&hand).is_some(), "{:?} {:?}", hand.args, hand.notes);
+    }
+}
+
+#[test]
+fn a_file_whose_mtp_layers_were_cut_says_so() {
+    let t = temp("cut");
+    let g = qwen4(&t.0, false);
+    let b = start(&t.0, &g, json!({}), false);
+    assert!(!mtp_on(&b));
+    assert!(mtp_note(&b).is_some_and(|n| n.contains("removed when it was converted")), "{:?}", b.notes);
+}
+
+/// The guard: across the settings that touch speed, a model with an MTP head either runs it or says why not.
+#[test]
+fn mtp_is_never_dropped_without_a_word() {
+    let t = temp("grid");
+    let g = qwen4(&t.0, true);
+    for mode in ["conductor", "bob", "hand"] {
+        for guppi in [false, true] {
+            for turbo in [false, true] {
+                for everyday in [Value::Null, json!(false)] {
+                    for step in [Value::Null, json!(1024)] {
+                        for cpu in [false, true] {
+                            let b = start(&t.0, &g, json!({ "engineTuning": { "mode": mode }, "guppiDials": guppi, "turbo": turbo, "turboEveryday": everyday, "llamacpp": { "ubatch": step } }), cpu);
+                            assert!(mtp_on(&b) || mtp_note(&b).is_some(), "mode {mode}, GUPPI {guppi}, turbo {turbo}, everyday {everyday}, step {step}, cpu {cpu}: {:?}", b.args);
+                            // The catch-all reason means a launcher rule drops MTP that no note names: name it.
+                            assert!(!mtp_note(&b).is_some_and(|n| n.contains("no note yet")), "mode {mode}, GUPPI {guppi}, turbo {turbo}, everyday {everyday}, step {step}, cpu {cpu}: {:?}", b.args);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

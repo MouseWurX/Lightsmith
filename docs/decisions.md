@@ -22,3 +22,10 @@ which one it replaces. Format: date, decision, why.
   open Bob issues move here and Bob is archived with a link.
 - **2026-12-06. Release runbook first.** Releases follow `RELEASES.md`: tags `vX.Y.Z`, `SHA256SUMS.txt` with GitHub
   artifact attestations, a fixed hardware test order.
+- **2026-12-06. MTP runs while the Conductor drives, and is never off without a note.** Bob's launcher
+  (`src/llamacpp.js`, ported as-is on 2026-12-02) left a model's own MTP head out whenever the Conductor planned the
+  load. The Conductor is the default from Lamplight 43, so "MTP for everyday models" (on by default) never reached
+  Qwen 4, and nothing said so. No reason was recorded on either side. Now the head runs with the Conductor, the
+  parity cases that differ from Bob say so (`unlikeBob` in `brain/tests/engine/cases.json`), and every load where a
+  model has an MTP head but runs without it carries a note naming the setting or file that keeps it off
+  (`extras::mtp_note`, guarded by `brain/tests/mtp_args.rs`). Speed gain on npc: see the pull request.

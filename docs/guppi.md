@@ -23,6 +23,7 @@ module's own.
 | Batch size (reading step) | Set by hand: kept, and the Conductor still runs the other dials (it used to switch off without a word). A note says so. |
 | KV cache type (chat memory level) | Fast mode keeps a type picked by hand for a model, with a note. GUPPI never picks a lossy type himself; that stays behind Fast mode. |
 | Expert cache | As before: the Conductor's `--moe-cache-mib` for MoE models bigger than the card. |
+| MTP (the model's own guesser) | On with the Conductor whatever this switch says (it used to be dropped whenever the Conductor ran). Off only for the CPU, "MTP for everyday models" off, an engine too old, or a draft set by hand, and then a note says which. |
 | Lock in RAM | Unchanged (the owner's "Lock model memory" switch) until Lamplight can unlock live. See below. |
 
 Always on (it only adds menu sizes): Qwen 4 offers its native 1M, and with Long memory 2M and 4M through YaRN
