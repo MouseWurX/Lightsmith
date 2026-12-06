@@ -23,6 +23,7 @@ pub mod everyday;
 pub mod files;
 pub mod forge;
 pub mod games;
+pub mod gaming;
 pub mod hands;
 pub mod hash;
 pub mod hk_brain;
@@ -257,6 +258,8 @@ impl Brain {
             desk.set_downloads(std::sync::Arc::new(self.shop().clone()));
             // The housekeeper's five-minute timer: the idle round (housekeeping.js tick).
             hk_brain::start_timer(self);
+            // Gaming mode on its own (off unless gamingAuto): watches for a game every few seconds.
+            gaming::start(self);
             // server.js's minute timer: Fade old messages in delete mode (fade-chat.js sweepAll). Only while Rust
             // runs the chats (the desk exists only with the agent group, a cut-over group).
             let twin = self.twin();

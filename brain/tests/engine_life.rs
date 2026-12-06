@@ -206,7 +206,7 @@ fn wait_until(what: &str, f: impl Fn() -> bool) {
 fn starts_waits_through_loading_and_stops_cleanly() {
     let h = home("start", 300);
     let e = engine(&h, &[("FAKE_LOAD_MS", "600")]);
-    let o = Opts { ctx: Some(8192), cpu: false };
+    let o = Opts { ctx: Some(8192), cpu: false, ..Default::default() };
     let secs = e.start(&h.cfg, "tiny", &o).unwrap();
     assert!(secs >= 0.5, "it waited for the brain to load ({secs} s)");
     let r = e.report();
@@ -220,7 +220,7 @@ fn starts_waits_through_loading_and_stops_cleanly() {
     assert!(r.args.windows(2).any(|w| w[0] == "-c" && w[1] == "8192"));
     assert_eq!(health(r.port, Duration::from_millis(500)), Some(200));
     assert!(e.is_loaded("tiny", &o));
-    assert!(!e.is_loaded("tiny", &Opts { ctx: Some(4096), cpu: false }), "another chat memory size is another load");
+    assert!(!e.is_loaded("tiny", &Opts { ctx: Some(4096), cpu: false, ..Default::default() }), "another chat memory size is another load");
     let l = e.loaded();
     assert_eq!((l.len(), l[0].name.as_str(), l[0].ctx, l[0].uses_card), (1, "tiny", 8192, true));
     let data = h.root.join("home/inn/bob");

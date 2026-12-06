@@ -1479,6 +1479,8 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         set!(k, not_off);
     }
     set!("guppiDials", on);
+    set!("gamingAuto", on);
+    set!("keepModelWhilePlaying", |v: Option<&Value>| json!(v.and_then(Value::as_array).map(|a| clean_plugin_ids(a)).unwrap_or_default()));
     for k in ["quickNotes", "smartNotes", "docTools", "docMeaning", "memorySources", "memoryExpiry", "memoryWhere", "docFresh", "docPlaces", "weeklyDigest"] {
         set!(k, on);
     }
@@ -1676,6 +1678,19 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
 }
 
 pub const READING_PICKS: &[&str] = &["normal", "faster", "fastest", "auto"];
+/// Plugin ids as the plugin host allows them (lower-case letters, digits and '-', 2-32 long, from a letter), each once,
+/// at most 50: Gaming mode's keepModelWhilePlaying.
+pub fn clean_plugin_ids(a: &[Value]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for id in a.iter().filter_map(Value::as_str) {
+        let ok = (2..=32).contains(&id.len()) && id.starts_with(|c: char| c.is_ascii_lowercase()) && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        if ok && !out.iter().any(|o| o == id) && out.len() < 50 {
+            out.push(id.to_string());
+        }
+    }
+    out
+}
+
 pub const TURBO_MEMS: &[&str] = &["smallest", "small", "progressive", "progressive2", "progressive83", "progressive84", "progressive82"];
 
 use js::plain_name;

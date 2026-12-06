@@ -14,6 +14,8 @@
 //     "permissions": ["brain"],      what it may touch, from PERMISSIONS; none is fine, unknown or twice is not
 //     "pages": ["pages/games.json"], page files it adds to the rail, inside its folder (may be empty; PageSpec)
 //     "platforms": ["windows"],      optional: where it works, from PLATFORMS (missing = everywhere)
+//     "games": ["StarCitizen.exe"],  optional: program file names that mean its game is running (Gaming mode starts
+//                                    with them, brain/src/gaming.rs); 1-8 plain file names, no folders
 //     "description": "...",          optional, up to 300 characters
 //     "credits": "..."               optional, up to 300 characters: whose work it builds on
 //   }
@@ -56,7 +58,7 @@ pub fn this_platform() -> &'static str {
 }
 
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
-const KEYS: &[&str] = &["id", "name", "version", "entry", "permissions", "pages", "platforms", "description", "credits"];
+const KEYS: &[&str] = &["id", "name", "version", "entry", "permissions", "pages", "platforms", "games", "description", "credits"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
@@ -67,6 +69,8 @@ pub struct Manifest {
     pub permissions: Vec<String>,
     pub pages: Vec<String>,
     pub platforms: Vec<String>,
+    /// Program file names of its game (a game plugin), for Gaming mode.
+    pub games: Vec<String>,
     pub description: String,
     pub credits: String,
 }
@@ -75,7 +79,7 @@ impl Manifest {
     pub fn to_json(&self) -> Value {
         json!({
             "id": self.id, "name": self.name, "version": self.version, "entry": self.entry,
-            "permissions": self.permissions, "pages": self.pages, "platforms": self.platforms,
+            "permissions": self.permissions, "pages": self.pages, "platforms": self.platforms, "games": self.games,
             "description": self.description, "credits": self.credits, "installed": true, "running": false
         })
     }
@@ -207,9 +211,19 @@ pub fn parse_manifest(raw: &str, folder: &str) -> Result<Manifest, String> {
             return Err(format!("platform \"{}\" is unknown or listed twice (known: {})", clip(p), PLATFORMS.join(", ")));
         }
     }
+    let games = if m.contains_key("games") { list(m, "games")? } else { Vec::new() };
+    if m.contains_key("games") && (games.is_empty() || games.len() > 8) {
+        return Err("games must list 1 to 8 program names".into());
+    }
+    for (i, g) in games.iter().enumerate() {
+        let bad = g.is_empty() || g.chars().count() > 64 || g.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'));
+        if bad || games[..i].iter().any(|x| x.eq_ignore_ascii_case(g)) {
+            return Err(format!("game \"{}\" must be a program's file name (no folders), listed once", clip(g)));
+        }
+    }
     let description = short_text(m, "description")?;
     let credits = short_text(m, "credits")?;
-    Ok(Manifest { id, name, version, entry, permissions, pages, platforms, description, credits })
+    Ok(Manifest { id, name, version, entry, permissions, pages, platforms, games, description, credits })
 }
 
 fn short_text(m: &Map<String, Value>, key: &str) -> Result<String, String> {
@@ -469,6 +483,15 @@ mod tests {
         }
         assert!(parse_manifest("not json", "games").is_err());
         assert!(parse_manifest("[1,2]", "games").is_err());
+    }
+
+    #[test]
+    fn a_game_plugin_names_its_programs_by_file_name_only() {
+        assert_eq!(check(&good()).unwrap().games, Vec::<String>::new());
+        assert_eq!(check(&with("games", json!(["StarCitizen.exe"]))).unwrap().games, vec!["StarCitizen.exe"]);
+        for bad in [json!([]), json!("StarCitizen.exe"), json!(["Bin64/StarCitizen.exe"]), json!(["C:\\SC\\StarCitizen.exe"]), json!(["a.exe", "A.EXE"]), json!(vec!["x"; 9]), json!([""])] {
+            assert!(check(&with("games", bad.clone())).is_err(), "{bad} should be refused");
+        }
     }
 
     // A fake plugins folder in the test's own temporary space (never Bob's real home).

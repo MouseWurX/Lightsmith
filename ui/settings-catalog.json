@@ -1790,6 +1790,14 @@
       "was": "Show pictures right away"
     },
     {
+      "key": "gamingAuto",
+      "section": "performance",
+      "label": "Gaming mode when a game starts",
+      "description": "When a game starts, pauses the running task and frees the GPU and RAM. Work resumes 10 seconds after the game closes.",
+      "type": "switch",
+      "default": false
+    },
+    {
       "key": "gamingCard",
       "section": "performance",
       "advanced": false,

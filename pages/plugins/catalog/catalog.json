@@ -80,8 +80,8 @@
         },
         {
           "path": "plugin.json",
-          "sha256": "ebc03656c511adae53bf4059f3bf3c2cb6d78bde68980b9937528a95331b6b1e",
-          "size": 424,
+          "sha256": "b645fc23abbb03f65027f1bb3878df4379d9340edee8dff8f6f7d4d17b5d7c79",
+          "size": 456,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
@@ -90,7 +90,7 @@
       "permissions": [
         "files"
       ],
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ],
   "version": 1

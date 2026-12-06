@@ -25,11 +25,12 @@ fancy-regex = "0.14"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# Why windows-sys: free and total memory (GlobalMemoryStatusEx, what Node's os module reads there), the clock's local
+# Why windows-sys: the running programs and their paths (ToolHelp, QueryFullProcessImageName: Gaming mode, gaming.rs),
+# free and total memory (GlobalMemoryStatusEx, what Node's os module reads there), the clock's local
 # offset (SystemTimeToTzSpecificLocalTime, what Node's Date reads there), and test stand-in
 # model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Time"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Time", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
 
 [dev-dependencies]
 

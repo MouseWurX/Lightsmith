@@ -250,6 +250,9 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     }
     // Lightsmith's own (engine/guppi.rs): GUPPI sets every speed dial.
     put("guppiDials", on("guppiDials"));
+    // Lightsmith's own (gaming.rs): Gaming mode when a game starts, and the game plugins that keep a small model.
+    put("gamingAuto", on("gamingAuto"));
+    put("keepModelWhilePlaying", json!(cfg.get("keepModelWhilePlaying").and_then(Value::as_array).map(|a| config::clean_plugin_ids(a)).unwrap_or_default()));
     put("passcodeLock", lock_view(cfg));
     // everyday.js everydayView.
     put("textSize", clean_text_size(Some(js::nullish(get(cfg, "textSize"), &json!(100)))));

@@ -58,6 +58,14 @@ pub trait Link: Send + Sync {
     /// Lets go of the brain and stops the engine (llamacpp.js stopServer), before its files are replaced. A link
     /// that doesn't start an engine has nothing to stop.
     fn stop(&self) {}
+    /// Gaming mode's small model and where it runs (gaming.rs): while set, every load is this one. A link that doesn't
+    /// start an engine ignores it.
+    fn set_play(&self, _p: Option<(String, crate::engine::Opts)>) {}
+    /// The engine's notes for the chat since the last ask (GUPPI's, engine/guppi.rs), taken once. A link without an
+    /// engine of its own has none.
+    fn notes(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Lamplight through the engine port (engine/): loaded when it isn't, with the same Opts.
@@ -70,10 +78,18 @@ pub struct EngineLink {
 
 impl Link for EngineLink {
     fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
-        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false })
+        if let Some((m, o)) = self.engines.play() {
+            return self.engines.main.is_loaded(&m, &o);
+        }
+        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false, ..Default::default() })
     }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
-        let o = crate::engine::Opts { ctx, cpu: false };
+        // Gaming mode's small model (gaming.rs): while you play, every chat runs on it, where GUPPI placed it.
+        let (model, o) = match self.engines.play() {
+            Some((m, o)) => (m, o),
+            None => (model.to_string(), crate::engine::Opts { ctx, cpu: false, ..Default::default() }),
+        };
+        let model = model.as_str();
         if self.engines.main.is_loaded(model, &o) {
             return Ok(());
         }
@@ -95,6 +111,12 @@ impl Link for EngineLink {
     }
     fn stop(&self) {
         self.engines.main.stop();
+    }
+    fn set_play(&self, p: Option<(String, crate::engine::Opts)>) {
+        self.engines.set_play(p);
+    }
+    fn notes(&self) -> Vec<String> {
+        self.engines.main.take_notes()
     }
 }
 
@@ -682,6 +704,8 @@ struct State {
     worker: bool,
     /// Each delayed job's timer (stop-words.js delayTimers): a new count makes the old timer do nothing.
     delays: HashMap<String, u64>,
+    /// Gaming mode (gaming.rs): the game being played while no job may start.
+    held_for: Option<String>,
 }
 
 struct Inner {
@@ -1209,6 +1233,43 @@ impl Desk {
         true
     }
 
+    /// Gaming mode (gaming.rs): a game started. New jobs wait, and the running one is paused (it carries on from its
+    /// last finished step). Gives the ids paused, for game_over.
+    pub fn park_for_game(&self, game: &str) -> Vec<String> {
+        let ids: Vec<String> = {
+            let mut st = self.inner.st.lock().unwrap();
+            st.held_for = Some(game.to_string());
+            let working: Vec<String> = st.queue.iter().filter(|j| j.state == "working").map(|j| j.id.clone()).collect();
+            working.into_iter().filter(|id| self.pause_in(&mut st, id)).collect()
+        };
+        self.set_state("gaming", &format!("Paused while you play {game}"), None, None);
+        ids
+    }
+
+    /// Gaming mode: chats may run again (on the small model GUPPI placed, or on the usual one once the game closed).
+    pub fn release_game_hold(&self) {
+        let mut st = self.inner.st.lock().unwrap();
+        st.held_for = None;
+        self.start_worker(&mut st);
+    }
+
+    /// Gaming mode: the game closed. Jobs may start, and the ones paused for it go back in line.
+    pub fn game_over(&self, parked: &[String]) {
+        let mut st = self.inner.st.lock().unwrap();
+        st.held_for = None;
+        for id in parked {
+            self.resume_in(&mut st, id);
+        }
+        self.start_worker(&mut st);
+        drop(st);
+        self.set_state("idle", "", None, None);
+    }
+
+    /// The game jobs wait for, while Gaming mode holds them.
+    pub fn held_for(&self) -> Option<String> {
+        self.inner.st.lock().unwrap().held_for.clone()
+    }
+
     /// GET /api/queue (queue-routes.js): Bob's jobs as Tasks shows them.
     pub fn queue_view(&self) -> Value {
         let st = self.inner.st.lock().unwrap();
@@ -1450,7 +1511,8 @@ impl Desk {
                 if gave_up {
                     self.save_queue(&mut st);
                 }
-                let Some(i) = pick else {
+                // Gaming mode holds every job while the game has the computer.
+                let Some(i) = pick.filter(|_| st.held_for.is_none()) else {
                     st.worker = false;
                     return;
                 };
@@ -2391,6 +2453,14 @@ impl Driver for Live<'_> {
         if self.link.ensure(&model, ctx, &mut said).is_err() {
             return unsupported("a brain that didn't load (Node's load retries and fallback brain)");
         }
+        // The engine's notes (GUPPI kept a value set by hand, picked a size): one line each, unless "Tuning change
+        // notes" is off.
+        let notes = self.link.notes();
+        if !notes.is_empty() && self.env.as_ref().is_none_or(|e| e.cfg["guppiNotes"] != false) {
+            for n in notes {
+                (self.emit)(json!({ "type": "announce", "text": n }));
+            }
+        }
         if !review {
             self.desk.set_state("thinking", "", Some(json!(model)), None);
         }
@@ -2735,6 +2805,39 @@ mod tests {
         let j = &saved()[0];
         assert_eq!(j["error"], "The engine:sdcpp and Painter download failed, so this didn't run. Get it again in Downloads, then press Carry on.");
         assert!(j.get("after").is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Gaming mode (gaming.rs): while a game plays no job starts; once it closes the queue moves again.
+    #[test]
+    fn jobs_wait_while_gaming_mode_holds_them() {
+        let root = std::env::temp_dir().join(format!("ls-gaming-hold-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let sessions = root.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let job = json!({ "id": "j1", "sessionId": "main", "text": "Sort my notes", "refs": [], "state": "waiting", "at": 1, "effort": "low", "steps": [] });
+        std::fs::write(root.join("queue.json"), serde_json::to_string(&json!([job])).unwrap()).unwrap();
+        let cfg = json!({ "dataDir": root.to_string_lossy(), "logbook": root.join("logbook.md").to_string_lossy(), "timeZone": "UTC" });
+        let c2 = cfg.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: c2.clone(), home: crate::Home::new(PathBuf::from("/none/config.json"), None, &c2), os: super::super::Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: super::super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None })),
+            link: Arc::new(FixedLink { port: 9, wait: Wait::default() }),
+            now: Box::new(|| 1_000),
+            zone: "UTC".into(),
+            sessions,
+        });
+        assert_eq!(desk.park_for_game("Forza"), Vec::<String>::new());
+        assert_eq!(desk.held_for().as_deref(), Some("Forza"));
+        let saved = || -> Value { serde_json::from_str(&std::fs::read_to_string(root.join("queue.json")).unwrap()).unwrap() };
+        std::thread::sleep(Duration::from_millis(2500));
+        assert_eq!(saved()[0]["state"], "waiting", "held while the game plays");
+        desk.game_over(&[]);
+        assert_eq!(desk.held_for(), None);
+        let t0 = std::time::Instant::now();
+        while saved()[0]["state"] == "waiting" {
+            assert!(t0.elapsed() < Duration::from_secs(10), "{}", saved());
+            std::thread::sleep(Duration::from_millis(20));
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 

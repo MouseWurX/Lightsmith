@@ -54,6 +54,10 @@ impl Setup {
 pub struct Opts {
     pub ctx: Option<u64>,
     pub cpu: bool,
+    /// The Gaming card plan for a brain on the processor ('none', 'borrow', 'whole'; build_args).
+    pub card: Option<String>,
+    /// Lock the brain's memory in RAM (--mlock) for this load: Gaming mode's small model (gaming.rs).
+    pub lock: bool,
 }
 
 /// What the engine is doing, for status pages.
@@ -458,7 +462,10 @@ impl Engine {
             _ => 8091,
         };
         let mem = self.memory();
-        let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, None, base, &exe, &setup.facts, &mem)?;
+        let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, o.card.as_deref(), base, &exe, &setup.facts, &mem)?;
+        if o.lock && !built.args.iter().any(|a| a == "--mlock") {
+            built.args.push("--mlock".into());
+        }
         self.read_times(cfg);
         self.stop();
         let data = super::extras::data_dir(cfg);
@@ -476,7 +483,7 @@ impl Engine {
             }
         }
         let ctx_used = Some(built.ctx).filter(|c| *c > 0 && o.ctx.is_none() && super::guppi::on(cfg));
-        let env = args::start_env(cfg, model, ctx_used.or(o.ctx), &built, None, &setup.parent_env, &exe, &setup.facts);
+        let env = args::start_env(cfg, model, ctx_used.or(o.ctx), &built, o.card.as_deref(), &setup.parent_env, &exe, &setup.facts);
         let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
         let _ = std::fs::create_dir_all(&data);
         let _ = std::fs::write(data.join("llama-server-args.txt"), format!("{line}\n"));

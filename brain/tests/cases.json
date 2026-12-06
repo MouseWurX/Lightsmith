@@ -67,7 +67,9 @@
       "/keepFiles/2/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder"
     },
     "/api/settings": {
-      "/guppiDials": "Lightsmith's own switch (GUPPI sets every speed dial, engine/guppi.rs); Bob has none"
+      "/guppiDials": "Lightsmith's own switch (GUPPI sets every speed dial, engine/guppi.rs); Bob has none",
+      "/gamingAuto": "Lightsmith's own switch (Gaming mode when a game starts, gaming.rs); Bob has none",
+      "/keepModelWhilePlaying": "Lightsmith's own list (game plugins that keep a small model while you play, gaming.rs); Bob has none"
     }
   },
   "masks": {
