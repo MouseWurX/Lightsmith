@@ -59,7 +59,6 @@ pub mod lab_survey;
 pub mod lab_queue;
 pub mod lab_merge;
 pub mod lab_jobs;
-pub mod lab_library;
 pub mod lab_pages;
 pub mod lab_plans;
 pub mod lab_quiz;
