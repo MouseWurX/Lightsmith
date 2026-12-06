@@ -176,7 +176,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
     let set = |p: &str| truthy(cfg.pointer(p));
     let rows: &[(bool, &str)] = &[
         (set("/session") && cfg["session"] != "normal", "a session other than Normal"),
-        (on("/oneBrain"), "One brain"),
         (on("/quickOnCpu"), "Quick answers on CPU"),
         (set("/laptopMode"), "Laptop mode"),
         (on("/brainCtxOn"), "a chat memory size picked for a brain"),
