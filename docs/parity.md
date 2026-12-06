@@ -16,7 +16,7 @@ Last checked: 6 December 2026, against Bob 1.5.256's menu (`app/public/index.htm
 | Bob menu entry | Lightsmith today | Gap |
 |---|---|---|
 | New chat, Chat | Chat page: chat list, pins, history, Effort, reasoning panel, approval cards, edit, redo, delete, Undo, attachments, dictation, read aloud | Small: see "Chat" below |
-| Tasks, Now running (right pane), Downloads | Nothing | **Activity page** |
+| Tasks, Now running (right pane), Downloads | Activity page (`pages/activity`): tasks with filters, reorder, pause, resume, stop, retry, remove, clear; the model's state; downloads with progress, reorder, pause, resume, cancel, clear. Download settings stay in Settings, Models | Not yet checked in the app |
 | Topics (projects, past chats, search) | Chat list only | **Projects page** |
 | Made by Bob, References | Nothing | **Files page** |
 | Lab | Lab page | Owner review area; not part of this list |
@@ -68,7 +68,16 @@ maths in replies, and the plan card. To check one by one against Bob's `app-*.js
 
 | Workstream | State | Pull request |
 |---|---|---|
-| 1 Activity | started | |
-| 2 to 11 | not started | |
+| 1 Activity | built, tests pass; not yet checked in the app | [#29](https://github.com/MouseWurX/Lightsmith/pull/29) |
+| 2 Projects | in review | [#37](https://github.com/MouseWurX/Lightsmith/pull/37) |
+| 3 Files | not started | |
+| 4 Models | not started | |
+| 5 Find and Help | not started | |
+| 6 Window-wide switches | not started | |
+| 7 Settings panels | not started | |
+| 8 Data tools | not started | |
+| 9 Tools page | not started | |
+| 10 Routines | not started | |
+| 11 Everyday plugin | started | [#36](https://github.com/MouseWurX/Lightsmith/pull/36), plugins [#2](https://github.com/MouseWurX/lightsmith-plugins/pull/2) |
 
 Update this table when a workstream starts or merges. A workstream is done only after a person used it in the app.
