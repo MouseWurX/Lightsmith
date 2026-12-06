@@ -6,7 +6,20 @@ in those files.
 
 Lightsmith is a local AI assistant in Rust. It replaces Bob ([MouseWurX/Bob](https://github.com/MouseWurX/Bob)) and
 runs models through Lamplight ([MouseWurX/lamplight](https://github.com/MouseWurX/lamplight)), our llama.cpp-based
-engine. Read [README.md](README.md) first, then [CONTRIBUTING.md](CONTRIBUTING.md) and [RELEASES.md](RELEASES.md).
+engine. Read [README.md](README.md) first, then [ARCHITECTURE.md](ARCHITECTURE.md) (intent, invariants, boundaries),
+[docs/decisions.md](docs/decisions.md) (why things are as they are; append-only), [CONTRIBUTING.md](CONTRIBUTING.md)
+and [RELEASES.md](RELEASES.md).
+
+## Names
+
+| Name | What it is |
+|---|---|
+| Lightsmith | This app. Formerly Bob. |
+| Bob | The Electron app Lightsmith replaces ([MouseWurX/Bob](https://github.com/MouseWurX/Bob)). Crates named `bob-*` and keys named `BOB_*` are old names, kept until renamed. |
+| Lamplight | The engine: our llama.cpp-based `llama-server`, in its own repository. |
+| brain | Old word for the model plus the program that runs it; `brain/` is the Rust port of Bob's brain program. |
+| the Lab | Where models are made, cut, merged and healed (`brain/src/lab*.rs`, `forge.rs`, `pages/lab/`). |
+| MouseWurX | The umbrella name and GitHub account. |
 
 ## Shared workspace: leave the state in the repo
 
@@ -20,18 +33,38 @@ Several agents and people work here, often one after another with no shared chat
   step, and anything that failed. The next agent starts there.
 - **Read code instead of guessing.** Check the file before you describe it.
 
-## Build and test
+## Verify (one command)
 
-    cargo build --release --locked --workspace
-    cargo test --release --locked --workspace
+    cargo build --release --locked --workspace && cargo test --release --locked --workspace
 
-Both must pass before a pull request is marked ready. `.github/workflows/build.yml` runs them on Windows, Mac and
-Linux for ready pull requests (drafts run nothing).
+It must pass before a pull request is marked ready. `.github/workflows/build.yml` runs the same on Windows, Mac and
+Linux for ready pull requests (drafts run nothing). `cargo fmt --check` and `cargo clippy` join this command once the
+code has been formatted once (planned; today `fmt --check` flags most files).
+
+## What you can check yourself, and what you can't
+
+| You can check | Needs the owner or real hardware |
+|---|---|
+| Build, tests and parity tests (above) | Speed (tokens a second) and memory on real graphics cards |
+| Screens with no window: `cargo run --release -p lightsmith-ui --features shot --bin lightsmith-shot -- OUT_DIR` | Real models loading on Lamplight |
+| Your change on the systems CI runs (Windows, Mac, Linux) | Handhelds, phones, signed builds, installs on a used machine |
+| | Anything in the review-required areas of [ARCHITECTURE.md](ARCHITECTURE.md), including the Lab |
+
+Every pull request says what was tested and how, and lists what still needs hardware or review. Don't claim a gain
+you didn't measure.
+
+## Lamplight boundary
+
+- Only the engine launcher (`brain/src/engine/`) starts, stops or restarts Lamplight. Don't spawn the engine anywhere
+  else.
+- Engine bugs and engine features go to [MouseWurX/lamplight](https://github.com/MouseWurX/lamplight), following its
+  own rules. Never patch, vendor or work around the engine in this repo.
 
 ## Rules
 
 - Everything new is off by default (a setting, flag or environment key turns it on) until a test shows a gain.
 - Lossy speed tricks only behind Turbo and its quality gate.
+- Changes to the Lab need the owner's review even when tests pass.
 - Untested claims read "unproven in our lab, as we have yet to test".
 - Calls to a model server: connect time limit only, never a whole-request limit; check `/health` before calling a
   server lost; keep the prompt prefix stable so the server's cache works.

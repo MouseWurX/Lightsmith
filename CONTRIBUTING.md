@@ -27,6 +27,8 @@ work (tell us if you'd rather not be named).
    you like. Mark it **ready for review** when both commands above pass; that runs the Windows, Mac and Linux builds.
 4. Say in the description what changed and how you tested it. A screenshot helps for anything you can see.
 
+Looking for somewhere to start? Issues marked
+[good first issue](https://github.com/MouseWurX/lightsmith/labels/good%20first%20issue) are small and self-contained.
 Small fixes are welcome without an issue first. For something big, open an issue to talk it over.
 
 ## Working with AI agents

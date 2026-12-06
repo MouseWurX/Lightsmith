@@ -54,11 +54,13 @@ Lightsmith needs testers as much as programmers. If you can spare five minutes:
 - **Translate** the app into your language: open an issue and we'll point you to the text.
 - **Tell us where the wording confused you.** Plain words are a feature.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the rest, including your first code change. Everyone who helps is thanked below.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rest, including your first code change. Issues marked
+[good first issue](https://github.com/MouseWurX/lightsmith/labels/good%20first%20issue) are small and self-contained. Everyone who helps is thanked below.
 
 ## How it's made
 
-Lightsmith is built by one person working with AI agents, in the open. The rules every contributor follows, human or
+Lightsmith is maintained by Squeak (MouseWurX), with AI-assisted development: much of the code is written by AI
+agents and reviewed, tested and released by the maintainer, in the open. The rules every contributor follows, human or
 agent, are in [AGENTS.md](AGENTS.md) (`CLAUDE.md` and `GEMINI.md` point to it). Releases follow
 [RELEASES.md](RELEASES.md), so anyone can check how a download was made.
 
