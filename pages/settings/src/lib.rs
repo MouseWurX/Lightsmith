@@ -352,7 +352,7 @@ impl Wiring {
             return vec![];
         }
         if let Some(p) = a.get("goTo").and_then(|g| g.as_str()) {
-            self.go_to = match p { "chat" => Some("chat"), "lab" => Some("lab"), "plugins" => Some("plugins"), _ => None };
+            self.go_to = match p { "chat" => Some("chat"), "lab" => Some("lab"), "plugins" => Some("plugins"), "models" => Some("models"), _ => None };
             if self.go_to.is_none() { self.screen.notes.insert(key.into(), (Status::Off, "Not available in Lightsmith yet.".into())); }
         }
         vec![]
