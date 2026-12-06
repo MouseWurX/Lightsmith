@@ -277,7 +277,13 @@ pub fn turbo_mem(cfg: &Value) -> String {
     cfg["turboMem"].as_str().filter(|t| TURBO_MEMS.contains(t)).unwrap_or("small").to_string()
 }
 pub fn mem_type_of(cfg: &Value, model: &str, c: Caps) -> &'static str {
-    let t = if is_true(&cfg["turbo"]) { turbo_mem(cfg) } else { at(cfg, &["brainMemType", model]).as_str().unwrap_or("").to_string() };
+    // With GUPPI's dials on, Turbo keeps a type picked by hand for this brain (guppi.rs turbo_note says so).
+    let kept = super::guppi::on(cfg).then(|| super::guppi::picked_mem_type(cfg, model)).flatten();
+    let t = match kept {
+        Some(k) => k.to_string(),
+        None if is_true(&cfg["turbo"]) => turbo_mem(cfg),
+        None => at(cfg, &["brainMemType", model]).as_str().unwrap_or("").to_string(),
+    };
     match t.as_str() {
         "smallest" => {
             if c.q3 {
@@ -844,6 +850,10 @@ pub fn self_work_on(cfg: &Value) -> bool {
 /// (native, most) for a brain that can be stretched.
 pub fn stretch_plan(i: &gguf::Info) -> Option<(u64, u64)> {
     let arch = i.arch.to_lowercase();
+    // Dec 6 2026 (the owner): Qwen 4 is made for 1M and YaRN takes it to 4M (yarn_args' factor of 4 at most).
+    if is_qwen4(&i.name.to_lowercase()) {
+        return i.ctx_train.filter(|c| *c > 0).map(|n| (n, n * 4));
+    }
     if arch.starts_with("qwen35") {
         return (i.ctx_train == Some(262144)).then_some((262144, 1048576));
     }

@@ -109,6 +109,8 @@ struct State {
     mem: Memory,
     crashes: BTreeMap<String, Vec<Instant>>,
     notes: Vec<String>,
+    /// The context size the engine started with, when GUPPI picked it (guppi.rs); else the one asked for or set.
+    ctx_used: Option<u64>,
     load_times: BTreeMap<String, f64>,
     times_read: bool,
     progress: Option<u8>,
@@ -391,7 +393,7 @@ impl Engine {
         let alive = s.run.as_mut().is_some_and(|r| matches!(r.child.try_wait(), Ok(None)));
         let (Some(name), true) = (s.current.clone(), alive) else { return vec![] };
         let size = args::resolve(&s.cfg, &name).ok().and_then(|f| std::fs::metadata(f.gguf).ok()).map(|m| m.len()).unwrap_or(0);
-        let ctx = s.opts.ctx.filter(|c| *c > 0).or_else(|| Some(num(s.cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64)).unwrap_or(DEFAULT_CTX);
+        let ctx = s.opts.ctx.filter(|c| *c > 0).or(s.ctx_used).or_else(|| Some(num(s.cfg["llamacpp"].get("ctx"))).filter(|c| c.is_finite() && *c > 0.0).map(|c| c as u64)).unwrap_or(DEFAULT_CTX);
         vec![Loaded { name, size, ctx, uses_card: !s.opts.cpu }]
     }
 
@@ -473,7 +475,8 @@ impl Engine {
                 built.args[i + 1] = port.to_string();
             }
         }
-        let env = args::start_env(cfg, model, o.ctx, &built, None, &setup.parent_env, &exe, &setup.facts);
+        let ctx_used = Some(built.ctx).filter(|c| *c > 0 && o.ctx.is_none() && super::guppi::on(cfg));
+        let env = args::start_env(cfg, model, ctx_used.or(o.ctx), &built, None, &setup.parent_env, &exe, &setup.facts);
         let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
         let _ = std::fs::create_dir_all(&data);
         let _ = std::fs::write(data.join("llama-server-args.txt"), format!("{line}\n"));
@@ -498,6 +501,15 @@ impl Engine {
             s.gen += 1;
             s.current = Some(model.to_string());
             s.opts = o.clone();
+            s.ctx_used = ctx_used;
+            for n in &built.notes {
+                if !s.notes.contains(n) {
+                    s.notes.push(n.clone());
+                }
+            }
+            while s.notes.len() > 5 {
+                s.notes.remove(0);
+            }
             s.cfg = cfg.clone();
             s.loaded_ok = false;
             s.starting = true;

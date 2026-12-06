@@ -37,6 +37,8 @@ const SWITCHES_F: &[&str] = &["talkOver", "readDocs", "netVoices", "carryIn", "p
 const SWITCHES_G: &[&str] = &["howtos", "editOwn"];
 const SWITCHES_H: &[&str] = &["turboExperts", "turboStandins", "turboDriveStandins", "turboKeepGuesses", "turboSink"];
 const SWITCHES_I: &[&str] = &["stopWords", "answerMidJob", "quickSeesJob", "chatRedo"];
+/// Lightsmith's own switches (no Bob counterpart; their reads are in cases.json "ignore").
+const SWITCHES_LS: &[&str] = &["guppiDials"];
 const SWITCHES_J: &[&str] = &["guppiNotes", "patchesSteps", "statusJokes", "thinkBubble", "toolHelp"];
 const SWITCHES_K: &[&str] = &["toolSets", "soloEffort"];
 const SWITCHES_L: &[&str] = &["readFirst", "stepThinking", "toolLearning"];
@@ -465,6 +467,7 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         }
     }
     switches!(SWITCHES_J);
+    switches!(SWITCHES_LS);
     // tool-record.js: off deletes the record.
     if let Some(Value::Bool(v)) = get(b, "toolRecord") {
         s.save(&json!({ "toolRecord": v }))?;

@@ -8,6 +8,7 @@
 pub mod args;
 pub mod extras;
 pub mod gguf;
+pub mod guppi;
 pub mod js;
 pub mod memory_ladder;
 pub mod server;

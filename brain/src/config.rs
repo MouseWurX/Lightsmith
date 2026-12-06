@@ -1478,6 +1478,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     for k in ["guppiNotes", "patchesSteps", "statusJokes", "thinkBubble", "chatRedo"] {
         set!(k, not_off);
     }
+    set!("guppiDials", on);
     for k in ["quickNotes", "smartNotes", "docTools", "docMeaning", "memorySources", "memoryExpiry", "memoryWhere", "docFresh", "docPlaces", "weeklyDigest"] {
         set!(k, on);
     }

@@ -2000,6 +2000,14 @@
       "was": "Warm up while typing"
     },
     {
+      "key": "guppiDials",
+      "section": "performance",
+      "label": "Automatic speed settings",
+      "description": "GUPPI picks the context size and batch size and tunes the expert cache. Anything you set by hand stays, and a note in the chat says what was kept.",
+      "type": "switch",
+      "default": false
+    },
+    {
       "key": "lockBrainMemory",
       "section": "performance",
       "advanced": true,

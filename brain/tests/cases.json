@@ -65,6 +65,9 @@
       "/keepFiles/0/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/1/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/2/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder"
+    },
+    "/api/settings": {
+      "/guppiDials": "Lightsmith's own switch (GUPPI sets every speed dial, engine/guppi.rs); Bob has none"
     }
   },
   "masks": {

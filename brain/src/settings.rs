@@ -248,6 +248,8 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     for k in ["toolRecord", "thinkBubble", "statusJokes", "patchesSteps", "guppiNotes"] {
         put(k, not_off(k));
     }
+    // Lightsmith's own (engine/guppi.rs): GUPPI sets every speed dial.
+    put("guppiDials", on("guppiDials"));
     put("passcodeLock", lock_view(cfg));
     // everyday.js everydayView.
     put("textSize", clean_text_size(Some(js::nullish(get(cfg, "textSize"), &json!(100)))));
