@@ -391,6 +391,13 @@ fn card(ui: &mut Ui, st: &mut CardState, acts: &mut Vec<Act>) {
     let id = st.id().to_string();
     let ev = st.ev.clone();
     let answered = st.answer.clone();
+    // An answered card shrinks to one line, so a long job doesn't fill the chat with spent cards.
+    if let Some(a) = &answered {
+        let what = model::clean(if s(&ev, "text").is_empty() { ev.pointer("/ask/question").and_then(|q| q.as_str()).unwrap_or("") } else { s(&ev, "text") });
+        let what: String = what.chars().take(120).collect();
+        line(ui, if a.starts_with("Denied") || a.starts_with("Closed") { "close" } else { "check" }, &format!("{a}: {what}"), t.muted);
+        return;
+    }
     Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, if answered.is_some() { t.border } else { t.accent }))
         .corner_radius(CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[3] as i8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
