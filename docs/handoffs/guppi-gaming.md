@@ -33,6 +33,9 @@ settings and context sizes), `ui/settings-catalog.json` (two settings), `pages/s
 3. TACCO (the Star Citizen plugin thread) replaces the plugin as 0.3.0; whichever Lightsmith PR merges second keeps
    `"games": ["StarCitizen.exe"]` in its plugin.json and catalog.json.
 
+4. PRs #34 (TACCO) and #36 (Everyday) also add `pages/plugins/MAP.md`. Whichever merges later merges main in and
+   keeps both sets of rows.
+
 ## What failed or was left
 
 - Nothing failing. Settings write paths for the new keys are Lightsmith-only (ignored in `brain/tests/cases.json`).
