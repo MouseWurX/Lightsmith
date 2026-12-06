@@ -1,0 +1,43 @@
+{
+ "card": 1,
+ "file": "carded-9b.gguf",
+ "bytes": 313,
+ "name": "Carded <Remix>",
+ "nickname": "CR",
+ "family": "Qwen remixes",
+ "madeByBob": true,
+ "jobs": [
+  "bob",
+  "tinker",
+  "eyes",
+  "nope"
+ ],
+ "mmproj": "carded-mmproj.gguf",
+ "params": 9,
+ "vramGB": 7.25,
+ "ctx": 131072,
+ "cutFrom": {
+  "name": "Qwen3.6 35B-A3B",
+  "by": "Qwen",
+  "hf": "Qwen/Qwen3.6-35B-A3B"
+ },
+ "expertsKept": "96 of 256",
+ "published": "2026-11-08",
+ "license": "Apache-2.0",
+ "what": "A smaller cut that keeps the coding experts.",
+ "benchmark": {
+  "date": "2026-11-08",
+  "report": "https://example.org/report",
+  "scores": {
+   "Coding": 81.2,
+   "Tools": 93,
+   "Bad": "x"
+  },
+  "baseline": {
+   "name": "Qwen3.6 35B-A3B",
+   "scores": {
+    "Coding": 84
+   }
+  }
+ }
+}

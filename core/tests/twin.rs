@@ -327,3 +327,93 @@ fn overhead() {
         assert!(t50.saturating_sub(d50) < Duration::from_millis(1), "bob-core adds a millisecond or more");
     });
 }
+
+#[test]
+fn config_only_settings_are_answered_in_rust_with_nodes_gates() {
+    let root = std::env::temp_dir().join(format!("core-config-twin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("home/inn/bob")).unwrap();
+    std::fs::write(root.join("config.json"), r#"{"port":7777,"llamacpp":{"port":8091}}"#).unwrap();
+    let (cfg, home) = (root.join("config.json").to_string_lossy().into_owned(), root.join("home").to_string_lossy().into_owned());
+    let (_brain, front, _b, _c) = start(&[("BOB_CONFIG", &cfg), ("BOB_AGENT_DIR", &home)]);
+    rt().block_on(async {
+        let a = fetch(front, front, "GET", "/api/core/config", &[], vec![]).await;
+        assert_eq!(a.status, StatusCode::OK);
+        assert_eq!(json(&a)["config"]["llamacpp.port"], 8091);
+        let body = br#"{"llamacpp.port":8092}"#.to_vec();
+        let own = format!("http://127.0.0.1:{front}");
+        let refused = [
+            (vec![("content-type", "application/json")], StatusCode::FORBIDDEN), // no x-bob
+            (vec![("x-bob", "1"), ("content-type", "text/plain")], StatusCode::UNSUPPORTED_MEDIA_TYPE),
+            (vec![("x-bob", "1"), ("content-type", "application/json"), ("origin", "http://evil.example")], StatusCode::FORBIDDEN),
+            (vec![("x-bob", "1"), ("content-type", "application/json"), ("sec-fetch-site", "cross-site")], StatusCode::FORBIDDEN),
+        ];
+        for (h, want) in refused {
+            assert_eq!(fetch(front, front, "POST", "/api/core/config", &h, body.clone()).await.status, want, "{h:?}");
+        }
+        let a = fetch(front, front, "POST", "/api/core/config", &[("x-bob", "1"), ("content-type", "application/json"), ("origin", &own)], body).await;
+        assert_eq!(a.status, StatusCode::OK, "{}", String::from_utf8_lossy(&a.body));
+        assert_eq!(json(&a)["restart"], true);
+    });
+    let saved: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("config.json")).unwrap()).unwrap();
+    assert_eq!(saved["llamacpp"]["port"], 8092);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The Rust brain's answer and the brain's own for the same request: the same status, headers and bytes. Node frames a
+/// body it writes after writeHead as chunks and hyper gives a whole body its length; either is how the bytes travel,
+/// not what they are, so Content-Length is left out here (transfer-encoding already is).
+async fn rust_twin(brain: u16, front: u16, path: &str) -> Answer {
+    let direct = fetch(brain, front, "GET", path, &[], vec![]).await;
+    let through = fetch(front, front, "GET", path, &[], vec![]).await;
+    let h = |a: &Answer| a.headers.iter().filter(|(k, _)| k != "content-length").cloned().collect::<Vec<_>>();
+    assert_eq!(through.status, direct.status, "{path}: status");
+    assert_eq!(h(&through), h(&direct), "{path}: headers");
+    assert!(through.body == direct.body, "{path}: bodies differ ({} and {} bytes)", through.body.len(), direct.body.len());
+    through
+}
+
+#[test]
+fn raw_answers_from_the_rust_brain_match_the_brains_own() {
+    // A home whose painter folder holds a small picture; the fake brain serves the same folder as Bob's brain would.
+    let root = std::env::temp_dir().join(format!("core-raw-twin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let painter = root.join("home").join("inn").join("painter");
+    std::fs::create_dir_all(&painter).unwrap();
+    std::fs::create_dir_all(root.join("home").join("inn").join("bob")).unwrap();
+    let png: Vec<u8> = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\xff\xfe".to_vec();
+    std::fs::write(painter.join("sunset.png"), &png).unwrap();
+    std::fs::write(root.join("config.json"), r#"{"port":7777}"#).unwrap();
+    let (cfg, home, pd) = (root.join("config.json").to_string_lossy().into_owned(), root.join("home").to_string_lossy().into_owned(), painter.to_string_lossy().into_owned());
+    let (brain, front, _b, _c) = start_with(&[("FAKE_PAINTER", &pd)], &[("BOB_CONFIG", &cfg), ("BOB_AGENT_DIR", &home), ("BOB_CORE_RUST", "files,safety,everyday")]);
+    rt().block_on(async {
+        let a = rust_twin(brain, front, "/images/sunset.png").await;
+        assert_eq!(a.body, png, "the picture's bytes, as they are");
+        assert!(a.headers.iter().any(|(k, v)| k == "content-type" && v == "image/png"));
+        let a = rust_twin(brain, front, "/api/trace-log/text").await;
+        assert!(a.headers.iter().any(|(k, v)| k == "content-type" && v == "text/plain; charset=utf-8"));
+        let a = rust_twin(brain, front, "/api/everyday/spending.csv").await;
+        assert!(a.headers.iter().any(|(k, v)| k == "content-disposition" && v == "attachment; filename=\"spending.csv\""));
+        assert!(a.body.starts_with("\u{feff}Date".as_bytes()));
+        rust_twin(brain, front, "/images/missing.png").await;
+        // A POST with a body that isn't JSON passes bob-core's gate as it passes Node's (audio, pictures, plain bytes);
+        // a plain web form's type is refused before any handler.
+        let own = format!("http://127.0.0.1:{front}");
+        for (ct, want) in [("audio/webm", StatusCode::OK), ("text/plain", StatusCode::UNSUPPORTED_MEDIA_TYPE)] {
+            let a = fetch(front, front, "POST", "/api/file/info", &[("x-bob", "1"), ("content-type", ct), ("origin", &own)], b"\x1aE\xdf\xa3".to_vec()).await;
+            assert_eq!(a.status, want, "{ct}");
+        }
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_brain_on_its_own_port_sees_its_own_address() {
+    let (brain, front, _b, _c) = start(&[("BOB_CORE_BRAIN_OWN_PORT", "1")]);
+    rt().block_on(async {
+        let a = fetch(front, front, "GET", "/api/status", &[("origin", &format!("http://127.0.0.1:{front}"))], vec![]).await;
+        assert_eq!(json(&a)["host"], format!("127.0.0.1:{brain}"), "this computer at the front port becomes the brain's port");
+        let a = fetch(front, 9, "GET", "/api/status", &[], vec![]).await;
+        assert_eq!(json(&a)["host"], "127.0.0.1:9", "any other Host goes on as it came");
+    });
+}

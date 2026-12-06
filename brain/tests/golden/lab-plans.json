@@ -1,0 +1,1518 @@
+{
+  "POST /api/lab/build/plan {\"build\":null}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'items')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/build/plan {\"build\":{\"name\":\"Odd sample\",\"teacher\":\"own-experts\",\"items\":[{\"path\":\"/x\"}],\"kinds\":[\"chats\"]}}": {
+    "status": 400,
+    "body": {
+      "error": "msgs.find is not a function"
+    },
+    "files": {}
+  },
+  "POST /api/lab/build/plan {\"build\":{\"name\":\"One skill\",\"teacher\":\"own-dense\",\"items\":[{\"path\":\" \\\"/home/me/Notes/\\\" \"},null,{\"path\":\"  \"},{\"path\":\"/home/me/wood_work-plans.txt\",\"skill\":\" Wood\\nwork \"},{\"path\":\"C:\\\\Docs\\\\garden\"}],\"kinds\":[\"material\",\"nope\",\"material\"],\"count\":2}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "There's already a set called One skill from these files. Bob carries on with it: the lessons it has stay, and he builds the rest.",
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "Your files are read in place and never copied. Only the passages that become lessons are kept, here, in the Lab folder."
+      ],
+      "hours": 1,
+      "skills": [
+        "Notes",
+        "Wood work",
+        "Garden"
+      ],
+      "sample": [
+        {
+          "key": "s1",
+          "skill": "Notes",
+          "kind": "material",
+          "think": false,
+          "source": null,
+          "user": "What is in my notes about oak?",
+          "read": "Oak is hard.",
+          "answer": "Oak is a hard wood.",
+          "thinking": "The notes say so.",
+          "tools": []
+        },
+        {
+          "key": "s2",
+          "skill": "Notes",
+          "kind": "",
+          "think": false,
+          "source": null,
+          "user": "",
+          "read": "",
+          "answer": "",
+          "thinking": "",
+          "tools": []
+        }
+      ],
+      "file": "<HOME>/home/inn/bob/lab/lessons/one-skill/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/build/plan {\"build\":{\"name\":\"One skill\",\"teacher\":\"own-experts\",\"items\":[{\"path\":\"/f0\",\"skill\":\"S0\"},{\"path\":\"/f1\",\"skill\":\"S1\"},{\"path\":\"/f2\",\"skill\":\"S2\"},{\"path\":\"/f3\",\"skill\":\"S3\"},{\"path\":\"/f4\",\"skill\":\"S4\"},{\"path\":\"/f5\",\"skill\":\"S5\"},{\"path\":\"/f6\",\"skill\":\"S6\"},{\"path\":\"/f7\",\"skill\":\"S7\"},{\"path\":\"/f8\",\"skill\":\"S8\"},{\"path\":\"/f9\",\"skill\":\"S9\"},{\"path\":\"/f10\",\"skill\":\"S10\"},{\"path\":\"/f11\",\"skill\":\"S11\"},{\"path\":\"/f12\",\"skill\":\"S12\"},{\"path\":\"/f13\",\"skill\":\"S13\"}],\"kinds\":\"voice\",\"count\":99999}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "You already have a lesson set called One skill, from another teacher. Pick another name.",
+        "That's 14 skills. Keep it to 12 or fewer, or the coverage cut has nothing to protect: give files that belong together the same skill name."
+      ],
+      "notes": [
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "Your files are read in place and never copied. Only the passages that become lessons are kept, here, in the Lab folder."
+      ],
+      "hours": 35,
+      "skills": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+        "S10",
+        "S11",
+        "S12",
+        "S13"
+      ],
+      "sample": [
+        {
+          "key": "s1",
+          "skill": "Notes",
+          "kind": "material",
+          "think": false,
+          "source": null,
+          "user": "What is in my notes about oak?",
+          "read": "Oak is hard.",
+          "answer": "Oak is a hard wood.",
+          "thinking": "The notes say so.",
+          "tools": []
+        },
+        {
+          "key": "s2",
+          "skill": "Notes",
+          "kind": "",
+          "think": false,
+          "source": null,
+          "user": "",
+          "read": "",
+          "answer": "",
+          "thinking": "",
+          "tools": []
+        }
+      ],
+      "file": "<HOME>/home/inn/bob/lab/lessons/one-skill/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/build/plan {\"build\":{\"name\":\"Skills mix\",\"teacher\":\"own-dense\",\"items\":[{\"path\":\"/x\"}],\"kinds\":[\"chats\"]}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "You already have a lesson set called Skills mix that Bob wrote. Pick another name."
+      ],
+      "notes": [
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "Your files are read in place and never copied. Only the passages that become lessons are kept, here, in the Lab folder."
+      ],
+      "hours": 2,
+      "skills": [
+        "X"
+      ],
+      "sample": [],
+      "file": "<HOME>/home/inn/bob/lab/lessons/skills-mix/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/build/plan {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Give the lesson set a name.",
+        "Add at least one file or folder.",
+        "Tick at least one kind of lesson.",
+        "Pick a teacher."
+      ],
+      "notes": [
+        "Your files are read in place and never copied. Only the passages that become lessons are kept, here, in the Lab folder."
+      ],
+      "hours": 2,
+      "skills": [],
+      "sample": [],
+      "file": "<HOME>/home/inn/bob/lab/lessons/lab-brain/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {\"id\":\"everything\",\"recipe\":{\"name\":\"Cut one\",\"from\":\"own-experts\",\"lessons\":{\"kind\":\"set\",\"set\":\"skills-mix\",\"chunks\":64},\"smaller\":{\"cut\":{\"how\":\"busiest\",\"keep\":64},\"try\":true}}}": {
+    "status": 200,
+    "body": {
+      "here": {
+        "steps": [
+          {
+            "id": "lessons",
+            "label": "Read the lesson set",
+            "minutes": 0.5
+          },
+          {
+            "id": "count",
+            "label": "Count which experts the lessons use",
+            "minutes": 13.4
+          },
+          {
+            "id": "try",
+            "label": "Try it first: test with only the kept experts switched on",
+            "minutes": 12.3
+          },
+          {
+            "id": "cut",
+            "label": "Cut to 64 experts per layer",
+            "minutes": 2
+          },
+          {
+            "id": "reader",
+            "label": "Copy the picture and sound reader",
+            "minutes": 0.5
+          },
+          {
+            "id": "test",
+            "label": "Test the new brain",
+            "minutes": 4
+          }
+        ],
+        "minutes": [
+          25,
+          50
+        ],
+        "from": "past",
+        "spaceGB": 12
+      },
+      "rented": {
+        "card": "141 GB card",
+        "perHour": 5,
+        "parts": [
+          {
+            "what": "Start the card and fetch the brain",
+            "hours": 0.8
+          },
+          {
+            "what": "The teacher scores the lessons",
+            "hours": 2.5
+          },
+          {
+            "what": "Teach it back: one full pass over 27,000 lessons",
+            "hours": 10
+          },
+          {
+            "what": "Measure and make the running files",
+            "hours": 0.3
+          },
+          {
+            "what": "Benchmark it on the card",
+            "hours": 1
+          }
+        ],
+        "hours": [
+          12.5,
+          18
+        ],
+        "dollars": [
+          61,
+          91
+        ],
+        "drive": 7,
+        "scoresCached": false
+      },
+      "last": {
+        "name": "Rented Two",
+        "dollars": 51.25,
+        "hours": 0,
+        "when": "2026-11-20T10:00:00Z"
+      },
+      "recipeId": "everything",
+      "words": [
+        "Here: about 25 to 50 minutes on this replicant matrix, free. From how long your last Lab jobs took.",
+        "Rented: about 12.5 to 18 hours on a 141 GB card, about $61 to $91. The last rented run on record cost $51.25. The service's bill is the real number.",
+        "The teaching back needs a rented card, which the Lab can't start yet. The Forge plan for it is under the table. Its cap starts at $0, and nothing rents until you set one."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {\"id\":5,\"recipe\":{\"name\":\"Cover fold\",\"from\":\"own-small-experts\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"cut\":{\"how\":\"cover\",\"keep\":0},\"files\":[\"Q4_K_M\",\"Q3_K_M\"],\"measure\":true}}}": {
+    "status": 200,
+    "body": {
+      "here": {
+        "steps": [
+          {
+            "id": "lessons",
+            "label": "Sort the lessons by skill",
+            "minutes": 0.2
+          },
+          {
+            "id": "count",
+            "label": "Count which experts your chats uses",
+            "minutes": 5.8
+          },
+          {
+            "id": "cut",
+            "label": "Cut to the experts every skill needs",
+            "minutes": 0.9
+          },
+          {
+            "id": "reader",
+            "label": "Copy the picture and sound reader",
+            "minutes": 0.5
+          },
+          {
+            "id": "imatrix",
+            "label": "Measure which weights matter most",
+            "minutes": 3.6
+          },
+          {
+            "id": "quantize",
+            "label": "Make the Q4_K_M running file",
+            "minutes": 2.4
+          },
+          {
+            "id": "quantize",
+            "label": "Make the Q3_K_M running file",
+            "minutes": 2.4
+          },
+          {
+            "id": "test",
+            "label": "Test the new brain",
+            "minutes": 1.7
+          },
+          {
+            "id": "compare",
+            "label": "Test Small Experts too, to compare",
+            "minutes": 4.9
+          }
+        ],
+        "minutes": [
+          15,
+          35
+        ],
+        "from": "past",
+        "spaceGB": 10
+      },
+      "rented": {
+        "card": "141 GB card",
+        "perHour": 5,
+        "parts": [
+          {
+            "what": "Start the card and fetch the brain",
+            "hours": 0.8
+          },
+          {
+            "what": "The teacher scores the lessons",
+            "hours": 2.5
+          },
+          {
+            "what": "Teach it back: one full pass over 27,000 lessons",
+            "hours": 13.7
+          },
+          {
+            "what": "Measure and make the running files",
+            "hours": 0.5
+          },
+          {
+            "what": "Benchmark it on the card",
+            "hours": 1
+          }
+        ],
+        "hours": [
+          15.5,
+          23
+        ],
+        "dollars": [
+          78,
+          116
+        ],
+        "drive": 7,
+        "scoresCached": false
+      },
+      "last": {
+        "name": "Rented Two",
+        "dollars": 51.25,
+        "hours": 0,
+        "when": "2026-11-20T10:00:00Z"
+      },
+      "recipeId": "5",
+      "words": [
+        "Here: about 15 to 35 minutes on this replicant matrix, free. From how long your last Lab jobs took.",
+        "Rented: about 15.5 to 23 hours on a 141 GB card, about $78 to $116. The last rented run on record cost $51.25. The service's bill is the real number.",
+        "The teaching back needs a rented card, which the Lab can't start yet. The Forge plan for it is under the table. Its cap starts at $0, and nothing rents until you set one."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {\"recipe\":null}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'smaller')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {\"recipe\":{\"name\":\"Big cut\",\"from\":\"own-big\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"cut\":{\"how\":\"busiest\",\"keep\":32},\"files\":[\"Q4_K_M\"],\"measure\":true}}}": {
+    "status": 200,
+    "body": {
+      "here": {
+        "steps": [
+          {
+            "id": "lessons",
+            "label": "Gather your chats with Bob as lessons",
+            "minutes": 1.6
+          },
+          {
+            "id": "count",
+            "label": "Count which experts the lessons use",
+            "minutes": 44
+          },
+          {
+            "id": "cut",
+            "label": "Cut to 32 experts per layer",
+            "minutes": 6.6
+          },
+          {
+            "id": "imatrix",
+            "label": "Measure which weights matter most",
+            "minutes": 20.4
+          },
+          {
+            "id": "quantize",
+            "label": "Make the Q4_K_M running file",
+            "minutes": 14.7
+          },
+          {
+            "id": "test",
+            "label": "Test the new brain",
+            "minutes": 13.1
+          },
+          {
+            "id": "compare",
+            "label": "Test Big Experts too, to compare",
+            "minutes": 11.1
+          }
+        ],
+        "minutes": [
+          75,
+          165
+        ],
+        "from": "past",
+        "spaceGB": 53
+      },
+      "rented": {
+        "card": "141 GB card",
+        "perHour": 5,
+        "parts": [
+          {
+            "what": "Start the card and fetch the brain",
+            "hours": 0.8
+          },
+          {
+            "what": "The teacher scores the lessons",
+            "hours": 2.5
+          },
+          {
+            "what": "Teach it back: one full pass over 27,000 lessons",
+            "hours": 6.5
+          },
+          {
+            "what": "Measure and make the running files",
+            "hours": 0.3
+          },
+          {
+            "what": "Benchmark it on the card",
+            "hours": 1
+          }
+        ],
+        "hours": [
+          9.5,
+          13.5
+        ],
+        "dollars": [
+          47,
+          69
+        ],
+        "drive": 7,
+        "scoresCached": false
+      },
+      "last": {
+        "name": "Rented Two",
+        "dollars": 51.25,
+        "hours": 0,
+        "when": "2026-11-20T10:00:00Z"
+      },
+      "recipeId": "",
+      "words": [
+        "Here: about 75 to 165 minutes on this replicant matrix, free. From how long your last Lab jobs took.",
+        "Rented: about 9.5 to 13.5 hours on a 141 GB card, about $47 to $69. The last rented run on record cost $51.25. The service's bill is the real number.",
+        "The teaching back needs a rented card, which the Lab can't start yet. The Forge plan for it is under the table. Its cap starts at $0, and nothing rents until you set one."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {\"recipe\":{\"name\":\"Broken\",\"from\":\"own-broken\",\"smaller\":{\"sight\":true}}}": {
+    "status": 400,
+    "body": {
+      "error": "<HOME>/home/own/broken.gguf isn't a GGUF brain file."
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {\"recipe\":{\"name\":\"Dense files\",\"from\":\"own-dense-full\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"files\":[\"Q4_K_M\"]}}}": {
+    "status": 200,
+    "body": {
+      "here": {
+        "steps": [
+          {
+            "id": "quantize",
+            "label": "Make the Q4_K_M running file",
+            "minutes": 2.4
+          },
+          {
+            "id": "test",
+            "label": "Test the new brain",
+            "minutes": 1.7
+          },
+          {
+            "id": "compare",
+            "label": "Test Dense Full too, to compare",
+            "minutes": 4.9
+          }
+        ],
+        "minutes": [
+          6,
+          14
+        ],
+        "from": "past",
+        "spaceGB": 4
+      },
+      "rented": null,
+      "last": {
+        "name": "Rented Two",
+        "dollars": 51.25,
+        "hours": 0,
+        "when": "2026-11-20T10:00:00Z"
+      },
+      "recipeId": "",
+      "words": [
+        "Here: about 6 to 14 minutes on this replicant matrix, free. From how long your last Lab jobs took."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/estimate {}": {
+    "status": 200,
+    "body": {
+      "here": null,
+      "rented": null,
+      "last": {
+        "name": "Rented Two",
+        "dollars": 51.25,
+        "hours": 0,
+        "when": "2026-11-20T10:00:00Z"
+      },
+      "recipeId": "",
+      "words": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {\"from\":\"own-broken\",\"types\":[]}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "<HOME>/home/own/broken.gguf isn't a GGUF brain file."
+      ],
+      "notes": [
+        "llama-perplexity isn't in the built-in engine's folder, so the ladder skips the surprise score and uses the Lab test alone."
+      ],
+      "diskGB": 0,
+      "steps": [
+        "Q8",
+        "Q6",
+        "Q5",
+        "Q4",
+        "Q3",
+        "Q2"
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {\"from\":\"own-dense\",\"types\":\"Q4_K_M\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Dense Q4 is already a running file (Q4_K_M). The ladder starts from the full-size copy (F16 or BF16)."
+      ],
+      "notes": [
+        "llama-perplexity isn't in the built-in engine's folder, so the ladder skips the surprise score and uses the Lab test alone."
+      ],
+      "diskGB": 4.8,
+      "steps": [
+        "Q8",
+        "Q6",
+        "Q5",
+        "Q4",
+        "Q3",
+        "Q2"
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {\"from\":\"own-dense-full\",\"types\":[\"F16\"]}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "None of those sizes is on the ladder. Pick from Q8 down to Q2."
+      ],
+      "notes": [
+        "llama-perplexity isn't in the built-in engine's folder, so the ladder skips the surprise score and uses the Lab test alone."
+      ],
+      "diskGB": 0.1,
+      "steps": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {\"from\":\"own-dense-full\",\"types\":[\"Q4_K_M\",\"Q2_K\",\"F16\"]}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "llama-perplexity isn't in the built-in engine's folder, so the ladder skips the surprise score and uses the Lab test alone."
+      ],
+      "diskGB": 3.9,
+      "steps": [
+        "Q4",
+        "Q2"
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {\"from\":\"own-experts\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Experts Q4 is already a running file (Q4_K_M). The ladder starts from the full-size copy (F16 or BF16).",
+        "Experts Q4 is 17.3 GB. The ladder is for small brains, up to 9 GB full size, so it fits in an evening and on the disk."
+      ],
+      "notes": [
+        "llama-perplexity isn't in the built-in engine's folder, so the ladder skips the surprise score and uses the Lab test alone."
+      ],
+      "diskGB": 35.6,
+      "steps": [
+        "Q8",
+        "Q6",
+        "Q5",
+        "Q4",
+        "Q3",
+        "Q2"
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {\"types\":[\"Q8_0\"]}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick a brain for the ladder."
+      ],
+      "notes": [],
+      "steps": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/ladder/plan {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick a brain for the ladder."
+      ],
+      "notes": [],
+      "steps": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":null}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'smaller')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"\",\"from\":\"own-big\",\"lessons\":{\"kind\":\"chats\",\"chunks\":5000},\"smaller\":{\"cut\":{\"how\":\"busiest\",\"keep\":96},\"files\":[\"Q4_K_M\"],\"measure\":true},\"test\":{\"compare\":false}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Give the new brain a name."
+      ],
+      "notes": [],
+      "skills": [
+        "your chats"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Gather your chats with Bob as lessons"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts the lessons use"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to 96 experts per layer"
+        },
+        {
+          "id": "imatrix",
+          "label": "Measure which weights matter most"
+        },
+        {
+          "id": "quantize",
+          "label": "Make the Q4_K_M running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        }
+      ],
+      "text": "# 1. Gather your chats with Bob as lessons\n# Bob writes the lessons as one text file: <HOME>/home/models/bob/lab/big-experts/lessons.txt\n\n# 2. Count which experts the lessons use\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/big-experts-bf16.gguf -f <HOME>/home/models/bob/lab/big-experts/lessons.txt -o <HOME>/home/models/bob/lab/big-experts/counts.gguf -c 4096 --chunks 2000 --fit on\n\n# 3. Cut to 96 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 96 of 128 experts per layer\n#   from <HOME>/home/own/big-experts-bf16.gguf\n#   to   <HOME>/home/models/bob/lab/big-experts/big-experts-96x.gguf\n\n# 4. Measure which weights matter most\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/models/bob/lab/big-experts/big-experts-96x.gguf -f <HOME>/home/models/bob/lab/big-experts/lessons.txt -o <HOME>/home/models/bob/lab/big-experts/imatrix.gguf -c 4096 --chunks 2000 --fit on\n\n# 5. Make the Q4_K_M running file\n<HOME>/home/brain-engine/llama-quantize --imatrix <HOME>/home/models/bob/lab/big-experts/imatrix.gguf <HOME>/home/models/bob/lab/big-experts/big-experts-96x.gguf <HOME>/home/models/bob/lab/big-experts/big-experts-Q4_K_M.gguf Q4_K_M\n\n# 6. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/big-experts/big-experts-Q4_K_M.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Broken one\",\"from\":\"own-broken\",\"smaller\":{\"sight\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Couldn't read Broken's file: <HOME>/home/own/broken.gguf isn't a GGUF brain file."
+      ],
+      "notes": [],
+      "skills": [],
+      "steps": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Copy reader\",\"from\":\"own-small-experts\",\"lessons\":{\"kind\":\"set\",\"set\":\"skills-mix\"},\"smaller\":{\"cut\":{\"how\":\"cover\",\"keep\":16,\"strong\":[\"coding\"]},\"try\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "Try it first already tests Small Experts with every expert on, so that's the score to compare with."
+      ],
+      "skills": [
+        "coding",
+        "chat",
+        "tools",
+        "writing",
+        "lessons"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Sort the lessons by skill"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts coding uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts chat uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts tools uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts writing uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts lessons uses"
+        },
+        {
+          "id": "try",
+          "label": "Try it first: test with only the kept experts switched on"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to 16 experts per layer"
+        },
+        {
+          "id": "reader",
+          "label": "Copy the picture and sound reader"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        }
+      ],
+      "text": "# 1. Sort the lessons by skill\n# Bob writes one text file per skill (coding, chat, tools, writing, lessons) and one with them all: <HOME>/home/models/bob/lab/copy-reader/lessons.txt\n\n# 2. Count which experts coding uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/copy-reader/lessons-coding.txt -o <HOME>/home/models/bob/lab/copy-reader/counts-coding.gguf -c 4096 --chunks 200 --fit on\n\n# 3. Count which experts chat uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/copy-reader/lessons-chat.txt -o <HOME>/home/models/bob/lab/copy-reader/counts-chat.gguf -c 4096 --chunks 200 --fit on\n\n# 4. Count which experts tools uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/copy-reader/lessons-tools.txt -o <HOME>/home/models/bob/lab/copy-reader/counts-tools.gguf -c 4096 --chunks 200 --fit on\n\n# 5. Count which experts writing uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/copy-reader/lessons-writing.txt -o <HOME>/home/models/bob/lab/copy-reader/counts-writing.gguf -c 4096 --chunks 200 --fit on\n\n# 6. Count which experts lessons uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/copy-reader/lessons-lessons.txt -o <HOME>/home/models/bob/lab/copy-reader/counts-lessons.gguf -c 4096 --chunks 200 --fit on\n\n# 7. Try it first: test with only the kept experts switched on\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/small-experts-f16.gguf -c 8192 --jinja --fit on\n# the Lab test with every expert on, then POST /expert-mask {\"keep\": <the keep list>} and the Lab test again\n# stop here if it scores more than 10 points lower on the Lab test\n\n# 8. Cut to 16 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 16 of 32 experts per layer\n#   from <HOME>/home/own/small-experts-f16.gguf\n#   to   <HOME>/home/models/bob/lab/copy-reader/copy-reader-16x.gguf\n#   coverage rule: every skill keeps 95% of its routing in every layer (99% for coding), the Forge's keep.py rule\n\n# 9. Copy the picture and sound reader\n# copy <HOME>/home/own/small-experts-mmproj.gguf to <HOME>/home/models/bob/lab/copy-reader/copy-reader-reader.gguf\n\n# 10. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/copy-reader/copy-reader-16x.gguf --mmproj <HOME>/home/models/bob/lab/copy-reader/copy-reader-reader.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Cover fold\",\"from\":\"own-small-experts\",\"template\":\"merge-experts\",\"lessons\":{\"kind\":\"set\",\"set\":\"skills-mix\"},\"smaller\":{\"cut\":{\"how\":\"cover\",\"keep\":0,\"cover\":0.99,\"strong\":[\"coding\",\"nope\"],\"fold\":true},\"files\":[\"Q4_K_M\",\"Q3_K_M\"],\"measure\":true,\"hearing\":true},\"test\":{\"compare\":false}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Small Experts can't hear sound, so there's no hearing to take out.",
+        "There's no skill called nope in these lessons."
+      ],
+      "notes": [
+        "Q3 is only worth it for brains meant for 8 GB or less."
+      ],
+      "skills": [
+        "coding",
+        "chat",
+        "tools",
+        "writing",
+        "lessons"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Sort the lessons by skill"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts coding uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts chat uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts tools uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts writing uses"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts lessons uses"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to the experts every skill needs, folding the rest in"
+        },
+        {
+          "id": "reader",
+          "label": "Copy the picture and sound reader"
+        },
+        {
+          "id": "imatrix",
+          "label": "Measure which weights matter most"
+        },
+        {
+          "id": "quantize",
+          "label": "Make the Q4_K_M running file"
+        },
+        {
+          "id": "quantize",
+          "label": "Make the Q3_K_M running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        }
+      ],
+      "text": "# Template: Merge experts\n# The same method as a Forge plan (fill in the <...> parts):\n#   {\n#    \"template\": \"merge-experts\",\n#    \"rung\": {\n#     \"keep\": \"cover\",\n#     \"cover\": 0.95,\n#     \"fold\": true\n#    },\n#    \"heal\": {\n#     \"experts\": \"lora\",\n#     \"epochs\": 1,\n#     \"alpha\": 0.7\n#    }\n#   }\n\n# 1. Sort the lessons by skill\n# Bob writes one text file per skill (coding, chat, tools, writing, lessons) and one with them all: <HOME>/home/models/bob/lab/cover-fold/lessons.txt\n\n# 2. Count which experts coding uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/cover-fold/lessons-coding.txt -o <HOME>/home/models/bob/lab/cover-fold/counts-coding.gguf -c 4096 --chunks 200 --fit on\n\n# 3. Count which experts chat uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/cover-fold/lessons-chat.txt -o <HOME>/home/models/bob/lab/cover-fold/counts-chat.gguf -c 4096 --chunks 200 --fit on\n\n# 4. Count which experts tools uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/cover-fold/lessons-tools.txt -o <HOME>/home/models/bob/lab/cover-fold/counts-tools.gguf -c 4096 --chunks 200 --fit on\n\n# 5. Count which experts writing uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/cover-fold/lessons-writing.txt -o <HOME>/home/models/bob/lab/cover-fold/counts-writing.gguf -c 4096 --chunks 200 --fit on\n\n# 6. Count which experts lessons uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/cover-fold/lessons-lessons.txt -o <HOME>/home/models/bob/lab/cover-fold/counts-lessons.gguf -c 4096 --chunks 200 --fit on\n\n# 7. Cut to the experts every skill needs, folding the rest in\n# Bob's own cutter (no command-line tool does this yet): keep the coverage number of of 32 experts per layer\n#   fold, don't drop: each other expert is blended into the kept expert whose router row is most alike,\n#   neurons lined up first, each weighing what it's used\n#   from <HOME>/home/own/small-experts-f16.gguf\n#   to   <HOME>/home/models/bob/lab/cover-fold/cover-fold-coverx.gguf\n#   coverage rule: every skill keeps 99% of its routing in every layer (99% for coding, nope), the Forge's keep.py rule\n\n# 8. Copy the picture and sound reader\n# copy <HOME>/home/own/small-experts-mmproj.gguf to <HOME>/home/models/bob/lab/cover-fold/cover-fold-reader.gguf\n\n# 9. Measure which weights matter most\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/models/bob/lab/cover-fold/cover-fold-coverx.gguf -f <HOME>/home/models/bob/lab/cover-fold/lessons.txt -o <HOME>/home/models/bob/lab/cover-fold/imatrix.gguf -c 4096 --chunks 200 --fit on\n\n# 10. Make the Q4_K_M running file\n<HOME>/home/brain-engine/llama-quantize --imatrix <HOME>/home/models/bob/lab/cover-fold/imatrix.gguf <HOME>/home/models/bob/lab/cover-fold/cover-fold-coverx.gguf <HOME>/home/models/bob/lab/cover-fold/cover-fold-Q4_K_M.gguf Q4_K_M\n\n# 11. Make the Q3_K_M running file\n<HOME>/home/brain-engine/llama-quantize --imatrix <HOME>/home/models/bob/lab/cover-fold/imatrix.gguf <HOME>/home/models/bob/lab/cover-fold/cover-fold-coverx.gguf <HOME>/home/models/bob/lab/cover-fold/cover-fold-Q3_K_M.gguf Q3_K_M\n\n# 12. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/cover-fold/cover-fold-Q4_K_M.gguf --mmproj <HOME>/home/models/bob/lab/cover-fold/cover-fold-reader.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Cut one\",\"from\":\"own-experts\",\"template\":\"lab-local-cut\",\"lessons\":{\"kind\":\"set\",\"set\":\"skills-mix\",\"chunks\":64},\"smaller\":{\"cut\":{\"how\":\"busiest\",\"keep\":64},\"files\":[\"Q4_K_M\"],\"measure\":true,\"try\":true,\"sight\":true},\"test\":{\"compare\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Experts Q4's file is already a running file (Q4_K_M). Making running files needs the full-size copy (F16 or BF16). Untick Make the running files, or start from a full-size copy."
+      ],
+      "notes": [
+        "Try it first already tests Experts Q4 with every expert on, so that's the score to compare with."
+      ],
+      "skills": [
+        "coding",
+        "chat",
+        "tools",
+        "writing",
+        "lessons"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Read the lesson set"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts the lessons use"
+        },
+        {
+          "id": "try",
+          "label": "Try it first: test with only the kept experts switched on"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to 64 experts per layer"
+        },
+        {
+          "id": "reader",
+          "label": "Take out sight (hearing stays)"
+        },
+        {
+          "id": "imatrix",
+          "label": "Measure which weights matter most"
+        },
+        {
+          "id": "quantize",
+          "label": "Make the Q4_K_M running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        }
+      ],
+      "text": "# Template: Lab local cut\n\n# 1. Read the lesson set\n# Bob writes the lessons as one text file: <HOME>/home/models/bob/lab/cut-one/lessons.txt\n\n# 2. Count which experts the lessons use\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/experts-q4.gguf -f <HOME>/home/models/bob/lab/cut-one/lessons.txt -o <HOME>/home/models/bob/lab/cut-one/counts.gguf -c 4096 --chunks 64 --fit on\n\n# 3. Try it first: test with only the kept experts switched on\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/experts-q4.gguf -c 8192 --jinja --fit on\n# the Lab test with every expert on, then POST /expert-mask {\"keep\": <the keep list>} and the Lab test again\n# stop here if it scores more than 10 points lower on the Lab test\n\n# 4. Cut to 64 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 64 of 128 experts per layer\n#   from <HOME>/home/own/experts-q4.gguf\n#   to   <HOME>/home/models/bob/lab/cut-one/cut-one-64x.gguf\n\n# 5. Take out sight (hearing stays)\n# Bob's own cutter: copy the reader without its picture part\n#   from <HOME>/home/own/experts-mmproj.gguf\n#   to   <HOME>/home/models/bob/lab/cut-one/cut-one-reader.gguf\n\n# 6. Measure which weights matter most\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/models/bob/lab/cut-one/cut-one-64x.gguf -f <HOME>/home/models/bob/lab/cut-one/lessons.txt -o <HOME>/home/models/bob/lab/cut-one/imatrix.gguf -c 4096 --chunks 64 --fit on\n\n# 7. Make the Q4_K_M running file\n<HOME>/home/brain-engine/llama-quantize --imatrix <HOME>/home/models/bob/lab/cut-one/imatrix.gguf <HOME>/home/models/bob/lab/cut-one/cut-one-64x.gguf <HOME>/home/models/bob/lab/cut-one/cut-one-Q4_K_M.gguf Q4_K_M\n\n# 8. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/cut-one/cut-one-Q4_K_M.gguf --mmproj <HOME>/home/models/bob/lab/cut-one/cut-one-reader.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Dense cut\",\"from\":\"own-dense\",\"lessons\":{\"kind\":\"chats\"},\"smaller\":{\"cut\":{\"keep\":4},\"files\":[\"Q8_0\"],\"hearing\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Dense Q4 can't hear sound, so there's no hearing to take out.",
+        "Dense Q4 isn't a mixture-of-experts brain, so it has no experts to cut.",
+        "Dense Q4's file is already a running file (Q4_K_M). Making running files needs the full-size copy (F16 or BF16). Untick Make the running files, or start from a full-size copy."
+      ],
+      "notes": [],
+      "skills": [
+        "your chats"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Gather your chats with Bob as lessons"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts the lessons use"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to 4 experts per layer"
+        },
+        {
+          "id": "quantize",
+          "label": "Make the Q8_0 running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Dense Q4 too, to compare"
+        }
+      ],
+      "text": "# 1. Gather your chats with Bob as lessons\n# Bob writes the lessons as one text file: <HOME>/home/models/bob/lab/dense-cut/lessons.txt\n\n# 2. Count which experts the lessons use\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/dense-q4.gguf -f <HOME>/home/models/bob/lab/dense-cut/lessons.txt -o <HOME>/home/models/bob/lab/dense-cut/counts.gguf -c 4096 --chunks 200 --fit on\n\n# 3. Cut to 4 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 4 of 0 experts per layer\n#   from <HOME>/home/own/dense-q4.gguf\n#   to   <HOME>/home/models/bob/lab/dense-cut/dense-cut-4x.gguf\n\n# 4. Make the Q8_0 running file\n<HOME>/home/brain-engine/llama-quantize <HOME>/home/models/bob/lab/dense-cut/dense-cut-4x.gguf <HOME>/home/models/bob/lab/dense-cut/dense-cut-Q8_0.gguf Q8_0\n\n# 5. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/dense-cut/dense-cut-Q8_0.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 6. Test Dense Q4 too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/dense-q4.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"File lessons\",\"from\":\"own-big\",\"lessons\":{\"kind\":\"file\"},\"smaller\":{\"files\":[\"Q6_K\"]}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick the lesson file."
+      ],
+      "notes": [],
+      "skills": [],
+      "steps": [
+        {
+          "id": "quantize",
+          "label": "Make the Q6_K running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Big Experts too, to compare"
+        }
+      ],
+      "text": "# 1. Make the Q6_K running file\n<HOME>/home/brain-engine/llama-quantize <HOME>/home/own/big-experts-bf16.gguf <HOME>/home/models/bob/lab/file-lessons/file-lessons-Q6_K.gguf Q6_K\n\n# 2. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/file-lessons/file-lessons-Q6_K.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 3. Test Big Experts too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/big-experts-bf16.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Grouped cut\",\"from\":\"own-grouped\",\"lessons\":{\"kind\":\"chats\",\"chunks\":30},\"smaller\":{\"cut\":{\"how\":\"busiest\",\"keep\":32}}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Grouped groups its experts, and the Lab can't cut those yet."
+      ],
+      "notes": [],
+      "skills": [
+        "your chats"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Gather your chats with Bob as lessons"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts the lessons use"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to 32 experts per layer"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Grouped too, to compare"
+        }
+      ],
+      "text": "# 1. Gather your chats with Bob as lessons\n# Bob writes the lessons as one text file: <HOME>/home/models/bob/lab/grouped-cut/lessons.txt\n\n# 2. Count which experts the lessons use\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/grouped-q4.gguf -f <HOME>/home/models/bob/lab/grouped-cut/lessons.txt -o <HOME>/home/models/bob/lab/grouped-cut/counts.gguf -c 4096 --chunks 30 --fit on\n\n# 3. Cut to 32 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 32 of 64 experts per layer\n#   from <HOME>/home/own/grouped-q4.gguf\n#   to   <HOME>/home/models/bob/lab/grouped-cut/grouped-cut-32x.gguf\n\n# 4. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/grouped-cut/grouped-cut-32x.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 5. Test Grouped too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/grouped-q4.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"List cut file\",\"from\":\"own-experts\",\"template\":\"plain-cut\",\"smaller\":{\"cut\":{\"how\":\"file\",\"keep\":96,\"file\":\"/keep lists/k.json\"},\"fold\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [],
+      "skills": [],
+      "steps": [
+        {
+          "id": "cut",
+          "label": "Cut to 96 experts per layer"
+        },
+        {
+          "id": "reader",
+          "label": "Copy the picture and sound reader"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Experts Q4 too, to compare"
+        }
+      ],
+      "text": "# Template: Plain cut\n# The same method as a Forge plan (fill in the <...> parts):\n#   {\n#    \"template\": \"plain-cut\",\n#    \"rung\": {\n#     \"keep\": \"N\",\n#     \"from\": \"<teacher>\",\n#     \"counts\": \"<counts file>\"\n#    }\n#   }\n\n# 1. Cut to 96 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 96 of 128 experts per layer\n#   from <HOME>/home/own/experts-q4.gguf\n#   to   <HOME>/home/models/bob/lab/list-cut-file/list-cut-file-96x.gguf\n#   with the expert list \"/keep lists/k.json\"\n\n# 2. Copy the picture and sound reader\n# copy <HOME>/home/own/experts-mmproj.gguf to <HOME>/home/models/bob/lab/list-cut-file/list-cut-file-reader.gguf\n\n# 3. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/list-cut-file/list-cut-file-96x.gguf --mmproj <HOME>/home/models/bob/lab/list-cut-file/list-cut-file-reader.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 4. Test Experts Q4 too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/experts-q4.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"List cut\",\"from\":\"own-experts\",\"lessons\":{\"kind\":\"none\"},\"smaller\":{\"cut\":{\"how\":\"file\",\"keep\":100,\"file\":\"\"},\"sight\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick the expert list file."
+      ],
+      "notes": [],
+      "skills": [],
+      "steps": [
+        {
+          "id": "cut",
+          "label": "Cut to 100 experts per layer"
+        },
+        {
+          "id": "reader",
+          "label": "Take out sight (hearing stays)"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Experts Q4 too, to compare"
+        }
+      ],
+      "text": "# 1. Cut to 100 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 100 of 128 experts per layer\n#   from <HOME>/home/own/experts-q4.gguf\n#   to   <HOME>/home/models/bob/lab/list-cut/list-cut-100x.gguf\n#   with the expert list \n\n# 2. Take out sight (hearing stays)\n# Bob's own cutter: copy the reader without its picture part\n#   from <HOME>/home/own/experts-mmproj.gguf\n#   to   <HOME>/home/models/bob/lab/list-cut/list-cut-reader.gguf\n\n# 3. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/list-cut/list-cut-100x.gguf --mmproj <HOME>/home/models/bob/lab/list-cut/list-cut-reader.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 4. Test Experts Q4 too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/experts-q4.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"No senses\",\"from\":\"own-experts\",\"smaller\":{\"sight\":true,\"hearing\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "The new brain uses Experts Q4's own brain file; only the reader changes. Nothing big is copied."
+      ],
+      "skills": [],
+      "steps": [
+        {
+          "id": "reader",
+          "label": "Take out sight and hearing"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Experts Q4 too, to compare"
+        }
+      ],
+      "text": "# 1. Take out sight and hearing\n# The new brain leaves the reader file behind: <HOME>/home/own/experts-mmproj.gguf\n\n# 2. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/experts-q4.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 3. Test Experts Q4 too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/experts-q4.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Nothing picked\",\"from\":\"own-small-experts\",\"template\":\"coverage-cut-heal\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick at least one way to make it smaller in step 3."
+      ],
+      "notes": [
+        "The new brain uses Small Experts's own brain file; only the reader changes. Nothing big is copied."
+      ],
+      "skills": [],
+      "steps": [
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Small Experts too, to compare"
+        }
+      ],
+      "text": "# Template: Coverage cut and heal\n# The same method as a Forge plan (fill in the <...> parts):\n#   {\n#    \"template\": \"coverage-cut-heal\",\n#    \"rung\": {\n#     \"keep\": \"cover\",\n#     \"cover\": 0.95,\n#     \"strong\": [\n#      \"tools\",\n#      \"coding\",\n#      \"formats\"\n#     ],\n#     \"strong_cover\": 0.99\n#    },\n#    \"heal\": {\n#     \"experts\": \"lora\",\n#     \"epochs\": 1,\n#     \"alpha\": 0.7\n#    }\n#   }\n\n# 1. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/small-experts-f16.gguf --mmproj <HOME>/home/own/small-experts-mmproj.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 2. Test Small Experts too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/small-experts-f16.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"One skill cut\",\"from\":\"own-small-experts\",\"lessons\":{\"kind\":\"set\",\"set\":\"one-skill\"},\"smaller\":{\"cut\":{\"how\":\"cover\",\"keep\":3},\"try\":true,\"tryStop\":false}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Keep between 4 and 31 experts per layer (this brain picks 4 for every word)."
+      ],
+      "notes": [
+        "These lessons have one skill (lessons), so the coverage cut keeps what that one needs. A lesson set with several skills (a \"job\" or \"skill\" on each lesson) protects each of them.",
+        "Try it first already tests Small Experts with every expert on, so that's the score to compare with."
+      ],
+      "skills": [
+        "lessons"
+      ],
+      "steps": [
+        {
+          "id": "lessons",
+          "label": "Sort the lessons by skill"
+        },
+        {
+          "id": "count",
+          "label": "Count which experts lessons uses"
+        },
+        {
+          "id": "try",
+          "label": "Try it first: test with only the kept experts switched on"
+        },
+        {
+          "id": "cut",
+          "label": "Cut to 3 experts per layer"
+        },
+        {
+          "id": "reader",
+          "label": "Copy the picture and sound reader"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        }
+      ],
+      "text": "# 1. Sort the lessons by skill\n# Bob writes one text file per skill (lessons) and one with them all: <HOME>/home/models/bob/lab/one-skill-cut/lessons.txt\n\n# 2. Count which experts lessons uses\n<HOME>/home/brain-engine/llama-imatrix -m <HOME>/home/own/small-experts-f16.gguf -f <HOME>/home/models/bob/lab/one-skill-cut/lessons-lessons.txt -o <HOME>/home/models/bob/lab/one-skill-cut/counts-lessons.gguf -c 4096 --chunks 200 --fit on\n\n# 3. Try it first: test with only the kept experts switched on\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/small-experts-f16.gguf -c 8192 --jinja --fit on\n# the Lab test with every expert on, then POST /expert-mask {\"keep\": <the keep list>} and the Lab test again\n\n# 4. Cut to 3 experts per layer\n# Bob's own cutter (no command-line tool does this yet): keep 3 of 32 experts per layer\n#   from <HOME>/home/own/small-experts-f16.gguf\n#   to   <HOME>/home/models/bob/lab/one-skill-cut/one-skill-cut-3x.gguf\n#   coverage rule: every skill keeps 95% of its routing in every layer, the Forge's keep.py rule\n\n# 5. Copy the picture and sound reader\n# copy <HOME>/home/own/small-experts-mmproj.gguf to <HOME>/home/models/bob/lab/one-skill-cut/one-skill-cut-reader.gguf\n\n# 6. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/one-skill-cut/one-skill-cut-3x.gguf --mmproj <HOME>/home/models/bob/lab/one-skill-cut/one-skill-cut-reader.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {\"recipe\":{\"name\":\"Taken\",\"from\":\"own-dense-full\",\"lessons\":{\"kind\":\"set\",\"set\":\"gone\"},\"smaller\":{\"files\":[\"Q4_K_M\"],\"measure\":true}}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "That lesson set isn't here any more. Pick another one in step 2.",
+        "Measuring before making the running files needs lessons to measure on. Pick a lesson set in step 2, or untick Measure.",
+        "You already have a Lab brain called Taken. Pick another name."
+      ],
+      "notes": [],
+      "skills": [],
+      "steps": [
+        {
+          "id": "quantize",
+          "label": "Make the Q4_K_M running file"
+        },
+        {
+          "id": "test",
+          "label": "Test the new brain"
+        },
+        {
+          "id": "compare",
+          "label": "Test Dense Full too, to compare"
+        }
+      ],
+      "text": "# 1. Make the Q4_K_M running file\n<HOME>/home/brain-engine/llama-quantize <HOME>/home/own/dense-f16.gguf <HOME>/home/models/bob/lab/taken/taken-Q4_K_M.gguf Q4_K_M\n\n# 2. Test the new brain\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/models/bob/lab/taken/taken-Q4_K_M.gguf -c 8192 --jinja --fit on\n# then the Lab test: General knowledge, Picking the right tool, Coding, Following instructions\n\n# 3. Test Dense Full too, to compare\n<HOME>/home/brain-engine/llama-server -m <HOME>/home/own/dense-f16.gguf -c 8192 --jinja --fit on"
+    },
+    "files": {}
+  },
+  "POST /api/lab/plan {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick a brain to start from."
+      ],
+      "notes": [],
+      "skills": [],
+      "steps": [],
+      "text": ""
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"clean\",\"form\":null}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'set')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"clean\",\"form\":{\"set\":\"one-skill\",\"review\":\"none\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "A new lesson set \"One skill, cleaned\" is made next to it. One skill itself is only read, never changed."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"clean\",\"form\":{\"set\":\"skills-mix\",\"lightWeight\":3}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "The hand review's decisions are used: lessons it marked wrong go to the wrong side of the pairs.",
+        "A new lesson set \"Skills mix, cleaned\" is made next to it. Skills mix itself is only read, never changed."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"clean\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick a lesson set."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"nope\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "There's no protocol step by that name."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"pairs\",\"form\":{\"set\":\"one-skill\",\"kind\":\"odd\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "One skill has no wrong answers kept (rejected.jsonl), so it gives marked answers but no pairs. Clean it first with the hand review, or write lessons with the reviewer on.",
+        "Lessons with a style line are left out: style sets are taught to their own models, never to Bob."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"pairs\",\"form\":{\"set\":\"sweepable\",\"kind\":\"style\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"sweep\",\"form\":{\"set\":\"broken-tools\",\"url\":\"http://localhost:9\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "expert-sweep.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "The Brain Engine's address on this computer, like http://127.0.0.1:8090. The sweep only talks to a brain on this computer.",
+        "This set's toolsets.json can't be read. Write the set again, or clean a copy of it."
+      ],
+      "notes": [
+        "Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.",
+        "Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.",
+        "Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card.",
+        "Every kind of lesson in the set (its jobs) is scored on its own, so a setting that helps one and hurts another shows."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"sweep\",\"form\":{\"set\":\"empty-tools\",\"used\":\"\",\"scales\":\"\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "expert-sweep.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "The Brain Engine's address on this computer, like http://127.0.0.1:8090. The sweep only talks to a brain on this computer.",
+        "Give at least one thing to try: experts per word, or layers turned up or down.",
+        "This set's toolsets.json is empty, so the sweep can't ask the brain anything. Write the set again, or clean a copy of it."
+      ],
+      "notes": [
+        "Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.",
+        "Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.",
+        "Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card.",
+        "Every kind of lesson in the set (its jobs) is scored on its own, so a setting that helps one and hurts another shows."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"sweep\",\"form\":{\"set\":\"no-held\",\"url\":\"http://example.com:80\",\"used\":\"+2, -2\",\"scales\":\"x\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "expert-sweep.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "The Brain Engine's address on this computer, like http://127.0.0.1:8090. The sweep only talks to a brain on this computer.",
+        "Turn layers up or down: numbers from 0 to 9, like 0.8,1.2.",
+        "This set has no held-out tool lessons (about 1 in 20 ideas is kept back for checks), so there's nothing fair to score. Pick a bigger set."
+      ],
+      "notes": [
+        "Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.",
+        "Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.",
+        "Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card.",
+        "Every kind of lesson in the set (its jobs) is scored on its own, so a setting that helps one and hurts another shows."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"sweep\",\"form\":{\"set\":\"one-skill\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "expert-sweep.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "The Brain Engine's address on this computer, like http://127.0.0.1:8090. The sweep only talks to a brain on this computer.",
+        "This set has no toolsets.json (Bob's prompt and tools for each lesson), so the sweep can't ask the brain anything. Pick a set written by the Lab's lesson writer, or a cleaned copy of one."
+      ],
+      "notes": [
+        "Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.",
+        "Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.",
+        "Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card.",
+        "Every kind of lesson in the set (its jobs) is scored on its own, so a setting that helps one and hurts another shows."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"sweep\",\"form\":{\"set\":\"sweepable\",\"url\":\" http://127.0.0.1:8090/ \",\"sample\":500}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "expert-sweep.mjs isn't in this model-lab folder yet. Update Bob's source."
+      ],
+      "notes": [
+        "2 held-out chats to score, at most 200 per kind of lesson.",
+        "Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.",
+        "Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.",
+        "Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card.",
+        "Every kind of lesson in the set (its jobs) is scored on its own, so a setting that helps one and hurts another shows."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"sweep\",\"form\":{\"set\":\"text-tools\",\"url\":\"http://[::1]:8090\",\"used\":\"abc\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "expert-sweep.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "Experts per word: whole numbers with a sign, like -2,+2,+4.",
+        "This set's toolsets.json is empty, so the sweep can't ask the brain anything. Write the set again, or clean a copy of it."
+      ],
+      "notes": [
+        "Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.",
+        "Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.",
+        "Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card.",
+        "Every kind of lesson in the set (its jobs) is scored on its own, so a setting that helps one and hurts another shows."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {\"tool\":\"sweep\",\"form\":{}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "expert-sweep.mjs isn't in this model-lab folder yet. Update Bob's source.",
+        "Pick a lesson set.",
+        "The Brain Engine's address on this computer, like http://127.0.0.1:8090. The sweep only talks to a brain on this computer."
+      ],
+      "notes": [
+        "Nothing in the brain file changes: the sweep only turns the engine's live switches, and puts them back at the end. It needs a Brain Engine with the live switches (experts per word, dials, expert mask); an older one skips the trials it can't do.",
+        "Its answers are kept apart, each marked with the setting it was made under: for checks and benchmarks only, never lessons or pairs.",
+        "Only one card test at a time: don't sweep while a game, a benchmark or another test is using the card."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/protocol/check {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "There's no protocol step by that name."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/step/check {\"id\":\"eval-sets\",\"form\":{\"set\":\"nope\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "make-checks.mjs isn't in this copy's model-lab folder yet."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/step/check {\"id\":\"pii-scrub\",\"form\":null}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'set')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/step/check {\"id\":\"pii-scrub\",\"form\":{\"set\":\"skills-mix\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "A new lesson set \"Skills mix, scrubbed\" is made. Skills mix itself is only read.",
+        "If anything private is still there after the scrub, it stops and keeps nothing."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/step/check {\"id\":\"pii-scrub\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick a lesson set."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/step/check {\"id\":\"toString\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "That step doesn't run from here yet."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/step/check {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "That step doesn't run from here yet."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/write/plan {\"write\":null}": {
+    "status": 400,
+    "body": {
+      "error": "Cannot read properties of null (reading 'name')"
+    },
+    "files": {}
+  },
+  "POST /api/lab/write/plan {\"write\":{\"name\":\" Skills\\nmix \",\"teacher\":\"own-dense\",\"skills\":[\"coding\",\"coding\",\"nope\",5],\"count\":0.3}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "There's already a lesson set called Skills mix from this teacher. Bob carries on with it: the lessons it has stay, and he writes the rest.",
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "A teacher teaches best when it's at least as good as the brain you'll teach: the brain you're going to cut is often the best teacher here."
+      ],
+      "hours": 1,
+      "file": "<HOME>/home/inn/bob/lab/lessons/skills-mix/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/write/plan {\"write\":{\"name\":\"New set\",\"teacher\":\"own-small-experts\",\"skills\":[\"tools\"],\"count\":1234,\"think\":\"on\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "A teacher teaches best when it's at least as good as the brain you'll teach: the brain you're going to cut is often the best teacher here."
+      ],
+      "hours": 9,
+      "file": "<HOME>/home/inn/bob/lab/lessons/new-set/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/write/plan {\"write\":{\"name\":\"Skills mix\",\"teacher\":\"own-experts\",\"skills\":\"chat\",\"count\":\"50000\"}}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "You already have a lesson set called Skills mix, from another teacher. Pick another name."
+      ],
+      "notes": [
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "A teacher teaches best when it's at least as good as the brain you'll teach: the brain you're going to cut is often the best teacher here."
+      ],
+      "hours": 139,
+      "file": "<HOME>/home/inn/bob/lab/lessons/skills-mix/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/write/plan {\"write\":{\"name\":\"Skills mix\",\"teacher\":\"own-experts\",\"skills\":[\"chat\"],\"mine\":true,\"count\":3}}": {
+    "status": 200,
+    "body": {
+      "problems": [],
+      "notes": [
+        "I don't know this teacher's licence. Check its model card says you may train other brains on what it writes.",
+        "A teacher teaches best when it's at least as good as the brain you'll teach: the brain you're going to cut is often the best teacher here."
+      ],
+      "hours": 1,
+      "file": "<HOME>/home/inn/bob/lab/lessons/skills-mix/lessons.jsonl"
+    },
+    "files": {}
+  },
+  "POST /api/lab/write/plan {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Give the lesson set a name.",
+        "Pick a teacher.",
+        "Tick at least one skill."
+      ],
+      "notes": [
+        "A teacher teaches best when it's at least as good as the brain you'll teach: the brain you're going to cut is often the best teacher here."
+      ],
+      "hours": 3,
+      "file": "<HOME>/home/inn/bob/lab/lessons/lab-brain/lessons.jsonl"
+    },
+    "files": {}
+  }
+}

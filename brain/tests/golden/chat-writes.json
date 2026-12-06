@@ -1,0 +1,892 @@
+{
+  "GET /api/chats": {
+    "status": 200,
+    "body": {
+      "chats": [
+        {
+          "id": "main",
+          "title": "Very first words about tabby cats and Starfall",
+          "messages": 18,
+          "lastTouched": 4102444800050,
+          "bytes": 4581,
+          "summary": "We planned the Starfall map and talked about cats.",
+          "pinned": true
+        },
+        {
+          "id": "phone-a1",
+          "title": "(empty chat)",
+          "messages": 1,
+          "lastTouched": 4102444799996,
+          "bytes": 191,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "work-1",
+          "title": "Work: budget (imported)",
+          "from": "chatgpt",
+          "messages": 1,
+          "lastTouched": "<NOW>",
+          "bytes": 150,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "longtitle",
+          "title": "word word word word word word word word word word word word word abc😀",
+          "messages": 1,
+          "lastTouched": 1577836800001,
+          "bytes": 234,
+          "summary": "",
+          "pinned": false
+        },
+        {
+          "id": "empty",
+          "title": "(empty chat)",
+          "messages": 0,
+          "lastTouched": 5,
+          "bytes": 45,
+          "summary": "",
+          "pinned": false
+        }
+      ],
+      "tidied": [
+        {
+          "id": "gone-1",
+          "title": "Trip to Lisbon",
+          "summary": "Planned a trip to Lisbon with the cat sitter.",
+          "from": 1577836800000,
+          "to": 1577836805000,
+          "removed": 1577836809000
+        },
+        {
+          "id": "gone-2",
+          "title": "Old Starfall notes",
+          "summary": "(Bob had no brain loaded when this chat was tidied, so only its title and dates were kept.)",
+          "from": 0,
+          "to": 0,
+          "removed": 1
+        }
+      ]
+    }
+  },
+  "GET /api/chats/save?id=main&as=md": {
+    "status": 200,
+    "type": "text/markdown; charset=utf-8",
+    "disposition": "attachment; filename=\"Bob chat - Very first words about tabby cats and Starfall<MASKED>\"; filename*=UTF-8''Bob%20chat%20-%20Very%20first%20words%20about%20tabby%20cats%20and%20Starfall<MASKED>",
+    "text": "# Very first words about tabby cats and Starfall\n\n_<MASKED>. 16 messages._\n\n---\n\n### You · 2019-12-31 23:59\n\nVery first words about tabby cats and Starfall\n\n---\n\n### Bob · 2019-12-31 23:59\n\nOlder reply with a needle inside it.\n\n_(file: old.png)_\n\n---\n\n### You · 2020-01-01 00:00\n\nOld question 0 about the Starfall map\n\n---\n\n### Bob · 2020-01-01 00:00\n\nOld answer 0: the Starfall map has 0 rooms.\n\n---\n\n### You · 2020-01-01 00:01\n\nOld question 1 about the Starfall map\n\n---\n\n### Bob · 2020-01-01 00:01\n\nOld answer 1: the Starfall map has 1 rooms.\n\n---\n\n### You · 2020-01-01 00:03\n\nOld question 3 about the Starfall map\n\n---\n\n### Bob · 2020-01-01 00:03\n\nOld answer 3: the Starfall map has 3 rooms.\n\n---\n\n### You · 2020-01-01 00:04\n\nOld question 4 about the Starfall map\n\n---\n\n### Bob · 2020-01-01 00:04\n\nOld answer 4: the Starfall map has 4 rooms.\n\n---\n\n### You · 2020-01-01 00:05\n\nOld question 5 about the Starfall map\n\n---\n\n### Bob · 2020-01-01 00:05\n\nOld answer 5: the Starfall map has 5 rooms.\n\n---\n\n### You · 2100-01-01 00:00\n\nDraw my cat Ünïcödé 猫 🐈 please\n\n---\n\n### Bob · 2100-01-01 00:00\n\nHere is your cat.\n\n_(file: cat-1.png)_\n\n---\n\n### You · 2100-01-01 00:00\n\nİstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\n\n---\n\n### You · 2100-01-01 00:00\n\nedited by me now\n"
+  },
+  "GET /api/chats/save?id=nope": {
+    "status": 404,
+    "body": {
+      "error": "No such chat."
+    }
+  },
+  "GET /api/chats/save?id=phone-a1&as=json": {
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "disposition": "attachment; filename=\"Bob chat - (empty chat)<MASKED>\"; filename*=UTF-8''Bob%20chat%20-%20(empty%20chat)<MASKED>",
+    "body": {
+      "bob": "chat",
+      "version": 1,
+      "title": "(empty chat)",
+      "messages": [
+        {
+          "role": "assistant",
+          "at": "2099-12-31T23:59:59.996Z",
+          "content": "reply about Starfall"
+        }
+      ],
+      "started": "2099-12-31T23:59:59.996Z"
+    }
+  },
+  "GET /api/history?session=main&all=1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "o0u0000",
+        "at": 1577836800000,
+        "content": "Old question 0 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o0a0000",
+        "at": 1577836800002,
+        "content": "Old answer 0: the Starfall map has 0 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o1u0000",
+        "at": 1577836860000,
+        "content": "Old question 1 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o1a0000",
+        "at": 1577836860002,
+        "content": "Old answer 1: the Starfall map has 1 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o3u0000",
+        "at": 1577836980000,
+        "content": "Old question 3 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o3a0000",
+        "at": 1577836980002,
+        "content": "Old answer 3: the Starfall map has 3 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o4u0000",
+        "at": 1577837040000,
+        "content": "Old question 4 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o4a0000",
+        "at": 1577837040002,
+        "content": "Old answer 4: the Starfall map has 4 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "o5u0000",
+        "at": 1577837100000,
+        "content": "Old question 5 about the Starfall map",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "o5a0000",
+        "at": 1577837100002,
+        "content": "Old answer 5: the Starfall map has 5 rooms.",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n1u00000",
+        "at": 4102444800000,
+        "content": "Draw my cat Ünïcödé 猫 🐈 please",
+        "versions": [
+          {
+            "text": "Draw my cat",
+            "at": 4102444799995
+          }
+        ],
+        "pics": [
+          {
+            "name": "Tabby the cat",
+            "url": "/refs/a1b2c3d4.png"
+          },
+          {
+            "name": "Tabby",
+            "url": "/refs/eeeeeeee.jpg"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "id": "n1a00000",
+        "at": 4102444800010,
+        "content": "Here is your cat, **Tabby**.",
+        "media": [
+          {
+            "type": "image",
+            "url": "/images/cat-1.png"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "make_image",
+            "ms": 1200
+          }
+        ],
+        "guppi": [
+          {
+            "note": "fast"
+          }
+        ],
+        "fill": {
+          "used": 5000,
+          "ctx": 32768
+        },
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n2u00000",
+        "at": 4102444800020,
+        "content": "İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end",
+        "edited": 4102444800025,
+        "was": "Istanbul",
+        "editedBy": "you",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "n2a00000",
+        "at": 4102444800030,
+        "content": "",
+        "correction": "⚠ the brain stopped",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n3u00000",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "[forgotten: secrets]",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "<NEWID>",
+        "at": 4102444800040,
+        "forgotten": true,
+        "content": "(Forgotten, as you asked.)",
+        "pics": []
+      },
+      {
+        "role": "user",
+        "id": "n4u00000",
+        "at": 4102444800050,
+        "content": "edited by me now",
+        "edited": "<NOW>",
+        "was": "edited by Bob",
+        "versions": [
+          {
+            "at": 4102444800050,
+            "text": "edited by Bob",
+            "said": [
+              {
+                "role": "assistant",
+                "content": "I fixed it again.\nTwice."
+              },
+              {
+                "role": "user",
+                "content": "",
+                "media": [
+                  {
+                    "type": "audio",
+                    "url": "/images/voice.webm"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/history?session=phone-a1&all=1": {
+    "status": 200,
+    "body": [
+      {
+        "role": "user",
+        "id": "p1u00001",
+        "at": 4102444799995,
+        "content": "",
+        "pics": []
+      },
+      {
+        "role": "assistant",
+        "id": "p1a00001",
+        "at": 4102444799996,
+        "content": "reply about Starfall",
+        "pics": []
+      }
+    ]
+  },
+  "GET /api/pins?session=main": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "pins": [
+        {
+          "id": "n4u00000",
+          "role": "user",
+          "at": 4102444800050,
+          "text": "edited by me now"
+        }
+      ]
+    }
+  },
+  "GET /api/topics": {
+    "status": 200,
+    "body": [
+      {
+        "id": "t4",
+        "name": "Pinned but no time",
+        "pinned": true,
+        "spans": [],
+        "messages": 0
+      },
+      {
+        "id": "t1",
+        "name": "Starfall world map",
+        "project": "Starfall 2",
+        "aliases": [
+          "map",
+          null,
+          "Cats"
+        ],
+        "summary": "The game map",
+        "note": "Rooms: 6. The needle room is last.\n\nCats nap a lot.",
+        "open": [
+          "How many doors?"
+        ],
+        "spans": [
+          {
+            "session": "main",
+            "msgIds": [
+              "o1u0000",
+              "oldr0002",
+              "n1u00000",
+              "n1a00000",
+              "o1a0000"
+            ]
+          },
+          {
+            "session": "work-1",
+            "msgIds": [
+              "w0u00001"
+            ]
+          }
+        ],
+        "lastSeen": 4102444800000,
+        "pics": [],
+        "fade": {
+          "n": 3,
+          "unit": "days"
+        },
+        "pinned": false,
+        "messages": 6
+      },
+      {
+        "id": "t3",
+        "name": "Budget",
+        "project": "",
+        "pinned": false,
+        "note": "Q3 is 12",
+        "summary": "Q3 numbers",
+        "spans": [],
+        "lastSeen": 10,
+        "open": [
+          "a",
+          "b"
+        ],
+        "edited": true,
+        "messages": 0
+      }
+    ]
+  },
+  "POST /api/chat/clear {\"forGood\":true}": {
+    "status": 400,
+    "body": {
+      "error": "Delete it for good needs the chat named: send { \"sessionId\": \"main\", \"forGood\": true }."
+    },
+    "files": {}
+  },
+  "POST /api/chat/clear {\"sessionId\":\"cleared-chat\",\"forGood\":true}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "forGood": true
+    },
+    "files": {
+      "home/inn/bob/sessions-cleared.json": "{\"main\":\"0\",\"longtitle\":<NOW>}",
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall map\",\"project\":\"Starfall\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"o1a0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":[0.1,0.2],\"pics\":[]},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"suggested\":{\"note\":\"Cats nap a lot.\",\"summary\":\"\"}},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":true,\"note\":\"\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}",
+      "home/inn/logbook.md": "- <NOW> | chat | chat cleared-chat: deleted for good (Clear chat, your click)\n",
+      "home/inn/bob/sessions/cleared-chat.json": null
+    }
+  },
+  "POST /api/chat/clear {\"sessionId\":\"guest-ab12\"}": {
+    "status": 400,
+    "body": {
+      "error": "A guest chat isn't saved. Start a new one instead."
+    },
+    "files": {}
+  },
+  "POST /api/chat/clear {\"sessionId\":\"longtitle\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "forGood": false
+    },
+    "files": {
+      "home/inn/bob/sessions-cleared.json": "{\"cleared-chat\":1700000000000,\"main\":\"0\",\"longtitle\":<NOW>}",
+      "home/inn/logbook.md": "- <NOW> | chat | chat longtitle: cleared from view (Clear chat, your click)\n"
+    }
+  },
+  "POST /api/chat/msg-delete {\"sessionId\":\"main\",\"id\":\"n2s00000\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "removed": [
+        "n2s00000"
+      ]
+    },
+    "files": {
+      "home/inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Old question 0 about the Starfall map\",\"id\":\"o0u0000\",\"at\":1577836800000},{\"role\":\"assistant\",\"content\":\"Let me look.\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836800001,\"id\":\"o0t0000\",\"media\":[{\"kind\":\"picture\",\"url\":\"/images/a.png\"}]},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 0: the Starfall map has 0 rooms.\",\"id\":\"o0a0000\",\"at\":1577836800002},{\"role\":\"user\",\"content\":\"Old question 1 about the Starfall map\",\"id\":\"o1u0000\",\"at\":1577836860000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836860001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 1: the Starfall map has 1 rooms.\",\"id\":\"o1a0000\",\"at\":1577836860002},{\"role\":\"user\",\"content\":\"Old question 2 about the Starfall map\",\"id\":\"o2u0000\",\"at\":1577836920000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836920001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 2: the Starfall map has 2 rooms.\",\"id\":\"o2a0000\",\"at\":1577836920002},{\"role\":\"user\",\"content\":\"Old question 3 about the Starfall map\",\"id\":\"o3u0000\",\"at\":1577836980000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836980001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 3: the Starfall map has 3 rooms.\",\"id\":\"o3a0000\",\"at\":1577836980002},{\"role\":\"user\",\"content\":\"Old question 4 about the Starfall map\",\"id\":\"o4u0000\",\"at\":1577837040000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837040001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 4: the Starfall map has 4 rooms.\",\"id\":\"o4a0000\",\"at\":1577837040002},{\"role\":\"user\",\"content\":\"Old question 5 about the Starfall map\",\"id\":\"o5u0000\",\"at\":1577837100000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837100001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 5: the Starfall map has 5 rooms.\",\"id\":\"o5a0000\",\"at\":1577837100002},{\"role\":\"user\",\"content\":\"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\",\"text\":\"Draw my cat Ünïcödé 猫 🐈 please\",\"id\":\"n1u00000\",\"at\":4102444800000,\"refs\":[\"a1b2c3d4\",\"ffffffff\",\"Tabby\"],\"versions\":[{\"text\":\"Draw my cat\",\"at\":4102444799995}]},{\"role\":\"assistant\",\"content\":\"Here is your cat.\",\"showText\":\"Here is your cat, **Tabby**.\",\"id\":\"n1a00000\",\"at\":4102444800010,\"media\":[{\"type\":\"image\",\"url\":\"/images/cat-1.png\"}],\"steps\":[{\"tool\":\"make_image\",\"ms\":1200}],\"guppi\":[{\"note\":\"fast\"}],\"fill\":{\"used\":5000,\"ctx\":32768}},{\"role\":\"user\",\"content\":\"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\",\"id\":\"n2u00000\",\"at\":4102444800020,\"edited\":4102444800025,\"was\":\"Istanbul\",\"editedBy\":\"you\"},{\"role\":\"assistant\",\"content\":\"\",\"correction\":\"⚠ the brain stopped\",\"failed\":true,\"id\":\"n2a00000\",\"at\":4102444800030},{\"role\":\"user\",\"content\":\"[forgotten: secrets]\",\"id\":\"n3u00000\",\"at\":4102444800040,\"forgotten\":true},{\"role\":\"assistant\",\"content\":\"(Forgotten, as you asked.)\",\"forgotten\":true,\"at\":4102444800040,\"id\":\"<NEWID>\"},{\"role\":\"user\",\"content\":\"edited by Bob\",\"id\":\"n4u00000\",\"at\":4102444800050},{\"role\":\"assistant\",\"content\":\"I fixed it again.\\nTwice.\",\"id\":\"n4a00000\",\"at\":4102444800060,\"edited\":<NOW>,\"editedBy\":\"you\",\"fill\":{\"used\":1},\"was\":\"I fixed my last line.\",\"edits\":1},{\"role\":\"user\",\"content\":\"\",\"media\":[{\"type\":\"audio\",\"url\":\"/images/voice.webm\"}],\"id\":\"n5u00000\",\"at\":4102444800070}]",
+      "home/inn/logbook.md": "- <NOW> | chat | deleted Bob's message (1 gone)\n"
+    }
+  },
+  "POST /api/chat/msg-delete {\"sessionId\":\"main\",\"id\":\"o0t0000\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "removed": [
+        "o0t0000"
+      ]
+    },
+    "files": {
+      "home/inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Old question 0 about the Starfall map\",\"id\":\"o0u0000\",\"at\":1577836800000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836800001,\"id\":\"o0t0000\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 0: the Starfall map has 0 rooms.\",\"id\":\"o0a0000\",\"at\":1577836800002},{\"role\":\"user\",\"content\":\"Old question 1 about the Starfall map\",\"id\":\"o1u0000\",\"at\":1577836860000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836860001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 1: the Starfall map has 1 rooms.\",\"id\":\"o1a0000\",\"at\":1577836860002},{\"role\":\"user\",\"content\":\"Old question 2 about the Starfall map\",\"id\":\"o2u0000\",\"at\":1577836920000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836920001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 2: the Starfall map has 2 rooms.\",\"id\":\"o2a0000\",\"at\":1577836920002},{\"role\":\"user\",\"content\":\"Old question 3 about the Starfall map\",\"id\":\"o3u0000\",\"at\":1577836980000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836980001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 3: the Starfall map has 3 rooms.\",\"id\":\"o3a0000\",\"at\":1577836980002},{\"role\":\"user\",\"content\":\"Old question 4 about the Starfall map\",\"id\":\"o4u0000\",\"at\":1577837040000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837040001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 4: the Starfall map has 4 rooms.\",\"id\":\"o4a0000\",\"at\":1577837040002},{\"role\":\"user\",\"content\":\"Old question 5 about the Starfall map\",\"id\":\"o5u0000\",\"at\":1577837100000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837100001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 5: the Starfall map has 5 rooms.\",\"id\":\"o5a0000\",\"at\":1577837100002},{\"role\":\"user\",\"content\":\"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\",\"text\":\"Draw my cat Ünïcödé 猫 🐈 please\",\"id\":\"n1u00000\",\"at\":4102444800000,\"refs\":[\"a1b2c3d4\",\"ffffffff\",\"Tabby\"],\"versions\":[{\"text\":\"Draw my cat\",\"at\":4102444799995}]},{\"role\":\"assistant\",\"content\":\"Here is your cat.\",\"showText\":\"Here is your cat, **Tabby**.\",\"id\":\"n1a00000\",\"at\":4102444800010,\"media\":[{\"type\":\"image\",\"url\":\"/images/cat-1.png\"}],\"steps\":[{\"tool\":\"make_image\",\"ms\":1200}],\"guppi\":[{\"note\":\"fast\"}],\"fill\":{\"used\":5000,\"ctx\":32768}},{\"role\":\"user\",\"content\":\"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\",\"id\":\"n2u00000\",\"at\":4102444800020,\"edited\":4102444800025,\"was\":\"Istanbul\",\"editedBy\":\"you\"},{\"role\":\"assistant\",\"content\":\"\",\"correction\":\"⚠ the brain stopped\",\"failed\":true,\"id\":\"n2a00000\",\"at\":4102444800030},{\"role\":\"user\",\"content\":\"[forgotten: secrets]\",\"id\":\"n3u00000\",\"at\":4102444800040,\"forgotten\":true},{\"role\":\"assistant\",\"content\":\"(Forgotten, as you asked.)\",\"forgotten\":true,\"at\":4102444800040,\"id\":\"<NEWID>\"},{\"role\":\"user\",\"content\":\"edited by Bob\",\"id\":\"n4u00000\",\"at\":4102444800050},{\"role\":\"assistant\",\"content\":\"I fixed it again.\\nTwice.\",\"id\":\"n4a00000\",\"at\":4102444800060,\"edited\":<NOW>,\"editedBy\":\"you\",\"fill\":{\"used\":1},\"was\":\"I fixed my last line.\",\"edits\":1},{\"role\":\"user\",\"content\":\"\",\"media\":[{\"type\":\"audio\",\"url\":\"/images/voice.webm\"}],\"id\":\"n5u00000\",\"at\":4102444800070}]",
+      "home/inn/logbook.md": "- <NOW> | chat | deleted Bob's message (1 gone)\n"
+    }
+  },
+  "POST /api/chat/msg-delete {\"sessionId\":\"main\",\"id\":\"o2u0000\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "removed": [
+        "o2u0000",
+        "<NEWID>",
+        "o2a0000"
+      ]
+    },
+    "files": {
+      "home/inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Old question 0 about the Starfall map\",\"id\":\"o0u0000\",\"at\":1577836800000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836800001,\"id\":\"o0t0000\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 0: the Starfall map has 0 rooms.\",\"id\":\"o0a0000\",\"at\":1577836800002},{\"role\":\"user\",\"content\":\"Old question 1 about the Starfall map\",\"id\":\"o1u0000\",\"at\":1577836860000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836860001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 1: the Starfall map has 1 rooms.\",\"id\":\"o1a0000\",\"at\":1577836860002},{\"role\":\"user\",\"content\":\"Old question 3 about the Starfall map\",\"id\":\"o3u0000\",\"at\":1577836980000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836980001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 3: the Starfall map has 3 rooms.\",\"id\":\"o3a0000\",\"at\":1577836980002},{\"role\":\"user\",\"content\":\"Old question 4 about the Starfall map\",\"id\":\"o4u0000\",\"at\":1577837040000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837040001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 4: the Starfall map has 4 rooms.\",\"id\":\"o4a0000\",\"at\":1577837040002},{\"role\":\"user\",\"content\":\"Old question 5 about the Starfall map\",\"id\":\"o5u0000\",\"at\":1577837100000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837100001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 5: the Starfall map has 5 rooms.\",\"id\":\"o5a0000\",\"at\":1577837100002},{\"role\":\"user\",\"content\":\"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\",\"text\":\"Draw my cat Ünïcödé 猫 🐈 please\",\"id\":\"n1u00000\",\"at\":4102444800000,\"refs\":[\"a1b2c3d4\",\"ffffffff\",\"Tabby\"],\"versions\":[{\"text\":\"Draw my cat\",\"at\":4102444799995}]},{\"role\":\"assistant\",\"content\":\"Here is your cat.\",\"showText\":\"Here is your cat, **Tabby**.\",\"id\":\"n1a00000\",\"at\":4102444800010,\"media\":[{\"type\":\"image\",\"url\":\"/images/cat-1.png\"}],\"steps\":[{\"tool\":\"make_image\",\"ms\":1200}],\"guppi\":[{\"note\":\"fast\"}],\"fill\":{\"used\":5000,\"ctx\":32768}},{\"role\":\"user\",\"content\":\"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\",\"id\":\"n2u00000\",\"at\":4102444800020,\"edited\":4102444800025,\"was\":\"Istanbul\",\"editedBy\":\"you\"},{\"role\":\"assistant\",\"content\":\"\",\"correction\":\"⚠ the brain stopped\",\"failed\":true,\"id\":\"n2a00000\",\"at\":4102444800030},{\"role\":\"user\",\"content\":\"[forgotten: secrets]\",\"id\":\"n3u00000\",\"at\":4102444800040,\"forgotten\":true},{\"role\":\"assistant\",\"content\":\"(Forgotten, as you asked.)\",\"forgotten\":true,\"at\":4102444800040,\"id\":\"<NEWID>\"},{\"role\":\"user\",\"content\":\"edited by Bob\",\"id\":\"n4u00000\",\"at\":4102444800050},{\"role\":\"assistant\",\"content\":\"I fixed it again.\\nTwice.\",\"id\":\"n4a00000\",\"at\":4102444800060,\"edited\":<NOW>,\"editedBy\":\"you\",\"fill\":{\"used\":1},\"was\":\"I fixed my last line.\",\"edits\":1},{\"role\":\"user\",\"content\":\"\",\"media\":[{\"type\":\"audio\",\"url\":\"/images/voice.webm\"}],\"id\":\"n5u00000\",\"at\":4102444800070}]",
+      "home/inn/logbook.md": "- <NOW> | chat | deleted your message and Bob's answer (3 gone)\n"
+    }
+  },
+  "POST /api/chat/msg-delete {\"sessionId\":\"main\"}": {
+    "status": 400,
+    "body": {
+      "error": "That message is in the older part of this chat, which Bob keeps summed up. Only the recent part can be changed."
+    },
+    "files": {}
+  },
+  "POST /api/chat/msg-delete {\"sessionId\":\"work-1\",\"id\":\"w1u00001\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "removed": [
+        "w1u00001",
+        "w1a00001"
+      ]
+    },
+    "files": {
+      "home/inn/bob/sessions/work-1.json": "[]",
+      "home/inn/logbook.md": "- <NOW> | chat | deleted your message and Bob's answer (2 gone)\n"
+    }
+  },
+  "POST /api/chat/msg-edit {\"sessionId\":\"main\",\"id\":\"n4a00000\",\"text\":\"   \"}": {
+    "status": 400,
+    "body": {
+      "error": "A message can't be changed to nothing. Press Delete to take it out instead."
+    },
+    "files": {}
+  },
+  "POST /api/chat/msg-edit {\"sessionId\":\"main\",\"id\":\"n4a00000\",\"text\":\" I fixed it again.\\nTwice. \"}": {
+    "status": 400,
+    "body": {
+      "error": "That message already says that. Nothing changed."
+    },
+    "files": {}
+  },
+  "POST /api/chat/msg-edit {\"sessionId\":\"main\",\"id\":\"n4a00000\",\"text\":\"I fixed it again.\\r\\nTwice.\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "id": "n4a00000",
+      "text": "I fixed it again.\nTwice.",
+      "was": "I fixed my last line."
+    },
+    "files": {
+      "home/inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Old question 0 about the Starfall map\",\"id\":\"o0u0000\",\"at\":1577836800000},{\"role\":\"assistant\",\"content\":\"Let me look.\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836800001,\"id\":\"o0t0000\",\"media\":[{\"kind\":\"picture\",\"url\":\"/images/a.png\"}]},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 0: the Starfall map has 0 rooms.\",\"id\":\"o0a0000\",\"at\":1577836800002},{\"role\":\"user\",\"content\":\"Old question 1 about the Starfall map\",\"id\":\"o1u0000\",\"at\":1577836860000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836860001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 1: the Starfall map has 1 rooms.\",\"id\":\"o1a0000\",\"at\":1577836860002},{\"role\":\"user\",\"content\":\"Old question 2 about the Starfall map\",\"id\":\"o2u0000\",\"at\":1577836920000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836920001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 2: the Starfall map has 2 rooms.\",\"id\":\"o2a0000\",\"at\":1577836920002},{\"role\":\"user\",\"content\":\"Old question 3 about the Starfall map\",\"id\":\"o3u0000\",\"at\":1577836980000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836980001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 3: the Starfall map has 3 rooms.\",\"id\":\"o3a0000\",\"at\":1577836980002},{\"role\":\"user\",\"content\":\"Old question 4 about the Starfall map\",\"id\":\"o4u0000\",\"at\":1577837040000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837040001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 4: the Starfall map has 4 rooms.\",\"id\":\"o4a0000\",\"at\":1577837040002},{\"role\":\"user\",\"content\":\"Old question 5 about the Starfall map\",\"id\":\"o5u0000\",\"at\":1577837100000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837100001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 5: the Starfall map has 5 rooms.\",\"id\":\"o5a0000\",\"at\":1577837100002},{\"role\":\"user\",\"content\":\"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\",\"text\":\"Draw my cat Ünïcödé 猫 🐈 please\",\"id\":\"n1u00000\",\"at\":4102444800000,\"refs\":[\"a1b2c3d4\",\"ffffffff\",\"Tabby\"],\"versions\":[{\"text\":\"Draw my cat\",\"at\":4102444799995}]},{\"role\":\"assistant\",\"content\":\"Here is your cat.\",\"showText\":\"Here is your cat, **Tabby**.\",\"id\":\"n1a00000\",\"at\":4102444800010,\"media\":[{\"type\":\"image\",\"url\":\"/images/cat-1.png\"}],\"steps\":[{\"tool\":\"make_image\",\"ms\":1200}],\"guppi\":[{\"note\":\"fast\"}],\"fill\":{\"used\":5000,\"ctx\":32768}},{\"role\":\"user\",\"content\":\"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\",\"id\":\"n2u00000\",\"at\":4102444800020,\"edited\":4102444800025,\"was\":\"Istanbul\",\"editedBy\":\"you\"},{\"role\":\"assistant\",\"content\":\"\",\"correction\":\"⚠ the brain stopped\",\"failed\":true,\"id\":\"n2a00000\",\"at\":4102444800030},{\"role\":\"assistant\",\"content\":\"A step line\",\"step\":true,\"id\":\"n2s00000\",\"at\":4102444800031,\"replaced\":true},{\"role\":\"user\",\"content\":\"[forgotten: secrets]\",\"id\":\"n3u00000\",\"at\":4102444800040,\"forgotten\":true},{\"role\":\"assistant\",\"content\":\"(Forgotten, as you asked.)\",\"forgotten\":true,\"at\":4102444800040,\"id\":\"<NEWID>\"},{\"role\":\"user\",\"content\":\"edited by Bob\",\"id\":\"n4u00000\",\"at\":4102444800050},{\"role\":\"assistant\",\"content\":\"I fixed it again.\\nTwice.\",\"id\":\"n4a00000\",\"at\":4102444800060,\"edited\":<NOW>,\"editedBy\":\"you\",\"fill\":{\"used\":1},\"was\":\"I fixed my last line.\",\"edits\":1},{\"role\":\"user\",\"content\":\"\",\"media\":[{\"type\":\"audio\",\"url\":\"/images/voice.webm\"}],\"id\":\"n5u00000\",\"at\":4102444800070}]",
+      "home/inn/logbook.md": "- <NOW> | chat | you edited Bob's message n4a00000\n"
+    }
+  },
+  "POST /api/chat/msg-edit {\"sessionId\":\"main\",\"id\":\"n4u00000\",\"text\":\"a user message\"}": {
+    "status": 400,
+    "body": {
+      "error": "That message is in the older part of this chat, which Bob keeps summed up. Only the recent part can be changed."
+    },
+    "files": {}
+  },
+  "POST /api/chat/msg-edit {\"sessionId\":\"main\",\"id\":\"nope\",\"text\":\"x\"}": {
+    "status": 400,
+    "body": {
+      "error": "That message is in the older part of this chat, which Bob keeps summed up. Only the recent part can be changed."
+    },
+    "files": {}
+  },
+  "POST /api/chat/redo {\"sessionId\":\"empty\"}": {
+    "status": 400,
+    "body": {
+      "error": "There is no message of yours in this chat to answer again."
+    },
+    "files": {}
+  },
+  "POST /api/chat/redo {\"sessionId\":\"main\",\"id\":\"n4u00000\",\"text\":\"edited by me now \"}": {
+    "status": 400,
+    "body": {
+      "error": "That message already says that. Change the words, or press Try again for a new answer."
+    },
+    "files": {}
+  },
+  "POST /api/chat/redo {\"sessionId\":\"main\",\"id\":\"n4u00000\",\"text\":\"edited by me now\"}": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "id": "n4u00000",
+      "text": "edited by me now",
+      "refs": [],
+      "edited": true
+    },
+    "files": {
+      "home/inn/bob/sessions/main.json": "[{\"role\":\"user\",\"content\":\"Old question 0 about the Starfall map\",\"id\":\"o0u0000\",\"at\":1577836800000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836800001,\"id\":\"o0t0000\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 0: the Starfall map has 0 rooms.\",\"id\":\"o0a0000\",\"at\":1577836800002},{\"role\":\"user\",\"content\":\"Old question 1 about the Starfall map\",\"id\":\"o1u0000\",\"at\":1577836860000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836860001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 1: the Starfall map has 1 rooms.\",\"id\":\"o1a0000\",\"at\":1577836860002},{\"role\":\"user\",\"content\":\"Old question 3 about the Starfall map\",\"id\":\"o3u0000\",\"at\":1577836980000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577836980001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 3: the Starfall map has 3 rooms.\",\"id\":\"o3a0000\",\"at\":1577836980002},{\"role\":\"user\",\"content\":\"Old question 4 about the Starfall map\",\"id\":\"o4u0000\",\"at\":1577837040000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837040001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 4: the Starfall map has 4 rooms.\",\"id\":\"o4a0000\",\"at\":1577837040002},{\"role\":\"user\",\"content\":\"Old question 5 about the Starfall map\",\"id\":\"o5u0000\",\"at\":1577837100000},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"x\"}}}],\"at\":1577837100001,\"id\":\"<NEWID>\"},{\"role\":\"tool\",\"tool_name\":\"read_file\",\"content\":\"file words\"},{\"role\":\"system\",\"content\":\"a nudge\",\"hidden\":true},{\"role\":\"assistant\",\"content\":\"Old answer 5: the Starfall map has 5 rooms.\",\"id\":\"o5a0000\",\"at\":1577837100002},{\"role\":\"user\",\"content\":\"[Picture attached] Draw my cat Ünïcödé 猫 🐈 please\",\"text\":\"Draw my cat Ünïcödé 猫 🐈 please\",\"id\":\"n1u00000\",\"at\":4102444800000,\"refs\":[\"a1b2c3d4\",\"ffffffff\",\"Tabby\"],\"versions\":[{\"text\":\"Draw my cat\",\"at\":4102444799995}]},{\"role\":\"assistant\",\"content\":\"Here is your cat.\",\"showText\":\"Here is your cat, **Tabby**.\",\"id\":\"n1a00000\",\"at\":4102444800010,\"media\":[{\"type\":\"image\",\"url\":\"/images/cat-1.png\"}],\"steps\":[{\"tool\":\"make_image\",\"ms\":1200}],\"guppi\":[{\"note\":\"fast\"}],\"fill\":{\"used\":5000,\"ctx\":32768}},{\"role\":\"user\",\"content\":\"İstanbul ΟΔΟΣ test with the needle lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum  end\",\"id\":\"n2u00000\",\"at\":4102444800020,\"edited\":4102444800025,\"was\":\"Istanbul\",\"editedBy\":\"you\"},{\"role\":\"assistant\",\"content\":\"\",\"correction\":\"⚠ the brain stopped\",\"failed\":true,\"id\":\"n2a00000\",\"at\":4102444800030},{\"role\":\"user\",\"content\":\"[forgotten: secrets]\",\"id\":\"n3u00000\",\"at\":4102444800040,\"forgotten\":true},{\"role\":\"assistant\",\"content\":\"(Forgotten, as you asked.)\",\"forgotten\":true,\"at\":4102444800040,\"id\":\"<NEWID>\"},{\"role\":\"user\",\"content\":\"edited by me now\",\"id\":\"n4u00000\",\"at\":4102444800050,\"versions\":[{\"at\":4102444800050,\"text\":\"edited by Bob\",\"said\":[{\"role\":\"assistant\",\"content\":\"I fixed it again.\\nTwice.\"},{\"role\":\"user\",\"content\":\"\",\"media\":[{\"type\":\"audio\",\"url\":\"/images/voice.webm\"}]}]}],\"was\":\"edited by Bob\",\"edited\":<NOW>,\"edits\":1}]",
+      "home/inn/logbook.md": "- <NOW> | chat | edited message n4u00000 and sent it again\n"
+    }
+  },
+  "POST /api/chat/redo {\"sessionId\":\"main\",\"id\":\"oldr0002\",\"text\":\"older\"}": {
+    "status": 400,
+    "body": {
+      "error": "That message is in the older part of this chat, which Bob keeps summed up. Only the recent part can be edited."
+    },
+    "files": {}
+  },
+  "POST /api/chat/redo {\"sessionId\":\"phone-a1\"}": {
+    "status": 400,
+    "body": {
+      "error": "That message has no words to answer again."
+    },
+    "files": {}
+  },
+  "POST /api/pin {\"kind\":\"chats\",\"id\":\"main\",\"pinned\":true}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        "work-1",
+        "main"
+      ]
+    },
+    "files": {
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"work-1\",\n   \"main\"\n  ],\n  \"pictures\": []\n },\n \"kept\": {},\n \"lastScan\": 0,\n \"lastAsk\": 0,\n \"lastRun\": 5\n}"
+    }
+  },
+  "POST /api/pin {\"kind\":\"chats\",\"id\":\"work-1\",\"pinned\":false}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        "main"
+      ]
+    },
+    "files": {
+      "home/inn/bob/housekeeping.json": "{\n \"pins\": {\n  \"chats\": [\n   \"main\"\n  ],\n  \"pictures\": []\n },\n \"kept\": {},\n \"lastScan\": 0,\n \"lastAsk\": 0,\n \"lastRun\": 5\n}"
+    }
+  },
+  "POST /api/pin {\"kind\":\"films\",\"id\":\"x\"}": {
+    "status": 409,
+    "body": {
+      "error": "Only chats and pictures can be pinned."
+    },
+    "files": {}
+  },
+  "POST /api/pins {\"sessionId\":\"guest-ab12\",\"id\":\"x\"}": {
+    "status": 400,
+    "body": {
+      "error": "Nothing is kept from a guest chat, pins included."
+    },
+    "files": {}
+  },
+  "POST /api/pins {\"sessionId\":\"main\",\"id\":\"missing\"}": {
+    "status": 400,
+    "body": {
+      "error": "That message isn't in this chat's saved part any more."
+    },
+    "files": {}
+  },
+  "POST /api/pins {\"sessionId\":\"main\",\"id\":\"n1u00000\",\"pin\":false}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        {
+          "id": "n4u00000",
+          "role": "user",
+          "at": 4102444800050,
+          "text": "edited by me now"
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob/sessions/main.pins.json": "[\n {\n  \"id\": \"n4u00000\",\n  \"role\": \"user\",\n  \"at\": 4102444800050,\n  \"text\": \"edited by me now\"\n }\n]"
+    }
+  },
+  "POST /api/pins {\"sessionId\":\"main\",\"id\":\"n1u00000\"}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        {
+          "id": "n1u00000",
+          "text": "Draw my cat"
+        }
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/pins {\"sessionId\":\"main\",\"id\":\"n4u00000\",\"again\":1}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        {
+          "id": "n1u00000",
+          "text": "Draw my cat"
+        },
+        {
+          "id": "n4u00000",
+          "role": "user",
+          "at": 4102444800050,
+          "text": "edited by me now"
+        }
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/pins {\"sessionId\":\"main\",\"id\":\"n4u00000\"}": {
+    "status": 200,
+    "body": {
+      "pins": [
+        {
+          "id": "n1u00000",
+          "text": "Draw my cat"
+        },
+        {
+          "id": "n4u00000",
+          "role": "user",
+          "at": 4102444800050,
+          "text": "edited by me now"
+        }
+      ]
+    },
+    "files": {
+      "home/inn/bob/sessions/main.pins.json": "[\n {\n  \"id\": \"n1u00000\",\n  \"text\": \"Draw my cat\"\n },\n {\n  \"id\": \"n4u00000\",\n  \"role\": \"user\",\n  \"at\": 4102444800050,\n  \"text\": \"edited by me now\"\n }\n]"
+    }
+  },
+  "POST /api/topics/accept {\"id\":\"t2\"}": {
+    "status": 200,
+    "body": {
+      "id": "t2",
+      "name": "Cats",
+      "summary": "Tabby",
+      "spans": [
+        {
+          "session": "main",
+          "msgIds": [
+            "n1a00000"
+          ]
+        }
+      ],
+      "lastSeen": 4102444800000,
+      "pinned": false,
+      "edited": true,
+      "note": "Cats nap a lot."
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"o1a0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":null,\"pics\":[]},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"note\":\"Cats nap a lot.\"},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":true,\"note\":\"Q3 is 12\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10,\"open\":[\"a\",\"b\"],\"edited\":true},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}"
+    }
+  },
+  "POST /api/topics/edit {\"id\":\"t3\",\"note\":\"Q3 is 12\",\"summary\":\"Q3\\nnumbers\",\"open\":[\" a \",\"\",\"b\"]}": {
+    "status": 200,
+    "body": {
+      "id": "t3",
+      "name": "Budget",
+      "project": "",
+      "pinned": true,
+      "note": "Q3 is 12",
+      "summary": "Q3 numbers",
+      "spans": [],
+      "lastSeen": 10,
+      "open": [
+        "a",
+        "b"
+      ],
+      "edited": true
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"o1a0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":null,\"pics\":[]},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"suggested\":{\"note\":\"Cats nap a lot.\",\"summary\":\"\"}},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":true,\"note\":\"Q3 is 12\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10,\"open\":[\"a\",\"b\"],\"edited\":true},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}"
+    }
+  },
+  "POST /api/topics/fade {\"id\":\"t1\",\"after\":{\"n\":2.5,\"unit\":\"days\"}}": {
+    "status": 200,
+    "body": {
+      "id": "t1",
+      "name": "Starfall world map",
+      "project": "Starfall 2",
+      "aliases": [
+        "map",
+        null
+      ],
+      "summary": "The game map",
+      "note": "Rooms: 6. The needle room is last.",
+      "open": [
+        "How many doors?"
+      ],
+      "spans": [
+        {
+          "session": "main",
+          "msgIds": [
+            "o1u0000",
+            "o1a0000",
+            "oldr0002",
+            "n1u00000"
+          ]
+        },
+        {
+          "session": "work-1",
+          "msgIds": [
+            "w0u00001"
+          ]
+        }
+      ],
+      "lastSeen": 1577836800100,
+      "pics": [],
+      "fade": {
+        "n": 3,
+        "unit": "days"
+      }
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"o1a0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":null,\"pics\":[],\"fade\":{\"n\":3,\"unit\":\"days\"}},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"note\":\"Cats nap a lot.\"},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":false,\"note\":\"Q3 is 12\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10,\"open\":[\"a\",\"b\"],\"edited\":true},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}"
+    }
+  },
+  "POST /api/topics/fade {\"id\":\"t2\",\"after\":{\"n\":2,\"unit\":\"years\"}}": {
+    "status": 200,
+    "body": {
+      "id": "t2",
+      "name": "Cats",
+      "summary": "Tabby",
+      "spans": [
+        {
+          "session": "main",
+          "msgIds": [
+            "n1a00000"
+          ]
+        }
+      ],
+      "lastSeen": 4102444800000,
+      "pinned": false,
+      "edited": true,
+      "note": "Cats nap a lot.",
+      "fade": null
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"o1a0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":null,\"pics\":[],\"fade\":{\"n\":3,\"unit\":\"days\"}},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"note\":\"Cats nap a lot.\",\"fade\":null},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":false,\"note\":\"Q3 is 12\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10,\"open\":[\"a\",\"b\"],\"edited\":true},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}"
+    }
+  },
+  "POST /api/topics/merge {\"id\":\"t1\",\"into\":\"t1\"}": {
+    "status": 409,
+    "body": {
+      "error": "Pick two different topics."
+    },
+    "files": {}
+  },
+  "POST /api/topics/merge {\"id\":\"t2\",\"into\":\"t1\"}": {
+    "status": 200,
+    "body": {
+      "id": "t1"
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null,\"Cats\"],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\\n\\nCats nap a lot.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"oldr0002\",\"n1u00000\",\"n1a00000\",\"o1a0000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":4102444800000,\"vec\":null,\"pics\":[],\"fade\":{\"n\":3,\"unit\":\"days\"},\"pinned\":false},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":false,\"note\":\"Q3 is 12\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10,\"open\":[\"a\",\"b\"],\"edited\":true},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}",
+      "home/inn/logbook.md": "- <NOW> | topics | merged a topic into t1\n"
+    }
+  },
+  "POST /api/topics/move {\"session\":\"main\",\"msgId\":\"o1a0000\",\"to\":\"t2\"}": {
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":null,\"pics\":[],\"fade\":{\"n\":3,\"unit\":\"days\"}},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\",\"o1a0000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"note\":\"Cats nap a lot.\",\"fade\":null},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":false,\"note\":\"Q3 is 12\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10,\"open\":[\"a\",\"b\"],\"edited\":true},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}"
+    }
+  },
+  "POST /api/topics/pin {\"id\":\"t3\",\"pinned\":false}": {
+    "status": 200,
+    "body": {
+      "id": "t3",
+      "name": "Budget",
+      "project": "",
+      "pinned": false,
+      "note": "Q3 is 12",
+      "summary": "Q3 numbers",
+      "spans": [],
+      "lastSeen": 10,
+      "open": [
+        "a",
+        "b"
+      ],
+      "edited": true
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"o1a0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":null,\"pics\":[]},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"note\":\"Cats nap a lot.\"},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":false,\"note\":\"Q3 is 12\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10,\"open\":[\"a\",\"b\"],\"edited\":true},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}"
+    }
+  },
+  "POST /api/topics/rename {\"id\":\"nope\",\"name\":\"x\"}": {
+    "status": 409,
+    "body": {
+      "error": "No such topic."
+    },
+    "files": {}
+  },
+  "POST /api/topics/rename {\"id\":\"t1\",\"name\":\"  Starfall   world map \",\"project\":\"Starfall 2\"}": {
+    "status": 200,
+    "body": {
+      "id": "t1",
+      "name": "Starfall world map",
+      "project": "Starfall 2",
+      "aliases": [
+        "map",
+        null
+      ],
+      "summary": "The game map",
+      "note": "Rooms: 6. The needle room is last.",
+      "open": [
+        "How many doors?"
+      ],
+      "spans": [
+        {
+          "session": "main",
+          "msgIds": [
+            "o1u0000",
+            "o1a0000",
+            "oldr0002",
+            "n1u00000"
+          ]
+        },
+        {
+          "session": "work-1",
+          "msgIds": [
+            "w0u00001"
+          ]
+        }
+      ],
+      "lastSeen": 1577836800100,
+      "pics": []
+    },
+    "files": {
+      "home/inn/bob/topics.json": "{\"topics\":[{\"id\":\"t1\",\"name\":\"Starfall world map\",\"project\":\"Starfall 2\",\"aliases\":[\"map\",null],\"summary\":\"The game map\",\"note\":\"Rooms: 6. The needle room is last.\",\"open\":[\"How many doors?\"],\"spans\":[{\"session\":\"main\",\"msgIds\":[\"o1u0000\",\"o1a0000\",\"oldr0002\",\"n1u00000\"]},{\"session\":\"work-1\",\"msgIds\":[\"w0u00001\"]}],\"lastSeen\":1577836800100,\"vec\":null,\"pics\":[]},{\"id\":\"t2\",\"name\":\"Cats\",\"summary\":\"Tabby\",\"spans\":[{\"session\":\"main\",\"msgIds\":[\"n1a00000\"]}],\"lastSeen\":4102444800000,\"pinned\":false,\"edited\":true,\"suggested\":{\"note\":\"Cats nap a lot.\",\"summary\":\"\"}},{\"id\":\"t3\",\"name\":\"Budget\",\"project\":\"\",\"pinned\":true,\"note\":\"\",\"summary\":\"Q3 numbers\",\"spans\":[],\"lastSeen\":10},{\"id\":\"t4\",\"name\":\"Pinned but no time\",\"pinned\":true,\"spans\":[]}],\"cursors\":{\"main\":3}}"
+    }
+  }
+}

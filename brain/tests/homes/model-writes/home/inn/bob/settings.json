@@ -1,0 +1,60 @@
+{
+  "setupDone": true,
+  "chatPresets": true,
+  "presetList": [
+    { "id": "p1a2b3c4d", "name": "Tutor", "instructions": "Explain it slowly,\r\nwith one example.\u0007", "brain": "qwen3-4b", "effort": "high", "temperature": 0.456, "tools": ["memory", "howtos", "bogus", "memory"] },
+    { "id": "p00000001", "name": "Quiet", "tools": "none", "temperature": "" },
+    { "id": "pdeadbeef", "name": "   ", "brain": "bad brain!", "effort": "extreme", "temperature": 5, "tools": "some" },
+    "not a preset"
+  ],
+  "cloudHelpers": {
+    "anthropic": { "enabled": true },
+    "openai": { "enabled": true, "model": "gpt-5" },
+    "gemini": { "enabled": false, "model": "gemini-3-pro" }
+  },
+  "ownModels": [
+    { "id": "own-carded", "name": "Carded", "gguf": "<ROOT>/home/own/carded-9b.gguf", "mmproj": "<ROOT>/home/own/carded-mmproj.gguf" },
+    { "id": "own-plain", "name": "Plain", "gguf": "<ROOT>/home/own/plain-1.5b.gguf" },
+    { "id": "own-gone", "name": "Gone 14B", "gguf": "<ROOT>/home/own/gone-14b.gguf" },
+    { "id": "own-dream", "name": "Dreamer", "gguf": "<ROOT>/home/own/dream.gguf" },
+    { "id": "own-broken", "name": "", "gguf": "<ROOT>/home/own/notgguf.gguf" },
+    { "id": "bad id", "name": "Nope", "gguf": "<ROOT>/home/own/plain-1.5b.gguf" }
+  ],
+  "catalogAdded": [
+    {
+      "id": "added-tiny-1b",
+      "name": "Tiny 1B",
+      "quant": "Q4_K_M",
+      "license": "Apache-2.0",
+      "files": [
+        { "url": "https://huggingface.co/someone/Tiny-1B-GGUF/resolve/0123456789abcdef0123456789abcdef01234567/tiny-1b-Q4_K_M.gguf", "role": "gguf", "bytes": 700000000, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+      ],
+      "source": { "repo": "someone/Tiny-1B-GGUF", "commit": "0123456789abcdef0123456789abcdef01234567" }
+    },
+    {
+      "id": "added-gone-3b",
+      "name": "Gone 3B",
+      "files": [
+        { "url": "https://huggingface.co/someone/Gone-3B-GGUF/resolve/89abcdef0123456789abcdef0123456789abcdef/gone-3b-Q4_K_M.gguf", "role": "gguf", "bytes": 2000000000, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+      ],
+      "source": { "repo": "someone/Gone-3B-GGUF", "commit": "89abcdef0123456789abcdef0123456789abcdef" }
+    },
+    {
+      "id": "added-new-2b",
+      "name": "New 2B",
+      "files": [
+        { "url": "https://huggingface.co/someone/New-2B-GGUF/resolve/fedcba9876543210fedcba9876543210fedcba98/new-2b-Q4_K_M.gguf", "role": "gguf", "bytes": 1500000000, "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
+      ],
+      "source": { "repo": "someone/New-2B-GGUF", "commit": "fedcba9876543210fedcba9876543210fedcba98" }
+    }
+  ],
+  "catalogAddedGot": ["added-gone-3b", "added-not-listed"],
+  "catalogRemoved": ["qwen3.8-27b", "gpt-oss-20b", "wan2.2-ti2v-5b", "mistral-7b-nope"],
+  "sessionBrains": { "coding": "qwen3.8-27b", "gaming": "" },
+  "hfGated": true,
+  "housekeeping": { "embedModel": "nomic-embed-text" },
+  "workshop": { "enabled": true },
+  "model3d": true,
+  "labEngine": "brainengine",
+  "downloads": { "concurrent": 2, "resumeOnStart": false }
+}

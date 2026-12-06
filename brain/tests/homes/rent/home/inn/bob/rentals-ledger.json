@@ -1,0 +1,59 @@
+[
+ {
+  "at": 1000,
+  "name": "Old",
+  "usd": 5,
+  "minutes": 3
+ },
+ {
+  "at": 4102444800000,
+  "name": "Future A",
+  "usd": 0.004,
+  "tokensIn": 1200,
+  "tokensOut": 300,
+  "guessed": true
+ },
+ {
+  "at": "4102444800000",
+  "name": "Text time",
+  "usd": "1.5"
+ },
+ {
+  "name": "No time",
+  "usd": 2
+ },
+ "a row of text",
+ 7,
+ {
+  "at": 4102444800001,
+  "usd": "abc"
+ },
+ {
+  "at": 4102444800002,
+  "name": "Negative",
+  "usd": -0.5,
+  "minutes": 0
+ },
+ {
+  "at": 4102444800003,
+  "name": "Machine",
+  "usd": 1.23456,
+  "minutes": 61,
+  "machine": "pod1"
+ },
+ {
+  "at": null,
+  "name": "Null time",
+  "usd": 9
+ },
+ {
+  "at": 4102444800004,
+  "name": "Big",
+  "usd": 10.005
+ },
+ {
+  "at": 4102444800005,
+  "name": "Small",
+  "usd": 0.0001
+ }
+]

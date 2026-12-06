@@ -1,0 +1,7 @@
+{
+ "name": "Shop lessons",
+ "items": [{"skill": "Wood"}, {"skill": "Metal"}],
+ "kinds": ["notes", "steps"],
+ "feedback": {"dropFiles": ["old.txt"]},
+ "count": 10
+}

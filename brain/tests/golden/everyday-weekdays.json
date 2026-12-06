@@ -1,0 +1,77 @@
+{
+  "GET /api/checkins": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "how": "weekdays",
+      "at": "07:30",
+      "hours": 4,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": true
+      },
+      "own": [
+        "check the mail"
+      ],
+      "says": "every weekday at 07:30",
+      "next": "2025-05-12T07:30:00.000Z",
+      "last": null,
+      "ownWaiting": false,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": ""
+    }
+  },
+  "GET /api/everyday/profiles": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "ownerName": "Root",
+      "lockOn": false,
+      "ownerLocked": false,
+      "list": [],
+      "current": "main",
+      "currentPasscode": false,
+      "currentCodeAsked": false,
+      "currentName": "",
+      "guest": false,
+      "max": 8,
+      "minLength": 4
+    }
+  },
+  "GET /api/everyday/today": {
+    "status": 500,
+    "body": {
+      "error": "(reminders(...) || []).filter is not a function"
+    }
+  },
+  "GET /api/weekly": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "week": {
+        "chats": 0,
+        "jobs": 0,
+        "words": 0,
+        "secs": 0,
+        "days": 0,
+        "brains": []
+      },
+      "before": {
+        "chats": 0,
+        "jobs": 0,
+        "words": 0,
+        "secs": 0,
+        "days": 0,
+        "brains": []
+      },
+      "since": ""
+    }
+  }
+}

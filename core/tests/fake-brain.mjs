@@ -4,6 +4,8 @@
 // listens on a free port on 127.0.0.1, printed as the first line: "PORT <n>".
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const send = (res, code, body, type = 'application/json', extra = {}) => {
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra });
@@ -47,6 +49,17 @@ const server = http.createServer(async (req, res) => {
     await wait(300); // the rest comes later: a front door that waits for the whole body is caught here
     for (let i = 1; i < mb; i++) if (!res.write(bigChunk(i))) await new Promise((r) => res.once('drain', r));
     return res.end();
+  }
+  // Raw answers as Bob's brain sends them (server.js serveFile and send with a type, everyday-routes.js's own
+  // writeHead), for the twin test of the Rust brain's raw answers: a picture from FAKE_PAINTER, plain text, a download.
+  if (req.method === 'GET' && p.startsWith('/images/')) {
+    try { return send(res, 200, fs.readFileSync(path.join(process.env.FAKE_PAINTER || '.', path.basename(decodeURIComponent(p.slice(8))))), 'image/png'); }
+    catch { return send(res, 404, { error: 'not found' }); }
+  }
+  if (req.method === 'GET' && p === '/api/trace-log/text') return send(res, 200, 'The monitoring log is empty. Turn it on in Settings, then ask me something.', 'text/plain; charset=utf-8');
+  if (req.method === 'GET' && p === '/api/everyday/spending.csv') {
+    res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="spending.csv"', 'cache-control': 'no-store' });
+    return res.end('\ufeff' + 'Date,Shop,Total,Currency,Category,Note\r\n');
   }
   return send(res, 404, { error: 'not found' });
 });

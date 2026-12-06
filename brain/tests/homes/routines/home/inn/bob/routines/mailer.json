@@ -1,0 +1,55 @@
+{
+ "bobRoutine": 1,
+ "id": "mailer",
+ "name": "Mail to chart",
+ "nodes": [
+  {
+   "id": "n1",
+   "kind": "trigger.mail",
+   "f": {
+    "from": "boss",
+    "subject": "figures"
+   }
+  },
+  {
+   "id": "n2",
+   "kind": "tool",
+   "f": {
+    "tool": "convert_file",
+    "path": "{{n1.text}}",
+    "to": "pdf"
+   }
+  },
+  {
+   "id": "n3",
+   "kind": "out.chat",
+   "f": {
+    "text": "{{n2.result}}"
+   }
+  },
+  {
+   "id": "n4",
+   "kind": "out.made",
+   "f": {
+    "path": "{{n2.text}}"
+   }
+  }
+ ],
+ "wires": [
+  {
+   "from": "n1",
+   "out": "then",
+   "to": "n2"
+  },
+  {
+   "from": "n2",
+   "out": "then",
+   "to": "n3"
+  },
+  {
+   "from": "n3",
+   "out": "then",
+   "to": "n4"
+  }
+ ]
+}

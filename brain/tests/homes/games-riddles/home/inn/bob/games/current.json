@@ -1,0 +1,35 @@
+{
+ "id": "a1b2c3d4e5",
+ "kind": "riddles",
+ "status": "playing",
+ "won": "",
+ "log": [
+  {
+   "who": "app",
+   "text": "A new game.",
+   "at": 1764700000000
+  },
+  {
+   "who": "bob",
+   "text": "Good luck.",
+   "at": 1764700001000
+  }
+ ],
+ "started": 1764700000000,
+ "hints": 0,
+ "level": "normal",
+ "daily": "",
+ "riddles": [
+  4,
+  0,
+  39
+ ],
+ "at": 1,
+ "tries": 2,
+ "solved": 1,
+ "results": [
+  {
+   "ok": true
+  }
+ ]
+}

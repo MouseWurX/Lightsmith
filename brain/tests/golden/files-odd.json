@@ -1,0 +1,31 @@
+{
+  "GET /api/home": {
+    "status": 200,
+    "body": {
+      "folder": "<HOME>/home",
+      "modelsBytes": 0,
+      "modelsText": "0 MB",
+      "enginesBytes": 0,
+      "totalText": "0 MB",
+      "tempLike": "a temporary folder",
+      "synced": "",
+      "cloudWarning": "",
+      "suggested": "/root/Bob",
+      "canMove": false
+    }
+  },
+  "GET /api/made": {
+    "status": 500,
+    "body": {
+      "error": "The \"paths[0]\" argument must be of type string. Received undefined"
+    }
+  },
+  "GET /api/update/status": {
+    "status": 200,
+    "body": {
+      "id": "starting",
+      "error": "",
+      "startedAt": "soon"
+    }
+  }
+}

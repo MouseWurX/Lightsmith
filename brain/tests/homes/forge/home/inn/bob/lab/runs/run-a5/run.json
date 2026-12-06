@@ -1,0 +1,8 @@
+{
+  "id": "run-a5",
+  "pipeline": "alpha",
+  "pipelineStep": 3,
+  "step": "lora",
+  "state": "done",
+  "started": "2026-11-05T15:00:00.000Z"
+}

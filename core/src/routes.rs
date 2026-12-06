@@ -4,6 +4,10 @@
 // test showing the Rust answer equals the Node one; the Node route stays until the switch has been on for everyone.
 // Rows live under /api/core/ only, a prefix the brain never uses (a test reads src/server.js to keep it that way), so a
 // row can't shadow a brain route by accident. A row that takes over a brain route later must say so on purpose.
+//
+// Taking over on purpose: the Rust brain (lightsmith-brain) answers the route groups named in --rust, each ported
+// with a parity test against Node (brain/tests/parity.rs). Off by default. It answers only while the home has no
+// passcode lock and no people's profiles (Brain::may_answer): those doors stay Node's until the lock is ported.
 
 use crate::Body;
 use bytes::Bytes;
@@ -19,6 +23,10 @@ pub struct Ctx {
     pub port: u16,
     pub home: Option<PathBuf>,
     pub plugins: bool,
+    /// Route groups the Rust brain answers (--rust).
+    pub rust: Vec<String>,
+    /// The Rust brain, when any group is on.
+    pub brain: Option<lightsmith_brain::Brain>,
 }
 
 pub struct Route {
@@ -39,6 +47,169 @@ pub fn find(ctx: &Ctx, method: &str, path: &str) -> Option<&'static Route> {
         return None; // the common case: one comparison and on to the brain
     }
     ROUTES.iter().find(|r| r.path == path && r.method == method && (r.on)(ctx))
+}
+
+/// The Rust brain's row for this request, when its group is on and the brain may answer now.
+pub fn rust_route(ctx: &Ctx, method: &str, path: &str) -> Option<&'static lightsmith_brain::Route> {
+    let brain = ctx.brain.as_ref()?;
+    let r = lightsmith_brain::find(&ctx.rust, method, path)?;
+    brain.may_answer().then_some(r)
+}
+
+/// Whether GET /api/events is the Rust agent's (its group is on and the brain may answer now).
+pub fn events_route(ctx: &Ctx, method: &str, path: &str) -> bool {
+    method == "GET" && path == "/api/events" && ctx.rust.iter().any(|g| g == "agent") && ctx.brain.as_ref().is_some_and(|b| b.may_answer())
+}
+
+/// GET /api/events (src/server.js) from the Rust agent: Server-Sent Events, one frame per event as it happens, Bob's
+/// state and the waiting cards first, the beat after 20 seconds of quiet. A thread of the brain's writes the frames;
+/// when the window goes, the body is dropped, the thread sees it and stops, and the bus forgets the listener.
+pub fn events(ctx: &Ctx, req: &Request<hyper::body::Incoming>) -> Response<Body> {
+    if !host_ok(ctx, req) {
+        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
+    }
+    let brain = ctx.brain.as_ref().expect("events_route checked");
+    let (first, rx) = brain.desk().events();
+    let pipe = std::sync::Arc::new(std::sync::Mutex::new(Pipe::default()));
+    let writer = pipe.clone();
+    std::thread::spawn(move || {
+        let mut write = |frame: String| {
+            let mut p = writer.lock().unwrap();
+            if p.gone {
+                return false;
+            }
+            if !frame.is_empty() {
+                p.frames.push_back(Bytes::from(frame));
+                if let Some(w) = p.waker.take() {
+                    w.wake();
+                }
+            }
+            true
+        };
+        lightsmith_brain::agent::live::pump_events(first, rx, std::time::Duration::from_secs(20), &mut write);
+    });
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "text/event-stream")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::CONNECTION, "keep-alive")
+        .body(SseBody(pipe).map_err(|never| match never {}).boxed())
+        .expect("fixed headers")
+}
+
+/// The frames waiting to go out on one events connection.
+#[derive(Default)]
+struct Pipe {
+    frames: std::collections::VecDeque<Bytes>,
+    waker: Option<std::task::Waker>,
+    /// The window went (hyper dropped the body).
+    gone: bool,
+}
+
+/// An events body that never ends by itself.
+struct SseBody(std::sync::Arc<std::sync::Mutex<Pipe>>);
+
+impl hyper::body::Body for SseBody {
+    type Data = Bytes;
+    type Error = std::convert::Infallible;
+    fn poll_frame(self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Result<hyper::body::Frame<Bytes>, Self::Error>>> {
+        let mut p = self.0.lock().unwrap();
+        match p.frames.pop_front() {
+            Some(b) => std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(b)))),
+            None => {
+                p.waker = Some(cx.waker().clone());
+                std::task::Poll::Pending
+            }
+        }
+    }
+}
+
+impl Drop for SseBody {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().gone = true;
+    }
+}
+
+/// Node's front gates (src/server.js), then the Rust handler. Only callers on this computer's own address reach here
+/// (bob-core listens on 127.0.0.1), so Node's isLocal holds when the Host is right.
+pub async fn rust_answer(ctx: &Ctx, r: &lightsmith_brain::Route, req: Request<hyper::body::Incoming>) -> Response<Body> {
+    if !host_ok(ctx, &req) {
+        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "bad host" }));
+    }
+    let method = req.method().as_str().to_string();
+    if method == "POST" && req.headers().get("x-bob").map(|v| v.as_bytes()) != Some(b"1") {
+        return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "missing header" }));
+    }
+    // Node's refuseForeign (src/guard.js): Origin is this address, not marked as another site, and a body a plain web
+    // form can't send (JSON, plain bytes, audio or a picture: OK_TYPES).
+    if method != "GET" && method != "HEAD" {
+        let h = |n: &str| req.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
+        let (origin, site, host) = (h("origin"), h("sec-fetch-site"), h("host"));
+        let foreign = (!origin.is_empty() && origin != format!("http://{host}") && origin != format!("https://{host}"))
+            || (!site.is_empty() && site != "same-origin" && site != "none");
+        if foreign {
+            return json(StatusCode::FORBIDDEN, &serde_json::json!({ "error": "refused (other website)" }));
+        }
+        if !ok_type(&h("content-type")) {
+            return json(StatusCode::UNSUPPORTED_MEDIA_TYPE, &serde_json::json!({ "error": "refused (content type)" }));
+        }
+    }
+    let mut call = lightsmith_brain::Call::get(&req.uri().to_string());
+    call.path = req.uri().path().to_string();
+    call.query = lightsmith_brain::parse_query(req.uri().query().unwrap_or(""));
+    call.method = method;
+    call.privacy_ok = req.headers().get("x-bob-privacy-ok").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    call.content_type = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    if call.method == "POST" {
+        let Ok(bytes) = req.into_body().collect().await.map(|b| b.to_bytes()) else {
+            return json(StatusCode::BAD_REQUEST, &serde_json::json!({ "error": "bad body" }));
+        };
+        call.body = serde_json::from_slice(&bytes).ok();
+        call.raw = bytes.to_vec();
+    }
+    let brain = ctx.brain.as_ref().expect("rust_route checked");
+    brain.activity(&call.method, &call.path);
+    let reply = (r.handle)(brain, &call);
+    answer(reply)
+}
+
+/// A handler's answer as it goes out: JSON with send()'s headers, or raw bytes with their own type and headers.
+/// Node packs text answers with gzip when the browser asks for it (pack-send.js); these go out unpacked, which every
+/// browser takes the same.
+pub fn answer(reply: lightsmith_brain::Reply) -> Response<Body> {
+    let code = StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let Some(raw) = reply.raw.map(|r| *r) else { return json(code, &reply.body) };
+    let mut b = Response::builder().status(code).header(header::CONTENT_TYPE, raw.content_type.as_str());
+    for (k, v) in &raw.headers {
+        match (header::HeaderName::from_bytes(k.as_bytes()), header::HeaderValue::from_str(v)) {
+            (Ok(k), Ok(v)) => b = b.header(k, v),
+            _ => return json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "bad header" })),
+        }
+    }
+    b.body(Full::new(Bytes::from(raw.bytes)).map_err(|never| match never {}).boxed()).unwrap_or_else(|_| json(StatusCode::INTERNAL_SERVER_ERROR, &serde_json::json!({ "error": "bad header" })))
+}
+
+/// guard.js OK_TYPES: /^(application\/json|application\/octet-stream|audio\/[\w.+-]+|image\/[\w.+-]+)(\s*;.*)?$/i, on a
+/// Content-Type already in lower case.
+pub fn ok_type(ct: &str) -> bool {
+    let sub = |rest: &str| -> Option<usize> {
+        let n = rest.bytes().take_while(|c| c.is_ascii_alphanumeric() || b"_.+-".contains(c)).count();
+        (n > 0).then_some(n)
+    };
+    let end = if let Some(r) = ct.strip_prefix("application/json") {
+        Some(ct.len() - r.len())
+    } else if let Some(r) = ct.strip_prefix("application/octet-stream") {
+        Some(ct.len() - r.len())
+    } else if let Some(r) = ct.strip_prefix("audio/").or_else(|| ct.strip_prefix("image/")) {
+        sub(r).map(|n| ct.len() - r.len() + n)
+    } else {
+        None
+    };
+    let Some(end) = end else { return false };
+    let rest = &ct[end..];
+    // JavaScript's \s, then ";" and anything (. stops at a line end).
+    let rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    rest.is_empty() || (rest.starts_with(';') && !rest.contains(['\n', '\r', '\u{2028}', '\u{2029}']))
 }
 
 /// The brain's own rule (src/server.js localHosts): only pages on this computer's own address. A web page elsewhere
@@ -74,7 +245,7 @@ mod tests {
     use super::*;
 
     fn ctx(plugins: bool) -> Ctx {
-        Ctx { port: 7777, home: None, plugins }
+        Ctx { port: 7777, home: None, plugins, rust: vec![], brain: None }
     }
 
     #[test]
@@ -91,6 +262,33 @@ mod tests {
         let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let Ok(server) = std::fs::read_to_string(here.join("../../src/server.js")) else { return };
         assert!(!server.contains("/api/core"), "src/server.js now has an /api/core route: bob-core would shadow it");
+    }
+
+    #[test]
+    fn a_raw_answer_goes_out_with_its_own_type_and_headers() {
+        let r = answer(lightsmith_brain::Reply::bytes(200, "image/png", vec![0x89, b'P', b'N', b'G', 0, 255]).header("Cache-Control", "private, max-age=86400"));
+        assert_eq!(r.status(), StatusCode::OK);
+        let h = |n: &str| r.headers().get(n).map(|v| v.to_str().unwrap().to_string());
+        assert_eq!(h("content-type").as_deref(), Some("image/png"));
+        assert_eq!(h("cache-control").as_deref(), Some("private, max-age=86400"), "Node's extra replaces send()'s own");
+        assert_eq!(h("x-content-type-options").as_deref(), Some("nosniff"));
+        let body = tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(r.into_body().collect()).unwrap().to_bytes();
+        assert_eq!(&body[..], &[0x89, b'P', b'N', b'G', 0, 255]);
+        let r = answer(lightsmith_brain::Reply::bytes_with_head(200, "text/csv; charset=utf-8", b"a".to_vec(), &[("content-disposition", "attachment; filename=\"x.csv\""), ("cache-control", "no-store")]));
+        assert!(r.headers().get("x-content-type-options").is_none(), "a writeHead of its own has only its own headers");
+        assert_eq!(r.headers().get("content-disposition").unwrap(), "attachment; filename=\"x.csv\"");
+        let r = answer(lightsmith_brain::Reply::err(404, "not found"));
+        assert_eq!(r.headers().get("content-type").unwrap(), "application/json");
+    }
+
+    #[test]
+    fn content_types_pass_as_guard_js_lets_them() {
+        for ok in ["application/json", "application/json; charset=utf-8", "application/json ;x", "application/octet-stream", "audio/webm", "audio/webm;codecs=opus", "image/png", "audio/x-wav", "image/svg+xml"] {
+            assert!(ok_type(ok), "{ok}");
+        }
+        for bad in ["", "text/plain", "application/jsonx", "audio/", "audio/webm x", "multipart/form-data", "application/x-www-form-urlencoded", "image/png;\nx"] {
+            assert!(!ok_type(bad), "{bad}");
+        }
     }
 
     #[test]

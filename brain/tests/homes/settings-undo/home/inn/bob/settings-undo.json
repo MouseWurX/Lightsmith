@@ -1,0 +1,26 @@
+[
+ {
+  "id": "k3x9m2pq",
+  "at": 1767225600000,
+  "keys": {
+   "catName": {
+    "before": "Rex",
+    "after": "Tom"
+   }
+  }
+ },
+ {
+  "id": "w7zt4nvy",
+  "at": 1767229200000,
+  "keys": {
+   "tray": {
+    "before": true,
+    "after": false
+   },
+   "language": {
+    "before": null,
+    "after": "a very long setting value that goes well past the sixty characters the list shows"
+   }
+  }
+ }
+]

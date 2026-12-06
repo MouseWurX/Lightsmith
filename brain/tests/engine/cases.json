@@ -1,0 +1,82 @@
+{
+  "_": "Engine command-line parity (tests/engine_args.rs). Each start case is run by Bob's own src/llamacpp.js (node-args.mjs) and by lightsmith-brain's engine builder on the same fixture folder; program, arguments and the environment keys Bob adds must match. <ROOT> is the fixture folder, <PORT> a free port. 'files' are GGUF headers written at the given size (sparse, nothing real). A case's cfg is laid over 'base' (llamacpp merged one level deep).",
+  "files": {
+    "models/Dense-27B-Q3_K_M.gguf": { "size": 13100000000, "kv": { "general.architecture": "qwen35", "general.name": "Dense 27B", "qwen35.context_length": 262144, "qwen35.block_count": 64, "qwen35.attention.head_count_kv": 4, "qwen35.attention.key_length": 256, "qwen35.attention.value_length": 256, "qwen35.full_attention_interval": 4, "tokenizer.chat_template": "{{ messages }}" } },
+    "models/MoE-35B-A3B-Q4_K_M.gguf": { "size": 21200000000, "kv": { "general.architecture": "qwen35moe", "general.name": "MoE 35B A3B", "qwen35moe.context_length": 262144, "qwen35moe.block_count": 40, "qwen35moe.attention.head_count_kv": 2, "qwen35moe.attention.key_length": 256, "qwen35moe.attention.value_length": 256, "qwen35moe.full_attention_interval": 4, "qwen35moe.expert_count": 256, "tokenizer.chat_template": "{{ messages }}" } },
+    "models/mmproj-MoE-35B-A3B.gguf": { "size": 900000000, "kv": { "general.architecture": "clip" } },
+    "models/MoE-35B-A3B-MTP-Q4_K_M.gguf": { "size": 22000000000, "kv": { "general.architecture": "qwen35moe", "general.name": "MoE 35B A3B MTP", "qwen35moe.context_length": 262144, "qwen35moe.block_count": 41, "qwen35moe.attention.head_count_kv": 2, "qwen35moe.attention.key_length": 256, "qwen35moe.attention.value_length": 256, "qwen35moe.full_attention_interval": 4, "qwen35moe.expert_count": 256, "qwen35moe.nextn_predict_layers": 1, "tokenizer.chat_template": "{{ messages }}" }, "tensors": ["blk.0.attn_q.weight", "blk.40.nextn.eh_proj.weight"] },
+    "models/Small-4B-Instruct-Q4_K_M.gguf": { "size": 2500000000, "kv": { "general.architecture": "qwen3", "general.name": "Qwen3 4B Instruct 2507", "qwen3.context_length": 262144, "qwen3.block_count": 36, "qwen3.attention.head_count_kv": 8, "qwen3.attention.key_length": 128, "qwen3.attention.value_length": 128 } },
+    "models/Draft-0.6B-Q8_0.gguf": { "size": 640000000, "kv": { "general.architecture": "qwen3", "general.name": "Draft 0.6B", "qwen3.context_length": 40960, "qwen3.block_count": 28, "tokenizer.chat_template": "{{ messages }}" } },
+    "home/brain-engine/llama-server": { "text": "not a real engine" },
+    "home/brain-engine/bob-brainengine.json": { "text": "{\"version\":\"brain-engine-47b12359\",\"base\":\"b12359\"}" },
+    "home/llama.cpp/llama-server": { "text": "not a real engine" },
+    "home/llama.cpp/bob-llamacpp.json": { "text": "{\"version\":\"b12359\"}" }
+  },
+  "base": {
+    "agentDir": "<ROOT>/home",
+    "innDir": "<ROOT>/home/inn",
+    "dataDir": "<ROOT>/home/inn/bob",
+    "engine": "llamacpp",
+    "gpuVramGB": 16,
+    "models": { "bob": "dense-27b" },
+    "llamacpp": {
+      "exe": "<ROOT>/home/brain-engine/llama-server",
+      "port": "<PORT>",
+      "ctx": 32768,
+      "args": ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"],
+      "models": {
+        "dense-27b": "<ROOT>/models/Dense-27B-Q3_K_M.gguf",
+        "moe-35b": { "gguf": "<ROOT>/models/MoE-35B-A3B-Q4_K_M.gguf", "mmproj": "<ROOT>/models/mmproj-MoE-35B-A3B.gguf" },
+        "moe-35b-mtp": "<ROOT>/models/MoE-35B-A3B-MTP-Q4_K_M.gguf",
+        "small-4b": "<ROOT>/models/Small-4B-Instruct-Q4_K_M.gguf",
+        "draft-0.6b": "<ROOT>/models/Draft-0.6B-Q8_0.gguf"
+      }
+    }
+  },
+  "facts": { "freeRam": 24000000000, "totalRam": 34000000000, "cpus": 16, "cpuModel": "AMD Ryzen 7 7800X3D 8-Core Processor" },
+  "starts": [
+    { "name": "dense 27B Q3_K_M on a 16 GB card, Lamplight (the Conductor drives)", "model": "dense-27b" },
+    { "name": "dense 27B, plain llama.cpp, reading speed Auto and a draft brain", "model": "dense-27b",
+      "cfg": { "readingSpeed": "auto", "llamacpp": { "exe": "<ROOT>/home/llama.cpp/llama-server", "draft": { "model": "draft-0.6b", "max": 16, "min": 1 } } } },
+    { "name": "MoE 35B-A3B with 20 layers of experts on the processor and a picture reader", "model": "moe-35b",
+      "cfg": { "brainPlace": { "moe-35b": { "mode": "hand", "cpuMoe": 20 } } } },
+    { "name": "MoE 35B-A3B, fit places it, 128K chat memory", "model": "moe-35b", "ctx": 131072 },
+    { "name": "MoE 35B-A3B with its own MTP guesser, picked in the Lab", "model": "moe-35b-mtp",
+      "cfg": { "llamacpp": { "turbo": { "moe-35b-mtp": { "on": true, "mtp": true } } } } },
+    { "name": "MoE with MTP, plain llama.cpp: everyday MTP", "model": "moe-35b-mtp",
+      "cfg": { "llamacpp": { "exe": "<ROOT>/home/llama.cpp/llama-server" } } },
+    { "name": "Turbo off", "model": "moe-35b-mtp",
+      "cfg": { "brainMemType": { "moe-35b-mtp": "sharp" }, "llamacpp": { "turbo": { "moe-35b-mtp": { "on": true, "mtp": true } } } },
+      "facts": { "kv": { "has": true, "tiers": true, "q2": true, "sink": true } } },
+    { "name": "Turbo on: smaller chat memory, keep more guesses, sharp start", "model": "moe-35b-mtp",
+      "cfg": { "turbo": true, "turboKeepGuesses": true, "turboSink": true, "turboStandins": true, "brainMemType": { "moe-35b-mtp": "sharp" }, "llamacpp": { "turbo": { "moe-35b-mtp": { "on": true, "mtp": true } } } },
+      "facts": { "kv": { "has": true, "tiers": true, "q2": true, "sink": true } } },
+    { "name": "Turbo on, Progressive 8+2", "model": "moe-35b", "ctx": 65536,
+      "cfg": { "turbo": true, "turboMem": "progressive82" },
+      "facts": { "kv": { "has": true, "tiers": true, "q2": true, "sink": false } } },
+    { "name": "small 4B on the processor, Games first", "model": "small-4b", "cpu": true, "ctx": 8192,
+      "cfg": { "gamesFirst": true, "llamacpp": { "exe": "<ROOT>/home/llama.cpp/llama-server" } } },
+    { "name": "small 4B on the processor, Get ready while you type", "model": "small-4b", "cpu": true,
+      "cfg": { "readyWhileTyping": true, "chatPlaces": false } },
+    { "name": "Engine tuning set by hand", "model": "moe-35b",
+      "cfg": { "engineTuning": { "mode": "hand", "list": [{ "model": "moe-35b", "step": 2048, "cacheMB": 6144, "learn": 64, "doorbell": 1, "ramFloor": 2048 }] } } },
+    { "name": "Let Bob pick, Smaller chat memory, lock brain memory", "model": "moe-35b",
+      "cfg": { "engineTuning": { "mode": "bob" }, "brainMemType": { "moe-35b": "small" }, "lockBrainMemory": true, "copyGuess": true },
+      "facts": { "freeRam": 30000000000 } },
+    { "name": "Long memory: dense 27B stretched to 512K", "model": "dense-27b", "ctx": 524288,
+      "cfg": { "brainCtxStretch": true } },
+    { "name": "GUPPI calibrated this PC", "model": "moe-35b",
+      "facts": { "guppiProfile": { "fitTargetMiB": 1536, "ubCap": 1024, "cap": 4096, "fillSpareMiB": 2048 } } },
+    { "name": "Progressive memory on a Lamplight with tiers", "model": "dense-27b",
+      "cfg": { "brainMemType": { "dense-27b": "progressive" } },
+      "facts": { "kv": { "has": true, "tiers": true } } }
+  ],
+  "exes": [
+    { "name": "Lamplight in the home", "agentDir": "<ROOT>/home", "exists": ["<ROOT>/home/brain-engine/llama-server"] },
+    { "name": "Lamplight switched off", "agentDir": "<ROOT>/home", "brainEngine": false, "exists": ["<ROOT>/home/brain-engine/llama-server", "<ROOT>/home/llama.cpp/bin/llama-server"] },
+    { "name": "one set by hand outside the home", "configured": "<ROOT>/elsewhere/llama-server", "agentDir": "<ROOT>/home", "exists": ["<ROOT>/elsewhere/llama-server", "<ROOT>/home/brain-engine/llama-server"] },
+    { "name": "a set one that is gone", "configured": "<ROOT>/elsewhere/llama-server", "agentDir": "<ROOT>/home", "exists": [] },
+    { "name": "Windows", "agentDir": "<ROOT>/home", "platform": "win32", "exists": ["<ROOT>/home/llama.cpp/Release/llama-server.exe"] },
+    { "name": "nothing anywhere", "agentDir": "<ROOT>/home", "exists": [] }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "style": "dark",
+  "llamacpp": {
+    "ctx": "big",
+    "threads": "8",
+    "args": "fast",
+    "brainEngine": "no"
+  },
+  "models": [
+    "qwen3-4b"
+  ],
+  "catName": 42,
+  "tray": "no",
+  "projectList": "x",
+  "personality": 5,
+  "selfWork": true,
+  "sessionBrains": {
+    "small": 7,
+    "gaming": null
+  },
+  "hands": [],
+  "textSize": "huge",
+  "painter": {
+    "engine": 3,
+    "sdcpp": "fast"
+  },
+  "stt": null,
+  "readingSpeed": "warp",
+  "apuHoldbackGB": "lots",
+  "ollamaKeepAlive": "forever",
+  "downloads": {
+    "pieces": 3,
+    "concurrent": "2"
+  },
+  "tts": {
+    "speed": 9,
+    "voice": "nope"
+  },
+  "defaultsSeen": "all",
+  "remote": {
+    "passcode": 1234
+  }
+}

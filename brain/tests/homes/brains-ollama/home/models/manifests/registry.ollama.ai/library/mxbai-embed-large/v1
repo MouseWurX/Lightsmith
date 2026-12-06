@@ -1,0 +1,10 @@
+{
+ "schemaVersion": 2,
+ "layers": [
+  {
+   "mediaType": "application/vnd.ollama.image.model",
+   "digest": "sha256:mxbai-embed-largev1",
+   "size": 1
+  }
+ ]
+}

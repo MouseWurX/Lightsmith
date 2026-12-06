@@ -1,0 +1,48 @@
+[package]
+name = "lightsmith-brain"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's brain program in Rust, ported from Bob's Node brain (app/src) route by route. Off by default: bob-core answers a route group from here only when --rust names it."
+license = "GPL-3.0-only"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+# Why regex: Bob decides which tool groups a message adds, what counts as a step-by-step plan and what counts as an
+# answer with no result in it with long JavaScript regular expressions (toolbox.js, solo-effort.js). Ported as written
+# (generated from his source by tests/prompts/gen-words.mjs) they pick exactly what his do; hand-written matchers would
+# drift. Only std and Unicode: no SIMD or speed extras are needed for a few short texts.
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+# Why fancy-regex: Bob's honesty and loop checks (said-done.js, honest.js, verify.js, answer-checks.js, loop-help.js)
+# use JavaScript lookbehinds and lookaheads, which the regex crate has no way to run. agent/jsre.rs turns each JS
+# pattern into fancy-regex syntax as written, so the checks match what his do. Its defaults are only std, perf and
+# unicode, on top of the regex crate already here.
+fancy-regex = "0.14"
+# Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
+# memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Why windows-sys: free and total memory (GlobalMemoryStatusEx, what Node's os module reads there), the clock's local
+# offset (SystemTimeToTzSpecificLocalTime, what Node's Date reads there), and test stand-in
+# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Time"] }
+
+[dev-dependencies]
+
+# The parity homes' small programs are shell scripts; on Windows the parity test puts this in their place (see it).
+# Only tests use it.
+[[bin]]
+name = "stand-in"
+path = "tests/support/stand_in.rs"
+test = false
+bench = false
+doc = false
+
+# The engine's life test is its own fake llama-server (see the test), so it runs without libtest.
+[[test]]
+name = "engine_life"
+harness = false

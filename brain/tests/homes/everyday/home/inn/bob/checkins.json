@@ -1,0 +1,22 @@
+{
+ "enabledAt": "2025-05-05T05:05:05.000Z",
+ "lastRun": "2025-05-06T08:15:00.000Z",
+ "ownWaiting": "yes",
+ "last": {
+  "at": "2025-05-06T08:15:00.000Z",
+  "found": [
+   {
+    "title": "A download stopped moving"
+   },
+   "Disk space is low",
+   "",
+   {
+    "title": ""
+   },
+   5,
+   "a",
+   "b",
+   "c"
+  ]
+ }
+}

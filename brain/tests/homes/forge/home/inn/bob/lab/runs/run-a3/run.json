@@ -1,0 +1,8 @@
+{
+  "id": "run-a3",
+  "pipeline": "alpha",
+  "pipelineStep": "2",
+  "step": "harm-eval",
+  "state": "done",
+  "started": "2026-11-05T13:00:00.000Z"
+}

@@ -1,0 +1,37 @@
+{
+ "host": "127.0.0.1",
+ "port": 7777,
+ "engine": "llamacpp",
+ "llamacpp": {
+  "port": 8091,
+  "ctx": 32768,
+  "args": [],
+  "modelArgs": {},
+  "models": {}
+ },
+ "models": {
+  "bob": "",
+  "tinker": "",
+  "ledger": "",
+  "scout": "",
+  "painter": "",
+  "reviewer": ""
+ },
+ "readRoots": [],
+ "readOnlyRoots": [],
+ "projects": {},
+ "remote": {
+  "enabled": false,
+  "passcode": "",
+  "hosts": [],
+  "bindAddress": "0.0.0.0"
+ },
+ "telegram": {
+  "enabled": true,
+  "ownerId": 123456789,
+  "ownerName": "user 123456789",
+  "ownerUser": "@Some_Body",
+  "approve": true,
+  "pictures": "yes"
+ }
+}

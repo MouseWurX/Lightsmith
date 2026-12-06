@@ -1,0 +1,23 @@
+[
+ {
+  "path": "<ROOT>/home/inn/notes/tone.wav",
+  "at": 1764700000000,
+  "tool": "make_music",
+  "song": {
+   "title": "Tone",
+   "style": "test",
+   "lyrics": "la la",
+   "ok": "kept"
+  }
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/float.wav",
+  "at": 1764600000000,
+  "song": "words"
+ },
+ {
+  "path": "<ROOT>/home/inn/notes/song.mp3",
+  "at": 1764500000000,
+  "song": null
+ }
+]

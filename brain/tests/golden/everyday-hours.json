@@ -1,0 +1,66 @@
+{
+  "GET /api/checkins": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "how": "hours",
+      "at": "09:00",
+      "hours": 3,
+      "checks": {
+        "downloads": true,
+        "tasks": true,
+        "schedules": true,
+        "disk": true
+      },
+      "own": [],
+      "says": "every 3 hours",
+      "next": "2025-05-09T15:00:00.000Z",
+      "last": {
+        "at": "",
+        "found": [
+          "x"
+        ]
+      },
+      "ownWaiting": false,
+      "checkLabels": {
+        "downloads": "Downloads that failed or stopped moving",
+        "tasks": "Tasks that failed or wait for your OK",
+        "schedules": "Scheduled jobs that didn't finish",
+        "disk": "Disk space running low"
+      },
+      "smallBrain": "Gemma 4 E4B"
+    }
+  },
+  "GET /api/everyday/today": {
+    "status": 200,
+    "body": {
+      "checkin": null,
+      "weather": null,
+      "reminders": [],
+      "schedules": []
+    }
+  },
+  "GET /api/weekly": {
+    "status": 200,
+    "body": {
+      "on": false,
+      "week": {
+        "chats": 0,
+        "jobs": 0,
+        "words": 0,
+        "secs": 0,
+        "days": 0,
+        "brains": []
+      },
+      "before": {
+        "chats": 0,
+        "jobs": 0,
+        "words": 0,
+        "secs": 0,
+        "days": 0,
+        "brains": []
+      },
+      "since": ""
+    }
+  }
+}

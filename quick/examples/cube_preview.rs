@@ -3,7 +3,7 @@
 // takes on this processor. Made-up picks (128 experts, 48 floors, 8 a word), nothing read from the computer.
 //
 //   cargo run --release --example cube_preview -- out.ppm
-use bob_quick::cube::Cube;
+use bob_quick::cube::{logic::View, Cube};
 use egui::{pos2, vec2, Color32, Rect};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use serde_json::{json, Value};
@@ -88,6 +88,29 @@ fn main() {
     for p in &buf { ppm.extend_from_slice(&p[..3]); }
     std::fs::write(&path, ppm).expect("write the picture");
     eprintln!("wrote {}", path);
+    // The same three, turned by hand (drag to turn, the wheel to zoom): a little round, over the top, from below.
+    let views = [View::default().dragged(60.0, 0.0), View::default().dragged(110.0, 40.0), View::default().dragged(30.0, 150.0)];
+    for (c, v) in sc.cubes.iter_mut().zip(views) { c.view = v; }
+    sc.cubes[2].zoom = 0.8;
+    let tt = t;
+    let cubes = &mut sc.cubes;
+    run(&ctx, &mut r, &mut buf, w, h, t, &mut |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show_inside(ui, |ui| {
+            for (k, c) in cubes.iter_mut().enumerate() {
+                let cell = Rect::from_min_size(pos2(k as f32 * 320.0, 0.0), vec2(320.0, h as f32));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(cell.shrink(16.0)), |ui| {
+                    ui.vertical_centered(|ui| ui.label(egui::RichText::new(["Turned a little", "Turned and tipped", "From below, zoomed out"][k]).color(Color32::from_rgb(200, 210, 214))));
+                    c.ui_at(ui, ACCENT, true, tt);
+                });
+            }
+        });
+    });
+    let turned = path.replace(".ppm", "-turned.ppm");
+    let mut ppm = format!("P6\n{} {}\n255\n", w, h).into_bytes();
+    for p in &buf { ppm.extend_from_slice(&p[..3]); }
+    std::fs::write(&turned, ppm).expect("write the picture");
+    eprintln!("wrote {}", turned);
+    for c in sc.cubes.iter_mut() { c.view = View::default(); c.zoom = 1.0; }
     for (k, c) in sc.cubes.iter().enumerate() { eprintln!("cube {}: {:?} reveal {:.3} pct {}", k, c.stats, c.st.reveal, c.st.load_pct); }
 
     // How long a frame takes in quick view's own window size, while words stream at 60 a second and the lantern sways.
@@ -137,6 +160,25 @@ fn main() {
         }
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
         eprintln!("{}: {:.1}% of one core (60 words a second, 30 frames a second)", name, ms / (secs * 1000.0) * 100.0);
+    }
+    // What a slow turn would cost (not built): turning changes the view, so every frame the whole cube is drawn again
+    // instead of copied. Stood in for by a strip 1 point taller or shorter each frame, which forces the same full
+    // redraw (resting cube, lit blocks, window picture). At rest and while words stream, in quick view's layout.
+    for (name, k) in [("at rest", 0usize), ("words streaming", 1usize)] {
+        let t0 = Instant::now();
+        for i in 0..n {
+            if k == 1 { sc.step(t); }
+            let tt = t;
+            let c = &mut sc.cubes[k];
+            let strip = if i % 2 == 0 { 280.0 } else { 279.0 };
+            run(&ctx, &mut r, &mut buf, w, h, t, &mut |ui| {
+                egui::Panel::top("cube").exact_size(strip).show_inside(ui, |ui| { c.ui_at(ui, ACCENT, true, tt); });
+                egui::CentralPanel::default().show_inside(ui, |ui| { for i in 0..12 { ui.label(format!("A line of the chat, number {}, that stays where it is while the cube lights up.", i)); } });
+            });
+            t += 1.0 / 60.0;
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        eprintln!("a turning frame, {}: {:.2} ms, so {:.1}% of one core at 10 frames a second, {:.1}% at 30", name, ms, ms, ms * 3.0);
     }
     // and at rest: no frames are asked for at all; one redraw of the same picture costs
     let t0 = Instant::now();

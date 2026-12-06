@@ -1,0 +1,32 @@
+{
+  "host": "127.0.0.1",
+  "port": 7777,
+  "engine": "llamacpp",
+  "llamacpp": {
+    "port": 8091,
+    "ctx": 65536,
+    "args": ["-np", "2", "-fa", "on"],
+    "modelArgs": {},
+    "models": {
+      "qwen3-coder-30b": { "gguf": "<ROOT>/home/hand/Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf" },
+      "qwen3-8b-q8": "<ROOT>/home/hand/Qwen3-8B-Q8_0.gguf",
+      "gpt-oss-20b": "<ROOT>/home/hand/gpt-oss-20b-MXFP4.gguf"
+    }
+  },
+  "models": {
+    "bob": "qwen3.6-35b-a3b-q3",
+    "tinker": "qwen3-coder-30b",
+    "ledger": "",
+    "scout": "granite4:small-h",
+    "painter": "",
+    "reviewer": "qwen3.6-35b-a3b"
+  },
+  "readRoots": [],
+  "readOnlyRoots": [],
+  "projects": {},
+  "painter": { "engine": "sdcpp", "sdcpp": { "timeoutSeconds": 300, "videoFormat": "webm", "image": null, "video": null } },
+  "comfy": { "url": "http://127.0.0.1:8188", "workflowFile": "", "promptNodeId": "", "timeoutSeconds": 300 },
+  "stt": { "provider": "whispercpp" },
+  "remote": { "enabled": false, "passcode": "", "hosts": [], "bindAddress": "0.0.0.0" },
+  "cloud": []
+}

@@ -3,18 +3,18 @@
 // every layer a floor; it builds itself as a brain loads (Dissolve, or Vase then fill), comes apart as it's let go
 // (Drain or Erode), and lights up with the experts he really uses, word by word, as he writes.
 //
-// The owner's picks (Dec 2 2026): the cube hangs in a lantern cage squared to it (bars along the cube's own edges, a
-// small roof with a ring and a chain, a small foot). The lantern sways gently while Bob thinks and hangs still with
+// The owner's picks (Dec 2 2026): the cube itself is the lantern, with nothing round it (no cage, roof, foot, ring or
+// chain), and lit experts are see-through glass. The lantern sways gently while Bob thinks and hangs still with
 // animation off. Live experts are strictly real time (cube/logic.rs Lights): lit at full strength on the first frame
 // after the engine uses one, dark on the next frame that shows a newer word without it; softening is only in how a lit
 // block looks (shading, a halo), never in timing. Real blocks: a lit top and two shaded sides.
 //
 // Cheap on the processor (quick view draws with no graphics card, and the brain has the graphics card's memory): the
-// cube is one picture, put together by hand (Comp). The resting cube and the cage's front are drawn once, only redrawn
+// cube is one picture, put together by hand (Comp). The resting cube and the ring are drawn once, only redrawn
 // when they change (a new brain, a load in or out, a resize), with only the faces that can be seen. Every lit block
 // has the same shape, so it is drawn once per colour, halo included, and copied into place for each lit expert. A new
 // word costs a copy of the resting cube, a few hundred small copies and one picture handed to the window, which draws
-// it as a single quad. The sway moves that quad in whole pixels (the lantern stays upright on its chain). Frames: at
+// it as a single quad. The sway moves that quad in whole pixels (the lantern stays upright). Frames: at
 // most 30 a second while words stream (each shows every pick since the last, so none is missed and each goes dark on
 // the next frame without it), 28 while only the lantern sways or a load runs, none at rest, minimised or hidden.
 //
@@ -23,20 +23,22 @@
 // then a `cube: Cube` (Cube::from_env()) in App, events fed with `self.cube.on_event(&ev)` where it drains self.rx,
 // `self.cube.ui(ui, ACCENT, still)` in the space it should fill, and its stream opened at `cube.events_path()`
 // (bob_talk::net::Bob::listen_at) instead of /api/events, which still carries every chat event.
+// `from_env` also keeps the cube's hand-turning settings in a small file of its own (`saved_path`).
 pub mod logic;
 
 use egui::epaint::{Mesh, WHITE_UV};
 use egui::{pos2, vec2, Color32, Pos2, Rect, Sense, Shape, Ui, UiBuilder};
-use logic::{Layout, LoadStyle, State, UnloadStyle, SKILL_LOOKS};
+use logic::{Layout, LoadStyle, State, UnloadStyle, View, SKILL_LOOKS};
 use serde_json::Value;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const C30: f32 = 0.866_025_4;
-const M: f32 = 0.06; // the cage's margin round the cube
+const LIT_GLASS: f32 = 0.25; // how solid a lit expert is: below 1 so the ones behind it show through
 const GREY: (u8, u8, u8) = (0x8a, 0x8f, 0x98);
-const BAR: (u8, u8, u8) = (0x7a, 0x85, 0x8b);
-const CHAIN: (u8, u8, u8) = (0x5a, 0x64, 0x6a);
+const ZOOM_MIN: f32 = 0.5;
+const ZOOM_MAX: f32 = 3.0;
 const SWAY_DEG: f32 = 2.2; // how far the lantern swings each way while he thinks
 const SWAY_S: f64 = 3.4; // one swing there and back, in seconds
 
@@ -54,10 +56,68 @@ pub struct Cube {
     ticker: Option<Ticker>,
     lit_t: f64,
     pub next_in: Option<f64>, // seconds until the next frame it asked for; None at rest
-    back: Option<Key>, // the resting cube and the cage's front, drawn once into `comp`'s pictures
-    comp: Comp,        // the cube as one picture: resting cube, lit blocks, cage front, put together by hand
+    back: Option<Key>, // the resting cube, drawn once into `comp`'s pictures
+    comp: Comp,        // the cube as one picture: resting cube and lit blocks, put together by hand
     lit: Option<(Key, u64, f32, Color32)>,
     pub stats: Stats,
+    // Turning and zooming by hand (off by default; BOB_QUICK_CUBE_TURN=1 or the menu turns it on): drag left and
+    // right to turn it, up and down to tip it toward or away, the mouse wheel to zoom; "Reset fNRI Orientation" in
+    // its menu (a click on the cube opens it) puts both back. With a settings file (`from_env` or `with_saved`), the
+    // option, the view and the zoom are kept there and set again on the next run; the view and zoom only while the
+    // option is on, and Reset saves them back to the start.
+    pub turnable: bool,
+    pub view: View,
+    pub zoom: f32,
+    saved: Option<PathBuf>,
+    saved_as: Option<([u32; 10], bool)>, // what the file holds now, so it is written only when something changed
+}
+
+// The cube's settings file: quick-cube.json in BOB_QUICK_CUBE_FILE if set, else the computer's settings folder
+// (Windows %APPDATA%\Lightsmith, Mac ~/Library/Application Support/Lightsmith, Linux $XDG_CONFIG_HOME/lightsmith or
+// ~/.config/lightsmith). The keys are passed in (`env`), so tests never read the real computer's.
+pub fn saved_path(env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    let get = |k: &str| env(k).filter(|v| !v.trim().is_empty()).map(PathBuf::from);
+    if let Some(f) = get("BOB_QUICK_CUBE_FILE") { return Some(f); }
+    let dir = if cfg!(windows) {
+        get("APPDATA")?.join("Lightsmith")
+    } else if cfg!(target_os = "macos") {
+        get("HOME")?.join("Library").join("Application Support").join("Lightsmith")
+    } else {
+        get("XDG_CONFIG_HOME").or_else(|| get("HOME").map(|h| h.join(".config")))?.join("lightsmith")
+    };
+    Some(dir.join("quick-cube.json"))
+}
+
+// What the settings file holds. Anything missing or broken reads as the start (option off, default view, zoom 1).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Saved { pub turnable: bool, pub view: View, pub zoom: f32 }
+impl Default for Saved { fn default() -> Self { Saved { turnable: false, view: View::default(), zoom: 1.0 } } }
+impl Saved {
+    pub fn from_json(v: &Value) -> Saved {
+        let view = v.get("view").and_then(Value::as_array)
+            .and_then(|a| a.iter().map(|x| x.as_f64().map(|f| f as f32)).collect::<Option<Vec<f32>>>())
+            .map(|a| View::from_array(&a)).unwrap_or_default();
+        // from_array squares the view up again, which can move the start view by a hair; snap it back, so Reset
+        // stays greyed out after a run that ended at the start
+        let d = View::default().to_array();
+        let view = if view.to_array().iter().zip(d).all(|(a, b)| (a - b).abs() < 1e-5) { View::default() } else { view };
+        let zoom = v.get("zoom").and_then(Value::as_f64).map(|z| z as f32).filter(|z| z.is_finite()).map_or(1.0, |z| z.clamp(ZOOM_MIN, ZOOM_MAX));
+        Saved { turnable: v.get("turnable").and_then(Value::as_bool).unwrap_or(false), view, zoom }
+    }
+    pub fn to_json(&self) -> Value {
+        serde_json::json!({ "turnable": self.turnable, "view": self.view.to_array(), "zoom": self.zoom })
+    }
+    pub fn read(path: &Path) -> Saved {
+        std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok())
+            .map(|v| Saved::from_json(&v)).unwrap_or_default()
+    }
+    // Written beside the file and then moved into place, so a crash never leaves half a file.
+    pub fn write(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(d) = path.parent().filter(|d| !d.as_os_str().is_empty()) { std::fs::create_dir_all(d)?; }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(&self.to_json()).unwrap_or_default())?;
+        std::fs::rename(&tmp, path)
+    }
 }
 
 // How much the last frames cost, for the preview and measurements.
@@ -65,7 +125,7 @@ pub struct Cube {
 pub struct Stats { pub back_builds: u64, pub lit_builds: u64, pub back_verts: usize, pub lit_verts: usize, pub frames: u64 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Key { rect: [u32; 4], ppp: u32, accent: Color32, gen: u64, reveal: u32, one: bool, lines: u32, halo: bool }
+struct Key { rect: [u32; 4], ppp: u32, accent: Color32, gen: u64, reveal: u32, one: bool, lines: u32, halo: bool, view: [u32; 10] }
 
 impl Default for Cube { fn default() -> Self { Self::new() } }
 
@@ -73,10 +133,24 @@ impl Cube {
     // Off: draws nothing and asks for no stream. `from_env` or `set_on` turns it on.
     pub fn new() -> Self {
         Cube { st: State::new(), on: false, t0: Instant::now(), one_colour: false, halo: true, lines: 0.5, sway_amp: 0.0, sway_t: 0.0, last: 0.0, lit_gen: 0, ticker: None, lit_t: f64::NEG_INFINITY, next_in: None,
-            back: None, comp: Comp::default(), lit: None, stats: Stats::default() }
+            back: None, comp: Comp::default(), lit: None, stats: Stats::default(), turnable: false, view: View::default(), zoom: 1.0, saved: None, saved_as: None }
+    }
+    // Keeps the hand-turning option, the view and the zoom in `path` (read now, written as they change).
+    pub fn with_saved(mut self, path: PathBuf) -> Self {
+        let s = Saved::read(&path);
+        self.turnable |= s.turnable;
+        if self.turnable { self.view = s.view; self.zoom = s.zoom; }
+        self.saved_as = Some((self.view_bits(), self.turnable));
+        self.saved = Some(path);
+        self
     }
     // On when BOB_QUICK_CUBE=1 (off by default, like everything new).
-    pub fn from_env() -> Self { let mut c = Self::new(); c.on = std::env::var("BOB_QUICK_CUBE").is_ok_and(|v| v.trim() == "1"); c }
+    pub fn from_env() -> Self {
+        let mut c = Self::new();
+        c.on = std::env::var("BOB_QUICK_CUBE").is_ok_and(|v| v.trim() == "1");
+        c.turnable = std::env::var("BOB_QUICK_CUBE_TURN").is_ok_and(|v| v.trim() == "1");
+        match saved_path(&|k| std::env::var(k).ok()) { Some(p) => c.with_saved(p), None => c }
+    }
     pub fn set_on(&mut self, on: bool) { self.on = on; }
     pub fn is_on(&self) -> bool { self.on }
     // The caller opens /api/events?cube=1&live=1 while this is true (only then does Bob ask the engine for its picks,
@@ -100,8 +174,11 @@ impl Cube {
     pub fn ui_at(&mut self, ui: &mut Ui, accent: Color32, still: bool, now: f64) -> egui::Response {
         let mut size = ui.available_size();
         if !size.y.is_finite() { size.y = size.x * 1.15; }
-        let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+        let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
         if !self.on || rect.width() < 24.0 || rect.height() < 24.0 { return resp; }
+        if self.turnable { self.handle(ui, &resp); }
+        egui::Popup::menu(&resp).at_pointer_fixed().show(|ui| self.menu(ui)); // a click on the cube opens its menu
+        if !resp.dragged() { self.save(); } // a turn is saved once the drag ends
         self.stats.frames += 1;
         self.st.still = still;
         self.st.tick(now);
@@ -119,23 +196,24 @@ impl Cube {
         let angle = amp * SWAY_DEG.to_radians() * (std::f64::consts::TAU * st_ / SWAY_S).sin() as f32;
 
         let ppp = ui.ctx().pixels_per_point();
-        let g = Geo::new(rect);
+        let g = Geo::new(rect, self.view, self.zoom);
         // The lantern swings on its chain and stays upright (as one hung from a ring does), moved in whole pixels: the
         // pictures are then copied, not resampled, and a frame where it hasn't moved a pixel is the very same picture.
         let reach = g.p(0.5, 0.5, 0.5).y - g.hang.y;
         let dx = (reach * angle.sin() * ppp).round() / ppp;
         let key = Key {
             rect: [rect.min.x.to_bits(), rect.min.y.to_bits(), rect.max.x.to_bits(), rect.max.y.to_bits()], ppp: ppp.to_bits(), accent,
-            gen: self.st.gen, reveal: self.st.reveal.to_bits(), one: self.one_colour || self.st.look.is_none(), lines: self.lines.to_bits(), halo: self.halo,
+            gen: self.st.gen, reveal: self.st.reveal.to_bits(), one: self.one_colour || self.st.look.is_none(), lines: self.lines.to_bits(), halo: self.halo, view: self.view_bits(),
         };
         let aa = 1.0 / ppp;
         let bkey = Key { lines: 0, halo: false, ..key };
         let mut rebuilt = false;
+        if self.back.is_some_and(|b| b.view != bkey.view || b.rect != bkey.rect) { self.comp.sprites.clear(); } // a new shape of block
         if self.back != Some(bkey) {
             let m = self.build_back(&g, accent, key.one, aa);
             self.stats.back_builds += 1;
             self.stats.back_verts = m.vertices.len();
-            self.comp.set_base(&m, &build_front(&g, aa), ppp);
+            self.comp.set_base(&m, &Mesh::default(), ppp, rect);
             self.back = Some(bkey);
             rebuilt = true;
         }
@@ -154,7 +232,7 @@ impl Cube {
         let mut glow = Mesh::default();
         let a = ((rest + 0.35 * share).min(0.5) * 40.0).round() / 40.0; // in small steps, so a near-equal frame is the same picture
         fan(&mut glow, g.p(0.5, 0.5, 0.5), g.s * 1.45, with_alpha(lamp, a));
-        // the whole cube, lit blocks and cage front included: one picture on one quad, cheap to move while it sways
+        // the whole cube, lit blocks included: one picture on one quad, cheap to move while it sways
         let mut back = Mesh::default();
         if let Some(tex) = &self.comp.tex {
             let at = self.comp.rect();
@@ -165,15 +243,11 @@ impl Cube {
         }
 
         let base = rect.intersect(ui.clip_rect());
-        // the chain, from the top of the space to the lantern's ring wherever it has swung to
-        let mut chain = Mesh::default();
-        let ring_top = g.p(0.5, 0.5, 1.0 + M + 0.45) - vec2(0.0, 0.18 * g.s);
-        if ring_top.y > g.hang.y + 1.0 { seg(&mut chain, g.hang, ring_top + vec2(dx, 0.0), 3.0 * g.k(), rgb(CHAIN), aa); }
-        let layers: [Arc<Mesh>; 3] = [Arc::new(glow), Arc::new(back), Arc::new(chain)];
+        let layers: [Arc<Mesh>; 2] = [Arc::new(glow), Arc::new(back)];
         for (k, m) in layers.into_iter().enumerate() {
             if m.vertices.is_empty() { continue; }
             let painter = ui.painter().with_clip_rect(base.shrink(0.002 * (k + 1) as f32)); // its own clip: its own cached primitive
-            if k == 1 && dx != 0.0 { // the glow is the room's light and stays put; the chain is drawn where it hangs
+            if k == 1 && dx != 0.0 { // the glow is the room's light and stays put
                 let mut r = (*m).clone();
                 r.translate(vec2(dx, 0.0));
                 painter.add(Shape::mesh(r));
@@ -197,7 +271,37 @@ impl Cube {
         resp.on_hover_text(self.st.in_words())
     }
 
+    // Drag to turn, the wheel to zoom (a press that barely moves is a click, and opens the menu).
+    fn handle(&mut self, ui: &Ui, resp: &egui::Response) {
+        if resp.dragged() {
+            let d = resp.drag_delta();
+            if d != vec2(0.0, 0.0) { self.view = self.view.dragged(d.x, d.y); }
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        } else if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+            let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+            if wheel != 0.0 { self.zoom = (self.zoom * (wheel / 200.0).exp()).clamp(ZOOM_MIN, ZOOM_MAX); }
+        }
+    }
+    fn view_bits(&self) -> [u32; 10] {
+        let a = self.view.to_array();
+        [a[0].to_bits(), a[1].to_bits(), a[2].to_bits(), a[3].to_bits(), a[4].to_bits(), a[5].to_bits(), a[6].to_bits(), a[7].to_bits(), a[8].to_bits(), self.zoom.to_bits()]
+    }
+
+    // Writes the settings file when the option, the view or the zoom changed since it was last written.
+    fn save(&mut self) {
+        let Some(path) = &self.saved else { return };
+        let now = (self.view_bits(), self.turnable);
+        if self.saved_as == Some(now) { return; }
+        self.saved_as = Some(now);
+        let s = Saved { turnable: self.turnable, view: self.view, zoom: self.zoom };
+        let _ = s.write(path);
+    }
+
     fn menu(&mut self, ui: &mut Ui) {
+        ui.checkbox(&mut self.turnable, "Turn and zoom by hand").on_hover_text("Drag the cube left and right to turn it, up and down to tip it, and use the mouse wheel to zoom.");
+        if ui.add_enabled(self.view != View::default() || self.zoom != 1.0, egui::Button::new("Reset fNRI Orientation")).clicked() { self.view = View::default(); self.zoom = 1.0; ui.close(); }
+        ui.separator();
         let mut live = self.st.live;
         if ui.checkbox(&mut live, "Real experts").on_hover_text("Light up the experts Bob really uses, as he writes. His replies come a little slower while it's on.").changed() { self.st.set_live(live); }
         if self.st.look.is_some() {
@@ -238,24 +342,12 @@ impl Cube {
         }
     }
 
-    // The resting cube and the back of the cage: rebuilt only when it changes.
+    // The resting cube: rebuilt only when it changes.
     fn build_back(&self, g: &Geo, accent: Color32, one: bool, aa: f32) -> Mesh {
         let mut m = Mesh::default();
-        let (lo, hi) = (-M, 1.0 + M);
-        let k = g.k();
-        // back bars, faint (seen through the cube)
-        for t in [0.25, 0.5, 0.75] {
-            let q = lo + (hi - lo) * t;
-            seg(&mut m, g.p(lo, q, lo), g.p(lo, q, hi), 1.0 * k, with_alpha(rgb(BAR), 0.18), aa);
-            seg(&mut m, g.p(q, lo, lo), g.p(q, lo, hi), 1.0 * k, with_alpha(rgb(BAR), 0.18), aa);
-        }
-        // the foot: a short point under the floor
-        let foot = g.p(0.5, 0.5, lo - 0.3);
-        poly(&mut m, &[g.p(hi, lo, lo), g.p(hi, hi, lo), foot], Color32::from_rgb(0x34, 0x3c, 0x41), Some(rgb(BAR)), aa);
-        poly(&mut m, &[g.p(hi, hi, lo), g.p(lo, hi, lo), foot], Color32::from_rgb(0x3c, 0x45, 0x4a), Some(rgb(BAR)), aa);
         let (Some(lay), true) = (&self.st.layout, self.st.reveal > 0.0) else { return m };
         let order = if self.st.reveal < 1.0 { self.st.order() } else { None };
-        let vis = logic::visible(lay, order, self.st.reveal, self.st.wave_on());
+        let vis = logic::visible_from(lay, order, self.st.reveal, self.st.wave_on(), g.sides);
         let cell_px = g.s * C30 * 2.0 / lay.w.max(lay.d) as f32;
         let edges = cell_px >= 6.0;
         for v in vis {
@@ -292,7 +384,7 @@ impl Cube {
             let Some((x, z)) = lay.cell_of(e) else { continue };
             let c = self.lit_colour(f, e, accent, one);
             match tally.iter_mut().find(|t| t.0 == c) { Some(t) => t.1 += 1, None => tally.push((c, 1)) }
-            let depth = (x as f32 + 0.5) / lay.w as f32 + (z as f32 + 0.5) / lay.d as f32 + (f as f32 + 0.5) / lay.floors() as f32;
+            let depth = (g.sides.0 * x as i32 + g.sides.1 * z as i32 + g.sides.2 * f as i32) as f32; // far to near along every axis
             blocks.push((depth, x, z, f, c));
         }
         blocks.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
@@ -318,58 +410,35 @@ impl Cube {
     }
 }
 
-// The front of the cage: bars, corner posts, the roof and the ring (the chain is drawn each frame, as it swings).
-fn build_front(g: &Geo, aa: f32) -> Mesh {
-    let mut m = Mesh::default();
-    let (lo, hi) = (-M, 1.0 + M);
-    let k = g.k();
-    let bar = rgb(BAR);
-    for t in [0.25, 0.5, 0.75] {
-        let q = lo + (hi - lo) * t;
-        seg(&mut m, g.p(hi, q, lo), g.p(hi, q, hi), 1.4 * k, with_alpha(bar, 0.75), aa);
-        seg(&mut m, g.p(q, hi, lo), g.p(q, hi, hi), 1.4 * k, with_alpha(bar, 0.75), aa);
-    }
-    for (a, b) in [((hi, hi), (hi, hi)), ((hi, lo), (hi, lo)), ((lo, hi), (lo, hi))] { seg(&mut m, g.p(a.0, a.1, lo), g.p(b.0, b.1, hi), 3.0 * k, bar, aa); }
-    seg(&mut m, g.p(hi, lo, lo), g.p(hi, hi, lo), 3.5 * k, bar, aa);
-    seg(&mut m, g.p(lo, hi, lo), g.p(hi, hi, lo), 3.5 * k, bar, aa);
-    let top = [g.p(lo, lo, hi), g.p(hi, lo, hi), g.p(hi, hi, hi), g.p(lo, hi, hi)];
-    let apex = g.p(0.5, 0.5, hi + 0.45);
-    for i in 0..4 { seg(&mut m, top[i], top[(i + 1) % 4], 3.5 * k, bar, aa); }
-    for t in top { seg(&mut m, t, apex, 2.5 * k, bar, aa); }
-    let r = 0.09 * g.s;
-    let ring = pos2(apex.x, apex.y - r);
-    let n = 24;
-    for i in 0..n {
-        let a0 = i as f32 / n as f32 * std::f32::consts::TAU;
-        let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
-        seg(&mut m, ring + vec2(a0.cos(), a0.sin()) * r, ring + vec2(a1.cos(), a1.sin()) * r, 3.0 * k, bar, aa);
-    }
-    m
-}
-
-// One projection for the cube and its cage: u and v across, w up; (0..1)^3 is the cube.
-#[derive(Clone, Copy, Debug)]
-struct Geo { s: f32, ox: f32, oy: f32, hang: Pos2 }
+struct Geo { s: f32, ox: f32, oy: f32, hang: Pos2, m: [[f32; 3]; 3], sides: (i32, i32, i32) }
 impl Geo {
-    fn new(r: Rect) -> Geo {
-        let s = (r.width() / 2.3).min(r.height() / 2.55).max(4.0);
-        let free = (r.height() - 2.31 * s).max(0.0);
-        let oy = r.top() + free * 0.6 + 1.19 * s; // the spare room goes to the chain, a little under the foot
-        Geo { s, ox: r.center().x, oy, hang: pos2(r.center().x, r.top()) }
+    fn new(r: Rect, view: View, zoom: f32) -> Geo {
+        let s = (r.width() / 2.3).min(r.height() / 2.3).max(4.0) * zoom;
+        let oy = r.center().y; // the cube alone, in the middle of its space
+        Geo { s, ox: r.center().x, oy, hang: pos2(r.center().x, r.top()), m: view.m, sides: view.sides() }
     }
-    fn p(&self, u: f32, v: f32, w: f32) -> Pos2 { pos2(self.ox + self.s * C30 * (u - v), self.oy + self.s * 0.5 * (u + v) - self.s * w) }
-    fn k(&self) -> f32 { (self.s / 100.0).clamp(0.45, 1.6) }
-    // A block's top, its +v side and its +u side. Lit blocks fill a touch more of their cell.
+    // A point of the cube (u, v across, w up, each 0 to 1) on the screen, turned round its middle by the view. In the
+    // usual view each axis is as long on screen as the cube's height was before it could turn (s times sqrt 1.5).
+    fn p(&self, u: f32, v: f32, w: f32) -> Pos2 {
+        let q = [u - 0.5, v - 0.5, w - 0.5];
+        let k = self.s * 1.224_744_9;
+        let d = |r: [f32; 3]| r[0] * q[0] + r[1] * q[1] + r[2] * q[2];
+        pos2(self.ox + k * d(self.m[0]), self.oy - k * d(self.m[1]))
+    }
+    // A block's top (or bottom), its v side and its u side that face the viewer. Lit blocks fill a touch more of their cell.
     fn block(&self, lay: &Layout, x: usize, z: usize, f: usize, lit: bool) -> [[Pos2; 4]; 3] {
         let (w, d, fl) = (lay.w as f32, lay.d as f32, lay.floors() as f32);
         let gap = if lit { 0.06 } else { 0.09 };
         let (u0, u1) = ((x as f32 + gap) / w, (x as f32 + 1.0 - gap) / w);
         let (v0, v1) = ((z as f32 + gap) / d, (z as f32 + 1.0 - gap) / d);
         let (w0, w1) = (f as f32 / fl, (f as f32 + if lit { 0.8 } else { 0.72 }) / fl);
+        let wt = if self.sides.2 > 0 { w1 } else { w0 };
+        let vs = if self.sides.1 > 0 { v1 } else { v0 };
+        let us = if self.sides.0 > 0 { u1 } else { u0 };
         [
-            [self.p(u0, v0, w1), self.p(u1, v0, w1), self.p(u1, v1, w1), self.p(u0, v1, w1)],
-            [self.p(u0, v1, w0), self.p(u1, v1, w0), self.p(u1, v1, w1), self.p(u0, v1, w1)],
-            [self.p(u1, v0, w0), self.p(u1, v1, w0), self.p(u1, v1, w1), self.p(u1, v0, w1)],
+            [self.p(u0, v0, wt), self.p(u1, v0, wt), self.p(u1, v1, wt), self.p(u0, v1, wt)],
+            [self.p(u0, vs, w0), self.p(u1, vs, w0), self.p(u1, vs, w1), self.p(u0, vs, w1)],
+            [self.p(us, v0, w0), self.p(us, v1, w0), self.p(us, v1, w1), self.p(us, v0, w1)],
         ]
     }
 }
@@ -469,7 +538,7 @@ struct Comp {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-struct SpriteKey { col: Color32, halo: bool, size: [i32; 3], ppp: u32 }
+struct SpriteKey { col: Color32, halo: bool, size: [i32; 3], ppp: u32 } // (the cache is emptied when the view turns)
 // (a block's sprite carries its own halo, so each lit expert is one copy)
 struct Sprite { w: usize, h: usize, off: egui::Vec2, px: Vec<[u8; 4]>, rows: Vec<(u16, u16)> } // rows: where each row has ink
 
@@ -500,8 +569,8 @@ impl Comp {
     }
 
     // A new resting cube (a new brain, a step of a load, a resize): drawn once, with the cage's front bars kept apart.
-    fn set_base(&mut self, back: &Mesh, front: &Mesh, ppp: f32) {
-        let b = bounds(back).union(bounds(front));
+    fn set_base(&mut self, back: &Mesh, front: &Mesh, ppp: f32, clip: Rect) {
+        let b = bounds(back).union(bounds(front)).intersect(clip); // zoomed in, only the part in the space is drawn
         if !b.is_positive() { self.w = 0; return; }
         let min = pos2((b.min.x * ppp).floor() / ppp, (b.min.y * ppp).floor() / ppp);
         let (w, h) = (((b.max.x - min.x) * ppp).ceil() as usize + 2, ((b.max.y - min.y) * ppp).ceil() as usize + 2);
@@ -521,12 +590,13 @@ impl Comp {
         let key = SpriteKey { col, halo, size: [q(top[1].x - top[0].x), q(top[2].y - top[0].y), q(block[1][0].y - block[1][3].y)], ppp: ppp.to_bits() };
         if let Some(i) = self.sprites.iter().position(|s| s.0 == key) { return i; }
         let mut m = Mesh::default();
-        if halo { soft(&mut m, &top, 1.75, with_alpha(col, 0.32)); }
+        if halo { soft(&mut m, &top, 1.75, with_alpha(col, 0.2)); }
         {
             let [top, vs, us] = *block;
-            quad(&mut m, &us, shade(col, 0.6)); // the sides are a few pixels tall: no soft edge needed
-            quad(&mut m, &vs, shade(col, 0.8));
-            poly(&mut m, &top, col.lerp_to_gamma(Color32::WHITE, 0.3), None, 1.0 / ppp);
+            // see-through glass (owner, Dec 2 2026): lit experts deeper in show through the nearer ones
+            quad(&mut m, &us, with_alpha(shade(col, 0.6), LIT_GLASS)); // the sides are a few pixels tall: no soft edge needed
+            quad(&mut m, &vs, with_alpha(shade(col, 0.8), LIT_GLASS));
+            poly(&mut m, &top, with_alpha(col.lerp_to_gamma(Color32::WHITE, 0.3), LIT_GLASS + 0.1), None, 1.0 / ppp);
         }
         let b = bounds(&m);
         let min = pos2((b.min.x * ppp).floor() / ppp, (b.min.y * ppp).floor() / ppp);
@@ -597,16 +667,6 @@ fn line(out: &mut [[u8; 4]], w: usize, h: usize, a: egui::Vec2, b: egui::Vec2, c
         let (x, y) = (q.x.round() as i32, q.y.round() as i32);
         if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h { over(&mut out[y as usize * w + x as usize], p); }
     }
-}
-
-// A line as a thin quad with soft edges. Hairlines get fainter instead of thinner.
-fn seg(m: &mut Mesh, a: Pos2, b: Pos2, width: f32, col: Color32, aa: f32) {
-    let d = b - a;
-    let len = d.length();
-    if len < 1e-3 { return; }
-    let (w, col) = if width < 1.0 { (1.0, col.gamma_multiply(width.max(0.0))) } else { (width, col) };
-    let n = vec2(-d.y, d.x) / len * (w * 0.5);
-    poly(m, &[a + n, b + n, b - n, a - n], col, None, aa);
 }
 
 // A filled convex shape with a soft edge one pixel wide (egui's own way, done once here so it can be cached). With
@@ -711,5 +771,94 @@ mod tests {
         assert_eq!(c.stats.lit_builds, l + 1);
         assert!(c.stats.lit_verts > 0);
         assert_eq!(c.st.lights.lit().len(), 3);
+    }
+
+    // A settings file of its own in the system's temp folder, so the real computer's is never read or written. The
+    // folder is removed when the test ends, passed or failed.
+    struct TempFile(PathBuf);
+    impl TempFile {
+        fn new(tag: &str) -> TempFile {
+            let d = std::env::temp_dir().join(format!("lightsmith-cube-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            TempFile(d.join("settings").join("quick-cube.json"))
+        }
+    }
+    impl Drop for TempFile { fn drop(&mut self) { let _ = std::fs::remove_dir_all(self.0.parent().unwrap().parent().unwrap()); } }
+    fn turned_cube(c: &mut Cube, ctx: &egui::Context) {
+        c.set_on(true);
+        frame(c, ctx, 1.0, true);
+        c.view = View::default().dragged(40.0, -15.0);
+        c.zoom = 1.7;
+        frame(c, ctx, 1.1, true);
+    }
+
+    #[test]
+    fn the_view_and_zoom_come_back_on_the_next_run() {
+        let t = TempFile::new("back");
+        let f = t.0.clone();
+        let ctx = egui::Context::default();
+        let mut c = Cube::new().with_saved(f.clone());
+        assert!(!c.turnable && !f.exists(), "off by default, and nothing is written until something changes");
+        c.turnable = true;
+        turned_cube(&mut c, &ctx);
+        let v = c.view;
+        let again = Cube::new().with_saved(f.clone());
+        assert!(again.turnable);
+        assert_eq!(again.view.to_array(), v.to_array());
+        assert_eq!(again.zoom, 1.7);
+    }
+
+    #[test]
+    fn with_the_option_off_the_saved_view_is_not_used() {
+        let t = TempFile::new("off");
+        let f = t.0.clone();
+        Saved { turnable: false, view: View::default().dragged(30.0, 0.0), zoom: 2.0 }.write(&f).unwrap();
+        let c = Cube::new().with_saved(f.clone());
+        assert!(!c.turnable);
+        assert_eq!((c.view, c.zoom), (View::default(), 1.0));
+    }
+
+    #[test]
+    fn reset_puts_the_saved_values_back_to_the_start() {
+        let t = TempFile::new("reset");
+        let f = t.0.clone();
+        let ctx = egui::Context::default();
+        let mut c = Cube::new().with_saved(f.clone());
+        c.turnable = true;
+        turned_cube(&mut c, &ctx);
+        assert_ne!(Saved::read(&f).view, View::default());
+        // what the menu's Reset fNRI Orientation does, then the frame that saves it
+        c.view = View::default();
+        c.zoom = 1.0;
+        frame(&mut c, &ctx, 1.2, true);
+        let s = Saved::read(&f);
+        assert_eq!((s.turnable, s.view, s.zoom), (true, View::default(), 1.0));
+        let again = Cube::new().with_saved(f.clone());
+        assert_eq!((again.view, again.zoom), (View::default(), 1.0));
+    }
+
+    #[test]
+    fn a_broken_or_odd_file_reads_as_the_start() {
+        let t = TempFile::new("broken");
+        let f = t.0.clone();
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, "not json").unwrap();
+        assert_eq!(Saved::read(&f), Saved::default());
+        std::fs::write(&f, r#"{ "turnable": true, "view": [1, 2], "zoom": 40 }"#).unwrap();
+        let s = Saved::read(&f);
+        assert_eq!((s.turnable, s.view, s.zoom), (true, View::default(), ZOOM_MAX));
+        std::fs::write(&f, "\u{feff}{ \"turnable\": true, \"zoom\": 0.1 }").unwrap();
+        assert_eq!(Saved::read(&f).zoom, ZOOM_MIN);
+        assert_eq!(Saved::read(&f.with_file_name("missing.json")), Saved::default());
+    }
+
+    #[test]
+    fn the_settings_path_comes_from_the_keys_given() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| move |k: &str| pairs.iter().find(|p| p.0 == k).map(|p| p.1.to_string());
+        assert_eq!(saved_path(&env(&[("BOB_QUICK_CUBE_FILE", "x/c.json"), ("HOME", "h"), ("APPDATA", "a")])), Some(PathBuf::from("x/c.json")));
+        assert_eq!(saved_path(&env(&[])), None);
+        let p = saved_path(&env(&[("HOME", "h"), ("APPDATA", "a"), ("XDG_CONFIG_HOME", "")])).unwrap();
+        assert!(p.ends_with(Path::new("Lightsmith").join("quick-cube.json")) || p.ends_with(Path::new("lightsmith").join("quick-cube.json")));
+        assert!(p.starts_with(if cfg!(windows) { "a" } else { "h" }));
     }
 }

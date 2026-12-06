@@ -1,0 +1,257 @@
+// One streamed reply from the model server (llamacpp.js post and readStream): POST /v1/chat/completions with the body
+// exactly as request.rs built it, and the server-sent events read as they come.
+//
+// Waiting rules (PORT.md): a connect timeout only, never a limit on the whole request. While the server is quiet, its
+// /health is asked every `quiet`; a server that answers there is busy, not lost, so the reply is waited for. Only a
+// server that no longer answers /health is called lost. A request is never sent twice. Stop is noticed within
+// `poll`.
+//
+// Node differs here on purpose: it lets a brain go after a first-word limit (at least 3 minutes, sized from the
+// prompt) or a quiet spell (STALL_MS) and asks again (hang-guard.js, items 14 and 208). Lightsmith keeps waiting
+// while /health says the engine is alive.
+
+use crate::engine::server::health;
+use serde_json::Value;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+/// How long to wait, and how often to look.
+#[derive(Debug, Clone, Copy)]
+pub struct Wait {
+    /// Connecting to the server (and to /health).
+    pub connect: Duration,
+    /// A quiet spell after which /health is asked.
+    pub quiet: Duration,
+    /// How often Stop is looked at while nothing comes.
+    pub poll: Duration,
+}
+
+impl Default for Wait {
+    fn default() -> Self {
+        Wait { connect: Duration::from_secs(5), quiet: Duration::from_secs(30), poll: Duration::from_millis(100) }
+    }
+}
+
+/// Why a reply didn't come.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Fail {
+    Stopped,
+    /// Nothing answers at the engine's address, or /health stopped answering while we waited.
+    Lost(String),
+    /// The server answered with an error (llama-server returned N: ...), or an error event in the stream.
+    Server(String),
+}
+
+/// What one reply held.
+#[derive(Debug, Clone, Default)]
+pub struct Streamed {
+    pub content: String,
+    /// Each call: the engine's id (if any), the name, and the arguments as written.
+    pub calls: Vec<(Option<String>, String, String)>,
+    pub finish: String,
+    pub done: bool,
+    /// The last chunk's timings.
+    pub timings: Option<Value>,
+}
+
+/// Sends `body` and reads the reply, handing each piece of content to `on_content` as it comes.
+pub fn chat(port: u16, body: &str, wait: &Wait, stop: &AtomicBool, on_content: &mut dyn FnMut(&str)) -> Result<Streamed, Fail> {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut s = TcpStream::connect_timeout(&addr, wait.connect).map_err(|e| Fail::Lost(format!("can't reach the engine ({e})")))?;
+    let req = format!("POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+    s.write_all(req.as_bytes()).and_then(|_| s.write_all(body.as_bytes())).map_err(|e| Fail::Lost(format!("the engine closed the connection ({e})")))?;
+    let _ = s.set_read_timeout(Some(wait.poll));
+    let mut raw: Vec<u8> = Vec::new();
+    let mut head: Option<(u16, bool)> = None; // status, chunked
+    let mut chunks = Dechunk::default();
+    let mut text: Vec<u8> = Vec::new();
+    let mut lines = String::new();
+    let mut out = Streamed::default();
+    let mut calls: Vec<(Option<String>, String, String)> = Vec::new();
+    let mut last = Instant::now();
+    let mut buf = [0u8; 8192];
+    loop {
+        if stop.load(Ordering::SeqCst) {
+            return Err(Fail::Stopped);
+        }
+        let n = match s.read(&mut buf) {
+            Ok(n) => n,
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {
+                if last.elapsed() >= wait.quiet {
+                    // Quiet for a while: busy or gone? Ask /health; a server that answers there is still working.
+                    if health(port, wait.connect).is_none() {
+                        return Err(Fail::Lost("the engine stopped answering, and /health doesn't answer either".into()));
+                    }
+                    last = Instant::now();
+                }
+                continue;
+            }
+            Err(e) => return Err(Fail::Lost(format!("the connection broke ({e})"))),
+        };
+        if n == 0 {
+            break;
+        }
+        last = Instant::now();
+        let fresh: &[u8] = &buf[..n];
+        let body_now: Vec<u8> = if head.is_none() {
+            raw.extend_from_slice(fresh);
+            let Some(at) = raw.windows(4).position(|w| w == b"\r\n\r\n") else { continue };
+            let h = String::from_utf8_lossy(&raw[..at]).to_string();
+            let status = h.split_whitespace().nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
+            let chunked = h.lines().any(|l| l.to_ascii_lowercase().starts_with("transfer-encoding:") && l.to_ascii_lowercase().contains("chunked"));
+            head = Some((status, chunked));
+            raw[at + 4..].to_vec()
+        } else {
+            fresh.to_vec()
+        };
+        let (status, chunked) = head.unwrap();
+        let plain = if chunked { chunks.feed(&body_now) } else { body_now };
+        if status != 200 {
+            text.extend_from_slice(&plain);
+            continue;
+        }
+        text.extend_from_slice(&plain);
+        // Whole UTF-8 only (TextDecoder with stream: true): a character cut between reads waits for its rest.
+        let good = match std::str::from_utf8(&text) {
+            Ok(_) => text.len(),
+            Err(e) => e.valid_up_to(),
+        };
+        lines.push_str(std::str::from_utf8(&text[..good]).unwrap_or(""));
+        text.drain(..good);
+        while let Some(nl) = lines.find('\n') {
+            let line = lines[..nl].trim().to_string();
+            lines.drain(..=nl);
+            sse_line(&line, &mut out, &mut calls, on_content)?;
+        }
+    }
+    let Some((status, _)) = head else { return Err(Fail::Lost("the engine closed the connection before answering".into())) };
+    if status != 200 {
+        let t = String::from_utf8_lossy(&text).to_string();
+        return Err(Fail::Server(format!("llama-server returned {status}: {}", crate::js::slice(&t, 300))));
+    }
+    let rest = lines.trim().to_string();
+    if !rest.is_empty() {
+        sse_line(&rest, &mut out, &mut calls, on_content)?;
+    }
+    out.calls = calls;
+    Ok(out)
+}
+
+/// One line of the stream (readStream's inner loop).
+fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<String>, String, String)>, on_content: &mut dyn FnMut(&str)) -> Result<(), Fail> {
+    let Some(data) = line.strip_prefix("data:") else { return Ok(()) };
+    let data = data.trim();
+    if data == "[DONE]" {
+        out.done = true;
+        return Ok(());
+    }
+    let Ok(ev) = serde_json::from_str::<Value>(data) else { return Ok(()) };
+    if let Some(e) = ev.get("error") {
+        return Err(Fail::Server(format!("llama-server: {}", e.get("message").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| e.to_string()))));
+    }
+    if let Some(t) = ev.get("timings") {
+        out.timings = Some(t.clone());
+    }
+    if let Some(f) = ev.pointer("/choices/0/finish_reason").and_then(Value::as_str).filter(|f| !f.is_empty()) {
+        out.finish = f.to_string();
+    }
+    let d = ev.pointer("/choices/0/delta").cloned().unwrap_or(Value::Null);
+    if let Some(c) = d.get("content").and_then(Value::as_str).filter(|c| !c.is_empty()) {
+        out.content.push_str(c);
+        on_content(c);
+    }
+    for tc in d.get("tool_calls").and_then(Value::as_array).into_iter().flatten() {
+        let i = tc.get("index").and_then(Value::as_u64).map(|i| i as usize).unwrap_or(calls.len());
+        while calls.len() <= i {
+            calls.push((None, String::new(), String::new()));
+        }
+        let c = &mut calls[i];
+        if let Some(id) = tc.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            if c.0.is_none() {
+                c.0 = Some(id.to_string());
+            }
+        }
+        if let Some(n) = tc.pointer("/function/name").and_then(Value::as_str) {
+            c.1.push_str(n);
+        }
+        if let Some(a) = tc.pointer("/function/arguments").and_then(Value::as_str) {
+            c.2.push_str(a);
+        }
+    }
+    Ok(())
+}
+
+/// Transfer-Encoding: chunked, read as it comes.
+#[derive(Default)]
+struct Dechunk {
+    buf: Vec<u8>,
+    /// Bytes left in the chunk being read; None while a size line is awaited.
+    left: Option<usize>,
+    ended: bool,
+}
+
+impl Dechunk {
+    fn feed(&mut self, more: &[u8]) -> Vec<u8> {
+        self.buf.extend_from_slice(more);
+        let mut out = Vec::new();
+        loop {
+            if self.ended {
+                self.buf.clear();
+                return out;
+            }
+            match self.left {
+                None => {
+                    let Some(at) = self.buf.windows(2).position(|w| w == b"\r\n") else { return out };
+                    let line = String::from_utf8_lossy(&self.buf[..at]).to_string();
+                    self.buf.drain(..at + 2);
+                    let size = usize::from_str_radix(line.split(';').next().unwrap_or("").trim(), 16).unwrap_or(0);
+                    if size == 0 {
+                        self.ended = true;
+                    } else {
+                        self.left = Some(size);
+                    }
+                }
+                Some(n) => {
+                    if self.buf.len() < n + 2 {
+                        if self.buf.len() >= n {
+                            out.extend(self.buf.drain(..n));
+                            self.left = Some(0);
+                            // the CRLF after it comes in the next read
+                        } else {
+                            let k = self.buf.len();
+                            out.extend(self.buf.drain(..k));
+                            self.left = Some(n - k);
+                        }
+                        if self.left == Some(0) && self.buf.len() >= 2 {
+                            self.buf.drain(..2);
+                            self.left = None;
+                            continue;
+                        }
+                        return out;
+                    }
+                    out.extend(self.buf.drain(..n));
+                    self.buf.drain(..2);
+                    self.left = None;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Dechunk;
+
+    #[test]
+    fn chunks_split_anywhere_read_whole() {
+        let wire = b"5\r\nhello\r\n7\r\n, world\r\n0\r\n\r\n";
+        for cut in 0..wire.len() {
+            let mut d = Dechunk::default();
+            let mut got = d.feed(&wire[..cut]);
+            got.extend(d.feed(&wire[cut..]));
+            assert_eq!(String::from_utf8(got).unwrap(), "hello, world", "cut at {cut}");
+        }
+    }
+}

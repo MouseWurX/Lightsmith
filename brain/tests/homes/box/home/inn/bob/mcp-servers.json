@@ -1,0 +1,29 @@
+{
+ "servers": [
+  {
+   "id": "one",
+   "env": {
+    "A": "bobsecret1:CQkJCQkJCQkJCQkJrVswoaFn6gDxyF2IAbOCF/c=",
+    "C": "",
+    "D": "bobsecret1:CgoKCgoKCgoKCgoKvPHVUBOlk0mWLd4qfyslE/g=",
+    "E": 5
+   }
+  },
+  {
+   "id": "two",
+   "env": [
+    "bobsecret1:CwsLCwsLCwsLCwsLVh6vxhvcwwcIYWu/Y8/zeoc="
+   ]
+  },
+  {
+   "id": 3,
+   "env": {
+    "Z": "bobsecret1:DAwMDAwMDAwMDAwM5kls9xLXQLj5Uri9JfHaktA="
+   }
+  },
+  {
+   "id": "four",
+   "env": null
+  }
+ ]
+}

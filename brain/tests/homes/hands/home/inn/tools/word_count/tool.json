@@ -1,0 +1,1 @@
+{"what": "Counts words", "when": "asked for a count", "test": {"text": "a b"}, "inputs": {"text": {"type": "string"}}}

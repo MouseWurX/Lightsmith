@@ -1,0 +1,41 @@
+{
+  "host": "127.0.0.1",
+  "port": 7777,
+  "engine": "ollama",
+  "ollamaUrl": "http://127.0.0.1:9",
+  "gpuVramGB": 12,
+  "llamacpp": {
+    "port": 8091,
+    "ctx": 32768,
+    "args": ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"],
+    "modelArgs": {},
+    "models": {}
+  },
+  "models": {
+    "bob": "gemma4:26b",
+    "tinker": "qwen3-coder:30b",
+    "ledger": "",
+    "scout": "",
+    "painter": "",
+    "reviewer": "",
+    "eyes": "gemma4:e4b"
+  },
+  "readRoots": [],
+  "readOnlyRoots": [],
+  "projects": {},
+  "painter": { "engine": "comfy" },
+  "comfy": {
+    "url": "http://127.0.0.1:8188",
+    "workflowFile": "<ROOT>/home/comfy/workflow.json",
+    "promptNodeId": "3",
+    "timeoutSeconds": 300
+  },
+  "maestro": { "enabled": true, "url": "http://127.0.0.1:9", "image": "flux", "video": "wan" },
+  "stt": { "provider": "ollama", "model": "gemma4:e4b" },
+  "tts": {
+    "provider": "piper",
+    "exe": "<ROOT>/home/piper/piper",
+    "model": "<ROOT>/home/models/bob/speech/en_GB-alan-medium.onnx"
+  },
+  "remote": { "enabled": false, "passcode": "", "hosts": [], "bindAddress": "0.0.0.0" }
+}

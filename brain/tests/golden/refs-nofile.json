@@ -1,0 +1,8 @@
+{
+  "GET /api/refs": {
+    "status": 500,
+    "body": {
+      "error": "The \"path\" argument must be of type string. Received type number (5)"
+    }
+  }
+}

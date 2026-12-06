@@ -1,0 +1,15 @@
+{
+  "session": "coding",
+  "brainMode": "always",
+  "ollamaKeepAlive": "150s",
+  "sessionBrains": { "small": "qwen3-4b", "office": "office-brain" },
+  "cloudHelpers": { "anthropic": { "enabled": true, "model": "claude-sonnet-5-5" } },
+  "rentals": {
+    "enabled": { "openrouter": true },
+    "list": [
+      { "id": "abc123", "service": "openrouter", "model": "qwen/qwen3-235b-a22b", "name": "  Big   Qwen  on OpenRouter " },
+      { "id": "zz99zz", "service": "together", "model": "meta/llama-4" }
+    ],
+    "current": "abc123"
+  }
+}

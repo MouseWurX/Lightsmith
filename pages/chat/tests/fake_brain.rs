@@ -1,0 +1,300 @@
+// The chat page against a fake brain: a small HTTP server on a free port of 127.0.0.1 that answers the same calls as
+// Bob's brain (/api/settings, /api/chats, /api/history, /api/chat, /api/approve, /api/stop, /api/refs) and plays a
+// scripted reply on /api/events. The page runs as it does in the window: events and replies are pumped into it and
+// every frame is drawn (headless), so the drawing code runs too. Nothing real is touched.
+//
+// LIGHTSMITH_SHOT_DIR=dir also writes pictures of the page (chat-dark.png, chat-light.png) drawn on the CPU.
+use lightsmith_page_chat::model::{Effort, Item, MenuAct};
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex};
+
+mod common;
+use common::Window;
+
+#[derive(Default)]
+struct Seen { posts: Vec<(String, Value)>, upload_bytes: usize, upload_name: String }
+
+fn now_ms() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64 }
+
+struct Fake { port: u16, seen: Arc<Mutex<Seen>>, push: Sender<Value> }
+
+fn reply(s: &mut TcpStream, code: u16, body: &Value) {
+    let b = body.to_string();
+    let _ = write!(s, "HTTP/1.1 {} OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}", code, b.len(), b);
+}
+
+fn history() -> Value {
+    json!([
+        { "role": "user", "content": "Summarise the build log", "at": 1000 },
+        { "role": "assistant", "content": "Reading the log first.", "step": true, "at": 2000 },
+        { "role": "assistant", "content": "The build failed on a **missing import** in `main.rs`.\n\n- Add `use std::io;`\n- Run the build again", "at": 9000,
+          "steps": [{ "what": "Read build.log", "ok": true, "ms": 420, "chars": 5120 }] }
+    ])
+}
+
+fn start() -> Fake {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let seen = Arc::new(Mutex::new(Seen::default()));
+    let (push, events) = channel::<Value>();
+    let events = Arc::new(Mutex::new(events));
+    // The saved chat "main": what the brain keeps, so a reload after a turn shows it with its message ids.
+    let hist: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(history().as_array().unwrap().clone()));
+    let cards = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (seen2, push2) = (seen.clone(), push.clone());
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else { continue };
+            let (seen, push, events, hist, cards) = (seen2.clone(), push2.clone(), events.clone(), hist.clone(), cards.clone());
+            std::thread::spawn(move || {
+                let mut r = BufReader::new(s.try_clone().unwrap());
+                let mut first = String::new();
+                if r.read_line(&mut first).is_err() { return; }
+                let mut len = 0usize;
+                let mut bob = false;
+                loop {
+                    let mut h = String::new();
+                    if r.read_line(&mut h).is_err() || h.trim().is_empty() { break; }
+                    let lower = h.to_lowercase();
+                    if let Some(v) = lower.strip_prefix("content-length:") { len = v.trim().parse().unwrap_or(0); }
+                    if lower.starts_with("x-bob: 1") { bob = true; }
+                }
+                let mut body = vec![0u8; len];
+                let _ = r.read_exact(&mut body);
+                let mut parts = first.split_whitespace();
+                let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+                let path = target.split('?').next().unwrap_or("");
+                if method == "POST" && !bob { return reply(&mut s, 403, &json!({ "error": "missing header" })); }
+                match (method, path) {
+                    ("GET", "/api/settings") => reply(&mut s, 200, &json!({ "thinkBubble": true, "soloEffort": true, "statusJokes": true })),
+                    ("GET", "/api/chats") => reply(&mut s, 200, &json!({ "chats": [
+                        { "id": "chat-2", "title": "Fix the build", "messages": 3, "lastTouched": now_ms() - 3_600_000, "pinned": false },
+                        { "id": "main", "title": "Everyday questions", "messages": 12, "lastTouched": now_ms() - 2 * 86_400_000, "pinned": true } ] })),
+                    ("GET", "/api/history") => reply(&mut s, 200, &if target.contains("session=main") { Value::Array(hist.lock().unwrap().clone()) } else { json!([]) }),
+                    ("GET", "/api/turn-changes") => reply(&mut s, 200, &json!({ "asks": if target.contains("session=main") { json!(["u-1"]) } else { json!([]) } })),
+                    ("GET", "/api/events") => {
+                        let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n");
+                        let _ = write!(s, "data: {}\n\n", json!({ "type": "status", "state": "idle", "label": "Example 35B" }));
+                        let rx = events.lock().unwrap();
+                        while let Ok(ev) = rx.recv() { if write!(s, "data: {}\n\n", ev).is_err() { return; } let _ = s.flush(); }
+                    }
+                    ("POST", "/api/transcribe") => {
+                        seen.lock().unwrap().upload_bytes = body.len();
+                        reply(&mut s, 200, &json!({ "text": "What time is it" }));
+                    }
+                    ("POST", "/api/refs") => {
+                        let mut g = seen.lock().unwrap();
+                        g.upload_bytes = body.len();
+                        g.upload_name = target.split("name=").nth(1).unwrap_or("").to_string();
+                        reply(&mut s, 200, &json!({ "id": "0a1b2c3d", "name": "shot", "kind": "chat" }));
+                    }
+                    ("POST", p) => {
+                        let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                        seen.lock().unwrap().posts.push((p.to_string(), v.clone()));
+                        let sid = v["sessionId"].as_str().unwrap_or("main").to_string();
+                        match p {
+                            "/api/chat" => {
+                                let card = format!("card-{}", cards.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
+                                reply(&mut s, 200, &json!({ "jobId": "j1", "ahead": 0 }));
+                                if sid == "main" && v.get("redo").is_none() { hist.lock().unwrap().push(json!({ "role": "user", "id": "u-1", "content": v["text"] })); }
+                                for ev in [
+                                    json!({ "type": "start", "sessionId": sid, "turnId": "t1" }),
+                                    json!({ "type": "token", "sessionId": sid, "turnId": "t1", "text": "I'll check the folder first." }),
+                                    json!({ "type": "tool", "sessionId": sid, "turnId": "t1", "name": "list_files", "summary": "Listed 14 files in src" }),
+                                    json!({ "type": "approval", "sessionId": sid, "turnId": "t1", "id": card, "text": "Run cargo build", "command": "cargo build --release", "cwd": "C:/work/app", "allowAll": true }),
+                                ] { let _ = push.send(ev); }
+                            }
+                            "/api/approve" => {
+                                reply(&mut s, 200, &json!({ "ok": true }));
+                                for ev in [
+                                    json!({ "type": "approval-result", "id": v["id"], "allowed": v["allow"] == json!(true) }),
+                                    json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "The build passes now." }),
+                                    json!({ "type": "final", "sessionId": "main", "turnId": "t1", "text": "The build passes now. I added the missing import." }),
+                                ] { let _ = push.send(ev); }
+                                hist.lock().unwrap().push(json!({ "role": "assistant", "id": "b-1", "content": "The build passes now. I added the missing import.", "steps": [{ "what": "Listed 14 files in src", "ok": true }] }));
+                                let _ = push.send(json!({ "type": "done", "sessionId": "main", "turnId": "t1" }));
+                            }
+                            "/api/chat/redo" => {
+                                let mut h = hist.lock().unwrap();
+                                let at = h.iter().rposition(|m| m["role"] == "user").unwrap();
+                                h.truncate(at + 1);
+                                let edited = v.get("text").is_some();
+                                if edited { h[at]["content"] = v["text"].clone(); h[at]["versions"] = json!([{ "text": "Fix the build" }]); }
+                                let text = h[at]["content"].clone();
+                                drop(h);
+                                reply(&mut s, 200, &json!({ "id": "u-1", "text": text, "edited": edited }));
+                            }
+                            "/api/chat/msg-edit" => {
+                                for m in hist.lock().unwrap().iter_mut() { if m["id"] == v["id"] { m["content"] = v["text"].clone(); m["edited"] = json!(1); } }
+                                reply(&mut s, 200, &json!({ "ok": true }));
+                            }
+                            "/api/chat/msg-delete" => {
+                                hist.lock().unwrap().retain(|m| m["id"] != v["id"]);
+                                reply(&mut s, 200, &json!({ "ok": true }));
+                            }
+                            "/api/speak" => {
+                                // A tenth of a second of silence, 16-bit mono at 22050 Hz.
+                                let wav = lightsmith_page_chat::voice::wav::encode16(22050, &[0.0; 2205]);
+                                let _ = write!(s, "HTTP/1.1 200 OK\r\ncontent-type: audio/wav\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", wav.len());
+                                let _ = s.write_all(&wav);
+                            }
+                            "/api/chat/save-test" => reply(&mut s, 200, &json!({ "ok": true, "count": 3 })),
+                            "/api/turn-undo" => reply(&mut s, 200, &json!({ "text": "Put back 2 files." })),
+                            _ => reply(&mut s, 200, &json!({ "ok": true })),
+                        }
+                    }
+                    _ => reply(&mut s, 404, &json!({ "error": "not found" })),
+                }
+            });
+        }
+    });
+    Fake { port, seen, push }
+}
+
+#[test]
+fn the_page_lists_chats_streams_a_reply_answers_a_card_and_attaches_an_image() {
+    let fake = start();
+    let mut w = Window::new(fake.port);
+
+    // The list comes in, and the most recent chat opens with its saved history.
+    w.until("the chat list", |p| p.chats.len() == 2 && p.conv.session() == "chat-2");
+    assert!(w.page.solo, "settings are read");
+    w.page.open_chat("main", &mut w.cx);
+    w.until("the history", |p| p.conv.chat.msgs.len() == 2);
+    assert!(matches!(w.page.conv.items()[1], Item::Think(_)), "the saved reasoning is folded above the answer");
+    w.until("the brain's status", |p| p.status == "Ready · Example 35B");
+
+    // An image to attach, then a message with it on High.
+    let dir = std::env::temp_dir().join(format!("lightsmith-chat-test-{}", fake.port));
+    std::fs::create_dir_all(&dir).unwrap();
+    let png = dir.join("screen shot.png");
+    std::fs::write(&png, [0x89u8, b'P', b'N', b'G', 1, 2, 3, 4]).unwrap();
+    std::fs::write(dir.join("notes.txt"), "x").unwrap();
+    w.page.attach_paths(vec![png, dir.join("notes.txt")], &mut w.cx);
+    assert!(w.page.note.as_ref().unwrap().0.contains("notes.txt is not a PNG"));
+    w.until("the upload", |p| p.attach.len() == 1);
+    assert_eq!(fake.seen.lock().unwrap().upload_bytes, 8);
+    assert_eq!(fake.seen.lock().unwrap().upload_name, "screen%20shot.png");
+
+    w.page.effort = Effort::High;
+    w.page.input = "Fix the build".into();
+    w.page.send(&mut w.cx);
+    assert!(w.page.attach.is_empty() && w.page.input.is_empty());
+    w.until("the card", |p| p.conv.cards.contains_key("card-1"));
+    let sent = fake.seen.lock().unwrap().posts.iter().find(|(p, _)| p == "/api/chat").unwrap().1.clone();
+    assert_eq!(sent, json!({ "sessionId": "main", "text": "Fix the build", "effort": "high", "refs": ["0a1b2c3d"] }));
+    assert!(w.page.conv.busy());
+    let th = &w.page.conv.thinks["t1"];
+    assert_eq!(th.needs, 1);
+    assert_eq!(th.rows.len(), 3, "draft, step and the wait for approval: {:?}", th.rows);
+
+    // Allow the card: the reply finishes, the answer shows under the panel and the list refreshes.
+    w.page.answer("card-1", "yes", &mut w.cx);
+    // While it's live, the answer shows under the panel (checked in the model tests); once done, the saved chat
+    // replaces it, with ids.
+    w.until("the answer", |p| !p.conv.busy());
+    assert_eq!(w.page.conv.cards["card-1"].answer.as_deref(), Some("Allowed"));
+    let approve = fake.seen.lock().unwrap().posts.iter().find(|(p, _)| p == "/api/approve").unwrap().1.clone();
+    assert_eq!(approve, json!({ "id": "card-1", "allow": true }));
+
+    // The finished turn is loaded again from the saved chat, with its ids: the menu under it works.
+    w.until("the saved turn", |p| p.conv.meta.values().any(|m| m.id == "b-1"));
+    assert_eq!(w.page.conv.chat.msgs.last().unwrap().text, "The build passes now. I added the missing import.");
+    assert!(matches!(w.page.conv.items().iter().rev().nth(1), Some(Item::Think(_))), "its steps fold above it: {:?}", w.page.conv.items());
+    let last = w.page.conv.chat.msgs.len() - 1;
+    assert_eq!(w.page.conv.latest_answer(), Some(last));
+    assert!(w.page.conv.menu(last, false).contains(&MenuAct::TryAgain));
+    let mine = w.page.conv.chat.msgs.iter().rposition(|m| m.kind == bob_talk::chat::Kind::You).unwrap();
+    assert!(w.page.conv.menu(mine, false).contains(&MenuAct::UndoChanges), "turn-changes is read");
+
+    // Edit your message: taken back, changed, loaded again, then sent again with redo "edit".
+    w.page.editing = Some((mine, "Fix the build and run the tests".into()));
+    let edit = w.page.editing.clone();
+    w.page.redo(edit, Effort::Medium, &mut w.cx);
+    w.until("the resend", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, b)| p == "/api/chat" && b.get("redo").is_some()));
+    let posts = fake.seen.lock().unwrap().posts.clone();
+    assert!(posts.iter().any(|(p, b)| p == "/api/chat/redo" && b == &json!({ "sessionId": "main", "id": "u-1", "text": "Fix the build and run the tests" })));
+    assert!(posts.iter().any(|(p, b)| p == "/api/chat" && b == &json!({ "sessionId": "main", "text": "Fix the build and run the tests", "redo": "edit", "effort": "medium" })));
+    w.until("the card again", |p| p.conv.cards.contains_key("card-2"));
+    w.page.answer("card-2", "yes", &mut w.cx);
+    w.until("the second answer", |p| !p.conv.busy());
+    w.until("the saved turn again", |p| p.conv.meta.values().any(|m| m.versions == vec!["Fix the build".to_string()]));
+
+    // Change a reply's words, save it as a test, undo the turn's changes, then delete it.
+    let last = w.page.conv.chat.msgs.len() - 1;
+    w.page.edit_reply(last, "Edited reply".into(), &mut w.cx);
+    w.until("the edited reply", |p| p.conv.chat.msgs.last().map(|m| m.text == "Edited reply").unwrap_or(false));
+    assert!(w.page.conv.meta[&last].edited);
+    w.page.save_test(last, &mut w.cx);
+    w.until("the saved test", |p| p.note.as_ref().map(|n| n.0.contains("3 saved tests")).unwrap_or(false));
+    let mine = w.page.conv.chat.msgs.iter().rposition(|m| m.kind == bob_talk::chat::Kind::You).unwrap();
+    w.page.undo_changes(mine, &mut w.cx);
+    w.until("the undo", |p| p.note.as_ref().map(|n| n.0 == "Put back 2 files.").unwrap_or(false));
+    let n = w.page.conv.chat.msgs.len();
+    w.page.delete(n - 1, &mut w.cx);
+    w.until("the delete", |p| p.conv.chat.msgs.len() == n - 1);
+
+    // Voice: a reply read aloud (its words go without markdown; the WAV reaches the player, which on a machine with
+    // no sound tools says so), and a recording transcribed and sent.
+    w.page.note = None;
+    w.page.read_aloud("**Done.** The build passes.", &mut w.cx);
+    w.until("the spoken reply", |p| p.reading() || p.note.is_some());
+    let spoken = fake.seen.lock().unwrap().posts.iter().rev().find(|(p, _)| p == "/api/speak").unwrap().1.clone();
+    assert!(spoken["text"].as_str().unwrap().starts_with("Done. "), "{}", spoken);
+    if let Some((e, true)) = &w.page.note { assert!(e.contains("audio player") || e.contains("speaker"), "{}", e); }
+    w.page.stop_reading();
+    let rec = lightsmith_page_chat::voice::wav::encode16(16000, &[0.1; 1600]);
+    w.page.send_recording(rec.clone(), &mut w.cx);
+    w.until("the transcribed message", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, b)| p == "/api/chat" && b["text"] == "What time is it"));
+    assert_eq!(fake.seen.lock().unwrap().upload_bytes, rec.len());
+    w.until("its card", |p| p.conv.cards.contains_key("card-3"));
+    w.page.answer("card-3", "no", &mut w.cx);
+    w.until("its end", |p| !p.conv.busy());
+
+    // Stop and a new chat.
+    w.page.stop(&mut w.cx);
+    w.until("stop", |_| fake.seen.lock().unwrap().posts.iter().any(|(p, _)| p == "/api/stop"));
+    w.page.new_chat(&mut w.cx);
+    assert!(w.page.conv.session().starts_with("chat-") && w.page.conv.chat.msgs.is_empty());
+    for _ in 0..3 { w.frame(); }
+
+    // Gaming mode holds Effort on Low.
+    fake.push.send(json!({ "type": "gaming-lock", "on": true })).unwrap();
+    w.until("the gaming lock", |p| p.conv.gaming == Some(true));
+    assert_eq!(w.page.effort_now(), Effort::Low);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_brain_that_is_not_there_is_said_plainly() {
+    // A port with nothing on it.
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let mut w = Window::new(port);
+    w.page.input = "hello".into();
+    w.page.send(&mut w.cx);
+    w.until("the problem line", |p| p.note.as_ref().map(|n| n.1).unwrap_or(false));
+    assert!(w.page.note.as_ref().unwrap().0.contains("Can't reach"), "{:?}", w.page.note);
+    assert!(!w.page.connected);
+}
+
+#[test]
+fn pictures_of_the_page() {
+    let Ok(dir) = std::env::var("LIGHTSMITH_SHOT_DIR") else { return };
+    for light in [false, true] {
+        let fake = start();
+        let mut w = Window::new(fake.port);
+        lightsmith_ui::install(&w.egui, if light { lightsmith_ui::tokens::Theme::light() } else { lightsmith_ui::tokens::Theme::dark() });
+        w.until("the list", |p| p.chats.len() == 2);
+        w.page.open_chat("main", &mut w.cx);
+        w.until("the history", |p| p.conv.chat.msgs.len() == 2);
+        w.page.input = "Fix the build".into();
+        w.page.send(&mut w.cx);
+        w.until("the card", |p| p.conv.cards.contains_key("card-1"));
+        if let Some(th) = w.page.conv.thinks.get_mut("t1") { th.open = true; }
+        w.page.input = "Also check the tests".into();
+        w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
+    }
+}

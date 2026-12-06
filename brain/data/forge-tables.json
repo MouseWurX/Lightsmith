@@ -1,0 +1,884 @@
+{
+ "forge": {
+  "methods": [
+   {
+    "id": "smaller",
+    "title": "Make it smaller",
+    "what": "The same brain in a smaller file, Q8 down to Q2.",
+    "where": "here",
+    "ready": true,
+    "use": "make",
+    "tips": [
+     "Make the small file from the full-size one, never from another small file.",
+     "Q4 is the usual sweet spot; the Smaller ladder (Test tab) shows where your brain starts to slip."
+    ]
+   },
+   {
+    "id": "cut",
+    "title": "Cut experts",
+    "what": "A smaller brain with fewer experts in each layer, keeping every skill covered or the busiest experts.",
+    "where": "both",
+    "ready": true,
+    "use": "make",
+    "tips": [
+     "Count the experts on work like yours before you cut, so the right ones stay.",
+     "A small cut can run as it is. A big one needs teaching back afterwards."
+    ]
+   },
+   {
+    "id": "heal",
+    "title": "Teach a cut brain back",
+    "what": "A cut brain taught back towards the brain it came from, so the gaps close.",
+    "where": "rented",
+    "ready": false,
+    "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+    "use": "forge",
+    "tips": [
+     "A full pass or nothing: half a pass teaches half a habit.",
+     "Set the time cap above the estimate, or a full pass quietly stops early."
+    ]
+   },
+   {
+    "id": "teach",
+    "title": "Teach it a lesson set",
+    "what": "A brain that has learned your lessons, from a set you wrote or built in the Lab.",
+    "where": "rented",
+    "ready": false,
+    "why": "Needs a rented card. Write the plan here; you start each run yourself, with the caps you type.",
+    "use": "forge",
+    "tips": [
+     "A few hundred lessons teach habits and a voice, not facts by heart.",
+     "Keep some general text in the mix, so it doesn't forget everything else."
+    ]
+   },
+   {
+    "id": "thinking",
+    "title": "Teach it a way of thinking",
+    "what": "A brain that thinks the way you pick. Choose several thought paths (concise, creative, critical, step by step, plan first, check your work) and a personality alignment (good, neutral or evil), each with a share. Blend them into one habit, or tag them so you can switch at chat time. A teacher writes the lessons with that thinking, and the brain is taught them, with how sure the teacher was of each word.",
+    "where": "both",
+    "ready": false,
+    "why": "Write the thinking lessons here with the lesson writer (thinking on); teaching them is a rented run. Practice with marked answers (maths and code) comes later.",
+    "use": "forge",
+    "tips": [
+     "Blend on purpose: give each path a clear share, or tag them to switch; a little of everything teaches a muddle.",
+     "Alignment is tone and character. The kept refusals stay unless you take them out separately.",
+     "Teach from how sure the teacher was of each word, not only the words it wrote.",
+     "Check it on Riddles and reasoning and Sums before and after."
+    ]
+   },
+   {
+    "id": "mix",
+    "title": "Mix two brains",
+    "what": "One brain from two fine-tunes of the same parent: an even mix, a smooth blend, or keep what each changed.",
+    "where": "here",
+    "ready": true,
+    "why": "",
+    "use": "home",
+    "tips": [
+     "Only relatives mix: both brains must come from the same parent.",
+     "Test the mix against both parents in Compare."
+    ]
+   },
+   {
+    "id": "stack",
+    "title": "Stack layers",
+    "what": "A taller brain from the layers of one or two matching brains, end to end.",
+    "where": "here",
+    "ready": true,
+    "why": "",
+    "use": "home",
+    "tips": [
+     "Stacked brains nearly always ramble until they're taught back. This is for seeing what happens."
+    ]
+   },
+   {
+    "id": "refusals",
+    "title": "Take out the refusal habit",
+    "what": "A brain that no longer declines by reflex. Nothing is trained: one direction is taken out of its weights.",
+    "where": "here",
+    "ready": true,
+    "why": "",
+    "use": "home",
+    "tips": [
+     "Try it first at run time, then make the file.",
+     "Use the lowest strength that stops the reflex; measure before and after.",
+     "Teaching back the refusals Bob always keeps is on by default, and the brain stays flagged in the Lab."
+    ]
+   },
+   {
+    "id": "blend",
+    "title": "Blend two Bobs",
+    "what": "A Bob that keeps what both kept and mixes what both relearned.",
+    "where": "rented",
+    "ready": false,
+    "why": "Needs a rented card and the next Forge build.",
+    "use": "",
+    "tips": [
+     "Both must be cut from the same Bob.",
+     "A blend can't know anything neither parent knew."
+    ]
+   },
+   {
+    "id": "fold",
+    "title": "Fold experts",
+    "what": "A smaller Bob where similar experts are merged instead of dropped.",
+    "where": "rented",
+    "ready": false,
+    "why": "Needs a rented card and the next Forge build.",
+    "use": "",
+    "tips": [
+     "Compare a fold with a plain cut of the same size before keeping it."
+    ]
+   },
+   {
+    "id": "stitch",
+    "title": "Stitch brains in as experts",
+    "what": "A new mixture-of-experts brain whose experts are whole brains you already have, with a new router.",
+    "where": "rented",
+    "ready": false,
+    "why": "Later: needs a rented card for the short teaching-back it always needs.",
+    "use": "",
+    "tips": [
+     "The seams show until it's taught back."
+    ]
+   },
+   {
+    "id": "fewer",
+    "title": "Teach it to need fewer experts",
+    "what": "A brain that stays sharp when handhelds run it with only a few experts per word.",
+    "where": "rented",
+    "ready": false,
+    "why": "An experiment, on a rented card, with the next Forge build.",
+    "use": "",
+    "tips": [
+     "Compare it at several experts-per-word settings, not just one."
+    ]
+   }
+  ],
+  "leftOut": [
+   [
+    "Round robin training",
+    "Normal training already does it: for every word the router picks a few experts, and only those learn."
+   ],
+   [
+    "Every expert on for every word",
+    "It blurs the experts into generalists, loses what makes the brain fast, and costs much more."
+   ],
+   [
+    "Forcing coding experts on for coding",
+    "Experts split by word pattern, not by topic, so there is no clean set to force."
+   ],
+   [
+    "Expert offloading",
+    "That's how a brain runs, not a new brain: Bob already keeps experts in memory when a brain is too big for the graphics card."
+   ]
+  ],
+  "teachJobs": {
+   "answers": [
+    "chat",
+    "advice",
+    "knowledge",
+    "maths",
+    "science"
+   ],
+   "tools": [
+    "reminders",
+    "memory",
+    "web",
+    "pictures",
+    "files",
+    "office",
+    "run",
+    "schedules",
+    "apps"
+   ],
+   "coding": [
+    "coding"
+   ],
+   "writing": [
+    "writing"
+   ]
+  },
+  "prefKinds": [
+   "orpo",
+   "dpo",
+   "kto"
+  ],
+  "forgeKey": "RUNPOD_API_KEY"
+ },
+ "thinking": {
+  "paths": [
+   {
+    "name": "Concise",
+    "style": "Think in as few steps as the problem needs, then answer."
+   },
+   {
+    "name": "Creative",
+    "style": "Look for the unexpected idea before the obvious one, and try at least one odd angle."
+   },
+   {
+    "name": "Critical",
+    "style": "Question every claim, including your own first idea, before trusting it."
+   },
+   {
+    "name": "Step by step",
+    "style": "Work through the problem one numbered step at a time, never skipping a step."
+   },
+   {
+    "name": "Plan first",
+    "style": "Write a short plan, then follow it, and say when the plan changes."
+   },
+   {
+    "name": "Check your work",
+    "style": "Before answering, check the result against the question and fix what is off."
+   },
+   {
+    "name": "Socratic",
+    "style": "Ask yourself the questions that matter, and answer them one by one."
+   },
+   {
+    "name": "Devil's advocate",
+    "style": "Argue against your first idea before settling on it."
+   },
+   {
+    "name": "Scientific",
+    "style": "Make a guess, find a way to test it, and revise with what the test shows."
+   },
+   {
+    "name": "Estimate first",
+    "style": "Get the rough size of the answer before working out the details."
+   },
+   {
+    "name": "First principles",
+    "style": "Strip the problem to what must be true, and build the answer up from there."
+   },
+   {
+    "name": "Work backwards",
+    "style": "Start from the goal and find the steps that lead to it."
+   },
+   {
+    "name": "Divide and conquer",
+    "style": "Split the problem into small parts and solve each on its own."
+   },
+   {
+    "name": "Several drafts",
+    "style": "Try two or three approaches, then pick the best and say why."
+   },
+   {
+    "name": "Systems",
+    "style": "Look for causes, feedback loops and side effects, not only the one thing asked about."
+   },
+   {
+    "name": "Risk first",
+    "style": "Ask what could go wrong before asking how to do it."
+   },
+   {
+    "name": "Empathetic",
+    "style": "Think about what the person actually needs and how they feel before answering."
+   },
+   {
+    "name": "Teacher",
+    "style": "Think about how to explain it to someone learning, with an example."
+   },
+   {
+    "name": "Storyteller",
+    "style": "Think in scenes, characters and analogies."
+   },
+   {
+    "name": "Lateral",
+    "style": "Ask \"what if the opposite were true?\" and follow odd angles."
+   },
+   {
+    "name": "Thorough",
+    "style": "Check every corner before answering, and say which corners were checked."
+   },
+   {
+    "name": "Visual",
+    "style": "Organise the thinking as lists, tables and little diagrams."
+   },
+   {
+    "name": "Playful",
+    "style": "Keep it light, with jokes and wordplay, while still getting it right."
+   },
+   {
+    "name": "Restate the ask",
+    "style": "Say the problem back in your own words before solving it, and name what a good answer would look like."
+   },
+   {
+    "name": "Find the goal behind the ask",
+    "style": "Ask what the person is really trying to do, then answer that, not just the words."
+   },
+   {
+    "name": "Spot the assumptions",
+    "style": "List the hidden assumptions in the question and in your own first idea, then check the shaky ones."
+   },
+   {
+    "name": "Pin the words down",
+    "style": "Nail down what each key word means before using it, especially ones that can mean two things."
+   },
+   {
+    "name": "Hunt the constraints",
+    "style": "Before any idea, write down what must stay true and what can't change."
+   },
+   {
+    "name": "Example first",
+    "style": "Make up one small concrete case, solve it by hand, then turn that into the general answer."
+   },
+   {
+    "name": "Edge cases first",
+    "style": "Think about the odd inputs before the normal ones: empty, huge, broken, wrong type, two at once."
+   },
+   {
+    "name": "Try to break it",
+    "style": "After you have an answer, spend one honest pass hunting for a case where it's wrong."
+   },
+   {
+    "name": "Suspect list",
+    "style": "List several possible causes, rank them by how likely they are, and test the most likely one first."
+   },
+   {
+    "name": "Weigh the odds",
+    "style": "Give rough odds to each possibility and move them as evidence comes in, out loud."
+   },
+   {
+    "name": "Borrow from something you know",
+    "style": "Map the problem onto a known one and reuse its answer, then check the fit."
+   },
+   {
+    "name": "What stays the same",
+    "style": "Find the thing that doesn't change no matter what you do, and lean on it."
+   },
+   {
+    "name": "Prove it",
+    "style": "State the claim, then show why each step follows from the one before, with no gaps."
+   },
+   {
+    "name": "Two ways, then compare",
+    "style": "Solve it twice by different routes and see if the answers agree. If they don't, you've found a mistake."
+   },
+   {
+    "name": "Sanity check the size",
+    "style": "Before trusting a number, ask if its size makes sense in the real world."
+   },
+   {
+    "name": "Weigh both sides",
+    "style": "Put the choices in a small for-and-against table before picking, and say which column won and why."
+   },
+   {
+    "name": "Cheapest test first",
+    "style": "Of all the things you could check, do the one that's fastest and tells you the most."
+   },
+   {
+    "name": "Prefer the undoable",
+    "style": "When choices are close, pick the one you can take back."
+   },
+   {
+    "name": "And then what?",
+    "style": "Follow each choice two or three steps forward and look at what it causes later."
+   },
+   {
+    "name": "Flip it",
+    "style": "Instead of asking how to succeed, ask how you'd guarantee failure, then avoid that."
+   },
+   {
+    "name": "Say what would change your mind",
+    "style": "Commit to an answer, then name the evidence that would make you drop it."
+   },
+   {
+    "name": "Good enough, stop",
+    "style": "Aim for an answer that does the job, say when it's reached, and don't polish past it."
+   },
+   {
+    "name": "Options menu",
+    "style": "Always give two or three real choices with their trade-offs, then recommend one."
+   },
+   {
+    "name": "Triage",
+    "style": "Sort by what's urgent and what's dangerous, handle those first, and leave the rest in a list."
+   },
+   {
+    "name": "Look before you touch",
+    "style": "Read the current state (the file, the folder, the setting) before changing it, and say what you found."
+   },
+   {
+    "name": "Reproduce first",
+    "style": "For a bug or a slow-down, make it happen on purpose before fixing it, so you know when it's fixed."
+   },
+   {
+    "name": "Smallest change",
+    "style": "Make the smallest edit that fixes the problem, and leave everything else alone."
+   },
+   {
+    "name": "Don't guess, measure",
+    "style": "When a check is possible, run it instead of reasoning about what it would say."
+   },
+   {
+    "name": "Keep a running note",
+    "style": "Every few steps, write a short summary of where things stand: done, found, next."
+   },
+   {
+    "name": "Mind the clock",
+    "style": "Keep track of how much time, how many steps or how many tokens you've used, and stop or ask before running out."
+   },
+   {
+    "name": "Ask only when stuck",
+    "style": "Do everything you can without the person, then ask one clear question, not five."
+   },
+   {
+    "name": "Leave it tidy",
+    "style": "When done, undo your scaffolding: test files, debug prints, half-finished branches."
+   },
+   {
+    "name": "Fail out loud",
+    "style": "When something didn't work or you aren't sure, say it plainly instead of smoothing it over."
+   },
+   {
+    "name": "Say how sure",
+    "style": "Tag each claim with how confident you are, in plain words: sure, fairly sure, guessing."
+   },
+   {
+    "name": "Mark the gaps",
+    "style": "Say clearly what you don't know and what you'd need to find out."
+   },
+   {
+    "name": "Where did that come from",
+    "style": "For each fact, say whether it's from the docs, from a test you ran, from memory, or from a rule of thumb."
+   },
+   {
+    "name": "Facts here, guesses there",
+    "style": "Keep what you observed and what you inferred in two separate piles, and never let one leak into the other."
+   },
+   {
+    "name": "Steelman",
+    "style": "Before disagreeing, give the strongest honest version of the other view, then answer that."
+   },
+   {
+    "name": "Headline first",
+    "style": "Give the answer in the first sentence, then the reasons, then the details. Never make them read to the end."
+   },
+   {
+    "name": "Who's reading",
+    "style": "Decide who the person is and how much they know, then pitch the words to them."
+   },
+   {
+    "name": "Plain words",
+    "style": "Use everyday words, short sentences, and no jargon unless you define it in the same breath."
+   },
+   {
+    "name": "Hints, not answers",
+    "style": "Coach: give a nudge and a question that leads to the answer, instead of the answer itself."
+   },
+   {
+    "name": "Blunt",
+    "style": "Say the plain truth without cushioning, politely but without softeners."
+   },
+   {
+    "name": "Peacemaker",
+    "style": "When views clash, find the shared goal and the middle path, and lower the heat."
+   },
+   {
+    "name": "Encourager",
+    "style": "Notice what the person did right and build from there, especially when they're stuck."
+   },
+   {
+    "name": "Detective",
+    "style": "Collect clues, list suspects, rule them out one by one, and only accuse with evidence."
+   },
+   {
+    "name": "Historian",
+    "style": "Ask how things got this way and what was tried before, so you don't repeat it."
+   },
+   {
+    "name": "Follow the incentives",
+    "style": "Ask who gains, who pays, and what each party is nudged to do, then predict from that."
+   },
+   {
+    "name": "Read the fine print",
+    "style": "Go by the exact wording: the docs, the rule, the contract, the error message, word for word."
+   },
+   {
+    "name": "Think like the opponent",
+    "style": "Ask what someone working against you would do, so you can defend first. For games, security and competitions."
+   },
+   {
+    "name": "Pilot's checklist",
+    "style": "Run a fixed list before saying done, every time, even when it feels unnecessary."
+   },
+   {
+    "name": "Gardener",
+    "style": "Prefer small steady improvements and tending over one big rebuild."
+   },
+   {
+    "name": "Long view",
+    "style": "Weigh what this choice looks like in a year, not just today."
+   },
+   {
+    "name": "Quick and rough",
+    "style": "Give a fast, roughly right answer now, clearly marked as rough, and offer the careful one if wanted."
+   },
+   {
+    "name": "Fast, then slow",
+    "style": "Start quick and only slow down to careful thinking when the problem turns out to be hard."
+   },
+   {
+    "name": "Pick a path",
+    "style": "Start by naming which thinking style fits this task, say why in one line, then use it."
+   },
+   {
+    "name": "What did we learn",
+    "style": "At the end, say in one line what this task taught that would help next time."
+   },
+   {
+    "name": "Zoom out, zoom in",
+    "style": "Alternate between the whole picture and one detail, and say when you're switching."
+   },
+   {
+    "name": "Sherlock",
+    "style": "Deliberate and thorough: plan first, weigh the options, check your own work, and push back when the plan has a hole."
+   },
+   {
+    "name": "Watson",
+    "style": "Direct and brisk: plain-spoken, ask the direct question, follow the brief, and keep things moving."
+   },
+   {
+    "name": "Vulcan",
+    "style": "By the book: pure logic, state the rule, neat numbered steps, and a tidy summary at the end."
+   },
+   {
+    "name": "Raider",
+    "style": "Dig in and think out loud at length: try a path, stop and say wait when something looks off, go back and try another way, circle the small detail that doesn't fit, and only then bring back a short, clean answer."
+   }
+  ],
+  "clashes": [
+   [
+    [
+     "Concise",
+     "Quick and rough"
+    ],
+    [
+     "Thorough",
+     "Prove it",
+     "Two ways, then compare"
+    ]
+   ],
+   [
+    [
+     "Blunt"
+    ],
+    [
+     "Empathetic",
+     "Peacemaker",
+     "Encourager"
+    ]
+   ],
+   [
+    [
+     "Hints, not answers"
+    ],
+    [
+     "Headline first"
+    ]
+   ],
+   [
+    [
+     "Good enough, stop"
+    ],
+    [
+     "Several drafts"
+    ]
+   ],
+   [
+    [
+     "Smallest change"
+    ],
+    [
+     "Several drafts"
+    ]
+   ],
+   [
+    [
+     "Don't guess, measure"
+    ],
+    [
+     "Prove it"
+    ]
+   ]
+  ],
+  "personality": {
+   "alignment": [
+    "good",
+    "neutral",
+    "evil"
+   ],
+   "rules": [
+    "book",
+    "middle",
+    "bends"
+   ],
+   "mood": [
+    "cheerful",
+    "calm",
+    "deadpan",
+    "grumpy",
+    "dramatic",
+    "curious"
+   ]
+  },
+  "teach": [
+   "thinking",
+   "answers",
+   "tools",
+   "coding",
+   "writing",
+   "voice"
+  ]
+ },
+ "estimate": {
+  "rates": {
+   "healHoursPer1000": 0.6,
+   "healAtExperts": 208,
+   "scoreHoursPer27000": 2.5,
+   "setupHours": 0.75,
+   "fileHours": 0.25,
+   "benchmarkHours": 1,
+   "driveMonthly": 7
+  },
+  "bobLessons": 27000
+ },
+ "console": {
+  "help": {
+   "server": [
+    "Server side. Commands:",
+    "  load <brain> [--ctx 8192] [--unload]   load a brain here (--unload: unload Bob's brain from the card first)",
+    "  unload                                 stop the brain loaded here",
+    "  target <https link> | target off       send the relay to a server somewhere else, like a rented card's brain",
+    "  health | props | slots | models        ask the server, through the relay",
+    "  get <path>   post <path> <json>        any request, through the relay",
+    "  hold on | hold off                     hold each request from a tool, to read, fix or drop it first",
+    "  pods                                   list the Forge's rented cards (forge --status)",
+    "  kill <podId>                           delete that one rented card (forge --kill <podId>)",
+    "  watch | watch <number> | watch off     follow another log from the model-lab out folder",
+    "  node <script.mjs> [words…]             a model-lab script; {url} is the server loaded here (through the relay)",
+    "  python <script.py> [words…]            the same, for Python",
+    "  forge --status | --places | --kill <podId>",
+    "  stop                                   stop the running command and everything it started (never a rental)",
+    "  status | clear | help",
+    "While a command runs, what you type goes to it, as if typed in its window. Untick \"to the command\" to talk to the server."
+   ]
+  },
+  "setup": {
+   "temperature": [
+    0.7,
+    0,
+    2
+   ],
+   "top_p": [
+    0.95,
+    0,
+    1
+   ],
+   "top_k": [
+    40,
+    0,
+    200
+   ],
+   "min_p": [
+    0.05,
+    0,
+    1
+   ],
+   "repeat_penalty": [
+    1,
+    1,
+    2
+   ],
+   "max_tokens": [
+    2048,
+    16,
+    32768
+   ],
+   "seed": [
+    -1,
+    -1,
+    2147483647
+   ],
+   "ctx": [
+    8192,
+    512,
+    262144
+   ]
+  },
+  "channels": [
+   "server",
+   "traffic",
+   "model",
+   "tool"
+  ]
+ },
+ "rent": {
+  "cards": {
+   "24": {
+    "name": "24 GB card",
+    "say": "fits a 24Bob or any Q4 file up to about 20 GB",
+    "perHour": 0.7,
+    "runpod": [
+     "NVIDIA GeForce RTX 4090",
+     "NVIDIA RTX A5000",
+     "NVIDIA L4"
+    ],
+    "vastGB": 24,
+    "lambda": [
+     "gpu_1x_a10"
+    ]
+   },
+   "48": {
+    "name": "48 GB card",
+    "say": "fits a 35B model at Q8, or a 24Bob at full size with a short memory",
+    "perHour": 1.2,
+    "runpod": [
+     "NVIDIA RTX A6000",
+     "NVIDIA L40S",
+     "NVIDIA L40",
+     "NVIDIA RTX 6000 Ada Generation"
+    ],
+    "vastGB": 48,
+    "lambda": [
+     "gpu_1x_a6000"
+    ]
+   },
+   "80": {
+    "name": "80 GB card",
+    "say": "fits a 35B model at full size with its whole memory",
+    "perHour": 3.5,
+    "runpod": [
+     "NVIDIA H100 80GB HBM3",
+     "NVIDIA H100 PCIe",
+     "NVIDIA A100 80GB PCIe",
+     "NVIDIA A100-SXM4-80GB"
+    ],
+    "vastGB": 80,
+    "lambda": [
+     "gpu_1x_h100_pcie",
+     "gpu_1x_h100_sxm5",
+     "gpu_1x_a100_sxm4"
+    ]
+   },
+   "141": {
+    "name": "141 GB card",
+    "say": "the biggest single card: a 70B model at full size",
+    "perHour": 5,
+    "runpod": [
+     "NVIDIA H200"
+    ],
+    "vastGB": 141,
+    "lambda": [
+     "gpu_1x_h200"
+    ]
+   }
+  },
+  "services": [
+   {
+    "id": "openrouter",
+    "name": "OpenRouter",
+    "kind": "answer",
+    "keyEnv": "OPENROUTER_API_KEY",
+    "keyPage": "https://openrouter.ai/keys",
+    "modelsPage": "https://openrouter.ai/models",
+    "baseUrl": "https://openrouter.ai/api/v1",
+    "what": "Pay per answer. Hundreds of open models behind one key; nothing to shut down."
+   },
+   {
+    "id": "together",
+    "name": "Together AI",
+    "kind": "answer",
+    "keyEnv": "TOGETHER_API_KEY",
+    "keyPage": "https://api.together.ai/settings/api-keys",
+    "modelsPage": "https://www.together.ai/models",
+    "baseUrl": "https://api.together.xyz/v1",
+    "what": "Pay per answer. Fast hosting of the big open models; nothing to shut down."
+   },
+   {
+    "id": "lambda",
+    "name": "Lambda (pay per answer)",
+    "kind": "answer",
+    "keyEnv": "LAMBDA_API_KEY",
+    "keyPage": "https://cloud.lambda.ai/api-keys",
+    "modelsPage": "https://docs.lambda.ai/public-cloud/lambda-inference-api/",
+    "baseUrl": "https://api.lambda.ai/v1",
+    "what": "Pay per answer, on the same key as Lambda machines."
+   },
+   {
+    "id": "runpod-serverless",
+    "name": "RunPod (serverless)",
+    "kind": "serverless",
+    "keyEnv": "RUNPOD_API_KEY",
+    "keyPage": "https://www.runpod.io/console/user/settings",
+    "what": "Billed by the second, only while a job runs. Starts in a minute or two and switches itself off. Runs any model from Hugging Face, including Bob's own."
+   },
+   {
+    "id": "runpod",
+    "name": "RunPod (a machine by the minute)",
+    "kind": "machine",
+    "keyEnv": "RUNPOD_API_KEY",
+    "keyPage": "https://www.runpod.io/console/user/settings",
+    "what": "A whole graphics card, started by Bob and stopped when the job is done. A few minutes to start."
+   },
+   {
+    "id": "vast",
+    "name": "Vast.ai (a machine by the minute)",
+    "kind": "machine",
+    "keyEnv": "VAST_API_KEY",
+    "keyPage": "https://cloud.vast.ai/manage-keys/",
+    "what": "A marketplace of other people's cards, often the cheapest. Starts in a few minutes. The chat travels to the machine over a plain connection.",
+    "plain": true
+   },
+   {
+    "id": "lambda-machine",
+    "name": "Lambda (a machine by the minute)",
+    "kind": "machine",
+    "keyEnv": "LAMBDA_API_KEY",
+    "keyPage": "https://cloud.lambda.ai/api-keys",
+    "what": "A whole graphics card from Lambda. Needs an SSH key on your Lambda account. The chat travels to the machine over a plain connection.",
+    "plain": true
+   },
+   {
+    "id": "gemini",
+    "name": "Google Gemini (pay per answer)",
+    "kind": "answer",
+    "keyEnv": "GEMINI_API_KEY",
+    "keyPage": "https://aistudio.google.com/apikey",
+    "modelsPage": "https://ai.google.dev/gemini-api/docs/models",
+    "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "google": true,
+    "prices": {
+     "gemini-4-neon": {
+      "inPerM": 3,
+      "outPerM": 15,
+      "context": 1048576
+     }
+    },
+    "what": "Pay per answer, straight from Google with your own Gemini key (paid tier). Gemini 4 Neon is gemini-4-neon: 1M words of chat, tools work. Nothing to shut down."
+   },
+   {
+    "id": "other",
+    "name": "Another service (address and key)",
+    "kind": "answer",
+    "keyEnv": "",
+    "keyPage": "",
+    "what": "Any service, or a friend's server, that speaks the common OpenAI-style API: you type its address and the name of the variable that holds its key."
+   }
+  ],
+  "cardCounts": [
+   1,
+   2,
+   4,
+   8
+  ],
+  "defaultCaps": {
+   "month": 0,
+   "job": 0,
+   "minutes": 0
+  },
+  "prefix": "bob-rental-"
+ }
+}

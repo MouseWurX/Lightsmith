@@ -1,0 +1,16 @@
+{
+ "experts": 96,
+ "before": {
+  "lessons": {
+   "ce": 1.23456,
+   "teacher_ce": 0.98765
+  }
+ },
+ "after": {
+  "lessons": {
+   "ce": 0.87654
+  }
+ },
+ "steps": 100,
+ "planned_steps": 120
+}

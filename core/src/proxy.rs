@@ -34,11 +34,22 @@ type Kept = Option<(SendRequest<Body>, Instant)>;
 pub struct BrainLink {
     brain: SocketAddr,
     slot: Arc<Mutex<Kept>>,
+    /// (front port, brain port) when the brain listens on a port of its own behind us (--brain-sees-own-port).
+    ports: Option<(u16, u16)>,
 }
 
 impl BrainLink {
     pub fn new(brain: SocketAddr) -> Self {
-        BrainLink { brain, slot: Arc::new(Mutex::new(None)) }
+        BrainLink { brain, slot: Arc::new(Mutex::new(None)), ports: None }
+    }
+
+    /// The brain behind us has its own port and trusts only its own address as "this computer" (src/server.js
+    /// localHosts, and guard.js for Origin). A Host or Origin naming this computer at the front port is passed on
+    /// naming the brain's port instead, and a Location back the other way. Nothing else changes: any other Host or
+    /// Origin goes on as it came, so the brain refuses exactly what it refused before.
+    pub fn with_own_port(mut self, front: u16) -> Self {
+        self.ports = Some((front, self.brain.port()));
+        self
     }
 
     async fn open(&self, upgrades: bool) -> std::io::Result<SendRequest<Body>> {
@@ -77,6 +88,11 @@ impl BrainLink {
         let (mut parts, body) = req.into_parts();
         strip_hop_by_hop(&mut parts.headers, upgrade);
         parts.version = Version::HTTP_11;
+        if let Some((front, brain)) = self.ports {
+            swap_port(&mut parts.headers, header::HOST, front, brain, "");
+            swap_port(&mut parts.headers, header::ORIGIN, front, brain, "http://");
+            swap_port(&mut parts.headers, header::REFERER, front, brain, "http://");
+        }
 
         if let Some(page_upgrade) = page_upgrade {
             let mut s = match self.open(true).await {
@@ -95,7 +111,7 @@ impl BrainLink {
                     }
                 });
             }
-            return answer(res, true);
+            return answer_as(res, true, self.ports);
         }
 
         let again = bodyless.then(|| (parts.method.clone(), parts.uri.clone(), parts.headers.clone()));
@@ -107,7 +123,7 @@ impl BrainLink {
         match s.send_request(Request::from_parts(parts, first)).await {
             Ok(res) => {
                 self.keep(s);
-                answer(res, false)
+                answer_as(res, false, self.ports)
             }
             Err(e) => {
                 let Some((method, uri, headers)) = again.filter(|_| reused) else { return brain_down(&e) };
@@ -122,7 +138,7 @@ impl BrainLink {
                 match s.send_request(r).await {
                     Ok(res) => {
                         self.keep(s);
-                        answer(res, false)
+                        answer_as(res, false, self.ports)
                     }
                     Err(e) => brain_down(&e),
                 }
@@ -131,10 +147,30 @@ impl BrainLink {
     }
 }
 
-fn answer(res: Response<Incoming>, upgrade: bool) -> Response<Body> {
+fn answer_as(res: Response<Incoming>, upgrade: bool, ports: Option<(u16, u16)>) -> Response<Body> {
     let (mut parts, body) = res.into_parts();
+    if let Some((front, brain)) = ports {
+        swap_port(&mut parts.headers, header::LOCATION, brain, front, "http://");
+    }
     strip_hop_by_hop(&mut parts.headers, upgrade && parts.status == StatusCode::SWITCHING_PROTOCOLS);
     Response::from_parts(parts, body.boxed())
+}
+
+/// Replaces this computer's own address at port `from` with the same address at port `to`, at the start of the header
+/// value (after `scheme`, when given). Only 127.0.0.1, localhost and [::1] count.
+pub fn swap_port(h: &mut HeaderMap, name: HeaderName, from: u16, to: u16, scheme: &str) {
+    let Some(v) = h.get(&name).and_then(|v| v.to_str().ok()) else { return };
+    for host in ["127.0.0.1", "localhost", "[::1]"] {
+        let old = format!("{scheme}{host}:{from}");
+        let lower = v.to_ascii_lowercase();
+        let rest = if scheme.is_empty() { (lower == old).then_some("") } else { lower.strip_prefix(&old).filter(|r| r.is_empty() || r.starts_with('/')).map(|_| &v[old.len()..]) };
+        if let Some(rest) = rest {
+            if let Ok(nv) = HeaderValue::from_str(&format!("{scheme}{host}:{to}{rest}")) {
+                h.insert(name, nv);
+            }
+            return;
+        }
+    }
 }
 
 fn brain_down(e: &dyn std::fmt::Display) -> Response<Body> {
@@ -194,6 +230,23 @@ mod tests {
         strip_hop_by_hop(&mut h, false);
         let left: Vec<&str> = h.keys().map(|k| k.as_str()).collect();
         assert_eq!(left, vec!["host", "x-bob", "content-type", "cookie", "origin"]);
+    }
+
+    #[test]
+    fn only_this_computers_address_at_the_front_port_is_swapped() {
+        let mut h = map(&[("host", "127.0.0.1:7777"), ("origin", "http://localhost:7777"), ("referer", "http://[::1]:7777/chat?x=1")]);
+        swap_port(&mut h, header::HOST, 7777, 7778, "");
+        swap_port(&mut h, header::ORIGIN, 7777, 7778, "http://");
+        swap_port(&mut h, header::REFERER, 7777, 7778, "http://");
+        assert_eq!(h["host"], "127.0.0.1:7778");
+        assert_eq!(h["origin"], "http://localhost:7778");
+        assert_eq!(h["referer"], "http://[::1]:7778/chat?x=1");
+        for (k, v) in [("host", "evil.example:7777"), ("host", "127.0.0.1:77770"), ("origin", "http://127.0.0.1:77771"), ("origin", "http://127.0.0.1:7777.evil.example"), ("origin", "https://127.0.0.1:7777")] {
+            let mut h = map(&[(k, v)]);
+            let name = HeaderName::from_static(if k == "host" { "host" } else { "origin" });
+            swap_port(&mut h, name, 7777, 7778, if k == "host" { "" } else { "http://" });
+            assert_eq!(h[k], v, "{k}: {v} is not this computer at the front port");
+        }
     }
 
     #[test]
