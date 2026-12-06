@@ -36,6 +36,9 @@ settings and context sizes), `ui/settings-catalog.json` (two settings), `pages/s
 4. PRs #34 (TACCO) and #36 (Everyday) also add `pages/plugins/MAP.md`. Whichever merges later merges main in and
    keeps both sets of rows.
 
+5. #51 removes Alt Codes. Once it merges, merge main into #31 and take the deletions; rerun
+   `lightsmith-make-catalog` (TACCO 0.3.1 stays the only catalog change). Plugins PR #1 is already clean.
+
 ## What failed or was left
 
 - Nothing failing. Settings write paths for the new keys are Lightsmith-only (ignored in `brain/tests/cases.json`).
