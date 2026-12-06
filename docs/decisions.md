@@ -29,3 +29,7 @@ which one it replaces. Format: date, decision, why.
   parity cases that differ from Bob say so (`unlikeBob` in `brain/tests/engine/cases.json`), and every load where a
   model has an MTP head but runs without it carries a note naming the setting or file that keeps it off
   (`extras::mtp_note`, guarded by `brain/tests/mtp_args.rs`). Speed gain on npc: see the pull request.
+- **2026-12-06. Qwen 4 keeps MTP off until Lamplight runs its head.** On npc, Lamplight 12614 and 12617 crashed
+  every time `--spec-type draft-mtp` was given for Qwen 4 (exit in the fit step; access violation with fit off).
+  So `extras::QWEN4_MTP_FROM_BUILD` holds MTP back for qwen4exp, with a note in the chat, until a fixed build. The
+  bug goes to Lamplight (request in `docs/handoffs/mtp.md`), not worked around here.

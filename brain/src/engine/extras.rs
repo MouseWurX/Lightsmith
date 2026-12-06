@@ -203,6 +203,18 @@ pub fn mtp_args(gguf_file: &Path) -> Vec<String> {
         None => vec![],
     }
 }
+/// Lamplight's first build that runs Qwen 4's (qwen4exp) MTP head. None: no build does yet. Dec 6 2026 on npc,
+/// builds 12614 and 12617 left during the fit step, and with --fit off crashed (access violation) once the model was
+/// in, every time `--spec-type draft-mtp` was given; without it they ran. Engine bug, reported in
+/// docs/handoffs/mtp.md. Set this to the fixed build once Lamplight ships it.
+pub const QWEN4_MTP_FROM_BUILD: Option<u64> = None;
+/// The engine can run this model's MTP head (false only for Qwen 4 on a build before the fix).
+pub fn mtp_engine_ready(info: Option<&gguf::Info>, build: u64) -> bool {
+    if !info.is_some_and(|i| i.arch.eq_ignore_ascii_case("qwen4exp")) {
+        return true;
+    }
+    matches!(QWEN4_MTP_FROM_BUILD, Some(n) if build >= n)
+}
 /// The note when MTP was picked for a model in the Lab but its file has no MTP layers.
 pub const MTP_PICKED_NONE: &str = "MTP is picked for this model, but its file has no MTP layers, so it runs without MTP.";
 /// Why a model with its own MTP head runs without it this load, as one line for the chat; None when MTP is in use
@@ -219,6 +231,8 @@ pub fn mtp_note(cfg: &Value, build: u64, args: &[String], cpu: bool, info: Optio
     }
     let why = if cpu {
         "it runs on the CPU"
+    } else if !mtp_engine_ready(info, build) {
+        "this Lamplight build crashes when it sets up Qwen 4's MTP head; it turns on by itself once a fixed build is installed"
     } else if cfg["turboEveryday"] == Value::Bool(false) {
         "\"MTP for everyday models\" is off in Settings, Performance"
     } else if !new_spec_flags(build) {

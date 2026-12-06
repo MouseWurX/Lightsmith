@@ -559,6 +559,10 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
             notes.push(x::MTP_PICKED_NONE.to_string());
             return done(args, env, cond, notes);
         }
+        if truthy(&tb["mtp"]) && !x::mtp_engine_ready(info.as_ref(), build) {
+            notes.extend(x::mtp_note(cfg, build, &args, cpu, info.as_ref(), true));
+            return done(args, env, cond, notes);
+        }
         if truthy(&tb["mtp"]) {
             args.extend(guess);
             args.extend(x::draft_num_args(build, tmax(), None));
@@ -585,7 +589,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         // Dec 6 2026: the model's own MTP head runs with the Conductor too. Bob's llamacpp.js (ported as-is on Dec 2)
         // left it out whenever the Conductor ran, which is the default on Lamplight 43 and later, so "MTP for everyday
         // models" (on by default) never reached Qwen 4, with no word to the user. See docs/decisions.md.
-        let guesser = if cpu { vec![] } else { x::mtp_args(&gguf_file) };
+        // Qwen 4's head waits for a Lamplight build that runs it (extras::QWEN4_MTP_FROM_BUILD); a note says so.
+        let guesser = if cpu || !x::mtp_engine_ready(info.as_ref(), build) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();

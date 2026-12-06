@@ -26,14 +26,13 @@ fn temp(tag: &str) -> Temp {
     Temp(d)
 }
 
-/// A Qwen 4 header (its lookup-table architecture) whose MTP layer is listed, and whose tensors are there when `head`.
-fn qwen4(root: &Path, head: bool) -> PathBuf {
-    let p = root.join(if head { "brains/qwen4.gguf" } else { "brains/qwen4-stripped.gguf" });
+/// A model header whose MTP layer is listed, and whose tensors are there when `head`.
+fn with_mtp(root: &Path, a: &str, head: bool) -> PathBuf {
+    let p = root.join(format!("brains/{a}-{}.gguf", if head { "head" } else { "cut" }));
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    let a = "qwen4exp";
     let kv = vec![
         ("general.architecture".to_string(), json!(a)),
-        ("general.name".to_string(), json!("Qwen4 35B A3B")),
+        ("general.name".to_string(), json!(format!("{a} 35B A3B"))),
         (format!("{a}.context_length"), json!(1048576)),
         (format!("{a}.block_count"), json!(12)),
         (format!("{a}.attention.head_count_kv"), json!(8)),
@@ -82,6 +81,15 @@ fn start(root: &Path, gguf: &Path, extra: Value, cpu: bool) -> Built {
     build_args(&cfg, "q", None, cpu, None, 18080, &exe, &facts, &Memory::default()).unwrap()
 }
 
+/// Qwen 4 (its lookup-table architecture), whose MTP head waits for a Lamplight fix.
+fn qwen4(root: &Path, head: bool) -> PathBuf {
+    with_mtp(root, "qwen4exp", head)
+}
+/// A Qwen 3.5-style MoE whose MTP head the engine runs.
+fn qwen35(root: &Path) -> PathBuf {
+    with_mtp(root, "qwen35moe", true)
+}
+
 fn mtp_on(b: &Built) -> bool {
     b.args.windows(2).any(|w| w[0] == "--spec-type" && w[1].split(',').any(|t| t == "draft-mtp"))
 }
@@ -90,9 +98,9 @@ fn mtp_note(b: &Built) -> Option<&String> {
 }
 
 #[test]
-fn qwen4_uses_its_mtp_head_while_the_conductor_drives() {
+fn an_mtp_head_runs_while_the_conductor_drives() {
     let t = temp("cond");
-    let g = qwen4(&t.0, true);
+    let g = qwen35(&t.0);
     for mode in [json!("conductor"), Value::Null] {
         for guppi in [false, true] {
             let b = start(&t.0, &g, json!({ "engineTuning": { "mode": mode }, "guppiDials": guppi }), false);
@@ -104,10 +112,22 @@ fn qwen4_uses_its_mtp_head_while_the_conductor_drives() {
     assert!(b.cond.chat > 0, "the Conductor planned this load: {:?}", b.args);
 }
 
+/// Dec 6 2026: Lamplight 12614 and 12617 crash setting up Qwen 4's head, so it stays off, with a note, Lab pick or not.
+#[test]
+fn qwen4_mtp_waits_for_a_fixed_engine_and_says_so() {
+    let t = temp("q4");
+    let g = qwen4(&t.0, true);
+    for extra in [json!({}), json!({ "llamacpp": { "turbo": { "q": { "on": true, "mtp": true } } } })] {
+        let b = start(&t.0, &g, extra.clone(), false);
+        assert!(!mtp_on(&b), "{extra}: {:?}", b.args);
+        assert!(mtp_note(&b).is_some_and(|n| n.contains("crashes when it sets up Qwen 4's MTP head")), "{extra}: {:?}", b.notes);
+    }
+}
+
 #[test]
 fn every_reason_mtp_is_off_is_said() {
     let t = temp("why");
-    let g = qwen4(&t.0, true);
+    let g = qwen35(&t.0);
     let off = start(&t.0, &g, json!({ "turboEveryday": false }), false);
     assert!(!mtp_on(&off));
     assert!(mtp_note(&off).is_some_and(|n| n.contains("\"MTP for everyday models\" is off")), "{:?}", off.notes);
@@ -133,7 +153,7 @@ fn a_file_whose_mtp_layers_were_cut_says_so() {
 #[test]
 fn mtp_is_never_dropped_without_a_word() {
     let t = temp("grid");
-    let g = qwen4(&t.0, true);
+    for g in [qwen35(&t.0), qwen4(&t.0, true)] {
     for mode in ["conductor", "bob", "hand"] {
         for guppi in [false, true] {
             for turbo in [false, true] {
@@ -149,5 +169,6 @@ fn mtp_is_never_dropped_without_a_word() {
                 }
             }
         }
+    }
     }
 }

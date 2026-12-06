@@ -16,18 +16,45 @@ both change `engine/args.rs` and this uses GUPPI's `Built.notes`.
 - npc model files (header check, Dec 6): every Qwen 4 35B-A3B file there (qwen4exp, 41 blocks, 256 experts) has
   `nextn_predict_layers = 1` and its MTP tensors in blk.40, so the head is built in; no separate MTP file is needed.
   The engine there (Lamplight build 12359) carries `qwen4exp` and `draft-mtp`. Not yet proven by a real load.
-- Speed on npc: not measured yet. The GPU lock was held by the GUPPI bench; the A/B (no MTP, then 1, 2, 3 guesses)
-  runs after it.
+- Speed on npc (Dec 6, 16:16 to 16:25 Edmonton, lock held): no MTP numbers, because Lamplight crashes on Qwen 4's
+  MTP head (below). So Qwen 4 keeps MTP off, with a note, until a fixed build (`extras::QWEN4_MTP_FROM_BUILD`,
+  `mtp_engine_ready`). Other models with an MTP head use it with the Conductor as planned.
+- The engine Lightsmith and Bob install today (brain-engine-46b12359, build 12359) can't load Qwen 4 at all:
+  "unknown pre-tokenizer type: 'qwen4'". next50 (build 12614) loads it.
+- Partial baseline on next50, no MTP, Bob's line: loaded in 22 s, 15.1 GB VRAM, about 46 tok/s on the first prompt;
+  then free RAM fell from 22.6 GB to 3.0 GB and the 3 GB guard stopped it. A fair baseline also needs Bob's later
+  Qwen 4 settings (`--moe-cache-mib 8000 --moe-cache-cpu-share 0`).
+
+## Lamplight request: Qwen 4 MTP crashes
+
+For [MouseWurX/lamplight](https://github.com/MouseWurX/lamplight), under its own rules. Not worked around here.
+
+- Model: Qwen4-35B-A3B UD-Q4_K_XL (2 parts), `general.architecture = qwen4exp`, `qwen4exp.nextn_predict_layers = 1`,
+  head tensors in blk.40: `nextn.eh_proj`, `nextn.enorm`, `nextn.hnorm`, `nextn.hc_head_down`, `nextn.hc_head_up`,
+  `nextn.hc_head_norm`.
+- Builds: next50 (12614, commit 8465b72d3) and next56 (12617). Windows 11, RTX 5070 Ti 16 GB, 32 GB RAM.
+- Command: `llama-server -m <part 1> --fit on --fit-target 600 -fa on --jinja --load-mode mmap --lazy-mode on
+  -ctk q8_0 -ctv q8_0 -np 1 -c 65536 --spec-type draft-mtp --spec-draft-n-max N` (N = 1, 2, 3).
+- With `--fit on`: the process exits during the fit step, right after "getting device memory data", with no error
+  line. The same command without `--spec-type draft-mtp` loads and serves.
+- With `--fit off -ngl 99 --n-cpu-moe 28` and n-max 2: the model loads to 100%, then the process dies with an access
+  violation (0xC0000005).
+- Wanted: `draft-mtp` works on qwen4exp (the head's `hc_head_*` tensors look new compared with Qwen 3.5's), and the
+  fit step counts the MTP head's memory. Tell Lightsmith the first fixed build so `QWEN4_MTP_FROM_BUILD` can be set.
+- Also for the kit: build 12359 (the engine installed today) can't load Qwen 4 (unknown pre-tokenizer `qwen4`).
 
 ## Next
 
-1. The owner reviews (launcher change) and checks it in the real app on npc with Qwen 4.
-2. Show `Built.notes` in the chat (same open work as GUPPI's notes, docs/guppi.md).
-3. If npc numbers show 1 vs 2 guesses differ from `table_guesses`, retune it there.
+1. File the Lamplight request above (Lamplight repo, its rules). When a fixed build ships, set
+   `QWEN4_MTP_FROM_BUILD`, then run the A/B on npc (no MTP, then 1, 2, 3 guesses, Bob's later Qwen 4 settings,
+   3 GB free-RAM guard with mmap on, as the owner approved).
+2. The owner reviews (launcher change) and checks it in the real app on npc.
+3. Show `Built.notes` in the chat (same open work as GUPPI's notes, docs/guppi.md).
+4. If npc numbers show 1 vs 2 guesses differ from `table_guesses`, retune it there.
 
 ## Code map locations
 
-- `brain/src/engine/MAP.md`: `args.rs` (speculative decoding section), `extras.rs` (`mtp_args`, `mtp_note`,
+- `brain/src/engine/MAP.md`: `args.rs` (speculative decoding section), `extras.rs` (`mtp_args`, `mtp_note`, `mtp_engine_ready`, `QWEN4_MTP_FROM_BUILD`,
   `everyday_turbo_args`, `table_guesses`), `gguf.rs` (`Info.mtp`, `mtp_in_header`).
 - Tests: `brain/tests/mtp_args.rs`, `brain/tests/engine_args.rs`, `brain/tests/engine/cases.json`.
 - Docs: `docs/decisions.md` (2026-12-06 MTP entry), `docs/guppi.md` (MTP row).
