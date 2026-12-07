@@ -34,3 +34,10 @@ which one it replaces. Format: date, decision, why.
   list from Bob's phone-home scan of the same day, reused rather than redone). It is always on with no setting: the
   "off by default" rule is for features, and sending usage data is never a feature. Tools with no switch (uv) ship as
   a trimmed copy of our own. The third-party Blender MCP add-on preset is left out.
+- **2026-12-07. Skills are harness instructions, not training.** How-to-work knowledge (reviewing, citing, Lean proofs,
+  model work) ships as short Markdown skills the harness loads on demand (`brain/skills/`, `brain/src/skills.rs`),
+  editable at any time and working with every model. Training is kept for what a small model still fails after a skill
+  is tried (the Lab quiz decides). Each job's own skill loads by itself; topic skills are picked by the model from a
+  one-line list (`use_skill`) or forced with `/name`; the app never guesses with hints of its own. Nothing goes into the
+  system prompt, so the engine's prompt cache holds. The tool-packs switch, also labelled "Skills" before, is now
+  "Tool packs".

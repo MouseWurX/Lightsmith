@@ -50,6 +50,23 @@ tool needs `"knowledgeLookup": true` in settings.json.
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
 
+## Skills (`skills.rs`, `../skills/`)
+
+Lightsmith's own, not part of Bob. Off by default: nothing loads until settings.json has `"skills": true` (Settings,
+Tools, "Skills"). Short how-to-work guides, no facts.
+
+| Where | What |
+|---|---|
+| `../skills/*.md` | The built-in skills, one per job and one per topic; [../skills/MAP.md](../skills/MAP.md) lists them and the file format |
+| `skills.rs` | Reading skills (built-in, then `<home>/skills/*.md`), the switch, the job notes, the `use_skill` tool and its answer, `/name` |
+| `agent/flow.rs` | The chat's skill in the turn note, `/name` as a hidden note, the reviewer's skill at the end of its job |
+| `agent/tools.rs` | `use_skill` last in the tool list; `schema_for` knows Lightsmith's own tools (`lookup`, `use_skill`) for the call check |
+| `agent/run_tools.rs`, `agent/handoff.rs` | Runs `use_skill` (look-only, read-only) |
+| `hk_brain.rs`, `routine_run.rs` | Housekeeping's and a routine "Ask the brain" step's skill |
+| `config.rs` `LIGHTSMITH_KEYS`, `settings.rs`, `settings_write.rs` | The switch |
+
+Handoff: [docs/handoffs/skills.md](../../docs/handoffs/skills.md).
+
 ## No data out (`no_data_out.rs`)
 
 The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usage data. Always on, no setting.
