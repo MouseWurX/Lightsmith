@@ -1548,14 +1548,14 @@ mod tests {
     fn the_cut_judges_experts_as_the_form_says() {
         let form = |score: Value| json!({ "rungs": [{ "name": "a", "keep": 96 }, { "name": "b", "from": "a", "keep": 64 }], "score": score });
         let base = json!({ "score": "mass" });
-        let made = make_forge_plan(&form(json!("reap")), &base, &[], &[], &[]).unwrap();
+        let made = make_forge_plan(&form(json!("reap")), &base, &[], &[], &[], &json!({})).unwrap();
         assert_eq!(made.plan["score"], "reap");
         assert_eq!(made.plan["rungs"][1]["from"], "a", "the second model is made from the first");
         assert!(made.notes.iter().any(|n| n.starts_with("The experts are judged by REAP")));
-        assert!(make_forge_plan(&form(json!("counts")), &base, &[], &[], &[]).unwrap().plan.get("score").is_none());
+        assert!(make_forge_plan(&form(json!("counts")), &base, &[], &[], &[], &json!({})).unwrap().plan.get("score").is_none());
         // An older page sends no answer: the base plan's own way stays.
         let old = json!({ "rungs": [{ "name": "a", "keep": 96 }] });
-        assert_eq!(make_forge_plan(&old, &base, &[], &[], &[]).unwrap().plan["score"], "mass");
+        assert_eq!(make_forge_plan(&old, &base, &[], &[], &[], &json!({})).unwrap().plan["score"], "mass");
     }
 
     #[test]
