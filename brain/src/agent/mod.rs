@@ -28,6 +28,7 @@ pub mod jsre;
 pub mod lab_tools;
 pub mod live;
 pub mod prompt;
+pub mod remote;
 pub mod request;
 pub mod run_tools;
 pub mod self_help;
