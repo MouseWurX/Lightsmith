@@ -30,12 +30,12 @@ pub trait Game: Send + 'static {
 
 /// The computer's microphone and the brain's speech-to-text.
 pub struct SystemEars {
-    base: String,
+    base: super::voice::Where,
     rec: Option<lightsmith_page_chat::voice::Recorder>,
 }
 
 impl SystemEars {
-    pub fn new(base: String) -> Self { SystemEars { base, rec: None } }
+    pub fn new(base: super::voice::Where) -> Self { SystemEars { base, rec: None } }
 }
 
 impl Ears for SystemEars {
@@ -49,8 +49,8 @@ impl Ears for SystemEars {
     fn transcribe(&mut self, wav: &[u8]) -> Result<String, String> {
         // A connect time limit only, never a whole-request one.
         let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
-        let mut r = agent.post(&format!("{}/api/transcribe", self.base)).header("x-bob", "1").header("content-type", "audio/wav").send(wav)
-            .map_err(|_| "Can't reach Lightsmith's brain to hear you. Check that it is running.".to_string())?;
+        let mut r = agent.post(&format!("{}/api/transcribe", self.base.get())).header("x-bob", "1").header("content-type", "audio/wav").send(wav)
+            .map_err(|_| format!("Can't reach {} to hear you. Check that Lightsmith is running there.", self.base.name()))?;
         let ok = r.status().is_success();
         let v: serde_json::Value = serde_json::from_str(&r.body_mut().read_to_string().unwrap_or_default()).unwrap_or_default();
         if ok {

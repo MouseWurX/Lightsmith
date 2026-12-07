@@ -19,6 +19,13 @@ fn data() -> &'static Value {
     D.get_or_init(|| serde_json::from_str(include_str!("toolbox.json")).expect("toolbox.json is valid JSON"))
 }
 
+/// run_code's schema: the Models project's lesson contract (Bob app/model-lab/science/tools.json, version 1), sent word
+/// for word. Lightsmith's own tool, so not in the generated toolbox.json.
+fn run_code_schema() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| serde_json::from_str(include_str!("run_code.json")).expect("run_code.json is valid JSON"))
+}
+
 fn strs(v: &Value) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
 }
@@ -42,6 +49,9 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
     // The Lab's tools are Lightsmith's own (lab_tools.json), so not in the generated toolbox.json.
     if let Some(s) = super::lab_tools::schema(name) {
         return Some(s);
+    }
+    if name == "run_code" {
+        return Some(run_code_schema());
     }
     let d = data();
     if os != Os::Win {
@@ -424,6 +434,8 @@ pub struct Groups {
     plan: bool,
     /// Lightsmith's Lab tools are offered at the front desk ("Lab tools in chat" on, `with_lab`).
     lab: bool,
+    /// Lightsmith's run_code is offered at the front desk (Code sandbox on, `with_run_code`).
+    run_code: bool,
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
 }
@@ -438,7 +450,7 @@ impl Groups {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
         let loaded: Vec<String> = all.iter().filter(|g| jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
-        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), lab: false, loaded };
+        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -452,6 +464,19 @@ impl Groups {
     /// Node's word for word where the golden test compares it.
     pub fn with_lab(mut self, env: &Env) -> Groups {
         self.lab = on(&env.cfg, "/labChat");
+        self
+    }
+    /// Lightsmith's deliberate difference (ask A1, docs/handoffs/run-code.md): with Code sandbox (sandboxCode) on,
+    /// run_code is offered with the core tools in place of Bob's sandbox group (run_in_sandbox), so a model taught
+    /// run_code by the Models project's lessons finds it at once. With it off, nothing changes. Kept apart from
+    /// `start` so the toolbox stays Node's word for word where the golden test compares it.
+    pub fn with_run_code(mut self, env: &Env) -> Groups {
+        if on(&env.cfg, "/sandboxCode") {
+            self.run_code = true;
+            self.all.retain(|g| !g.tools.iter().any(|t| t == "run_in_sandbox"));
+            self.loaded.retain(|id| self.all.iter().any(|g| &g.id == id));
+            self.off.insert("run_in_sandbox".into());
+        }
         self
     }
     /// The groups this computer has, in Node's order.
@@ -487,6 +512,9 @@ impl Groups {
         if super::lab_tools::is_lab_tool(tool) {
             return self.lab;
         }
+        if tool == "run_code" {
+            return self.run_code;
+        }
         raw_schema(tool).is_some() && !self.off.contains(tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
@@ -503,6 +531,9 @@ impl Groups {
         let mut names: Vec<String> = core();
         if self.lab {
             names.extend(super::lab_tools::NAMES.iter().map(|n| n.to_string()));
+        }
+        if self.run_code {
+            names.push("run_code".into());
         }
         for g in &self.loaded {
             if let Some(t) = self.tools_of(g) {
@@ -591,7 +622,9 @@ pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
         .map(|n| {
             let Some(s) = schema_for(env, n)? else { return unsupported(format!("the {n} tool's schema")) };
             let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", &who).replace("{{HOME}}", home);
-            Ok(tidy_schema(&serde_json::from_str(&text).expect("a filled schema is still JSON")))
+            let filled: Value = serde_json::from_str(&text).expect("a filled schema is still JSON");
+            // run_code goes out word for word as the lesson contract writes it, untidied.
+            Ok(if *n == "run_code" { filled } else { tidy_schema(&filled) })
         })
         .collect()
 }
@@ -828,6 +861,37 @@ mod tests {
     }
 
     #[test]
+    fn code_sandbox_offers_run_code_at_the_front_desk() {
+        let g = golden();
+        let home = g["home"].as_str().unwrap();
+        let root = std::env::temp_dir().join(format!("ls-toolbox-rc-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let case = g["cases"].as_array().unwrap().iter().find(|c| c["name"] == "switches").unwrap();
+        let env = env_of(case, home, &root);
+        assert_eq!(env.cfg["sandboxCode"], json!(true));
+        // Node's toolbox is untouched: the sandbox group with run_in_sandbox.
+        let node = Groups::start(&env, "", Some("qwen3"), &[]).unwrap();
+        assert!(node.ids().iter().any(|id| node.tools_of(id).unwrap().iter().any(|t| t == "run_in_sandbox")));
+        // Lightsmith's: run_code right after the core tools, the contract's words untidied, and no run_in_sandbox.
+        let gs = node.with_run_code(&env);
+        let list = gs.front_desk_tools(&env).unwrap();
+        let names: Vec<&str> = list.iter().map(|s| s["function"]["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"run_code"));
+        assert!(!names.contains(&"run_in_sandbox"));
+        assert!(!gs.toolbox_prompt().contains("sandbox ="));
+        let rc = list.iter().find(|s| s["function"]["name"] == "run_code").unwrap();
+        assert_eq!(rc, run_code_schema());
+        assert!(rc["function"]["parameters"]["properties"]["tests"]["description"].as_str().unwrap().starts_with("Optional."));
+        // Off: nothing changes.
+        let mut off_env = env.clone();
+        off_env.cfg["sandboxCode"] = json!(false);
+        let plain = Groups::start(&off_env, "", Some("qwen3"), &[]).unwrap();
+        let before: Vec<Value> = plain.front_desk_tools(&off_env).unwrap();
+        assert_eq!(plain.with_run_code(&off_env).front_desk_tools(&off_env).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn use_tools_says_its_chip() {
         assert_eq!(use_tools_summary(Some(&json!(" Pictures "))), "Using his picture, video and music tools");
         assert_eq!(use_tools_summary(Some(&json!("data"))), "Using more of his tools");
@@ -836,7 +900,8 @@ mod tests {
 }
 
 /// Lightsmith's lookup tool (knowledge.rs), last in the list so the tools before it stay as Bob sends them. Offered
-/// only with "knowledgeLookup" on and something to search (an installed plugin's facts, Topics or older chat); off by
+/// only with "knowledgeLookup" on and something to search (an installed plugin's facts, a knowledge library pack
+/// (library.rs), Topics or older chat); off by
 /// default, so a default home's requests are unchanged. Worked out once per run with the rest of the list.
 pub fn lookup_tool(env: &Env) -> Option<Value> {
     if !crate::knowledge::tool_on(&env.cfg) {
@@ -844,11 +909,15 @@ pub fn lookup_tool(env: &Env) -> Option<Value> {
     }
     let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&env.home));
     let past = crate::knowledge::past_shelf(&env.home.data_dir);
-    if shelf.facts.is_empty() && past.facts.is_empty() {
+    let packs = crate::library::names_on(&crate::library::dir(&env.home), &env.cfg);
+    if shelf.facts.is_empty() && past.facts.is_empty() && packs.is_empty() {
         return None;
     }
     let names: Vec<&str> = shelf.plugins.iter().map(|p| p.1.as_str()).collect();
-    let what = if names.is_empty() { String::new() } else { format!("facts installed with these plugins ({}), and ", names.join(", ")) };
+    let mut what = if names.is_empty() { String::new() } else { format!("facts installed with these plugins ({}), and ", names.join(", ")) };
+    if !packs.is_empty() {
+        what = format!("reference knowledge (packs: {}), {what}", packs.join(", "));
+    }
     Some(tidy_schema(&json!({
         "type": "function",
         "function": {

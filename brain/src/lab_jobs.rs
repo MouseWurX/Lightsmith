@@ -906,7 +906,7 @@ fn same(a: Option<&Value>, b: &Value) -> bool {
     }
 }
 
-fn find_set(cfg: &Value, id: &str) -> Option<Value> {
+pub(crate) fn find_set(cfg: &Value, id: &str) -> Option<Value> {
     let want = slug_of(Some(&json!(id)));
     crate::lab::lesson_sets(cfg).into_iter().find(|s| s["id"] == want.as_str())
 }

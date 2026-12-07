@@ -39,6 +39,7 @@ pub mod home;
 pub mod host;
 pub mod js;
 pub mod knowledge;
+pub mod library;
 pub mod skills;
 pub mod logbook;
 pub mod engine_keeper;
@@ -75,6 +76,7 @@ pub mod lab_peek;
 pub mod lab_steps;
 pub mod lab_challenge;
 pub mod lab_export;
+pub mod lab_filter;
 pub mod lab_ladder;
 pub mod lab_lineage;
 pub mod lab_heal;
@@ -421,6 +423,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
     Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge", handle: knowledge::get_knowledge },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/packs", handle: library::get_packs },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/import", handle: library::post_import },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/switch", handle: library::post_switch },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/remove", handle: library::post_remove },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
     Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
     Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
@@ -494,6 +500,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/challenge/log", handle: lab_jobs::challenge_log },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set", handle: lab_jobs::set_view },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set/remove", handle: lab_jobs::set_remove },
+    // The lesson filter, hand review and never-train mark (lab_filter.rs): Lightsmith only, no Node counterpart.
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter", handle: lab_filter::filter },
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/mark", handle: lab_filter::mark },
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/never-train", handle: lab_filter::never_train_route },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/ladder/delete", handle: lab_jobs::ladder_delete },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/use", handle: lab_jobs::use_run },
     // Stopping the Lab's jobs (lab_jobs.rs), cut-over: the Lab's job and Peek inside's engine are Node's memory, and a

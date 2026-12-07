@@ -1268,7 +1268,12 @@ pub fn forge_plan(cfg: &Value, m: &Machine, form: &Value) -> Result<Made, String
         sets.push(one);
     }
     let keep = keep_files(cfg)?;
-    make_forge_plan(form, &base.unwrap_or(json!({})), &keep, &sets, &protocol_pairs(cfg), &crate::lab_train::support(&dir))
+    let mut made = make_forge_plan(form, &base.unwrap_or(json!({})), &keep, &sets, &protocol_pairs(cfg), &crate::lab_train::support(&dir))?;
+    // Lightsmith's guards (lab_filter.rs): a ticked set marked never train, or holding held-out test jobs, isn't taught.
+    for x in lesson_sets(cfg).iter().filter(|x| ticked.contains(&x["id"])) {
+        made.problems.extend(crate::lab_filter::train_problems(cfg, &js::string(get(x, "name")), Path::new(&js::string(get(x, "file")))));
+    }
+    Ok(made)
 }
 
 fn body(c: &Call) -> Value {

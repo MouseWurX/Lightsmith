@@ -2547,6 +2547,16 @@
       "was": "Work on repositories (details)"
     },
     {
+      "key": "knowledgeLookup",
+      "section": "tools",
+      "advanced": false,
+      "label": "Look up knowledge",
+      "description": "Lets the model search your knowledge library, plugin facts and older chats before it answers. Benchmark runs made with this on are knowledge system tests, not the model's own score.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
+    },
+    {
       "key": "hands.enabled",
       "section": "tools",
       "advanced": false,
@@ -3031,7 +3041,7 @@
       "section": "tools",
       "advanced": false,
       "label": "Code sandbox",
-      "description": "Runs code for math, dates and counting in a sandbox with no file or network access.",
+      "description": "Lets the assistant run short Python, JavaScript and Lean programs to work out exact answers and check code. Programs run in a scratch folder with the internet blocked. Needs Python, Node.js or Lean installed; their libraries install on first use.",
       "type": "switch",
       "default": false,
       "was": "Code sandbox"

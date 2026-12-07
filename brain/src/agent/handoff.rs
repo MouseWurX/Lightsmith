@@ -34,7 +34,7 @@ const KINDS: &[(&str, bool, bool)] = &[
     ("use_my_tool", false, false), ("use_pack_tool", false, false), ("run_command", false, true), ("run_recipe", false, true),
     ("open_app", false, false), ("app_act", false, true), ("browser_open", false, false), ("browser_act", false, false),
     ("mcp_use", false, true), ("pass_note", false, false), ("discord_mod", false, false),
-    ("calculate", true, false), ("make_password", true, false), ("read_email", true, false), ("tool_record", true, false),
+    ("calculate", true, false), ("run_code", true, false), ("make_password", true, false), ("read_email", true, false), ("tool_record", true, false),
     ("manage_email", false, false), ("read_calendar", true, false), ("query_data", true, false), ("check_spelling", true, false),
     ("compare_files", true, false), ("read_picture_text", true, false), ("watch_page", false, false), ("make_chart", false, false),
     ("meeting_notes", false, false), ("call_api", false, true),

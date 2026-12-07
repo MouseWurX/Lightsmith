@@ -26,20 +26,21 @@ pub trait Voice: Send + 'static {
 
 /// The brain's voice through the computer's speakers.
 pub struct System {
-    base: String,
+    /// Where the brain is: this computer's, or another computer's (see [`Where`]).
+    base: Where,
     player: lightsmith_page_chat::voice::Player,
 }
 
 impl System {
-    pub fn new(base: String) -> Self { System { base, player: lightsmith_page_chat::voice::Player::new() } }
+    pub fn new(base: Where) -> Self { System { base, player: lightsmith_page_chat::voice::Player::new() } }
 }
 
 impl Voice for System {
     fn wav(&mut self, text: &str) -> Result<Vec<u8>, String> {
         // A connect time limit only, never a whole-request one.
         let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
-        let mut r = agent.post(&format!("{}/api/speak", self.base)).header("x-bob", "1").send_json(serde_json::json!({ "text": text }))
-            .map_err(|_| "Can't reach Lightsmith's brain to speak. Check that it is running.".to_string())?;
+        let mut r = agent.post(&format!("{}/api/speak", self.base.get())).header("x-bob", "1").send_json(serde_json::json!({ "text": text }))
+            .map_err(|_| format!("Can't reach {} to speak. Check that Lightsmith is running there.", self.base.name()))?;
         let ok = r.status().is_success();
         let bytes = r.body_mut().with_config().limit(32 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())?;
         if ok {
@@ -54,6 +55,68 @@ impl Voice for System {
     fn play(&mut self, wav: &[u8]) -> Result<(), String> { self.player.play(wav) }
     fn stop(&mut self) { self.player.stop() }
     fn playing(&self) -> bool { self.player.playing() }
+}
+
+/// Which Lightsmith does the speech: this computer's (the default), or one on another computer of yours, to keep the
+/// gaming computer free for the game. Shared, so a change applies to the next line without restarting anything.
+#[derive(Clone, Debug)]
+pub struct Where {
+    local: String,
+    other: Arc<Mutex<String>>,
+}
+
+impl Where {
+    pub fn new(local: String) -> Self { Where { local, other: Arc::new(Mutex::new(String::new())) } }
+
+    /// The address in use now.
+    pub fn get(&self) -> String {
+        let o = self.other.lock().map(|o| o.clone()).unwrap_or_default();
+        if o.is_empty() { self.local.clone() } else { o }
+    }
+
+    /// Who to name in a message.
+    pub fn name(&self) -> String {
+        let o = self.other.lock().map(|o| o.clone()).unwrap_or_default();
+        if o.is_empty() { "Lightsmith's brain".into() } else { format!("Lightsmith on {}", o.trim_start_matches("http://")) }
+    }
+
+    /// Sets another computer (checked with [`other_computer`]) or, with "", this one.
+    pub fn set(&self, other: &str) -> Result<(), String> {
+        let v = if other.trim().is_empty() { String::new() } else { other_computer(other)? };
+        if let Ok(mut o) = self.other.lock() { *o = v; }
+        Ok(())
+    }
+}
+
+/// An address of another computer of yours, as "http://host:port". Only addresses on your own network are taken
+/// (192.168.x.x, 10.x.x.x, 172.16 to 31.x.x, Tailscale's 100.64 to 127.x.x, a name with no dots, or one ending in
+/// .local, .lan, .home.arpa or .ts.net): speech never goes out to the internet from here. The port is Lightsmith's
+/// (3000 unless you changed it).
+pub fn other_computer(addr: &str) -> Result<String, String> {
+    let a = addr.trim().trim_end_matches('/');
+    let a = a.strip_prefix("http://").unwrap_or(a);
+    if a.contains("://") || a.contains('/') || a.contains('@') {
+        return Err("Type just the computer and port, such as 192.168.1.20:3000 or laptop:3000.".into());
+    }
+    let (host, port) = match a.rsplit_once(':') {
+        Some((h, p)) => (h, p.parse::<u16>().map_err(|_| "The port must be a number, such as 3000.".to_string())?),
+        None => (a, 3000),
+    };
+    let h = host.to_ascii_lowercase();
+    let private_ip = match h.parse::<std::net::Ipv4Addr>() {
+        Ok(ip) => {
+            let o = ip.octets();
+            ip.is_private() || (o[0] == 100 && (64..=127).contains(&o[1]))
+        }
+        Err(_) => false,
+    };
+    let private_name = !h.is_empty() && h.parse::<std::net::Ipv4Addr>().is_err()
+        && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+        && (!h.contains('.') || [".local", ".lan", ".home.arpa", ".ts.net"].iter().any(|s| h.ends_with(s)));
+    if !(private_ip || private_name) {
+        return Err("Only a computer on your own network (or your Tailscale network) can be used, so speech stays at home.".into());
+    }
+    Ok(format!("http://{h}:{port}"))
 }
 
 /// Speaks callouts on its own thread. Dropping it stops the thread.
@@ -140,6 +203,28 @@ mod tests {
 
     fn c(text: &str, priority: u8) -> Callout {
         Callout { t: 0, rule: text.to_lowercase(), key: text.to_lowercase(), text: text.into(), priority }
+    }
+
+    #[test]
+    fn only_computers_on_your_own_network_are_taken() {
+        assert_eq!(other_computer("192.168.1.20:3000").unwrap(), "http://192.168.1.20:3000");
+        assert_eq!(other_computer("http://Laptop:3001/").unwrap(), "http://laptop:3001");
+        assert_eq!(other_computer("laptop").unwrap(), "http://laptop:3000");
+        assert_eq!(other_computer("10.0.0.5:3000").unwrap(), "http://10.0.0.5:3000");
+        assert_eq!(other_computer("100.101.2.3:3000").unwrap(), "http://100.101.2.3:3000", "Tailscale");
+        assert_eq!(other_computer("desk.local:3000").unwrap(), "http://desk.local:3000");
+        assert_eq!(other_computer("box.tail1234.ts.net").unwrap(), "http://box.tail1234.ts.net:3000");
+        for bad in ["8.8.8.8:3000", "example.com:3000", "https://192.168.1.2:3000", "user@laptop:3000", "laptop:http", "192.168.1.2:3000/api"] {
+            assert!(other_computer(bad).is_err(), "{bad}");
+        }
+        let w = Where::new("http://127.0.0.1:3000".into());
+        assert_eq!(w.get(), "http://127.0.0.1:3000");
+        w.set("laptop:3000").unwrap();
+        assert_eq!(w.get(), "http://laptop:3000");
+        assert!(w.set("example.com").is_err());
+        assert_eq!(w.get(), "http://laptop:3000", "a bad address leaves the last good one");
+        w.set("").unwrap();
+        assert_eq!(w.get(), "http://127.0.0.1:3000");
     }
 
     #[test]

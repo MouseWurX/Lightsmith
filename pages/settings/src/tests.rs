@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 395, "no setting is dropped (cloudBrains, skills, Serverless cloud GPUs and labChat added Dec 7)");
+    assert_eq!(w.keys.len(), 396, "no setting is dropped (cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs and labChat added Dec 7)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
