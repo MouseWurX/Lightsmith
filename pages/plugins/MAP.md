@@ -21,10 +21,12 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/journey.rs` | Journey (view `journey`): save, trophies, land preview. |
 | `src/views/copilot.rs` | TACCO, the Star Citizen co-pilot (view `sc-copilot`): the page (Read the game, callouts, replay, readings, log, user.cfg), settings in plugin-data. |
 | `src/views/copilot/feed.rs` | `Telemetry` (readings), `Frame`, `Replay` of JSON-lines recordings, `to_line` for recording. |
-| `src/views/copilot/callouts.rs` | Rule engine: hysteresis, cooldown, quiet start, de-duplication; built-in `DEFAULTS` rules. |
+| `src/views/copilot/callouts.rs` | Rule engine: hysteresis, cooldown, quiet start, de-duplication, reminders (`repeat`), several lines taken in turn; built-in `DEFAULTS` rules (gear still down, sink rate, armistice, comms). |
+| `src/views/copilot/voice.rs` | Callouts spoken through the brain's `/api/speak` and Chat's player: `Speaker` (short queue, urgent lines cut in, stale lines dropped), `Voice` trait for fakes. |
 | `src/views/copilot/speak.rs` | Numbers and units as words. |
 | `src/views/copilot/user_cfg.rs` | Adding and undoing the telemetry lines in the game's user.cfg, per channel folder. |
 | `src/views/copilot/live/mod.rs` | The live loop: discover, stream, decode, callouts, record, reconnect with backoff. `Link` states for the page. |
+| `src/views/copilot/live/gamelog.rs` | Follows Game.log for HUD notifications: armistice zone and monitored space (comms) as `Zones`. |
 | `src/views/copilot/live/discover.rs` | The server address from the newest Game.log (LIVE, PTU, ...); local addresses only. |
 | `src/views/copilot/live/client.rs` | gRPC over plain HTTP/2 (h2 on a one-thread tokio): `stream`, `Framer`; a fake game server in its tests. |
 | `src/views/copilot/live/pb.rs` | Minimal protobuf wire reader (and a writer for tests). |

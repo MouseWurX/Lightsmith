@@ -30,6 +30,7 @@ pub mod feed;
 pub mod live;
 pub mod speak;
 pub mod user_cfg;
+pub mod voice;
 
 use callouts::{Callout, Callouts, Rule, Settings};
 use feed::{Feed, Replay, Telemetry};
@@ -89,6 +90,8 @@ pub struct CopilotView {
     record: bool,
     /// This plugin's own data folder, kept across updates: <home>/plugin-data/<id>. None in tests.
     data_dir: Option<PathBuf>,
+    /// Reads callouts aloud while Callouts is on.
+    speaker: Option<voice::Speaker>,
 }
 
 impl CopilotView {
@@ -115,6 +118,7 @@ impl CopilotView {
             game_dir: live::discover::DEFAULT_GAME_DIR.to_string(),
             record: false,
             data_dir: data_dir(&spec),
+            speaker: None,
             spec,
         }
     }
@@ -125,11 +129,15 @@ impl CopilotView {
         let Some(v) = self.settings_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
         if let Some(d) = v.get("game_dir").and_then(serde_json::Value::as_str).filter(|d| !d.trim().is_empty()) { self.game_dir = d.to_string(); }
         if let Some(r) = v.get("record").and_then(serde_json::Value::as_bool) { self.record = r; }
+        if let Some(c) = v.get("callouts").and_then(serde_json::Value::as_bool) {
+            self.callouts_on = c;
+            self.speak.store(c, Ordering::Relaxed);
+        }
     }
 
     fn save_settings(&self) {
         let Some(f) = self.settings_file() else { return };
-        let v = serde_json::json!({ "game_dir": self.game_dir.trim(), "record": self.record });
+        let v = serde_json::json!({ "game_dir": self.game_dir.trim(), "record": self.record, "callouts": self.callouts_on });
         if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(f, v.to_string());
     }
@@ -144,8 +152,9 @@ impl CopilotView {
         let engine = Callouts::new(self.rules.clone(), self.settings);
         let record_to = if self.record { self.recordings_dir().map(|d| live::next_recording(&d)) } else { None };
         let (speak, halt, wake, names, source) = (self.speak.clone(), stop.clone(), cx.waker(), self.names.clone(), live::Source::Game(self.game_path()));
+        let voice = self.voice_line();
         std::thread::spawn(move || {
-            live::run(live::Run { source, names, record_to, speak: &speak, stop: &halt, tx: &tx, wake: &wake }, engine);
+            live::run(live::Run { source, names, record_to, speak: &speak, voice, stop: &halt, tx: &tx, wake: &wake }, engine);
         });
         self.run = Some(Run { stop, rx, live: true });
         self.link = Some(live::Link::Connecting(String::new()));
@@ -162,13 +171,14 @@ impl CopilotView {
         let stop = Arc::new(AtomicBool::new(false));
         let engine = Callouts::new(self.rules.clone(), self.settings);
         let (speak, halt, wake) = (self.speak.clone(), stop.clone(), cx.waker());
+        let voice = self.voice_line();
         std::thread::spawn(move || {
             let sent = match read_recording(&path) {
                 Ok(text) => {
                     let mut replay = Replay::parse(&text);
                     let _ = tx.send(Msg::Loaded { frames: replay.len(), errors: std::mem::take(&mut replay.errors) });
                     wake();
-                    play(&mut replay, engine, &speak, &halt, &tx, &wake)
+                    play(&mut replay, engine, &speak, voice.as_ref(), &halt, &tx, &wake)
                 }
                 Err(e) => tx.send(Msg::Failed(e)).is_ok(),
             };
@@ -295,13 +305,23 @@ impl CopilotView {
         });
     }
 
+    /// Where the reading thread sends callouts to be spoken. They go straight from that thread, so they are heard
+    /// while the game has the screen and this page isn't drawn.
+    fn voice_line(&self) -> Option<Sender<Callout>> { self.speaker.as_ref().map(voice::Speaker::sender) }
+
     fn callouts_card(&mut self, ui: &mut Ui) {
         let n = self.rules.len();
         card(ui, |ui| {
             let changed = setting_row(ui, "Callouts",
-                &format!("Short warnings such as \"Shields front down\" or \"Quantum fuel low\" from {n} rules, each with a cooldown. Nothing is said for the first seconds in a new ship. This version writes them to the log; speaking them aloud comes next."),
+                &format!("Spoken warnings such as \"Shields front down\", \"Gear still down\" or \"Leaving armistice zone\" from {n} rules, in the voice set up in Settings, Voice. Each has a cooldown, and nothing is said for the first seconds in a new ship."),
                 |ui| switch(ui, &mut self.callouts_on).changed());
-            if changed { self.speak.store(self.callouts_on, Ordering::Relaxed); }
+            if changed {
+                self.speak.store(self.callouts_on, Ordering::Relaxed);
+                self.save_settings();
+            }
+            if let Some(p) = self.speaker.as_ref().and_then(voice::Speaker::problem) {
+                pad(ui, |ui| { badge(ui, Status::Warn, "Not speaking"); muted(ui, &p); });
+            }
             if !self.rule_errors.is_empty() {
                 pad(ui, |ui| {
                     badge(ui, Status::Warn, &format!("{} rules in the plugin's page file were skipped", self.rule_errors.len()));
@@ -361,13 +381,21 @@ impl CopilotView {
                 ui.add_space(SPACE[1]);
                 let shields = [("all", s.shield), ("front", s.shield_front), ("rear", s.shield_rear), ("left", s.shield_left), ("right", s.shield_right), ("top", s.shield_top), ("bottom", s.shield_bottom)]
                     .iter().filter_map(|(n, v)| v.map(|v| format!("{n} {v:.0}"))).collect::<Vec<_>>().join(", ");
-                let rows: [(&str, String); 14] = [
+                let rows: [(&str, String); 18] = [
                     ("Ship", s.ship.clone().unwrap_or_else(none)),
                     ("Hull", pct(s.hull)),
                     ("Shields", if shields.is_empty() { none() } else { format!("{shields} (percent)") }),
                     ("Power", onoff(s.power, "On", "Off")),
                     ("Warning lights", s.warnings.as_ref().map(|w| if w.is_empty() { "None".into() } else { w.join(", ") }).unwrap_or_else(none)),
                     ("Speed", s.speed.map(|v| format!("{v:.0} m/s")).unwrap_or_else(none)),
+                    ("Height above ground", s.radar_altitude.map(|v| format!("{v:.0} m")).unwrap_or_else(none)),
+                    ("Climb rate", s.vertical_speed.map(|v| format!("{v:+.0} m/s")).unwrap_or_else(none)),
+                    ("Heading", s.heading.map(|v| format!("{v:03.0}°")).unwrap_or_else(none)),
+                    ("Zone", match (s.armistice, s.comms) {
+                        (None, None) => none(),
+                        (a, c) => [a.map(|a| if a { "armistice" } else { "outside armistice" }), c.map(|c| if c { "comms in range" } else { "comms out of range" })]
+                            .into_iter().flatten().collect::<Vec<_>>().join(", "),
+                    }),
                     ("Hydrogen fuel", pct(s.hydrogen)),
                     ("Quantum fuel", pct(s.quantum)),
                     ("Landing gear", onoff(s.gear_down, "Down", "Up")),
@@ -426,7 +454,10 @@ impl Page for CopilotView {
     fn title(&self) -> &'static str { self.spec.title }
     fn icon(&self) -> &'static str { self.spec.icon }
     fn removable(&self) -> bool { true }
-    fn start(&mut self, _cx: &mut Ctx) { self.load_settings(); }
+    fn start(&mut self, cx: &mut Ctx) {
+        self.load_settings();
+        self.speaker = Some(voice::Speaker::start(voice::System::new(cx.brain.base.clone()), cx.waker()));
+    }
     fn show(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         self.drain();
         egui::ScrollArea::vertical().id_salt("sc-copilot").auto_shrink([false, false]).show(ui, |ui| {
@@ -455,7 +486,8 @@ impl Page for CopilotView {
 }
 
 /// Plays a feed through the engine at the pace of its timestamps. Returns false if the page went away.
-pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, stop: &AtomicBool, tx: &Sender<Msg>, wake: &dyn Fn()) -> bool {
+/// Callouts also go to `voice`, to be spoken.
+pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, voice: Option<&Sender<Callout>>, stop: &AtomicBool, tx: &Sender<Msg>, wake: &dyn Fn()) -> bool {
     let start = Instant::now();
     let mut first: Option<u64> = None;
     let mut state = Telemetry::default();
@@ -471,6 +503,7 @@ pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, stop:
         }
         state.merge(&f.set);
         let said = engine.step(f.t, &state, speak.load(Ordering::Relaxed));
+        if let Some(v) = voice { for c in &said { let _ = v.send(c.clone()); } }
         let quiet = engine.quiet(f.t);
         if tx.send(Msg::Update { t: f.t, state: Box::new(state.clone()), said, quiet }).is_err() {
             return false;
@@ -575,7 +608,7 @@ mod tests {
         let (rules, _, _) = callouts::load(&serde_json::Value::Null);
         let (tx, rx) = channel();
         let (speak, stop) = (AtomicBool::new(true), AtomicBool::new(false));
-        assert!(play(&mut replay, Callouts::new(rules, Settings { quiet_ms: 6, dedup_ms: 5_000 }), &speak, &stop, &tx, &|| {}));
+        assert!(play(&mut replay, Callouts::new(rules, Settings { quiet_ms: 6, dedup_ms: 5_000 }), &speak, None, &stop, &tx, &|| {}));
         let mut said = Vec::new();
         let mut last = None;
         while let Ok(m) = rx.try_recv() {
@@ -598,7 +631,7 @@ mod tests {
         let mut replay = Replay::parse("{\"t\":0}\n{\"t\":60000}");
         let (tx, rx) = channel();
         let stop = AtomicBool::new(true);
-        assert!(play(&mut replay, Callouts::new(vec![], Settings::default()), &AtomicBool::new(false), &stop, &tx, &|| {}));
+        assert!(play(&mut replay, Callouts::new(vec![], Settings::default()), &AtomicBool::new(false), None, &stop, &tx, &|| {}));
         assert!(matches!(rx.try_recv(), Ok(Msg::Done { stopped: true })));
     }
 

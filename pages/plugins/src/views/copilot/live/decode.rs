@@ -7,7 +7,10 @@
 //!   player), and each section is a whole snapshot. So a frame here is a whole state, not a change.
 //! - proto3 leaves out zero, false and empty, so a missing number inside a present section means 0.
 //! - Hull, shields, hydrogen and quantum fuel are 0 to 1; player health is a gauge out of 100, oxygen out of 1.
-//! - Instruments with no reading send the largest 32-bit float.
+//! - Instruments with no reading send the largest 32-bit float (altitude in a hangar or in space, radar altitude in
+//!   space). Flight instruments: speed 1, altitude 6, radar altitude 7 (meters above the ground), vertical speed 8,
+//!   heading 10. Units of vertical speed are inferred as meters per second, and its sign (negative going down) is our
+//!   assumption until a recording shows it.
 //! - Hydrogen reads 0 until the engines have power, and quantum fuel reads 0 outside navigation mode, so those two
 //!   are reported only when they mean something (otherwise every take-off would say "Quantum fuel low").
 use super::pb::{self, Val};
@@ -117,7 +120,12 @@ fn vehicle(b: &[u8], names: &Names, t: &mut Telemetry) {
     let mut engines: Option<bool> = None;
     let mut nav = false;
     let (mut hydrogen, mut quantum) = (0.0f32, 0.0f32);
+    // A number left out is 0 (proto3), so a ship sitting on a pad reads 0, not "no reading".
     t.speed = Some(0.0);
+    t.altitude = Some(0.0);
+    t.radar_altitude = Some(0.0);
+    t.vertical_speed = Some(0.0);
+    t.heading = Some(0.0);
     for (n, v) in pb::fields(b) {
         match (n, v) {
             (1, v) => name = v.as_str().unwrap_or(""),
@@ -148,6 +156,10 @@ fn vehicle(b: &[u8], names: &Names, t: &mut Telemetry) {
                             for (n, v) in pb::fields(ins) {
                                 match n {
                                     1 => t.speed = v.as_f32().and_then(reading),
+                                    6 => t.altitude = v.as_f32().and_then(reading),
+                                    7 => t.radar_altitude = v.as_f32().and_then(reading),
+                                    8 => t.vertical_speed = v.as_f32().and_then(reading),
+                                    10 => t.heading = v.as_f32().and_then(reading),
                                     2 => hydrogen = v.as_f32().unwrap_or(0.0),
                                     3 => quantum = v.as_f32().unwrap_or(0.0),
                                     _ => {}
@@ -254,7 +266,7 @@ pub mod tests {
             w::msg(s, 7, |a| { w::uint(a, 1, 1); w::uint(a, 4, 6); w::uint(a, 10, 3); w::uint(a, 5, 2); });
             w::msg(s, 8, |fl| {
                 w::msg(fl, 1, |st| w::uint(st, 2, 3));
-                w::msg(fl, 3, |i| { w::float(i, 1, 212.5); w::float(i, 2, 0.75); w::float(i, 3, 0.1); w::float(i, 6, f32::MAX); });
+                w::msg(fl, 3, |i| { w::float(i, 1, 212.5); w::float(i, 2, 0.75); w::float(i, 3, 0.1); w::float(i, 6, f32::MAX); w::float(i, 7, 120.0); w::float(i, 8, -6.5); w::float(i, 10, 90.0); });
             });
             w::msg(s, 9, |p| { w::uint(p, 1, 1); w::uint(p, 2, 1); });
             w::msg(s, 10, |sh| { w::float(sh, 1, shield); w::floats(sh, 2, &[shield]); });
@@ -289,6 +301,8 @@ pub mod tests {
         assert_eq!((t.decoys, t.noise), (Some(48.0), Some(5.0)));
         assert_eq!(t.health.map(|h| (h * 10.0).round() / 10.0), Some(75.9));
         assert_eq!((t.oxygen, t.temperature), (Some(100.0), Some(21.0)));
+        assert_eq!(t.altitude, None, "the game's no-reading value");
+        assert_eq!((t.radar_altitude, t.vertical_speed, t.heading), (Some(120.0), Some(-6.5), Some(90.0)));
         let nav = frame(&seated(1.0, 0.0, true), &names()).unwrap();
         assert_eq!(nav.quantum.map(|q| q.round()), Some(10.0));
         assert_eq!(nav.shield, Some(0.0));
@@ -306,6 +320,7 @@ pub mod tests {
         w::msg(&mut v, 3, |vf| w::msg(vf, 2, |s| w::bytes(s, 2, b"DRAK_Cutlass_Black")));
         let t = frame(&v, &names()).unwrap();
         assert_eq!((t.ship.as_deref(), t.hull, t.speed), (Some("Cutlass Black"), Some(0.0), Some(0.0)));
+        assert_eq!((t.radar_altitude, t.vertical_speed), (Some(0.0), Some(0.0)), "left-out instruments read 0");
         assert_eq!((t.hydrogen, t.power, t.warnings.clone()), (None, None, None), "sections the game didn't send stay unknown");
     }
 
