@@ -31,6 +31,19 @@ pub struct Telemetry {
     pub hydrogen: Option<f64>,
     pub quantum: Option<f64>,
     pub gear_down: Option<bool>,
+    /// Height above sea level, meters (the game sends it only in a planet's atmosphere).
+    pub altitude: Option<f64>,
+    /// Height above the ground below, meters.
+    pub radar_altitude: Option<f64>,
+    /// Climb rate, meters per second; negative is descending.
+    pub vertical_speed: Option<f64>,
+    /// Compass heading, 0 to 360 degrees.
+    pub heading: Option<f64>,
+    // Where you are (from the HUD's notifications in Game.log)
+    /// Inside an armistice zone (combat prohibited).
+    pub armistice: Option<bool>,
+    /// Inside monitored space, where the comms network reaches.
+    pub comms: Option<bool>,
     // Player
     pub health: Option<f64>,
     pub oxygen: Option<f64>,
@@ -48,10 +61,10 @@ pub struct Telemetry {
 /// Fields that hold a number, as named in frames and callout rules.
 pub const NUMBERS: &[&str] = &[
     "hull", "shield", "shield_front", "shield_rear", "shield_left", "shield_right", "shield_top", "shield_bottom", "speed",
-    "hydrogen", "quantum", "health", "oxygen", "temperature", "ammo", "missiles", "decoys", "noise",
+    "altitude", "radar_altitude", "vertical_speed", "heading", "hydrogen", "quantum", "health", "oxygen", "temperature", "ammo", "missiles", "decoys", "noise",
 ];
 /// Fields that are on or off.
-pub const FLAGS: &[&str] = &["power", "gear_down", "weapons_armed"];
+pub const FLAGS: &[&str] = &["power", "gear_down", "weapons_armed", "armistice", "comms"];
 /// Fields that hold a list of names.
 pub const LISTS: &[&str] = &["warnings"];
 
@@ -71,6 +84,10 @@ impl Telemetry {
             "shield_top" => self.shield_top,
             "shield_bottom" => self.shield_bottom,
             "speed" => self.speed,
+            "altitude" => self.altitude,
+            "radar_altitude" => self.radar_altitude,
+            "vertical_speed" => self.vertical_speed,
+            "heading" => self.heading,
             "hydrogen" => self.hydrogen,
             "quantum" => self.quantum,
             "health" => self.health,
@@ -89,6 +106,8 @@ impl Telemetry {
             "power" => self.power,
             "gear_down" => self.gear_down,
             "weapons_armed" => self.weapons_armed,
+            "armistice" => self.armistice,
+            "comms" => self.comms,
             _ => None,
         }
     }
@@ -111,6 +130,10 @@ impl Telemetry {
             "shield_top" => &mut self.shield_top,
             "shield_bottom" => &mut self.shield_bottom,
             "speed" => &mut self.speed,
+            "altitude" => &mut self.altitude,
+            "radar_altitude" => &mut self.radar_altitude,
+            "vertical_speed" => &mut self.vertical_speed,
+            "heading" => &mut self.heading,
             "hydrogen" => &mut self.hydrogen,
             "quantum" => &mut self.quantum,
             "health" => &mut self.health,
@@ -129,6 +152,8 @@ impl Telemetry {
             "power" => &mut self.power,
             "gear_down" => &mut self.gear_down,
             "weapons_armed" => &mut self.weapons_armed,
+            "armistice" => &mut self.armistice,
+            "comms" => &mut self.comms,
             _ => return None,
         })
     }

@@ -6,6 +6,7 @@
 pub mod client;
 pub mod decode;
 pub mod discover;
+pub mod gamelog;
 pub mod pb;
 
 use super::callouts::Callouts;
@@ -42,6 +43,8 @@ pub enum Link {
 const UPDATE_EVERY: Duration = Duration::from_millis(100);
 /// How often a recording takes a frame at most.
 const RECORD_EVERY: Duration = Duration::from_millis(200);
+/// How often Game.log is checked for new lines.
+const LOG_EVERY: Duration = Duration::from_millis(500);
 const FIRST_RETRY: Duration = Duration::from_secs(2);
 const LAST_RETRY: Duration = Duration::from_secs(30);
 
@@ -63,6 +66,8 @@ pub struct Run<'a> {
     /// Where to write this session's recording, if recording is on.
     pub record_to: Option<PathBuf>,
     pub speak: &'a AtomicBool,
+    /// Where callouts go to be spoken, if anywhere.
+    pub voice: Option<Sender<super::callouts::Callout>>,
     pub stop: &'a AtomicBool,
     pub tx: &'a Sender<Msg>,
     pub wake: &'a dyn Fn(),
@@ -78,10 +83,10 @@ pub fn run(r: Run<'_>, mut engine: Callouts) -> bool {
         if r.stop.load(Ordering::Relaxed) {
             break;
         }
-        let addr = match &r.source {
-            Source::Address(a) => a.clone(),
+        let (addr, log) = match &r.source {
+            Source::Address(a) => (a.clone(), None),
             Source::Game(dir) => match discover::find(dir) {
-                Ok((a, _)) => a,
+                Ok((a, log)) => (a, Some(log)),
                 Err(why) => {
                     if !link(Link::Waiting(why)) || !rest(Duration::from_secs(5), r.stop) { break; }
                     continue;
@@ -93,13 +98,26 @@ pub fn run(r: Run<'_>, mut engine: Callouts) -> bool {
         let mut last_update = Instant::now() - UPDATE_EVERY;
         let mut said = Vec::new();
         let mut bad = 0usize;
+        // Armistice and comms range come from Game.log, read alongside the stream.
+        let mut tail = log.map(gamelog::Tail::open);
+        let mut last_poll = Instant::now();
         let res = client::stream(&addr, r.stop, &mut || { if !link(Link::Connected(addr.clone())) { gone.set(true); } }, &mut |m| {
-            let Ok(state) = decode::frame(m, &r.names) else {
+            let Ok(mut state) = decode::frame(m, &r.names) else {
                 bad += 1;
                 return true;
             };
+            if let Some(tail) = &mut tail {
+                if last_poll.elapsed() >= LOG_EVERY {
+                    last_poll = Instant::now();
+                    tail.poll();
+                }
+                state.armistice = tail.zones.armistice;
+                state.comms = tail.zones.comms;
+            }
             let t = start.elapsed().as_millis() as u64;
-            said.extend(engine.step(t, &state, r.speak.load(Ordering::Relaxed)));
+            let now = engine.step(t, &state, r.speak.load(Ordering::Relaxed));
+            if let Some(v) = &r.voice { for c in &now { let _ = v.send(c.clone()); } }
+            said.extend(now);
             recorder.take(t, &state);
             if !said.is_empty() || last_update.elapsed() >= UPDATE_EVERY {
                 last_update = Instant::now();
@@ -211,7 +229,7 @@ mod tests {
         let (tx, rx) = channel();
         let (speak, stop) = (AtomicBool::new(true), AtomicBool::new(false));
         let stopper = std::thread::scope(|s| {
-            let h = s.spawn(|| run(Run { source: Source::Address(addr), names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, stop: &stop, tx: &tx, wake: &|| {} },
+            let h = s.spawn(|| run(Run { source: Source::Address(addr), names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, voice: None, stop: &stop, tx: &tx, wake: &|| {} },
                 Callouts::new(rules, Settings { quiet_ms: 0, dedup_ms: 5_000 })));
             // The fake game closes after its frames; stop once it has been lost.
             let mut said = Vec::new();
