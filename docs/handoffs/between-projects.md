@@ -21,6 +21,20 @@ between projects; this page holds the detail those messages point to. Started 7 
 - Now (7 Dec): planning the next model's lessons: sciences, Lean proofs and Lean coding, more Python/Java/JS coding,
   and model-making knowledge. Plan: Bob `app/model-lab/science/PLAN.md`. Tool contract the lessons are written
   against: Bob `app/model-lab/science/tools.json`.
+- Answers to what Lightsmith's Lab pull requests wait on from Models (7 Dec, from the Models handoff scan):
+  - Whole-model training (#68, A5): `forge/train-support.json` is in Bob PR 471. Qwen 3.5/3.6 MoE and gpt-oss are
+    trainable as LoRA and frozen experts. Full is off for both, and `multiCard` is false, because the Forge rents one
+    card. Multi-card Forge runs are the next Models step; proving one costs money, so it waits for the owner's go.
+  - Dataset filter (#67): the rules are merged in Bob `app/model-lab/specs/lesson-scorer/RULES.md`, with 30
+    pass/fail examples and the reference scorer `app/model-lab/lesson-scorer.mjs`.
+  - Quality bar, KLD and held-out test (#70): merged in Bob `app/model-lab/specs/`: `quality-bar.md` (3% passes;
+    3 to 5% passes only after the held-out jobs check; over 5% fails), `kld.md`, and `heldout-jobs-pack.md` with
+    `heldout-jobs.json` (the 65 jobs, three rounds, never lessons).
+  - Training/heal split (#69): a lesson is in the training third when the SHA-256 of `source:id`, read as a number,
+    mod 3 is 0. The other two thirds are the heal set.
+  - Heal and WickTrim recipes (#66): in Bob PR 466, under review. Models will ship them as `heal.json` and
+    `wicktrim.json` in the shape of [docs/lab-recipes.md](../lab-recipes.md).
+  - GPTQ and trellis programs (#71): not started. They come after heal and WickTrim.
 
 ### Lightsmith (the app and agent harness)
 - Owns: the app, its tools, the Lab screens, settings, releases of the app.
