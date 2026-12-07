@@ -169,6 +169,8 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
     // Cloud brains (cloud_brains.rs): Lightsmith's own switch. Turned off while a cloud brain is the main brain, the
     // chat says why at the next turn rather than switching brains for you.
     switches!(&[crate::cloud_brains::SWITCH]);
+    // Look up knowledge (knowledge.rs, library.rs): Lightsmith's own switch, off by default.
+    switches!(&[crate::knowledge::SWITCH]);
     if js_obj(b, "cloudHelpers") {
         s.save(&json!({ "cloudHelpers": b["cloudHelpers"] }))?;
         put(&mut out, "cloud", Out::Value(brains::cloud_status(&s.cfg, m)));

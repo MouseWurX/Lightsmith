@@ -151,7 +151,9 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "lookup" => {
             let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&c.env.home));
             let past = crate::knowledge::past_shelf(&c.env.home.data_dir);
-            Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &js::string_or_empty(args.get("query")))))
+            let q = js::string_or_empty(args.get("query"));
+            let lib = crate::library::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5);
+            Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &lib, &q)))
         }
         "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
         "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),

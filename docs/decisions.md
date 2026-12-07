@@ -39,3 +39,10 @@ which one it replaces. Format: date, decision, why.
   list from Bob's phone-home scan of the same day, reused rather than redone). It is always on with no setting: the
   "off by default" rule is for features, and sending usage data is never a feature. Tools with no switch (uv) ship as
   a trimmed copy of our own. The third-party Blender MCP add-on preset is left out.
+- **2026-12-07. A knowledge library for benchmarks, searched on disk.** The owner wants lookup stocked with
+  reference knowledge for the big public benchmarks (GPQA Diamond, Humanity's Last Exam, AIME, MATH-500, SWE-bench
+  Verified, Terminal-Bench) and an on/off switch to compare. Packs live in `<home>/knowledge/` so updates never touch
+  them, and are searched with tantivy (pure Rust, MIT, BM25 on disk) because gigabytes don't fit knowledge.rs's
+  in-memory index. The owner chose to put benchmark questions and answers in too, as a pack of their own that can be
+  ticked off; runs made with lookup on are labelled knowledge system tests, never the model's own score. Facts still
+  never go into training. Handoff: `docs/handoffs/knowledge-library.md`.

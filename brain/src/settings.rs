@@ -116,6 +116,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
         put(&k, on(&k));
     }
     put(crate::cloud_brains::SWITCH, on(crate::cloud_brains::SWITCH));
+    put(crate::knowledge::SWITCH, on(crate::knowledge::SWITCH));
     let pick = reading_pick(cfg);
     put("readingSpeed", s(pick));
     put("readingSteps", json!(reading_steps(cfg, pick)));
