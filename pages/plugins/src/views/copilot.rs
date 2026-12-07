@@ -118,6 +118,11 @@ pub struct CopilotView {
     /// The ship's speed now, written by the reading thread.
     speed_now: Arc<std::sync::Mutex<Option<f64>>>,
     commands_note: Option<(Status, String)>,
+    /// Where speech (reading aloud and hearing commands) runs: this computer's Lightsmith, or another's.
+    speech_at: Option<voice::Where>,
+    /// Another computer for speech, as typed; empty for this one.
+    speech_host: String,
+    speech_note: Option<String>,
 }
 
 /// The push-to-talk key unless you pick another: the side button most mice have, which the game leaves unbound.
@@ -159,6 +164,9 @@ impl CopilotView {
             macro_errors: Vec::new(),
             speed_now: Arc::new(std::sync::Mutex::new(None)),
             commands_note: None,
+            speech_at: None,
+            speech_host: String::new(),
+            speech_note: None,
             spec,
         }
     }
@@ -179,13 +187,14 @@ impl CopilotView {
         if let Some(k) = text("limiter_up").filter(|k| keys::parse(k).is_some()) { self.limiter_up = k; }
         if let Some(k) = text("limiter_down").filter(|k| keys::parse(k).is_some()) { self.limiter_down = k; }
         if let Some(m) = text("macros") { self.macros_text = m; }
+        if let Some(h) = text("speech_on") { self.speech_host = h; }
     }
 
     fn save_settings(&self) {
         let Some(f) = self.settings_file() else { return };
         let v = serde_json::json!({
             "game_dir": self.game_dir.trim(), "record": self.record, "callouts": self.callouts_on, "commands": self.commands_on,
-            "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(), "macros": self.macros_text,
+            "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(), "macros": self.macros_text, "speech_on": self.speech_host.trim(),
         });
         if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(f, v.to_string());
@@ -401,7 +410,7 @@ impl CopilotView {
         let say = self.say_fn();
         self.listener = Some(listen::Listener::start(
             keys::System,
-            listen::SystemEars::new(cx.brain.base.clone()),
+            listen::SystemEars::new(self.speech_at.clone().unwrap_or_else(|| voice::Where::new(cx.brain.base.clone()))),
             listen::SystemGame { game_dir: self.game_path() },
             hands.sender(),
             move |t| say(t),
@@ -537,6 +546,20 @@ impl CopilotView {
             if let Some(p) = self.speaker.as_ref().and_then(voice::Speaker::problem) {
                 pad(ui, |ui| { badge(ui, Status::Warn, "Not speaking"); muted(ui, &p); });
             }
+            setting_row(ui, "Speech on another computer",
+                "Reads callouts aloud and hears voice commands with Lightsmith on another computer of yours, such as a laptop, so the gaming computer keeps its graphics card and processor for the game. Type its address and port (192.168.1.20:3000 or laptop:3000); leave it empty to use this computer. Only computers on your own network are used. Telemetry, callout rules and keypresses always stay on this computer.",
+                |_| {});
+            pad(ui, |ui| {
+                if ui.add(egui::TextEdit::singleline(&mut self.speech_host).hint_text("This computer").desired_width(240.0)).lost_focus() {
+                    if let Some(at) = &self.speech_at {
+                        match at.set(&self.speech_host) {
+                            Ok(()) => { self.speech_note = None; self.save_settings(); }
+                            Err(e) => self.speech_note = Some(e),
+                        }
+                    }
+                }
+                if let Some(n) = &self.speech_note { badge(ui, Status::Warn, n); }
+            });
             if !self.rule_errors.is_empty() {
                 pad(ui, |ui| {
                     badge(ui, Status::Warn, &format!("{} rules in the plugin's page file were skipped", self.rule_errors.len()));
@@ -671,7 +694,10 @@ impl Page for CopilotView {
     fn removable(&self) -> bool { true }
     fn start(&mut self, cx: &mut Ctx) {
         self.load_settings();
-        self.speaker = Some(voice::Speaker::start(voice::System::new(cx.brain.base.clone()), cx.waker()));
+        let at = voice::Where::new(cx.brain.base.clone());
+        if let Err(e) = at.set(&self.speech_host) { self.speech_note = Some(e); }
+        self.speaker = Some(voice::Speaker::start(voice::System::new(at.clone()), cx.waker()));
+        self.speech_at = Some(at);
         let speed = self.speed_now.clone();
         let say = self.say_fn();
         self.hands = Some(macros::Hands::start(keys::System, move || speed.lock().ok().and_then(|s| *s), say, cx.waker(), macros::Limiter::default()));

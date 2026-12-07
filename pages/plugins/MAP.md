@@ -28,7 +28,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/copilot/macros.rs` | The hands thread: macros ("phrase: steps"), wiggle, auto-run, speed limiter by notches watching speed; `Binds`, `Limiter`. |
 | `src/views/copilot/keys.rs` | Key names (the game's own too) to scan codes and mouse inputs; `Input` trait; Windows `SendInput` and `GetAsyncKeyState`. |
 | `src/views/copilot/live/action.rs` | `TriggerGameAction` gRPC call and its status answers. |
-| `src/views/copilot/voice.rs` | Callouts spoken through the brain's `/api/speak` and Chat's player: `Speaker` (short queue, urgent lines cut in, stale lines dropped), `Voice` trait for fakes. |
+| `src/views/copilot/voice.rs` | Callouts spoken through the brain's `/api/speak` and Chat's player: `Speaker` (short queue, urgent lines cut in, stale lines dropped), `Voice` trait for fakes; `Where` (this computer or another of yours on the network). |
 | `src/views/copilot/speak.rs` | Numbers and units as words. |
 | `src/views/copilot/user_cfg.rs` | Adding and undoing the telemetry lines in the game's user.cfg, per channel folder. |
 | `src/views/copilot/live/mod.rs` | The live loop: discover, stream, decode, callouts, record, reconnect with backoff. `Link` states for the page. |

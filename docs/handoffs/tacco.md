@@ -65,6 +65,15 @@ overspeed" (gear down faster than 100 m/s). Thresholds are first guesses; unprov
 1. GUPPI's PR #31 adds the `games` key and bumps TACCO to 0.3.1; the plugins repo's PR #1 mirrors it after #31.
 2. A person checks TACCO in the running app.
 
+## Speech on another computer (2026-12-07)
+
+"Speech on another computer" (callouts card): an address such as `laptop:3000` sends `/api/speak` and
+`/api/transcribe` to that computer's Lightsmith instead of this one (`voice.rs` `Where`, `other_computer`). Only
+addresses on your own network or Tailscale are taken (no-data-out). Telemetry, Game.log, callout rules, game actions
+and keypresses stay on the gaming computer; TACCO runs no model of its own. Unproven in our lab, as we have yet to
+test: the other Lightsmith must accept calls from this computer (remote access on). A passcode-locked Lightsmith
+signs devices in through Node's remote access, which TACCO doesn't do yet.
+
 ## Owner's requirements for what comes next (2026-12-07, not built)
 
 1. **Macros stay customizable.** Today they are typed lines ("phrase: steps"). Whatever comes next (a recorder, a
