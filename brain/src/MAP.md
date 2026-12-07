@@ -5,7 +5,7 @@ The Rust port of Bob's brain program. Route by route status: [../PORT.md](../POR
 
 ## The Lab (`lab*.rs`; group `lab-jobs` and the Lab read groups)
 
-Changes to the Lab need the owner's review (AGENTS.md).
+Lab changes merge when they work and a person can use them easily (AGENTS.md).
 
 | File | What it holds |
 |---|---|
@@ -30,8 +30,12 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
 | `lab_steps.rs` | Free steps, the training protocol's steps and pipelines |
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
+| `forge.rs` | The Forge tab: methods, past runs, the run form's plan, the purchase card's checks |
+| `forge_run.rs` | Starting and stopping a Forge run from the Lab (POST /api/lab/forge/start, /stop): `node model-lab/forge/forge.mjs`, its process on record in forge-live.json |
+| `forge_ways.rs` | The four rented ways (fold experts, blend two, stitch as experts, fewer experts): ready when the Forge has the step; their plan fields and the purchase card's gate; the rental watchdog's files read back (GET /api/lab/forge/watchdog). Handoff: [docs/handoffs/forge-ways.md](../../docs/handoffs/forge-ways.md) |
 | `lab_library.rs`, `lab_export.rs`, `lab_survey.rs` | The lesson library, a set exported as a zip, the lesson builder's survey |
 | `lab_guard.rs` | Guard rails practice, Save as lesson |
+| `lab_filter.rs` | Lightsmith only (group `lab-filter`): the lesson filter (checks, pass/fail counts, `filter.json`), the hand review (`<lab>/lesson-reviews/`, Clean's `--review` form), and the training guards (NEVER-TRAIN mark, held-out jobs in `<lab>/guards/held-out.jsonl`) that the Forge plan, recipes and Pairs check |
 | `lab_play.rs` | The shape the Playground's and My Lab's jobs share: the checks before a job starts |
 | `lab_learn.rs` | The Learn tab's experiments and Guard rails practice's sandbox turn |
 | `lab_library_add.rs`, `lab_hf.rs` | The lesson library's Add a set; brains and sets on Hugging Face (public cards only) |
@@ -42,7 +46,7 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 | `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
-Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
@@ -55,8 +59,11 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `agent/tools.rs` `lookup_tool` | The tool's schema, last in the list so Bob's tools before it are unchanged |
 | `agent/run_tools.rs` | Runs `lookup` (look-only); `agent/handoff.rs` marks it read-only |
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
+| `library.rs` | The knowledge library: packs in `<home>/knowledge/<id>/` (pack.json plus a tantivy index on disk), built from fact files with a swap-in, searched across the packs that are on; `knowledgePacks` ticks one off; GET /api/knowledge/packs, POST .../import, .../switch, .../remove |
 
-Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
+The switch is Settings > Tools, Look up knowledge (`knowledgeLookup`, `knowledge::SWITCH`), kept in `config.rs`
+`LIGHTSMITH_KEYS` with `knowledgePacks`. Handoffs: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md),
+[docs/handoffs/knowledge-library.md](../../docs/handoffs/knowledge-library.md).
 
 ## Serverless cloud GPUs (`serverless.rs`; group `serverless`)
 
@@ -110,7 +117,7 @@ The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usag
 |---|---|
 | `no_data_out.rs` `SWITCHES` | Every tool's off-switch environment key, from Bob's phone-home scan; `FILE_SWITCHES` and `NO_SWITCH` list the rest |
 | `runner.rs` `command` | Sets the switches on every program started through `Outside` (uv, Python, voice, painter, office) |
-| `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs (Lab: owner's review) |
+| `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs  |
 | `lab_survey.rs` `office_job` | Writes LibreOffice's profile settings (update check, crash reports, usage collection off) first |
 | `hands.rs` `mcp_presets` | MCP presets without the third-party Blender add-on |
 | `../../app/src/host.rs` | Sets the switches on Bob's brain program and bob-core (shares `no_data_out.rs` by path) |

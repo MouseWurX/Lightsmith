@@ -580,9 +580,11 @@ pub(crate) fn lab_plan(b: &Brain, recipe: Option<&Value>) -> Result<RecipePlan, 
         Some(v) => clean_recipe(v),
     };
     let mut set_missing = false;
+    let mut guard: Vec<String> = vec![];
     if r["lessons"]["kind"] == "set" {
         match lesson_sets(&cfg).into_iter().find(|x| x.get("id") == r["lessons"].get("set")) {
             Some(set) => {
+                guard = crate::lab_filter::train_problems(&cfg, &tpl(set.get("name")), Path::new(&js::string(set.get("file"))));
                 r["lessons"]["kind"] = json!("file");
                 r["lessons"]["file"] = set["file"].clone();
             }
@@ -608,6 +610,8 @@ pub(crate) fn lab_plan(b: &Brain, recipe: Option<&Value>) -> Result<RecipePlan, 
     if set_missing {
         p.problems.insert(0, "That lesson set isn't here any more. Pick another one in step 2.".into());
     }
+    // Lightsmith's guards (lab_filter.rs): a never-train set, or one holding held-out test jobs, isn't taught.
+    p.problems.extend(guard);
     if let Some(slug) = &p.slug {
         if crate::catalog::made_brains(&cfg).iter().any(|x| x.get("id") == Some(&json!(format!("lab-{slug}")))) {
             p.problems.push(format!("You already have a Lab brain called {}. Pick another name.", tpl(r.get("name"))));

@@ -49,8 +49,8 @@ Not yet checked in the app. Needs the owner (or hardware):
 2. Busy/rare expert split: waits for Lamplight's split (draft Lamplight PR 46, "0172" in Bob's notes) to be released.
 3. A quantize-only rental: the Forge makes running files only for the models it cuts. Bob's draft PR 450 (Lab
    Workbench) started a quantize-only rental; not ported.
-4. The rung `fold` field in the Forge form is the Forge thread's (branch `claude/project-thread-okglms`); the hand-off
-   sends `fold` already, so the Forge's `receive` can read it once that lands.
+4. Done: the Forge's `receive` now ticks each model's fold when the Model builder's cut folds (rung `fold` came with
+   the Forge ways PR 64).
 
 ## Code map
 
