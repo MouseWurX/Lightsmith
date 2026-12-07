@@ -183,6 +183,20 @@ pub fn write_pack(lab: &std::path::Path, id: &str, title: &str, what: &str, kind
     Ok((items.len(), left))
 }
 
+/// A folder of Harbor task folders as your own pack, named after the folder unless `title` is given.
+pub fn harbor_pack(lab: &std::path::Path, root: &std::path::Path, title: &str) -> Result<(String, usize), String> {
+    let stem = root.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| "agent-tasks".into());
+    let title = if title.trim().is_empty() { stem } else { title.trim().to_string() };
+    let pack = crate::lab_harbor::pack_of(root, &title, 0, 1)?;
+    let id: String = title.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>().split('-').filter(|x| !x.is_empty()).collect::<Vec<_>>().join("-");
+    let id = if id.is_empty() { "agent-tasks".to_string() } else { js::slice(&id, 60) };
+    let count = pack["items"].as_array().map(Vec::len).unwrap_or(0);
+    let dir = lab.join("my-packs");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(format!("{id}.json")), crate::saving::spaced(&pack, 1)).map_err(|e| e.to_string())?;
+    Ok((id, count))
+}
+
 /// Every row of a Hugging Face dataset split, 100 at a time from its dataset viewer, with your token if you have one.
 fn hf_rows(b: &Brain, dataset: &str, config: &str, split: &str) -> Result<Vec<Map<String, Value>>, String> {
     let token = crate::lab_hf::key_value(b, &b.cfg(), "HF_TOKEN");
@@ -228,6 +242,13 @@ pub fn post_import(b: &Brain, c: &Call) -> Reply {
         }
         let p = std::path::Path::new(&path);
         let name = p.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
+        if p.is_dir() {
+            // A folder of Harbor tasks (SWE-bench Verified, Terminal-Bench 2.0): an agent benchmark run in Docker.
+            return match harbor_pack(&lab, p, body.get("title").and_then(Value::as_str).unwrap_or("")) {
+                Ok((id, count)) => Reply::ok(json!({ "ok": true, "id": format!("my:{id}"), "count": count, "left": 0 })),
+                Err(e) => Reply::ok(json!({ "ok": false, "problems": [e] })),
+            };
+        }
         match std::fs::read_to_string(p) {
             Err(e) => Err(format!("Could not read the file: {e}")),
             Ok(t) => {
@@ -314,6 +335,27 @@ mod tests {
         assert_eq!(packs[0]["id"], "my:aime-2024");
         assert_eq!(packs[0]["count"], json!(1));
         assert!(write_pack(&d, "x", "X", "", "aime", &rows[1..]).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_task_folder_becomes_an_agent_pack() {
+        let d = std::env::temp_dir().join(format!("ls-harbor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for t in ["django__django-1", "fix-git"] {
+            let t = d.join("tasks").join(t);
+            std::fs::create_dir_all(t.join("tests")).unwrap();
+            std::fs::write(t.join("task.toml"), "[environment]\ndocker_image = \"x\"\n").unwrap();
+            std::fs::write(t.join("instruction.md"), "Fix it.").unwrap();
+        }
+        let lab = d.join("lab");
+        let (id, n) = harbor_pack(&lab, &d.join("tasks"), "Terminal-Bench 2.0").unwrap();
+        assert_eq!((id.as_str(), n), ("terminal-bench-2-0", 2));
+        let mine = crate::lab_packs::read_my_packs(&lab);
+        assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0]["harbor"], json!(d.join("tasks").to_string_lossy()));
+        assert_eq!(mine[0]["minutes"], json!(16));
+        assert!(harbor_pack(&lab, &d.join("lab"), "").is_err(), "a folder with no tasks is refused");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

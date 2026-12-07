@@ -638,10 +638,10 @@ impl Evals {
                 if kit::act(ui, Kind::Secondary, title, net.busy("import")) { self.import_benchmark(net, Some(id)); }
             }
         });
-        kit::muted(ui, "Paste a pack (JSON), or read one from a file. A downloaded benchmark file (CSV or JSON lines) imports with Import benchmark file.");
+        kit::muted(ui, "Paste a pack (JSON), or read one from a file. A downloaded benchmark file (CSV or JSON lines) imports with Import benchmark file. So does a SWE-bench Verified or Terminal-Bench folder of tasks (from harbor download): each task then runs in its own Docker container, which needs Docker Desktop.");
         ui.add(egui::TextEdit::multiline(&mut self.import_text).desired_rows(4).desired_width(f32::INFINITY).code_editor());
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("Path to a .json pack file").desired_width(320.0));
+            ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("Path to a pack file, benchmark file or task folder").desired_width(320.0));
             if widgets::button(ui, Kind::Secondary, None, "Read file").clicked() { self.read_pack_file(); }
             if kit::act(ui, Kind::Primary, "Import", self.import_text.trim().is_empty() || net.busy("import")) { self.import_pack(net); }
             if kit::act(ui, Kind::Secondary, "Import benchmark file", self.import_path.trim().is_empty() || net.busy("import")) { self.import_benchmark(net, None); }

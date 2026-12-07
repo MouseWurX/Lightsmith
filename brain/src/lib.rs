@@ -45,6 +45,7 @@ pub mod library;
 pub mod skills;
 pub mod library_get;
 pub mod lab_bench_import;
+pub mod lab_harbor;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
