@@ -13,6 +13,7 @@
 //   others  every event in the same span that carries no turn id (the queue's, status and brain events), in order;
 //   saved   the chat file (inn/bob/sessions/<id>.json) as Bob wrote it once the turn was over;
 //   older   the chat's older file (<id>.older.json), only when there is one: the messages trimmed off the chat.
+// <HOME> in a scripted reply (a tool call naming a file by its full path) is the temp folder too.
 // A turn may answer the OK cards it raises (approve: true or false, or "all" or "today" for Allow all and Allow for
 // today; with note: the words typed, as ask_user's pick;
 // items: the steps ticked on a combined card, as [{ n }];
@@ -21,6 +22,9 @@
 // A turn with post sends that route instead of a chat message (POST <post> with body; its answer kept as reply), waits
 // for an event of type waitFor when given, and keeps the files named in look as they are afterwards (looked). With
 // offer, the body's id is the last Set it up card's; with follow, the last job runs again and its "done" is waited for.
+//
+// A case with web: the pages a fake web answers with (fake-pc.mjs), so the web tools never reach the internet; every
+// request Bob sent there is kept, in order, as webAsked ([method, address, headers]).
 //
 // Needs Node 20 or newer. Never reads the real computer's settings: the home, config and models are made here.
 import fs from 'node:fs';
@@ -83,6 +87,7 @@ async function recordCase(name, c) {
       fs.utimesSync(f, at, at);
     }
     const log = path.join(tmp, 'requests.jsonl');
+    const webLog = path.join(tmp, 'web.jsonl');
     const clock = path.join(tmp, 'clock');
     fs.writeFileSync(clock, String(Date.parse(c.clock || cases.clock)));
     const port = await freePort();
@@ -90,8 +95,9 @@ async function recordCase(name, c) {
       env: {
         PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT || '', BOB_TEST: '1', TZ: 'UTC', HOME: home, USERPROFILE: home,
         BOB_CONFIG: path.join(tmp, 'config.json'), BOB_AGENT_DIR: home, BOB_OLLAMA_URL: 'http://127.0.0.1:9', BOB_PORT: String(port),
-        LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
-        ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {})
+        LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1)), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
+        ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {}),
+        ...(c.web ? { LS_FAKE_WEB: JSON.stringify(c.web), LS_WEB_LOG: webLog } : {})
       },
       stdio: ['ignore', 'pipe', process.env.LS_VERBOSE ? 'inherit' : 'ignore']
     });
@@ -244,7 +250,8 @@ async function recordCase(name, c) {
     // times, which change every run, stay out of the golden file.
     const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step'].includes(k)));
     // homeLen: the temp folder's length, so a replay can use a home of the same length (a step's size counts its text).
-    const out = { ...scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests }, tmp), homeLen: tmp.length };
+    const webAsked = c.web && fs.existsSync(webLog) ? fs.readFileSync(webLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : undefined;
+    const out = { ...scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests, ...(webAsked ? { webAsked } : {}) }, tmp), homeLen: tmp.length };
     fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify(out, null, 2) + '\n');
     console.log(`${name}: ${requests.length} request(s)`);
   } finally {

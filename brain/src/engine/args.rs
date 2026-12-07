@@ -72,6 +72,9 @@ pub struct Memory {
     pub cond_cap: BTreeMap<String, u64>,
     pub profile: Option<Profile>,
     pub speeds: Option<Speeds>,
+    /// The second server's threads (llamacpp.js besideThreads), set only on the engine beside the main one. It takes
+    /// the place of every other thread choice, as Node's role check comes first.
+    pub beside_threads: Option<usize>,
 }
 
 /// The Conductor's plan for this load.
@@ -361,7 +364,9 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     }
     args.extend(x::mem_args(cfg, model, lc_args.as_deref(), f.caps));
     // threads
-    if let (true, Some((t, range))) = (cpu, x::cpu_plan(cfg, f.cpus, &f.cpu_model)) {
+    if let Some(t) = mem.beside_threads {
+        args.extend(["-t".into(), t.to_string()]);
+    } else if let (true, Some((t, range))) = (cpu, x::cpu_plan(cfg, f.cpus, &f.cpu_model)) {
         args.extend(["-t".into(), t.to_string()]);
         if let Some(r) = range {
             args.extend(["--cpu-range".into(), r]);
@@ -578,6 +583,15 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let kg = x::keep_guesses_args(cfg, &args, be);
     args.extend(kg);
     done(args, env, cond)
+}
+
+/// llamacpp.js besideThreads: half the processor's cores (half the logical ones on an AMD or Intel processor with two
+/// threads per core), at least two.
+pub fn beside_threads(cpus: usize, cpu_model: &str) -> usize {
+    let logical = if cpus == 0 { 2 } else { cpus };
+    let m = cpu_model.to_lowercase();
+    let pairs = (m.contains("amd") || m.contains("intel")) && logical % 2 == 0 && logical >= 4;
+    2usize.max((if pairs { logical / 2 } else { logical }) / 2)
 }
 
 impl Memory {

@@ -32,6 +32,18 @@ pub trait Outside: Send + Sync {
     fn start(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>, _input: &[u8], _timeout: Duration) -> Result<crate::runner::Ran, String> {
         Err(format!("spawn {exe} ENOENT"))
     }
+    /// Runs a program that takes minutes and reports as it goes (uv, Bob's Python for the workshops: audio.js run,
+    /// model3d.js runProg), each piece of its output handed to `on_text` as it comes (runner.rs stream). No time limit:
+    /// `run.cut` stops it. Err is Node's words when it couldn't start; a fake that doesn't say otherwise has no such
+    /// programs.
+    fn stream(&self, exe: &str, _args: &[String], _run: &crate::runner::StreamRun, _on_text: &mut dyn FnMut(&str)) -> Result<crate::runner::Streamed, String> {
+        Err(format!("spawn {exe} ENOENT"))
+    }
+    /// Runs a program with its argument line passed exactly as written (Windows' msiexec; runner.rs start_line), to its
+    /// end or `timeout`.
+    fn start_line(&self, exe: &str, _line: &str, _env: &BTreeMap<String, String>, _timeout: Duration) -> Result<crate::runner::Ran, String> {
+        Err(format!("spawn {exe} ENOENT"))
+    }
     /// Starts a program to keep (the voice worker, sd-server).
     fn keep(&self, exe: &str, _args: &[String], _env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         Err(format!("spawn {exe} ENOENT"))
@@ -61,6 +73,14 @@ impl Outside for Real {
 
     fn keep(&self, exe: &str, args: &[String], env: &BTreeMap<String, String>) -> Result<Box<dyn crate::runner::Kid>, String> {
         crate::runner::keep(exe, args, env)
+    }
+
+    fn stream(&self, exe: &str, args: &[String], run: &crate::runner::StreamRun, on_text: &mut dyn FnMut(&str)) -> Result<crate::runner::Streamed, String> {
+        crate::runner::stream(exe, args, run, on_text)
+    }
+
+    fn start_line(&self, exe: &str, line: &str, env: &BTreeMap<String, String>, timeout: Duration) -> Result<crate::runner::Ran, String> {
+        crate::runner::start_line(exe, line, env, timeout)
     }
 
     fn get(&self, url: &str, headers: &[(String, String)]) -> Result<WebReply, String> {
@@ -152,6 +172,16 @@ impl Opened {
 pub trait Fetch: Send + Sync {
     /// One request (GET or HEAD), redirects not followed. Err(why) when no answer came at all (Node's fetch throwing).
     fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String>;
+    /// The same for Bob's web tools (fetch_page, web_search), which read http links as well as https ones.
+    fn open_web(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        self.open(method, url, headers, cut)
+    }
+    /// A request for Bob's web tools that has a body (a POST) or carries a key (the backup search services): the
+    /// address, headers and body never go on a command line. Err when this way to the web can't send one.
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
+        let _ = (method, url, headers, body, cut);
+        Err("fetch failed".into())
+    }
 }
 
 /// Status line and headers, up to the blank line. HTTP/2 ("HTTP/2 200") and HTTP/1.x alike; a 1xx block is skipped.
@@ -219,19 +249,41 @@ impl Fetch for Curl {
         if !url.starts_with("https://") {
             return Err("only https addresses are asked".into());
         }
-        let mut c = std::process::Command::new("curl");
-        c.args(["-sS", "--proto", "=https", "--connect-timeout", &CONNECT.as_secs().to_string()]);
-        // The headers come first on standard output: -I for a HEAD, -D - (dump them, then the body) for a GET.
-        if method == "HEAD" {
-            c.arg("-I");
-        } else {
-            c.args(["-D", "-"]);
+        curl_open("=https", method, url, headers, cut)
+    }
+
+    fn open_web(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            return Err("fetch failed".into());
         }
+        curl_open("=http,https", method, url, headers, cut)
+    }
+
+    /// The address, the headers and the body go to curl on its standard input (--config -), so a key in them is never
+    /// on its command line, where other programs on the computer could read it.
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            return Err("fetch failed".into());
+        }
+        let q = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t"));
+        let mut conf = format!("url = {}\nrequest = {}\n", q(url), q(method));
         for (k, v) in headers {
-            c.arg("-H").arg(format!("{k}: {v}"));
+            conf.push_str(&format!("header = {}\n", q(&format!("{k}: {v}"))));
         }
-        c.arg("--").arg(url);
-        let mut child = c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+        if !body.is_empty() {
+            conf.push_str(&format!("data-raw = {}\n", q(&String::from_utf8_lossy(body))));
+        }
+        let mut c = std::process::Command::new("curl");
+        c.args(["-sS", "--proto", "=http,https", "--connect-timeout", &CONNECT.as_secs().to_string(), "-D", "-", "--config", "-"]);
+        let mut child = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+        {
+            let mut stdin = child.stdin.take().ok_or("fetch failed")?;
+            if stdin.write_all(conf.as_bytes()).is_err() {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("fetch failed".into());
+            }
+        }
         let out = child.stdout.take().ok_or("fetch failed")?;
         let child = Arc::new(Mutex::new(child));
         let k = child.clone();
@@ -242,6 +294,31 @@ impl Fetch for Curl {
         let (status, headers) = read_head(&mut body.out)?;
         Ok(Opened { status, headers, body: Box::new(body) })
     }
+}
+
+fn curl_open(protos: &str, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+    let mut c = std::process::Command::new("curl");
+    c.args(["-sS", "--proto", protos, "--connect-timeout", &CONNECT.as_secs().to_string()]);
+    // The headers come first on standard output: -I for a HEAD, -D - (dump them, then the body) for a GET.
+    if method == "HEAD" {
+        c.arg("-I");
+    } else {
+        c.args(["-D", "-"]);
+    }
+    for (k, v) in headers {
+        c.arg("-H").arg(format!("{k}: {v}"));
+    }
+    c.arg("--").arg(url);
+    let mut child = c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
+    let out = child.stdout.take().ok_or("fetch failed")?;
+    let child = Arc::new(Mutex::new(child));
+    let k = child.clone();
+    cut.on_cut(move || {
+        let _ = k.lock().unwrap().kill();
+    });
+    let mut body = CurlBody { child, out: BufReader::new(out) };
+    let (status, headers) = read_head(&mut body.out)?;
+    Ok(Opened { status, headers, body: Box::new(body) })
 }
 
 /// Plain HTTP/1.1 to a server on this computer (http://127.0.0.1:port/...): tests and their fake servers.
@@ -293,6 +370,10 @@ impl Read for PlainBody {
 
 impl Fetch for Plain {
     fn open(&self, method: &str, url: &str, headers: &[(String, String)], cut: &Arc<Cut>) -> Result<Opened, String> {
+        self.send_web(method, url, headers, &[], cut)
+    }
+
+    fn send_web(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], cut: &Arc<Cut>) -> Result<Opened, String> {
         let rest = url.strip_prefix("http://").ok_or("only http addresses here")?;
         let (host, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));
         if !(host.starts_with("127.0.0.1:") || host.starts_with("localhost:")) {
@@ -308,8 +389,13 @@ impl Fetch for Plain {
         for (k, v) in headers {
             req.push_str(&format!("{k}: {v}\r\n"));
         }
+        if !body.is_empty() {
+            req.push_str(&format!("Content-Length: {}\r\n", body.len()));
+        }
         req.push_str("\r\n");
-        s.write_all(req.as_bytes()).map_err(|_| "fetch failed".to_string())?;
+        let mut all = req.into_bytes();
+        all.extend_from_slice(body);
+        s.write_all(&all).map_err(|_| "fetch failed".to_string())?;
         let _ = s.set_read_timeout(Some(std::time::Duration::from_millis(250)));
         let mut r = BufReader::new(Wakeful { s, cut: cut.clone() });
         let (status, headers) = read_head(&mut r)?;

@@ -236,6 +236,7 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
             }
             let want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
             for (k, w) in want.iter().enumerate() {
+                let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
                 if let Some(d) = deliberate(&case, turn, w, g) {
                     d.map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
@@ -304,9 +305,13 @@ fn unported_settings_and_groups_are_refused() {
         flow::replay(e, Vec::new(), text, "low", &mut script, &mut clock).map(|(sent, _)| sent.len()).map_err(|e| e.to_string())
     };
     assert_eq!(run(&env(cfg.clone()), "Hello Bob"), Ok(1));
+    // Web search is ported (the link opened first, Facts first): a turn with it on is built.
     let mut web = cfg.clone();
     web["webSearch"] = Value::Bool(true);
-    assert_eq!(run(&env(web), "Hello Bob"), Err("not ported yet: Web search".into()));
+    assert_eq!(run(&env(web.clone()), "Hello Bob"), Ok(1));
+    let mut read_first = web;
+    read_first["readFirst"] = Value::Bool(true);
+    assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
@@ -368,5 +373,26 @@ fn a_turn_too_big_for_its_memory_sets_old_results_aside() {
     let mut script = Script { replies: &replies, next: 0, results: vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": "huge ".repeat(30000) })] };
     let err = flow::replay(&env, Vec::new(), "Read my board.", "low", &mut script, &mut clock).map(|_| ()).unwrap_err().to_string();
     assert!(err.starts_with("This request needs more chat memory than the Size setting gives (32768 tokens)"), "{err}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Size (sessionCtx.normal) is the chat memory a Low message loads the brain with; unset, Node's 32768 stands.
+#[test]
+fn size_sets_the_memory_a_low_message_asks_for() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-size-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let run = |cfg: Value| {
+        let env = Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+        let mut script = Script { replies: &[], next: 0, results: Vec::new() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let (sent, _) = flow::replay(&env, Vec::new(), "Hello Bob", "low", &mut script, &mut clock).expect("the turn runs");
+        sent[0]["max_tokens"].clone()
+    };
+    assert_eq!(run(cfg.clone()), serde_json::json!(32768));
+    let mut sized = cfg.clone();
+    sized["sessionCtx"] = serde_json::json!({ "normal": 65536 });
+    assert_eq!(run(sized), serde_json::json!(65536));
     let _ = std::fs::remove_dir_all(&root);
 }

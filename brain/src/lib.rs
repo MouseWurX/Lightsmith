@@ -31,6 +31,7 @@ pub mod helpers;
 pub mod refs;
 pub mod routines;
 pub mod rent;
+pub mod routine_run;
 pub mod rooms;
 pub mod safety;
 pub mod home;
@@ -38,6 +39,8 @@ pub mod host;
 pub mod js;
 pub mod knowledge;
 pub mod logbook;
+pub mod engine_keeper;
+pub mod loops;
 pub mod maestro;
 pub mod model_writes;
 pub mod lab;
@@ -96,6 +99,8 @@ pub mod runner;
 pub mod wave;
 pub mod engine;
 pub mod engine_install;
+pub mod workshop;
+pub mod zip;
 pub mod status;
 pub mod zone;
 pub mod storybook;
@@ -239,6 +244,13 @@ pub struct Brain {
     /// brain.lastActivity (milliseconds since 1970): when this brain started, then the last POST but quitting. The chat
     /// desk keeps its own for the end of a turn and the queue; GET /api/idle counts from the later of the two.
     pub last_activity: std::sync::Arc<std::sync::atomic::AtomicI64>,
+    /// The brain's background work (loops.rs): started by start_groups for the cut-over groups bob-core runs, ended by
+    /// stop.
+    pub loops: std::sync::Arc<loops::Loops>,
+    /// The routines runner (group "routines-run"), made on first use.
+    pub routines: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<routine_run::Runner>>>,
+    /// The engine keeper (group "engine-keeper"), made on first use.
+    pub engine_keeper: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<engine_keeper::Keeper>>>,
     /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
     pub lab: lab_run::Lab,
 }
@@ -250,13 +262,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), lab: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), lab: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -314,8 +326,38 @@ impl Brain {
         }
     }
 
+    /// The routines runner (group "routines-run"), made on first use with the real steps.
+    pub fn routines(&self) -> std::sync::Arc<routine_run::Runner> {
+        self.routines.get_or_init(|| std::sync::Arc::new(routine_run::Runner::new(self, routine_run::real_deps()))).clone()
+    }
+
+    /// The engine keeper (group "engine-keeper"), made on first use with the real outside.
+    pub fn engine_keeper(&self) -> std::sync::Arc<engine_keeper::Keeper> {
+        self.engine_keeper.get_or_init(|| std::sync::Arc::new(engine_keeper::real(self))).clone()
+    }
+
+    /// Starts the background work of the groups bob-core runs (off by default: nothing starts unless its group is
+    /// named): the routines' minute look ("routines-run") and the engine keeper ("engine-keeper").
+    pub fn start_groups(&self, groups: &[String]) {
+        let on = |g: &str| groups.iter().any(|x| x == g);
+        if on("routines-run") {
+            routine_run::start(self);
+        }
+        if on("engine-keeper") {
+            engine_keeper::start(self);
+        }
+    }
+
+    /// Stops the brain's background work and waits for it to end, and lets go of the small brain's engine.
+    pub fn stop(&self) {
+        self.loops.stop();
+        if let Some(r) = self.routines.get() {
+            r.engines.beside.stop();
+        }
+    }
+
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), lab: self.lab.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -581,6 +623,11 @@ pub const ROUTES: &[Route] = &[
     // The Routines Hand's editor and Settings row (routines.rs). Cut-over: GET reads the routine files but also deletes
     // run records past the newest 50, as Node does, and Node keeps the runs going in memory; the writes are Node's
     // until it leaves. Running a routine is not ported (501).
+    // Running routines (routine_run.rs), cut-over: Run now, Test, Stop, the runs going and the once-a-minute look at
+    // what starts each routine are held in memory by whichever side runs them. Listed first, so with this group on it
+    // answers /api/routines in place of the "routines" group (whose store and checks it uses).
+    Route { group: "routines-run", method: "GET", path: "/api/routines", handle: routine_run::get_routines },
+    Route { group: "routines-run", method: "POST", path: "/api/routines", handle: routine_run::post_routines },
     Route { group: "routines", method: "GET", path: "/api/routines", handle: routines::get_routines },
     Route { group: "routines", method: "POST", path: "/api/routines", handle: routines::post_routines },
     Route { group: "everyday", method: "GET", path: "/api/everyday/today", handle: everyday::get_today },
@@ -674,8 +721,12 @@ pub const ROUTES: &[Route] = &[
 pub const ALWAYS: &[&str] = &["config"];
 
 /// The groups that exist, for checking --rust.
+/// Cut-over groups with no routes of their own: background work that starts only when bob-core runs the group
+/// (Brain::start_groups), or a change to how another group's routes behave.
+pub const BACKGROUND_GROUPS: &[&str] = &["engine-keeper"];
+
 pub fn groups() -> Vec<&'static str> {
-    let mut g: Vec<&str> = ROUTES.iter().map(|r| r.group).collect();
+    let mut g: Vec<&str> = ROUTES.iter().map(|r| r.group).chain(BACKGROUND_GROUPS.iter().copied()).collect();
     g.dedup();
     g.sort();
     g.dedup();

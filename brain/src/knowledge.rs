@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(t["function"]["name"], "lookup");
         assert!(t["function"]["description"].as_str().unwrap().contains("TACCO for Star Citizen"));
         let e = env(on);
-        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0 };
+        let c = run_tools::Ctx { env: &e, today: String::new(), now: 0, web: None, emit: None };
         let a = run_tools::run(&c, "lookup", &json!({ "query": "C2 cargo" })).unwrap().unwrap();
         assert!(a.contains("696 SCU") && a.contains("patch 4.3"), "{a}");
         assert_eq!(run_tools::summary("lookup", &json!({ "query": "C2 cargo" })).unwrap(), "look up: C2 cargo");
