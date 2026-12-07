@@ -14,6 +14,7 @@ against fakes on this computer, never the internet or the real machine.
 | `model_safety.rs` | Blocked uploaders and unsafe chat templates refused before the engine starts. |
 | `downloads.rs` | The model shop's downloads against a fake Hugging Face. |
 | `lab_gguf.rs` | The Lab's GGUF reader against Bob's (`lab/`). |
+| `lab_run.rs` | The Lab's jobs with fake engines (its own program copied in as each one). Heal and WickTrim: `heal_and_wicktrim_wait_for_their_recipes`, `a_heal_after_a_cut_and_a_wicktrim_job`, `a_heal_stopped_and_one_that_fails`, with the fake recipe program `lab-recipe`. |
 | `painter_args.rs`, `voice_args.rs` | Picture and voice programs and requests against Bob's (`painter/`, `voice/`). |
 | `routines.rs` | Routines where parity can't compare (random ids, not ported parts). |
 

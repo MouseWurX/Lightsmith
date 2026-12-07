@@ -1,0 +1,15 @@
+{
+  "id": "wicktrim",
+  "ready": false,
+  "version": "",
+  "waiting": "The WickTrim recipe comes from the Models project and is not in the Lab yet. You can set up a WickTrim job now; Start opens once the recipe arrives.",
+  "stepLabel": "Plan cuts and bits, write WQH files",
+  "lessons": "required",
+  "card": true,
+  "program": null,
+  "args": [],
+  "settings": [],
+  "notes": [
+    "Spends one byte budget across expert cuts and bits per part, wherever the measured drift costs least, and writes WQH files."
+  ]
+}
