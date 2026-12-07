@@ -23,7 +23,7 @@ Set-StrictMode -Version 2
 
 $cfg = @{
     lock_path       = 'C:\Unreal Projects\bob-test-lock.txt'
-    reserve_ram_gb  = 4      # left free for Windows and the desktop
+    reserve_ram_gb  = 3      # Available RAM left free for Windows and the desktop (the floor)
     reserve_disk_gb = 10     # left free on every drive a job writes to
     refuse_paths    = @()    # jobs whose command or folder mention one of these are refused
     time_zone       = ''     # Windows zone id for times in logs and status, normally left empty
@@ -36,7 +36,7 @@ if (Test-Path -LiteralPath $cfgFile) {
 }
 
 $dirs = @{}
-foreach ($d in 'jobs', 'running', 'done', 'failed', 'rejected', 'cancel', 'logs') {
+foreach ($d in 'jobs', 'running', 'done', 'failed', 'rejected', 'cancel', 'bump', 'logs') {
     $dirs[$d] = Join-Path $QueueDir $d
     New-Item -ItemType Directory -Force -Path $dirs[$d] | Out-Null
 }
@@ -132,6 +132,9 @@ function Read-Job([System.IO.FileInfo]$file) {
         ram_gb      = [double](Get-Prop $j 'ram_gb' -1)
         disk_gb     = [double](Get-Prop $j 'disk_gb' -1)
         max_minutes = [double](Get-Prop $j 'max_minutes' -1)
+        est_minutes = [double](Get-Prop $j 'est_minutes' 0)
+        heartbeat_minutes = [double](Get-Prop $j 'heartbeat_minutes' 0)
+        bumped      = $false
         go_by       = [string](Get-Prop (Get-Prop $j 'go' $null) 'by' '')
         go_at       = [string](Get-Prop (Get-Prop $j 'go' $null) 'at' '')
         queued_at   = [DateTimeOffset]$file.LastWriteTime
@@ -221,13 +224,18 @@ function Start-QueuedJob($job) {
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.EnvironmentVariables['NPC_QUEUE_JOB'] = $job.id
+    # Heartbeat: the job touches this file at least every heartbeat_minutes, or the runner stops it.
+    $beat = Join-Path $dirs.logs ($job.id + '.heartbeat')
+    [System.IO.File]::WriteAllText($beat, (Stamp (Now)))
+    $psi.EnvironmentVariables['NPC_QUEUE_HEARTBEAT'] = $beat
     Append $log "== $(Stamp (Now)) start: $($job.command)"
 
     $handle = [NpcQueue.JobObject]::Create()
     $proc = [System.Diagnostics.Process]::Start($psi)
     if (-not [NpcQueue.JobObject]::Add($handle, $proc.Handle)) { Log "warning: $($job.id) could not join its job object; tree kill fallback only" }
 
-    $running[$job.id] = @{ job = $job; proc = $proc; handle = $handle; started = (Now); log = $log; drive = (Drive-Of $job.workdir) }
+    $running[$job.id] = @{ job = $job; proc = $proc; handle = $handle; started = (Now); log = $log; drive = (Drive-Of $job.workdir); beat = $beat }
+    Remove-Item -LiteralPath (Join-Path $dirs.bump $job.id) -Force -ErrorAction SilentlyContinue
     Log "start $($job.id) ($($job.name), thread $($job.thread), gpu $($job.gpu), ram $($job.ram_gb) GB, disk $($job.disk_gb) GB, max $($job.max_minutes) min, go by $($job.go_by) at $($job.go_at))"
 }
 
@@ -253,6 +261,7 @@ function Finish-Job([string]$id, [string]$why) {
         $folder = 'done'; if (-not $ok) { $folder = 'failed' }
         Save-Result $job $folder @{ result = $result; exit_code = $code; started = (Stamp $r.started); ended = (Stamp $ended); minutes = $mins; log = $r.log }
         Remove-Item -LiteralPath $job.file -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $r.beat -Force -ErrorAction SilentlyContinue
         [void]$recent.Insert(0, [ordered]@{ id = $id; name = $job.name; thread = $job.thread; result = $result; started = (Stamp $r.started); ended = (Stamp $ended); minutes = $mins })
         while ($recent.Count -gt $cfg.keep_done) { $recent.RemoveAt($recent.Count - 1) }
         Log "end $id ($($job.name)): $result after $mins min"
@@ -273,6 +282,10 @@ function Check-One([string]$id) {
     $r = $running[$id]
     if ($r.proc.HasExited) { Finish-Job $id 'exited'; return }
     if (((Now) - $r.started).TotalMinutes -gt $r.job.max_minutes) { Finish-Job $id "stopped at its longest run time ($($r.job.max_minutes) min)"; return }
+    if ($r.job.heartbeat_minutes -gt 0) {
+        $last = [DateTimeOffset](Get-Item -LiteralPath $r.beat).LastWriteTime
+        if (((Now) - $last).TotalMinutes -gt $r.job.heartbeat_minutes) { Finish-Job $id "stopped: no heartbeat for $($r.job.heartbeat_minutes) min"; return }
+    }
     if (Test-Path -LiteralPath (Join-Path $dirs.cancel $id)) {
         Remove-Item -LiteralPath (Join-Path $dirs.cancel $id) -Force
         Finish-Job $id 'cancelled'
@@ -314,7 +327,7 @@ function Pass {
             Log "cancelled before start: $($f.BaseName)"
             continue
         }
-        try { $jobs += , (Read-Job $f) }
+        try { $jb = Read-Job $f; $jb.bumped = Test-Path -LiteralPath (Join-Path $dirs.bump $f.BaseName); $jobs += , $jb }
         catch {
             $reason = $_.Exception.Message
             $o = [ordered]@{ id = $f.BaseName; refused = $reason; refused_at = (Stamp (Now)); file = (Get-Content -LiteralPath $f.FullName -Raw) }
@@ -323,7 +336,8 @@ function Pass {
             Log "refused $($f.BaseName): $reason"
         }
     }
-    foreach ($job in @($jobs | Sort-Object { $_.queued_at.UtcDateTime }, { $_.id })) {
+    # Bumped jobs first, then oldest first.
+    foreach ($job in @($jobs | Sort-Object { -not $_.bumped }, { $_.queued_at.UtcDateTime }, { $_.id })) {
         $why = Why-Not $job
         if ($why) { $waitingWhy[$job.id] = @{ job = $job; why = $why }; continue }
         if ($job.gpu -and -not (Take-Lock $job)) { $waitingWhy[$job.id] = @{ job = $job; why = "waiting for the GPU lock: $(Lock-Holder)" }; continue }
@@ -345,10 +359,10 @@ function Write-Status {
     $now = Now
     $run = @(foreach ($r in $running.Values) {
         [ordered]@{ id = $r.job.id; name = $r.job.name; thread = $r.job.thread; gpu = $r.job.gpu; started = (Stamp $r.started)
-            minutes = [math]::Round(($now - $r.started).TotalMinutes, 1); max_minutes = $r.job.max_minutes; log = $r.log }
+            minutes = [math]::Round(($now - $r.started).TotalMinutes, 1); est_minutes = $r.job.est_minutes; max_minutes = $r.job.max_minutes; log = $r.log }
     })
-    $next = @(foreach ($w in @($waitingWhy.Values | Sort-Object { $_.job.queued_at.UtcDateTime }, { $_.job.id })) {
-        [ordered]@{ id = $w.job.id; name = $w.job.name; thread = $w.job.thread; gpu = $w.job.gpu; queued = (Stamp $w.job.queued_at); why = $w.why }
+    $next = @(foreach ($w in @($waitingWhy.Values | Sort-Object { -not $_.job.bumped }, { $_.job.queued_at.UtcDateTime }, { $_.job.id })) {
+        [ordered]@{ id = $w.job.id; name = $w.job.name; thread = $w.job.thread; gpu = $w.job.gpu; queued = (Stamp $w.job.queued_at); est_minutes = $w.job.est_minutes; bumped = $w.job.bumped; why = $w.why }
     })
     $st = [ordered]@{ updated = (Stamp $now); runner_pid = $PID; gpu_lock = (Lock-Holder); free_ram_gb = (Free-RamGb)
         running = $run; next = $next; done = @($recent) }
@@ -363,10 +377,10 @@ function Write-Status {
     [void]$lines.Add("Free RAM: $($st.free_ram_gb) GB")
     [void]$lines.Add('')
     [void]$lines.Add("Running ($($run.Count))")
-    foreach ($r in $run) { [void]$lines.Add("  $($r.name)  [$($r.thread)]  started $($r.started), $($r.minutes) of $($r.max_minutes) min") }
+    foreach ($r in $run) { [void]$lines.Add("  $($r.name)  [$($r.thread)]  started $($r.started), $($r.minutes) min (about $($r.est_minutes), limit $($r.max_minutes))") }
     [void]$lines.Add('')
     [void]$lines.Add("Next ($($next.Count))")
-    foreach ($w in $next) { [void]$lines.Add("  $($w.name)  [$($w.thread)]  queued $($w.queued): $($w.why)") }
+    foreach ($w in $next) { $b = ''; if ($w.bumped) { $b = ' (bumped)' }; [void]$lines.Add("  $($w.name)$b  [$($w.thread)]  queued $($w.queued), about $($w.est_minutes) min: $($w.why)") }
     [void]$lines.Add('')
     [void]$lines.Add("Done (last $($recent.Count))")
     foreach ($d in $recent) { [void]$lines.Add("  $($d.name)  [$($d.thread)]  $($d.result), $($d.started) to $($d.ended), $($d.minutes) min") }

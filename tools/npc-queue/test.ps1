@@ -9,7 +9,7 @@ $q = Join-Path $env:TEMP ('npc-queue-test-' + [guid]::NewGuid().ToString('N').Su
 New-Item -ItemType Directory -Path $q | Out-Null
 $work = Join-Path $q 'work'; New-Item -ItemType Directory -Path $work | Out-Null
 $lock = Join-Path $q 'fake-lock.txt'
-@{ lock_path = $lock; reserve_ram_gb = 1; reserve_disk_gb = 1; refuse_paths = @('FORBIDDEN-PLACE'); keep_done = 50 } |
+@{ lock_path = $lock; reserve_ram_gb = 0; reserve_disk_gb = 1; refuse_paths = @('FORBIDDEN-PLACE'); keep_done = 50 } |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $q 'queue-config.json')
 New-Item -ItemType Directory -Path (Join-Path $q 'jobs') | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $q 'cancel') | Out-Null
@@ -52,6 +52,8 @@ try {
     $bad     = Queue @{ name = 'bad'; command = 'exit /b 3'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
     $slow    = Queue @{ name = 'slow'; command = (& $sleeper 'slow.pid'); ram_gb = 0.1; disk_gb = 0; max_minutes = 0.1; go = $go }
     $orphan  = Queue @{ name = 'orphan'; command = ('start "" /b ' + (& $sleeper 'orphan.pid') + ' & ping -n 3 127.0.0.1 >nul'); ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
+    $silent  = Queue @{ name = 'silent'; command = 'ping -n 60 127.0.0.1 >nul'; ram_gb = 0.1; disk_gb = 0; max_minutes = 2; heartbeat_minutes = 0.05; go = $go }
+    $beats   = Queue @{ name = 'beats'; command = 'for /l %%i in (1,1,4) do (echo beat>"%NPC_QUEUE_HEARTBEAT%" & ping -n 2 127.0.0.1 >nul)'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; heartbeat_minutes = 0.05; go = $go }
     $huge    = Queue @{ name = 'huge'; command = 'echo x'; ram_gb = 100000; disk_gb = 0; max_minutes = 1; go = $go }
     $gpuB    = Queue @{ name = 'gpu-older'; command = ('type "' + $lock + '" > seen.txt'); gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 20
     $gpuA    = Queue @{ name = 'gpu-newer'; command = 'echo second-gpu'; gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 5
@@ -67,6 +69,8 @@ try {
     Check 'a job past its longest run time is stopped' ((Result 'failed' $slow).result -match 'longest run time')
     Check 'the stopped job leaves no process' (-not (Alive (Join-Path $work 'slow.pid')))
     Check 'a finished job leaves no background process behind' ((Result 'done' $orphan) -and (Test-Path (Join-Path $work 'orphan.pid')) -and -not (Alive (Join-Path $work 'orphan.pid')))
+    Check 'a job whose heartbeat stops is stopped' ((Result 'failed' $silent).result -match 'heartbeat')
+    Check 'a job that keeps its heartbeat runs to the end' ((Result 'done' $beats).result -eq 'ok')
     $st = Get-Content -LiteralPath (Join-Path $q 'status.json') -Raw | ConvertFrom-Json
     Check 'a job needing too much RAM waits, with the reason' ((Test-Path (Join-Path $q "jobs\$huge.json")) -and (@($st.next | Where-Object { $_.id -eq $huge -and $_.why -match 'RAM' }).Count -eq 1))
     Check 'a GPU job waits while the old lock file exists' ((Test-Path (Join-Path $q "jobs\$gpuB.json")) -and (@($st.next | Where-Object { $_.id -eq $gpuB -and $_.why -match 'someone else' }).Count -eq 1))
@@ -85,6 +89,14 @@ try {
     RunOnce
     Check 'a waiting job can be cancelled' ((Test-Path (Join-Path $q "rejected\$huge.json")) -and -not (Test-Path (Join-Path $q "jobs\$huge.json")))
     Check 'the next GPU job runs once the GPU is free' ($null -ne (Result 'done' $gpuA))
+
+    # Pass 4: a bumped job goes before an older one.
+    $older = Queue @{ name = 'gpu-old'; command = 'echo x'; gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 30
+    $bumpd = Queue @{ name = 'gpu-bumped'; command = 'echo y'; gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 1
+    New-Item -ItemType File -Path (Join-Path $q "bump\$bumpd") -Force | Out-Null
+    RunOnce
+    Check 'a bumped job runs before an older one' ((Result 'done' $bumpd) -and (Test-Path (Join-Path $q "jobs\$older.json")))
+    RunOnce
     Check 'nothing is left running' (@(Get-ChildItem -LiteralPath (Join-Path $q 'running') -Filter '*.json').Count -eq 0)
 }
 catch { Write-Output "ERROR $($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)"; $script:fails++ }

@@ -20,7 +20,9 @@ first (such as `.json.part`) and rename it, or just write it: the runner ignores
   "gpu": true,
   "ram_gb": 12,
   "disk_gb": 20,
+  "est_minutes": 40,
   "max_minutes": 90,
+  "heartbeat_minutes": 5,
   "go": { "by": "owner", "at": "2026-12-07T03:10:00-07:00", "note": "tapped Run it on the decision card" }
 }
 ```
@@ -35,6 +37,8 @@ first (such as `.json.part`) and rename it, or just write it: the runner ignores
 | `ram_gb` | RAM it needs at its peak, in GB. Required. |
 | `disk_gb` | Free disk it needs on the drive of `workdir`, in GB. Required (0 if none). |
 | `max_minutes` | Its longest run time. The runner stops it after this. Required. |
+| `est_minutes` | Optional. Its usual run time, shown in the status file. |
+| `heartbeat_minutes` | Optional. If set, the job must touch the file named in `NPC_QUEUE_HEARTBEAT` at least this often (for example every minute with a limit of 5), or the runner stops it and frees the lock. For jobs that can hang without exiting. |
 | `go` | The owner's go: `by`, `at` (a time with its offset, not in the future) and an optional `note`. Required. Given once, when the job is first queued: a re-queue copies the same stamp and never needs a new go. |
 | `queued_at` | Optional. Defaults to the file's time. Order is oldest first. |
 
@@ -43,11 +47,11 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 ## What the runner does
 
 - Every 10 seconds: checks running jobs (finished, past `max_minutes`, or cancelled), then goes through waiting jobs
-  oldest first and starts each one that fits:
+  bumped first, then oldest first, and starts each one that fits:
   - GPU job: no other GPU job running, and `C:\Unreal Projects\bob-test-lock.txt` does not exist. It then creates
     that file itself (`queue-runner (job ..., thread ...), step: ..., started ...`) and deletes it when the job ends.
     Anything outside the queue keeps using the lock file the old way, and the runner waits for it.
-  - RAM: `ram_gb` fits in free RAM, and all running jobs' `ram_gb` together fit in total RAM, keeping 4 GB free.
+  - RAM: `ram_gb` fits in free RAM, and all running jobs' `ram_gb` together fit in total RAM, keeping 3 GB free (the floor). RAM means Available RAM, the Task Manager figure.
   - Disk: `disk_gb` plus what running jobs on the same drive asked for fits, keeping 10 GB free.
   - CPU jobs run beside a GPU job when they fit.
 - Each job runs inside a Windows job object: when it ends, is stopped, or the runner itself dies, every process it
@@ -64,6 +68,7 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 | `done\`, `failed\` | Finished jobs: the job plus `result`, `exit_code`, `started`, `ended`, `minutes`, `log`. |
 | `rejected\` | Refused or cancelled-before-start jobs, with `refused` (the reason). |
 | `cancel\` | Create an empty file named `<id>` to cancel that job, waiting or running. |
+| `bump\` | Create an empty file named `<id>` to move a waiting job to the front. |
 | `logs\<id>.log` | The job's output. `logs\runner.log` is the runner's own log. |
 | `status.txt` | Plain status for a phone: GPU lock, free RAM, running, next (with why each waits), done. |
 | `status.json` | The same, for scripts. |
@@ -77,4 +82,4 @@ Times are npc's local time with their offset.
   scheduled task "npc job queue runner" for the signed-in user (no admin). The task fires every 5 minutes and starts
   the runner if it is not running (`start-hidden.vbs`, so no window flashes). It runs only while the user is signed in.
 - `uninstall.ps1`: removes the task and stops the runner. Keeps the folder and results.
-- `test.ps1`: runs the runner on a throwaway queue with a fake lock file and checks it (19 checks). Cleans up after.
+- `test.ps1`: runs the runner on a throwaway queue with a fake lock file and checks it (22 checks). Cleans up after.

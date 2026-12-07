@@ -20,6 +20,12 @@ every job polls on its own, so jobs got killed or stalled.
   `max_minutes`, is cancelled (`cancel\<id>`), or when the runner dies. Jobs left in `running\` by a dead runner are
   marked failed at the next start, and a stale runner-held lock is freed.
 - Status: `status.txt` (phone) and `status.json` (scripts): running, next with why each waits, done with timings.
+- Bump (`bump\<id>`) moves a waiting job to the front. Optional `est_minutes` shows in the status file. Optional
+  `heartbeat_minutes`: the job touches the file in `NPC_QUEUE_HEARTBEAT`, or the runner stops it and frees the lock.
+- RAM floor 3 GB of Available RAM (Task Manager's figure).
+- This covers Models' ask A10 in docs/handoffs/between-projects.md (PR 88): tickets with needs and a hard limit, one
+  first-come runner that takes the lock and cleans up, heartbeat, 3 GB floor, go once per ticket, status with cancel
+  and bump, old lock still honoured, tested with dummy jobs.
 - The go stamp is checked once (present, a real time, not in the future). A re-queue copies it; no new go needed.
 - `refuse_paths` in npc's `queue-config.json` refuses jobs naming a path the owner keeps off limits (not in the repo).
 
@@ -29,11 +35,11 @@ every job polls on its own, so jobs got killed or stalled.
 
 ## How it was tested
 
-`tools/npc-queue/test.ps1` on npc: a throwaway queue in %TEMP% with a fake lock file, 19 checks (plain run and log,
+`tools/npc-queue/test.ps1` on npc: a throwaway queue in %TEMP% with a fake lock file, 22 checks (plain run and log,
 refusals for no go / refused path / future go, exit code, time limit and no process left, a background child killed
 after its job ends, RAM wait with reason, GPU waits on a foreign lock and leaves it alone, oldest GPU job first, the
-runner holds then frees the lock, cancel, nothing left running). Then installed on npc and a tiny CPU job queued.
-Result on npc, Dec 7 (fifth run): all 19 checks pass. Earlier runs found and fixed: a log write racing a killed job (took the runner down), the job's own redirects being overridden (now a batch file per job), and RAM read as bare "free" (near zero on a busy machine; now Available, like Task Manager).
+runner holds then frees the lock, cancel, heartbeat stop and keep, bump, nothing left running). Then installed on npc and a tiny CPU job queued.
+Result on npc, Dec 7: all 22 checks pass (after adding heartbeat, bump and the 3 GB floor). Earlier runs found and fixed: a log write racing a killed job (took the runner down), the job's own redirects being overridden (now a batch file per job), and RAM read as bare "free" (near zero on a busy machine; now Available, like Task Manager).
 
 ## Left to do
 
@@ -44,7 +50,7 @@ Result on npc, Dec 7 (fifth run): all 19 checks pass. Earlier runs found and fix
 
 ## Handoff
 
-- Code tested on npc (19/19). Files are in `C:\Unreal Projects\queue` with npc's own `queue-config.json`.
+- Code tested on npc (22/22). Files are in `C:\Unreal Projects\queue` with npc's own `queue-config.json`.
 - Next: run `install.ps1` there (registers the per-user task, no admin). The agent-side safety check refused to
   register a lasting scheduled task without the owner's explicit go, so it waits for that.
 - Then queue a tiny CPU job and check `status.txt`.
