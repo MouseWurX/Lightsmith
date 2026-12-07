@@ -29,3 +29,8 @@ which one it replaces. Format: date, decision, why.
   undocumented gRPC stream on 127.0.0.1 (address in Game.log). We use h2 plus a hand-written protobuf reader instead
   of tonic and generated code, to keep the app small; read-only (the game's action calls are not used), and only an
   address on this computer is ever read.
+- **2026-12-07. Cloud brains: a cloud model can be the chat brain, off by default.** One switch, "Cloud brains",
+  shows a privacy card before it turns on; a cloud brain is then picked in Models, Cloud, and every turn on it says
+  where the chat is going. Service addresses are fixed in `brain/src/cloud_brains.rs` (a settings file can't redirect
+  chats); keys go to curl on its standard input only; no usage data or app headers are sent. Thinking is never at a
+  service's maximum. Bob had cloud helpers only; this is new. Handoff: `docs/handoffs/cloud-brains.md`.

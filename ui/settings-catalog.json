@@ -1513,6 +1513,16 @@
       "action": "Edit"
     },
     {
+      "key": "cloudBrains",
+      "section": "models",
+      "advanced": false,
+      "label": "Cloud brains",
+      "description": "Lets you pick a cloud model, such as DeepSeek, Qwen 4 Max or Gemini, as the chat brain in Models, Cloud. Your chats are then sent to that company.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
+    },
+    {
       "key": "rentals",
       "section": "models",
       "advanced": true,
