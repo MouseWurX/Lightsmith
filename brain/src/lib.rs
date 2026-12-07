@@ -65,6 +65,8 @@ pub mod lab_jobs;
 pub mod lab_pages;
 pub mod lab_plans;
 pub mod lab_quiz;
+pub mod lab_reap;
+pub mod lab_squeeze;
 pub mod lab_packs;
 pub mod lab_peek;
 pub mod lab_steps;

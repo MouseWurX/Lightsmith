@@ -746,6 +746,8 @@ struct Made {
     tried: Option<(Value, Value)>,
     last_counts: Option<Counts>,
     folded: Option<Value>,
+    /// What REAP scoring read and kept.
+    reap: Option<Value>,
     tests: Map<String, Value>,
     skill_counts: Vec<(String, Counts)>,
 }
@@ -758,7 +760,7 @@ fn go_make(b: &Brain, id: &str, p: crate::lab_plans::RecipePlan, brain: Value, s
     let log_fn = dir_log(dir.clone());
     let log: Log = &log_fn;
     let name = js::string(p.recipe.get("name"));
-    let mut made = Made { keep: Value::Null, keep_done: false, coverage: None, tried: None, last_counts: None, folded: None, tests: Map::new(), skill_counts: vec![] };
+    let mut made = Made { keep: Value::Null, keep_done: false, coverage: None, tried: None, last_counts: None, folded: None, reap: None, tests: Map::new(), skill_counts: vec![] };
     let res = (|| -> Result<Option<Value>, String> {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         for (i, s) in p.steps.iter().enumerate() {
@@ -805,6 +807,9 @@ fn go_make(b: &Brain, id: &str, p: crate::lab_plans::RecipePlan, brain: Value, s
         }
         if let Some(f) = &made.folded {
             report.insert("folded".into(), f.clone());
+        }
+        if let Some(r) = &made.reap {
+            report.insert("reap".into(), r.clone());
         }
         let report = Value::Object(report);
         lab.update(&cfg, id, |r| {
@@ -996,7 +1001,8 @@ fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan,
         }
         "count" => {
             let counts_file = run_field(s, "counts");
-            imatrix(b, &gguf, &run_field(s, "corpus"), &counts_file, &chunks, stop, log)?;
+            let src = Some(run_field(s, "src")).filter(|x| !x.is_empty()).unwrap_or_else(|| gguf.clone());
+            imatrix(b, &src, &run_field(s, "corpus"), &counts_file, &chunks, stop, log)?;
             let counts = lab_cut::read_counts(Path::new(&counts_file))?;
             if !counts.iter().any(Option::is_some) {
                 return Err("llama-imatrix gave no per-expert counts. Bob's engine may be too old for that; update it in Settings, Engines.".into());
@@ -1004,13 +1010,36 @@ fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan,
             match js::at(s, &["run", "skill"]).filter(|v| truthy(Some(v))) {
                 Some(sk) => made.skill_counts.push((js::string(Some(sk)), counts)),
                 None => {
-                    let n = js::number(p.recipe["smaller"]["cut"].get("keep"));
+                    let n = js::number(js::at(s, &["run", "keep"]).filter(|v| v.is_number()).or(p.recipe["smaller"]["cut"].get("keep")));
                     made.keep = lab_cut::rows_json(&lab_cut::busiest(&counts, if n.is_finite() && n > 0.0 { n as usize } else { 0 }));
                     made.last_counts = Some(counts);
                     let slug = p.slug.clone().unwrap_or_default();
                     write_json(&p.dir.clone().unwrap_or_default().join(format!("{slug}-keep.json")), &json!({ "name": p.recipe["name"], "experts": p.recipe["smaller"]["cut"]["keep"], "layers": made.keep })).map_err(|e| e.to_string())?;
                 }
             }
+        }
+        "reap" => {
+            let src = run_field(s, "src");
+            let n = js::number(js::at(s, &["run", "keep"]));
+            let n = if n.is_finite() && n > 0.0 { n as usize } else { 0 };
+            let text = std::fs::read_to_string(run_field(s, "corpus")).map_err(|e| e.to_string())?;
+            let most = js::number(js::at(s, &["run", "chunks"]));
+            let most = if most.is_finite() && most >= 1.0 { most as usize } else { 200 };
+            // About 2,000 characters a piece: half an imatrix chunk of 4,096 tokens, read whole each time.
+            let pieces = crate::lab_reap::pieces(&text, 2000, most);
+            let be = crate::lab_view::brain_engine(cfg, &b.machine).path;
+            let srv = start_server(&be, &src, Serve::default(), &child_env(b), stop, log)?;
+            log(&format!("reap: {} pieces of the lessons through Lamplight on the {}", pieces.len(), srv.place));
+            let scores = crate::lab_reap::score(srv.port, &pieces, stop, progress)?;
+            drop(srv);
+            let reap = scores.reap();
+            made.keep = lab_cut::rows_json(&crate::lab_reap::keep_top(&reap, &scores.picks, n));
+            made.last_counts = Some(scores.picks.clone());
+            write_json(Path::new(&run_field(s, "scores")), &scores.file_json(&src)).map_err(|e| e.to_string())?;
+            let slug = p.slug.clone().unwrap_or_default();
+            write_json(&p.dir.clone().unwrap_or_default().join(format!("{slug}-keep.json")), &json!({ "name": p.recipe["name"], "experts": n, "by": "reap", "layers": made.keep })).map_err(|e| e.to_string())?;
+            made.reap = Some(json!({ "pieces": scores.pieces, "experts": n, "of": scores.experts }));
+            log(&format!("reap: scored {} experts per layer on {} pieces; keeping the {n} highest", scores.experts, scores.pieces));
         }
         "try" => {
             made.keep = keep_now(&gguf, p, made, log)?;
@@ -1060,6 +1089,11 @@ fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan,
             } else {
                 lab_cut::write_gguf(Path::new(&src), Path::new(&out), lab_cut::Cut { keep: Some(&made.keep), drop: &|_| false, set: vec![] }, &mut on, stop)?;
             }
+            // Cutting in steps: the rung before this one was the job's own file and has done its work.
+            if s["run"]["dropSrc"] == json!(true) && src != gguf {
+                let _ = std::fs::remove_file(&src);
+                log(&format!("removed the step file {}", base(Path::new(&src))));
+            }
         }
         "reader" => {
             let drop = run_field(s, "drop");
@@ -1077,13 +1111,38 @@ fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan,
         }
         "quantize" => {
             let exe = tool(cfg, &b.machine, "llama-quantize").path;
+            let env = child_env(b);
             let mut args = vec![];
             let im = run_field(s, "imatrix");
             if !im.is_empty() {
                 args.extend(["--imatrix".to_string(), im]);
             }
-            args.extend([run_field(s, "src"), run_field(s, "out"), run_field(s, "type")]);
-            run_tool(&exe, &args, &child_env(b), stop, log)?;
+            let src = run_field(s, "src");
+            let odd = run_field(s, "oddQ2");
+            if !odd.is_empty() {
+                if !crate::lab_squeeze::quantize_knows(&exe, &env, "Q2_0") {
+                    return Err("This llama-quantize doesn't know Q2_0. Update the Lab's engine in Settings, Engines (Lamplight 48 or newer), or untick Q2_0 for odd shapes.".into());
+                }
+                let list = crate::lab_squeeze::odd_parts(&read_gguf(Path::new(&src))?);
+                if list.is_empty() {
+                    log("q2_0: no odd-shaped parts in this model, so the file is made as it is");
+                } else {
+                    std::fs::write(&odd, crate::lab_squeeze::type_file(&list, "q2_0")).map_err(|e| e.to_string())?;
+                    log(&format!("q2_0: {} odd-shaped parts ({})", list.len(), list.iter().take(3).cloned().collect::<Vec<_>>().join(", ")));
+                    args.extend(["--tensor-type-file".to_string(), odd]);
+                }
+            }
+            let fit = js::number(js::at(s, &["run", "fit"]));
+            if fit.is_finite() && fit > 0.0 {
+                if !crate::lab_squeeze::quantize_knows(&exe, &env, "--target-size") {
+                    return Err("This llama-quantize can't fit a size (bits by part). Update the Lab's engine in Settings, Engines (Lamplight 48 or newer).".into());
+                }
+                args.extend(["--target-size".to_string(), format!("{}", fit as u64), "--state-file".to_string(), run_field(s, "state")]);
+                args.extend([src, run_field(s, "out")]);
+            } else {
+                args.extend([src, run_field(s, "out"), run_field(s, "type")]);
+            }
+            run_tool(&exe, &args, &env, stop, log)?;
         }
         "test" | "compare" => {
             let exe = tool(cfg, &b.machine, "llama-server").path;

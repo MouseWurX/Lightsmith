@@ -37,6 +37,8 @@ pub struct ForgeForm {
     pub rungs: Vec<Rung>,
     pub strong: Vec<String>,
     pub quants: Vec<String>,
+    /// How the experts are judged for the cut: "counts" (how often picked) or "reap".
+    pub score: String,
     pub heal: Heal,
     pub teach: BTreeMap<String, f64>,
     pub thinking: Thinking,
@@ -55,7 +57,7 @@ impl Default for ForgeForm {
     fn default() -> Self {
         let personality = ["alignment", "rules", "mood"].iter().map(|k| (k.to_string(), BTreeMap::new())).collect();
         ForgeForm {
-            base: String::new(), run: String::new(), rungs: vec![Rung::default()], strong: vec![], quants: vec!["Q4_K_M".into()],
+            base: String::new(), run: String::new(), rungs: vec![Rung::default()], strong: vec![], quants: vec!["Q4_K_M".into()], score: "counts".into(),
             heal: Heal { experts: "lora".into(), epochs: 1.0, learn: "answer".into(), thinking_weight: 0.5, odds_cover: "answer".into() },
             teach: BTreeMap::new(),
             thinking: Thinking { mode: "blend".into(), shares: vec![], own: String::new(), own_share: 0.0, personality },
@@ -95,8 +97,13 @@ impl ForgeForm {
         let num_map = |m: &BTreeMap<String, f64>| Value::Object(m.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>());
         json!({
             "base": self.base, "run": self.run,
-            "rungs": self.rungs.iter().map(|r| json!({ "name": r.name, "nickname": r.nickname, "how": r.how, "keep": r.keep, "keepFile": r.keep_file })).collect::<Vec<_>>(),
-            "strong": self.strong, "quants": self.quants,
+            // Each model after the first is made from the one before, as the form says ("rung2" when unnamed).
+            "rungs": self.rungs.iter().enumerate().map(|(i, r)| {
+                let mut o = json!({ "name": r.name, "nickname": r.nickname, "how": r.how, "keep": r.keep, "keepFile": r.keep_file });
+                if i > 0 { let p = &self.rungs[i - 1].name; o["from"] = json!(if p.is_empty() { format!("rung{i}") } else { p.clone() }); }
+                o
+            }).collect::<Vec<_>>(),
+            "strong": self.strong, "quants": self.quants, "score": self.score,
             "heal": { "experts": self.heal.experts, "epochs": self.heal.epochs, "learn": self.heal.learn, "thinking_weight": self.heal.thinking_weight, "odds_cover": self.heal.odds_cover },
             "teach": num_map(&self.teach),
             "thinking": {
@@ -149,6 +156,9 @@ impl Forge {
             let items: Vec<(String, String)> = skills.iter().map(|k| (k.clone(), k.clone())).collect();
             changed |= kit::checks(ui, &items, &mut self.form.strong);
         }
+        ui::legend(ui, "Judge the experts by");
+        changed |= ui::radio(ui, &mut self.form.score, "counts", "How often each is picked", "What every cut so far used.");
+        changed |= ui::radio(ui, &mut self.form.score, "reap", "REAP score", "The router's weight times how much each expert writes, averaged per pick (arXiv 2510.13999). Counting takes about twice as long on the card.");
         ui::legend(ui, "Running files (quantization)");
         let items: Vec<(String, String)> = QUANTS.iter().map(|(a, l)| (a.to_string(), l.to_string())).collect();
         changed |= kit::checks(ui, &items, &mut self.form.quants);

@@ -757,3 +757,22 @@ fn forge_links_open_its_sister_tools() {
     h.open("console");
     h.open("protocol");
 }
+
+#[test]
+fn a_cut_recipe_from_the_model_builder_fills_the_forge_form() {
+    use lightsmith_page_lab::kit::Tool;
+    let mut h = forge();
+    h.frame();
+    let data = json!({ "kind": "recipe", "rungs": [{ "name": "small-96x", "how": "number", "keep": 96 }, { "name": "small-64x", "how": "number", "keep": 64 }], "quants": ["Q4_K_M", "Q8_0"], "score": "reap", "fold": false });
+    let lab = h.lab.clone();
+    h.with(|t, n| t.receive(data, n, &lab));
+    assert_eq!(h.tool.form.rungs.iter().map(|r| (r.name.as_str(), r.keep)).collect::<Vec<_>>(), [("small-96x", 96.0), ("small-64x", 64.0)]);
+    assert_eq!(h.tool.form.quants, ["Q4_K_M", "Q8_0"]);
+    assert_eq!(h.tool.form.score, "reap");
+    // The form says each model is made from the one before, and how the experts are judged.
+    let j = h.tool.form.to_json();
+    assert_eq!(j["rungs"][1]["from"], "small-96x");
+    assert!(j["rungs"][0].get("from").is_none());
+    assert_eq!(j["score"], "reap");
+    h.frame();
+}

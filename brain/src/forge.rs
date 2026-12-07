@@ -908,6 +908,18 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     };
     let quants = if quants.is_empty() { vec!["Q4_K_M".to_string()] } else { quants };
     plan.insert("quants".into(), json!(quants.join(",")));
+    // How the cut judges the experts (pod/run.sh "score"): REAP or REAP mass, else the pick counts as before.
+    match get(form, "score").and_then(Value::as_str) {
+        Some(sc @ ("reap" | "mass")) => {
+            plan.insert("score".into(), json!(sc));
+            notes.push("The experts are judged by REAP: the counting passes also measure what each expert writes, so they take about twice as long on the card.".into());
+        }
+        Some(_) => {
+            plan.shift_remove("score");
+        }
+        // No answer sent (an older page): the base plan's own way stays.
+        None => {}
+    }
     let heal = form.get("heal");
     let experts = js::str_in(field(heal, "experts"), &["lora", "full", "frozen"]).unwrap_or("lora").to_string();
     let epochs = num_or(field(heal, "epochs"), 0.25, 3.0, 1.0);
@@ -1499,6 +1511,20 @@ mod tests {
         assert_eq!(e["hours"], json!([14.5, 21.5]));
         assert_eq!(e["dollars"], json!([73, 108]));
         assert_eq!(thousands(1234567), "1,234,567");
+    }
+
+    #[test]
+    fn the_cut_judges_experts_as_the_form_says() {
+        let form = |score: Value| json!({ "rungs": [{ "name": "a", "keep": 96 }, { "name": "b", "from": "a", "keep": 64 }], "score": score });
+        let base = json!({ "score": "mass" });
+        let made = make_forge_plan(&form(json!("reap")), &base, &[], &[], &[]).unwrap();
+        assert_eq!(made.plan["score"], "reap");
+        assert_eq!(made.plan["rungs"][1]["from"], "a", "the second model is made from the first");
+        assert!(made.notes.iter().any(|n| n.starts_with("The experts are judged by REAP")));
+        assert!(make_forge_plan(&form(json!("counts")), &base, &[], &[], &[]).unwrap().plan.get("score").is_none());
+        // An older page sends no answer: the base plan's own way stays.
+        let old = json!({ "rungs": [{ "name": "a", "keep": 96 }] });
+        assert_eq!(make_forge_plan(&old, &base, &[], &[], &[]).unwrap().plan["score"], "mass");
     }
 
     #[test]

@@ -168,6 +168,11 @@ fn step(fields: &[(&str, Value)]) -> Value {
     Value::Object(o)
 }
 
+/// A 2-bit stock type: its rows must be a multiple of 256, so odd-shaped parts fall back to a bigger type.
+pub(crate) fn two_bit(t: &str) -> bool {
+    matches!(t, "Q2_K" | "Q2_K_S")
+}
+
 fn engine_missing(p: &str) -> String {
     format!("{} isn't in Bob's engine folder. Settings, Engines, Bob's own engine has it; download the engine again if it's missing.", basename(p))
 }
@@ -202,7 +207,7 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
     let tries = s["try"] == json!(true);
     let lkind = js::string(r["lessons"].get("kind"));
     let chunks = js::num_text(js::number(r["lessons"].get("chunks")));
-    if !sight && !hearing && cut.is_none() && files.is_empty() {
+    if !sight && !hearing && cut.is_none() && files.is_empty() && !(js::number(s.get("fit")) > 0.0) {
         problems.push("Pick at least one way to make it smaller in step 3.".into());
     }
     if sight && !f_truthy(facts, "sight") {
@@ -260,8 +265,55 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
     if lkind == "file" && js::string_or_empty(r["lessons"].get("file")).is_empty() {
         problems.push("Pick the lesson file.".into());
     }
+    // REAP scoring (lab_reap.rs) reads the lessons through Lamplight with the expert mass on.
+    if how == "reap" && lkind == "none" {
+        problems.push("Scoring the experts by REAP needs lessons to read. Pick a lesson set in step 2.".into());
+    }
+    if how == "reap" && !tools.found("brainEngine") {
+        problems.push("REAP scoring needs Lamplight's Lab engine (Brain Engine) on this computer, for its expert mass. Get it in Settings > Engines, or keep the busiest experts instead.".into());
+    }
+    // Cutting in steps: the rungs before the last one, each counted again on the rung before it.
+    let rungs: Vec<f64> = cut.and_then(|c| c.get("steps")).and_then(Value::as_array).into_iter().flatten().map(|x| js::number(Some(x))).collect();
+    if !rungs.is_empty() {
+        if how != "busiest" && how != "reap" {
+            problems.push("Cutting in steps works with Keep the busiest experts or Score by REAP. Pick one of those, or cut in one go.".into());
+        }
+        if tries {
+            problems.push("Try it first tests one keep list on the full model, so it can't run with cutting in steps. Untick one of them.".into());
+        }
+        if rungs.len() > 4 {
+            problems.push("Cut in at most 4 steps before the last one.".into());
+        }
+        let mut above = f_num(facts, "experts");
+        for n in &rungs {
+            if !(n.is_finite() && *n == n.trunc()) || *n <= keep || *n >= above {
+                problems.push(format!(
+                    "Each step keeps fewer experts than the one before and more than the last one ({}): for example {}.",
+                    js::num_text(keep),
+                    js::num_text(((f_num(facts, "experts") + keep) / 2.0).round())
+                ));
+                break;
+            }
+            above = *n;
+        }
+    }
+    let fit_gb = js::number(s.get("fit"));
+    let fit_gb = if fit_gb.is_finite() && fit_gb > 0.0 { fit_gb } else { 0.0 };
+    if fit_gb > 0.0 && !f_truthy(facts, "fullSize") {
+        problems.push(format!("Fitting a size needs the full-size copy (F16 or BF16), and {bname}'s file is a running file ({}).", tpl(facts.get("fileType"))));
+    }
+    if fit_gb > 0.0 && !(s["measure"] == json!(true)) {
+        notes.push("Bits by part picks each part's type by how much it changes the model's numbers; with Measure which weights matter most ticked it weighs them by your lessons, which is better.".into());
+    }
+    let odd_q2 = s["oddQ2"] == json!(true);
+    if odd_q2 && !files.iter().any(|t| two_bit(t)) {
+        notes.push("Q2_0 for odd shapes only changes 2-bit files (Q2_K). Tick Q2_K too, or it does nothing.".into());
+    }
+    if files.iter().any(|t| two_bit(t)) {
+        notes.push("Q2_K is for models of 35B and up, after a quality check; smaller models stay at Q4.".into());
+    }
     for (k, p, found) in &tools.list {
-        if !found && ((*k == "imatrix" && how == "busiest") || (*k == "quantize" && !files.is_empty()) || *k == "server") {
+        if !found && ((*k == "imatrix" && how == "busiest") || (*k == "quantize" && (!files.is_empty() || fit_gb > 0.0)) || *k == "server") {
             problems.push(engine_missing(p));
         }
     }
@@ -270,18 +322,38 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
     let mut file = gguf.clone();
     let mut real_file = gguf.clone();
     let imx = tools.path("imatrix").to_string();
-    if how == "busiest" {
+    let be_path = { let p = tools.path("brainEngine"); if p.is_empty() { "brain-engine/llama-server".to_string() } else { p.to_string() } };
+    // The step that ranks the experts of `src` (shown as `shown`) for a cut to `n`: llama-imatrix's counts, or REAP.
+    let score_step = |src_shown: &str, src_real: &str, n: f64, tag: &str, label: String| -> Value {
         let corpus = dirp("lessons.txt");
-        let counts = dirp("counts.gguf");
+        if how == "reap" {
+            let out = format!("{slug}-reap{tag}.json");
+            step(&[
+                ("id", json!("reap")),
+                ("label", json!(label)),
+                ("cmd", json!(format!("{} -m {} -c 8192 --fit on\n# each piece of {} as POST /completion {{\"expert_trace\": true, \"expert_trace_mass\": true, \"cache_prompt\": false}}\n# REAP score = router weight x size of what the expert wrote, averaged per pick; keep the {} highest per layer\n# scores saved as {} (the Forge's counts shape)", q(&be_path), q(src_shown), q(&corpus), js::num_text(n), q(&dirp(&out))))),
+                ("card", json!(true)),
+                ("run", json!({ "src": src_real, "corpus": real("lessons.txt"), "scores": real(&out), "keep": n, "chunks": js::number(r["lessons"].get("chunks")) })),
+            ])
+        } else {
+            let counts = format!("counts{tag}.gguf");
+            step(&[
+                ("id", json!("count")),
+                ("label", json!(label)),
+                ("cmd", json!(format!("{} -m {} -f {} -o {} -c 4096 --chunks {chunks} --fit on", q(&imx), q(src_shown), q(&corpus), q(&dirp(&counts))))),
+                ("card", json!(true)),
+                ("run", json!({ "src": src_real, "corpus": real("lessons.txt"), "counts": real(&counts), "keep": n })),
+            ])
+        }
+    };
+    if how == "busiest" || how == "reap" {
+        let corpus = dirp("lessons.txt");
         let label = if lkind == "chats" { "Gather your chats with Bob as lessons" } else { "Read the lesson set" };
         steps.push(step(&[("id", json!("lessons")), ("label", json!(label)), ("cmd", json!(format!("# Bob writes the lessons as one text file: {}", q(&corpus)))), ("corpus", json!(corpus)), ("run", json!({ "corpus": real("lessons.txt") }))]));
-        steps.push(step(&[
-            ("id", json!("count")),
-            ("label", json!("Count which experts the lessons use")),
-            ("cmd", json!(format!("{} -m {} -f {} -o {} -c 4096 --chunks {chunks} --fit on", q(&imx), q(&gguf), q(&corpus), q(&counts)))),
-            ("card", json!(true)),
-            ("run", json!({ "corpus": real("lessons.txt"), "counts": real("counts.gguf") })),
-        ]));
+        if rungs.is_empty() {
+            let label = if how == "reap" { "Score every expert by REAP on the lessons".to_string() } else { "Count which experts the lessons use".to_string() };
+            steps.push(score_step(&gguf, &gguf, keep, "", label));
+        }
     } else if how == "cover" && !skills.is_empty() {
         let corpus = dirp("lessons.txt");
         let corpora: Vec<Value> = skills.iter().map(|sk| json!({ "skill": sk, "file": real(&format!("lessons-{}.txt", slug_of(Some(&json!(sk))))) })).collect();
@@ -319,7 +391,33 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
         ]));
     }
     let keep_text = if keep != 0.0 && !keep.is_nan() { js::num_text(keep) } else { String::new() };
-    if let Some(c) = cut {
+    if let (Some(_), false) = (cut, rungs.is_empty()) {
+        // Cut in steps: every rung is ranked again on the rung before it, then cut (and folded, when asked), so the
+        // experts each rung keeps are judged on the model as it is by then. A rung's file goes once the next is cut.
+        let all: Vec<f64> = rungs.iter().copied().chain([keep]).collect();
+        let total = all.len();
+        let mut src_shown = gguf.clone();
+        let mut src_real = gguf.clone();
+        for (i, n) in all.iter().enumerate() {
+            let nt = js::num_text(*n);
+            let what = if how == "reap" { "Score the experts by REAP" } else { "Count which experts the lessons use" };
+            steps.push(score_step(&src_shown, &src_real, *n, &format!("-{nt}x"), format!("Step {} of {total}: {what}", i + 1)));
+            let out = dirp(&format!("{slug}-{nt}x.gguf"));
+            let real_out = real(&format!("{slug}-{nt}x.gguf"));
+            let fold_text = if fold { "\n#   fold, don't drop: each other expert is blended into the kept expert most like it" } else { "" };
+            steps.push(step(&[
+                ("id", json!("cut")),
+                ("fold", json!(fold)),
+                ("label", json!(format!("Step {} of {total}: cut to {nt} experts per layer{}", i + 1, if fold { ", folding the rest in" } else { "" }))),
+                ("cmd", json!(format!("# Bob's own cutter: keep {nt} of {} experts per layer{fold_text}\n#   from {}\n#   to   {}", if i == 0 { tpl(facts.get("experts")) } else { js::num_text(all[i - 1]) }, q(&src_shown), q(&out)))),
+                ("run", json!({ "src": src_real, "out": real_out, "dropSrc": i > 0 })),
+            ]));
+            src_shown = out;
+            src_real = real_out;
+        }
+        file = src_shown;
+        real_file = src_real;
+    } else if let Some(c) = cut {
         let out = dirp(&format!("{slug}-{}x.gguf", if keep_text.is_empty() { "cover".to_string() } else { keep_text.clone() }));
         let real_out = real(&format!("{slug}-{}x.gguf", if keep_text.is_empty() { "cover".to_string() } else { keep_text.clone() }));
         let n = if keep_text.is_empty() { "the coverage number of".to_string() } else { keep_text.clone() };
@@ -375,7 +473,7 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
     }
     let mut imatrix: Option<String> = None;
     let mut real_imatrix: Option<String> = None;
-    if s["measure"] == json!(true) && !files.is_empty() {
+    if s["measure"] == json!(true) && (!files.is_empty() || fit_gb > 0.0) {
         if lkind == "none" {
             problems.push("Measuring before making the running files needs lessons to measure on. Pick a lesson set in step 2, or untick Measure.".into());
         } else {
@@ -407,7 +505,33 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
         let out = dirp(&format!("{slug}-{t}.gguf"));
         let im = imatrix.as_ref().map(|i| format!("--imatrix {} ", q(i))).unwrap_or_default();
         let real_out = real(&format!("{slug}-{t}.gguf"));
-        steps.push(step(&[("id", json!("quantize")), ("label", json!(format!("Make the {t} running file"))), ("cmd", json!(format!("{} {im}{} {} {t}", q(&qz), q(&file), q(&out)))), ("run", json!({ "src": real_file, "out": real_out, "type": t, "imatrix": real_imatrix }))]));
+        let odd = odd_q2 && two_bit(t);
+        let odd_text = if odd { format!("--tensor-type-file {} ", q(&dirp(&format!("{slug}-{t}-q2_0.txt")))) } else { String::new() };
+        let odd_note = if odd { "\n# parts whose rows aren't a multiple of 256 are listed in that file as q2_0 (rows of 64), so they don't fall back to about 4.5 bits" } else { "" };
+        let mut run = json!({ "src": real_file, "out": real_out, "type": t, "imatrix": real_imatrix });
+        if odd {
+            run["oddQ2"] = json!(real(&format!("{slug}-{t}-q2_0.txt")));
+        }
+        steps.push(step(&[("id", json!("quantize")), ("label", json!(format!("Make the {t} running file{}", if odd { ", odd shapes at Q2_0" } else { "" }))), ("cmd", json!(format!("{} {im}{odd_text}{} {} {t}{odd_note}", q(&qz), q(&file), q(&out)))), ("run", run)]));
+        finals.push(out);
+        real_finals.push(real_out);
+    }
+    if fit_gb > 0.0 {
+        // Bits by part: llama-quantize picks a type for each part so the whole file lands on the size, at the lowest
+        // measured error (Lamplight 0217, from upstream llama.cpp #15550 by Ed Addario).
+        let gbt = js::num_text(fit_gb);
+        let name = format!("{slug}-fit-{gbt}GB.gguf");
+        let out = dirp(&name);
+        let real_out = real(&name);
+        let bytes = (fit_gb * 1e9).round() as u64;
+        let im = imatrix.as_ref().map(|i| format!("--imatrix {} ", q(i))).unwrap_or_default();
+        let state = format!("{slug}-fit-{gbt}GB.state");
+        steps.push(step(&[
+            ("id", json!("quantize")),
+            ("label", json!(format!("Make the running file that fits {gbt} GB (bits by part)"))),
+            ("cmd", json!(format!("{} {im}--target-size {bytes} --state-file {} {} {}\n# each part is tried at each type and the cheapest mix that fits is kept; Stop keeps what was measured, and the same job goes on from it", q(&qz), q(&dirp(&state)), q(&file), q(&out)))),
+            ("run", json!({ "src": real_file, "out": real_out, "fit": bytes, "state": real(&state), "imatrix": real_imatrix })),
+        ]));
         finals.push(out);
         real_finals.push(real_out);
     }
@@ -560,6 +684,8 @@ fn step_minutes(id: &str, size_gb: f64, chunks: f64) -> f64 {
     match id {
         "lessons" => 0.5,
         "count" | "imatrix" => read(chunks) + 1.0,
+        // Every expert's output is copied for its size, and each piece is about half an imatrix chunk.
+        "reap" => 2.0 * read(chunks / 2.0) + 2.0 + size_gb / 8.0,
         "cut" => (size_gb * 1024.0) / 400.0 / 60.0 + 0.5,
         "reader" => 0.5,
         "quantize" => size_gb * 0.25 + 0.5,

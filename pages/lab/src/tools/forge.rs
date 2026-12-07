@@ -273,6 +273,20 @@ impl Tool for Forge {
 
     fn load(&mut self, net: &mut Net) { self.reload(net); }
 
+    /// A cut recipe from the Model builder (build/squeeze.rs forge_handoff): its steps become the models, its running
+    /// files and its way of judging the experts carry over. The rest of the form stays as the owner left it.
+    fn receive(&mut self, data: Value, net: &mut Net, _lab: &Value) {
+        if s(&data, "kind") != "recipe" { return; }
+        let rungs: Vec<form::Rung> = arr(&data, "rungs").iter().take(4).map(|r| form::Rung { name: s(r, "name").to_string(), how: s(r, "how").to_string(), keep: kit::n(r, "keep"), ..form::Rung::default() }).collect();
+        if !rungs.is_empty() { self.form.rungs = rungs; }
+        let quants = kit::strs(&data, "quants");
+        if !quants.is_empty() { self.form.quants = quants; }
+        self.form.score = if s(&data, "score") == "reap" { "reap".into() } else { "counts".into() };
+        self.scroll_form = true;
+        self.touch();
+        let _ = net;
+    }
+
     fn reply(&mut self, tag: &str, r: Result<Value, String>, net: &mut Net) {
         if tag.starts_with("home-") {
             if self.home.reply(tag, r) { self.reload(net); net.reload_lab = true; }
