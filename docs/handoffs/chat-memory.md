@@ -21,9 +21,18 @@ Fixed in the Rust brain only (the owner's pick, 6 Dec).
   picture of the page (light and dark).
 - Not yet checked in the app.
 
+- npc run (Dec 7, before this fix): 30 turns on Qwen3-4B through Lamplight at 8K, `bob-core --rust agent
+  --agent-engine`. No errors and no stops, and the prompt cache held (28 to 105 new prompt tokens a turn). But the brain
+  kept no history: the trim cut the chat back to two thirds of the whole limit less the system prompt and tools,
+  which at 8K left no room, so every turn dropped all earlier exchanges. Fixed: a trim now cuts back to two thirds of
+  the room the limit leaves for the chat (`fit_memory`). Test: `a_small_memory_keeps_the_recent_exchanges_that_fit`
+  (fails on the old code). Also seen: with `--agent-engine` the chat-fill event reports 32768 whatever the engine
+  holds (FixedLink has no way to know the size); harmless for the trim, which uses the size asked for.
+  Logs on npc: `C:\Unreal Projects\Bob\tests\ls-chat-test`.
+
 ## Next step
 
-1. Merge the chat page PR once the 3-system build is green.
+1. Rerun the npc check at 16K after this fix: the chat should keep recent exchanges and trim in jumps.
 2. A person runs a long chat on a real brain on npc: it carries on past the memory with no stop, the meter rises and
    drops back after a trim, and the prompt cache is reused between trims (unproven in our lab, as we have yet to
    test). GPU jobs on npc follow the lock-file rule.

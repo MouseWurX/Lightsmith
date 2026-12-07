@@ -14,6 +14,7 @@ pub mod catalog;
 pub mod chat_export;
 pub mod chat_writes;
 pub mod chats;
+pub mod cloud_brains;
 pub mod core_config;
 pub mod crypto;
 pub mod history;
@@ -39,6 +40,7 @@ pub mod safety;
 pub mod home;
 pub mod host;
 pub mod js;
+pub mod knowledge;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -73,6 +75,9 @@ pub mod lab_steps;
 pub mod lab_challenge;
 pub mod lab_export;
 pub mod lab_ladder;
+pub mod lab_heal;
+pub mod lab_spec;
+pub mod lab_wicktrim;
 pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
@@ -97,6 +102,7 @@ pub mod voice;
 pub mod voice_run;
 pub mod painter_run;
 pub mod runner;
+pub mod no_data_out;
 pub mod wave;
 pub mod engine;
 pub mod engine_install;
@@ -406,6 +412,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chats", method: "GET", path: "/api/topics/forget-preview", handle: housekeeping::get_forget_preview },
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
     Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge", handle: knowledge::get_knowledge },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
     Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
     Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
@@ -414,6 +421,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "models", method: "GET", path: "/api/idle", handle: models::get_idle },
     Route { group: "models", method: "GET", path: "/api/presets", handle: brains::presets },
     Route { group: "models", method: "GET", path: "/api/cloud", handle: brains::cloud },
+    Route { group: "models", method: "GET", path: "/api/cloud-brains", handle: cloud_brains::get_list },
     Route { group: "catalog", method: "GET", path: "/api/catalog/latest", handle: catalog::latest },
     Route { group: "setup", method: "GET", path: "/api/engines/check", handle: setup::engines_check },
     Route { group: "setup", method: "GET", path: "/api/capabilities", handle: setup::get_capabilities },
@@ -443,6 +451,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab", method: "GET", path: "/api/lab/measures", handle: lab::get_measures },
     Route { group: "lab", method: "GET", path: "/api/lab/brain-scores", handle: lab::get_brain_scores },
     Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
+    Route { group: "lab", method: "GET", path: "/api/lab/specs", handle: lab_spec::get_specs },
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
     Route { group: "lab-live", method: "GET", path: "/api/lab/lessons", handle: lab::get_lessons },
@@ -484,6 +493,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/challenge", handle: lab_challenge::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder", handle: lab_ladder::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/heal", handle: lab_heal::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wicktrim", handle: lab_wicktrim::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
@@ -560,6 +571,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-plans", method: "POST", path: "/api/lab/write/plan", handle: lab_plans::write_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/build/plan", handle: lab_plans::build_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/ladder/plan", handle: lab_plans::ladder_plan },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/heal/plan", handle: lab_heal::plan_route },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/wicktrim/plan", handle: lab_wicktrim::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/step/check", handle: lab_plans::step_check },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },
     // The usage map's counts read back (lab_usage.rs): the lists, Peek inside's map and the cut recipes. Cut-over: Peek
@@ -709,6 +722,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/models/download", handle: model_writes::download },
     Route { group: "model-writes", method: "POST", path: "/api/models/role", handle: model_writes::pick },
     Route { group: "model-writes", method: "POST", path: "/api/models/use", handle: model_writes::pick },
+    Route { group: "model-writes", method: "POST", path: "/api/cloud-brains/use", handle: cloud_brains::use_brain },
     Route { group: "model-writes", method: "POST", path: "/api/models/cancel", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/pause", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/resume", handle: model_writes::downloads },

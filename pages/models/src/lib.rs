@@ -17,12 +17,12 @@ use lightsmith_shell::{Ctx, Page, Reply};
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{badge, button, divider, heading, search, setting_row, strong, Kind, Status};
 use serde_json::{json, Value};
-use state::{Catalog, Download, Fit, Hardware, Have, Role};
+use state::{Catalog, Cloud, Download, Fit, Hardware, Have, Role};
 
 const PAGE: &str = "models";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tab { Here, Catalog, Roles }
+pub enum Tab { Here, Catalog, Roles, Cloud }
 
 /// A model file picked to add, after the brain looked inside it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -43,6 +43,8 @@ pub struct ModelsPage {
     pub roles: Option<Vec<Role>>,
     /// The models behind each role set, once both the settings and the roles are read.
     pub sets: Option<Vec<Role>>,
+    /// Cloud brains (GET /api/cloud-brains).
+    pub cloud: Option<Cloud>,
     roles_raw: Value,
     settings_raw: Value,
     pub error: Option<String>,
@@ -62,7 +64,7 @@ impl Default for ModelsPage {
 
 impl ModelsPage {
     pub fn new() -> Self {
-        ModelsPage { tab: Tab::Here, hw: None, raw: Value::Null, cat: None, roles: None, sets: None, roles_raw: Value::Null, settings_raw: Value::Null, error: None, note: None, query: String::new(), category: String::new(), adding: None, busy: Vec::new(), loading: 0, loaded_once: false }
+        ModelsPage { tab: Tab::Here, hw: None, raw: Value::Null, cat: None, roles: None, sets: None, cloud: None, roles_raw: Value::Null, settings_raw: Value::Null, error: None, note: None, query: String::new(), category: String::new(), adding: None, busy: Vec::new(), loading: 0, loaded_once: false }
     }
 
     /// A page filled from answers already in hand (pictures and tests): it reads nothing from the brain on open.
@@ -70,13 +72,14 @@ impl ModelsPage {
         let mut p = Self::new();
         p.loaded_once = true;
         for (tag, v) in [("models", models), ("roles", roles), ("settings", settings), ("hardware", hardware)] { p.on_get(tag, v); }
+        p.on_get("cloud", json!({ "on": false, "brains": [] }));
         p
     }
 
     /// Reads the models, roles and hardware again.
     pub fn load(&mut self, cx: &mut Ctx) {
         self.loaded_once = true;
-        for (tag, route) in [("models", "/api/models"), ("roles", "/api/roles"), ("settings", "/api/settings"), ("hardware", "/api/hardware")] {
+        for (tag, route) in [("models", "/api/models"), ("roles", "/api/roles"), ("settings", "/api/settings"), ("hardware", "/api/hardware"), ("cloud", "/api/cloud-brains")] {
             if tag == "hardware" && self.hw.is_some() { continue; }
             self.loading += 1;
             cx.spawn(PAGE, tag, move |b| b.get(route));
@@ -94,6 +97,7 @@ impl ModelsPage {
             "roles" => { self.roles = Some(state::read_roles(&v)); self.roles_raw = v; }
             "settings" => self.settings_raw = v,
             "hardware" => self.hw = Some(Hardware::read(&v)),
+            "cloud" => self.cloud = Some(Cloud::read(&v)),
             _ => {}
         }
         if !self.roles_raw.is_null() && !self.settings_raw.is_null() { self.sets = Some(state::read_sets(&self.settings_raw, &self.roles_raw)); }
@@ -356,6 +360,34 @@ impl ModelsPage {
         }
     }
 
+    /// Cloud brains: off until the switch in Settings is on; each row says where the chat goes and whether the model
+    /// can run privately instead.
+    fn cloud_tab(&mut self, ui: &mut egui::Ui, act: &mut Option<(String, String)>) {
+        let t = lightsmith_ui::theme_of(ui.ctx());
+        let Some(c) = &self.cloud else { return };
+        ui.add_space(SPACE[2]);
+        ui.label(egui::RichText::new("Cloud brains answer from a company's servers. Everything the chat brain reads (your messages, files, pages and tool results) is sent there.").size(BODY).color(t.muted));
+        if !c.on {
+            ui.add_space(SPACE[2]);
+            badge(ui, Status::Off, "Off. Turn on Cloud brains in Settings, Models to use one.");
+        }
+        ui.add_space(SPACE[2]);
+        Self::card(ui, |ui| {
+            for (i, b) in c.brains.iter().enumerate() {
+                if i > 0 { divider(ui); }
+                let tag = if b.in_use { Some((Status::Warn, "In use")) } else if b.open { Some((Status::Ok, "Open model")) } else { Some((Status::Off, "Cloud only")) };
+                let busy = self.busy.contains(&b.id);
+                Self::row(ui, &b.name, tag, &b.lines(), |ui| {
+                    if busy { side_badge(ui, Status::Busy, "Saving"); return; }
+                    if b.in_use { return; }
+                    ui.add_enabled_ui(c.on && b.key_found, |ui| {
+                        if button(ui, Kind::Secondary, None, "Use for chat").clicked() { *act = Some(("cloud-use".into(), b.id.clone())); }
+                    });
+                });
+            }
+        });
+    }
+
     fn adding_card(&mut self, ui: &mut egui::Ui, act: &mut Option<(String, String)>) {
         let t = lightsmith_ui::theme_of(ui.ctx());
         let Some(a) = self.adding.as_mut() else { return };
@@ -392,6 +424,8 @@ impl ModelsPage {
             "tab-here" => self.tab = Tab::Here,
             "tab-catalog" => self.tab = Tab::Catalog,
             "tab-roles" => self.tab = Tab::Roles,
+            "tab-cloud" => self.tab = Tab::Cloud,
+            "cloud-use" => { self.busy.push(arg.clone()); self.post(cx, format!("cloud-use:{arg}"), state::cloud_use_call(&arg)); }
             "pick" => self.pick_file(cx),
             "inspect" => { if let Some(why) = state::file_refused(&arg) { self.note = Some((Status::Bad, why)); } else { self.inspect(&arg, cx); } }
             "add-cancel" => self.adding = None,
@@ -456,7 +490,7 @@ impl Page for ModelsPage {
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
         let (what, id) = r.tag.split_once(':').map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((r.tag.clone(), String::new()));
         match what.as_str() {
-            "models" | "roles" | "settings" | "hardware" => {
+            "models" | "roles" | "settings" | "hardware" | "cloud" => {
                 self.loading = self.loading.saturating_sub(1);
                 match r.result {
                     Ok(v) => { self.error = None; self.on_get(&what, v); }
@@ -476,6 +510,8 @@ impl Page for ModelsPage {
             ("download", Err(e)) => (Status::Bad, format!("{name} could not be downloaded: {e}")),
             ("use", Ok(_)) => (Status::Ok, format!("{name} is now the default model.")),
             ("use", Err(e)) => (Status::Bad, format!("{name} could not be made the default: {e}")),
+            ("cloud-use", Ok(v)) => (Status::Warn, format!("Now chatting with a cloud brain. {}", v["where"].as_str().unwrap_or(""))),
+            ("cloud-use", Err(e)) => (Status::Bad, format!("The cloud brain was not picked: {e}")),
             ("role", Ok(v)) if v.get("needsEngine").is_some_and(|e| e.is_string()) => (Status::Warn, format!("{role_name} saved. This model needs the Lamplight engine, which you can choose in Settings, Performance.")),
             ("role", Ok(_)) => (Status::Ok, format!("{role_name} saved.")),
             ("set", Ok(_)) => (Status::Ok, format!("{role_name} saved.")),
@@ -497,7 +533,7 @@ impl Page for ModelsPage {
             ("dl", Ok(_)) => { self.load(cx); return; }
             _ => return,
         });
-        if matches!(what.as_str(), "download" | "use" | "role" | "set" | "remove-own" | "add" | "check") { self.load(cx); }
+        if matches!(what.as_str(), "download" | "use" | "cloud-use" | "role" | "set" | "remove-own" | "add" | "check") { self.load(cx); }
     }
 
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
@@ -525,7 +561,7 @@ impl Page for ModelsPage {
             let here_n = self.cat.as_ref().map(|c| c.here().len()).unwrap_or(0);
             let dl_n = self.cat.as_ref().map(|c| c.open_downloads().len()).unwrap_or(0);
             ui.horizontal(|ui| {
-                let tabs = [(Tab::Here, if dl_n > 0 { format!("On this computer ({here_n}) · {dl_n} downloading") } else { format!("On this computer ({here_n})") }, "tab-here"), (Tab::Catalog, "Catalog".into(), "tab-catalog"), (Tab::Roles, "Roles".into(), "tab-roles")];
+                let tabs = [(Tab::Here, if dl_n > 0 { format!("On this computer ({here_n}) · {dl_n} downloading") } else { format!("On this computer ({here_n})") }, "tab-here"), (Tab::Catalog, "Catalog".into(), "tab-catalog"), (Tab::Roles, "Roles".into(), "tab-roles"), (Tab::Cloud, "Cloud".into(), "tab-cloud")];
                 for (tab, label, key) in tabs {
                     if button(ui, if self.tab == tab { Kind::Secondary } else { Kind::Ghost }, None, &label).clicked() { act = Some((key.into(), String::new())); }
                 }
@@ -539,6 +575,7 @@ impl Page for ModelsPage {
                 Tab::Here => self.here_tab(ui, &mut act),
                 Tab::Catalog => self.catalog_tab(ui, &mut act),
                 Tab::Roles => self.roles_tab(ui, &mut act),
+                Tab::Cloud => self.cloud_tab(ui, &mut act),
             }
             ui.add_space(SPACE[4]);
         });

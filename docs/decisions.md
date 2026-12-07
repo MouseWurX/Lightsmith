@@ -29,3 +29,13 @@ which one it replaces. Format: date, decision, why.
   undocumented gRPC stream on 127.0.0.1 (address in Game.log). We use h2 plus a hand-written protobuf reader instead
   of tonic and generated code, to keep the app small; read-only (the game's action calls are not used), and only an
   address on this computer is ever read.
+- **2026-12-07. Cloud brains: a cloud model can be the chat brain, off by default.** One switch, "Cloud brains",
+  shows a privacy card before it turns on; a cloud brain is then picked in Models, Cloud, and every turn on it says
+  where the chat is going. Service addresses are fixed in `brain/src/cloud_brains.rs` (a settings file can't redirect
+  chats); keys go to curl on its standard input only; no usage data or app headers are sent. Thinking is never at a
+  service's maximum. Bob had cloud helpers only; this is new. Handoff: `docs/handoffs/cloud-brains.md`.
+- **2026-12-07. No data out.** The owner's rule: nothing Lightsmith ships or starts may send usage data, MCP servers
+  included. Every program Lightsmith starts gets each tool's documented off switch (`brain/src/no_data_out.rs`, the
+  list from Bob's phone-home scan of the same day, reused rather than redone). It is always on with no setting: the
+  "off by default" rule is for features, and sending usage data is never a feature. Tools with no switch (uv) ship as
+  a trimmed copy of our own. The third-party Blender MCP add-on preset is left out.

@@ -1,0 +1,19 @@
+# pages/lab: code map
+
+The Lab page (`lightsmith-page-lab`): one tool per sub-item, listed in `src/tools/mod.rs`. Shared kit (calls, cards,
+picks, badges): `src/kit.rs`. Changes to the Lab need the owner's review (AGENTS.md). This map covers the parts that
+have been mapped so far; add your part when you change it.
+
+## Make a brain (Model builder, `src/tools/build.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Job cards, the five-step wizard, plan, estimate, Start, build jobs list, Compare | src/tools/build.rs `Build` | /api/lab/plan, /estimate, /start, /stop, /use, /compare, /save |
+| Job list and steps, templates, the recipe's shape | src/tools/build/recipe.rs | |
+| Heal after a cut: "Heal this model" on a finished build job opens the form under it | src/tools/build/heal.rs `Heal` | POST /api/lab/heal/plan, /api/lab/heal |
+| WickTrim job card's own form (budget, drift reference, expert cuts, lesson set) | src/tools/build/wicktrim.rs `Wick` | POST /api/lab/wicktrim/plan, /api/lab/wicktrim |
+| Forms drawn from a Models recipe spec: recipe state, settings, plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
+| Save result panel | src/tools/build/save.rs | /api/lab/save |
+
+Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
+`SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
