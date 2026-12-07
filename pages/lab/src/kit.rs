@@ -269,3 +269,22 @@ pub fn get_models(ui: &mut Ui, net: &mut Net, line: &str) {
 
 /// A body helper: `json!` re-exported so tools read the same.
 pub fn body(v: Value) -> Value { if v.is_null() { json!({}) } else { v } }
+
+/// A made model's drift from its parent (the brain's lab_quality::drift_json): perplexity both ways, KLD, same top
+/// token and the quality bar. Empty when there is none.
+pub fn drift_line(d: &Value) -> String {
+    if !d.is_object() { return String::new(); }
+    let f = |k: &str, p: usize| d.get(k).and_then(Value::as_f64).map(|x| format!("{:.*}", p, x));
+    let vs = s(d, "vs");
+    let mut parts = vec![];
+    match (f("ppl", 2), f("basePpl", 2)) {
+        (Some(p), Some(b)) => parts.push(format!("perplexity {p} against {b} for the {vs} parent{}", f("step", 1).map(|x| format!(" ({}{x}%)", if n(d, "step") >= 0.0 { "+" } else { "" })).unwrap_or_default())),
+        (Some(p), None) => parts.push(format!("perplexity {p}")),
+        _ => {}
+    }
+    if let Some(k) = f("kld", 4) { parts.push(format!("KLD {k} vs {vs}")); }
+    if let Some(t) = f("sameTop", 1) { parts.push(format!("same top token {t}%")); }
+    if parts.is_empty() { return String::new(); }
+    let bar = match s(d, "bar") { "passes" => " Quality bar: passes.", "jobs check" => " Quality bar: needs a held-out jobs check before use, and is never the default.", "fails" => " Quality bar: fails.", _ => "" };
+    format!("Drift from the parent: {}.{bar}", parts.join(", "))
+}
