@@ -605,7 +605,7 @@ fn ids(v: &Value) -> Vec<String> {
 }
 
 /// lab-forge.js makeForgePlan: the form's answers as a plan in the shape forge.mjs and pod/run.sh read.
-pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set], pairs: &[Pairs]) -> Result<Made, String> {
+pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set], pairs: &[Pairs], support: &Value) -> Result<Made, String> {
     let mut problems: Vec<String> = vec![];
     let mut notes: Vec<String> = vec![];
     let mut plan = js::spread(Some(base));
@@ -661,7 +661,9 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
         }
         rungs.push(out);
     }
-    if rungs.is_empty() {
+    // Lightsmith: a run that only trains the whole model (train_teacher) makes no cut models.
+    let train_on = get(form, "train").and_then(|t| get(t, "on")) == Some(&json!(true));
+    if rungs.is_empty() && !train_on {
         problems.push("Add at least one brain to make.".into());
     }
     let lic = |x: Option<&Value>| js::slice(&js::string_or_empty(x).chars().filter(|c| js::word(*c) || matches!(c, '.' | '+' | '-')).collect::<String>(), 60);
@@ -787,6 +789,15 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     if pick != Some(json!("source")) || src.as_ref().and_then(|s| get(s, "kind")) != Some(&json!("link")) {
         plan.shift_remove("teacher_url");
     }
+    // Lightsmith: "Train the whole model first" (lab_train.rs), every expert included when asked. Nothing changes
+    // unless it is ticked.
+    plan.shift_remove("train_teacher");
+    let teach_hours = {
+        let est = rented_estimate(0.0, 1, true, false);
+        est["parts"].as_array().and_then(|p| p.iter().find(|p| p["what"].as_str().is_some_and(|w| w.starts_with("Teach it back")))).map(|p| js::number(p.get("hours"))).filter(|h| *h != 0.0 && !h.is_nan()).unwrap_or(2.5)
+    };
+    let teacher = crate::lab_train::teacher_of(form, &plan);
+    let train_hours = crate::lab_train::to_plan(form.get("train"), &teacher, teach_hours, support, &mut plan, &mut problems, &mut notes);
     // Lessons: the Lab's own sets go as folders the Forge uploads; sets from elsewhere go to the importer first.
     let own: Vec<&Set> = get(form, "lessonSets").and_then(Value::as_array).map(|a| a.iter().filter_map(|id| id.as_str().and_then(|id| sets.iter().find(|x| x.id == id))).collect()).unwrap_or_default();
     for x in &own {
@@ -1039,7 +1050,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     ways_to_plan(&ways, &mut plan, &mut problems, &mut notes, pairs, &rungs);
     let grpo = plan.get("grpo").and_then(|g| g.get("hours")).map(|h| js::number(Some(h)));
     let rung_hours: f64 = rungs.iter().fold(0.0, |a, r| a + js::number(r.get("hours")));
-    let hours = js::round(rung_hours + 1.5 + grpo.map_or(0.0, |g| g * rungs.len() as f64));
+    let hours = js::round(rung_hours + train_hours + 1.5 + grpo.map_or(0.0, |g| g * rungs.len() as f64));
     plan.insert("rungs".into(), Value::Array(rungs.into_iter().map(Value::Object).collect()));
     let hm = num_or(get(form, "hours_max"), 0.0, 72.0, 0.0);
     let dm = num_or(get(form, "dollars_max"), 0.0, 500.0, 0.0);
@@ -1257,7 +1268,7 @@ pub fn forge_plan(cfg: &Value, m: &Machine, form: &Value) -> Result<Made, String
         sets.push(one);
     }
     let keep = keep_files(cfg)?;
-    make_forge_plan(form, &base.unwrap_or(json!({})), &keep, &sets, &protocol_pairs(cfg))
+    make_forge_plan(form, &base.unwrap_or(json!({})), &keep, &sets, &protocol_pairs(cfg), &crate::lab_train::support(&dir))
 }
 
 fn body(c: &Call) -> Value {
@@ -1280,7 +1291,14 @@ pub fn post_plan(b: &Brain, c: &Call) -> Reply {
     }
     let cfg = b.cfg();
     match forge_plan(&cfg, &b.machine, &form_of(c)) {
-        Ok(r) => Reply::ok(json!({ "problems": r.problems, "notes": r.notes, "hours": js::num(r.hours), "text": crate::saving::spaced(&r.plan, 1) })),
+        Ok(r) => {
+            let mut o = json!({ "problems": r.problems, "notes": r.notes, "hours": js::num(r.hours), "text": crate::saving::spaced(&r.plan, 1) });
+            // Lightsmith: training the whole model shows its family, readiness and cards (lab_train.rs).
+            if let Some(t) = crate::lab_train::check_view(&r.plan, &crate::lab_train::support(&forge_dir(&cfg, &b.machine))) {
+                o["train"] = t;
+            }
+            Reply::ok(o)
+        }
         Err(e) => Reply::err(400, &e),
     }
 }
@@ -1335,7 +1353,7 @@ fn on_drive(dir: &str) -> Vec<String> {
 
 /// lab-forge.js forgeStartProblems.
 #[allow(clippy::too_many_arguments)]
-pub fn forge_start_problems(plan: Option<&Value>, allowed: bool, has_key: bool, shown: (Option<&Value>, Option<&Value>), running: bool, found: bool, importer: bool, drive: &[String], senses: bool) -> Result<Vec<String>, String> {
+pub fn forge_start_problems(plan: Option<&Value>, allowed: bool, has_key: bool, shown: (Option<&Value>, Option<&Value>), running: bool, found: bool, importer: bool, drive: &[String], senses: bool, train_support: &Value) -> Result<Vec<String>, String> {
     let mut p = vec![];
     if !found {
         p.push("The Forge isn't next to this copy of Bob.".to_string());
@@ -1395,6 +1413,8 @@ pub fn forge_start_problems(plan: Option<&Value>, allowed: bool, has_key: bool, 
     if truthy(get(plan, "senses")) && !senses {
         p.push("This is a Sharpen plan (eyes or ears), and the Forge can't teach a brain to see or hear yet. It stays saved until the Forge update.".into());
     }
+    // Lightsmith: training the whole model waits for the Forge to mark the family (lab_train.rs).
+    p.extend(crate::lab_train::start_problems(plan, train_support));
     Ok(p)
 }
 
@@ -1424,6 +1444,7 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
         found && Path::new(&dir).join("import-lessons.mjs").exists(),
         &if found { on_drive(&dir) } else { vec![] },
         found && Path::new(&dir).join("forge").join("senses.mjs").exists(),
+        &crate::lab_train::support(&dir),
     ) {
         Ok(p) => p,
         Err(e) => return Reply::err(400, &e),
@@ -1469,6 +1490,16 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
         }
     }
     o.insert("volume".into(), volume);
+    // Lightsmith: a plan that trains the whole model shows how, and on how many cards (lab_train.rs).
+    if let Some(t) = get(&plan, "train_teacher").filter(|t| t.is_object()) {
+        let mut tr = Map::new();
+        for k in ["name", "experts", "family", "hours", "cards", "card", "memory_gb"] {
+            if let Some(x) = get(t, k) {
+                tr.insert(k.into(), x.clone());
+            }
+        }
+        o.insert("train".into(), Value::Object(tr));
+    }
     o.insert("problems".into(), json!(problems));
     Reply::ok(Value::Object(o))
 }

@@ -2475,7 +2475,7 @@ impl Driver for Live<'_> {
         let model = body["model"].as_str().unwrap_or("").to_string();
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
         // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
-        let cloud = if crate::cloud_brains::is_cloud(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
+        let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
         if review {
             // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line.
             if cloud.is_none() && !self.link.loaded(&model, ctx) {
@@ -2529,10 +2529,20 @@ impl Driver for Live<'_> {
             }
         };
         let text = serde_json::to_string(body).unwrap_or_default();
+        let asked_at = std::time::Instant::now();
         let got = match &cloud {
             Some((r, fetch)) => super::remote::chat(fetch.as_ref(), r, body, self.stop, &mut on),
             None => stream::chat(self.link.port(), &text, &self.link.wait(), self.stop, &mut on),
         };
+        // A serverless endpoint bills while it works: each request's time goes in the ledger as an estimate.
+        if crate::serverless::is_serverless(&model) {
+            if let Some(env) = self.env.clone() {
+                let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+                if let Ok((_, t)) = crate::serverless::remote_for(&env.cfg, &model, &|k| key(k)) {
+                    crate::serverless::record_chat(&env.cfg, &t, asked_at.elapsed().as_millis() as f64, false);
+                }
+            }
+        }
         let got = match got {
             Ok(g) => g,
             // A cloud brain's failure is something the person can act on (a key, the service's limits): said as it is.
@@ -2625,6 +2635,33 @@ impl Live<'_> {
         let Some(env) = self.env.clone() else { return unsupported("a cloud brain without the settings") };
         let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported("a cloud brain without a way to the web") };
         let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        if crate::serverless::is_serverless(model) {
+            // A rented Lamplight endpoint (serverless.rs): woken before the first request of the turn, which can take
+            // minutes while a worker starts and loads the model.
+            let (r, t) = match crate::serverless::remote_for(&env.cfg, model, &|k| key(k)) {
+                Ok(x) => x,
+                Err(why) => return super::stop_plainly(why),
+            };
+            if !self.cloud_said {
+                self.cloud_said = true;
+                if !review {
+                    (self.emit)(json!({ "type": "announce", "text": crate::serverless::waking_line(&t) }));
+                }
+                let started = std::time::Instant::now();
+                let stop = self.stop;
+                let woke = crate::serverless::wake_with(
+                    &mut || if stop.load(std::sync::atomic::Ordering::SeqCst) { crate::serverless::Health::Refused("Stopped.".into()) } else { crate::serverless::ping_via(fetch.as_ref(), &t.base, &t.key) },
+                    crate::serverless::WAKE_LIMIT,
+                    &|d| std::thread::sleep(d),
+                    &mut |_, _| {},
+                );
+                crate::serverless::record_chat(&env.cfg, &t, started.elapsed().as_millis() as f64, true);
+                if let crate::serverless::Woke::NotReady { why, .. } = woke {
+                    return super::stop_plainly(format!("{} did not start: {why}", t.name));
+                }
+            }
+            return Ok((r, fetch));
+        }
         let r = match crate::cloud_brains::remote(&env.cfg, model, &|k| key(k)) {
             Ok(r) => r,
             Err(why) => return super::stop_plainly(why),

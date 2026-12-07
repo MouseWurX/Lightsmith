@@ -58,6 +58,7 @@ pub mod lab_context;
 pub mod lab_diffusion;
 pub mod lab_full;
 pub mod lab_senses;
+pub mod lab_train;
 pub mod lab_turbo;
 pub mod lab_home;
 pub mod lab_home_run;
@@ -75,6 +76,7 @@ pub mod lab_steps;
 pub mod lab_challenge;
 pub mod lab_export;
 pub mod lab_ladder;
+pub mod lab_lineage;
 pub mod lab_heal;
 pub mod lab_spec;
 pub mod lab_wicktrim;
@@ -111,6 +113,7 @@ pub mod zip;
 pub mod status;
 pub mod zone;
 pub mod storybook;
+pub mod serverless;
 
 use serde_json::Value;
 
@@ -456,6 +459,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab", method: "GET", path: "/api/lab/measures", handle: lab::get_measures },
     Route { group: "lab", method: "GET", path: "/api/lab/brain-scores", handle: lab::get_brain_scores },
     Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
+    // Run lineage and the lesson ledger (lab_lineage.rs): Lightsmith only, no Node route; reads files only.
+    Route { group: "lab", method: "GET", path: "/api/lab/lineage", handle: lab_lineage::get_lineage },
     Route { group: "lab", method: "GET", path: "/api/lab/specs", handle: lab_spec::get_specs },
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
@@ -522,6 +527,8 @@ pub const ROUTES: &[Route] = &[
     // stopping a run and looking up Hugging Face stay Node's.
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
+    // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
+    Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
@@ -540,6 +547,12 @@ pub const ROUTES: &[Route] = &[
     Route { group: "rent-writes", method: "POST", path: "/api/rent/check", handle: rent::post_check },
     Route { group: "rent-writes", method: "POST", path: "/api/rent/answer", handle: rent::post_answer },
     Route { group: "rent-writes", method: "POST", path: "/api/rent/forget", handle: rent::post_forget },
+    // Big open models on RunPod serverless with Lamplight (Lightsmith's own; off by default).
+    Route { group: "serverless", method: "GET", path: "/api/serverless", handle: serverless::get_view },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/wake", handle: serverless::post_wake },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/status", handle: serverless::post_status },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/create", handle: serverless::post_create },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/use", handle: serverless::post_use },
     // The Learn tab's experiments and Guard rails practice's sandbox turn on the brain Rust's own engine holds
     // (lab_learn.rs), and the lesson library's Add a set (lab_library_add.rs).
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
