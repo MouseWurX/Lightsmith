@@ -97,11 +97,14 @@ try {
 
     # Panel: pause records who, the runner then starts nothing, resume removes the flag.
     $port = Get-Random -Minimum 20000 -Maximum 40000
-    $panelProc = Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'panel.ps1'), '-QueueDir', $q, '-Port', $port) -WindowStyle Hidden -PassThru
+    # One quoted argument string: Start-Process does not quote array items, and the queue folder has a space in it.
+    $panelArgs = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $PSScriptRoot 'panel.ps1') + '" -QueueDir "' + $q + '" -Port ' + $port
+    $panelProc = Start-Process -FilePath powershell.exe -ArgumentList $panelArgs -NoNewWindow -PassThru -RedirectStandardError (Join-Path $q 'panel-err.txt')
     $base = "http://127.0.0.1:$port"
     $up = $false
     for ($i = 0; $i -lt 40 -and -not $up; $i++) { try { Invoke-RestMethod "$base/api/state" -TimeoutSec 2 | Out-Null; $up = $true } catch { Start-Sleep -Milliseconds 250 } }
     Check 'the panel answers on 127.0.0.1' $up
+    if (-not $up) { Write-Output '--- panel errors'; Get-Content -LiteralPath (Join-Path $q 'panel-err.txt') -ErrorAction SilentlyContinue; throw 'panel did not start' }
     $forbidden = $false
     try { Invoke-WebRequest "$base/api/pause" -Method Post -UseBasicParsing -TimeoutSec 3 | Out-Null } catch { $forbidden = $true }
     Check 'a button press without the panel header is refused' ($forbidden -and -not (Test-Path (Join-Path $q 'paused')))
