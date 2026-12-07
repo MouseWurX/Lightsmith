@@ -32,10 +32,15 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 4. Check what RunPod's `/ping` does on an endpoint with no worker: whether it starts one (billed) or only answers
    "no workers available". Status's wording depends on it.
 
+## Health check (Dec 7)
+
+Lamplight PR 76 (patch 0303, on lamplight-next, not in Lamplight 48): `LAMPLIGHT_HEALTH_LOADING=204` makes
+`/health` answer 204 while loading. The worker always sets it. Lamplight 48 still answers 503, so endpoints keep
+RunPod's check on the health answerer (8081, /ping). When the image moves to a release with 0303: set
+`serverless::LAMPLIGHT_DIRECT_HEALTH` to true (RunPod then asks 8080 /health; start.sh skips the answerer).
+
 ## What failed or is unknown
 
-- RunPod's load balancer wants 204 while loading; `llama-server` answers 503. Unproven whether RunPod tolerates
-  503 during start-up. Ask A8 covers it.
 - The estimate counts the time Lightsmith saw the worker up plus the idle timeout (5 seconds unless the endpoint's
   `idleSeconds` says otherwise). A worker kept up by someone else or by RunPod's FlashBoot is not seen.
 

@@ -17,6 +17,9 @@
 #                    release has llama-grow-get. HF_TOKEN, when set, goes to huggingface.co only.
 #   GROW_ARGS        more llama-server arguments for grow-load (for example --moe-cache-mib for all experts).
 #   PORT, PORT_HEALTH, HEALTH_CHECK_PATH: see the health answerer (defaults 8080, 8081, /ping).
+#   LAMPLIGHT_HEALTH_LOADING=204 (set by default): Lamplight with patch 0303 answers its /health with 204 while
+#                    loading. With PORT_HEALTH equal to PORT and HEALTH_CHECK_PATH=/health, RunPod asks llama-server
+#                    directly and the health answerer is not started. Lamplight 48 lacks 0303: keep the defaults.
 set -eu
 
 PORT="${PORT:-8080}"
@@ -46,7 +49,10 @@ if [ -z "$grow" ] && { [ -z "$model" ] || [ ! -f "$model" ]; }; then
   exit 1
 fi
 
-lightsmith-runpod-health &
+export LAMPLIGHT_HEALTH_LOADING="${LAMPLIGHT_HEALTH_LOADING:-204}"
+if [ "$PORT_HEALTH" != "$PORT" ]; then
+  lightsmith-runpod-health &
+fi
 
 # --no-mmap: read the file once into memory instead of paging it in over a network volume, the slowest way to load.
 # --no-webui: the worker serves the API only. Nothing sends usage data; only grow-load downloads (the model, from Hugging Face).

@@ -41,7 +41,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=health /src/target/release/lightsmith-runpod-health /usr/local/bin/
 COPY cloud/runpod-worker/start.sh /usr/local/bin/start-worker
 # No data out: no Hugging Face downloads at run time, no usage reports.
-ENV HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 PORT=8080 PORT_HEALTH=8081
+ENV HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 PORT=8080 PORT_HEALTH=8081 HEALTH_CHECK_PATH=/ping LAMPLIGHT_HEALTH_LOADING=204
 EXPOSE 8080 8081
 ENTRYPOINT []
 CMD ["start-worker"]
