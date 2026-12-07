@@ -1,6 +1,6 @@
 // Pictures of the Models page with no window, filled from the brain's recorded answers:
 //   cargo run --release -p lightsmith-page-models --features shot --bin models-shot -- OUT_DIR [--light] [--scale 2]
-// It writes models-here.png, models-catalog.png and models-roles.png, for review.
+// It writes models-here.png, models-catalog.png, models-roles.png and models-cloud.png, for review.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use lightsmith_page_models::{ModelsPage, Tab};
@@ -51,5 +51,19 @@ fn main() {
         p.tab = tab;
         shot(&mut r, &ctx, Vec2::new(980.0, 900.0), scale, |ui| p.show(ui, &mut cx)).save_png(out.join(name)).unwrap();
     }
-    println!("Wrote models-here.png, models-catalog.png and models-roles.png to {}", out.display());
+    // The Cloud tab, with the switch on, one key added and one brain in use (the words as brain/src/cloud_brains.rs
+    // writes them).
+    let row = |id: &str, name: &str, service: &str, to: &str, open: bool, licence: &str, key: bool, key_name: &str, in_use: bool| json!({ "id": id, "name": name, "service": service, "to": to, "open": open, "licence": licence, "note": "", "keyFound": key, "keyName": key_name, "inUse": in_use });
+    let cloud = json!({ "on": true, "brains": [
+        row("cloud:deepseek/deepseek-flash", "DeepSeek V4.1 Flash", "DeepSeek", "DeepSeek's servers in China (api.deepseek.com).", true, "MIT", true, "DEEPSEEK_API_KEY", true),
+        row("cloud:qwen/qwen4-max", "Qwen 4 Max", "Alibaba Cloud (Qwen)", "Alibaba Cloud Model Studio, international region in Singapore (dashscope-intl.aliyuncs.com).", false, "", false, "DASHSCOPE_API_KEY", false),
+        row("cloud:qwen/qwen3.8-flash", "Qwen 3.8 Flash (Flash-Next)", "Alibaba Cloud (Qwen)", "Alibaba Cloud Model Studio, international region in Singapore (dashscope-intl.aliyuncs.com).", true, "Qwen Community 1.0", false, "DASHSCOPE_API_KEY", false),
+        row("cloud:gemini/gemini-4-neon", "Gemini 4 Neon", "Google (Gemini)", "Google's servers (generativelanguage.googleapis.com).", false, "", true, "GEMINI_API_KEY", false),
+        row("cloud:openrouter/tencent/hy4-preview", "Tencent Hy4 preview", "OpenRouter", "OpenRouter in the United States, which passes it to the company that runs the model.", true, "Apache 2.0", false, "OPENROUTER_API_KEY", false)
+    ] });
+    let mut p = ModelsPage::with_answers(models.clone(), body("GET /api/roles"), body("GET /api/settings"), hw.clone());
+    p.on_get("cloud", cloud);
+    p.tab = Tab::Cloud;
+    shot(&mut r, &ctx, Vec2::new(980.0, 900.0), scale, |ui| p.show(ui, &mut cx)).save_png(out.join("models-cloud.png")).unwrap();
+    println!("Wrote models-here.png, models-catalog.png, models-roles.png and models-cloud.png to {}", out.display());
 }

@@ -180,3 +180,22 @@ fn role_sets_save_the_whole_setting_with_one_change() {
     assert_eq!(route, "/api/settings");
     assert_eq!(body, json!({ "sessionBrains": { "small": "gemma4:e4b", "gaming": "gemma4-e4b", "coding": "qwen3.8-27b", "office": "", "deep": "" } }));
 }
+
+#[test]
+fn cloud_rows_say_where_the_chat_goes_and_whether_it_can_run_privately() {
+    let v = json!({ "on": true, "brains": [
+        { "id": "cloud:qwen/qwen4-max", "name": "Qwen 4 Max", "service": "Alibaba Cloud (Qwen)", "to": "Alibaba Cloud Model Studio, international region in Singapore.", "open": false, "licence": "", "note": "", "keyFound": false, "keyName": "DASHSCOPE_API_KEY", "inUse": false },
+        { "id": "cloud:deepseek/deepseek-flash", "name": "DeepSeek V4.1 Flash", "service": "DeepSeek", "to": "DeepSeek's servers in China.", "open": true, "licence": "MIT", "note": "", "keyFound": true, "keyName": "DEEPSEEK_API_KEY", "inUse": true }
+    ] });
+    let c = Cloud::read(&v);
+    assert!(c.on);
+    let q = c.brains[0].lines();
+    assert!(q[0].starts_with("Sends your chats to Alibaba Cloud"));
+    assert!(q.iter().any(|l| l.starts_with("Cloud only")));
+    assert!(q.iter().any(|l| l.contains("DASHSCOPE_API_KEY")));
+    let d = c.brains[1].lines();
+    assert!(d.iter().any(|l| l.contains("Open model (MIT)")));
+    assert!(!d.iter().any(|l| l.contains("Needs your")));
+    assert!(c.brains[1].in_use);
+    assert_eq!(cloud_use_call("cloud:qwen/qwen4-max"), ("/api/cloud-brains/use", json!({ "id": "cloud:qwen/qwen4-max" })));
+}

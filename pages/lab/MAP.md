@@ -27,3 +27,13 @@ Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictur
 | Lesson ledger (training/heal split, passed/failed, use in runs, never-train) | src/tools/steps.rs `ledger_row` | /api/lab/lineage |
 
 Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger`).
+
+## Measure (quality checks)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Quantization ladder table: perplexity, KLD, same top token, the quality bar, `bar_line` | src/tools/ladder.rs | /api/lab/ladder, /api/lab (ladders) |
+| Benchmarks: Held-out jobs (3 rounds, `swing_line`), packs, your own packs, scoreboard | src/tools/evals.rs, src/tools/evals/board.rs | /api/lab/challenge, /api/lab (heldOut) |
+| A made model's drift from its parent (build run card, My Lab) | src/kit.rs `drift_line`; src/tools/build.rs; src/tools/overview.rs | |
+
+Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift lines).

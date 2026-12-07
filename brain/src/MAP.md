@@ -17,8 +17,9 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_run.rs` | The job runner: one Lab job at a time (POST /api/lab/start, /stop), its run in the run list, progress events, starting and stopping helper programs and servers, Peek inside's held engine |
 | `lab_queue.rs` | The job queue and the check after engine updates |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
-| `lab_ladder.rs` | The Playground's size ladder |
 | `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only |
+| `lab_ladder.rs` | The Playground's size ladder (Surprise, KLD and same top word per size, against the full-size file's saved odds) |
+| `lab_quality.rs` | The Lab's quality checks: drift from a reference (llama-perplexity KLD runs), the quality bar (3% / 5%, provisional until the Models spec), the held-out jobs (`<lab>/guards/held-out.jsonl`) as a 3-round benchmark with its swing |
 | `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
 | `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file; run kind `heal` |
 | `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
@@ -53,6 +54,19 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
+
+## Cloud brains (`cloud_brains.rs`, `agent/remote.rs`)
+
+A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
+[../../docs/handoffs/cloud-brains.md](../../docs/handoffs/cloud-brains.md).
+
+| File | What it holds |
+|---|---|
+| `cloud_brains.rs` | The services (fixed addresses, key names, where the data goes) and brains (`SERVICES`, `BRAINS`), GET /api/cloud-brains (`list`), POST /api/cloud-brains/use (`use_brain`), the turn's where-it-goes line (`where_line`), the privacy card (`privacy_card`), what the turn needs to reach one (`remote`) |
+| `agent/remote.rs` | One streamed reply from a server elsewhere: the body fitted per service (`adapt`, `Style`), thinking read from the built request (`thinking_of`), the request through `outside::Fetch::send_web` with the key on curl's standard input (`chat`) |
+| `config.rs` `LIGHTSMITH_KEYS` | Settings only Lightsmith has (Bob's generated tables don't list them) |
+| `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
+| `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
 
 ## No data out (`no_data_out.rs`)
 

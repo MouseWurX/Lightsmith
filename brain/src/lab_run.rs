@@ -807,6 +807,9 @@ fn go_make(b: &Brain, id: &str, p: crate::lab_plans::RecipePlan, brain: Value, s
         if let Some(f) = &made.folded {
             report.insert("folded".into(), f.clone());
         }
+        if let Some(d) = made.tests.get("drift") {
+            report.insert("drift".into(), d.clone());
+        }
         let report = Value::Object(report);
         lab.update(&cfg, id, |r| {
             r["files"] = json!({ "gguf": first, "mmproj": p.reader });
@@ -1085,6 +1088,22 @@ fn make_step(b: &Brain, cfg: &Value, id: &str, p: &crate::lab_plans::RecipePlan,
             }
             args.extend([run_field(s, "src"), run_field(s, "out"), run_field(s, "type")]);
             run_tool(&exe, &args, &child_env(b), stop, log)?;
+        }
+        "drift" => {
+            let exe = tool(cfg, &b.machine, "llama-perplexity").path;
+            let text = PathBuf::from(run_field(s, "text"));
+            std::fs::write(&text, js::string(crate::lab_quiz::tables()["ladder"]["texts"].get("score"))).map_err(|e| e.to_string())?;
+            let odds = PathBuf::from(run_field(s, "odds"));
+            let _gone = crate::lab_ladder::Gone(odds.clone());
+            let env = child_env(b);
+            let base = crate::lab_quality::save_reference(&exe, Path::new(&run_field(s, "ref")), &text, &odds, &env, stop, log)?;
+            progress(0.5);
+            let d = if odds.is_file() {
+                crate::lab_quality::drift(&exe, Path::new(&run_field(s, "gguf")), &text, &odds, &env, stop, log)?
+            } else {
+                crate::lab_quality::Drift { ppl: crate::lab_quality::surprise(&exe, Path::new(&run_field(s, "gguf")), &text, &env, stop, log)?, ..Default::default() }
+            };
+            made.tests.insert("drift".into(), crate::lab_quality::drift_json(&d, &crate::lab_quality::reference_label(&run_field(s, "refType")), base));
         }
         "test" | "compare" => {
             let exe = tool(cfg, &b.machine, "llama-server").path;
