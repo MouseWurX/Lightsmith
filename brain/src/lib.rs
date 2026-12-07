@@ -39,6 +39,7 @@ pub mod home;
 pub mod host;
 pub mod js;
 pub mod knowledge;
+pub mod skills;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;

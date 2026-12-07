@@ -118,7 +118,10 @@ pub fn ask(b: &Brain, cfg: &Value, prompt: &str) -> Result<Value, String> {
     b.keeper.stop.store(false, Ordering::SeqCst);
     // Nothing loaded: Node's request finds no server.
     let Some((loaded, ctx)) = link.current() else { return Err("fetch failed".into()) };
-    let messages = vec![json!({ "role": "system", "content": NOTE_TAKER }), json!({ "role": "user", "content": prompt })];
+    // Skills (Lightsmith's own, off by default): housekeeping's skill after the note-taker line.
+    let skill = crate::skills::job_note(cfg, &b.home, "housekeeping");
+    let sys = if skill.is_empty() { NOTE_TAKER.to_string() } else { format!("{NOTE_TAKER}\n\n{skill}") };
+    let messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": prompt })];
     let loaded_ctx = if loaded == model { ctx } else { None };
     let body = request::body(&Ask { model: &model, messages: &messages, tools: &[], loaded_ctx, think: Think::Off, coding: false }).map_err(|e| format!("{e:?}"))?;
     let r = stream::chat(link.port(), &body.to_string(), &link.wait(), &b.keeper.stop, &mut |_| {});

@@ -373,6 +373,8 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
     // autoSession: Node arms its idle check again (auto-session.js); Lightsmith has no idle switch yet.
     switches!(&["autoSession"]);
     switches!(SWITCHES_C);
+    // Skills (skills.rs): Lightsmith's own switch.
+    switches!(&[crate::skills::SWITCH]);
     if let Some(Value::Bool(v)) = get(b, "hfGated") {
         s.save(&json!({ "hfGated": v }))?;
         put(&mut out, "hfGated", Out::View);
