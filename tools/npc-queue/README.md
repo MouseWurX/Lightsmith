@@ -78,6 +78,7 @@ Times are npc's local time with their offset.
 
 ## Install, remove, test
 
+- `Install job queue.cmd`: double-click to run install.ps1 (the owner runs this; agent safety checks refuse to create the task).
 - `install.ps1`: makes the folders, writes `queue-config.json` from the example if missing, and registers the
   scheduled task "npc job queue runner" for the signed-in user (no admin). The task fires every 5 minutes and starts
   the runner if it is not running (`start-hidden.vbs`, so no window flashes). It runs only while the user is signed in.
