@@ -19,7 +19,7 @@ Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged),
 - **Not yet checked in the app.** Needs Star Citizen running with telemetry on (the layout comes from the
   sc-telemetry project's notes, tested by them on PTU 5.0.0 only).
 
-## Speech and landing (2026-12-07, open PR)
+## Speech and landing (2026-12-07, #59 merged)
 
 - Callouts are spoken (Callouts switch, now saved in settings.json, off by default) in the voice set up in Settings,
   Voice, from the reading thread itself, so they are heard while the game has the screen. A short queue: urgent
@@ -33,15 +33,16 @@ Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged),
   thresholds, and the Game.log wording (from voidput/sc-telemetry's catalog, MIT, PTU 5.0).
 - Tested: `cargo test --release -p lightsmith-page-plugins` with a fake voice and a written Game.log.
 
-## Aviation alerts (2026-12-07, same PR as voice commands)
+## Aviation alerts (2026-12-07, #61 merged)
 
 Built-in rules in `callouts.rs` `DEFAULTS`: "Pull up" (descending faster than 40 m/s below 250 m), "Too low, terrain"
 (below 40 m faster than 120 m/s, gear up), "Too low, gear" (below 30 m, slow, descending, gear up), "Retard" or "Gear
 overspeed" (gear down faster than 100 m/s). Thresholds are first guesses; unproven in our lab, as we have yet to test.
 
-## Voice commands (2026-12-07, open PR)
+## Voice commands (2026-12-07, #61 merged)
 
-- Voice commands switch (off by default, saved): hold the push-to-talk key (default `mouse5`), speak, let go. Speech
+- Voice commands switch (off by default, saved): hold the push-to-talk button (default `mouse5`; "Push-to-talk button",
+  Change, then press any key or mouse button 3 to 5; Escape cancels), speak, let go. Speech
   goes to the brain's `/api/transcribe`; `command.rs` turns the words into a command; the reply is spoken.
 - Game actions (`live/action.rs`, `TriggerGameAction`): navigation, SCM, mining, salvage, scanning and quantum modes,
   engage quantum, gear up and down, lights on and off, flight ready, power on and off. Only that list is ever sent
@@ -63,6 +64,33 @@ overspeed" (gear down faster than 100 m/s). Thresholds are first guesses; unprov
 
 1. GUPPI's PR #31 adds the `games` key and bumps TACCO to 0.3.1; the plugins repo's PR #1 mirrors it after #31.
 2. A person checks TACCO in the running app.
+
+## Speech on another computer (2026-12-07)
+
+"Speech on another computer" (callouts card): an address such as `laptop:3000` sends `/api/speak` and
+`/api/transcribe` to that computer's Lightsmith instead of this one (`voice.rs` `Where`, `other_computer`). Only
+addresses on your own network or Tailscale are taken (no-data-out). Telemetry, Game.log, callout rules, game actions
+and keypresses stay on the gaming computer; TACCO runs no model of its own. Unproven in our lab, as we have yet to
+test: the other Lightsmith must accept calls from this computer (remote access on). A passcode-locked Lightsmith
+signs devices in through Node's remote access, which TACCO doesn't do yet.
+
+## Owner's requirements for what comes next (2026-12-07, not built)
+
+1. **Macros stay customizable.** Today they are typed lines ("phrase: steps"). Whatever comes next (a recorder, a
+   list editor, Routines' node editor) must keep every macro editable by the player: its phrase, keys, holds and
+   waits.
+2. **Measure before planning.** Lightsmith asks the player to launch the game with Lightsmith running and go to a
+   busy area such as ArcCorp, then measures what the game and TACCO use (graphics card, memory, processor), so GUPPI
+   can plan which models and features fit alongside the game.
+3. **Wait for the Mirage results** (owner's card) before gang recognition from reference armor photos (spoken
+   confidence: 90 to 100 "I'm certain", 80 "I'm sure", 70 "I'm confident", 60 "I'm fairly confident", 50 "I think
+   so", under 50 "I'm guessing"; players and NPCs look alike, so never claim which from looks) and target cycling
+   (press the game's cycle-target key, read a target MFD region the player marks, stop on a match; telemetry has no
+   target fields and no target-select action).
+4. **Tag rules for the vision plan** (owner, 2026-12-07, plan only). In a hostile area, a person with no party tag over
+   their name is hostile; a person with a tag is in your party. A red tag on a ship means hostile; a white tag means
+   a neutral ship, called "possible hostile". Location from Game.log (zone, jurisdiction) narrows which gangs are
+   likely before armor matching.
 
 ## Possible follow-ups
 
