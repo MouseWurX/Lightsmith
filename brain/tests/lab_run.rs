@@ -226,7 +226,9 @@ fn script(dir: &Path) -> Value {
 
 fn note(dir: &Path, line: &str) {
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("fake.log")) {
-        let _ = writeln!(f, "{line}");
+        // One write per line: two fakes running at once append to the same log, and a line written in two parts
+        // could be split by the other's.
+        let _ = f.write_all(format!("{line}\n").as_bytes());
     }
 }
 
@@ -311,6 +313,31 @@ fn fake(role: &str) {
             std::fs::copy(rest[0], rest[1]).unwrap();
             println!("quantize: done");
         }
+        // The diffusion runner: its screen cleared before each frame, the block filling in, then the answer.
+        "llama-diffusion-cli" => {
+            let clear = "\u{1b}[2J\u{1b}[H";
+            let of: usize = arg("--diffusion-steps").parse().unwrap_or(0);
+            let reply = s["reply"].as_str().unwrap_or("").to_string();
+            let mut o = std::io::stdout();
+            let _ = writeln!(o, "loading the brain");
+            for i in 1..=4usize {
+                let shown: String = reply.chars().take(reply.chars().count() * i / 4).collect();
+                let _ = write!(o, "{clear}diffusion step: {}/{of} [{}] {}%\n {shown}\n", of * i / 4, "=".repeat(i), i * 25);
+                let _ = o.flush();
+                if on("diffusionHang") && i == 2 {
+                    loop {
+                        std::thread::sleep(Duration::from_secs(1));
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(30));
+            }
+            if on("diffusionFail") {
+                eprintln!("diffusion: reading the brain");
+                eprintln!("error: out of memory");
+                std::process::exit(1);
+            }
+            let _ = write!(o, "{clear}\n {reply}\n");
+        }
         _ => fake_server(&dir, &argv, &s),
     }
 }
@@ -364,6 +391,12 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                     masked.store(!v["keep"].is_null(), std::sync::atomic::Ordering::SeqCst);
                     answer(&mut c, "200 OK", "{\"ok\":true}")
                 }
+                // One token every two letters, as far as the Lab's counting goes.
+                ("POST", "/tokenize") => {
+                    let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                    let n = req["content"].as_str().unwrap_or("").chars().count() / 2;
+                    answer(&mut c, "200 OK", &json!({ "tokens": vec![1; n] }).to_string())
+                }
                 ("POST", "/apply-template") => {
                     let req: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
                     note(&dir, &format!("template\t{}", req["chat_template_kwargs"]["enable_thinking"]));
@@ -415,7 +448,12 @@ fn fake_server(dir: &Path, argv: &[String], s: &Value) {
                         first["choices"][0]["logprobs"] = json!({ "content": [{ "token": "B", "logprob": -0.1, "top_logprobs": [{ "token": "B", "logprob": -0.1 }, { "token": "A", "logprob": -2.5 }] }] });
                     }
                     let mut out = ev(first);
-                    out += &ev(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "timings": { "predicted_per_second": 20.0, "prompt_per_second": 100.0 } }));
+                    let mut timings = json!({ "predicted_per_second": 20.0, "prompt_per_second": 100.0 });
+                    if s["promptTimings"] == json!(true) {
+                        timings["prompt_n"] = json!(req["messages"].to_string().split_whitespace().count());
+                        timings["prompt_ms"] = json!(1234.0);
+                    }
+                    out += &ev(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "timings": timings }));
                     out += "data: [DONE]\n\n";
                     let _ = c.write_all(out.as_bytes());
                 }
@@ -2106,10 +2144,432 @@ fn the_queue_timer_and_the_engine_check() {
     lab.all_stopped();
 }
 
+// ---------------------------------------------------------------- Give it eyes / Give it ears (lab_senses.rs)
+
+/// A reader with eyes whose translator speaks `width`-wide (the test brains listen 8-wide).
+fn eyes_reader(path: &Path, width: u32) {
+    let kv = vec![k("general.architecture", W::Str("clip".into())), k("clip.has_vision_encoder", W::Bool(true)), k("clip.vision.projection_dim", W::U32(width))];
+    write_gguf_file(path, &kv, &[t("v.blk.0.attn.weight", &[4, 4], 0, 7)]);
+}
+
+/// A made-up key, never a real one.
+const HF_KEY: &str = "hf_madeUpKeyForTests000";
+
+/// Hugging Face and the address it sends a file on to, held in memory: (address, status, headers, body), and every
+/// request noted with whether it carried the key.
+type HubPage = (String, u16, Vec<(String, String)>, Vec<u8>);
+struct FakeHub {
+    pages: Vec<HubPage>,
+    asked: std::sync::Mutex<Vec<(String, bool)>>,
+}
+
+impl lightsmith_brain::outside::Fetch for FakeHub {
+    fn open(&self, _method: &str, url: &str, headers: &[(String, String)], _cut: &std::sync::Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        let keyed = headers.iter().any(|(k, v)| k == "authorization" && v == &format!("Bearer {HF_KEY}"));
+        self.asked.lock().unwrap().push((url.to_string(), keyed));
+        let (_, status, h, body) = self.pages.iter().find(|p| p.0 == url).cloned().unwrap_or((String::new(), 404, vec![], vec![]));
+        Ok(lightsmith_brain::outside::Opened { status, headers: h, body: Box::new(std::io::Cursor::new(body)) })
+    }
+}
+
+/// A senses job's end: its lab-done event, then the run saved as it ended (Node tells it after the broadcast).
+fn finished(rx: &Receiver<Value>) -> Value {
+    let done = until(rx, is_done).pop().unwrap();
+    until(rx, |e| e["type"] == "lab" && e["run"]["state"] != "running");
+    done
+}
+
+fn eyes_attached_tried_and_measured() {
+    let lab = lab_home("senses", json!({ "reply": "Purple and orange, 2, on the left." }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let eyes = lab.root.join("home").join("own").join("eyes-8.gguf");
+    eyes_reader(&eyes, 8);
+    let narrow = lab.root.join("home").join("own").join("eyes-16.gguf");
+    eyes_reader(&narrow, 16);
+
+    // A brain with no reader can't be tried.
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-bias" }));
+    assert_eq!(r.body["error"], "Bias Experts has no eyes or ears to try. Attach a reader first.");
+
+    // A reader that doesn't line up fails the job at its first step, and nothing is attached.
+    let r = lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": narrow.to_string_lossy() }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], false);
+    assert!(done["error"].as_str().unwrap().starts_with("Doesn't line up: its translator speaks 16-wide, and this brain listens 8-wide."), "{done}");
+    assert!(!lab.root.join("home").join("inn").join("bob").join("lab").join("senses").join("attached.json").exists());
+
+    // One that does: the pair goes into Bob as a brain of its own, the reader used where it is.
+    let r = lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": eyes.to_string_lossy() }));
+    let steps: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["label"].as_str().unwrap()).collect();
+    assert_eq!(steps, ["Check it lines up", "Use your file where it is", "Put the pair into Bob"]);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["report"]["attached"], json!({ "id": "lab-bias-experts-eyes", "name": "Bias Experts with eyes (made in the Lab)", "senses": ["sight"] }));
+    assert_eq!((run["state"].clone(), run["progress"].clone(), run["stepLabel"].clone()), (json!("done"), json!(100), json!("")));
+    let made = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("made.json"));
+    let pair = made.as_array().unwrap().iter().find(|m| m["id"] == "lab-bias-experts-eyes").unwrap();
+    assert_eq!(pair["mmproj"], json!(eyes.to_string_lossy()));
+    // An own brain's jobs are [] (truthy, so not Node's fallback of ["bob"]), and eyes are added.
+    assert_eq!(pair["jobs"], json!(["eyes"]));
+    let settings = read(&lab.root.join("home").join("inn").join("bob").join("settings.json"));
+    assert_eq!(settings["llamacpp"]["models"]["lab-bias-experts-eyes"]["mmproj"], json!(eyes.to_string_lossy()));
+    // It is one of the Lab's brains now, with eyes.
+    let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+    let get = find(&groups, "GET", "/api/lab/senses").unwrap();
+    let v = (get.handle)(&lab.brain, &Call::get("/api/lab/senses")).body;
+    let b = v["brains"].as_array().unwrap().iter().find(|b| b["id"] == "lab-bias-experts-eyes").cloned().unwrap_or(Value::Null);
+    assert_eq!((b["sight"].clone(), b["madeInLab"].clone()), (json!(true), json!(true)), "{v}");
+    assert_eq!(v["attached"][0]["reader"], json!(eyes.to_string_lossy()));
+
+    // Try: the pack's own picture, at temperature 0 with thinking off, on a server of its own that stops after.
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-moe" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["answer"], "Purple and orange, 2, on the left.");
+    assert_eq!((r.body["question"].clone(), r.body["sample"].clone()), (json!("There are two squares. What colours are they? Name both."), json!(true)));
+    let asks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("ask\t")).collect();
+    assert_eq!(asks.last().unwrap(), "ask\t0\tnull\tfalse\ttrue");
+    // The person's own picture, and a question in their words; a file that isn't a picture is refused before anything starts.
+    let png = "iVBORw0KGgo=";
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-moe", "upload": format!("data:image/png;base64,{png}"), "question": "  What\n is   it? " }));
+    assert_eq!((r.body["question"].clone(), r.body["sample"].clone()), (json!("What is it?"), json!(false)), "{}", r.body);
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-moe", "sense": "hearing", "upload": png }));
+    assert_eq!(r.body["error"], "That isn't a sound the engine can read (WAV or MP3).");
+    // A brain with no reader can't be tried. The own brain the pair was made from has left the Lab's list: the pair
+    // uses the same file, and Node's labBrains lists one brain per file, the catalogue's (the pair) first.
+    let r = lab.post("/api/lab/senses/try", json!({ "brain": "own-bias" }));
+    assert_eq!(r.body["error"], "Pick a brain first.");
+    assert!(!lab.brain.lab.busy(), "Try left the Lab's job held");
+
+    // Measure: both packs and the quick quiz, as a Lab job, kept in senses/measures.json.
+    let r = lab.post("/api/lab/senses/measure", json!({ "brain": "own-moe" }));
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["serve", "sight", "hearing", "quiz"]);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    // The reply gets the count of two, the left side and both colours right in pictures, and two beeps in sounds.
+    assert_eq!(run["report"]["senses"]["packs"], json!({ "sight": { "score": 21, "right": 3, "of": 14 }, "hearing": { "score": 17, "right": 1, "of": 6 } }));
+    assert_eq!(run["report"]["misses"]["sight"].as_array().unwrap().len(), 6);
+    assert_eq!(run["step"], "quiz", "Measure's own runner leaves the last step named");
+    let kept = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("senses").join("measures.json"));
+    assert_eq!(kept[0]["brain"], "own-moe");
+    assert!(kept[0]["quiz"].is_number(), "{kept}");
+    lab.all_stopped();
+}
+
+fn eyes_from_hugging_face_and_forgotten() {
+    let mut lab = lab_home("senses-hf", json!({}), json!({}));
+    let rx = lab.brain.lab.listen();
+    let tmp = lab.root.join("eyes.gguf");
+    eyes_reader(&tmp, 8);
+    let bytes = std::fs::read(&tmp).unwrap();
+    let file = "https://huggingface.co/someone/eyes/resolve/main/mmproj-eyes.gguf";
+    let cdn = "https://cdn.example.org/blobs/eyes";
+    let hub = std::sync::Arc::new(FakeHub {
+        pages: vec![
+            (file.into(), 302, vec![("location".into(), cdn.into())], vec![]),
+            (cdn.into(), 200, vec![("content-length".into(), bytes.len().to_string())], bytes.clone()),
+        ],
+        asked: Default::default(),
+    });
+    lab.brain.fetch = hub.clone();
+    lab.brain.machine.env.insert("HF_TOKEN".into(), HF_KEY.into());
+
+    // Checked from its start first, then downloaded into the Lab's own senses folder.
+    let r = lab.post("/api/lab/senses/check", json!({ "brain": "own-bias", "source": "hf:someone/eyes:mmproj-eyes.gguf" }));
+    assert_eq!((r.body["ok"].clone(), r.body["where"].clone(), r.body["bytes"].clone()), (json!(true), json!("someone/eyes, mmproj-eyes.gguf on Hugging Face"), json!(bytes.len())), "{}", r.body);
+    let r = lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": "someone/eyes" }));
+    assert_eq!(r.body["error"], "Pick which file in that repo is the reader.");
+    lab.post("/api/lab/senses/attach", json!({ "brain": "own-bias", "source": "hf:someone/eyes:mmproj-eyes.gguf" }));
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let got = lab.root.join("home").join("models").join("bob").join("lab").join("senses").join("someone-eyes").join("mmproj-eyes.gguf");
+    assert_eq!(std::fs::read(&got).unwrap(), bytes);
+    let senses = lab.root.join("home").join("inn").join("bob").join("lab").join("senses");
+    let left: Vec<String> = std::fs::read_dir(&senses).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(left, ["attached.json"], "a peek file was left behind");
+    // The key went to huggingface.co only, never on to the address the file was sent to.
+    for (url, keyed) in hub.asked.lock().unwrap().iter() {
+        assert_eq!(*keyed, url.starts_with("https://huggingface.co/"), "{url}");
+    }
+    for f in ["home/inn/bob/lab/made.json", "home/inn/bob/lab/senses/attached.json", "home/inn/bob/lab/runs.json", "home/inn/bob/settings.json"] {
+        assert!(!std::fs::read_to_string(lab.root.join(f)).unwrap().contains(HF_KEY), "{f} holds the key");
+    }
+
+    // Forgetting the pair takes it out of Bob and deletes the reader the Lab downloaded.
+    let r = lab.post("/api/lab/senses/forget", json!({ "id": "lab-bias-experts-eyes" }));
+    assert_eq!(r.body, json!({ "forgot": "lab-bias-experts-eyes" }));
+    assert!(!got.exists());
+    assert_eq!(read(&lab.root.join("home").join("inn").join("bob").join("lab").join("made.json")), json!([]));
+    // Its row is kept as null, as Node's saveSettings keeps it.
+    assert_eq!(read(&lab.root.join("home").join("inn").join("bob").join("settings.json"))["llamacpp"]["models"]["lab-bias-experts-eyes"], Value::Null);
+    // A reader of your own is never deleted.
+    let mine = lab.root.join("home").join("own").join("moe-mmproj.gguf");
+    std::fs::write(lab.root.join("home").join("inn").join("bob").join("lab").join("senses").join("attached.json"), json!([{ "id": "lab-x-eyes", "reader": mine.to_string_lossy() }]).to_string()).unwrap();
+    lab.post("/api/lab/senses/forget", json!({ "id": "lab-x-eyes" }));
+    assert!(mine.exists());
+}
+
+// ---------------------------------------------------------------- how much it can hold (lab_context.rs)
+
+fn the_context_ladder_and_the_forgetting_chat() {
+    // The fake brain answers "lantern" to everything: the note at 1K, not the one at 4K (it says "otter").
+    let lab = lab_home("context", json!({ "reply": "lantern", "promptTimings": true }), json!({}));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/context/plan", json!({ "brain": "own-moe", "sizes": [1024, 4096], "forget": true }));
+    assert_eq!((r.body["problems"].clone(), r.body["sizes"].clone()), (json!([]), json!([1024, 4096])), "{}", r.body);
+    let r = lab.post("/api/lab/context/start", json!({ "brain": "own-moe", "sizes": [1024, 4096], "forget": true }));
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["start", "n1024", "n4096", "forget"], "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let rec = &runs.as_array().unwrap().last().unwrap()["report"]["context"];
+    let rows: Vec<Value> = rec["rows"].as_array().unwrap().iter().map(|r| json!([r["label"], r["found"], r["firstWordS"], r["writeTps"], r["readTps"], r["depth"]])).collect();
+    assert_eq!(rows, [json!(["1K", true, 1.2, 20, 100, 25]), json!(["4K", false, 1.2, 20, 100, 50])], "{rec}");
+    assert!(rec["rows"][1]["tokens"].as_u64().unwrap() > 1000, "{rec}");
+    // The forgetting chat: the newest turns that fit 2K tokens, asked about the first.
+    let f = &rec["forget"];
+    assert_eq!((f["window"].clone(), f["turns"].clone(), f["whole"]["right"].clone(), f["windowed"]["right"].clone()), (json!(2048), json!(20), json!(false), json!(false)), "{f}");
+    assert!(f["keptFrom"].as_u64().unwrap() > 1, "{f}");
+    assert_eq!(rec["saw"], "Writing went from 20 words a second at 1K to 20 at 4K, and the first word took 1.2 s to arrive at 4K. It missed the note at 4K. It didn't remember the cat even with the whole chat.");
+    // One server, big enough for the forgetting chat, with the cache squeezed to the default.
+    let servers: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-server\t")).collect();
+    assert_eq!(servers.len(), 1, "{servers:#?}");
+    assert!(servers[0].contains("\t-c\t9216\t") && servers[0].contains("\t-fa\ton\t-ctk\t"), "{}", servers[0]);
+    // Every question without thinking: the needle and the essay at each size, then the two forgetting questions.
+    let asks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("ask\t")).collect();
+    assert_eq!(asks.len(), 6, "{asks:#?}");
+    assert!(asks.iter().all(|a| a.contains("\tfalse\t")), "{asks:#?}");
+    let kept = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("context").join("own-moe.json"));
+    assert_eq!(kept[0]["brain"]["id"], "own-moe");
+    lab.all_stopped();
+}
+
+// ---------------------------------------------------------------- Diffusion brains (lab_diffusion.rs)
+
+/// The diffusion runner's last word, once it has one (the events until then).
+fn diffusion_ended(rx: &Receiver<Value>) -> Value {
+    let evs = until(rx, |e| e["type"] == "lab-diffusion" && e["now"]["state"] != "running");
+    evs.last().unwrap()["now"].clone()
+}
+
+fn a_diffusion_brain_fills_its_block_in() {
+    let lab = lab_home("diffusion", json!({ "reply": "The sky is blue." }), json!({}));
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    std::fs::copy(std::env::current_exe().unwrap(), lab.tools.join(format!("llama-diffusion-cli{ext}"))).unwrap();
+    let dream = lab.root.join("home").join("own").join("llada.gguf");
+    write_gguf_file(&dream, &[k("general.architecture", W::Str("llada".into()))], &[]);
+    let mut cfg = read(&lab.root.join("config.json"));
+    cfg["ownModels"].as_array_mut().unwrap().push(json!({ "id": "own-llada", "name": "Blocks", "gguf": dream.to_string_lossy() }));
+    std::fs::write(lab.root.join("config.json"), cfg.to_string()).unwrap();
+    let view = || lightsmith_brain::lab_pages::get_diffusion(&lab.brain, &Call::get("/api/lab/diffusion")).body;
+    let v = view();
+    assert_eq!((v["tool"].clone(), v["brains"][0]["id"].clone(), v["now"].clone()), (json!(true), json!("own-llada"), Value::Null), "{v}");
+    let rx = lab.brain.lab.listen();
+
+    // The checks, in Node's order.
+    for (body, e) in [
+        (json!({}), "Pick one of the diffusion brains."),
+        (json!({ "brain": "own-moe", "prompt": "hi" }), "Pick one of the diffusion brains."),
+        (json!({ "brain": "own-llada", "prompt": "  " }), "Type something to ask."),
+    ] {
+        let r = lab.post("/api/lab/diffusion/try", body);
+        assert_eq!((r.status, r.body["error"].as_str()), (400, Some(e)), "{}", r.body);
+    }
+
+    // Asked: the block fills in, frame by frame, and the last frame is the answer.
+    let r = lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": " Why is the sky blue? ", "steps": "32", "length": 128 }));
+    assert_eq!(
+        r.body["started"],
+        json!({ "brain": "Blocks", "prompt": "Why is the sky blue?", "step": 0, "of": 32, "text": "", "state": "running", "error": "", "seconds": 0 }),
+        "{}",
+        r.body
+    );
+    let now = diffusion_ended(&rx);
+    assert_eq!((now["state"].clone(), now["text"].clone(), now["step"].clone(), now["of"].clone()), (json!("done"), json!("The sky is blue."), json!(32), json!(32)), "{now}");
+    assert_eq!(view()["now"], now);
+    let runs: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-diffusion-cli\t")).collect();
+    let want = ["-m", &dream.to_string_lossy(), "-p", "Why is the sky blue?", "-ub", "384", "-b", "384", "-c", "384", "--diffusion-steps", "32", "--temp", "0", "--seed", "1", "--diffusion-visual", "--diffusion-block-length", "32"].join("\t");
+    assert_eq!(runs, [format!("llama-diffusion-cli\t{want}")]);
+
+    // One at a time; Stop ends it, keeping what it had written.
+    std::fs::write(lab.tools.join("fake.json"), json!({ "reply": "The sky is blue.", "diffusionHang": true }).to_string()).unwrap();
+    let r = lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": "Again?" }));
+    assert_eq!(r.body["started"]["of"], 64, "{}", r.body);
+    // Frames within 0.7 s of the last word sent aren't sent (Node's throttle); the page's view has them.
+    let end = Instant::now() + Duration::from_secs(60);
+    while view()["now"]["text"] != "The sky" {
+        assert!(Instant::now() < end, "{}", view());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(view()["now"]["step"], 32);
+    let r = lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": "Again?" }));
+    assert_eq!(r.body["error"], "A diffusion brain is already writing. Wait for it, or stop it.");
+    let r = lab.post("/api/lab/diffusion/stop", json!({}));
+    assert_eq!(r.body, json!({ "stopped": true }));
+    let now = diffusion_ended(&rx);
+    assert_eq!((now["state"].clone(), now["error"].clone(), now["text"].clone()), (json!("stopped"), json!("You stopped it."), json!("The sky")), "{now}");
+    assert_eq!(lab.post("/api/lab/diffusion/stop", json!({})).body, json!({ "stopped": false }));
+
+    // A runner that fails: its last words.
+    std::fs::write(lab.tools.join("fake.json"), json!({ "reply": "The sky is blue.", "diffusionFail": true }).to_string()).unwrap();
+    lab.post("/api/lab/diffusion/try", json!({ "brain": "own-llada", "prompt": "Once more" }));
+    let now = diffusion_ended(&rx);
+    assert_eq!((now["state"].clone(), now["error"].clone()), (json!("failed"), json!("The diffusion runner stopped (error: out of memory).")), "{now}");
+
+    // Not from the phone.
+    let phone = (lightsmith_brain::lab_diffusion::post)(&lab.brain, &Call { local: false, ..Call::post("/api/lab/diffusion/try", json!({})) });
+    assert_eq!((phone.status, phone.body["error"].clone()), (403, json!("Diffusion brains run on this replicant matrix itself, not from the phone.")));
+    lab.all_stopped();
+}
+
+// ---------------------------------------------------------------- bring in a full-size brain (lab_full.rs)
+
+/// A full-size download's last word (the events until then).
+fn full_ended(rx: &Receiver<Value>) -> Value {
+    let evs = until(rx, |e| e["type"] == "lab-full" && !["downloading", "joining"].contains(&e["full"]["state"].as_str().unwrap_or("")));
+    evs.last().unwrap()["full"].clone()
+}
+
+fn a_full_size_brain_brought_in_from_hugging_face() {
+    let mut lab = lab_home("full", json!({}), json!({}));
+    let rx = lab.brain.lab.listen();
+    let tmp = lab.root.join("big.gguf");
+    write_gguf_file(&tmp, &[k("general.architecture", W::Str("llama".into())), k("general.name", W::Str("Big".into()))], &[]);
+    let bytes = std::fs::read(&tmp).unwrap();
+    let api = |repo: &str| format!("https://huggingface.co/api/models/{repo}?blobs=true");
+    let card = json!({ "cardData": { "license": "apache-2.0" }, "gated": false, "siblings": [
+        { "rfilename": "big-BF16.gguf", "size": bytes.len() }, { "rfilename": "big-Q4_K_M.gguf", "size": 10 }, { "rfilename": "mmproj-big-f16.gguf", "size": 5 },
+    ] });
+    let hub = std::sync::Arc::new(FakeHub {
+        pages: vec![
+            (api("someone/big-GGUF"), 200, vec![], card.to_string().into_bytes()),
+            ("https://huggingface.co/someone/big-GGUF/resolve/main/big-BF16.gguf".into(), 200, vec![("content-length".into(), bytes.len().to_string())], bytes.clone()),
+            (api("someone/weights"), 200, vec![], json!({ "siblings": [{ "rfilename": "model.safetensors", "size": 9 }] }).to_string().into_bytes()),
+            (api("someone/gone-GGUF"), 200, vec![], json!({ "siblings": [{ "rfilename": "gone-F16.gguf", "size": 9 }] }).to_string().into_bytes()),
+            (
+                api("someone/split"),
+                200,
+                vec![],
+                json!({ "cardData": { "license": ["mit"] }, "gated": "auto", "tags": ["license:other"], "siblings": [
+                    { "rfilename": "x/H-BF16-00001-of-00002.gguf", "size": 6e9 }, { "rfilename": "x/H-BF16-00002-of-00002.gguf", "size": 5e9 }, { "rfilename": "H-Q4_0.gguf", "size": 1 },
+                ] })
+                .to_string()
+                .into_bytes(),
+            ),
+        ],
+        asked: Default::default(),
+    });
+    lab.brain.fetch = hub.clone();
+    lab.brain.machine.env.insert("HF_TOKEN".into(), HF_KEY.into());
+
+    // Looked up from its card: the full-size files only, the running ones counted.
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/big-GGUF" }));
+    assert_eq!(
+        r.body,
+        json!({ "ok": true, "kind": "hf", "repo": "someone/big-GGUF", "revision": "", "name": "big-GGUF", "license": "apache-2.0", "licenseKnown": true, "gated": false,
+            "files": [{ "file": "big-BF16.gguf", "gb": 0, "fits": "Fits the Lab's ways (up to 9 GB).", "full": true }], "running": 1 })
+    );
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/weights" }));
+    assert_eq!(r.body["warn"], "someone/weights has safetensors weights, not GGUF files. The Lab can't convert those here yet; look for a -GGUF repo of the same brain.");
+    assert_eq!(r.body["note"], "No licence on its card, so there's no clear right to share what you make from it: keep it private.");
+    // A brain in parts is listed once, by its first part, with the whole size (Node's answers to the same card).
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/split" }));
+    assert_eq!(
+        r.body,
+        json!({ "ok": true, "kind": "hf", "repo": "someone/split", "revision": "", "name": "split", "license": "mit", "licenseKnown": true, "gated": true,
+            "files": [{ "file": "x/H-BF16-00001-of-00002.gguf", "gb": 11, "fits": "Too big for the Lab's ways (they stop at 9 GB); it would only run, not be worked on.", "full": true, "parts": 2,
+                "note": "2 parts; the Lab fetches them all and joins them into one file." }], "running": 1 })
+    );
+    let r = lab.post("/api/lab/full/look", json!({ "input": "hf:someone/split:nope-F16.gguf" }));
+    assert_eq!(r.body, json!({ "ok": false, "error": "someone/split has no full-size file called nope-F16.gguf." }));
+    let r = lab.post("/api/lab/full/look", json!({ "input": "someone/none" }));
+    assert_eq!(r.body, json!({ "ok": false, "error": "Hugging Face has no model called someone/none." }));
+
+    // A part left from before that the server won't continue is thrown away, and the file comes down whole.
+    let dir = lab.root.join("home").join("models").join("bob").join("lab").join("full-size");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("big-BF16.gguf.part"), b"old").unwrap();
+    let r = lab.post("/api/lab/full/get", json!({ "input": "someone/big-GGUF" }));
+    assert_eq!((r.body["state"].clone(), r.body["name"].clone(), r.body["parts"].clone()), (json!("downloading"), json!("big-GGUF"), json!(1)), "{}", r.body);
+    let end = full_ended(&rx);
+    assert_eq!((end["state"].clone(), end["added"]["id"].clone(), end["error"].clone()), (json!("done"), json!("own-big-gguf"), json!("")), "{end}");
+    let got = dir.join("big-BF16.gguf");
+    assert_eq!(std::fs::read(&got).unwrap(), bytes);
+    assert!(!dir.join("big-BF16.gguf.part").exists());
+    // On Bob's list after the brains already there.
+    let own = read(&lab.root.join("home").join("inn").join("bob").join("settings.json"))["ownModels"].clone();
+    let ids: Vec<&str> = own.as_array().unwrap().iter().map(|o| o["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["own-moe", "own-bias", "own-big-gguf"]);
+    assert_eq!(own[2], json!({ "id": "own-big-gguf", "name": "big-GGUF", "gguf": got.to_string_lossy() }));
+    let note = read(&dir.join("big-BF16.from.json"));
+    assert_eq!((note["where"].clone(), note["license"].clone()), (json!("someone/big-GGUF on Hugging Face"), json!("apache-2.0")));
+    // The key went to huggingface.co only, and nothing the Lab wrote holds it.
+    for (url, keyed) in hub.asked.lock().unwrap().iter() {
+        assert_eq!(*keyed, url.starts_with("https://huggingface.co/"), "{url}");
+    }
+    for f in ["home/inn/bob/settings.json", "home/models/bob/lab/full-size/big-BF16.from.json"] {
+        assert!(!std::fs::read_to_string(lab.root.join(f)).unwrap().contains(HF_KEY), "{f} holds the key");
+    }
+
+    // Once here, it isn't fetched again; a file that isn't there fails and leaves no part.
+    let r = lab.post("/api/lab/full/get", json!({ "input": "someone/big-GGUF" }));
+    assert_eq!(r.body["error"], "big-BF16.gguf is already in the Lab's full-size folder. Add it from there instead (paste its path).");
+    lab.post("/api/lab/full/get", json!({ "input": "someone/gone-GGUF" }));
+    let end = full_ended(&rx);
+    assert_eq!((end["state"].clone(), end["error"].clone()), (json!("failed"), json!("There's no file there.")), "{end}");
+    assert!(!dir.join("gone-F16.gguf.part").exists() && !dir.join("gone-F16.gguf").exists());
+    assert_eq!(lab.post("/api/lab/full/stop", json!({})).body, json!({ "stopped": false }));
+}
+
+// ---------------------------------------------------------------- MTP (lab_turbo.rs)
+
+fn mtp_tried_with_a_draft() {
+    let lab = lab_home("turbo", json!({ "reply": "def average(path): ..." }), json!({}));
+    let rx = lab.brain.lab.listen();
+    // A brain of the same family a third of the size or less guesses for the main one.
+    let tiny = lab.root.join("home").join("own").join("tiny.gguf");
+    write_gguf_file(&tiny, &[k("general.architecture", W::Str("qwen3moe".into()))], &[]);
+    let mut cfg = read(&lab.root.join("config.json"));
+    cfg["ownModels"].as_array_mut().unwrap().push(json!({ "id": "own-tiny", "name": "Tiny", "gguf": tiny.to_string_lossy() }));
+    std::fs::write(lab.root.join("config.json"), cfg.to_string()).unwrap();
+
+    let r = lab.post("/api/lab/turbo/plan", json!({ "brain": "own-moe", "draft": "own-tiny" }));
+    assert_eq!(r.body["problems"], json!([]), "{}", r.body);
+    let r = lab.post("/api/lab/turbo/start", json!({ "brain": "own-moe", "draft": "own-tiny", "guess": [4, 2] }));
+    let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["off", "g2", "g4"], "{}", r.body);
+    let done = finished(&rx);
+    assert_eq!(done["ok"], true, "{done}");
+    let runs = lab.runs();
+    let rec = &runs.as_array().unwrap().last().unwrap()["report"]["turbo"];
+    let rows: Vec<Value> = rec["rows"].as_array().unwrap().iter().map(|r| json!([r["label"], r["tps"], r["accept"], r["same"]])).collect();
+    assert_eq!(rows, [json!(["Off", 20, null, true]), json!(["2 ahead", 20, null, true]), json!(["4 ahead", 20, null, true])]);
+    assert_eq!((rec["best"].clone(), rec["guesser"].clone()), (Value::Null, json!({ "id": "own-tiny", "name": "Tiny" })));
+    assert!(rec["saw"].as_str().unwrap().starts_with("MTP didn't make Test Experts faster here."), "{rec}");
+    // Off on its own (a processor-only try allowed), then the draft beside it with the engine's new flag names.
+    let servers: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-server\t")).collect();
+    assert_eq!(servers.len(), 3, "{servers:#?}");
+    assert!(!servers[0].contains("\t-md\t"));
+    assert!(servers[1].contains(&format!("\t-md\t{}\t--spec-draft-n-max\t2\t--spec-draft-n-min\t0\t-ngld\t99\t", tiny.to_string_lossy())), "{}", servers[1]);
+    let kept = read(&lab.root.join("home").join("inn").join("bob").join("lab").join("turbo").join("own-moe.json"));
+    assert_eq!(kept[0]["brain"]["id"], "own-moe");
+    // Use this in Bob: the brain's MTP row.
+    let r = lab.post("/api/lab/turbo/use", json!({ "brain": "own-moe", "draft": "own-tiny", "guess": 4 }));
+    assert!(r.body["line"].as_str().unwrap().starts_with("MTP is on for Test Experts, with Tiny guessing 4 words ahead."), "{}", r.body);
+    assert_eq!(read(&lab.root.join("home").join("inn").join("bob").join("settings.json"))["llamacpp"]["turbo"]["own-moe"], json!({ "on": true, "mtp": false, "draft": "own-tiny", "max": 4 }));
+    lab.all_stopped();
+}
+
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator"].contains(&stem.as_str()) {
+    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "llama-diffusion-cli"].contains(&stem.as_str()) {
         fake(&stem);
         return;
     }
@@ -2160,10 +2620,18 @@ fn main() {
         ("a protocol step and its stop", a_protocol_step_and_its_stop),
         ("a pipeline goes on", a_pipeline_goes_on),
     ];
+    let senses: [(&str, fn()); 6] = [
+        ("eyes attached, tried and measured", eyes_attached_tried_and_measured),
+        ("eyes from Hugging Face, and forgotten", eyes_from_hugging_face_and_forgotten),
+        ("MTP tried with a draft", mtp_tried_with_a_draft),
+        ("the context ladder and the forgetting chat", the_context_ladder_and_the_forgetting_chat),
+        ("a diffusion brain fills its block in", a_diffusion_brain_fills_its_block_in),
+        ("a full-size brain brought in from Hugging Face", a_full_size_brain_brought_in_from_hugging_face),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }
