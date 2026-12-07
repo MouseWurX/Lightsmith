@@ -15,7 +15,7 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_plans.rs` | What a job would do and what stands in its way (plan, estimate, checks) |
 | `lab_writes.rs`, `lab_jobs.rs` | File-only POST jobs: recipes, Compare, the engine pick, the Forge start switch |
 | `lab_run.rs` | The job runner: one Lab job at a time (POST /api/lab/start, /stop), its run in the run list, progress events, starting and stopping helper programs and servers, Peek inside's held engine |
-| `lab_queue.rs` | The job queue and the check after engine updates |
+| `lab_queue.rs` | The job queue and the check after engine updates; takes `make` and `home` jobs too (Lightsmith's, for the assistant's lab_start) |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
 | `lab_ladder.rs` | The Playground's size ladder |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |

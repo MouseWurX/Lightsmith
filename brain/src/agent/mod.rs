@@ -25,6 +25,7 @@ pub mod handoff;
 pub mod hats;
 pub mod house;
 pub mod jsre;
+pub mod lab_tools;
 pub mod live;
 pub mod prompt;
 pub mod request;

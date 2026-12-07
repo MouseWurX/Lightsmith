@@ -90,6 +90,7 @@ flow.rs builds the steps and bodies; where the answers and tool results come fro
 | Loading the brain and its announce | brain-loading.js `ensureModel`, brain-words.js `loadLine` | live.rs `Link::ensure`, `load_line`; `EngineLink` over engine/ |
 | Running a tool: the tool line, the OK card after outside text, the trace step, turn-changed | brain-tool-runs.js `runTool`, `runToolNow`; brain-asking.js `approve`; outside-text.js | live.rs `Live::tool`, `Live::card`; run_tools.rs |
 | The tools | tools.js, together.js, verify.js, made.js, brain-setup-offers.js | run_tools.rs, file_tools.rs, together.rs (MAP step 2 below lists them) |
+| The Lab's tools (Lightsmith's own, "Lab tools in chat", config.json `labChat`; contract docs/lab-tools.md) | none (Bob had none) | lab_tools.rs (the tools, `ROUTES` they may reach, `BrainLab`), lab_tools.json (schemas); offered by tools.rs `Groups::with_lab`; run in live.rs `Live::tool_now` through `Desk::set_lab` |
 | /api/approve, /api/stop, /api/events | server.js, queue-routes.js, brain.js `stop`, `answerApproval` | `Desk::approve`, `Desk::stop`, `Desk::subscribe` and `live::sse` |
 | Saving the chat | brain-chats.js `saveSession`, chats.js `stampMessages` | `Desk::save` |
 
