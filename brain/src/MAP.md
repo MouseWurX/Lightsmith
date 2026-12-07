@@ -18,6 +18,7 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_queue.rs` | The job queue and the check after engine updates |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
 | `lab_ladder.rs` | The Playground's size ladder |
+| `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
 | `lab_usage.rs`, `lab_cut.rs` | The usage map's reads, cut recipes, and the Lab's own cutter |
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
@@ -34,4 +35,4 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_diffusion.rs` | The Playground's diffusion brains: try and stop |
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 
-Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).

@@ -1,7 +1,9 @@
 //! Steps and pipelines (Bob's public/lab-steps-page.js): every Lab method as a step grouped by protocol stage, free
 //! steps run from their card, saved pipelines with their progress and scores, and the run records with a side-by-side
 //! comparison. GET /api/lab/steps, /api/lab/runs, /api/lab/pipelines; POST /api/lab/step/{check,run,stop} and
-//! /api/lab/pipeline/{save,go,skip}.
+//! /api/lab/pipeline/{save,go,skip}. Lightsmith adds each run's lineage to the comparison (parent model, lesson sets
+//! and their hashes, method, cost, the runs that made its inputs) and the lesson ledger (each set's training/heal split
+//! and the lesson filter's counts), both from GET /api/lab/lineage; a brain without that route shows neither.
 use crate::kit::{self, Group, Net, Tool};
 use crate::tools::overview::parts::table;
 use egui::Ui;
@@ -30,8 +32,52 @@ pub fn when(t: &str) -> String { if t.len() >= 16 { t[..16].replace('T', " ") } 
 pub fn minutes(r: &Value) -> Option<i64> { Some(((iso_secs(kit::s(r, "ended"))? - iso_secs(kit::s(r, "started"))?) as f64 / 60.0).round().max(0.0) as i64) }
 fn val(v: &Value) -> String { match v { Value::Null => "-".into(), Value::String(s) if s.is_empty() => "-".into(), Value::Object(_) | Value::Array(_) => v.to_string(), o => kit::num_text(o) } }
 
-/// Two or more run records side by side: (label, values, differs), as Bob's compareRuns.
-pub fn compare_runs(list: &[&Value]) -> Vec<(String, Vec<String>, bool)> {
+fn role_word(r: &str) -> &str { match r { "training" => "trains", "healing" => "heals", _ => "" } }
+
+/// A run's method in words: the step, how it ran, and whether it trains or heals ("LoRA (qlora), trains").
+pub fn method_text(r: &Value, l: &Value) -> String {
+    let m = &l["method"];
+    let mut t = if kit::s(m, "name").is_empty() { kit::s(r, "name").to_string() } else { kit::s(m, "name").to_string() };
+    if !kit::s(m, "how").is_empty() { t = format!("{t} ({})", kit::s(m, "how")); }
+    let role = role_word(kit::s(m, "role"));
+    if !role.is_empty() { t = format!("{t}, {role}"); }
+    t
+}
+
+/// A run's cost in words: dollars and card when rented, "Free (this computer)" for a local step, else "-".
+pub fn cost_text(r: &Value, l: &Value) -> String {
+    let c = if r["cost"].get("usd").is_some_and(Value::is_number) { &r["cost"] } else { &l["cost"] };
+    if let Some(u) = c.get("usd").and_then(Value::as_f64) {
+        let card = kit::s(c, "card");
+        let hours = c.get("hours").and_then(Value::as_f64).map(|h| format!("{} h", kit::num_text(&json!(h))));
+        let extra: Vec<String> = [(!card.is_empty()).then(|| card.to_string()), hours].into_iter().flatten().collect();
+        return if extra.is_empty() { format!("${u:.2}") } else { format!("${u:.2} ({})", extra.join(", ")) };
+    }
+    if kit::b(c, "free") { "Free (this computer)".into() } else { "-".into() }
+}
+
+/// The lesson sets a run used: name, short hash, and a note when the set has changed or is gone since.
+pub fn lessons_text(l: &Value) -> String {
+    let v: Vec<String> = kit::arr(l, "lessons").iter().map(|x| {
+        let mut t = format!("{} {}", kit::s(x, "name"), short(kit::s(x, "id")));
+        if kit::b(x, "gone") { t.push_str(" (removed since)"); } else if kit::b(x, "changed") { t.push_str(" (changed since)"); }
+        if kit::b(x, "neverTrain") { t.push_str(" (never-train)"); }
+        t
+    }).collect();
+    if v.is_empty() { "-".into() } else { v.join(", ") }
+}
+
+/// The runs that made a run's inputs, nearest first ("lessons by PII scrub (run-1)").
+pub fn made_from_text(l: &Value) -> String {
+    let v: Vec<String> = kit::arr(l, "madeFrom").iter().map(|x| format!("{} {} by {} ({})", kit::s(x, "kind"), short(kit::s(x, "id")), kit::s(x, "stepName"), kit::s(x, "run"))).collect();
+    if v.is_empty() { "-".into() } else { v.join("; ") }
+}
+
+/// Two or more run records side by side: (label, values, differs), as Bob's compareRuns, with each run's lineage
+/// (`lineage` is GET /api/lab/lineage's answer, or null when the brain has no such route).
+pub fn compare_runs(list: &[&Value], lineage: &Value) -> Vec<(String, Vec<String>, bool)> {
+    let lin: Vec<&Value> = list.iter().map(|r| &lineage["runs"][kit::s(r, "id")]).collect();
+    let have = lin.iter().any(|l| l.is_object());
     let mut rows: Vec<(String, Vec<String>)> = vec![
         ("Step".into(), list.iter().map(|r| kit::s(r, "name").to_string()).collect()),
         ("State".into(), list.iter().map(|r| state_word(kit::s(r, "state")).to_string()).collect()),
@@ -39,10 +85,19 @@ pub fn compare_runs(list: &[&Value]) -> Vec<(String, Vec<String>, bool)> {
         ("Started".into(), list.iter().map(|r| when(kit::s(r, "started"))).collect()),
         ("Minutes".into(), list.iter().map(|r| minutes(r).map(|m| m.to_string()).unwrap_or_else(|| "-".into())).collect()),
         ("Smoke test".into(), list.iter().map(|r| match r.get("smoke").filter(|s| s.is_object()) { None => "none".into(), Some(s) => match s.get("ok").and_then(Value::as_bool) { Some(true) => "passed".into(), Some(false) => "failed".into(), None => "not run".into() } }).collect()),
-        ("Cost".into(), list.iter().map(|r| r["cost"].get("usd").and_then(Value::as_f64).map(|u| format!("${:.2}{}", u, if kit::s(&r["cost"], "card").is_empty() { String::new() } else { format!(" ({})", kit::s(&r["cost"], "card")) })).unwrap_or_else(|| "-".into())).collect()),
+        ("Cost".into(), list.iter().zip(&lin).map(|(r, l)| cost_text(r, l)).collect()),
         ("Inputs".into(), list.iter().map(|r| kit::arr(r, "inputs").iter().map(|i| format!("{} {}", kit::s(i, "kind"), short(kit::s(i, "id")))).collect::<Vec<_>>().join(", ")).collect()),
         ("Outputs".into(), list.iter().map(|r| kit::arr(r, "outputs").iter().map(|o| format!("{} {}{}", kit::s(o, "kind"), short(kit::s(o, "id")), if kit::b(o, "neverTrain") { " (never-train)" } else { "" })).collect::<Vec<_>>().join(", ")).collect()),
     ];
+    if have {
+        let lineage_rows: Vec<(String, Vec<String>)> = vec![
+            ("Method".into(), list.iter().zip(&lin).map(|(r, l)| method_text(r, l)).collect()),
+            ("Parent model".into(), lin.iter().map(|l| { let p = &l["parent"]; if p.is_object() { format!("{}{}", kit::s(p, "name"), if kit::s(p, "id").is_empty() { String::new() } else { format!(" {}", short(kit::s(p, "id"))) }) } else { "-".into() } }).collect()),
+            ("Lesson sets".into(), lin.iter().map(|l| lessons_text(l)).collect()),
+            ("Made from".into(), lin.iter().map(|l| made_from_text(l)).collect()),
+        ];
+        for (i, row) in lineage_rows.into_iter().enumerate() { rows.insert(1 + i, row); }
+    }
     for f in ["settings", "scores"] {
         let keys: BTreeSet<String> = list.iter().filter_map(|r| r.get(f).and_then(Value::as_object)).flat_map(|m| m.keys().cloned()).collect();
         for k in keys { rows.push((format!("{}: {}", if f == "settings" { "Setting" } else { "Score" }, k), list.iter().map(|r| val(r.get(f).and_then(|m| m.get(&k)).unwrap_or(&Value::Null))).collect())); }
@@ -69,6 +124,8 @@ pub struct Steps {
     pub building: Option<Building>,
     pub picked: BTreeSet<String>,
     pub comparing: bool,
+    /// GET /api/lab/lineage: each run's lineage and the lesson ledger (null until read, or when the brain has none).
+    pub lineage: Value,
 }
 
 impl Steps {
@@ -76,6 +133,7 @@ impl Steps {
         net.get("steps", "/api/lab/steps");
         net.get("runs", "/api/lab/runs");
         net.get("pipes", "/api/lab/pipelines");
+        net.get("lineage", "/api/lab/lineage");
     }
     fn form(&self) -> Value { json!({ "set": self.set }) }
     /// Opens a step's run form and checks it.
@@ -272,7 +330,7 @@ impl Steps {
         let label = if sel.is_empty() { "Compare".to_string() } else { format!("Compare ({})", sel.len()) };
         if ui.add_enabled_ui(sel.len() >= 2, |ui| button(ui, Kind::Secondary, None, &label).clicked()).inner { self.comparing = !self.comparing; }
         if self.comparing && sel.len() >= 2 {
-            let rows = compare_runs(&sel);
+            let rows = compare_runs(&sel, &self.lineage);
             egui::Grid::new("step-compare").striped(true).num_columns(sel.len() + 1).spacing([12.0, 4.0]).show(ui, |ui| {
                 ui.label(widgets::strong("What", SMALL));
                 for r in &sel { ui.label(widgets::strong(&format!("{}\n{}", kit::s(r, "name"), when(kit::s(r, "started"))), SMALL)); }
@@ -287,6 +345,34 @@ impl Steps {
     }
 }
 
+impl Steps {
+    /// The lesson ledger: each set's hash, its training/heal split, the lesson filter's counts and its use in runs.
+    fn ledger(&self, ui: &mut Ui) {
+        let sets = kit::arr(&self.lineage, "sets");
+        if !self.lineage.is_object() { return; }
+        heading(ui, "Lesson ledger");
+        if sets.is_empty() { kit::muted(ui, "No lesson sets yet."); return; }
+        kit::muted(ui, kit::s(&self.lineage, "splitRule"));
+        egui::Grid::new("lesson-ledger").striped(true).num_columns(9).spacing([12.0, 4.0]).show(ui, |ui| {
+            for h in ["Set", "Lessons", "Hash", "Training", "Healing", "Passed", "Failed", "Used in runs", ""] { ui.label(widgets::strong(h, SMALL)); }
+            ui.end_row();
+            for s in sets { for cell in ledger_row(s) { ui.label(cell); } if kit::b(s, "neverTrain") { badge(ui, Status::Bad, "Never train"); } else { ui.label(""); } ui.end_row(); }
+        });
+    }
+}
+
+/// One ledger row's cells, before its never-train mark: set, lessons, hash, training, healing, passed, failed, used.
+pub fn ledger_row(s: &Value) -> Vec<String> {
+    let n = |v: &Value| if v.is_number() { kit::num_text(v) } else { "-".into() };
+    let (passed, failed) = if kit::b(s, "scored") {
+        let un = &s["unscored"];
+        (n(&s["passed"]), if un.as_f64().is_some_and(|u| u > 0.0) { format!("{} ({} not scored yet)", n(&s["failed"]), n(un)) } else { n(&s["failed"]) })
+    } else { ("Not scored yet".into(), "-".into()) };
+    let r = &s["runs"];
+    let used = format!("{} training, {} healing, {} other", n(&r["training"]), n(&r["healing"]), n(&r["other"]));
+    vec![kit::s(s, "name").to_string(), n(&s["count"]), short(kit::s(s, "hash")), n(&s["split"]["training"]), n(&s["split"]["healing"]), passed, failed, used]
+}
+
 impl Tool for Steps {
     fn id(&self) -> &'static str { "steps" }
     fn title(&self) -> &'static str { "Steps and pipelines" }
@@ -297,6 +383,8 @@ impl Tool for Steps {
         match tag {
             "steps" => match kit::settle(r) { Ok(v) => { self.sv = v; } Err(e) => self.msg = e },
             "runs" => match kit::settle(r) { Ok(v) => self.runs = kit::arr(&v, "runs").to_vec(), Err(e) => self.msg = e },
+            // Lineage is Lightsmith's own: a brain without it (an older one) leaves the page as it was, with no error.
+            "lineage" => self.lineage = kit::settle(r).unwrap_or(Value::Null),
             "pipes" => match kit::settle(r) { Ok(v) => self.pipes = v, Err(e) => self.msg = e },
             "check" => match kit::settle(r) { Ok(v) => self.check = v, Err(e) => self.msg = e },
             "run" => { match kit::settle(r) { Ok(_) => { self.open.clear(); self.check = Value::Null; } Err(e) => self.msg = e } self.refresh(net); net.reload_lab = true; }
@@ -315,7 +403,7 @@ impl Tool for Steps {
     }
     fn event(&mut self, ev: &Value, net: &mut Net) {
         // A step job reports its state as it goes; read the step view and the records again.
-        if kit::s(ev, "type") == "lab-step" && !self.sv.is_null() && !net.busy("steps") { net.get("steps", "/api/lab/steps"); net.get("runs", "/api/lab/runs"); net.get("pipes", "/api/lab/pipelines"); }
+        if kit::s(ev, "type") == "lab-step" && !self.sv.is_null() && !net.busy("steps") { net.get("steps", "/api/lab/steps"); net.get("runs", "/api/lab/runs"); net.get("pipes", "/api/lab/pipelines"); net.get("lineage", "/api/lab/lineage"); }
     }
     fn show(&mut self, ui: &mut Ui, net: &mut Net, _lab: &Value) {
         kit::title(ui, "Steps and pipelines", "Every method the Lab has, in the order a full run uses them. Each one also works on its own. Rented steps run a smoke test first and stop the GPU if it fails.");
@@ -342,6 +430,7 @@ impl Tool for Steps {
         }
         self.pipelines(ui, net);
         self.records(ui);
+        self.ledger(ui);
         if kit::act(ui, Kind::Ghost, "Refresh", net.any_busy()) { self.msg.clear(); self.refresh(net); }
     }
 }
