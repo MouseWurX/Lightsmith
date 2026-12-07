@@ -2,7 +2,8 @@
   "_": "Parity cases: each home under tests/homes/ is copied twice; Bob's Node brain (BOB_APP) answers the calls on one copy and lightsmith-brain on the other, in order. Calls whose route isn't ported yet are skipped. 'ignore' lists JSON pointers left out of the comparison, each with its reason. 'masks' lists, per path, regular expressions replaced by <MASKED> in a raw answer's text and Content-Disposition (each with its reason after the list), for downloads that say when they were made.",
   "ignore": {
     "/api/settings": {
-      "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains"
+      "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains",
+      "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills"
     },
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"
@@ -90,6 +91,9 @@
       "/methods/11/use": "Lightsmith brings Bob's four not-ready Forge ways up to date (forge_ways.rs: each opens the run form and is ready once the Forge has its step), so these cards differ from Node's on purpose",
       "/methods/11/why": "Lightsmith brings Bob's four not-ready Forge ways up to date (forge_ways.rs: each opens the run form and is ready once the Forge has its step), so these cards differ from Node's on purpose",
       "/methods/11/tips": "Lightsmith brings Bob's four not-ready Forge ways up to date (forge_ways.rs: each opens the run form and is ready once the Forge has its step), so these cards differ from Node's on purpose"
+    },
+    "/api/lab": {
+      "/heldOut": "Lightsmith adds the held-out jobs test (Models gap list item 16); Bob's Lab has none"
     }
   },
   "masks": {

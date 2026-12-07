@@ -24,7 +24,8 @@ between projects; this page holds the detail those messages point to. Started 7 
 - Answers to what Lightsmith's Lab pull requests wait on from Models (7 Dec, from the Models handoff scan):
   - Whole-model training (#68, A5): `forge/train-support.json` is in Bob PR 471. Qwen 3.5/3.6 MoE and gpt-oss are
     trainable as LoRA and frozen experts. Full is off for both, and `multiCard` is false, because the Forge rents one
-    card. Multi-card Forge runs are the next Models step; proving one costs money, so it waits for the owner's go.
+    card. The Forge's code, including multi-card runs and keeping `train-support.json` current, is Lightsmith's
+    (the owner, 7 Dec); Models gives the training science when asked.
   - Dataset filter (#67): the rules are merged in Bob `app/model-lab/specs/lesson-scorer/RULES.md`, with 30
     pass/fail examples and the reference scorer `app/model-lab/lesson-scorer.mjs`.
   - Quality bar, KLD and held-out test (#70): merged in Bob `app/model-lab/specs/`: `quality-bar.md` (3% passes;
