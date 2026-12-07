@@ -7,6 +7,7 @@ Code map: `brain/src/engine/MAP.md`. Spec and switches: `docs/guppi.md`.
 
 | Map | What this work touches there |
 |---|---|
+| `brain/src/MAP.md` | `gaming.rs`, and the link to the engine map |
 | `brain/src/engine/MAP.md` | `guppi.rs` (new), `args.rs`, `extras.rs`, `server.rs`, `mod.rs`; Gaming mode's `brain/src/gaming.rs` is listed there too |
 | `brain/src/agent/MAP.md` | `live.rs`: the desk's hold for a game, the small-model override, engine notes into the chat |
 | `core/MAP.md` | `src/plugins.rs`: the manifest's `games` key |
@@ -36,8 +37,6 @@ settings and context sizes), `ui/settings-catalog.json` (two settings), `pages/s
 4. PRs #34 (TACCO) and #36 (Everyday) also add `pages/plugins/MAP.md`. Whichever merges later merges main in and
    keeps both sets of rows.
 
-5. #51 removes Alt Codes. Once it merges, merge main into #31 and take the deletions; rerun
-   `lightsmith-make-catalog` (TACCO 0.3.1 stays the only catalog change). Plugins PR #1 is already clean.
 
 ## What failed or was left
 

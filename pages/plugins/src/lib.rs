@@ -253,6 +253,7 @@ fn platform_words(p: &[String]) -> String {
 impl Page for PluginsPage {
     fn id(&self) -> &'static str { PAGE }
     fn title(&self) -> &'static str { "Plugins" }
+    fn words(&self) -> &'static str { "extensions add-ons catalog install" }
     fn icon(&self) -> &'static str { "puzzle" }
     fn slot(&self) -> Slot { Slot::Footer }
 

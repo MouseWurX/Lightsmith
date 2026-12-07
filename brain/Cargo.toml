@@ -20,6 +20,11 @@ regex = { version = "1", default-features = false, features = ["std", "unicode"]
 # pattern into fancy-regex syntax as written, so the checks match what his do. Its defaults are only std, perf and
 # unicode, on top of the regex crate already here.
 fancy-regex = "0.14"
+# Why miniz_oxide: Bob unpacks zips with his own reader (zip.js: OpenSCAD's Windows download, Python's NuGet package,
+# ACE-Step's and TRELLIS.2's code, and any .zip on a Linux without the unzip program), which inflates with Node's zlib.
+# zip.rs reads the zip itself as zip.js does and needs only raw inflate, with a cap on the size it gives. Pure Rust, and
+# already in the workspace's lock file (the shell's picture decoders use it).
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
 # memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
 [target.'cfg(unix)'.dependencies]
@@ -46,4 +51,15 @@ doc = false
 # The engine's life test is its own fake llama-server (see the test), so it runs without libtest.
 [[test]]
 name = "engine_life"
+harness = false
+
+# The Lab job runner's test is its own fake llama-server, llama-imatrix and llama-quantize (see it), so it runs without
+# libtest.
+[[test]]
+name = "lab_run"
+harness = false
+
+# The lesson builder's survey test is its own fake LibreOffice Python (see it), so it runs without libtest.
+[[test]]
+name = "lab_survey"
 harness = false

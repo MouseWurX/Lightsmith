@@ -26,6 +26,9 @@ pub type EnvFn = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 /// The brain's engines and what they need to know about the computer.
 pub struct Engines {
     pub main: Engine,
+    /// The second server beside the main one (llamacpp.js besideServer), for a small brain on the processor (the
+    /// Routines Hand's "Ask the brain" steps). Holds nothing until something asks it.
+    pub beside: Engine,
     /// Environment keys the brain sees (cloud keys, PATH).
     pub env: EnvFn,
     /// process.platform: linux, win32, darwin.
@@ -59,7 +62,7 @@ impl Engines {
     pub fn on(platform: String) -> Self {
         let templates = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("templates"))).unwrap_or_default();
         let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform.clone(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
-        Engines { main: Engine::new(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform, live: true, templates, play: Default::default() }
+        Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform, live: true, templates, play: Default::default() }
     }
 }
 
@@ -67,7 +70,7 @@ impl Engines {
     /// For tests and tools: nothing is read from the computer; keys come from `env`.
     pub fn quiet(env: EnvFn, platform: &str, facts: Facts) -> Self {
         let templates = facts.template_dir.clone();
-        Engines { main: Engine::new(Setup::new(facts, Env::new())), env, platform: platform.into(), live: false, templates, play: Default::default() }
+        Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts, Env::new())), env, platform: platform.into(), live: false, templates, play: Default::default() }
     }
 
     /// Gaming mode's small model and its load, while a game plays.
@@ -88,6 +91,19 @@ impl Engines {
             self.main.set_setup(s);
         }
         self.main.start(cfg, model, o)
+    }
+
+    /// Loads a brain on the second server beside the main one, always on the processor (llamacpp.js chat with
+    /// beside: true passes cpu: true). Node may put the second server on the card when it fits (besidePlace); that is
+    /// not ported, so here it always runs on the processor.
+    pub fn start_beside(&self, cfg: &serde_json::Value, model: &str, ctx: Option<u64>) -> Result<f64, String> {
+        if self.live {
+            let exe = args::exe_path(cfg, &self.platform);
+            let mut s = Setup::new(here(&exe, &self.platform, self.templates.clone()), std::env::vars().collect());
+            s.restart_delay = std::time::Duration::from_millis(1500);
+            self.beside.set_setup(s);
+        }
+        self.beside.start(cfg, model, &Opts { ctx, cpu: true, ..Default::default() })
     }
 }
 

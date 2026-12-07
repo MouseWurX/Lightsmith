@@ -1,0 +1,58 @@
+{
+  "cut": {
+    "sha256": "b56a3b4021e4908d2db780d22d95ab2c2720a52bacf8f4554c6ae6636f1903f9",
+    "folded": null,
+    "kept": null
+  },
+  "cut-one": {
+    "error": "The keep list keeps 1 experts, but this brain picks 2 for every word, so it needs at least 2."
+  },
+  "cut-all": {
+    "error": "The keep list keeps all 4 experts, so there's nothing to cut."
+  },
+  "cut-repeat": {
+    "error": "The keep list for layer 0 has a repeat or a number that isn't an expert."
+  },
+  "fold": {
+    "sha256": "3ec7b02c97dc3abaf90aa7388935a2b33dc8dcd4025b05ae0266ddc9efca1c81",
+    "folded": 4,
+    "kept": 2
+  },
+  "fold-even": {
+    "sha256": "6db15ce74f8028084e22a6310a326fa831d3ccf608ccc29a0c1a8002070ea2bd",
+    "folded": 4,
+    "kept": 2
+  },
+  "fold-bf16": {
+    "sha256": "942d72bab64cc092a567f3cd33485fe725144b7ced5831a3b8c39fd35b924cf6",
+    "folded": 4,
+    "kept": 2
+  },
+  "fold-three": {
+    "sha256": "03190524b08940277800fe61c2860aaa2e6272a2bbca714bb6cce8ae8c4045ee",
+    "folded": 2,
+    "kept": 3
+  },
+  "reader-sight": {
+    "sha256": "fce7f6462b427005434a188705ab62b2d45a4ab33eef7e32ee5be643c4b66b4d",
+    "folded": null,
+    "kept": null
+  },
+  "reader-hearing": {
+    "sha256": "388dc77ceb6118304e91363610471b85947090568b1c781ec5bcba485be5b52e",
+    "folded": null,
+    "kept": null
+  },
+  "counts": {
+    "busiest": [
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        3
+      ]
+    ]
+  }
+}

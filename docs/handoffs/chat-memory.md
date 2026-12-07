@@ -1,0 +1,50 @@
+# Handoff: chat memory (trim old chat, never stop)
+
+PRs: [#33](https://github.com/MouseWurX/Lightsmith/pull/33) (brain, merged), and the Size control and memory meter on
+the chat page (branch `claude/chat-size-17965989121382`, open).
+Bug: "Chat memory stops with 'more than this brain can hold'" in [docs/bob-bugs-dec4.md](../bob-bugs-dec4.md).
+Fixed in the Rust brain only (the owner's pick, 6 Dec).
+
+## Where it stands
+
+- Merged (#33): a chat bigger than the memory leaves its oldest exchanges out in one chunk instead of stopping; a
+  turn too big on its own sets its older tool results aside; only a request bigger than the whole memory stops,
+  saying to raise Size. The saved chat is trimmed in chunks, not one message a turn, so the engine's prompt cache
+  holds. Size is the existing setting `sessionCtx.normal`; the size the engine reports it loaded the brain with
+  wins, so GUPPI's size pick (#31) is followed.
+- Open (second PR): the chat page's header shows a memory meter (how full the memory was on the last reply, from the
+  brain's `chat-fill`) and a Size picker beside it (Auto, 8K to 256K). Auto leaves the size to Lightsmith.
+  Found while building it: the Rust brain refused to chat at all once any Size was saved (`check_settings`), and a Low
+  message always loaded 32K whatever Size said. Now Size is honoured: a Low step and the wake after a job load the
+  brain at Size when it is set (`flow::low_ctx`), else 32K as Bob did.
+- Tested: brain workspace tests (700 passed before #33 merged, 3-system build green); chat page tests and a headless
+  picture of the page (light and dark).
+- Not yet checked in the app.
+
+## Next step
+
+1. Merge the chat page PR once the 3-system build is green.
+2. A person runs a long chat on a real brain on npc: it carries on past the memory with no stop, the meter rises and
+   drops back after a trim, and the prompt cache is reused between trims (unproven in our lab, as we have yet to
+   test). GPU jobs on npc follow the lock-file rule.
+
+## Left for later
+
+- "The biggest that fits" as Auto's size: GUPPI (#31).
+
+## Code map locations
+
+| Where | What |
+|---|---|
+| [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md), "Node behaviour worth knowing" | The deliberate difference: chat memory, and History trimming. |
+| `brain/src/agent/flow.rs` `Turn::fit_memory`, `SET_ASIDE`, `Driver::trimmed` | Fitting each request to the memory; the cut kept for the turn. |
+| `brain/src/agent/chats.rs` `Fit`, `tokens`, `cut_point`, `trim_chunked`, `save_turn` | The chunked trim at save, and the older file. |
+| `brain/src/agent/live.rs` `Desk::run_job`, `Desk::save`, `Live::trimmed` | The memory size used at save, and the turn's cut passed to it. |
+| `brain/src/agent/mod.rs` `stop_plainly`; `check_settings` (Size no longer refused) | A plain stop message, without "not ported yet". |
+| `brain/src/agent/flow.rs` `low_ctx`; `live.rs` `Desk::wake` | Size is the memory a Low step and the wake load the brain with. Test: `size_sets_the_memory_a_low_message_asks_for`. |
+| [brain/tests/MAP.md](../../brain/tests/MAP.md): `prompts.rs`, `live.rs` (`CHUNK_TRIM`) | The brain's tests. |
+| [pages/chat/MAP.md](../../pages/chat/MAP.md): Size and the memory meter rows | The chat page's Size picker and meter (`model.rs` `Fill`, `SIZES`, `size_body`; `view.rs` `memory_meter`, `size_picker`; `lib.rs` `set_size`), and their tests. |
+
+## Failed so far
+
+Nothing.

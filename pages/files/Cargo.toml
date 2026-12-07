@@ -1,0 +1,26 @@
+[package]
+name = "lightsmith-page-files"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's Files page: files the assistant made, with preview, and the References shelf"
+license = "GPL-3.0-only"
+
+[dependencies]
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+lightsmith-shell = { path = "../../shell" }
+lightsmith-ui = { path = "../../ui" }
+serde_json = "1"
+# Picture bytes to and from the brain (/api/thumb, /api/file, /refs/*, POST /api/refs): a connect time limit only.
+ureq = { version = "3", default-features = false }
+# Thumbnails and previews decoded off the drawing thread; pictures added to the shelf are turned upright, kept to
+# 2048 pixels on the long side and stripped of camera details before upload, as Bob's window did.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# Open a file with its own app, and show it in the system's file manager.
+open = "5"
+# The system's own file picker for Add pictures. Linux uses the desktop portal (no GTK needed).
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+
+[dev-dependencies]
+# Pictures of the page with no window (tests/fake_brain.rs), drawn by the same CPU renderer as the app.
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
+resvg = { version = "0.48", default-features = false }

@@ -448,6 +448,10 @@ impl Host for Live {
     }
     fn free(&self) {
         self.brain.stop_engines();
+        // The routines' small model on the engine beside the main one goes too.
+        if let Some(r) = self.brain.routines.get() {
+            r.engines.beside.stop();
+        }
     }
     fn play(&self, _cfg: &Value, model: &str, place: Place) -> Result<(), String> {
         let o = match place {

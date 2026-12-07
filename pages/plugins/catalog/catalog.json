@@ -93,25 +93,25 @@
       "version": "0.3.1"
     },
     {
-      "description": "Find any character by name or code and copy it. On Windows, type any character anywhere: tap Right Ctrl, type its code, press Enter. Off until you turn it on.",
+      "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",
       "files": [
         {
-          "path": "pages/alt-codes.json",
-          "sha256": "24721668f5a8bbf7d81011b50f7ec574c535a09dcd2b5c1cfcde567a607c66e2",
-          "size": 66581,
-          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/alt-codes/pages/alt-codes.json"
+          "path": "pages/everyday.json",
+          "sha256": "8e1b5e9e4e3c974ff6083ea2618d8eb6754bf4b9dd5146e129b85ce095d14761",
+          "size": 128,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/everyday/pages/everyday.json"
         },
         {
           "path": "plugin.json",
-          "sha256": "06c8f94305a25f4f4f30fd56faaadd8346049678780087d36c9efc342f9c15dc",
-          "size": 403,
-          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/alt-codes/plugin.json"
+          "sha256": "4f7e5bb2d848ce6383247f318e0961ec59617fa760e10a35f11bc694569c4273",
+          "size": 327,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/everyday/plugin.json"
         }
       ],
-      "id": "alt-codes",
-      "name": "Alt Codes",
+      "id": "everyday",
+      "name": "Everyday",
       "permissions": [
-        "files"
+        "brain"
       ],
       "version": "1.0.0"
     }
