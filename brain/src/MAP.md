@@ -53,6 +53,19 @@ tool needs `"knowledgeLookup": true` in settings.json.
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
 
+## Cloud brains (`cloud_brains.rs`, `agent/remote.rs`)
+
+A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
+[../../docs/handoffs/cloud-brains.md](../../docs/handoffs/cloud-brains.md).
+
+| File | What it holds |
+|---|---|
+| `cloud_brains.rs` | The services (fixed addresses, key names, where the data goes) and brains (`SERVICES`, `BRAINS`), GET /api/cloud-brains (`list`), POST /api/cloud-brains/use (`use_brain`), the turn's where-it-goes line (`where_line`), the privacy card (`privacy_card`), what the turn needs to reach one (`remote`) |
+| `agent/remote.rs` | One streamed reply from a server elsewhere: the body fitted per service (`adapt`, `Style`), thinking read from the built request (`thinking_of`), the request through `outside::Fetch::send_web` with the key on curl's standard input (`chat`) |
+| `config.rs` `LIGHTSMITH_KEYS` | Settings only Lightsmith has (Bob's generated tables don't list them) |
+| `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
+| `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
+
 ## No data out (`no_data_out.rs`)
 
 The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usage data. Always on, no setting.
