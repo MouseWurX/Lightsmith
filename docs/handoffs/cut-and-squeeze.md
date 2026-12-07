@@ -38,9 +38,14 @@ Not yet checked in the app. Needs the owner (or hardware):
 
 ## Next
 
-1. GPTQ and trellis: no program in Lightsmith or Lamplight writes them today. When the Models project sends the
-   recipes (the heal and WickTrim thread's `brain/src/lab_spec.rs` is the plug-in point for Models specs), add them as
-   Model builder options in `pages/lab/src/tools/build/squeeze.rs` (`NOT_YET`) and a step in `lab_plans.rs`.
+1. GPTQ and trellis: no program in Lightsmith or Lamplight writes them today. Looked for open-source programs to
+   wrap (Dec 7): Brevitas (AMD) does GPTQ but exports only Q8_0, Q4_0, Q4_1 and Q4_K, not the 2-bit types where the
+   Lab's measured gains are. Nari Labs released NariQ files and the loader (Lamplight 0139), not the encoder; the
+   QTIP research code writes its own checkpoint format, not the NariQ format Lamplight loads. The Models project's
+   GPTQ-to-q2_0 and trellis kits (Bob draft branches) are the programs that fit. Once Models hands them over as
+   programs with the `brain/src/lab_spec.rs` contract (docs/lab-recipes.md), wire them here: a spec JSON in
+   `brain/specs/`, a Model builder option in `pages/lab/src/tools/build/squeeze.rs` (`NOT_YET`), a step in
+   `lab_plans.rs`.
 2. Busy/rare expert split: waits for Lamplight's split (draft Lamplight PR 46, "0172" in Bob's notes) to be released.
 3. A quantize-only rental: the Forge makes running files only for the models it cuts. Bob's draft PR 450 (Lab
    Workbench) started a quantize-only rental; not ported.
