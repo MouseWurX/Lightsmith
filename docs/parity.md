@@ -72,7 +72,7 @@ maths in replies, and the plan card. To check one by one against Bob's `app-*.js
 | 2 Projects | in review | [#37](https://github.com/MouseWurX/Lightsmith/pull/37) |
 | 3 Files | merged; not yet checked in the app | [#38](https://github.com/MouseWurX/Lightsmith/pull/38) |
 | 4 Models | merged; not yet checked in the app | [#41](https://github.com/MouseWurX/Lightsmith/pull/41) |
-| 5 Find and Help | not started | |
+| 5 Find and Help | merged; not yet checked in the app | [#40](https://github.com/MouseWurX/Lightsmith/pull/40) |
 | 6 Window-wide switches | not started | |
 | 7 Settings panels | built, merged (#39, #45, #47); not yet checked in the app | [#39](https://github.com/MouseWurX/Lightsmith/pull/39), [#45](https://github.com/MouseWurX/Lightsmith/pull/45), [#47](https://github.com/MouseWurX/Lightsmith/pull/47) |
 | 8 Data tools | not started | |

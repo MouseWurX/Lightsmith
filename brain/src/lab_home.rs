@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 /// lab-playground.js PLAY_MAX_GB: full-size files up to this are made here.
-const PLAY_MAX_GB: f64 = 9.0;
+pub(crate) const PLAY_MAX_GB: f64 = 9.0;
 const MIX_IDS: [&str; 3] = ["even", "slerp", "ties"];
 const LAYER_CHOICES: [&str; 3] = ["strongest", "middle", "all"];
 /// GGUF's array type.

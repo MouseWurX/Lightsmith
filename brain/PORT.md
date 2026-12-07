@@ -77,8 +77,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | hands: schedules | GET /api/hands/schedules | not started: the next run is worked out in the computer's own time zone, which `Machine` does not carry yet (as for rent), and Node renames a schedules.json it can't read while answering |
 | 4 | hands: writes | POST /api/hands/{settings,stop,stop-all,hold,quick,undo,recipes,selftest,pwned,run-recipe,mytools,sandbox,mcp,packs,browser}, POST /api/hands/schedules | not started (cut-over: Hands' running commands, MCP apps, the Windows task) |
 | 4 | lab | GET /api/lab/recipes, /api/lab/measures, /api/lab/brain-scores, /api/lab/runs (lab.rs) | ported, parity on 2 Lab homes (lesson sets of every kind, Challenges scores old and new, measurements, step runs; the Lab off) and 5 older homes; can switch on now (Node reads these files on each call) |
-| 4 | lab-live | GET /api/lab/learn, /api/lab/guard, /api/lab/lessons | ported, parity on the same 7 homes; cut-over: ready, why, wake, busy, brain and ctx are Node's engine in memory (learnBrain); Rust gives Node's answer with no brain loaded |
-| 4 | lab-live: diffusion | GET /api/lab/diffusion (lab_pages.rs) | ported, parity on 2 diffusion homes (the runner in Brain Engine's folder; brains of the diffusion kinds in any case, others and a file that isn't GGUF left out; the Lab off, 403) and the fresh home; cut-over: now (what is writing, or was last) is Node's memory, and Node lists the brains its shop held at start; Rust gives nothing written yet |
+| 4 | lab-live | GET /api/lab/learn, /api/lab/guard, /api/lab/lessons | ported, parity on the same 7 homes; cut-over: ready, why, wake, busy, brain and ctx are the brain Bob has loaded (learnBrain), read from the chat desk's link (lab_learn.rs); with the agent group off, Rust gives Node's answer with no brain loaded |
+| 4 | lab-live: diffusion | GET /api/lab/diffusion (lab_pages.rs) | ported, parity on 2 diffusion homes (the runner in Brain Engine's folder; brains of the diffusion kinds in any case, others and a file that isn't GGUF left out; the Lab off, 403) and the fresh home; cut-over: now (what is writing, or was last) is each server's own memory (lab_diffusion.rs holds Rust's on the Lab), and Node lists the brains its shop held at start |
 | 4 | lab-pages | GET /api/lab/steps, /api/lab/protocol, /api/lab/pipelines (lab_pages.rs) | ported, parity on 2 Forge homes (the Forge found with its scripts, lesson sets cleaned or not, a step job, a protocol job with its log, pairs and sweeps; the Forge named but missing; saved pipelines running, done and not started, with runs older and newer, skipped steps, a step name Bob doesn't know, rented steps packed into blocks, score charts, costs, a pipeline and a run written with a byte-order mark, files that aren't pipelines); can switch on now (Node reads these files on each call) |
 | 4 | lab: the Lab page and the Playground | GET /api/lab, /api/lab/senses, /teach, /best, /plus (lab_view.rs) | ported, parity on lab-brains (brains made of experts, dense, with their own guesser, full size, a reader, files that aren't brains or are empty, a Lab-made brain; runs, recipes, own packs, scores, ladders, scans, the queue, the check after engine updates, taste-test pairs, before-and-after and safety results, attached readers, the teaching kit), the forge homes (senses), fresh, lab and lab-off; cut-over: the run list, the job and the queue are held by the Lab in Rust (read from their files on first use, as Node reads them at start), the full-size download is Node's memory (Rust shows none), and cardGB is the card Node's hardware scan found at start (Rust reads the settings only) |
 | 4 | lab: Playground reads | GET /api/lab/context, /turbo, /watch (lab_view.rs) | ported, parity on the same homes; can switch on now (Node reads these files on each call) |
@@ -98,7 +98,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | lab-plans | POST /api/lab/plan, /estimate, /write/plan, /build/plan, /ladder/plan, /step/check, /protocol/check (lab_plans.rs) | ported, parity on 2 plan homes (lab-plans: brains made of experts at full size and as running files, one that groups its experts, dense ones, a reader that sees and hears and one that only sees, a file that isn't a brain, lesson sets of several skills and one, a set the sweep can score and sets it can't, a Forge with some of its scripts, a Lab brain whose name is taken, past runs and rented runs measured; lab-plans-bare: no engine, no Forge); off by default (group "lab-plans", cut-over: the estimate reads the run list Node holds in memory). See "The Lab's plans" below |
 | 4 | lab-plans: usage | POST /api/lab/usage, /peek (group "lab-plans"), /recipes/apply, /peek/keep (group "lab-writes") (lab_usage.rs) | ported, parity on 2 usage homes and the bare plans home (lab-usage: a brain made of experts with a saved usage map of three things, a full-size one whose router has a bias and a note of experts switched off, tallies with no brain, a null brain, no things and a byte-order mark, a dense brain, a file that isn't a brain, an engine whose build reports its experts through the library beside it; lab-usage-old: an engine build that doesn't, a switch note of another version; lab-plans-bare: no engine, no lesson sets); off by default (cut-over: Peek inside's live switch reads what Node learned from its last question). See "The usage map read back" below |
 | 4 | lab-plans: home ways, guard practice | POST /api/lab/home/plan (group "lab-plans"), /guard/save (group "lab-writes") (lab_home.rs, lab_guard.rs) | ported, parity on the lab-home home (relatives of one full-size brain to mix and stack, brains that differ in kind, height, vocabulary and in keeping one setting per layer, a big one, a running file, a file that isn't a brain, a Lab brain whose name is taken and a file already there; every way to mix, ranges to stack of every shape, the refusal habit with every switch; lessons saved with and without a system line, settings and styles) and on lab-plans-bare (no engine); off by default (cut-over with the Lab's other plans and writes). See "The home ways and guard practice" below |
-| 4 | lab: jobs | POST /api/lab/* (left: write, build, build/sample, mistakes, library/add, guard/chat, learn/*, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save; and the Playground's and My Lab's own jobs: senses/*, full/*, diffusion/*, lessons/*, plus/*, teach/*, turbo/*, context/*, best/*, watch/*) | not started (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter). The rest of the Lab's jobs are ported: see the lab-jobs rows above |
+| 4 | lab: jobs | POST /api/lab/* (left: write, build, build/sample, mistakes, forge/plan, forge/hf, forge/card, forge/start, forge/stop, forge/save; and the Playground's and My Lab's own jobs: lessons/*, plus/*, teach/*, best/*, watch/*) | in progress (cut-over: one Lab job at a time, trial engines, llama-imatrix, llama-quantize, Bob's own cutter). library/add, guard/chat and learn/* are ported (lab_learn.rs, lab_library_add.rs), and so are senses/* (lab_senses.rs), turbo/* (lab_turbo.rs), context/* (lab_context.rs), diffusion/{try,stop} (lab_diffusion.rs) and full/* (lab_full.rs); the rest of the Lab's jobs are ported: see the lab-jobs rows above |
 | 4 | lab: Forge console | GET /api/lab/console, /api/lab/console/choices; POST /api/lab/console/{send,stop,clear,newchat,load,setup,decide,answer,button,allow,hold,tojob,usebob,rentals,rental/plan,rental/end,rental/endpod,rental/takeover} | not started (rented machines: never contacted in tests) |
 | 4 | rent | GET /api/rent (rent.rs) | ported, parity on 6 rent homes (rentals of every service and card, a card named after an object's own names, repeated and broken rentals, limits as text, a ledger with rows this month and before, times and dollars as text, rows that aren't rows; switches, limits and lists of the wrong shapes; a null rental, null limits and a null ledger row; a locked-box home whose key a rental names); cut-over: the machines running, the leftovers found at start, the Hire it approval and the ledger are Node's memory (Rust gives a Node that has hired nothing since it started). A saved rental without a good id answers 501 (Node gives it a new random id on every read) |
 | 4 | rent-writes | POST /api/rent/{settings,add,find,price,edit,remove,stop,stop-leftover,check,answer,forget} (rent.rs) | ported, parity on the same homes (each privacy card before a service goes on, adds refused and made with and without the slot, Find it and Check the price without a key or at a plain address, edits refused and made, removing the slotted rental); off by default (cut-over group). Find it and Check the price ask the service's model list through `Outside` only with that service's key (unit-tested with a fake; tests never reach a service). Rust starts and stops no machine: Stop answers with nothing stopped, Stop on a leftover answers 404, Look again answers 501 when a machine service is on with its key (Node asks the service), and the Hire it card is always too old (the cards are made in an agent turn on Node) |
@@ -1093,6 +1093,115 @@ here counts, serves or switches. Node behaviour kept:
 - Node behaviour kept: the user-folder rule wants a single slash between "Users" (or "home") and the name, so a
   Windows path inside the JSON text of a lesson, where each backslash is doubled, is not caught; the zip's time is the
   computer's local time, two seconds a step.
+
+## Learn, the guard's sandbox and Add a set (lab_learn.rs, lab_library_add.rs, lab_library.rs, lab_hf.rs)
+
+- POST /api/lab/learn/<kind> is lab-learn.js runLearn: tokens, next (the next words and how sure the brain is) and
+  temperature (three tries at each temperature), on the brain Bob has loaded now. With the Lab off it is 403 "The Lab
+  is off."; a kind it doesn't know, or a brain that isn't ready, is 400 with Node's words. Asked from any device.
+- POST /api/lab/guard/chat is lab-routes.js guardChat: one sandbox turn (the system words and up to the last turns,
+  cleaned as lab-guard.js cleans them, shared with the guard practice in lab_guard.rs clean_sandbox) on the brain Bob
+  has loaded, `{ ok, text, turns }`, or `{ ok: false, why }` when no brain is ready or the engine answers other than
+  200 ("My engine said N.").
+- "The brain Bob has loaded" (learnBrain) is the brain the chat desk's link holds, so these need the agent group; with
+  it off, the cards say no brain is ready. The Lab page's learn, guard and lessons views (GET /api/lab?...) read the
+  same live fields now (ready, why, wake, busy, brain, ctx) instead of always idle.
+- POST /api/lab/library/add is lab-forge-jobs.js addLibrarySet, on this computer only: a .jsonl or .json file here
+  (quotes around the path are dropped), or one file of a Hugging Face dataset (lab-hf.js parseHfRef and hfLookup,
+  through the brain's Fetch), made into <lab>/lessons/added-<name>/ (lessons.jsonl, toolsets.json, added.json) and
+  broken into parts (lab_library.rs analyze, parts.json). lab_library.rs is the same file as on the Forge branch.
+- Divergences, on purpose:
+  - The engine calls are streamed with a connect timeout and the /health check while the engine is quiet; Node gives
+    them 120 seconds whole (180 for the sandbox turn). Thinking is off for the sandbox turn, as Node asks.
+  - Bob's own engine's count of calls in flight (what Keep Bob light reads) isn't raised for these calls.
+  - A JSON file that ends too soon reads "Unexpected end of JSON input", as V8 says; other broken JSON reads as
+    serde's error, not V8's.
+  - The Hugging Face lookup is ported here and on the Forge branch (forge.rs); one of the two goes when they meet.
+- Node behaviour kept: a row with the role "constructor" loses its role, and a "__proto__" row is read as `{}`; a
+  lesson met twice keeps its first place; a name is cut to 60 characters and a name already used gets "-2", "-3";
+  a file's byte-order mark and Windows line ends are dropped; the person's HF_TOKEN goes only to huggingface.co.
+
+## Give it eyes, MTP and how much it can hold, the jobs (lab_senses.rs, lab_turbo.rs, lab_context.rs, lab_play.rs)
+
+- POST /api/lab/senses/{match,check,attach,try,measure,noeyes,plan,save,lessons,forget} is lab-senses-route.js
+  sensesRoute (the pure parts from lab-senses.js). Every one but match and plan is this computer's only. A reader is
+  a file here, a catalogue reader, one already here (readersHere), a Hugging Face name, file or link, or another https
+  link to a .gguf (parseSource); one far away is checked from its first 8 MB (then 48) through the brain's Fetch,
+  never downloaded whole for that. Attach is a Lab job: check, the reader used where it is or downloaded into
+  <models>/lab/senses/<repo or host>/ (sha256 checked for a catalogue reader, a partial file never kept), then the
+  pair registered (made.json, Settings' llamacpp.models, senses/attached.json). Try holds the Lab's job while one
+  question is asked on a server of its own; Measure is a Lab job (the picture and sound packs, then the quick quiz),
+  kept in senses/measures.json (the newest 200). Forget deletes a reader only when the Lab downloaded it and no
+  other pair uses it. Sharpen only writes a Forge plan (forge-plans/<run>.json).
+- POST /api/lab/turbo/{plan,start,use} is lab-turbo.js turboRoute through lab-pages.js pagesRoute (lab_play.rs
+  pages_post: the Lab off is 403 "The Lab is off."; a request no page knows is 404 "no"; start and use only from this
+  computer). Start is a Lab job: MTP off, then on at each guess length, each on a server of its own (the draft beside
+  the main brain with the engine's new flag names, card only); results in turbo/<brain>.json (the newest 10). Use
+  writes Settings' llamacpp.turbo[<brain>] (null when switched off, as Node keeps it).
+- POST /api/lab/context/{plan,start,use} is lab-context.js contextRoute through the same pagesRoute. Start is a Lab
+  job on one server (sized for the biggest length, and 8K when the forgetting chat is asked for, plus 1K; flash
+  attention and the squeeze's cache type; YaRN arguments when stretched): at each length a haystack with a note at
+  a quarter, half or three quarters of the way, asked for the note and then for 100 words; then, if asked, the
+  20-turn chat whole and in a 2K window (the turns counted by the server's /tokenize). Results in
+  context/<brain>.json (the newest 10). Use writes Settings' brainCtxOn and brainCtx[<brain>] (and brainCtxStretch
+  when the size is past what the brain was made for). GET /api/lab/context is the same contextView the jobs plan
+  from (lab_view.rs context_view).
+- Divergences, on purpose:
+  - Each question and answer is streamed with a connect timeout and the /health check while the engine is quiet;
+    Node gives a sense question 180 seconds whole and a chat ten minutes; context's token counts are streamed the
+    same way (Node: 30 seconds whole).
+  - The picture pack's PNGs are stored without compression; Node deflates them. The pixels are the same (a unit test
+    compares every picture's rows and every sound's bytes with Node's), so the built-in lessons' PNG files differ in
+    their bytes only. The sounds use the computer's own sin: identical to Node's on Linux x86_64; elsewhere that is
+    unproven in our lab, as we have yet to test.
+  - Shown paths (lessons' folder and file, match's reader paths) go through Machine::path_text.
+  - A POST to a senses path Node doesn't know falls through to Rust's own not-found answer; Node answers 404 "no"
+    from its page route. GET on a senses POST path likewise. Turbo and context answer 404 "no" as Node does.
+- Node behaviour kept: a pair takes over the brain it was made from in the Lab's list (labBrains lists one brain per
+  file, the catalogue's first), so that own brain can't be picked again until the pair is forgotten; an own brain's
+  jobs are [] (truthy), so a pair with eyes gets ["eyes"], not ["bob", "eyes"]; a forgotten pair's Settings row is
+  kept as null; a name in hf: form with "@main" keeps no revision; Sharpen's "brainRepo" must be a whole repo
+  (owner/name), and "Qwen/Qwen3-4B@main" without hf: is not one; the time cap note counts 0 and NaN as no cap.
+  Context's plan counts any truthy "forget" ("yes") toward the size it must fit, but only true runs the forgetting
+  chat; "sizes" may be one number or a list of numbers and number strings.
+
+## Diffusion brains, the runner (lab_diffusion.rs)
+
+- POST /api/lab/diffusion/try and /stop are lab-diffusion.js diffusionRoute's POST half: the Lab off is 403 "The
+  Computer Science Lab is off."; from the phone, 403. Try checks, in Node's order, one already writing, a Lab job,
+  Gaming, the runner (llama-diffusion-cli in the built-in engine's or Brain Engine's folder), the brain (a GGUF of a
+  diffusion kind), the question (trimmed, the first 2000), then Bob's brain on the card ({ needUnload, names }
+  unless "unload" is true). The runner starts in its own folder with diffusionArgs; its screen is read as frames
+  (readFrames) and the newest is broadcast as lab-diffusion at most every 0.7 seconds, and at the start and the end.
+  Stop ends it (asked to end, then killed after 5 seconds) and keeps what it had written. GET /api/lab/diffusion's
+  now is what is writing, else the last one written.
+- The runner is held as one of the Lab's programs, so the Lab going stops it; its reading threads hold the Lab
+  weakly.
+- Divergences, on purpose: the 8e6 cap on the kept screen output counts bytes, not UTF-16 units (Node keeps only the
+  newest frame past it either way); a runner that can't start is failed at once rather than on Node's later
+  'error' event (the answer is the same: started, then failed with "The diffusion runner stopped."). GET on try or
+  stop falls through to Rust's own not-found answer; Node answers 404 "no".
+
+## Bring in a full-size brain (lab_full.rs)
+
+- POST /api/lab/full/{look,get,stop,add} is lab-fullsize.js fullSizeRoute (with lab-split.js partsOf and
+  joinParts, and own-models.js inspectOwn and ownId, now models.rs inspect_own and own_id). The Lab off is 403 "The
+  Computer Science Lab is off."; Look works from the phone (the path left out), the rest only here. Look reads a file
+  here (inspectOwn; a brain in parts by its first part, with the parts that are missing), a link (its size from a
+  one-byte Range request) or a Hugging Face card (api/models/<repo>?blobs=true, the key only to huggingface.co, no
+  redirect followed): its full-size GGUF files with their sizes, a brain in parts once with the whole size. Get
+  downloads the one picked (or the only one) into <models>/bob/lab/full-size through a .part, picking up a part
+  left from before with a Range request when the server continues it; a brain in parts is joined with
+  llama-gguf-split and its parts deleted, or kept and the first part added when the join can't happen. Add puts the
+  file on Settings' ownModels (own-<name>, -2 and on when taken) with <name>.from.json beside it. Progress goes out
+  as lab-full events at most every 1.5 seconds, and at the start, the join and the end.
+- The download's state is held on the Lab (the download now and the last one); its thread holds the Lab weakly, so a
+  Lab that goes ends it. Stop also cuts the connection, so a quiet server can't hold it.
+- Divergences, on purpose: Node clears its brain's cached catalogue names after an add (lab.brain.catalogNames);
+  this port doesn't touch that cache. A file name that doesn't decode (a bad % escape) is kept as it is; Node's
+  decodeURIComponent throws. On Windows the free-space check is skipped (host.rs disk_free; unproven in our lab, as
+  we have yet to test). A POST to another /api/lab/full/ path falls through to Rust's not-found answer, as Node's
+  route also passes it on; GET on these paths does too, where Node answers 404 "no".
 
 ## Hands (hands.rs)
 

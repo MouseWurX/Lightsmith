@@ -431,7 +431,7 @@ pub fn find_tool(cfg: &Value, m: &Machine, id: &str) -> (bool, PathBuf) {
 }
 
 /// GET /api/lab/diffusion: the runner found or not, the brains that write a whole block at once, the step and length
-/// picks. now (what is writing, or the last one written) is Node's memory: Rust gives nothing written yet.
+/// picks, and now (what is writing, or the last one written: lab_diffusion.rs).
 pub fn get_diffusion(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
     if !crate::lab::lab_on(&cfg) {
@@ -451,5 +451,5 @@ pub fn get_diffusion(b: &Brain, _c: &Call) -> Reply {
         brains.push(json!({ "id": x["id"], "name": x["name"], "arch": info.arch, "sizeGB": size }));
     }
     let why = if found { String::new() } else { js::string_or_empty(crate::voice::tables()["labTools"]["diffusion"].get("missing")) };
-    Reply::ok(json!({ "tool": found, "toolWhy": why, "brains": brains, "steps": d["steps"], "lengths": d["lengths"], "now": null }))
+    Reply::ok(json!({ "tool": found, "toolWhy": why, "brains": brains, "steps": d["steps"], "lengths": d["lengths"], "now": crate::lab_diffusion::state(b) }))
 }

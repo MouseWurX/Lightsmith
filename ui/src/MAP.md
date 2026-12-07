@@ -14,3 +14,5 @@ pages own those.
 | Forms for multi-value settings (spec-driven dialog) | `form.rs` (`Form`, `path_of`, `get`, `set`, `check`); specs in `pages/settings/forms.json` |
 | Back up or restore, Health page, Pair a phone (dialogs with their own steps) | `panels.rs` (`Backup`, `Health`, `Phone`, `Request`, `refused`, `ago`) |
 | Pictures of screens with no window | `bin/lightsmith-shot.rs` (`--features shot`) |
+| Find anything (Ctrl+K): ranking ported from Bob's find.js, the dialog | `find.rs` (`Item`, `rank`, `Find`) |
+| Help (F1): reads `../help.md`, settings reference made from the catalog, search, the Help screen | `help.rs` (`parse`, `settings_reference`, `all_topics`, `matching`, `Help`); topics in `../help.md` |

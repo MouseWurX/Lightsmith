@@ -10,3 +10,5 @@ The Activity page: tasks, the model's state and downloads (Bob's Tasks panel, No
 
 Brain routes used: GET `/api/queue`, POST `/api/queue/{move,retry,pause,resume,cancel,remove,clear}`, GET `/api/downloads`,
 POST `/api/models/{move,pause,resume,cancel,remove,clear}`.
+
+Help topic: `## Activity {#activity}` in `ui/help.md` (F1 on this page opens it).

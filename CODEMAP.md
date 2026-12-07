@@ -6,11 +6,14 @@ detail; this file links them all.
 
 ## Maps
 
+- [app/MAP.md](app/MAP.md): the main window, the rail and the page list.
+- [shell/MAP.md](shell/MAP.md): the contract between the window and its pages.
 - [brain/PORT.md](brain/PORT.md): the brain, route group by route group.
 - [brain/src/MAP.md](brain/src/MAP.md): the Rust brain's modules.
 - [brain/src/agent/MAP.md](brain/src/agent/MAP.md): the agent loop (the chat turn).
 - [brain/tests/MAP.md](brain/tests/MAP.md): the brain's tests, parity homes and goldens.
 - [pages/activity/MAP.md](pages/activity/MAP.md): Activity: tasks, the model's state, downloads.
+- [pages/help/MAP.md](pages/help/MAP.md): Help (F1) and Find anything (Ctrl+K).
 - [pages/files/MAP.md](pages/files/MAP.md): Files: made files and the References shelf.
 - [pages/models/MAP.md](pages/models/MAP.md): Models: catalog with fit, downloads, models on this computer, roles.
 - [pages/tools/MAP.md](pages/tools/MAP.md): Tools and Routines.
@@ -26,6 +29,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): brain port slice 6, the Lab's job runner (#30).
 - [chat-memory.md](docs/handoffs/chat-memory.md): trim old chat, never stop (#33).
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): the Everyday plugin (#36).
+- [find-and-help.md](docs/handoffs/find-and-help.md): Find anything and Help (#40).
 - [files-page.md](docs/handoffs/files-page.md): the Files page (#38).
 - [models-page.md](docs/handoffs/models-page.md): the Models page (#41).
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): no needless brain swaps in One brain mode (#32).
@@ -64,6 +68,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `pages/activity/src/model.rs` | Activity rules with no drawing: which buttons each task or download gets, their wording, and the call each sends. |
 | `pages/lab/src/lib.rs`, `kit.rs` | The Lab page and the tool contract its tools share (owner review area). |
 | `pages/lab/src/tools/*` | One module per Lab tool (Forge, builder, datasets, benchmarks, fine-tuning, quantization ladder, router tracing and more); `tools/mod.rs` lists them in order. |
+| `pages/help/`, `ui/help.md` | Help (F1) and Find anything (Ctrl+K); every page adds a `## Title {#page-id}` topic to `ui/help.md`. |
 | `pages/files/` | Files: what the assistant made, with preview and open-in-folder, and the References shelf; see its MAP.md. |
 | `pages/models/` | Models: the catalog with fit to this computer, downloads, models on this computer, roles; see its MAP.md. |
 | `pages/tools/` | Tools (Hands: folders, recipes, file jobs, made tools, connected apps, schedules) and Routines (list, runs, step editor, n8n import); see its MAP.md. |

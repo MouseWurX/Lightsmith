@@ -65,6 +65,10 @@ struct St {
     queue: Option<crate::lab_queue::Held>,
     /// Whether the queue's timer was started for this Lab.
     queue_timer: bool,
+    /// The Diffusion page's question: what is writing, and the last one written (lab_diffusion.rs).
+    diffusion: crate::lab_diffusion::Slot,
+    /// Bring in a full-size brain: the download now, and the last one (lab_full.rs).
+    full: crate::lab_full::Slot,
 }
 
 #[derive(Default)]
@@ -125,6 +129,16 @@ impl Lab {
     pub(crate) fn arm_queue_timer(&self) -> bool {
         let mut st = self.lock();
         !std::mem::replace(&mut st.queue_timer, true)
+    }
+
+    /// The Diffusion page's question, looked at or changed under the Lab's lock.
+    pub(crate) fn diffusion<R>(&self, f: impl FnOnce(&mut crate::lab_diffusion::Slot) -> R) -> R {
+        f(&mut self.lock().diffusion)
+    }
+
+    /// The full-size download, looked at or changed under the Lab's lock.
+    pub(crate) fn full<R>(&self, f: impl FnOnce(&mut crate::lab_full::Slot) -> R) -> R {
+        f(&mut self.lock().full)
     }
 
     /// Whether a Lab job runs now (Node's `Boolean(this.job)`).
