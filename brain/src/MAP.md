@@ -36,3 +36,17 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 
 Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+
+## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
+
+Lightsmith's own, not part of Bob. Off by default twice over: the route group is off until switched on, and the model's
+tool needs `"knowledgeLookup": true` in settings.json.
+
+| File | What it holds |
+|---|---|
+| `knowledge.rs` | Plugin fact files (plugin.json `knowledge`, JSON lines), your Topics and older chat, searched with BM25; kept until a file changes; GET /api/knowledge; the tool's answer |
+| `agent/tools.rs` `lookup_tool` | The tool's schema, last in the list so Bob's tools before it are unchanged |
+| `agent/run_tools.rs` | Runs `lookup` (look-only); `agent/handoff.rs` marks it read-only |
+| `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
+
+Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).

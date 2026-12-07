@@ -23,6 +23,8 @@ tokio = { version = "1.54", default-features = false, features = ["rt", "net", "
 h2 = "0.4"
 http = "1"
 bytes = "1"
+# TACCO speaks callouts with the player Chat uses for spoken replies (one audio path for the whole app).
+lightsmith-page-chat = { path = "../chat" }
 
 # Why libc: Everyday's today card shows times on this computer's clock (its local offset, read the same way as the
 # brain's, brain/src/config.rs). Already in the workspace's lock file.
