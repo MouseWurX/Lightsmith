@@ -1,4 +1,5 @@
-//! Pictures of the Lab against the fake brain, for review, in a 1280 by 800 window beside the app's rail.
+//! Pictures of the Lab against the fake brain, for review, in a 1280 by 800 window beside the app's rail (the strip
+//! of the tucked-away main menu is left blank here; pictures of the real window come from running the app).
 //! Ignored by default:
 //!   SHOTS=out-dir cargo test --release -p lightsmith-page-lab --test shots -- --ignored
 mod support;
@@ -18,8 +19,9 @@ fn shot(h: &mut Harness, width: f32, file: &str) {
     for _ in 0..5 {
         ctx.set_pixels_per_point(scale);
         let out = ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(Default::default(), size)), ..Default::default() }, |ui| {
-            // The app's rail and page margin (app/src/main.rs), so the page gets the width it gets in the app.
-            egui::Panel::left("rail").resizable(false).exact_size(208.0).show_inside(ui, |_| {});
+            // The app's rail while the Lab is in front (app/src/main.rs: tucked main menu, then the Lab's tool list)
+            // and its page margin, so the page gets the width it gets in the app.
+            egui::Panel::left("rail").resizable(false).exact_size(308.0).show_inside(ui, |ui| { ui.add_space(0.0); ui.horizontal_top(|ui| { ui.add_space(84.0); ui.vertical(|ui| h.page.side_menu(ui, &mut h.cx)); }); });
             egui::CentralPanel::default().frame(egui::Frame::new().inner_margin(egui::Margin::same(24))).show_inside(ui, |ui| h.page.show(ui, &mut h.cx));
         });
         let prims = ctx.tessellate(out.shapes, out.pixels_per_point);

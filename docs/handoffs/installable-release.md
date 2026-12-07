@@ -6,6 +6,7 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 
 - [packaging/MAP.md](../../packaging/MAP.md): the Windows installer script and the Kit workflow steps that build,
   test and publish it.
+- [app/MAP.md](../../app/MAP.md) `App::rail` and [shell/MAP.md](../../shell/MAP.md) `Page`: the Lab menu in the rail.
 - [pages/lab/MAP.md](../../pages/lab/MAP.md): Model builder job cards (`Build::jobs`, `job_columns`), the guard test
   and the picture test.
 - `.github/workflows/kit.yml`: step "Windows installer", artifact `lightsmith-setup-windows-x64`, job `preview`.
@@ -22,11 +23,22 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
    card was as wide as its sentence and the row ran far past the page (2196 px of content in an 824 px page at a
    1280 px window). Now the cards pick one to three columns by width, wrap their text, and share a height per row.
 
+3. **The Lab's tool list moves into the left menu** (Squeak's design, 7 December 2026). While the Lab is in front,
+   the main menu tucks into a 72 px strip at the left edge showing the start of each name, fading out; a click
+   anywhere on the strip brings the full main menu back, and picking a page (or the Lab again) returns to normal.
+   The Lab gains about 120 px of width at any window size. Leaving the Lab and coming back keeps everything: the
+   window builds each page once and keeps it, and jobs run in the brain, so nothing typed, shown or running is lost.
+   Code: `Page::has_side_menu` / `side_menu` (shell), `App::rail` (app), `LabPage::side_menu` (Lab).
+
 ## How it was tested
 
 - `job_cards_stay_inside_the_page_at_1280_and_1024_px` (pages/lab/tests/make.rs) passes, and fails on the old code
   (content reached 2196.5 of 824 px).
 - Pictures at 1280 and 1024 px from `pages/lab/tests/shots.rs` checked by eye.
+- The real app (Linux, virtual 1280 by 800 screen, a fake brain answering `/api/lab`): opened the Lab, picked Model
+  builder, clicked the strip (main menu back, Lab still showing Model builder), went to Chat, came back to the Lab
+  (Model builder still open). Pictures in the pull request.
+- `leaving_the_lab_and_coming_back_keeps_the_open_tool_and_follows_jobs_meanwhile` (pages/lab/tests/page.rs).
 - The installer: Kit run 47753439057 on this branch (7 December 2026, no publish) passed on all three systems. The
   Windows runner had no Inno Setup, so Chocolatey installed 6.7.1; the installer compiled, installed silently, had
   every checked file, and uninstalled cleanly. Installer about 43 MB (artifact `lightsmith-setup-windows-x64`).
