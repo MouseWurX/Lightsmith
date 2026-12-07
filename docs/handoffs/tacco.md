@@ -33,13 +33,25 @@ Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged),
   thresholds, and the Game.log wording (from voidput/sc-telemetry's catalog, MIT, PTU 5.0).
 - Tested: `cargo test --release -p lightsmith-page-plugins` with a fake voice and a written Game.log.
 
-## The owner's plan for what comes after (the owner, 2026-12-07)
+## Voice commands (2026-12-07, open PR)
 
-Voice commands next: switch NAV, SCM, mining, salvage and scanning modes, engage quantum, gear, lights and power
-through the game's own actions (needs `server.game.telemetry.trigger.actions.enabled = 1`); the speed limiter by
-keypresses ("Set speed 150", "Limiter quarter" = 25 %, saying "increasing velocity" or "decreasing velocity"); macros
-you set up; wiggle (stay in the game while away) and auto-run, both off by default, with no warning text (the owner: "a
-steel ball bearing on my W key" does the same; VoiceAttack is allowed).
+- Voice commands switch (off by default, saved): hold the push-to-talk key (default `mouse5`), speak, let go. Speech
+  goes to the brain's `/api/transcribe`; `command.rs` turns the words into a command; the reply is spoken.
+- Game actions (`live/action.rs`, `TriggerGameAction`): navigation, SCM, mining, salvage, scanning and quantum modes,
+  engage quantum, gear up and down, lights on and off, flight ready, power on and off. Only that list is ever sent
+  (no self-destruct, eject or emergency exit). Turning Voice commands on sets
+  `server.game.telemetry.trigger.actions.enabled = 1` in each user.cfg that already has our block (0 when off).
+- Keypresses (`macros.rs`, `keys.rs`, Windows `SendInput` scan codes): "set speed 150" taps the speed limiter keys
+  (mouse wheel by default, editable) while watching the ship's speed and says "Increasing velocity" or "Decreasing
+  velocity"; "limiter quarter/half/three quarters/full/N percent" goes to the bottom and counts notches up; macros
+  ("phrase: steps", one per line); Wiggle and Auto-run switches (off by default, not saved, no warning text) plus
+  "wiggle on", "auto run on", "auto walk on", "stop". Pressing back yourself stops auto-run.
+- Unproven in our lab, as we have yet to test: action names and the trigger call (sc-telemetry notes, PTU 5.0), the
+  limiter's 20 notches from bottom to top, whether the limiter follows mouse wheel notches one for one, push-to-talk
+  with the game in front. "Set speed" needs the throttle forward, since the game doesn't report the limiter's value.
+- Tested: `cargo test --release -p lightsmith-page-plugins` (121): command words, macros, hands with a fake keyboard
+  and a pretend ship, the trigger call against a fake game server, push-to-talk with fake ears. The Windows key code
+  was type-checked for x86_64-pc-windows-gnu; CI builds it on Windows.
 
 ## Next step
 

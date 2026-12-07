@@ -5,6 +5,7 @@
 //! survives a missing server, a changed schema (unknown fields are skipped) and a damaged message.
 pub mod client;
 pub mod decode;
+pub mod action;
 pub mod discover;
 pub mod gamelog;
 pub mod pb;
@@ -68,6 +69,8 @@ pub struct Run<'a> {
     pub speak: &'a AtomicBool,
     /// Where callouts go to be spoken, if anywhere.
     pub voice: Option<Sender<super::callouts::Callout>>,
+    /// The ship's speed now, for setting the speed limiter (None when not seated in a ship).
+    pub speed: Option<std::sync::Arc<std::sync::Mutex<Option<f64>>>>,
     pub stop: &'a AtomicBool,
     pub tx: &'a Sender<Msg>,
     pub wake: &'a dyn Fn(),
@@ -115,6 +118,9 @@ pub fn run(r: Run<'_>, mut engine: Callouts) -> bool {
                 state.comms = tail.zones.comms;
             }
             let t = start.elapsed().as_millis() as u64;
+            if let Some(sp) = &r.speed {
+                if let Ok(mut v) = sp.lock() { *v = state.ship.as_ref().and(state.speed); }
+            }
             let now = engine.step(t, &state, r.speak.load(Ordering::Relaxed));
             if let Some(v) = &r.voice { for c in &now { let _ = v.send(c.clone()); } }
             said.extend(now);
@@ -229,7 +235,7 @@ mod tests {
         let (tx, rx) = channel();
         let (speak, stop) = (AtomicBool::new(true), AtomicBool::new(false));
         let stopper = std::thread::scope(|s| {
-            let h = s.spawn(|| run(Run { source: Source::Address(addr), names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, voice: None, stop: &stop, tx: &tx, wake: &|| {} },
+            let h = s.spawn(|| run(Run { source: Source::Address(addr), names: decode::tests::names(), record_to: Some(rec.clone()), speak: &speak, voice: None, speed: None, stop: &stop, tx: &tx, wake: &|| {} },
                 Callouts::new(rules, Settings { quiet_ms: 0, dedup_ms: 5_000 })));
             // The fake game closes after its frames; stop once it has been lost.
             let mut said = Vec::new();
