@@ -14,6 +14,11 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+// The off switches for usage data, shared with the brain by path (the window does not depend on the brain crate).
+#[path = "../../brain/src/no_data_out.rs"]
+#[allow(dead_code)]
+mod no_data_out;
+
 const TAG: &str = "\u{1}bob ";
 
 /// What the brain asks the window for, handed to the drawing thread.
@@ -164,6 +169,7 @@ fn start_core(host: &Host, exe_dir: &Path, public: u16, inner: u16) -> u16 {
     let home = brain_home(inner);
     let mut cmd = Command::new(&core);
     cmd.args(core_args(public, inner, home.as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+    no_data_out::apply(&mut cmd);
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
     let Ok(mut child) = cmd.spawn() else {
@@ -240,6 +246,8 @@ pub fn start(host: &Arc<Host>, tx: Sender<Ask>, wake: impl Fn() + Clone + Send +
         .env("BOB_APP_ROOT", &root).env("BOB_APP_DIR", &exe_dir).env("BOB_LIGHT", "1")
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
     if node_mode { cmd.env("ELECTRON_RUN_AS_NODE", "1"); }
+    // Bob's brain passes its environment to what it starts (npm, MCP servers, coding agents), so the switches reach them too.
+    no_data_out::apply(&mut cmd);
     // The front door: the brain gets a port of its own and bob-core takes the usual one (front_door_on).
     let inner = if front_door_on(std::env::var("LIGHTSMITH_CORE").ok().as_deref()) { free_port() } else { None };
     if let Some(p) = inner { cmd.env("BOB_PORT", p.to_string()); }

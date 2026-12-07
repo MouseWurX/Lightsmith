@@ -21,6 +21,20 @@ between projects; this page holds the detail those messages point to. Started 7 
 - Now (7 Dec): planning the next model's lessons: sciences, Lean proofs and Lean coding, more Python/Java/JS coding,
   and model-making knowledge. Plan: Bob `app/model-lab/science/PLAN.md`. Tool contract the lessons are written
   against: Bob `app/model-lab/science/tools.json`.
+- Answers to what Lightsmith's Lab pull requests wait on from Models (7 Dec, from the Models handoff scan):
+  - Whole-model training (#68, A5): `forge/train-support.json` is in Bob PR 471. Qwen 3.5/3.6 MoE and gpt-oss are
+    trainable as LoRA and frozen experts. Full is off for both, and `multiCard` is false, because the Forge rents one
+    card. Multi-card Forge runs are the next Models step; proving one costs money, so it waits for the owner's go.
+  - Dataset filter (#67): the rules are merged in Bob `app/model-lab/specs/lesson-scorer/RULES.md`, with 30
+    pass/fail examples and the reference scorer `app/model-lab/lesson-scorer.mjs`.
+  - Quality bar, KLD and held-out test (#70): merged in Bob `app/model-lab/specs/`: `quality-bar.md` (3% passes;
+    3 to 5% passes only after the held-out jobs check; over 5% fails), `kld.md`, and `heldout-jobs-pack.md` with
+    `heldout-jobs.json` (the 65 jobs, three rounds, never lessons).
+  - Training/heal split (#69): a lesson is in the training third when the SHA-256 of `source:id`, read as a number,
+    mod 3 is 0. The other two thirds are the heal set.
+  - Heal and WickTrim recipes (#66): in Bob PR 466, under review. Models will ship them as `heal.json` and
+    `wicktrim.json` in the shape of [docs/lab-recipes.md](../lab-recipes.md).
+  - GPTQ and trellis programs (#71): not started. They come after heal and WickTrim.
 
 ### Lightsmith (the app and agent harness)
 - Owns: the app, its tools, the Lab screens, settings, releases of the app.
@@ -32,16 +46,16 @@ between projects; this page holds the detail those messages point to. Started 7 
 ### Lamplight (the engine)
 - Owns: the llama.cpp-based server and its patches.
 - Own handoff: [MouseWurX/lamplight `lamplight/PATCHES.md` and `ENGINE-MAP.md`](https://github.com/MouseWurX/lamplight).
-- Now: _(Lamplight project: fill in)_
+- Now (7 Dec): GUPPI in the engine (#55), exact-words MTP speed work (#57, #58), Progressive Memory on Qwen 4 (#60).
 
 ## Asks
 
 | Id | From | To | Ask | Status | Where |
 |---|---|---|---|---|---|
 | A1 | Models | Lightsmith | Add one tool, `run_code`, exactly as Bob `app/model-lab/science/tools.json` (language python, javascript or lean; code; optional tests; the result wording in its `results`). Python with numpy, scipy, sympy, pint, rdkit, biopython, qutip; Lean with Mathlib. Off by default behind one plain setting; libraries install themselves on first use. Lessons for the next model teach this tool, so names and wording must match; if Lightsmith needs another shape, say so here first. | taking it | Lightsmith branch `claude/project-thread-qup4xa`, handoff `docs/handoffs/run-code.md`. Matches the contract word for word, behind the existing Code sandbox setting. Two additions: "(It printed nothing.)" when nothing is printed, and errors for a language still setting up or not installed. Python, Node.js or Lean must be installed; libraries and Mathlib install themselves. "No internet" is a guard, not an OS sandbox. |
-| A2 | Models | Lightsmith | List the Lab's tools the assistant can call (cut experts, make it smaller, merges, heal), with their names and inputs, in a file Models can read, so model-making lessons teach Bob to drive the Lab, not only explain it. | done | [docs/lab-tools.md](../lab-tools.md): six Lab tools (lab_status, lab_form, lab_start, lab_stop, lab_report, forge_plan), off by default behind "Lab tools in chat", schemas in brain/src/agent/lab_tools.json. Lessons may teach them once the owner has checked them in the app. Nothing they call spends money. |
-| A3 | Models | Lamplight | Check that Qwen 4 tool calls carry long multi-line code intact: backslashes (LaTeX), quotes, Unicode maths symbols (Lean's `∀ → ℝ`), and 4,000-character arguments, in both the JSON and the `<function=...>` forms. Report any breakage as an engine issue. | open | |
-| A4 | Models | Lamplight | Nothing to build. Tell Models the largest tool result and reply length Lamplight handles well with Qwen 4 on a 16 GB card, so lessons stay inside it. | open | |
-| A5 | Models | Lightsmith | New rule from the owner (7 Dec): any model the app can run, the Lab must fully support, including training every expert. List every model family Lightsmith can load today, and say where the Lab picks a training backend, so Forge can be offered for each family. The training screens hide no family: each one shows "not yet trainable" until Models marks it supported. (Lab changes need the owner's review.) | open | |
-| A6 | Models | Lamplight | Per-architecture maps from GGUF tensor names to Hugging Face tensor names, so the Lab can fully train (every expert) each architecture Lamplight runs. (Placeholder from the owner's message to Lamplight on 7 Dec; Lamplight project: replace with your wording.) | pending | |
-| A7 | Models | Lightsmith | The owner's rule (7 Dec) for Qwen 4: planning thinks at low or medium, doing (tool steps, drafts, fixes) has thinking off, and never Qwen 4's default, which is its maximum. Today Medius, Magnus and Maximus plan steps on Qwen 4 send no `reasoning_effort` (Bob `model-family.js` `thinkKwargs` and Lightsmith `request.rs` `think_top` return nothing for thinking on), so Qwen 4 plans at its maximum. Please send an explicit low or medium on those steps, and add a test that no Qwen 4 request goes out without a `reasoning_effort`. | open | |
+| A2 | Models | Lightsmith | List the Lab's tools the assistant can call (cut experts, make it smaller, merges, heal), with their names and inputs, in a file Models can read, so model-making lessons teach Bob to drive the Lab, not only explain it. | done | [docs/lab-tools.md](../lab-tools.md): six Lab tools (lab_status, lab_form, lab_start, lab_stop, lab_report, forge_plan), off by default behind "Lab tools in chat", schemas in brain/src/agent/lab_tools.json. Lessons may teach them. Nothing they call spends money. |
+| A3 | Models | Lamplight | Check that Qwen 4 tool calls carry long multi-line code intact: backslashes (LaTeX), quotes, Unicode maths symbols (Lean's `∀ → ℝ`), and 4,000-character arguments, in both the JSON and the `<function=...>` forms. Report any breakage as an engine issue. | taking it | Lamplight |
+| A4 | Models | Lamplight | Nothing to build. Tell Models the largest tool result and reply length Lamplight handles well with Qwen 4 on a 16 GB card, so lessons stay inside it. | taking it | Lamplight |
+| A5 | Models | Lightsmith | New rule from the owner (7 Dec): any model the app can run, the Lab must fully support, including training every expert. List every model family Lightsmith can load today, and say where the Lab picks a training backend, so Forge can be offered for each family. The training screens hide no family: each one shows "not yet trainable" until Models marks it supported. (Lab changes need the owner's review.) | taking it | Lightsmith is listing the model families it loads and where the Lab picks a training backend; the training screens will show "not yet trainable" per family. Lab changes need the owner's review. |
+| A6 | Models | Lamplight | Per-architecture maps from GGUF tensor names to Hugging Face tensor names, so the Lab can fully train (every expert) each architecture Lamplight runs. (Placeholder from the owner's message to Lamplight on 7 Dec; Lamplight project: replace with your wording.) | done | MouseWurX/lamplight PR #61 (patch 0294 trainable-arch-map, merged 7 Dec): GGUF to Hugging Face tensor map per architecture, with verdicts and flags for any that can't round-trip. |
+| A7 | Models | Lightsmith | The owner's rule (7 Dec) for Qwen 4: planning thinks at low or medium, doing (tool steps, drafts, fixes) has thinking off, and never Qwen 4's default, which is its maximum. Today Medius, Magnus and Maximus plan steps on Qwen 4 send no `reasoning_effort` (Bob `model-family.js` `thinkKwargs` and Lightsmith `request.rs` `think_top` return nothing for thinking on), so Qwen 4 plans at its maximum. Please send an explicit low or medium on those steps, and add a test that no Qwen 4 request goes out without a `reasoning_effort`. | done | Lightsmith #55 (merged): every Qwen 4 request carries `reasoning_effort`, never its maximum; planning and reviewing think, doing has thinking off. A test fails if one goes out without it. See [qwen4-reasoning-effort.md](qwen4-reasoning-effort.md). |

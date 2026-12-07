@@ -1,11 +1,11 @@
 # Handoff: TACCO (Star Citizen plugin)
 
-Branch `claude/project-thread-kl6ktq`, pull request #34 (merged). Code map: [pages/plugins/MAP.md](../../pages/plugins/MAP.md).
+Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged), the speech and landing PR (open). Code map: [pages/plugins/MAP.md](../../pages/plugins/MAP.md).
 
 ## Code map locations
 
 - [pages/plugins/MAP.md](../../pages/plugins/MAP.md), rows for `src/views/copilot.rs` and `src/views/copilot/` (feed,
-  callouts, user_cfg, `live/` discover, client, pb, decode).
+  callouts, voice, user_cfg, `live/` discover, gamelog, client, pb, decode).
 - Same map, "Data kept outside the plugin folder" (`<home>/plugin-data/<id>/`) and "Catalog".
 - [core/src/plugins.rs](../../core/src/plugins.rs) for the manifest rules (where the GUPPI `games` key lands).
 
@@ -19,6 +19,46 @@ Branch `claude/project-thread-kl6ktq`, pull request #34 (merged). Code map: [pag
 - **Not yet checked in the app.** Needs Star Citizen running with telemetry on (the layout comes from the
   sc-telemetry project's notes, tested by them on PTU 5.0.0 only).
 
+## Speech and landing (2026-12-07, open PR)
+
+- Callouts are spoken (Callouts switch, now saved in settings.json, off by default) in the voice set up in Settings,
+  Voice, from the reading thread itself, so they are heard while the game has the screen. A short queue: urgent
+  lines (priority 8 and 9) cut in, lines older than 6 seconds are dropped. A voice that fails shows why on the card.
+- New readings from the stream: altitude (6), radar altitude (7), vertical speed (8), heading (10).
+- New rules: gear still down after take-off (gear down, above 40 m, faster than 30 m/s; four lines in turn, again
+  every 30 s), sink rate (below 200 m above ground, descending faster than 12 m/s), entering and leaving armistice,
+  comms in and out of range (from Game.log, `live/gamelog.rs`).
+- Rules can now give `say` as a list (taken in turn) and `repeat` (seconds) for reminders.
+- Unproven in our lab, as we have yet to test: the sign of vertical speed (we assume negative is down), the
+  thresholds, and the Game.log wording (from voidput/sc-telemetry's catalog, MIT, PTU 5.0).
+- Tested: `cargo test --release -p lightsmith-page-plugins` with a fake voice and a written Game.log.
+
+## Aviation alerts (2026-12-07, same PR as voice commands)
+
+Built-in rules in `callouts.rs` `DEFAULTS`: "Pull up" (descending faster than 40 m/s below 250 m), "Too low, terrain"
+(below 40 m faster than 120 m/s, gear up), "Too low, gear" (below 30 m, slow, descending, gear up), "Retard" or "Gear
+overspeed" (gear down faster than 100 m/s). Thresholds are first guesses; unproven in our lab, as we have yet to test.
+
+## Voice commands (2026-12-07, open PR)
+
+- Voice commands switch (off by default, saved): hold the push-to-talk key (default `mouse5`), speak, let go. Speech
+  goes to the brain's `/api/transcribe`; `command.rs` turns the words into a command; the reply is spoken.
+- Game actions (`live/action.rs`, `TriggerGameAction`): navigation, SCM, mining, salvage, scanning and quantum modes,
+  engage quantum, gear up and down, lights on and off, flight ready, power on and off. Only that list is ever sent
+  (no self-destruct, eject or emergency exit). Turning Voice commands on sets
+  `server.game.telemetry.trigger.actions.enabled = 1` in each user.cfg that already has our block (0 when off).
+- Keypresses (`macros.rs`, `keys.rs`, Windows `SendInput` scan codes): "set speed 150" taps the speed limiter keys
+  (mouse wheel by default, editable) while watching the ship's speed and says "Increasing velocity" or "Decreasing
+  velocity"; "limiter quarter/half/three quarters/full/N percent" goes to the bottom and counts notches up; macros
+  ("phrase: steps", one per line); Wiggle and Auto-run switches (off by default, not saved, no warning text) plus
+  "wiggle on", "auto run on", "auto walk on", "stop". Pressing back yourself stops auto-run.
+- Unproven in our lab, as we have yet to test: action names and the trigger call (sc-telemetry notes, PTU 5.0), the
+  limiter's 20 notches from bottom to top, whether the limiter follows mouse wheel notches one for one, push-to-talk
+  with the game in front. "Set speed" needs the throttle forward, since the game doesn't report the limiter's value.
+- Tested: `cargo test --release -p lightsmith-page-plugins` (121): command words, macros, hands with a fake keyboard
+  and a pretend ship, the trigger call against a fake game server, push-to-talk with fake ears. The Windows key code
+  was type-checked for x86_64-pc-windows-gnu; CI builds it on Windows.
+
 ## Next step
 
 1. GUPPI's PR #31 adds the `games` key and bumps TACCO to 0.3.1; the plugins repo's PR #1 mirrors it after #31.
@@ -26,7 +66,6 @@ Branch `claude/project-thread-kl6ktq`, pull request #34 (merged). Code map: [pag
 
 ## Possible follow-ups
 
-- Speak callouts aloud (the brain's `POST /api/speak`); today they go to the log.
 - Events (downed), per-face shields once a ship with several faces is recorded, more ship names in page data.
 
 ## What failed along the way

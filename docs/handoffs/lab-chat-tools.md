@@ -6,7 +6,8 @@ stop them, read reports and write Forge plans. Spending stays with the owner's o
 ## Where it stands
 
 - Built, off by default behind **Lab tools in chat** (config.json `labChat`, Settings, Tools).
-- Tests pass (below). **Not yet checked in the app.** The Lab is in the owner-review area (AGENTS.md).
+- Tests pass (below). **Not yet checked in the app.** Merged on green under the owner's Dec 7 rule: Lab changes that
+  work and are easy to use don't wait on his review.
 
 ## Code map
 
@@ -46,3 +47,4 @@ stop them, read reports and write Forge plans. Spending stays with the owner's o
 2. Add a tool for each of gap items 1 to 6 as its job lands (lesson filter, guards, KLD, held-out test, heal,
    WickTrim).
 3. Tell the Models project the schemas are in `brain/src/agent/lab_tools.json` once the owner has checked them.
+- Dec 7: Squeak's rule recorded in AGENTS.md and ARCHITECTURE.md (Lab changes that work and are easy to use don't wait on his review).
