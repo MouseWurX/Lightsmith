@@ -37,3 +37,14 @@ Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the
 | A made model's drift from its parent (build run card, My Lab) | src/kit.rs `drift_line`; src/tools/build.rs; src/tools/overview.rs | |
 
 Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift lines).
+
+## Forge (`src/tools/forge.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Forge tab: methods, Forge runs, the family table (`families_table`), Start a run and the purchase card | src/tools/forge.rs | GET /api/lab/forge, /api/lab/protocol, /api/lab/train-families; POST /api/lab/forge/{card, allow, start, stop} |
+| New Forge run form, Train the whole model first (`Train`, `train_ui`, `need_ui`) | src/tools/forge/form.rs | POST /api/lab/forge/plan, /save |
+| Where a model or dataset comes from; a looked-up model sends arch, modelType, paramsB | src/tools/forge/source.rs | POST /api/lab/forge/hf |
+
+Tests: tests/forge.rs (Forge and its neighbours), tests/train.rs (whole-model training and the family table; pictures
+with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test train -- --ignored`).

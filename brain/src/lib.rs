@@ -58,6 +58,7 @@ pub mod lab_context;
 pub mod lab_diffusion;
 pub mod lab_full;
 pub mod lab_senses;
+pub mod lab_train;
 pub mod lab_turbo;
 pub mod lab_home;
 pub mod lab_home_run;
@@ -520,6 +521,8 @@ pub const ROUTES: &[Route] = &[
     // stopping a run and looking up Hugging Face stay Node's.
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
+    // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
+    Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
