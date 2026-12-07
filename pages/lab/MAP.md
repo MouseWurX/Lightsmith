@@ -18,6 +18,16 @@ have been mapped so far; add your part when you change it.
 Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
 `SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
 
+## Steps and pipelines (`src/tools/steps.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Step cards, run forms, pipelines | src/tools/steps.rs `Steps` | /api/lab/steps, /step/{check,run,stop}, /pipelines, /pipeline/{save,go,skip} |
+| Runs and Compare, with lineage rows (Method, Parent model, Lesson sets, Made from, Cost) | src/tools/steps.rs `compare_runs` | /api/lab/runs, /api/lab/lineage |
+| Lesson ledger (training/heal split, passed/failed, use in runs, never-train) | src/tools/steps.rs `ledger_row` | /api/lab/lineage |
+
+Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger`).
+
 ## Measure (quality checks)
 
 | What | Where | Brain routes |
