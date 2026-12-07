@@ -44,6 +44,8 @@ pub struct Forge {
     pub home: Home,
     /// Preference pairs from the Training protocol (`GET /api/lab/protocol`).
     pub pairs: Vec<Value>,
+    /// Every model family and which ways the Forge can train it (`GET /api/lab/train-families`).
+    pub families: Value,
     dirty: Option<Instant>,
     polled: Option<Instant>,
     scroll_form: bool,
@@ -56,6 +58,7 @@ impl Forge {
     pub fn reload(&mut self, net: &mut Net) {
         net.get("view", "/api/lab/forge");
         net.get("pairs", "/api/lab/protocol");
+        net.get("families", "/api/lab/train-families");
     }
 
     fn touch(&mut self) { self.dirty = Some(Instant::now()); self.saved.clear(); }
@@ -265,6 +268,39 @@ impl Forge {
     }
 }
 
+/// Which model families the Forge can train, and how, folded. No family is hidden: until the Models project marks
+/// one in the Forge, it shows "Not yet trainable".
+fn families_ui(ui: &mut Ui, fam: &Value) {
+    ui::fold_open(ui, "forge-families", "Which models the Forge can train", false, |ui| families_table(ui, fam));
+}
+
+/// The family table itself (`GET /api/lab/train-families`).
+pub fn families_table(ui: &mut Ui, fam: &Value) {
+    if b(fam, "supportFound") {
+        kit::muted(ui, "From the Forge's own list. A family turns trainable when the Models project marks it there.");
+    } else {
+        kit::muted(ui, "The Forge hasn't said which model families it can train yet, so every family shows as not yet trainable. Plans can still be written and saved.");
+    }
+    let ways = arr(fam, "ways").to_vec();
+    egui::Grid::new("forge-families-grid").striped(true).spacing([SPACE[3], SPACE[1]]).show(ui, |ui| {
+        ui.label(widgets::strong("Family", BODY));
+        ui.label(widgets::strong("Kind", BODY));
+        for w in &ways { ui.label(widgets::strong(s(w, "name"), BODY)); }
+        ui.end_row();
+        for f in arr(fam, "families") {
+            // The Forge's note on a family shows when the pointer rests on its name.
+            let r = ui.add(egui::Label::new(s(f, "name")).wrap_mode(egui::TextWrapMode::Extend));
+            if !s(f, "note").is_empty() { r.on_hover_text(s(f, "note")); }
+            ui.label(match f.get("moe").and_then(Value::as_bool) { Some(true) => "Mixture of experts", Some(false) => "Dense", None => "" });
+            for w in &ways {
+                let ready = s(&f["ways"], s(w, "id")) == "ready";
+                badge(ui, if ready { Status::Ok } else { Status::Off }, if ready { "Trainable" } else { "Not yet trainable" });
+            }
+            ui.end_row();
+        }
+    });
+}
+
 impl Tool for Forge {
     fn id(&self) -> &'static str { "forge" }
     fn title(&self) -> &'static str { "Forge" }
@@ -309,6 +345,7 @@ impl Tool for Forge {
                 Err(e) => self.msg = e,
             },
             "pairs" => if let Ok(v) = r { self.pairs = arr(&v, "pairs").to_vec(); },
+            "families" => if let Ok(v) = r { self.families = v; },
             "plan" => match r { Ok(v) => self.check = v, Err(e) => self.msg = e },
             "save" => match r { Ok(v) => { self.saved = s(&v, "file").to_string(); self.msg.clear(); self.reload(net); } Err(e) => self.msg = e },
             "lib-add" => {
@@ -359,6 +396,7 @@ impl Tool for Forge {
             if ui::secondary(ui, "Training protocol", true) { net.open = Some("protocol"); }
         });
         self.methods_ui(ui, net, lab);
+        if self.families.is_object() { kit::card(ui, |ui| families_ui(ui, &self.families)); }
         kit::card(ui, |ui| self.runs_ui(ui));
         if b(&self.fv, "found") {
             ui.add_space(SPACE[2]);

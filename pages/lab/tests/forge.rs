@@ -138,7 +138,7 @@ fn forge_bundles_parts_and_sources() {
     h.brain.on("POST", "/api/lab/forge/hf", json!({ "ok": true, "kind": "model", "repo": "Qwen/Qwen3.6-35B-A3B", "revision": "main", "license": "apache-2.0", "moe": true, "paramsB": 35, "url": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B" }));
     h.with(|t, n| t.look(n, None));
     assert_eq!(h.brain.calls("POST", "/api/lab/forge/hf")[0].body, json!({ "ref": "Qwen/Qwen3.6-35B-A3B", "kind": "model" }));
-    assert_eq!(h.tool.form.to_json()["brain"]["source"], json!({ "kind": "hf", "repo": "Qwen/Qwen3.6-35B-A3B", "revision": "main", "file": "", "license": "apache-2.0", "moe": true }));
+    assert_eq!(h.tool.form.to_json()["brain"]["source"], json!({ "kind": "hf", "repo": "Qwen/Qwen3.6-35B-A3B", "revision": "main", "file": "", "license": "apache-2.0", "moe": true, "paramsB": 35 }), "a looked-up model also sends its size, for training the whole model");
     // A dataset from a link.
     h.tool.form.lessons.push(lightsmith_page_lab::tools::forge::source::Source { kind: "link".into(), value: " https://x.org/a.jsonl ".into(), info: Value::Null, busy: false });
     h.tool.form.lessons.push(Default::default());

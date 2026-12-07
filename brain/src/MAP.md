@@ -40,6 +40,7 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_context.rs` | The Playground's long-context page and its jobs |
 | `lab_diffusion.rs` | The Playground's diffusion brains: try and stop |
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
+| `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
 Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
 
@@ -56,6 +57,20 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
+
+## Serverless cloud GPUs (`serverless.rs`; group `serverless`)
+
+Lightsmith's own, not part of Bob: a big open model on a RunPod serverless (load balancing) endpoint with Lamplight
+as the server. Off by default twice over: the route group is off, and the RunPod (serverless) service must be on with
+its privacy card and key. Nothing here creates or rents anything on RunPod.
+
+| File | What it holds |
+|---|---|
+| `serverless.rs` | The endpoint's address from the rental's `endpointId`; health (`/ping`: ready, loading, starting, refused); `wake` (asks until ready or the time limit); the month's limit check; the cost line and estimate; ledger rows (`rentals-ledger.json`, marked as estimates); `current` (the endpoint in the Rented brain slot, for the chat path); making an endpoint on RunPod (`plan_of`, `pool_for`, `create_body`, `made`, API v2 through `Fetch::send_web`); GET /api/serverless, POST /api/serverless/wake, /status, /create |
+| `rent.rs` | The rental list it reads (service `runpod-serverless`); keeps `storagePerMonth`, `idleSeconds` and RunPod's own `address` when set; `add_made`, `*_pub` helpers for serverless.rs |
+
+Doc: [docs/serverless-runpod.md](../../docs/serverless-runpod.md). Handoff:
+[docs/handoffs/serverless-runpod.md](../../docs/handoffs/serverless-runpod.md).
 
 ## Cloud brains (`cloud_brains.rs`, `agent/remote.rs`)
 
