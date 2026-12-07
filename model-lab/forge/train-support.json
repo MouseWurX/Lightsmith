@@ -12,6 +12,12 @@
       "frozen": true,
       "full": true,
       "note": "MXFP4 experts are unpacked to BF16 for training (pod/family.py). Every weight: the Forge rents the cards the Lab sizes (20B: 144 GB, 2 x 80 GB; 120B: 864 GB, more than one machine, refused) and heal.py --spread lays the model over them. Unproven in our lab, as we have yet to test."
+    },
+    "ergo": {
+      "lora": true,
+      "frozen": true,
+      "full": false,
+      "note": "Lightsmith, 7 Dec 2026: Ergo (Amazon-FMR/Ergo-bf16) is counted, cut, merged and healed laid over 8 x 141 GB cards (pod/ergo.py, family.py, lora.py). Its heal fits a cut keeping about 100 experts a layer or fewer; the whole model (2.2 TB in BF16) is more than one machine holds, so it can't be trained before a cut. Tested only on a tiny stand-in (pod/selftest_ergo.py). Unproven in our lab, as we have yet to test."
     }
   },
   "full": {

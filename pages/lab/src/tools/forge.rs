@@ -232,6 +232,11 @@ impl Forge {
                     ui.label(format!("{}: the whole model trained first, {}, up to {} hours{}", s(t, "name"), way, kit::num_text(&t["hours"]),
                         if n > 1.0 { format!(", on {} cards of {} GB on one machine", kit::num_text(&t["cards"]), s(t, "card")) } else { String::new() }));
                 }
+                // Ergo: every step on several cards of one machine.
+                if let Some(e) = bu.get("ergo").filter(|e| e.is_object()) {
+                    ui.label(format!("Ergo: {} cards of {} GB on one machine, about ${} an hour{}", kit::num_text(&e["cards"]), s(e, "card"), kit::num_text(&e["perHour"]),
+                        if b(e, "measure") { ", measuring the experts only" } else { "" }));
+                }
                 for m in arr(&bu, "brains") {
                     ui.label(format!("{}{}: {} experts per layer, up to {} hours of healing", s(m, "name"), if s(m, "nickname").is_empty() { String::new() } else { format!(" ({})", s(m, "nickname")) }, kit::num_text(&m["keep"]), kit::num_text(&m["hours"])));
                 }

@@ -535,7 +535,7 @@ if [ "$TFAM" = "ergo" ]; then
   [ "$(nvidia-smi -L 2>/dev/null | grep -c '^GPU')" -gt 1 ] && SPREAD="--spread"
   CPUGB="--cpu-gb $(awk '/MemAvailable/ {print int($2 / 1048576 * 0.8)}' /proc/meminfo)"
   SIMILAR="--similar $(plan ".get('ergo',{}).get('similar_words',256)")"
-  [ "$(plan "['ergo'].get('mask',False) if p.get('ergo') else False")" = "True" ] && MASKCUT="--mask"
+  MASKCUT="--mask"   # keep lists may keep different numbers per layer: spare slots are masked in the router (0-bit cut)
   status setup "Ergo: $(nvidia-smi -L | grep -c '^GPU') cards, ${SPREAD:+spread over all of them, }processor memory for the rest ${CPUGB#--cpu-gb } GB"
 fi
 

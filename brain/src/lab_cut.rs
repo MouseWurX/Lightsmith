@@ -475,6 +475,10 @@ fn fold_why_not(g: &Gguf) -> String {
     if js::number(f.get("experts")) == 0.0 {
         return "This brain has no experts to fold (it isn't a mixture-of-experts brain).".into();
     }
+    // Lightsmith: Ergo's experts have no gate part and a norm each; the Forge folds them (pod/fold.py), this file can be cut
+    if g.tensors.iter().any(|t| t.name.ends_with(".ffn_post_exp_norm.weight")) {
+        return "This brain's experts have no gate part and a norm scale each (Ergo), and folding here doesn't handle that yet. Cut it without folding here, or fold it on the Forge.".into();
+    }
     for t in &g.tensors {
         if !is_expert_tensor(&t.name) {
             continue;
