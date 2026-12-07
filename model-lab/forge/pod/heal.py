@@ -147,7 +147,8 @@ def main():
         # so each card is filled to that share; the first card holds a little less for the words and the scores.
         # Each card also gets at least an even share of the weights (their files, BF16; MXFP4 experts unpack to about 4x),
         # so the whole model always lands on the cards and never spills to the processor.
-        share = float(os.environ.get("FORGE_SPREAD_SHARE", "0.3"))
+        # Ergo LoRA (Lightsmith, 7 Dec 2026): only the small new parts train, so the weights may take most of each card
+        share = float(os.environ.get("FORGE_SPREAD_SHARE", "0.3" if a.experts == "full" else "0.75"))
         n = torch.cuda.device_count()
         size = sum(os.path.getsize(os.path.join(a.model, f)) for f in os.listdir(a.model) if f.endswith(".safetensors"))
         if FAM.is_mxfp4(FAM.read_config(a.model)): size *= 3.5

@@ -145,7 +145,10 @@ const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
 // sized for it (train_teacher.cards, at most 8, and train_teacher.gpus, the card names) on one machine; heal.py --spread
 // lays the model over them. Every other run rents one card, as before. Unproven in our lab, as we have yet to test.
 const FULL_TRAIN = plan.train_teacher?.experts === 'full';
-const CARD_COUNT = FULL_TRAIN ? Math.max(1, Math.min(8, Math.floor(Number(plan.train_teacher.cards) || 1))) : 1;
+// Lightsmith, 7 Dec 2026: an Ergo plan (plan.ergo, written by the Lab) rents plan.cards cards on one machine for every step,
+// because Ergo (1.1T weights) never fits one card. Unproven in our lab, as we have yet to test.
+const ERGO_CARDS = plan.ergo ? Math.max(1, Math.min(8, Math.floor(Number(plan.cards) || 8))) : 0;
+const CARD_COUNT = ERGO_CARDS || (FULL_TRAIN ? Math.max(1, Math.min(8, Math.floor(Number(plan.train_teacher.cards) || 1))) : 1);
 const PLAN_GPUS = plan.gpus || (FULL_TRAIN && Array.isArray(plan.train_teacher.gpus) && plan.train_teacher.gpus.length ? plan.train_teacher.gpus : null);
 // 15 Nov 2026: a plan with "ledger_check" trains only on lessons that passed the lesson ledger (lesson-ledger.mjs): no
 // lesson already taught, and none that copies a held-out test, calib question or quiz item (519 of 534 held-out
@@ -209,7 +212,7 @@ async function rent({ again = false, avoidNow = new Set() } = {}) {
   console.log(`Caps: ${hoursMax} hours or $${dollarsMax}, whichever comes first; the pod is deleted when the Bobs are downloaded, or at the cap.`);
   if (plan.volume) { const kv = knownVolumes(); console.log(`Network volume: ${plan.volume.gb || 100} GB kept between sessions (about $${((plan.volume.gb || 100) * 0.07).toFixed(2)} a month each, a standing charge until deleted). Have: ${kv.length ? kv.map((v) => `${v.id} in ${v.name || v.dataCenterId}`).join(', ') : 'none'}. ${plan.data_centers ? `Only in: ${plan.data_centers.join(', ')} (plan.data_centers).` : 'A card is only taken in a data centre with a volume'}${plan.volume_new === false || plan.rebuild ? '; NO new volume is made this run' : '; a new volume is made where the card is if ours are out'}.`); }
   const stepUpShown = stepUpFor(PLAN_GPUS || GPUS);
-  console.log(`Cards, in order of preference: ${(PLAN_GPUS || GPUS).join(', ')}${CARD_COUNT > 1 ? ` (${CARD_COUNT} of them on one machine, for training every weight of the whole model)` : ''}`);
+  console.log(`Cards, in order of preference: ${(PLAN_GPUS || GPUS).join(', ')}${CARD_COUNT > 1 ? ` (${CARD_COUNT} of them on one machine, ${ERGO_CARDS ? 'for Ergo' : 'for training every weight of the whole model'})` : ''}`);
   if (stepUpShown.length) console.log(`Step-up card(s) if none is free after ${plan.volume_wait_minutes || 20} minutes: ${stepUpShown.join(', ')}${plan.step_up_note ? ` (${plan.step_up_note})` : ''}\n`); else console.log('');
   if (plan.write_lessons) { const ws = Array.isArray(plan.write_lessons) ? plan.write_lessons : [plan.write_lessons]; console.log(`First the full Qwen writes ${ws.reduce((t, w) => t + (w.count || 800), 0)} extra lessons on the card (${ws.map((w) => w.jobs || 'coding').join(', ')}).`); }
   if (!args.yes && !again) {

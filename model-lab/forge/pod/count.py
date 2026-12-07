@@ -2,6 +2,10 @@
 """Count which experts a (healed) Bob picks on the lessons, so the next rung can be cut from it.
 Writes expert-counts JSON in the same shape as the lab's count-experts.mjs: {"experts": E, "layers": [[count]...], "keep": {...}}.
   count.py --model <dir> --lessons <dir> --out counts.json [--lessons-max 600] [--jobs coding,...]
+Lightsmith, 7 Dec 2026 (Ergo): --similar N also keeps N words a layer and measures how alike the experts' outputs are
+(reap.py, ergo.py): "similar" in the JSON lists each expert's 8 most alike, and <out>.similar.pt holds the full [E, E]
+tables for fold.py --by similar. --spread lays the model over every card on the machine (and --cpu-gb more in the
+processor's memory), for models too big for one card.
 """
 import argparse, json, os, random
 import torch
@@ -15,6 +19,9 @@ def main():
     ap.add_argument("--lessons-max", type=int, default=600); ap.add_argument("--max-len", type=int, default=8192)
     ap.add_argument("--jobs", default=None); ap.add_argument("--general-only", action="store_true"); ap.add_argument("--think", action="store_true"); ap.add_argument("--cache", default="lessons-tok.pt"); ap.add_argument("--general", default=None); ap.add_argument("--general-tokens", type=int, default=0); ap.add_argument("--device", default="cuda")
     ap.add_argument("--reap", action="store_true", help="also record the REAP scores (about twice the expert work)")
+    ap.add_argument("--similar", type=int, default=0, help="words a layer kept for the output similarity of the experts (0: off; 256 is plenty)")
+    ap.add_argument("--spread", action="store_true", help="lay the model over every card on this machine")
+    ap.add_argument("--cpu-gb", type=int, default=0, help="with --spread: processor memory for what doesn't fit on the cards (slow)")
     a = ap.parse_args()
     tok = AutoTokenizer.from_pretrained(a.model)
     data = D.build_all(tok, a.lessons, a.max_len, a.cache, a.general, a.general_tokens)
@@ -29,13 +36,15 @@ def main():
         rows = [r for r in rows if r.get("think")]
     print(f"counting on {len(rows)} pieces" + (f" (jobs {a.jobs})" if a.jobs else "") + (" general text" if a.general_only else "") + (" thinking only" if a.think else ""), flush=True)
     random.seed(1); random.shuffle(rows); rows = rows[: a.lessons_max]
-    model = FAM.load(a.model, a.device).eval()
+    model, first = FAM.load_for(a.model, a.device, a.spread, a.cpu_gb)
+    model.eval(); spread = first != a.device
+    print(f"brain family: {FAM.family(a.model)}", flush=True)
     layers = FAM.layers(model)
     E = FAM.num_experts(model.config)
-    scorer = Scorer(layers, E, a.device, score=a.reap)
+    scorer = Scorer(layers, E, "cpu" if spread else a.device, score=a.reap, similar=a.similar)
     with torch.no_grad():
         for n, r in enumerate(rows):
-            model(input_ids=torch.tensor(r["ids"], device=a.device)[None], logits_to_keep=1, use_cache=False)
+            model(input_ids=torch.tensor(r["ids"], device=first)[None], logits_to_keep=1, use_cache=False)
             if n % 100 == 0: print(f"{n}/{len(rows)}", flush=True)
     rows_out = scorer.count_rows(); mass = scorer.mass_rows()
     keep = {}
@@ -43,6 +52,16 @@ def main():
         if k < E: keep[str(k)] = [sorted(sorted(range(E), key=lambda e: (-row[e], e))[:k]) if row else None for row in rows_out]
     out = {"file": a.model, "experts": E, "lessons": len(rows), "layers": rows_out, "keep": keep}
     if mass: out["mass"] = mass  # REAP: router weight x output size, summed over the picks (see reap.py)
+    if a.similar:
+        import ergo as ERGO
+        print(f"output similarity: every expert on {a.similar} words a layer", flush=True)
+        with torch.no_grad(): sims = scorer.similar_rows()
+        if any(x is not None for x in sims):
+            out["similar"] = [ERGO.neighbours(x) if x is not None else None for x in sims]
+            out["similar_words"] = a.similar
+            torch.save({"experts": E, "layers": [x.half() if x is not None else None for x in sims]}, a.out + ".similar.pt")
+            print(f"wrote {a.out}.similar.pt", flush=True)
+        else: print("output similarity: this model's experts are not laid out as one tensor per layer; skipped", flush=True)
     json.dump(out, open(a.out, "w"))
     cover = lambda row, k: sum(sorted(row, reverse=True)[:k]) / max(sum(row), 1)
     have = [r for r in rows_out if r]

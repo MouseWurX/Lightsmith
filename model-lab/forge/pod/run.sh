@@ -524,6 +524,20 @@ if [ "$TFAM" = "gpt-oss" ]; then
   python3 -c "import sys; sys.path.insert(0,'$POD'); import family; print('GPT-OSS teacher: MXFP4 on this card' if family.mxfp4_runs('cuda') else 'GPT-OSS teacher: no MXFP4 kernels here, it will be unpacked to BF16 (slow)')"
   for k in grpo fold surgery merge; do [ -n "$(plan ".get('$k')")" ] && echo "plan.$k is not built for GPT-OSS yet: that step is skipped or refuses, and the run goes on without it"; done
 fi
+# Ergo (Lightsmith, 7 Dec 2026; pod/ergo.py): 1.1T weights, 2.2 TB in BF16, more than the 8 cards of one machine hold. Every
+# step that loads it is laid over all the cards (--spread), and the teacher and counting passes may put the rest in the
+# processor's memory (--cpu-gb, slow). Its model class needs transformers 5.27 or later. Unproven in our lab, as we have
+# yet to test it on the real model (only on a tiny stand-in: pod/selftest_ergo.py).
+SPREAD=""; CPUGB=""; SIMILAR=""; MASKCUT=""
+if [ "$TFAM" = "ergo" ]; then
+  pip install -q "transformers==5.27.0" 2>&1 | tail -1
+  python3 -c "from transformers import ErgoForCausalLM" || die "transformers 5.27.0 (with Ergo) install failed"
+  [ "$(nvidia-smi -L 2>/dev/null | grep -c '^GPU')" -gt 1 ] && SPREAD="--spread"
+  CPUGB="--cpu-gb $(awk '/MemAvailable/ {print int($2 / 1048576 * 0.8)}' /proc/meminfo)"
+  SIMILAR="--similar $(plan ".get('ergo',{}).get('similar_words',256)")"
+  [ "$(plan "['ergo'].get('mask',False) if p.get('ergo') else False")" = "True" ] && MASKCUT="--mask"
+  status setup "Ergo: $(nvidia-smi -L | grep -c '^GPU') cards, ${SPREAD:+spread over all of them, }processor memory for the rest ${CPUGB#--cpu-gb } GB"
+fi
 
 # --- which model is the teacher (build 17) ---
 # plan.teacher_model: a trained teacher saved on the volume by an earlier run (e.g. bobs/35Bob/model). plan.train_teacher: make one now.
@@ -616,6 +630,24 @@ PY
   else echo "llama tools unavailable: $TNAME stays as safetensors on the volume (no GGUF this run)"; fi
   release_files $TNAME $TNAME
   status ready "$TNAME ready"
+fi
+
+# --- Ergo stats only (Lightsmith, 7 Dec 2026; plan.ergo.stats, no rungs): per-expert picks, REAP scores and output
+# similarity on the full model, sent back like the counts below; the Lab builds keep and merge lists from them ---
+if [ "$(plan "['rungs'].__len__()")" = "0" ] && [ "$TFAM" = "ergo" ] && [ "$(plan "['ergo'].get('stats',False) if p.get('ergo') else False")" = "True" ]; then
+  mkdir -p $OUT/counts
+  status count "Ergo: counting every expert's picks, REAP scores and output similarity on the full model"
+  python3 count.py --model $TS --lessons $IN --out $OUT/counts/counts-teacher.json --cache $W/lessons-tok.pt --max-len $(plan ".get('max_len',8192)") \
+    --lessons-max $(plan "['ergo'].get('lessons',600)") --reap $SIMILAR $SPREAD $CPUGB $GEN || die "Ergo stats"
+  python3 - $OUT/counts <<'PY'
+import json,os,sys,hashlib; d=sys.argv[1]; files=[]
+for f in sorted(os.listdir(d)):
+    if f.endswith("-files.json"): continue
+    b=open(f"{d}/{f}","rb").read(); files.append({"file":f,"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest()})
+json.dump({"name":"counts","files":files},open(f"{d}/counts-files.json","w"))
+PY
+  [ "$S" != "$W" ] && mkdir -p $S/counts && cp $OUT/counts/* $S/counts/ 2>/dev/null
+  run_done "Ergo stats finished"; exit 0
 fi
 
 # --- counts only (no rungs): count every skill on the full Qwen, build the ladder table, send the count files back ---
@@ -831,7 +863,7 @@ else
     kernels_ready
     status teacher "scoring every lesson with the full $( [ "${TFAM:-qwen}" = gpt-oss ] && echo "GPT-OSS teacher ($TEACHER)" || echo Qwen3.6)"
     python3 teacher.py --model $TEACHER_DIR --lessons $IN --out $TPT --top $(plan ".get('top',32)") \
-      --max-len $(plan ".get('max_len',8192)") --cache $CACHE --hours $(plan ".get('teacher_hours',2.0)") $GEN || die "teacher pass"
+      --max-len $(plan ".get('max_len',8192)") --cache $CACHE --hours $(plan ".get('teacher_hours',2.0)") $GEN $SPREAD $CPUGB || die "teacher pass"
   fi
 fi
 [ -f $TPT ] && [ -f $CACHE ] || die "no teacher.pt after the teacher pass"
@@ -931,7 +963,7 @@ PY
       # coverage cut: count every skill on the source model, then keep what each skill needs
       mkdir -p $OUT/$NAME
       status cut "$NAME: counting the experts used for every skill in $FROM"
-      python3 countskills.py --model $SRC --lessons $IN --skills "$(plan "['skills']")" --out-dir $W --prefix counts-$NAME --pieces $(plan ".get('skill_pieces',300)") --cache $CACHE --max-len $(plan ".get('max_len',8192)") $GEN $REAP || die "$NAME skill counts"
+      python3 countskills.py --model $SRC --lessons $IN --skills "$(plan "['skills']")" --out-dir $W --prefix counts-$NAME --pieces $(plan ".get('skill_pieces',300)") --cache $CACHE --max-len $(plan ".get('max_len',8192)") $GEN $REAP $SPREAD $CPUGB || die "$NAME skill counts"
       CARGS=$(python3 -c "import json,os; p=json.load(open('$IN/plan.json')); print(','.join(f'{k}=$W/counts-$NAME-{k}.json' for k in p['skills'] if os.path.exists(f'$W/counts-$NAME-{k}.json')))")
       status cut "$NAME: building the coverage keep list"
       python3 keep.py --counts "$CARGS" --out $W/keep-$NAME.json --report $OUT/$NAME/coverage.md --name $NAME \
@@ -940,7 +972,7 @@ PY
       KEEP=$(python3 -c "import json; print(json.load(open('$W/keep-$NAME.json'))['experts'])"); KF=keep-$NAME.json; cp $W/keep-$NAME.json $IN/keep-$NAME.json
       status cut "$NAME: coverage cut keeps $KEEP of the experts (see coverage.md)"
     fi
-    if [ -n "$KF" ]; then echo "cutting with the keep list $KF"; python3 prune.py --src $SRC --dst $W/cut-$NAME --keep-file $IN/$KF --name $NAME || die "$NAME cut"
+    if [ -n "$KF" ]; then echo "cutting with the keep list $KF"; python3 prune.py --src $SRC --dst $W/cut-$NAME --keep-file $IN/$KF --name $NAME $MASKCUT || die "$NAME cut"
     else python3 prune.py --src $SRC --dst $W/cut-$NAME --counts $COUNTS --keep $KEEP --by $(cutby $COUNTS) --name $NAME || die "$NAME cut"; fi
     # Fold instead of drop (rung or plan "fold": true): blend each dropped expert into the kept expert most like it, in
     # place in the cut model, before the heal. Weighed by the skill counts of a coverage cut, else by the rung's counts.
@@ -948,7 +980,8 @@ PY
     elif [ "$(plan "['rungs'][$i].get('fold',p.get('fold',False))")" = "True" ]; then
       FOLDC="${CARGS:-}"; [ "$(plan "['rungs'][$i]['keep']")" = "cover" ] || FOLDC=""; [ -z "$FOLDC" ] && [ -f "$COUNTS" ] && FOLDC=$COUNTS
       status cut "$NAME: folding the dropped experts into the kept ones"
-      python3 fold.py --src $SRC --cut $W/cut-$NAME --counts "$FOLDC" || die "$NAME fold"
+      FOLDS=""; [ "$TFAM" = "ergo" ] && [ -n "$COUNTS" ] && [ -f "$COUNTS.similar.pt" ] && FOLDS="--similar $COUNTS.similar.pt"   # Ergo: merge by output likeness
+      python3 fold.py --src $SRC --cut $W/cut-$NAME --counts "$FOLDC" $FOLDS || die "$NAME fold"
     fi
   fi
   fi
@@ -979,7 +1012,7 @@ PY
   [ -n "$ONPOLICY" ] && NEWARGS="$NEWARGS --onpolicy-teacher $TEACHER_DIR"
   mkdir -p $OUT/$NAME
   if python3 heal.py --model $W/cut-$NAME --lessons $IN --teacher $TPT --save $W/healed-$NAME --cache $CACHE \
-    --experts $EXPERTS --epochs $EPOCHS --hours $HOURS --max-len $MAXLEN --report $OUT/$NAME/heal-report.json $GEN $NEWARGS $TGT; then
+    --experts $EXPERTS --epochs $EPOCHS --hours $HOURS --max-len $MAXLEN --report $OUT/$NAME/heal-report.json $GEN $NEWARGS $TGT $SPREAD; then
     rm -rf $W/cut-$NAME
     # 13 Nov: plan.grpo, a reward pass on tool calls after the heal; kept only if its held-out grade is no worse than the heal's
     if [ -n "$GRPO" ]; then
@@ -1016,7 +1049,7 @@ PY
     else die "$NAME blend"; fi
   fi
   status count "$NAME: counting which experts it uses now"
-  python3 count.py --model $W/healed-$NAME --lessons $IN --out $W/counts-$NAME.json --cache $CACHE $GEN $REAP --lessons-max $( [ -n "${RAW:-}" ] && echo 300 || echo 600 ) || echo "count failed for $NAME (next rung will use the plan's counts)"
+  python3 count.py --model $W/healed-$NAME --lessons $IN --out $W/counts-$NAME.json --cache $CACHE $GEN $REAP $SPREAD $SIMILAR --lessons-max $( [ -n "${RAW:-}" ] && echo 300 || echo 600 ) || echo "count failed for $NAME (next rung will use the plan's counts)"
   cp $W/counts-$NAME.json $OUT/$NAME/ 2>/dev/null
   [ -f $W/healed-$NAME/adapter.pt ] && cp $W/healed-$NAME/adapter.pt $OUT/$NAME/$NAME-adapter.pt
   if [ "$S" != "$W" ]; then mkdir -p $S/bobs/$NAME && cp $W/healed-$NAME/adapter.pt $S/bobs/$NAME/adapter.pt 2>/dev/null; cp $W/healed-$NAME/bob-keep.json $S/bobs/$NAME/ 2>/dev/null; cp $W/counts-$NAME.json $S/bobs/$NAME/ 2>/dev/null; fi

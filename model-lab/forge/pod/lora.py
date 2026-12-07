@@ -6,6 +6,7 @@ layout, by replacing the MLP's forward (GptOssExpertsLoRA, gpt_oss_mlp_forward).
 import math, types
 import torch, torch.nn as nn, torch.nn.functional as F
 import family as FAM
+import ergo as ERGO
 
 # 16 Nov 2026: the heal's routing record (heal.py --route-report). While on, every router call appends the experts it
 # picked, layer by layer in call order, so a forward pass with no gradient leaves one [tokens, k] tensor per MoE layer.
@@ -22,6 +23,13 @@ class LinearLoRA(nn.Module):
         self.B = nn.Parameter(torch.zeros(base.out_features, r, dtype=torch.float32, device=dev))
         nn.init.kaiming_uniform_(self.A, a=math.sqrt(5))
         self.scale = alpha / r; self.drop = nn.Dropout(dropout) if dropout else nn.Identity()
+    @property
+    def weight(self):  # Ergo's layer reads o_proj.weight.dtype (Lightsmith, 7 Dec 2026): answer for the wrapped layer
+        return self.base.weight
+    @property
+    def in_features(self): return self.base.in_features
+    @property
+    def out_features(self): return self.base.out_features
     def forward(self, x):
         y = self.base(x)
         return y + self.scale * F.linear(F.linear(self.drop(x), self.A.to(x.dtype)), self.B.to(x.dtype))
@@ -193,6 +201,84 @@ class GptOssExpertsLoRA(ExpertsLoRA):
             experts.gate_up_proj += (self.scale * torch.bmm(self.A_gu, self.B_gu)).to(experts.gate_up_proj.dtype)
             experts.down_proj += (self.scale * torch.bmm(self.A_d, self.B_d)).to(experts.down_proj.dtype)
 
+class ErgoExpertsLoRA(nn.Module):
+    """Ergo experts (Lightsmith, 7 Dec 2026; ergo.py): up_proj [E, H, I] and down_proj [E, I, H] stored [in, out], no gate
+    part, ReLU squared, then each expert's own RMS norm and scale before the router's weight. LoRA per expert on up and
+    down (A [E, in, r], B [E, r, out]); "full" trains up, down and the norm scales themselves."""
+    def __init__(self, experts, r, alpha, mode, use_gmm):
+        super().__init__()
+        E, H, I = experts.up_proj.shape
+        self.mode = mode; self.use_gmm = use_gmm and (mode != "lora" or r % 8 == 0); self.scale = alpha / r
+        if use_gmm and not self.use_gmm: print(f"expert LoRA rank {r} is not a multiple of 8: using the slow expert loop", flush=True)
+        if mode == "lora":
+            dev = experts.up_proj.device
+            self.A_u = nn.Parameter(torch.empty(E, H, r, dtype=torch.float32, device=dev)); self.B_u = nn.Parameter(torch.zeros(E, r, I, dtype=torch.float32, device=dev))
+            self.A_d = nn.Parameter(torch.empty(E, I, r, dtype=torch.float32, device=dev)); self.B_d = nn.Parameter(torch.zeros(E, r, H, dtype=torch.float32, device=dev))
+            for p_ in (self.A_u, self.A_d): nn.init.kaiming_uniform_(p_.transpose(1, 2), a=math.sqrt(5))
+
+    def apply(self, x, W, A, B, offs, idx):
+        if self.use_gmm:
+            y = gmm(x, W, offs)
+            if A is not None: y = y + self.scale * gmm(gmm(x, A.to(x.dtype), offs), B.to(x.dtype), offs)
+            return y
+        y = x @ W[idx]
+        if A is not None: y = y + self.scale * ((x @ A[idx].to(x.dtype)) @ B[idx].to(x.dtype))
+        return y
+
+    @staticmethod
+    def norm(ex, y, e_rows):
+        n = F.rms_norm(y.float(), (y.shape[-1],), eps=ex.post_expert_norm.eps)
+        return (n * ex.post_expert_norm.weight[e_rows].float()).to(y.dtype)
+
+    def forward(self, ex, hidden_states, top_k_index, top_k_weights):
+        T, H = hidden_states.shape; k = top_k_index.shape[1]
+        A_u, B_u, A_d, B_d = (self.A_u, self.B_u, self.A_d, self.B_d) if self.mode == "lora" else (None,) * 4
+        out = torch.zeros_like(hidden_states)
+        flat_e = top_k_index.reshape(-1); flat_t = torch.arange(T, device=hidden_states.device).repeat_interleave(k); flat_w = top_k_weights.reshape(-1)
+        if self.use_gmm:
+            try:
+                E = ex.up_proj.shape[0]
+                with torch.no_grad():
+                    order = torch.argsort(flat_e, stable=True); e_sorted = flat_e[order]
+                    counts = torch.bincount(e_sorted, minlength=E); padded = (counts + ALIGN - 1) // ALIGN * ALIGN
+                    offs = torch.cumsum(padded, 0).to(torch.int32); start = torch.cumsum(counts, 0) - counts; pstart = offs - padded
+                    dest = pstart[e_sorted] + (torch.arange(len(order), device=order.device) - start[e_sorted])
+                xs = hidden_states.new_zeros(int(offs[-1].item()), H).index_copy(0, dest, hidden_states[flat_t[order]])
+                h = ex.act_fn(self.apply(xs, ex.up_proj, A_u, B_u, offs, None))
+                y = self.apply(h, ex.down_proj, A_d, B_d, offs, None)[dest]
+                y = self.norm(ex, y, e_sorted) * flat_w[order, None].to(y.dtype)
+                return out.index_add_(0, flat_t[order], y.to(out.dtype))
+            except _CkptStop:
+                raise
+            except Exception as e:
+                print(f"grouped matmul failed in use ({str(e)[:100]}); switching to the slow expert loop", flush=True)
+                self.use_gmm = False
+        for e in torch.unique(flat_e).tolist():
+            sel = (flat_e == e).nonzero(as_tuple=True)[0]
+            x = hidden_states[flat_t[sel]]
+            y = self.apply(ex.act_fn(self.apply(x, ex.up_proj, A_u, B_u, None, e)), ex.down_proj, A_d, B_d, None, e)
+            y = self.norm(ex, y, flat_e[sel]) * flat_w[sel, None].to(y.dtype)
+            out.index_add_(0, flat_t[sel], y.to(out.dtype))
+        return out
+
+    def merge(self, experts):
+        if self.mode != "lora": return
+        with torch.no_grad():
+            experts.up_proj += (self.scale * torch.bmm(self.A_u, self.B_u)).to(experts.up_proj.dtype)
+            experts.down_proj += (self.scale * torch.bmm(self.A_d, self.B_d)).to(experts.down_proj.dtype)
+
+def ergo_router_forward(self, hidden_states):
+    """ErgoTopkRouter with the routing record: sigmoid scores, the pick steered by the bias (masked experts never win),
+    the weights from the scores alone, normalised and scaled. The bias is a buffer: never trained, so a mask holds."""
+    hidden_states = hidden_states.reshape(-1, self.linear.in_features)
+    logits = F.linear(hidden_states.float(), self.linear.weight.float())
+    scores = logits.sigmoid()
+    top_i = (scores + self.e_score_correction_bias.float()).topk(self.top_k, sorted=False).indices
+    _record(top_i)
+    w = scores.gather(1, top_i)
+    w = w / (w.sum(dim=-1, keepdim=True) + 1e-20) * self.routed_scaling_factor
+    return logits, w.float(), top_i
+
 def gpt_oss_mlp_forward(self, hidden_states):
     """GptOssMLP with a trainable float router and the LoRA experts. Returns what the stock MLP returns
     ((out, router scores) in transformers 5.x; the layer keeps the first)."""
@@ -215,7 +301,7 @@ def router_forward(self, hidden_states):
     _record(top_i)
     return router_logits, top_v.to(hidden_states.dtype), top_i
 
-ROUTER_NAMES = ("mlp.gate.weight", "mlp.router.weight", "mlp.router.bias")  # Qwen's router; GPT-OSS's router and its bias
+ROUTER_NAMES = ("mlp.gate.weight", "mlp.router.weight", "mlp.router.bias", "mlp.gate.linear.weight")  # Qwen's router; GPT-OSS's router and its bias; Ergo's (its bias is a buffer, never trained)
 
 def router_params(model):
     """The trainable router tensors, by name, that heal.py and grpo.py give the router's own low rate."""
@@ -240,7 +326,7 @@ def attach(model, r=32, alpha=64, experts="lora", router=True, linear=True, r_ex
     n = 0
     for layer in lm.layers:
         if linear:
-            for mod in (getattr(layer, "self_attn", None), getattr(layer, "linear_attn", None), getattr(layer.mlp, "shared_expert", None), layer.mlp if not hasattr(layer.mlp, "experts") else None):
+            for mod in (getattr(layer, "self_attn", None), getattr(layer, "linear_attn", None), getattr(layer.mlp, "shared_expert", None), getattr(layer.mlp, "shared_experts", None), layer.mlp if not hasattr(layer.mlp, "experts") else None):
                 if mod is None: continue
                 for name, child in list(mod.named_children()):
                     if isinstance(child, nn.Linear) and child.out_features > 1:
@@ -254,6 +340,16 @@ def attach(model, r=32, alpha=64, experts="lora", router=True, linear=True, r_ex
             mlp.forward = types.MethodType(gpt_oss_mlp_forward, mlp)
             for p_ in (mlp.router.weight, mlp.router.bias):
                 p_.data = p_.data.float(); p_.requires_grad_(bool(router))
+        elif hasattr(layer.mlp, "experts") and ERGO.is_experts(layer.mlp.experts):  # Ergo
+            ex = layer.mlp.experts
+            if experts in ("lora", "full"):
+                ex.lora = ErgoExpertsLoRA(ex, r_experts, alpha * r_experts // r if r else alpha, experts, use_gmm)
+                ex.forward = types.MethodType(lambda self, h, i, w: self.lora(self, h, i, w), ex)
+                if experts == "full":
+                    for p_ in (ex.up_proj, ex.down_proj, ex.post_expert_norm.weight): p_.requires_grad_(True)
+            g = layer.mlp.gate
+            g.linear.weight.data = g.linear.weight.data.float(); g.linear.weight.requires_grad_(bool(router))
+            g.forward = types.MethodType(ergo_router_forward, g)
         elif hasattr(layer.mlp, "experts"):
             ex = layer.mlp.experts
             if experts in ("lora", "full"):
@@ -294,7 +390,7 @@ def merge_all(model):
     """Fold the LoRA into the weights and put the model back in its plain shape, ready to save."""
     lm = FAM.base(model)
     for layer in lm.layers:
-        for mod in (getattr(layer, "self_attn", None), getattr(layer, "linear_attn", None), getattr(layer.mlp, "shared_expert", None), layer.mlp):
+        for mod in (getattr(layer, "self_attn", None), getattr(layer, "linear_attn", None), getattr(layer.mlp, "shared_expert", None), getattr(layer.mlp, "shared_experts", None), layer.mlp):
             if mod is None: continue
             for name, child in list(mod.named_children()):
                 if isinstance(child, LinearLoRA): setattr(mod, name, child.merge())
@@ -304,6 +400,13 @@ def merge_all(model):
             if "forward" in layer.mlp.__dict__: del layer.mlp.forward
             dt = lm.embed_tokens.weight.dtype  # back to the model's own type (BF16 on the card)
             for p_ in (layer.mlp.router.weight, layer.mlp.router.bias, ex.gate_up_proj, ex.down_proj, ex.gate_up_proj_bias, ex.down_proj_bias): p_.data = p_.data.to(dt)
+        elif hasattr(layer.mlp, "experts") and ERGO.is_experts(layer.mlp.experts):  # Ergo: its router stays float32, as it ships
+            ex = layer.mlp.experts
+            if hasattr(ex, "lora"):
+                ex.lora.merge(ex); del ex.lora
+                if "forward" in ex.__dict__: del ex.forward
+            g = layer.mlp.gate
+            if "forward" in g.__dict__: del g.forward
         elif hasattr(layer.mlp, "experts"):
             ex = layer.mlp.experts
             if hasattr(ex, "lora"):
