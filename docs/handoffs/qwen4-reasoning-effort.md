@@ -28,27 +28,35 @@ plan at Qwen 4's maximum. Lightsmith now sends an effort on every Qwen 4 request
 Effort in Bob is a workflow, not a thinking level: Low is one run with thinking off; Medium drafts on the big brain and
 thinks on step 0 only; High adds the moot's review; Max adds a second fix and check; Effort on one brain adds his own
 review, the plan, the plan check and one run per plan step. `brain/src/agent/MAP.md` ("The steps of a turn, by
-Effort") maps each onto `flow.rs`. The new test plays every recorded workflow (59 cases, 183 steps) and checks each
-step against Bob's own request for it: where Bob's step thinks, ours sends low or medium; where it doesn't, off. Max
-with Effort on one brain thinks on its plan and reviews only (the Dec 1 rule, already in place).
+Effort") maps each onto `flow.rs`. The new test plays every recorded workflow (59 cases, 183 steps) with Qwen 4 as
+the main brain and checks each step against Bob's own request for it: where Bob's step thinks, ours sends low or
+medium; where it doesn't, off; everything else (messages, tools, reply limit) is the step Bob sent. Max with Effort on
+one brain thinks on its plan and reviews only (the Dec 1 rule, already in place).
+
+## Chat on Qwen 4
+
+The chat loop used to refuse Qwen 4 ("the tool wording for the qwen4 brain family"). Qwen 4 now takes the Qwen tool
+set (`tools.rs family_hides`: the core tools less ask_specialist and pick_session), so chat runs on Qwen 4 at every
+Effort. No new wording was added.
 
 ## Code map locations
 
 - `brain/src/agent/MAP.md`: the "Body" row, and the Qwen 4 entry under "Node behaviour worth knowing".
+- `brain/src/agent/tools.rs`: `family_hides` (Qwen 4 added).
 - `brain/src/agent/request.rs`: `think_top`, `QWEN4_EFFORTS`, `qwen4_effort_problem`, `body`, and its tests.
 - `brain/tests/prompts.rs`: `every_effort_step_on_qwen4_names_its_reasoning_effort`, `qwen4_step`.
 
 ## Next step
 
-A person runs a Medium, High and Max message on Qwen 4 in the running app (once the chat loop takes Qwen 4, below)
-and confirms the engine log shows `reasoning_effort` low or medium on planning and review steps and off on the rest.
+A person runs a Low, Medium, High and Max message on Qwen 4 in the running app
+and confirms tool calls work and the engine log shows `reasoning_effort` low or medium on planning and review steps
+and off on the rest.
 
 ## Left or failed
 
 - Nothing failed.
-- The chat loop still refuses Qwen 4 turns: its tool wording is not ported (`tools.rs family_hides`). Today the only
-  Qwen 4 request the agent sends is housekeeping, with `off`. Opening chat turns to Qwen 4 is separate work, not done
-  here.
+- Bob's own tool set for Qwen 4 (tool-sets.js) was not read from here; Qwen 4 takes the Qwen set by its family.
+  Unproven in our lab, as we have yet to test, that Qwen 4 calls every core tool well.
 - The Lab's own requests (`lab_*.rs`) send `enable_thinking: false` and were not changed (Lab changes need the
   owner's review).
 - Bob keeps the bug; the Models project was told through its own channel.

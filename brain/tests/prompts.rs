@@ -199,7 +199,10 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
 /// One recorded case. With `qwen4`, each request is checked against Node's request of the same step with `qwen4_step`
 /// instead of byte for byte.
 fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usize, usize), String> {
-    let case = read(file);
+    let mut case = read(file);
+    if qwen4 {
+        case["settings"]["models"]["bob"] = Value::from("qwen4-35b-a3b");
+    }
     let name = case["case"].as_str().unwrap_or("?").to_string();
     if LIVE_ONLY.iter().any(|(c, _)| *c == name) {
         return Ok((0, 0));
@@ -296,32 +299,53 @@ fn requests_match_node_byte_for_byte() {
 
 /// Owner's rule (Dec 7 2026): planning and reviewing may think, doing doesn't, and every Qwen 4 request names its
 /// reasoning_effort (one that names none thinks at Qwen 4's maximum). One step of Bob's Effort workflows as Lightsmith
-/// sends it, rebuilt for Qwen 4 with the same thinking switch: where Bob's step thinks (planning,
-/// reviewing) ours says low or medium; where it doesn't (doing, and Max's steps and answer under the Dec 1 rule) off.
+/// sends it with Qwen 4 as the main brain: where Bob's step thinks (planning, reviewing) ours says low or medium; where
+/// it doesn't (doing, and Max's steps and answer under the Dec 1 rule) off.
 fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<(), String> {
-    use lightsmith_brain::agent::request::{self, Ask, Think};
-    let off = ours.get("chat_template_kwargs") == Some(&serde_json::json!({ "enable_thinking": false }));
-    // Thinking on is rebuilt at its highest setting (High), the worst case for the cap.
-    let think = if off { Think::Off } else { Think::High };
-    let q = request::body(&Ask { model: "qwen4-35b-a3b", messages: &[], tools: &[], loaded_ctx: None, think, coding: false }).map_err(|e| e.to_string())?;
-    if let Some(problem) = request::qwen4_effort_problem(&q) {
+    if let Some(problem) = lightsmith_brain::agent::request::qwen4_effort_problem(ours) {
         return Err(problem);
     }
-    let effort = q["reasoning_effort"].as_str().unwrap_or("");
+    if ours["model"] != "qwen4-35b-a3b" {
+        return Err(format!("sent to {} instead of Qwen 4", ours["model"]));
+    }
+    if ours.get("chat_template_kwargs").is_some() {
+        return Err("a Qwen 4 request with chat_template_kwargs".into());
+    }
+    let effort = ours["reasoning_effort"].as_str().unwrap_or("");
+    let off = effort == "off";
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     let node_thinks = node.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
-    if node_thinks != !off && !solo_max {
-        return Err(format!("Bob's step {} but ours {}", if node_thinks { "thinks" } else { "doesn't" }, if off { "doesn't" } else { "thinks" }));
+    if node_thinks == off && !(solo_max && off) {
+        return Err(format!("Bob's step {} but Qwen 4 got reasoning_effort {effort}", if node_thinks { "thinks" } else { "doesn't think" }));
     }
-    match (off, effort) {
-        (true, "off") | (false, "low" | "medium") => Ok(()),
-        _ => Err(format!("thinking {} sent Qwen 4 reasoning_effort {effort}", if off { "off" } else { "on" })),
+    let strip = |v: &Value| {
+        let mut o = v.as_object().cloned().unwrap_or_default();
+        for k in ["model", "reasoning_effort", "chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"] {
+            o.remove(k);
+        }
+        o
+    };
+    // Everything else (messages, tools, the reply limit) is the step Bob sent, the brain's name aside.
+    let mut n = strip(node);
+    let mut o = strip(ours);
+    for m in [&mut n, &mut o] {
+        if let Some(Value::Array(msgs)) = m.get_mut("messages") {
+            for x in msgs.iter_mut() {
+                if let Some(Value::String(c)) = x.get_mut("content") {
+                    *c = c.replace("qwen4-35b-a3b", "<brain>").replace("qwen3.6:27b", "<brain>");
+                }
+            }
+        }
     }
+    if n != o {
+        return Err(format!("the step differs from Bob's beyond the brain and its thinking: {}", first_difference(&Value::Object(n), &Value::Object(o))));
+    }
+    Ok(())
 }
 
 /// Every recorded case (each Effort's workflow as Bob runs it: Low, Medium, High's moot, Max, and Effort on one brain
-/// at Medium, High and Max) played again: each step thinks where Bob's plans or reviews and not where it does, and
-/// the same step on Qwen 4 carries reasoning_effort low or medium, or off.
+/// at Medium, High and Max) played again with Qwen 4 as the main brain: each step carries reasoning_effort low or
+/// medium where Bob's step plans or reviews, off where it does, and is otherwise the step Bob sent.
 #[test]
 fn every_effort_step_on_qwen4_names_its_reasoning_effort() {
     let dir = Path::new(HERE).join("tests/golden/prompts");

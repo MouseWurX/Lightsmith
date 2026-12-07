@@ -28,10 +28,11 @@ fn schema(name: &str) -> Option<&'static Value> {
     schemas().get(name)
 }
 
-/// A brain family's tool set (tool-sets.js): every Qwen family uses Bob's wording less two helpers.
+/// A brain family's tool set (tool-sets.js): every Qwen family uses the same tool wording less two helpers. Qwen 4
+/// (Dec 7 2026) takes the Qwen set: its tool calls are read by the engine in the same forms.
 pub fn family_hides(family: Option<&str>) -> Built<&'static [&'static str]> {
     match family {
-        Some("qwen3" | "qwen3.5" | "qwen3-coder" | "qwen2.5") => Ok(&["ask_specialist", "pick_session"]),
+        Some("qwen4" | "qwen3" | "qwen3.5" | "qwen3-coder" | "qwen2.5") => Ok(&["ask_specialist", "pick_session"]),
         Some(f) => unsupported(format!("the tool wording for the {f} brain family")),
         None => unsupported("the tool wording for a brain of no known family"),
     }
