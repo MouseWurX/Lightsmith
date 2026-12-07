@@ -513,7 +513,7 @@ impl Phone {
 
 /// One endpoint being added: the fields the person types.
 #[derive(Default, Clone, Debug, PartialEq)]
-pub struct EndpointDraft { pub name: String, pub endpoint_id: String, pub model: String, pub card: String, pub per_hour: String, pub storage: String }
+pub struct EndpointDraft { pub name: String, pub endpoint_id: String, pub model: String, pub card: String, pub per_hour: String, pub storage: String, pub image: String, pub model_path: String, pub volume: String }
 
 #[derive(Default)]
 pub struct Serverless {
@@ -524,6 +524,8 @@ pub struct Serverless {
     pub privacy: Option<Value>,
     pub draft: EndpointDraft,
     pub adding: bool,
+    /// The form makes a new endpoint on RunPod (true) instead of adding one by its ID.
+    pub making: bool,
     /// Per endpoint id: its last status (dot and words).
     pub states: std::collections::HashMap<String, (Status, String)>,
     /// The endpoint a wake runs for (one at a time).
@@ -553,6 +555,15 @@ impl Serverless {
     /// Why the draft can't be added yet, if it can't.
     pub fn draft_problem(&self) -> Option<&'static str> {
         let d = &self.draft;
+        if self.making {
+            if d.name.trim().is_empty() { return Some("Give the endpoint a name."); }
+            if d.image.trim().is_empty() { return Some("Type the worker image as published."); }
+            if d.model.trim().is_empty() { return Some("Type the model's name (for example its Hugging Face name)."); }
+            if !d.model_path.trim().is_empty() && !d.model_path.trim().starts_with('/') { return Some("The model file is a full path on the volume, such as /runpod-volume/model.gguf."); }
+            if d.per_hour.trim().parse::<f64>().map_or(true, |n| n <= 0.0) { return Some("Type RunPod's serverless price an hour for this card, so the cost can be shown."); }
+            if !d.storage.trim().is_empty() && d.storage.trim().parse::<f64>().map_or(true, |n| n < 0.0) { return Some("Storage a month must be a number, or left empty."); }
+            return None;
+        }
         let id_ok = (4..=40).contains(&d.endpoint_id.trim().len()) && d.endpoint_id.trim().bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-');
         if !id_ok { return Some("Type the endpoint ID as RunPod shows it (lower-case letters and digits)."); }
         if d.model.trim().is_empty() { return Some("Type the model's name (for example its Hugging Face name)."); }
@@ -561,7 +572,25 @@ impl Serverless {
         None
     }
 
+    /// The cost line shown above Create endpoint, before the press.
+    pub fn make_cost(&self) -> String {
+        match self.draft.per_hour.trim().parse::<f64>() {
+            Ok(h) if h > 0.0 => format!("Creating it costs nothing until a worker runs. Then about ${:.2} an hour while it works{}.", h, match self.draft.storage.trim().parse::<f64>() { Ok(s) if s > 0.0 => format!(", plus ${:.2} a month for storage", s), _ => String::new() }),
+            _ => "Type the price an hour to see the cost.".into(),
+        }
+    }
+
+    pub fn make(&mut self) {
+        if let Some(p) = self.draft_problem() { self.note = (Status::Bad, p.into()); return; }
+        let d = self.draft.clone();
+        let mut body = json!({ "name": d.name.trim(), "image": d.image.trim(), "model": d.model.trim(), "modelPath": d.model_path.trim(), "volume": d.volume.trim(), "card": d.card, "perHour": d.per_hour.trim().parse::<f64>().unwrap_or(0.0) });
+        if let Ok(n) = d.storage.trim().parse::<f64>() { body["storagePerMonth"] = json!(n); }
+        self.note = (Status::Busy, "Making the endpoint on RunPod.".into());
+        self.out.push(post("make", "/api/serverless/create", body));
+    }
+
     pub fn add(&mut self) {
+        if self.making { return self.make(); }
         if let Some(p) = self.draft_problem() { self.note = (Status::Bad, p.into()); return; }
         let d = self.draft.clone();
         let mut body = json!({ "service": "runpod-serverless", "name": d.name.trim(), "model": d.model.trim(), "endpointId": d.endpoint_id.trim(), "card": d.card, "perHour": d.per_hour.trim().parse::<f64>().unwrap_or(0.0), "use": false });
@@ -571,7 +600,7 @@ impl Serverless {
     }
 
     pub fn remove(&mut self, id: &str) { self.out.push(post("remove", "/api/rent/remove", json!({ "id": id }))); }
-    pub fn use_in_chat(&mut self, id: &str) { self.out.push(post("slot", "/api/rent/settings", json!({ "current": id }))); }
+    pub fn use_in_chat(&mut self, id: &str) { self.out.push(post("slot", "/api/serverless/use", json!({ "id": id }))); }
 
     pub fn status(&mut self, id: &str) {
         self.states.insert(id.into(), (Status::Busy, "Asking RunPod.".into()));
@@ -608,6 +637,7 @@ impl Serverless {
             ("view", Some(e)) => self.note = (Status::Bad, format!("Could not read the endpoints: {}", e)),
             ("view", None) => self.view = body,
             (_, Some(e)) => self.note = (Status::Bad, e),
+            ("make", None) => { self.draft = EndpointDraft { card: "141".into(), ..Default::default() }; self.adding = false; self.note = (Status::Ok, body["words"].as_str().unwrap_or("Made.").to_string()); self.reload(); }
             ("add", None) => { self.draft = EndpointDraft { card: "141".into(), ..Default::default() }; self.adding = false; self.note = (Status::Ok, "Added.".into()); self.reload(); }
             ("on", None) => { self.privacy = None; self.note = (Status::Off, String::new()); self.reload(); }
             (_, None) => { self.note = (Status::Off, String::new()); self.reload(); }
@@ -682,12 +712,21 @@ impl Serverless {
         }
         ui.add_space(SPACE[2]);
         if !self.adding {
-            if button(ui, Kind::Secondary, None, "Add an endpoint").clicked() { self.adding = true; }
+            ui.horizontal(|ui| {
+                if ui.add_enabled_ui(on, |ui| button(ui, Kind::Secondary, None, "Make a new endpoint")).inner.clicked() { self.adding = true; self.making = true; }
+                if button(ui, Kind::Ghost, None, "Add one by its ID").clicked() { self.adding = true; self.making = false; }
+            });
             return;
         }
         let field = |ui: &mut Ui, label: &str, help: &str, text: &mut String| { row(ui, label, help, |ui| { ui.add(TextEdit::singleline(text).desired_width(220.0)); }); };
         field(ui, "Name", "How it shows in chat, for example Flash-Next.", &mut self.draft.name);
-        field(ui, "Endpoint ID", "From RunPod's endpoint page.", &mut self.draft.endpoint_id);
+        if self.making {
+            field(ui, "Worker image", "The Lamplight worker image as published.", &mut self.draft.image);
+            field(ui, "Network volume ID", "The RunPod volume holding the model. Optional.", &mut self.draft.volume);
+            field(ui, "Model file", "Its path on the volume, such as /runpod-volume/model.gguf. Optional.", &mut self.draft.model_path);
+        } else {
+            field(ui, "Endpoint ID", "From RunPod's endpoint page.", &mut self.draft.endpoint_id);
+        }
         field(ui, "Model", "The model the worker loads.", &mut self.draft.model);
         let mut card = self.draft.card.clone();
         row(ui, "Card", "The card the endpoint runs on.", |ui| {
@@ -698,8 +737,9 @@ impl Serverless {
         self.draft.card = card;
         field(ui, "Price an hour (US$)", "RunPod's serverless price for this card, from its pricing page.", &mut self.draft.per_hour);
         field(ui, "Storage a month (US$)", "The network volume or cached model. Leave empty if none.", &mut self.draft.storage);
+        if self.making { say(ui, Status::Warn, &self.make_cost()); }
         ui.horizontal(|ui| {
-            if button(ui, Kind::Primary, None, "Add").clicked() { self.add(); }
+            if button(ui, Kind::Primary, None, if self.making { "Create endpoint" } else { "Add" }).clicked() { self.add(); }
             if button(ui, Kind::Ghost, None, "Cancel").clicked() { self.adding = false; }
         });
     }
@@ -800,7 +840,7 @@ mod tests {
     fn serverless_adds_only_a_complete_endpoint() {
         let mut p = Serverless::open();
         assert_eq!(p.out.remove(0).route, "/api/serverless");
-        p.draft = EndpointDraft { name: "Flash-Next".into(), endpoint_id: "Bad.ID".into(), model: "m".into(), card: "141".into(), per_hour: "6.99".into(), storage: "".into() };
+        p.draft = EndpointDraft { name: "Flash-Next".into(), endpoint_id: "Bad.ID".into(), model: "m".into(), card: "141".into(), per_hour: "6.99".into(), storage: "".into(), ..Default::default() };
         p.add();
         assert!(p.out.is_empty());
         assert_eq!(p.note.0, Status::Bad);
@@ -848,5 +888,21 @@ mod tests {
         assert_eq!(p.states["abcd1234"], (Status::Bad, "No worker started in time.".into()));
         p.answer("status:abcd1234", Ok((200, json!({ "ok": true, "state": "ready", "words": "Ready: a worker is up and billing." }))));
         assert_eq!(p.states["abcd1234"].0, Status::Ok);
+    }
+    #[test]
+    fn serverless_makes_an_endpoint_only_on_the_press_with_the_cost_shown() {
+        let mut p = Serverless::open();
+        p.out.clear();
+        p.making = true;
+        p.draft = EndpointDraft { name: "Flash-Next".into(), image: "ghcr.io/o/w:1".into(), model: "m".into(), card: "141".into(), per_hour: "6.99".into(), storage: "7.77".into(), volume: "vol_1".into(), model_path: "/runpod-volume/m.gguf".into(), ..Default::default() };
+        assert_eq!(p.make_cost(), "Creating it costs nothing until a worker runs. Then about $6.99 an hour while it works, plus $7.77 a month for storage.");
+        assert!(p.out.is_empty(), "nothing is asked before the press");
+        p.add();
+        let r = p.out.remove(0);
+        assert_eq!(r.route, "/api/serverless/create");
+        assert_eq!(r.body, json!({ "name": "Flash-Next", "image": "ghcr.io/o/w:1", "model": "m", "modelPath": "/runpod-volume/m.gguf", "volume": "vol_1", "card": "141", "perHour": 6.99, "storagePerMonth": 7.77 }));
+        p.draft.image.clear();
+        p.add();
+        assert!(p.out.is_empty());
     }
 }

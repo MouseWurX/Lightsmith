@@ -20,6 +20,8 @@ Sources: RunPod docs, [load balancing overview](https://docs.runpod.io/serverles
 
 ## In Lightsmith
 
+Rentals go through the app's own tools, never side scripts (the owner, 7 Dec 2026).
+
 Settings, Models, **Serverless cloud GPUs** (Lightsmith's own panel; the brain's route group `serverless`, off by
 default):
 
@@ -31,21 +33,28 @@ default):
   storage"), and **Wake**, **Status**, **Use in chat**, **Remove**.
 - **Add an endpoint**: name, endpoint ID, model, card, RunPod's serverless price an hour (required, so the cost is
   never guessed) and storage a month.
+- **Make a new endpoint**: the app makes it on RunPod (REST API v2, `POST /v2/endpoints`): a load balancing endpoint
+  running the worker image, no workers until asked, at most one, the pool for the card read from RunPod's GPU catalog,
+  the network volume holding the model. The cost line shows before the press; making it costs nothing until a
+  worker runs. Unproven in our lab, as we have yet to test: the v2 field names come from RunPod's published spec
+  (read 7 Dec 2026), and the GPU catalog's shape is read defensively.
 
 Wake asks the endpoint's `/ping` until a worker answers, RunPod refuses (wrong key, no such endpoint), or the time
 limit runs out (Online services' minutes limit, or 20 minutes). It refuses to start when this month's limit is
 reached. The time spent goes in `rentals-ledger.json` as an estimate, so Online services adds it to the month.
 
-Not built yet: the chat itself on the endpoint. The "Add cloud brains" work adds a remote chat path
-(`brain/src/agent/remote.rs`, `Style::Lamplight`); `serverless::current` hands it the endpoint in the Rented brain
-slot, and `serverless::after_use` records each stretch of use.
+The chat: **Use in chat** makes the endpoint the main brain (`models.bob` = `serverless:<id>`). On the first
+request of a turn the chat says it is starting the endpoint (with its price), wakes it the same way, then sends the
+turn to Lamplight there unchanged (`agent/remote.rs`, `Style::Lamplight`). Each request's time goes in the ledger
+as an estimate; the wake adds the idle timeout once.
 
 ## The worker
 
 [cloud/runpod-worker/](../cloud/runpod-worker/README.md) (kept in this repository, the owner's pick, 7 Dec 2026): an
 image with a Lamplight release as published, Lightsmith's small health answerer (RunPod wants 204 while loading;
 `llama-server` answers 503, so the answerer translates), and a start script (`--no-mmap`, `--no-webui`, nothing
-downloaded or reported at run time). Ask A8 to Lamplight stays open: a 204 from Lamplight itself would make the
+reported). Optional grow-load (`LOAD_GROW=1`, `MODEL_URL`): Lamplight PR 69 streams the model and answers once the
+shared core is in; used only once a Lamplight release has it. Ask A8 to Lamplight stays open: a 204 from Lamplight itself would make the
 answerer unneeded.
 
 ## Costs found (research, 6 Dec 2026)

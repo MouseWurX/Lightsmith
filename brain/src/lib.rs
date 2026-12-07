@@ -538,6 +538,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "serverless", method: "GET", path: "/api/serverless", handle: serverless::get_view },
     Route { group: "serverless", method: "POST", path: "/api/serverless/wake", handle: serverless::post_wake },
     Route { group: "serverless", method: "POST", path: "/api/serverless/status", handle: serverless::post_status },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/create", handle: serverless::post_create },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/use", handle: serverless::post_use },
     // The Learn tab's experiments and Guard rails practice's sandbox turn on the brain Rust's own engine holds
     // (lab_learn.rs), and the lesson library's Add a set (lab_library_add.rs).
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },

@@ -12,9 +12,11 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 - **Tests:** `brain/src/serverless.rs` (8: address, health answers, wake through starting and loading, refusals,
   the limit, no key in words, prices, the month's limit, ledger rows) and `ui/src/panels.rs` (3: add only a
   complete endpoint, privacy card before turning on, one wake at a time). All with fakes; nothing reaches RunPod. Full verify command on Linux, 7 Dec: 1050 passed, 0 failed.
-- **Not built:** the chat on the endpoint. The "Add cloud brains" thread is adding `brain/src/agent/remote.rs`
-  (`Remote`, `Style::Lamplight`); hook it with `serverless::current(b, &cfg)` and record use with
-  `serverless::after_use`.
+- **Make a new endpoint (third part):** POST /api/serverless/create makes it on RunPod (API v2) only on the press,
+  with the cost shown first; 5 more tests. Worker start.sh has an optional grow-load path (Lamplight PR 69).
+- **Chat on an endpoint (done):** `serverless:<id>` brain ids in `agent/live.rs` (`cloud_remote`, the request
+  call site): wake on the turn's first request with a starting line, then `remote::chat` with `Style::Lamplight`,
+  each request's time in the ledger. "Use in chat" is POST /api/serverless/use. 1 more test.
 - **Worker (second PR):** `cloud/runpod-worker/` (owner's pick: this repository). Image with a Lamplight release,
   the health answerer (`lightsmith-runpod-health`, 4 tests), and `start.sh`. Image build not tested (no Docker
   daemon in the cloud session). Needs the Lamplight Linux CUDA release archive name (ask A8).
@@ -22,10 +24,10 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 
 ## Next steps
 
-1. Build the worker image once Lamplight names its Linux CUDA release archive (A8).
-2. Once the remote chat path lands: in the chat, wake the endpoint in the Rented brain slot before a turn (showing
-   "Waking" in chat), send the turn with `Style::Lamplight`, then `after_use`.
-3. With the owner's go and cost: make one Flash-Next endpoint on one H200 (about $6.99 an hour while up, about
+1. Build and publish the worker image (needs the Lamplight Linux CUDA release archive name, A8, and the owner's go to
+   publish it to a registry).
+2. Show serverless endpoints in Models (Roles) beside cloud brains, so they can be picked there too.
+3. With the owner's press in the panel: make one Flash-Next endpoint on one H200 (about $6.99 an hour while up, about
    $7.77 a month for storage, 6 Dec prices), wake it, chat, and measure cold start and tokens a second.
 4. Check what RunPod's `/ping` does on an endpoint with no worker: whether it starts one (billed) or only answers
    "no workers available". Status's wording depends on it.
@@ -43,7 +45,8 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 - `ui/src/MAP.md`: row "Back up or restore, Health page, Pair a phone, Serverless cloud GPUs".
 - `pages/settings/MAP.md`: row "The backup, health, phone and serverless panels".
 - `cloud/runpod-worker/MAP.md`: the worker.
-- Code: `brain/src/serverless.rs`; `brain/src/rent.rs` (`storagePerMonth`, `idleSeconds`, `*_pub` helpers);
+- `brain/src/agent/MAP.md`: Which brain row (serverless ids go through `cloud_remote`).
+- Code: `brain/src/serverless.rs`; `brain/src/agent/live.rs` (`cloud_remote`, the request call site); `brain/src/rent.rs` (`storagePerMonth`, `idleSeconds`, `*_pub` helpers);
   `brain/src/lib.rs` (routes, group `serverless`); `ui/src/panels.rs` (`Serverless`); `pages/settings/src/lib.rs`
   (`Panel::Serverless`, `action.serverless`, privacy header on panel calls); `ui/settings-catalog.json` and
   `pages/settings/routes.json` (`action.serverless`); `ui/src/bin/lightsmith-shot.rs` (`panel-serverless.png`).

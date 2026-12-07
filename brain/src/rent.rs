@@ -220,6 +220,13 @@ fn clean_rental(r: &Value, fresh: Option<&str>) -> Result<Option<Value>, Odd> {
     if kind == "machine" && card_counts().contains(&cards) && cards > 1.0 {
         out.insert("cards".into(), js::num(cards));
     }
+    if sid == "runpod-serverless" {
+        // Lightsmith's own: the endpoint's address as RunPod's API gave it when the app made the endpoint.
+        let a = js::string_or_empty(get(r, "address"));
+        if crate::serverless::address_ok(&a) {
+            out.insert("address".into(), json!(a));
+        }
+    }
     if sid == "other" {
         let a = js::string_or_empty(get(r, "address"));
         let addr = js::trim(&a).trim_end_matches('/');
@@ -400,6 +407,18 @@ fn price_line(r: &Value) -> String {
 /// The cleaned rentals, or None when they can't be read.
 pub(crate) fn rentals_of_pub(cfg: &Value) -> Option<Value> {
     rentals_of(cfg).ok()
+}
+
+/// Adds a rental made by the app (serverless.rs Create endpoint), not put in the slot. Ok(its id).
+pub(crate) fn add_made(b: &Brain, raw: &Value) -> Result<String, String> {
+    let cfg = b.cfg();
+    let mut st = rentals_of(&cfg).map_err(|_| "The rented GPU settings could not be read.".to_string())?;
+    let id = new_id();
+    let r = clean_rental(raw, Some(&id)).map_err(|_| "That endpoint could not be saved.".to_string())?.ok_or_else(|| "That endpoint could not be saved.".to_string())?;
+    st["list"].as_array_mut().ok_or("That endpoint could not be saved.")?.push(r);
+    save(b, &st).map_err(|_| "That endpoint could not be saved.".to_string())?;
+    crate::logbook::log(&cfg, "settings", &format!("serverless endpoint made: {}", js::string(get(raw, "name"))));
+    Ok(id)
 }
 
 /// This month's spending from the ledger (0 when a row can't be read).

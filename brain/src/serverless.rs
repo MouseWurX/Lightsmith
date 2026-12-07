@@ -43,8 +43,19 @@ pub fn endpoint_ok(id: &str) -> bool {
     (4..=40).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-') && !id.starts_with('-') && !id.ends_with('-')
 }
 
-/// The endpoint's own address, or None when the rental names no good endpoint id.
+/// An endpoint address RunPod's API gave: https on a runpod.ai host, nothing odd in it.
+pub fn address_ok(a: &str) -> bool {
+    let Some(rest) = a.strip_prefix("https://") else { return false };
+    let host = rest.split('/').next().unwrap_or("");
+    (host == "api.runpod.ai" || host.ends_with(".runpod.ai")) && a.len() <= 200 && a.chars().all(|c| c.is_ascii_alphanumeric() || "-._/:".contains(c))
+}
+
+/// The endpoint's own address: the one RunPod gave when the app made it, or else made from the endpoint id. None
+/// when there is neither.
 pub fn base(r: &Value) -> Option<String> {
+    if let Some(a) = get(r, "address").and_then(Value::as_str).filter(|a| address_ok(a)) {
+        return Some(a.trim_end_matches('/').to_string());
+    }
     let id = get(r, "endpointId").and_then(Value::as_str)?;
     endpoint_ok(id).then(|| format!("https://{id}.api.runpod.ai"))
 }
@@ -143,11 +154,16 @@ pub enum Woke {
 /// Asking an endpoint with no worker makes RunPod start one, which is billed from then on (unproven in our lab, as
 /// we have yet to test: RunPod's docs say a request starts a worker; whether a health ask counts is not written).
 pub fn wake(out: &dyn Outside, base: &str, key: &str, limit: Duration, pause: &dyn Fn(Duration), on: &mut dyn FnMut(&Health, u64)) -> Woke {
+    wake_with(&mut || ask_health(out, base, key), limit, pause, on)
+}
+
+/// `wake` with its own way of asking the health (the chat asks through the desk's way to the web).
+pub fn wake_with(ask: &mut dyn FnMut() -> Health, limit: Duration, pause: &dyn Fn(Duration), on: &mut dyn FnMut(&Health, u64)) -> Woke {
     let mut waited = 0u64;
     let mut last: Option<Health> = None;
     let mut i = 0usize;
     loop {
-        let h = ask_health(out, base, key);
+        let h = ask();
         if last.as_ref() != Some(&h) {
             on(&h, waited);
             last = Some(h.clone());
@@ -253,6 +269,279 @@ pub fn after_use(b: &Brain, cfg: &Value, t: &Target, busy_ms: f64) {
     let _ = b;
 }
 
+// ---------------------------------------------------------------- making an endpoint
+
+/// RunPod's API (REST v2). v1 (rest.runpod.io) was retired on 15 Nov 2026.
+pub const API: &str = "https://api.runpod.io/v2";
+
+/// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, the health answerer on 8081.
+pub const WORKER_PORTS: [&str; 2] = ["8080/http", "8081/http"];
+
+/// What the person typed to make an endpoint.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Plan {
+    pub name: String,
+    /// The worker image (cloud/runpod-worker), as published to a registry RunPod can pull from.
+    pub image: String,
+    /// The GGUF file on the network volume (or empty: the worker uses the first one it finds).
+    pub model_path: String,
+    /// The model's name, as it shows in Settings.
+    pub model: String,
+    pub card: String,
+    pub per_hour: f64,
+    pub storage_per_month: Option<f64>,
+    /// A RunPod network volume holding the model (its id), or empty.
+    pub volume: String,
+    pub idle_seconds: u64,
+    pub context: u64,
+}
+
+fn text(v: Option<&Value>, max: usize) -> String {
+    v.and_then(Value::as_str).map(|s| s.trim().chars().filter(|c| !c.is_control()).take(max).collect()).unwrap_or_default()
+}
+
+/// Reads and checks the request. Err(words) says what to fix.
+pub fn plan_of(bd: &Value) -> Result<Plan, String> {
+    let name = text(get(bd, "name"), 60);
+    let image = text(get(bd, "image"), 200);
+    let model = text(get(bd, "model"), 160);
+    let model_path = text(get(bd, "modelPath"), 300);
+    let volume = text(get(bd, "volume"), 60);
+    let card = text(get(bd, "card"), 8);
+    let per_hour = get(bd, "perHour").and_then(Value::as_f64).unwrap_or(0.0);
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || " .-_".contains(c)) {
+        return Err("Give the endpoint a name of letters, digits, spaces, dots or dashes.".into());
+    }
+    if image.is_empty() || image.contains(char::is_whitespace) {
+        return Err("Type the worker image as published (for example ghcr.io/owner/lightsmith-lamplight-worker:tag).".into());
+    }
+    if model.is_empty() {
+        return Err("Type the model's name.".into());
+    }
+    if !model_path.is_empty() && (!model_path.starts_with('/') || model_path.contains("..")) {
+        return Err("The model file must be a full path on the volume, such as /runpod-volume/model.gguf.".into());
+    }
+    if !volume.is_empty() && !volume.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("The network volume ID is letters, digits and dashes, as RunPod shows it.".into());
+    }
+    if !["24", "48", "80", "141"].contains(&card.as_str()) {
+        return Err("Pick a card.".into());
+    }
+    if !(per_hour.is_finite() && per_hour > 0.0) {
+        return Err("Type RunPod's serverless price an hour for this card, so the cost can be shown.".into());
+    }
+    let storage_per_month = get(bd, "storagePerMonth").and_then(Value::as_f64).filter(|n| n.is_finite() && *n > 0.0);
+    let idle_seconds = get(bd, "idleSeconds").and_then(Value::as_u64).unwrap_or(60).clamp(5, 3600);
+    let context = get(bd, "context").and_then(Value::as_u64).unwrap_or(32768).clamp(2048, 1_048_576);
+    Ok(Plan { name, image, model_path, model, card, per_hour, storage_per_month, volume, idle_seconds, context })
+}
+
+/// The serverless pool for one of these cards from RunPod's catalog (GET /v2/catalog/gpus): the first entry whose
+/// `id` is one of `names` and that has a pool. The catalog may come as a list or inside `gpus`, `data` or `items`.
+pub fn pool_for(catalog: &Value, names: &[String]) -> Option<String> {
+    let list = match catalog {
+        Value::Array(a) => a,
+        v => ["gpus", "data", "items"].iter().find_map(|k| v.get(*k).and_then(Value::as_array))?,
+    };
+    for name in names {
+        if let Some(p) = list.iter().find(|g| g["id"].as_str() == Some(name.as_str())).and_then(|g| g["pool"].as_str()).filter(|p| !p.is_empty()) {
+            return Some(p.to_string());
+        }
+    }
+    None
+}
+
+/// The card's RunPod GPU names (forge-tables.json rent.cards.<card>.runpod).
+pub fn card_names(card: &str) -> Vec<String> {
+    crate::forge::tables()["rent"]["cards"][card]["runpod"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
+}
+
+/// The body of POST /v2/endpoints: a load balancing endpoint that runs the worker image, no workers until asked
+/// (pay only while it works), at most one.
+pub fn create_body(p: &Plan, pool: &str) -> Value {
+    let mut env = json!({ "PORT": "8080", "PORT_HEALTH": "8081", "HEALTH_CHECK_PATH": "/ping", "CONTEXT": p.context.to_string() });
+    if !p.model_path.is_empty() {
+        env["MODEL_PATH"] = json!(p.model_path);
+    }
+    let mut body = json!({
+        "name": format!("lightsmith-{}", p.name.to_ascii_lowercase().replace(' ', "-")),
+        "type": "LOAD_BALANCER",
+        "scaling": { "type": "REQUEST_COUNT", "requestCount": 1 },
+        "image": p.image, "ports": WORKER_PORTS, "env": env, "disk": 20,
+        "gpu": { "pools": [pool], "count": 1 },
+        "workers": { "min": 0, "max": 1, "idleTimeout": p.idle_seconds },
+        "flashboot": "OFF",
+    });
+    if !p.volume.is_empty() {
+        body["networkVolumes"] = json!([p.volume]);
+    }
+    body
+}
+
+/// Reads RunPod's answer to the create: the endpoint id and its address (requestUrls.base).
+pub fn made(answer: &Value) -> Result<(String, String), String> {
+    let id = answer["id"].as_str().filter(|s| !s.is_empty()).ok_or("RunPod's answer had no endpoint ID.")?;
+    let base = answer["requestUrls"]["base"].as_str().map(str::to_string).or_else(|| endpoint_ok(id).then(|| format!("https://{id}.api.runpod.ai"))).unwrap_or_default();
+    if !address_ok(&base) {
+        return Err(format!("RunPod made endpoint {id} but gave no address Lightsmith can use. Remove it on RunPod's site, or add it here by its ID."));
+    }
+    Ok((id.to_string(), base.trim_end_matches('/').to_string()))
+}
+
+/// RunPod's error words from an answer, without the key.
+fn api_error(status: u16, body: &str, key: &str) -> String {
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let said = ["message", "error", "detail"].iter().find_map(|k| v.get(*k).and_then(Value::as_str)).unwrap_or("").to_string();
+    let said = if key.len() >= 8 { said.replace(key, "[key]") } else { said };
+    match status {
+        401 | 403 => "RunPod refused the key. Check the RUNPOD_API_KEY key in Settings.".into(),
+        _ if said.is_empty() => format!("RunPod answered {status}."),
+        _ => format!("RunPod answered {status}: {}", said.chars().take(300).collect::<String>()),
+    }
+}
+
+/// One call to RunPod's API through `fetch` (the key on curl's standard input). Ok(status, JSON).
+fn api(fetch: &dyn crate::outside::Fetch, method: &str, path: &str, key: &str, body: Option<&Value>) -> Result<(u16, Value), String> {
+    let mut headers = vec![("Authorization".to_string(), format!("Bearer {key}")), ("Accept".to_string(), "application/json".to_string())];
+    let bytes = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
+    if body.is_some() {
+        headers.push(("Content-Type".to_string(), "application/json".to_string()));
+    }
+    let cut = std::sync::Arc::new(crate::outside::Cut::default());
+    let mut o = fetch.send_web(method, &format!("{API}{path}"), &headers, &bytes, &cut).map_err(|_| "RunPod did not answer. Check the internet connection, then try again.".to_string())?;
+    let mut text = String::new();
+    let _ = std::io::Read::read_to_string(&mut o.body, &mut text);
+    if !(200..300).contains(&o.status) {
+        return Err(api_error(o.status, &text, key));
+    }
+    Ok((o.status, serde_json::from_str(&text).unwrap_or(Value::Null)))
+}
+
+/// POST /api/serverless/create: makes the endpoint on RunPod and adds it here. Making it costs nothing until a
+/// worker runs (no workers until asked); the panel shows the price before the press. Only on this computer.
+pub fn post_create(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "Rented GPUs can only be used from this computer itself.");
+    }
+    let cfg = b.cfg();
+    let Some(st) = rent::rentals_of_pub(&cfg) else { return Reply::err(500, "The rented GPU settings could not be read.") };
+    let no = |why: String| Reply::ok(json!({ "ok": false, "why": why }));
+    if st["enabled"].get(SERVICE) != Some(&json!(true)) {
+        return no("RunPod (serverless) is off. Turn it on first; its privacy card shows where the chat goes.".into());
+    }
+    let p = match plan_of(c.body.as_ref().unwrap_or(&Value::Null)) {
+        Ok(p) => p,
+        Err(why) => return no(why),
+    };
+    let key = crate::rooms::rent_key(&cfg, &b.machine, &b.locked_box(), "RUNPOD_API_KEY");
+    if key.is_empty() {
+        return no("No RunPod key yet: add RUNPOD_API_KEY in Settings.".into());
+    }
+    let catalog = match api(b.fetch.as_ref(), "GET", "/catalog/gpus?product=SERVERLESS", &key, None) {
+        Ok((_, v)) => v,
+        Err(why) => return no(why),
+    };
+    let names = card_names(&p.card);
+    let Some(pool) = pool_for(&catalog, &names) else {
+        return no(format!("RunPod's serverless catalog has no pool for the {} right now ({}).", rent::card_name_pub(&p.card), names.join(", ")));
+    };
+    let answer = match api(b.fetch.as_ref(), "POST", "/endpoints", &key, Some(&create_body(&p, &pool))) {
+        Ok((_, v)) => v,
+        Err(why) => return no(why),
+    };
+    let (endpoint, address) = match made(&answer) {
+        Ok(x) => x,
+        Err(why) => return no(why),
+    };
+    let mut raw = json!({ "service": SERVICE, "name": p.name, "model": p.model, "card": p.card, "perHour": p.per_hour, "endpointId": endpoint, "address": address, "idleSeconds": p.idle_seconds });
+    if let Some(s) = p.storage_per_month {
+        raw["storagePerMonth"] = json!(s);
+    }
+    match rent::add_made(b, &raw) {
+        Ok(id) => Reply::ok(json!({ "ok": true, "added": id, "endpointId": endpoint, "words": format!("Made {} on RunPod. No worker runs until you press Wake or chat.", p.name) })),
+        Err(why) => no(format!("RunPod made endpoint {endpoint}, but {why} Add it here by its ID.")),
+    }
+}
+
+// ---------------------------------------------------------------- the chat on an endpoint
+
+/// The main brain's id for an endpoint: "serverless:<rental id>".
+pub const PREFIX: &str = "serverless:";
+
+pub fn is_serverless(model: &str) -> bool {
+    model.starts_with(PREFIX)
+}
+
+/// One health ask through the chat's way to the web (the key on curl's standard input).
+pub fn ping_via(fetch: &dyn crate::outside::Fetch, base: &str, key: &str) -> Health {
+    let headers = vec![("Authorization".to_string(), format!("Bearer {key}"))];
+    let cut = std::sync::Arc::new(crate::outside::Cut::default());
+    let r = fetch.send_web("GET", &format!("{base}/ping"), &headers, &[], &cut).map(|mut o| {
+        let mut body = String::new();
+        let _ = std::io::Read::read_to_string(&mut o.body, &mut body);
+        WebReply { status: o.status, body }
+    });
+    health_of(&r)
+}
+
+/// What the chat needs for the endpoint a "serverless:" id names: the remote (Lamplight's API, unchanged body) and
+/// the endpoint, or the words that say what to fix.
+pub fn remote_for(cfg: &Value, id: &str, key: &dyn Fn(&str) -> String) -> Result<(crate::agent::remote::Remote, Target), String> {
+    let rid = id.strip_prefix(PREFIX).unwrap_or("");
+    let st = rent::rentals_of_pub(cfg).ok_or("The rented GPU settings could not be read.")?;
+    let r = endpoints(&st).into_iter().find(|r| r["id"] == rid).ok_or("That serverless endpoint is no longer in Settings. Pick another brain in Models.")?;
+    if st["enabled"].get(SERVICE) != Some(&json!(true)) {
+        return Err("RunPod (serverless) is off. Turn it on in Settings, Models, Serverless cloud GPUs.".into());
+    }
+    let (Some(base), Some(chat_base)) = (base(&r), chat_base(&r)) else { return Err("This endpoint has no address yet.".into()) };
+    let k = key("RUNPOD_API_KEY");
+    if k.trim().is_empty() {
+        return Err("No RunPod key yet: add RUNPOD_API_KEY in Settings.".into());
+    }
+    let name = js::string(get(&r, "name"));
+    let t = Target { id: rid.to_string(), name: name.clone(), chat_base: chat_base.clone(), base, key: k.clone(), per_hour: per_hour(&r), idle_seconds: idle_seconds(&r) };
+    let remote = crate::agent::remote::Remote { name, base: chat_base, key: k, model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
+    Ok((remote, t))
+}
+
+/// The line the chat shows while it wakes an endpoint.
+pub fn waking_line(t: &Target) -> String {
+    let price = t.per_hour.map(|h| format!(" It bills about {} an hour while a worker is up.", rent::money_text(h))).unwrap_or_default();
+    format!("Starting {} on RunPod. Your chat goes to RunPod and the worker there. A big model can take several minutes to load the first time.{price}", t.name)
+}
+
+/// Adds a stretch of chat on an endpoint to the ledger (no idle tail: the wake counted it once).
+pub fn record_chat(cfg: &Value, t: &Target, busy_ms: f64, idle: bool) {
+    let Some(ph) = t.per_hour else { return };
+    let usd = estimate(ph, busy_ms, if idle { t.idle_seconds } else { 0.0 });
+    let _ = record_use(&rent::ledger_dir(cfg), &t.name, usd, busy_ms, js::now_ms());
+}
+
+/// POST /api/serverless/use {id}: the main brain becomes this endpoint (models.bob = "serverless:<id>", and the
+/// Rented brain slot). Only on this computer, with the service on.
+pub fn post_use(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return Reply::err(403, "The main brain can only be changed on this computer itself.");
+    }
+    let id = js::string_or_empty(c.body.as_ref().and_then(|v| get(v, "id")));
+    let mut s = crate::config::Settings::open(&b.home, &b.machine);
+    let Some(mut st) = rent::rentals_of_pub(&s.cfg) else { return Reply::err(500, "The rented GPU settings could not be read.") };
+    if !endpoints(&st).iter().any(|r| r["id"] == id.as_str()) {
+        return Reply::err(404, "No such endpoint.");
+    }
+    if st["enabled"].get(SERVICE) != Some(&json!(true)) {
+        return Reply::ok(json!({ "ok": false, "why": "RunPod (serverless) is off. Turn it on first." }));
+    }
+    st["current"] = json!(id);
+    let mut models = js::spread(get(&s.cfg, "models"));
+    models.insert("bob".into(), json!(format!("{PREFIX}{id}")));
+    if let Err(e) = s.save(&json!({ "models": Value::Object(models), "rentals": st })) {
+        return Reply::err(409, &e.to_string());
+    }
+    crate::logbook::log(&s.cfg, "settings", &format!("now using {PREFIX}{id}"));
+    Reply::ok(json!({ "ok": true, "id": format!("{PREFIX}{id}") }))
+}
+
 // ---------------------------------------------------------------- routes
 
 fn endpoints(st: &Value) -> Vec<Value> {
@@ -274,7 +563,7 @@ pub fn get_view(b: &Brain, _c: &Call) -> Reply {
                 "id": r["id"], "name": r["name"], "model": r["model"], "endpointId": get(r, "endpointId").cloned().unwrap_or(json!("")),
                 "address": base(r).unwrap_or_default(), "card": r["card"], "cardName": rent::card_name_pub(&js::string(get(r, "card"))),
                 "perHour": per_hour(r), "storagePerMonth": storage_per_month(r), "price": cost_line(r),
-                "inSlot": st["current"] == r["id"],
+                "inSlot": cfg.pointer("/models/bob").and_then(Value::as_str) == Some(format!("{PREFIX}{}", js::string(get(r, "id"))).as_str()),
             })
         })
         .collect();
@@ -469,5 +758,79 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(rows[0]["name"], "old");
         assert_eq!(rows[1], json!({ "at": 1000, "name": "Flash-Next", "service": SERVICE, "usd": 1.2346, "minutes": 1.5, "guessed": true }));
+    }
+    #[test]
+    fn an_address_from_runpod_wins_over_the_id() {
+        assert!(address_ok("https://ep-abc123.api.runpod.ai"));
+        assert!(!address_ok("https://evil.example/runpod.ai"));
+        assert!(!address_ok("http://ep.api.runpod.ai"));
+        assert_eq!(base(&json!({ "endpointId": "ep_abc123", "address": "https://ep-abc123.api.runpod.ai/" })).as_deref(), Some("https://ep-abc123.api.runpod.ai"));
+        assert_eq!(base(&json!({ "endpointId": "ep_abc123" })), None);
+    }
+
+    fn good_plan() -> Value {
+        json!({ "name": "Flash Next", "image": "ghcr.io/owner/worker:1", "model": "Qwen3.8-Flash-Next", "modelPath": "/runpod-volume/flash.gguf", "card": "141", "perHour": 6.99, "storagePerMonth": 7.77, "volume": "vol_xyz" })
+    }
+
+    #[test]
+    fn a_plan_needs_every_part_and_a_price() {
+        assert!(plan_of(&good_plan()).is_ok());
+        for (k, v) in [("name", json!("")), ("image", json!("")), ("model", json!("")), ("modelPath", json!("relative.gguf")), ("modelPath", json!("/a/../b")), ("card", json!("7")), ("perHour", json!(0)), ("volume", json!("a b"))] {
+            let mut p = good_plan();
+            p[k] = v.clone();
+            assert!(plan_of(&p).is_err(), "{k}={v}");
+        }
+    }
+
+    #[test]
+    fn the_pool_comes_from_the_catalog_in_any_wrapping() {
+        let names = vec!["NVIDIA H200".to_string()];
+        let list = json!([{ "id": "NVIDIA L40", "pool": "ADA_48" }, { "id": "NVIDIA H200", "pool": "HOPPER_141" }]);
+        assert_eq!(pool_for(&list, &names).as_deref(), Some("HOPPER_141"));
+        assert_eq!(pool_for(&json!({ "gpus": list.clone() }), &names).as_deref(), Some("HOPPER_141"));
+        assert_eq!(pool_for(&json!({ "gpus": [{ "id": "NVIDIA H200", "pool": "" }] }), &names), None);
+        assert_eq!(pool_for(&json!({ "nothing": 1 }), &names), None);
+        assert!(card_names("141").contains(&"NVIDIA H200".to_string()));
+    }
+
+    #[test]
+    fn the_endpoint_runs_no_worker_until_asked() {
+        let p = plan_of(&good_plan()).unwrap();
+        let b = create_body(&p, "HOPPER_141");
+        assert_eq!(b["type"], "LOAD_BALANCER");
+        assert_eq!(b["scaling"], json!({ "type": "REQUEST_COUNT", "requestCount": 1 }));
+        assert_eq!(b["workers"], json!({ "min": 0, "max": 1, "idleTimeout": 60 }));
+        assert_eq!(b["gpu"], json!({ "pools": ["HOPPER_141"], "count": 1 }));
+        assert_eq!(b["env"]["MODEL_PATH"], "/runpod-volume/flash.gguf");
+        assert_eq!(b["env"]["PORT_HEALTH"], "8081");
+        assert_eq!(b["networkVolumes"], json!(["vol_xyz"]));
+        assert_eq!(b["name"], "lightsmith-flash-next");
+        assert!(b.get("env").unwrap().as_object().unwrap().keys().all(|k| !k.contains("KEY")), "no key goes to the endpoint");
+    }
+
+    #[test]
+    fn runpods_answer_gives_the_id_and_address() {
+        assert_eq!(made(&json!({ "id": "ep_abc123", "requestUrls": { "base": "https://ep-abc123.api.runpod.ai", "health": "https://ep-abc123.api.runpod.ai/ping" } })).unwrap(), ("ep_abc123".to_string(), "https://ep-abc123.api.runpod.ai".to_string()));
+        assert_eq!(made(&json!({ "id": "abc123xyz" })).unwrap().1, "https://abc123xyz.api.runpod.ai");
+        assert!(made(&json!({ "id": "ep_abc123" })).unwrap_err().contains("ep_abc123"));
+        assert!(made(&json!({})).is_err());
+        assert_eq!(api_error(401, "{}", KEY), "RunPod refused the key. Check the RUNPOD_API_KEY key in Settings.");
+        assert!(!api_error(400, &format!("{{\"message\":\"bad {KEY}\"}}"), KEY).contains(KEY));
+    }
+    #[test]
+    fn a_serverless_brain_is_lamplight_elsewhere() {
+        let cfg = json!({ "rentals": { "enabled": { "runpod-serverless": true }, "list": [{ "id": "abcd1234", "service": "runpod-serverless", "model": "Flash-Next", "name": "Flash-Next", "card": "141", "perHour": 7.2, "endpointId": "abc123xyz" }] } });
+        let (r, t) = remote_for(&cfg, "serverless:abcd1234", &|k| if k == "RUNPOD_API_KEY" { KEY.into() } else { String::new() }).unwrap();
+        assert_eq!(r.base, "https://abc123xyz.api.runpod.ai/v1");
+        assert_eq!(r.model, "Flash-Next");
+        assert!(matches!(r.style, crate::agent::remote::Style::Lamplight));
+        assert_eq!(t.base, "https://abc123xyz.api.runpod.ai");
+        assert!(waking_line(&t).contains("$7.20 an hour"));
+        assert!(remote_for(&cfg, "serverless:abcd1234", &|_| String::new()).unwrap_err().contains("RUNPOD_API_KEY"));
+        assert!(remote_for(&cfg, "serverless:nope0000", &|_| KEY.into()).is_err());
+        let mut off = cfg.clone();
+        off["rentals"]["enabled"]["runpod-serverless"] = json!(false);
+        assert!(remote_for(&off, "serverless:abcd1234", &|_| KEY.into()).unwrap_err().contains("off"));
+        assert!(is_serverless("serverless:abcd1234") && !is_serverless("cloud:x/y"));
     }
 }

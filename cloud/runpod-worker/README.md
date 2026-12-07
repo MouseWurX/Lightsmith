@@ -14,6 +14,10 @@ What is in the image:
 - **start.sh**: finds the model, starts the health answerer, then `llama-server` with `--no-mmap` (read once into
   memory, not paged in over a network volume) and `--no-webui`.
 
+Grow-load (optional, off): with `LOAD_GROW=1` and `MODEL_URL`, the worker streams the model with Lamplight's
+`llama-grow-get` and answers once the shared core is in (Lamplight PR 69, draft; needs a Lamplight release that has
+it). Until then the normal load path is used.
+
 No data out: nothing in the image downloads at run time or sends usage data (`HF_HUB_OFFLINE=1`, no Hugging Face
 download flags).
 
