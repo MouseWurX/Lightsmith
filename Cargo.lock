@@ -1991,6 +1991,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lightsmith-runpod-health"
+version = "0.1.0"
+
+[[package]]
 name = "lightsmith-shell"
 version = "0.1.0"
 dependencies = [

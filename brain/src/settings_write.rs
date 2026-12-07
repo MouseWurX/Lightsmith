@@ -532,14 +532,11 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         put(&mut out, "model3d", Out::View);
         put(&mut out, "model3dHere", Out::View);
     }
-    // sandbox-code.js: only switched on where the sandbox holds. The sandbox is Node's own permission model, which
-    // Lightsmith doesn't have, so turning it on answers why it stays off.
+    // Code sandbox. Node's (sandbox-code.js) switched on only where its own permission model held; Lightsmith's is the
+    // run_code tool (agent/run_code.rs), which needs no check before it is on: a language that can't run there says
+    // why when it is called. A deliberate difference from Bob.
     if let Some(Value::Bool(v)) = get(b, "sandboxCode") {
-        if *v {
-            put(&mut out, "sandboxWhy", Out::Value(json!(format!("The sandbox doesn't hold on this replicant matrix ({SANDBOX_MISSING}), so this stays off."))));
-        } else {
-            s.save(&json!({ "sandboxCode": false }))?;
-        }
+        s.save(&json!({ "sandboxCode": *v }))?;
         put(&mut out, "sandboxCode", Out::View);
     }
     // "Work on repositories" (self-work.js): the switch, the Long memory size, the brain and the list.
@@ -703,8 +700,6 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
 
 /// brain-loading.js BRAIN_MODES.
 const BRAIN_MODES: &[&str] = &["always", "wake"];
-/// Why turning the sandbox on answers that it stays off (sandbox-code.js sandboxHolds asks Node's permission model).
-const SANDBOX_MISSING: &str = "Lightsmith has no sandbox for code yet";
 
 fn dir_of(cfg: &Value, k: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(js::string(get(cfg, k)))
