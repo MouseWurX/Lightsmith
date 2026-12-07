@@ -20,6 +20,7 @@ pub mod history;
 pub mod config;
 pub mod days;
 pub mod everyday;
+pub mod file_index;
 pub mod files;
 pub mod forge;
 pub mod games;
@@ -353,6 +354,8 @@ pub struct Route {
 pub const ROUTES: &[Route] = &[
     Route { group: "config", method: "GET", path: "/api/core/config", handle: core_config::get },
     Route { group: "config", method: "POST", path: "/api/core/config", handle: core_config::post },
+    // Instant file search (file_index): Lightsmith's own, so Node has no such route and nothing is shadowed.
+    Route { group: "find-files", method: "GET", path: "/api/core/find-files", handle: file_index::get_route },
     Route { group: "history", method: "GET", path: "/api/history", handle: history::get_history },
     Route { group: "chats", method: "GET", path: "/api/chats", handle: chats::get_chats },
     Route { group: "chats", method: "GET", path: "/api/topics", handle: chats::get_topics },
@@ -669,7 +672,7 @@ pub const ROUTES: &[Route] = &[
 ];
 
 /// Groups bob-core answers whatever --rust says: routes under /api/core/ that Node never had.
-pub const ALWAYS: &[&str] = &["config"];
+pub const ALWAYS: &[&str] = &["config", "find-files"];
 
 /// The groups that exist, for checking --rust.
 pub fn groups() -> Vec<&'static str> {

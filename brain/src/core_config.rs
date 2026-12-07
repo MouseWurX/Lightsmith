@@ -9,7 +9,7 @@ use crate::{home, Brain, Call, Reply};
 use serde_json::{json, Map, Value};
 
 /// The keys, flat: a dot means a key inside an object ("llamacpp.port" is config.llamacpp.port).
-pub const KEYS: &[&str] = &["host", "port", "llamacpp.port", "gpuVramGB", "comfy", "maestro", "readRoots", "readOnlyRoots", "remote.bindAddress", "projects"];
+pub const KEYS: &[&str] = &["host", "port", "llamacpp.port", "gpuVramGB", "comfy", "maestro", "readRoots", "readOnlyRoots", "remote.bindAddress", "projects", "fileSearch", "fileSearchFolders", "fileSearchSkip"];
 
 fn get_path<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     key.split('.').try_fold(v, |v, k| v.get(k))
@@ -80,7 +80,12 @@ pub fn check(key: &str, v: &Value) -> Result<Value, String> {
             }
             Ok(v.clone())
         }
-        "readRoots" | "readOnlyRoots" => match v.as_array() {
+        // Instant file search (file_index.rs): Lightsmith's own, read fresh on every call, so it applies at once.
+        "fileSearch" => match v {
+            Value::Bool(_) | Value::Null => Ok(v.clone()),
+            _ => bad("must be true or false"),
+        },
+        "readRoots" | "readOnlyRoots" | "fileSearchFolders" | "fileSearchSkip" => match v.as_array() {
             Some(a) if a.len() <= 200 && a.iter().all(|x| text_ok(x, 4096)) => Ok(v.clone()),
             _ => bad("must be a list of folders"),
         },

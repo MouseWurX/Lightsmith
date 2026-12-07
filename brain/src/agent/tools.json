@@ -127,6 +127,37 @@
       }
     }
   },
+  "find_files": {
+    "type": "function",
+    "function": {
+      "name": "find_files",
+      "description": "Find files and folders on {{USER}}'s computer by name, at once, even with typos or letters left out. Use it before list_folder when you don't know where something is. Returns full paths, best match first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Words from the name in any order, like budget 2026, or a pattern like *.blend. Quote words to match them exactly."
+          },
+          "folder": {
+            "type": "string",
+            "description": "Optional. Only under this full folder path."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Optional.",
+            "enum": [
+              "file",
+              "folder"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  },
   "read_file": {
     "type": "function",
     "function": {

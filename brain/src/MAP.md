@@ -35,3 +35,13 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 
 Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+
+## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
+
+Lightsmith's own (Bob had none), off by default (config.json `fileSearch`). Details: [file_index/MAP.md](file_index/MAP.md).
+
+| File | What it holds |
+|---|---|
+| `file_index/mod.rs` | The settings (`plan`), the background thread (`Service`, `shared`, `start_if_on`), the route (`get_route`) and the find_files tool (`tool`, `tool_on`) |
+| `file_index/index.rs`, `fuzzy.rs` | The index and its search: fuzzy match, typos, ranking |
+| `file_index/walk.rs`, `store.rs` | Walking the folders (only changed ones after the first walk) and the copy kept on disk |

@@ -95,6 +95,8 @@ pub struct Groups {
     hide: &'static [&'static str],
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
+    /// Instant file search is on (Lightsmith's own `fileSearch`): find_files joins the core tools, after list_folder.
+    find: bool,
 }
 
 /// toolbox.js and more-tools.js: each default group's tools that a default home can use, in Node's order.
@@ -123,7 +125,8 @@ impl Groups {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
         let loaded: Vec<String> = all.iter().filter(|g| g.words.is_match(text)).map(|g| g.id.to_string()).collect();
-        let mut g = Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)?, loaded };
+        let find = super::is_true(&env.cfg, "/fileSearch");
+        let mut g = Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)?, loaded, find };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -157,7 +160,7 @@ impl Groups {
     }
     /// brain-prompting.js usable for a default home: a tool Bob has that isn't switched off.
     pub fn usable(&self, tool: &str) -> bool {
-        (CORE.contains(&tool) || self.all.iter().any(|g| group_tools(&g.0).contains(&tool))) && !OFF.contains(&tool)
+        (CORE.contains(&tool) || self.all.iter().any(|g| group_tools(&g.0).contains(&tool)) || (tool == "find_files" && self.find)) && !OFF.contains(&tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
     pub fn toolbox_prompt(&self) -> String {
@@ -170,6 +173,10 @@ impl Groups {
     /// frontDeskTools: the core (less what is off or hidden), then use_tools naming the groups not added yet.
     pub fn front_desk_tools(&self, env: &Env) -> Built<Vec<Value>> {
         let mut names: Vec<&str> = CORE.to_vec();
+        if self.find {
+            let at = names.iter().position(|n| *n == "list_folder").map_or(names.len(), |i| i + 1);
+            names.insert(at, "find_files");
+        }
         for g in &self.loaded {
             for t in group_tools(g) {
                 if !names.contains(t) {
@@ -297,4 +304,36 @@ pub fn offer_needed(env: &Env) -> bool {
 /// Bob's Hand tools (brain.js HAND_TOOLS), for the old-results check.
 pub fn hand_tool(name: &str) -> bool {
     words::HAND_TOOLS.split(' ').any(|t| t == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env(cfg: Value) -> Env {
+        Env { cfg, home: crate::Home::new("/none/config.json".into(), None, &json!({})), os: Os::Linux, home_dir: "/home/me".into(), ram_total: 0, ram_free: 0, can: Default::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None }
+    }
+
+    fn names(cfg: Value) -> Vec<String> {
+        let e = env(cfg);
+        let g = Groups::start(&e, "hello", Some("qwen3"), &[]).unwrap();
+        g.front_desk_tools(&e).unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn find_files_comes_after_list_folder_only_with_instant_file_search_on() {
+        let off = names(json!({}));
+        assert!(!off.contains(&"find_files".to_string()));
+        let on = names(json!({ "fileSearch": true }));
+        let at = on.iter().position(|n| n == "list_folder").unwrap();
+        assert_eq!(on[at + 1], "find_files");
+        let mut rest = on.clone();
+        rest.remove(at + 1);
+        assert_eq!(rest, off, "nothing else changes");
+        assert!(run_tools_is_look("find_files"));
+    }
+
+    fn run_tools_is_look(n: &str) -> bool {
+        super::super::run_tools::is_look(n) && look_only(n)
+    }
 }

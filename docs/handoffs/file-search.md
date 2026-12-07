@@ -1,12 +1,46 @@
-# Handoff: instant file search (scope)
+# Handoff: instant file search
 
-Scope only, no code yet. Branch `claude/project-thread-gq8r94`. The owner asked whether Everything-style file search
-would help, then said to build it in as a tool that models can use when they run in Lightsmith. This file is the
-plan; nothing gets built until the owner picks a path.
+Branch `claude/project-thread-gq8r94`, pull request #54. The owner asked whether Everything-style file search would
+help, then said to build it in as a tool models can use when they run in Lightsmith, and to make it fuzzy. On 7 Dec
+2026 the owner picked "Built-in index plus model tool" (Path 2, Tier A below, with find_files); Ctrl+K and the Files
+page follow in a second PR. The rest of this file is the scope that pick was made from.
 
 ## Where it stands
 
-- 7 Dec 2026: scope written; owner asked for a built-in tool models can use, and fuzzy matching. Waiting on the owner's pick before any build.
+- 7 Dec 2026: **built** (brain side). `brain/src/file_index/` holds the index, fuzzy search, folder walk, saved copy,
+  background thread, `GET /api/core/find-files` and the `find_files` tool. Off by default: Settings, Tools, "Instant
+  file search" (config.json `fileSearch`, plus `fileSearchFolders` and `fileSearchSkip`). Help topic `#file-search`.
+- Tested: the verify command (build and test the workspace) on Linux; 21 new tests on made-up file trees. On a
+  made-up index of one million names a search takes 13 to 31 ms on a 4-core cloud machine (the timing test prints it).
+- **Not yet checked in the app.** Needs a person on Windows: switch the setting on, wait for the first index, ask the
+  assistant to find a file by a misspelled name. Also unmeasured: how long the first walk of a real home folder takes,
+  and the index's memory on a real disk.
+- The tool reaches models only where the Rust chat loop runs (the `agent` group, a cut-over group). While Node runs
+  chats, the route works but Node's model has no find_files (Bob is never changed).
+
+## Next steps
+
+1. A person checks it in the running app (above).
+2. Second PR: Ctrl+K file results and a search box on the Files page, both on `GET /api/core/find-files`. Find anything
+   needs a live source (its list is fixed when it opens today, `ui/src/find.rs`, `app/src/main.rs find_items`).
+   Update the Help topic when they land.
+3. Point the "look first" nudge (`agent/guards.rs look_first`) at find_files when it is on (left alone for now: its
+   words are Bob's and parity-tested).
+4. Later, only if wanted: Everything as an extra backend on Windows (Path 1), and the whole-drive NTFS reader (Tier B).
+
+## Code map
+
+[brain/src/file_index/MAP.md](../../brain/src/file_index/MAP.md) (every file and where it plugs in),
+[brain/src/MAP.md](../../brain/src/MAP.md) (section "Instant file search"),
+[brain/src/agent/MAP.md](../../brain/src/agent/MAP.md) (tools, step 2), [pages/settings/MAP.md](../../pages/settings/MAP.md)
+(routes.json), [ui/src/MAP.md](../../ui/src/MAP.md) (help.md, settings catalog).
+
+## What failed or was left out
+
+- Nothing failing. No file-change watcher crate was added: after the first walk, every folder's change time is read
+  every two minutes and only changed folders are listed again. A file edited in place keeps its folder's time, so its
+  size and date in the index can be a round behind; every result is checked on disk before it is shown.
+- The typo pass runs only when nothing matches with letters in order (one typo in a short word fits too many names).
 
 ## What it is
 
@@ -19,7 +53,7 @@ Three users of one index:
 2. **Find anything (Ctrl+K)**: file results under the pages, settings and chats it lists today.
 3. **The Files page**: a "Find on this computer" box beside Made files and References.
 
-## Where it plugs in today
+## Where it plugs in (as scoped)
 
 | Place | What is there now | What changes |
 |---|---|---|
@@ -165,9 +199,6 @@ PR. Add Path 1 (Everything) as a cheap extra on Windows when it is running, beca
 admin prompt from us. Hold Tier B (MFT service) until Tier A has been used in the real app and whole-drive speed turns
 out to matter.
 
-## Next step
-
-The owner picks a path. Then a build PR on this branch (or a new one), which updates this file and the code maps.
 
 ## Sources
 

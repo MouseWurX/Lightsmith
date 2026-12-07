@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record")
+    matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -88,6 +88,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("read {p}{tail}")
         }
         "list_folder" => format!("list {}", tpl(args.get("path"))),
+        "find_files" => format!("find {}", tpl(args.get("name"))),
         "reminders" => {
             let time = arg(args, "time").filter(|t| js::truthy(Some(t))).map(|t| format!(" {}", tpl(Some(t)))).unwrap_or_default();
             let every = arg(args, "every").filter(|t| js::truthy(Some(t))).map(|t| format!(" (every {})", tpl(Some(t)))).unwrap_or_default();
@@ -119,6 +120,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
     match name {
         "read_file" => read_file(c, args),
         "list_folder" => list_folder(c, args),
+        "find_files" => crate::file_index::tool(c.env, args),
         "notice_board" => notice_board(c, args),
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),

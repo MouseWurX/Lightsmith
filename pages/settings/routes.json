@@ -689,6 +689,33 @@
    "restart": true,
    "note": "Lightsmith's brain (bob-core, brain/src/core_config.rs). Flat keys; all or nothing; applies at the next start."
   },
+  "fileSearch": {
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "note": "Lightsmith's brain (brain/src/core_config.rs, file_index). Read fresh on every call, so it applies at once."
+  },
+  "fileSearchFolders": {
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "note": "Lightsmith's brain (brain/src/core_config.rs, file_index). Read fresh on every call, so it applies at once."
+  },
+  "fileSearchSkip": {
+   "get": "/api/core/config",
+   "read": "config.{key}",
+   "post": "/api/core/config",
+   "write": {
+    "{key}": "$v"
+   },
+   "note": "Lightsmith's brain (brain/src/core_config.rs, file_index). Read fresh on every call, so it applies at once."
+  },
   "quarantine.on": {
    "get": "/api/quarantine",
    "read": "on",

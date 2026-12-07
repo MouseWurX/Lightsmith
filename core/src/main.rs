@@ -149,6 +149,8 @@ async fn serve(opts: Options) -> std::io::Result<()> {
             Ok(home) => {
                 let mut b = lightsmith_brain::Brain::new(home);
                 b.agent_engine = opts.agent_engine;
+                // Instant file search keeps its index in the background while its setting is on.
+                lightsmith_brain::file_index::start_if_on(&b);
                 Some(b)
             }
             Err(e) if !opts.rust.is_empty() => return Err(std::io::Error::other(format!("--rust needs Bob's home: {e}"))),
