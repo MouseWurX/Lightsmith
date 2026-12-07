@@ -2557,6 +2557,17 @@
       "was": "New in Lightsmith"
     },
     {
+      "key": "action.knowledgeLibrary",
+      "section": "tools",
+      "advanced": false,
+      "label": "Knowledge library",
+      "description": "Reference packs for lookup: Wikipedia science sets, textbooks, manuals, your own books, and benchmark sets.",
+      "type": "action",
+      "default": null,
+      "was": "New in Lightsmith",
+      "action": "Open"
+    },
+    {
       "key": "hands.enabled",
       "section": "tools",
       "advanced": false,

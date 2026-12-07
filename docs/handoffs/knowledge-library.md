@@ -10,14 +10,14 @@ Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcD
 
 ## Parts
 
-1. **Library, disk index, switch** (this pull request). Done, see below.
-2. **Pack builders**, run in the app on the owner's computer (the cloud can't reach Wikipedia, OpenStax or
+1. **Library, disk index, switch** (PR 80). Done, see below.
+2. **Pack builders** (done, see below), run in the app on the owner's computer (the cloud can't reach Wikipedia, OpenStax or
    Hugging Face): OpenStax textbooks (CC BY 4.0), Wikipedia science, maths and computing (CC BY-SA 4.0), ProofWiki
    (CC BY-SA), CODATA constants and tables (public domain), Python and Rust docs, the SWE-bench projects' docs,
    shell manuals (tldr-pages CC BY 4.0, GNU manuals GFDL), optional whole English Wikipedia, "add a folder of your
    books" (PDF, EPUB, text; the owner has gigabytes on an old drive; stays on his computer), and the benchmark pack.
    A Knowledge library section in Settings lists packs with a Get button and a tick box each.
-3. **Benchmarks with and without lookup**: one choice on the Benchmarks page runs a pack twice and shows both in
+3. **Benchmarks with and without lookup** (done, see below): one choice on the Benchmarks page runs a pack twice and shows both in
    Compare; lookup-on scores are labelled "Knowledge system test". Your own packs read GPQA Diamond's CSV, HLE (text
    questions; picture questions only with a vision model), AIME (integer answers) and MATH-500 (tidied final answer).
    GPQA is gated and its makers ask that it is never reposted: the app never ships or uploads it.
@@ -39,6 +39,52 @@ Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcD
   computer; local callers only), POST .../switch `{id, on}`, POST .../remove `{id}` (local only).
 - Dependency: tantivy 0.27 (MIT), no zstd, stop words or stemmers.
 
+## What part 2 built
+
+- `brain/src/library_get.rs`: readers for text, Markdown, reStructuredText, HTML/XHTML, OpenStax CNXML, EPUB, PDF
+  (pdf-extract), Kiwix ZIM (zstd via ruzstd, xz via lzma-rs), CODATA's table, PubChem's periodic table, and benchmark
+  rows (GPQA CSV with wrong choices, JSON lines, JSON arrays, Hugging Face dataset-viewer JSON). Pieces of about
+  1,100 characters under their headings; Wikipedia's reference and link sections left out.
+- `brain/data/knowledge-sources.json`: one pack per subject (the owner's ask, Dec 7: "break it into sections", not all of
+  Wikipedia). Mathematics, Physics (with CODATA constants), Chemistry (with the periodic table), Biology, Medicine,
+  Astronomy, Computing (with Python docs), History, Geography, Sociology: each that subject's Kiwix Wikipedia set (newest
+  found from the folder listing) plus the matching OpenStax books. Also Shell and command line (GNU manuals, tldr),
+  Python projects SWE-bench uses (their docs folders), and General knowledge (every Wikipedia article's opening
+  section, 13 GB, for HLE). Engineering (Kiwix has no engineering set) is 23 MIT OpenCourseWare courses: civil and
+  structural, mechanical, fluids and heat, materials, electrical, chemical, aerospace and nuclear. MIT courses also
+  extend Physics (8), Chemistry (11: general, inorganic emphasis, organic I and II, advanced organic, physical, lab
+  techniques) and Mathematics (6); Chemistry adds the NIOSH Pocket Guide to Chemical Hazards for safety (public domain).
+  Course zips are read for their pages and PDFs (an unreadable PDF is skipped). OCW is CC BY-NC-SA 4.0: downloaded on
+  your computer for your own use, never redistributed. The owner's ask, Dec 7. Downloads go to
+  `<home>/knowledge/.downloads/<id>/` and are deleted once built (kept for another try when an item failed). One
+  failed item is named and skipped.
+- Routes: GET /api/knowledge/sources, POST /api/knowledge/sources/get `{id}` (background job), POST
+  /api/knowledge/packs/folder `{path, kind: yours | benchmark}` (your books, or benchmark files as the benchmark pack;
+  read where they are, never copied).
+- Settings > Tools > **Knowledge library** (Open): your packs with a tick and Remove (second press), Get a pack with
+  size, licence and what it helps, progress while a job runs, and Add a folder. Picture: `panel-library.png` from
+  the shot program.
+
+Checked Dec 7 from the cloud and the owner's browser: Kiwix's folder listing and topic file sizes, the OpenStax
+osbooks repositories, the Python 3.12 text archive, the GNU Coreutils text manual, every MIT OCW course zip address
+(from each course's download page) and the NIOSH guide's PDF address. Not yet downloaded on a real
+computer: every source. OpenStax's repositories say CC BY-NC-SA 4.0 in some READMEs while openstax.org says CC BY 4.0;
+the app downloads them on your computer for your own use and never redistributes them.
+
+## What part 3 built
+
+- `brain/src/lab_bench_import.rs`: GPQA Diamond, Humanity's Last Exam (text questions; picture ones left out), AIME
+  2024 and MATH-500 as your own Benchmarks packs, by name from Hugging Face's dataset viewer with your HF_TOKEN
+  (headers on curl's standard input) or from a downloaded CSV/JSON file. GPQA's choices are shuffled by a fixed hash
+  and marked by letter; AIME by number; MATH-500 and HLE short answers by the new "math" check (final answer tidied:
+  \boxed{}, "Answer:", LaTeX spacing, \dfrac, degrees, numbers compared as numbers). Items get 2,048 tokens; thinking
+  stays off. Routes: POST /api/lab/benchmarks/import `{set}` or `{path}`, GET /api/lab/benchmarks/sets.
+- Benchmarks, Options: **Run with and without lookup** (`lookup: "both"`). Each of your own packs runs twice; the
+  second pass is `<id>+lookup`, titled "(knowledge system test: lookup on)", with the lookup tool over the library
+  packs that are ticked on and plugin facts (never your chats); up to three lookups a question, each logged.
+- Not checked: the Hugging Face dataset and config names (Idavidrein/gpqa gpqa_diamond train, cais/hle default test,
+  HuggingFaceH4/aime_2024 default train, HuggingFaceH4/MATH-500 default test) from a real computer.
+
 ## Checked
 
 - Unit tests: library.rs (build, search, odd query characters, tick off, rebuild and failed rebuild, several packs
@@ -47,8 +93,8 @@ Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcD
 
 ## Next step
 
-Part 2: pack builders and the Settings library section. Start with OpenStax and CODATA (small), then Wikipedia
-science from the owner's computer.
+Part 4: the Docker harness for SWE-bench Verified and Terminal-Bench. On the owner's computer: Get "Physical constants and the periodic table" first (under 1 MB) to see a pack build end to end,
+then the Wikipedia science sets.
 
 ## Code map
 
