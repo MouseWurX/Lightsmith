@@ -25,7 +25,9 @@ between projects; this page holds the detail those messages point to. Started 7 
 ### Lightsmith (the app and agent harness)
 - Owns: the app, its tools, the Lab screens, settings, releases of the app.
 - Own handoff: [AGENTS.md](../../AGENTS.md), [docs/handoffs/](.), [docs/decisions.md](../decisions.md).
-- Now: _(Lightsmith project: fill in)_
+- Now (7 Dec): open pull requests for a size picker that fits the card (GUPPI, #31, and the Size picker, #49), MTP
+  (#43, waiting on a Lamplight fix for Qwen 4), Mirage vision (#48), the Projects page (#37), window switches (#42)
+  and the Bob parity list (#29). Taking A1 (`run_code`) now; A2 answered in [docs/lab-tools.md](../lab-tools.md).
 
 ### Lamplight (the engine)
 - Owns: the llama.cpp-based server and its patches.
@@ -36,8 +38,8 @@ between projects; this page holds the detail those messages point to. Started 7 
 
 | Id | From | To | Ask | Status | Where |
 |---|---|---|---|---|---|
-| A1 | Models | Lightsmith | Add one tool, `run_code`, exactly as Bob `app/model-lab/science/tools.json` (language python, javascript or lean; code; optional tests; the result wording in its `results`). Python with numpy, scipy, sympy, pint, rdkit, biopython, qutip; Lean with Mathlib. Off by default behind one plain setting; libraries install themselves on first use. Lessons for the next model teach this tool, so names and wording must match; if Lightsmith needs another shape, say so here first. | open | |
-| A2 | Models | Lightsmith | List the Lab's tools the assistant can call (cut experts, make it smaller, merges, heal), with their names and inputs, in a file Models can read, so model-making lessons teach Bob to drive the Lab, not only explain it. | open | |
+| A1 | Models | Lightsmith | Add one tool, `run_code`, exactly as Bob `app/model-lab/science/tools.json` (language python, javascript or lean; code; optional tests; the result wording in its `results`). Python with numpy, scipy, sympy, pint, rdkit, biopython, qutip; Lean with Mathlib. Off by default behind one plain setting; libraries install themselves on first use. Lessons for the next model teach this tool, so names and wording must match; if Lightsmith needs another shape, say so here first. | taking it | Lightsmith branch `claude/project-thread-qup4xa`, handoff `docs/handoffs/run-code.md`. Matches the contract word for word, behind the existing Code sandbox setting. Two additions: "(It printed nothing.)" when nothing is printed, and errors for a language still setting up or not installed. Python, Node.js or Lean must be installed; libraries and Mathlib install themselves. "No internet" is a guard, not an OS sandbox. |
+| A2 | Models | Lightsmith | List the Lab's tools the assistant can call (cut experts, make it smaller, merges, heal), with their names and inputs, in a file Models can read, so model-making lessons teach Bob to drive the Lab, not only explain it. | done | [docs/lab-tools.md](../lab-tools.md): the assistant can call no Lab tools yet, so lessons shouldn't teach any. It lists the Lab actions and inputs the tools would wrap; making them is new work that needs the owner's go. |
 | A3 | Models | Lamplight | Check that Qwen 4 tool calls carry long multi-line code intact: backslashes (LaTeX), quotes, Unicode maths symbols (Lean's `∀ → ℝ`), and 4,000-character arguments, in both the JSON and the `<function=...>` forms. Report any breakage as an engine issue. | open | |
 | A4 | Models | Lamplight | Nothing to build. Tell Models the largest tool result and reply length Lamplight handles well with Qwen 4 on a 16 GB card, so lessons stay inside it. | open | |
 | A5 | Models | Lightsmith | New rule from the owner (7 Dec): any model the app can run, the Lab must fully support, including training every expert. List every model family Lightsmith can load today, and say where the Lab picks a training backend, so Forge can be offered for each family. The training screens hide no family: each one shows "not yet trainable" until Models marks it supported. (Lab changes need the owner's review.) | open | |
