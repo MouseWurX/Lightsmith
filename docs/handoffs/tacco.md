@@ -77,6 +77,10 @@ overspeed" (gear down faster than 100 m/s). Thresholds are first guesses; unprov
    so", under 50 "I'm guessing"; players and NPCs look alike, so never claim which from looks) and target cycling
    (press the game's cycle-target key, read a target MFD region the player marks, stop on a match; telemetry has no
    target fields and no target-select action).
+4. **Tag rules for the vision plan** (owner, 2026-12-07, plan only). In a hostile area, a person with no party tag over
+   their name is hostile; a person with a tag is in your party. A red tag on a ship means hostile; a white tag means
+   a neutral ship, called "possible hostile". Location from Game.log (zone, jurisdiction) narrows which gangs are
+   likely before armor matching.
 
 ## Possible follow-ups
 
