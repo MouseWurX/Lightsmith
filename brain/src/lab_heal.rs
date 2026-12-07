@@ -39,6 +39,10 @@ pub struct HealPlan {
     pub exe: Option<(PathBuf, Vec<String>)>,
     pub args: Vec<String>,
     pub steps: Vec<Value>,
+    /// The model it was made from, and its file type: the drift step measures against it when it is a reference
+    /// worth measuring against (BF16, F16, F32 or Q8_0) and llama-perplexity is there.
+    pub full: PathBuf,
+    pub full_type: String,
 }
 
 /// Whether a run is a finished build job with a file to heal.
@@ -50,7 +54,7 @@ pub fn healable(r: &Value) -> bool {
 pub fn plan(b: &Brain, run: Option<&Value>, form: Option<&Value>) -> HealPlan {
     let cfg = b.cfg();
     let form = form.cloned().unwrap_or(json!({}));
-    let mut p = HealPlan { problems: vec![], notes: vec![], spec: None, values: Map::new(), name: String::new(), slug: String::new(), source: Value::Null, squeezed: PathBuf::new(), out: PathBuf::new(), work: PathBuf::new(), exe: None, args: vec![], steps: vec![] };
+    let mut p = HealPlan { problems: vec![], notes: vec![], spec: None, values: Map::new(), name: String::new(), slug: String::new(), source: Value::Null, squeezed: PathBuf::new(), out: PathBuf::new(), work: PathBuf::new(), exe: None, args: vec![], steps: vec![], full: PathBuf::new(), full_type: String::new() };
     let spec = match lab_spec::spec(&cfg, "heal") {
         Ok(s) => s,
         Err(e) => {
@@ -76,6 +80,8 @@ pub fn plan(b: &Brain, run: Option<&Value>, form: Option<&Value>) -> HealPlan {
     if full.is_empty() || !js::exists(Path::new(&full)) {
         p.problems.push("The model this job was made from is gone, so there are no full-model odds to heal toward.".into());
     } else if let Some(f) = parent.as_ref().and_then(|x| crate::lab_view::inspect(x).ok().flatten()) {
+        p.full = PathBuf::from(&full);
+        p.full_type = js::string_or_empty(f.get("fileType")).to_uppercase();
         if f.get("fullSize") != Some(&json!(true)) {
             p.notes.push(format!("The model it was made from is already quantized ({}), so its odds are a rougher guide than a full-size file's.", js::string_or_empty(f.get("fileType"))));
         }
@@ -117,6 +123,11 @@ pub fn plan(b: &Brain, run: Option<&Value>, form: Option<&Value>) -> HealPlan {
     }
     let label = if spec.step_label.is_empty() { "Heal".to_string() } else { spec.step_label.clone() };
     p.steps = vec![json!({ "id": "heal", "label": label, "card": spec.card }), json!({ "id": "test", "label": "Lab test of the healed model", "card": true })];
+    // Drift before and after the heal, from the same saved reference odds (lab_quality.rs, as Make a brain does).
+    if ["BF16", "F16", "F32", "Q8_0"].contains(&p.full_type.as_str()) && crate::lab_view::tool(&cfg, &b.machine, "llama-perplexity").found {
+        let pname = parent.as_ref().map(|x| js::string_or_empty(get(x, "name"))).unwrap_or_default();
+        p.steps.push(json!({ "id": "drift", "label": format!("Measure drift from {pname} ({}), before and after", p.full_type), "card": true }));
+    }
     p.source = source;
     p.spec = Some(spec);
     p
@@ -235,11 +246,37 @@ fn go(b: &Brain, id: &str, p: HealPlan, stop: &Signal) {
         mark(b, id, 1, "running");
         let test = crate::lab_ladder::lab_test(b, &p.out, stop, log, &progress)?;
         mark(b, id, 1, "done");
+        let (mut drift, mut before) = (Value::Null, Value::Null);
+        if p.steps.len() > 2 {
+            mark(b, id, 2, "running");
+            let exe = crate::lab_view::tool(&cfg, &b.machine, "llama-perplexity").path;
+            let env = child_env(b);
+            let text = p.work.join("score.txt");
+            std::fs::write(&text, js::string(crate::lab_quiz::tables()["ladder"]["texts"].get("score"))).map_err(|e| e.to_string())?;
+            let odds = p.work.join("reference-odds.kld");
+            let _gone = crate::lab_ladder::Gone(odds.clone());
+            let base = crate::lab_quality::save_reference(&exe, &p.full, &text, &odds, &env, stop, log)?;
+            progress(1.0 / 3.0);
+            let vs = crate::lab_quality::reference_label(&p.full_type);
+            let measure = |f: &Path| -> Result<Value, String> {
+                let d = if odds.is_file() {
+                    crate::lab_quality::drift(&exe, f, &text, &odds, &env, stop, log)?
+                } else {
+                    crate::lab_quality::Drift { ppl: crate::lab_quality::surprise(&exe, f, &text, &env, stop, log)?, ..Default::default() }
+                };
+                Ok(crate::lab_quality::drift_json(&d, &vs, base))
+            };
+            before = measure(&p.squeezed)?;
+            progress(2.0 / 3.0);
+            drift = measure(&p.out)?;
+            mark(b, id, 2, "done");
+        }
         let size_gb = std::fs::metadata(&p.out).map(|m| crate::lab_gguf::round1(m.len() as f64 / GB)).unwrap_or(0.0);
         let from_gb = std::fs::metadata(&p.squeezed).map(|m| crate::lab_gguf::round1(m.len() as f64 / GB)).unwrap_or(0.0);
         let report = json!({
             "heal": heal, "made": test, "from": js::at(&p.source, &["report", "made"]).cloned().unwrap_or(Value::Null),
             "sizeGB": js::num(size_gb), "fromGB": js::num(from_gb), "at": js::num(js::now_ms().floor()),
+            "drift": drift, "driftBefore": before,
             "settings": p.values, "recipe": p.spec.as_ref().map(|s| json!({ "version": s.version, "source": s.source })).unwrap_or(Value::Null),
         });
         let mmproj = js::at(&p.source, &["files", "mmproj"]).cloned().unwrap_or(Value::Null);

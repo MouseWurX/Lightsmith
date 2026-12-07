@@ -2,7 +2,8 @@
   "_": "Parity cases: each home under tests/homes/ is copied twice; Bob's Node brain (BOB_APP) answers the calls on one copy and lightsmith-brain on the other, in order. Calls whose route isn't ported yet are skipped. 'ignore' lists JSON pointers left out of the comparison, each with its reason. 'masks' lists, per path, regular expressions replaced by <MASKED> in a raw answer's text and Content-Disposition (each with its reason after the list), for downloads that say when they were made.",
   "ignore": {
     "/api/settings": {
-      "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains"
+      "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains",
+      "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills"
     },
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"
@@ -74,6 +75,9 @@
       "/keepFiles/0/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/1/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/2/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder"
+    },
+    "/api/lab": {
+      "/heldOut": "Lightsmith adds the held-out jobs test (Models gap list item 16); Bob's Lab has none"
     }
   },
   "masks": {
