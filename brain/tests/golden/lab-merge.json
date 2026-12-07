@@ -1,0 +1,134 @@
+{
+  "even": {
+    "sha256": "437e21a4707e8a69711cb1b518fc3f3491bfef832015ebafdcf991c132117c57",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "even-all-b": {
+    "sha256": "fc5fcdb8d8046ae5e018c014dc517275f26358d560423fe9131c97e1c69cc82b",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "slerp": {
+    "sha256": "2eb63158dfad2abdd52fcbe8cef899de6b4ae68d5209b05b3b05b1972873d5f6",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "slerp-same": {
+    "sha256": "4e9572da93910b76e5d989711221eac98b23ebfa4a3078dd648378535fd18eaa",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "slerp-bf16": {
+    "sha256": "3d01b62b86d9a177139f628dd06e1c840267fd2f502e62e4cce7b250406f2a02",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "slerp-f32": {
+    "sha256": "0cc983167823d63de9309370ecd3aece0dd788e497435e2aa737ca9de2237ce9",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "ties": {
+    "sha256": "177dd8f01231bf26cbb4fd13ad8c5d0743554fc170a29b06ae3c4fc332ef1f1d",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "ties-bf16": {
+    "sha256": "1e903abc384c2dba53a1142e96173b10881fd9550026f2ec29c4e03d541af00e",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "mix-short": {
+    "error": "the first brain has 3 layers and the second brain has 2. Only relatives, from the same parent, mix.",
+    "blocks": null
+  },
+  "mix-odd-way": {
+    "error": "There's no mixing method called blend.",
+    "blocks": null
+  },
+  "stack-one": {
+    "sha256": "e46d539373ff9e98ae7c051b361a6e2682085dc1ce07558640e16451be555b47",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "stack-two": {
+    "sha256": "e0f1dbdad0ede03aabf0d09f315be81cd456df9d01bbedcc410b36c50a5c6a85",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "stack-short": {
+    "sha256": "fad269290a0b419c83c4cd84a480a2b8141296bf296a43fbf96c9dbfadff4f2f",
+    "blocks": null,
+    "edited": null,
+    "layers": null
+  },
+  "stack-no-b": {
+    "error": "Layers 0 to 0 of the second brain aren't a range it has (it has layers 0 to -1).",
+    "blocks": null
+  },
+  "stack-range": {
+    "error": "Layers 2 to 5 of the first brain aren't a range it has (it has layers 0 to 2).",
+    "blocks": null
+  },
+  "refusals-strongest": {
+    "sha256": "48fd9ef47dd1501274e8e90553ea975bf228c84f8766aec41ef191d343e1dc8f",
+    "blocks": [
+      2
+    ],
+    "edited": 2,
+    "layers": [
+      2
+    ]
+  },
+  "refusals-middle": {
+    "sha256": "b677228e00006f92b6fe47d39631b52c7b46339ab4cea64d5d46a9161d444d2c",
+    "blocks": [
+      1
+    ],
+    "edited": 2,
+    "layers": [
+      1
+    ]
+  },
+  "refusals-all": {
+    "sha256": "68dd21c05a5e0a77bf70251d7347da2d1442cba08eada6cb835cdd48b6c24728",
+    "blocks": [
+      0,
+      1,
+      2
+    ],
+    "edited": 6,
+    "layers": [
+      0,
+      1,
+      2
+    ]
+  },
+  "refusals-past-top": {
+    "sha256": "b640d1b18f2dddae699c036be60b1291335369271f663600dda3d42dc7795810",
+    "blocks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "edited": 6,
+    "layers": [
+      0,
+      1,
+      2,
+      3
+    ]
+  }
+}

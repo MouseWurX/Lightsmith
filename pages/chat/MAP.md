@@ -5,7 +5,7 @@ approval cards, the composer, voice, and the chat memory meter with Size. It tal
 
 | What | Where | Brain routes and events |
 |---|---|---|
-| The page: state, settings it reads, sending, stopping, cards, redo, edit, delete, Undo changes, attachments | src/lib.rs `ChatPage` | GET /api/settings, /api/chats, /api/history, /api/turn-changes; POST /api/chat, /api/chat/redo, /api/approve, /api/stop, /api/refs, /api/turn-undo |
+| The page: state, settings it reads, `open_chat`, `new_chat`, sending, stopping, cards, redo, edit, delete, Undo changes, save as a test, attachments; `finds` lists chats for Find anything | src/lib.rs `ChatPage` | GET /api/settings, /api/chats, /api/history, /api/turn-changes; POST /api/chat, /api/chat/redo, /api/approve, /api/stop, /api/refs, /api/turn-undo |
 | Size: the main chat's memory (`sessionCtx.normal`, None is Automatic), saved with the other sessions' sizes kept | src/lib.rs `ChatPage::set_size`; src/model.rs `SIZES`, `size_from`, `size_body`, `size_label`, `size_tip` | POST /api/settings { sessionCtx } |
 | The chat memory meter: how full the memory was on the last reply | src/model.rs `Fill`, `Conversation::fill`, `MEMORY_TIP`, `tokens_text` | the `chat-fill` event; `fill` on a saved answer in /api/history |
 | Conversation model, no drawing: messages, reasoning panels, cards, menu, history loading, events | src/model.rs `Conversation` | /api/events |

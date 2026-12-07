@@ -14,7 +14,7 @@ pub mod client;
 pub mod routes;
 pub mod setup;
 
-use lightsmith_shell::{Ctx, Page, Reply, Slot};
+use lightsmith_shell::{Ctx, Findable, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
 use lightsmith_ui::panels::{Backup, Health, Phone, Request};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
@@ -352,7 +352,7 @@ impl Wiring {
             return vec![];
         }
         if let Some(p) = a.get("goTo").and_then(|g| g.as_str()) {
-            self.go_to = match p { "chat" => Some("chat"), "lab" => Some("lab"), "plugins" => Some("plugins"), _ => None };
+            self.go_to = match p { "chat" => Some("chat"), "lab" => Some("lab"), "plugins" => Some("plugins"), "models" => Some("models"), _ => None };
             if self.go_to.is_none() { self.screen.notes.insert(key.into(), (Status::Off, "Not available in Lightsmith yet.".into())); }
         }
         vec![]
@@ -523,6 +523,27 @@ impl SettingsPage {
     }
 }
 
+/// What Find anything reaches in Settings: each section ("section:<id>") and each setting (its key), found by its
+/// description and its old name from Bob as well as its label.
+pub fn finds(rows: &[Value]) -> Vec<Findable> {
+    let s = |r: &Value, k: &str| r.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let sections = lightsmith_ui::screens::SECTIONS.iter().map(|(id, label, _)| Findable { label: format!("{} settings", label), kind: "Settings", words: (*id).into(), key: format!("section:{}", id) });
+    let settings = rows.iter().filter(|r| !s(r, "key").is_empty() && !s(r, "label").is_empty()).map(|r| {
+        let section = lightsmith_ui::screens::section_label(&s(r, "section"));
+        Findable { label: s(r, "label"), kind: "Setting", words: format!("{} {} {}", s(r, "description"), s(r, "was"), section), key: s(r, "key") }
+    });
+    sections.chain(settings).collect()
+}
+
+/// Shows a section, or one setting by searching for its label (so it shows even under Advanced or a switch that is off).
+pub fn open_found(screen: &mut Settings, key: &str) {
+    if let Some(id) = key.strip_prefix("section:") { screen.section = id.into(); screen.query.clear(); return; }
+    if let Some(r) = screen.catalog.iter().find(|r| r.get("key").and_then(|k| k.as_str()) == Some(key)) {
+        screen.section = r.get("section").and_then(|v| v.as_str()).unwrap_or("general").into();
+        screen.query = r.get("label").and_then(|v| v.as_str()).unwrap_or("").into();
+    }
+}
+
 fn wrap(r: Result<(u16, Value), String>) -> Result<Value, String> { r.map(|(s, v)| json!({ "status": s, "body": v })) }
 fn unwrap(r: Result<Value, String>) -> Result<(u16, Value), String> { r.map(|v| (v["status"].as_u64().unwrap_or(0) as u16, v["body"].clone())) }
 
@@ -533,6 +554,9 @@ impl Page for SettingsPage {
     fn title(&self) -> &'static str { "Settings" }
     fn icon(&self) -> &'static str { "settings" }
     fn slot(&self) -> Slot { Slot::Footer }
+    fn words(&self) -> &'static str { "preferences options configuration" }
+    fn finds(&self) -> Vec<Findable> { finds(&self.w.screen.catalog) }
+    fn open_found(&mut self, key: &str, _cx: &mut Ctx) { open_found(&mut self.w.screen, key); }
 
     fn start(&mut self, cx: &mut Ctx) { let c = self.w.start(); self.run(c, cx); }
 

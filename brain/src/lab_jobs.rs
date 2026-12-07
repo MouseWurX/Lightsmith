@@ -723,7 +723,7 @@ pub fn challenge_log(b: &Brain, c: &Call) -> Reply {
     let id = js::string_or_empty(get(&bd, "id"));
     let save = get(&bd, "save").and_then(Value::as_str).filter(|s| matches!(*s, "csv" | "jsonl")).unwrap_or("");
     let cfg = b.cfg();
-    let runs = crate::lab_view::lab_runs(&cfg);
+    let runs = crate::lab_view::lab_runs(b);
     if let Some(bad) = runs.iter().find(|x| x.is_null()) {
         return Reply::err(400, &cannot_read(bad, "id"));
     }
@@ -1033,8 +1033,7 @@ fn inside_dir(f: &str, root: &Path, windows: bool) -> Option<bool> {
 }
 
 /// POST /api/lab/ladder/delete: Delete all on a Playground ladder. The running files it made in its own folder go,
-/// the results stay (ladder.json is marked deleted with no files). Rust runs no ladder, so "still running" never
-/// comes up before the cut-over.
+/// the results stay (ladder.json is marked deleted with no files). A ladder still running (lab_ladder.rs) is left.
 pub fn ladder_delete(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_local();
@@ -1042,6 +1041,14 @@ pub fn ladder_delete(b: &Brain, c: &Call) -> Reply {
     let id = js::string_or_empty(get(&body(c), "id"));
     let slug = slug_of(Some(&json!(id)));
     let cfg = b.cfg();
+    // A ladder job (or its questions) running on this one: its run names the ladder by slug, or by `from`.
+    if let Some(j) = b.lab.job().filter(|j| j.kind.starts_with("ladder")) {
+        let run = b.lab.runs(&cfg).into_iter().find(|r| get(r, "id") == Some(&json!(j.id))).unwrap_or(Value::Null);
+        let named = if truthy(get(&run, "slug")) { get(&run, "slug") } else { get(&run, "from") };
+        if slug_of(named) == slug {
+            return Reply::err(400, "This ladder is still running. Stop it first.");
+        }
+    }
     let file = lab_dir(&cfg).join("playground").join(&slug).join("ladder.json");
     let Some(mut rec) = js::read_json_strict(&file).filter(|r| truthy(get(r, "brain"))) else {
         return Reply::err(400, "There's no ladder by that name.");
@@ -1090,7 +1097,7 @@ pub fn use_run(b: &Brain, c: &Call) -> Reply {
     }
     let id = js::string_or_empty(get(&body(c), "run"));
     let cfg = b.cfg();
-    let mut runs = crate::lab_view::lab_runs(&cfg);
+    let mut runs = crate::lab_view::lab_runs(b);
     if let Some(bad) = runs.iter().find(|x| x.is_null()) {
         return Reply::err(400, &cannot_read(bad, "id"));
     }
@@ -1172,9 +1179,13 @@ pub fn use_run(b: &Brain, c: &Call) -> Reply {
     if let Err(e) = Settings::open(&b.home, &b.machine).save(&patch) {
         return Reply::err(400, &e.to_string());
     }
-    if let Value::Object(o) = &mut runs[i] {
-        o.insert("used".into(), json!(true));
-    }
+    // r.used = true on the run the Lab holds, then this.save().
+    b.lab.edit(&cfg, |list| {
+        if let Some(Value::Object(o)) = list.iter_mut().find(|x| get(x, "id") == Some(&json!(id))) {
+            o.insert("used".into(), json!(true));
+        }
+    });
+    runs = crate::lab_view::lab_runs(b);
     let kept: Vec<Value> = runs[runs.len().saturating_sub(50)..].to_vec();
     if let Err(e) = write_json(&lab_dir(&cfg).join("runs.json"), &Value::Array(kept)) {
         return io(e);
@@ -1190,38 +1201,6 @@ pub fn stop(_b: &Brain, c: &Call) -> Reply {
         return not_local();
     }
     Reply::ok(json!({ "stopped": false }))
-}
-
-/// POST /api/lab/peek/stop: lab.js freePeek. Peek inside's engine is Node's memory; Rust holds none, and the answer
-/// says stopped either way, as Node's does.
-pub fn peek_stop(_b: &Brain, c: &Call) -> Reply {
-    if !c.local {
-        return not_local();
-    }
-    Reply::ok(json!({ "stopped": true }))
-}
-
-/// A step's job file (protocol/step-job.json or protocol/job.json): not running means nothing to stop. A running one
-/// is a program Node started; stopping it (its process, its run record, its half-made files) is not ported yet.
-fn stop_file(b: &Brain, c: &Call, name: &str, what: &str) -> Reply {
-    if !c.local {
-        return not_local();
-    }
-    let job = js::read_json_strict(&lab_dir(&b.cfg()).join("protocol").join(name)).filter(|j| !j.is_null());
-    match job {
-        Some(j) if get(&j, "state") == Some(&json!("running")) => Reply::err(501, &format!("not ported yet: stopping a running {what} (its process)")),
-        _ => Reply::ok(json!({ "stopped": false })),
-    }
-}
-
-/// POST /api/lab/step/stop: lab-step-run.js stepStop.
-pub fn step_stop(b: &Brain, c: &Call) -> Reply {
-    stop_file(b, c, "step-job.json", "Lab step")
-}
-
-/// POST /api/lab/protocol/stop: lab-protocol.js protocolStop.
-pub fn protocol_stop(b: &Brain, c: &Call) -> Reply {
-    stop_file(b, c, "job.json", "protocol step")
 }
 
 #[cfg(test)]

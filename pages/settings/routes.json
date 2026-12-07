@@ -1440,20 +1440,16 @@
    }
   },
   "sessionBrains": {
-   "write": {
-    "sessionBrains": "$v"
-   },
    "action": {
-    "goTo": "settings"
-   }
+    "goTo": "models"
+   },
+   "note": "Edited on the Models page (Catalog and Roles tabs), not as JSON."
   },
   "activeModels": {
-   "write": {
-    "activeModels": "$v"
-   },
    "action": {
-    "goTo": "settings"
-   }
+    "goTo": "models"
+   },
+   "note": "Edited on the Models page (Catalog and Roles tabs), not as JSON."
   },
   "rentals": {
    "get": "/api/rent",

@@ -8,7 +8,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 
 | File | What it holds |
 |---|---|
-| `src/lib.rs` | `PluginsPage` (the `Page` impl): installed list, catalog check, install/remove in the background, adds and removes rail pages. |
+| `src/lib.rs` | `PluginsPage` (the `Page` impl): installed list, catalog check, install/remove in the background, adds and removes rail pages; `words` for Find anything. |
 | `src/store.rs` | Where plugins live (`<home>/plugins/<id>`), catalog download, staged install checked by size and sha256, update with rollback, remove. |
 | `src/spec.rs` | `PageSpec`: one plugin page file (`id`, `title`, `icon`, `view`, `data`), checked and read. |
 | `../../core/src/plugins.rs` | Included as `rules`: the plugin.json manifest and catalog rules, shared with the front door. |
@@ -16,7 +16,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/bin/make-catalog.rs` | Writes `catalog/catalog.json` from the plugin folders (`ORDER` lists them). |
 | `tools/alt-codes-characters.py` | Writes Alt Codes' character list (`catalog/alt-codes/pages/alt-codes.json`) from the Unicode database. |
 | `src/views/mod.rs` | `KNOWN` views and `make`: which view a page file's `view` names. |
-| `src/views/kit.rs` | Drawing helpers for Adventure and Journey; `plain` keeps emoji out of brain text. |
+| `src/views/kit.rs` | Drawing helpers for Adventure, Journey and Everyday; `plain` keeps emoji out of brain text. |
 | `src/views/games.rs`, `games_state.rs` | Games (view `games`): drawing, and the state and move fields tested without a window. |
 | `src/views/adventure.rs` | Adventure (view `adventure`): the brain's game-master state. |
 | `src/views/journey.rs` | Journey (view `journey`): save, trophies, land preview. |
@@ -33,6 +33,17 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/altcodes.rs` | Alt Codes (view `alt-codes`): search and copy characters; the "Type by code anywhere" switch, kept in plugin-data. |
 | `src/views/altcodes/capture.rs` | The type-by-code decisions (tap Right Ctrl, hex, Enter), no system calls, fully tested. |
 | `src/views/altcodes/win.rs` | Windows only: low-level keyboard and mouse hook thread and `SendInput`. |
+| `src/views/everyday.rs` | Everyday (view `everyday`): the today card, focus timer, receipt tracker and Sunday digest cards; Save as CSV; the local clock offset for the today card's times. |
+| `src/views/everyday_state.rs` | Everyday's calls (`Req`), replies, and words (dates, times, money, weather), tested without a window. |
+
+## Everyday
+
+Four cards, each with its own switch (the settings keys `todayCard`, `focusTimer`, `receipts`, `weeklyDigest`, shared
+with Settings, Tools). `State::first_show` reads `/api/settings` and `/api/everyday/{today,focus,spending}` the first
+time the page is drawn; every call is a `Req` the view runs through `Ctx::spawn`. Writes: `POST /api/settings`,
+`/api/everyday/focus`, `/api/everyday/spending` (remove a line), `/api/digest/now`. Save as CSV fetches
+`/api/everyday/spending.csv` straight from the brain (`fetch_csv`) to a path from the save dialog. The `focus-done`
+event ends the timer. Focus lengths come from the page file's `data.focusMinutes`. Everyday keeps no plugin-data.
 
 ## Data kept outside the plugin folder
 

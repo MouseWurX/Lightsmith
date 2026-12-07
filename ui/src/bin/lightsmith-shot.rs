@@ -1,7 +1,8 @@
 // Pictures of Lightsmith's screens with no window, drawn on the CPU like the app itself:
 //   lightsmith-shot OUT_DIR [--light] [--scale 2]
-// It writes components.png, settings.png, settings-general.png, setup.png and form-*.png and panel-*.png (the settings forms
-// in pages/settings/forms.json and the backup, health and phone panels, with sample values), for review and for the look checks.
+// It writes components.png, settings.png, settings-general.png, setup.png, form-*.png and panel-*.png (the settings forms
+// in pages/settings/forms.json and the backup, health and phone panels, with sample values), find.png and help.png,
+// for review and for the look checks.
 use egui::{Context, RawInput, Rect, Vec2};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use lightsmith_ui::{form, panels, screens};
@@ -96,5 +97,23 @@ fn main() {
     ph.note = Default::default();
     set.section = "devices".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); ph.show(c.ctx()); }).save_png(out.join("panel-phone.png")).unwrap();
-    println!("Wrote components.png, settings.png, settings-general.png, setup.png and the form pictures to {}", out.display());
+    // Find anything over an empty window, with a query typed, and Help at the Effort topic.
+    let topics = lightsmith_ui::help::all_topics(&screens::catalog());
+    let mut items: Vec<lightsmith_ui::find::Item> = [("chat", "Chat"), ("lab", "Lab"), ("help", "Help"), ("plugins", "Plugins"), ("settings", "Settings")]
+        .iter().map(|(id, t)| lightsmith_ui::find::Item::page(id, t, "")).collect();
+    for s in screens::catalog()["settings"].as_array().unwrap() {
+        items.push(lightsmith_ui::find::Item { label: s["label"].as_str().unwrap_or("").into(), kind: "Setting".into(), words: format!("{} {}", s["description"].as_str().unwrap_or(""), s["was"].as_str().unwrap_or("")), page: "settings".into(), key: String::new() });
+    }
+    for t in &topics { items.push(lightsmith_ui::find::Item { label: t.title.clone(), kind: "Help".into(), words: t.words.clone(), page: "help".into(), key: t.id.clone() }); }
+    let mut find = lightsmith_ui::find::Find::default();
+    find.open(items);
+    find.query = "read".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| { find.is_open = true; let _ = find.show(c.ctx()); }).save_png(out.join("find.png")).unwrap();
+    let mut help = lightsmith_ui::help::Help::new(topics);
+    help.open("effort");
+    let bg = t.background;
+    shot(&mut r, &ctx, Vec2::new(960.0, 640.0), scale, |c| {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin::same(24))).show_inside(c, |ui| help.show(ui));
+    }).save_png(out.join("help.png")).unwrap();
+    println!("Wrote components.png, settings.png, settings-general.png, setup.png, the form pictures, find.png and help.png to {}", out.display());
 }
