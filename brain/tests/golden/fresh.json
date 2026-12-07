@@ -1076,15 +1076,6 @@
       "mcp": {
         "servers": [],
         "presets": {
-          "blender": {
-            "name": "Blender",
-            "cmd": "uvx",
-            "args": [
-              "blender-mcp"
-            ],
-            "note": "Needs the Blender MCP add-on switched on in Blender (its panel: Connect), and uv (Bob can get it).",
-            "needsUv": true
-          },
           "unreal": {
             "name": "Unreal Engine",
             "url": "http://127.0.0.1:8000/mcp",

@@ -96,6 +96,7 @@ pub mod voice;
 pub mod voice_run;
 pub mod painter_run;
 pub mod runner;
+pub mod no_data_out;
 pub mod wave;
 pub mod engine;
 pub mod engine_install;
