@@ -37,6 +37,7 @@ pub mod safety;
 pub mod home;
 pub mod host;
 pub mod js;
+pub mod knowledge;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -405,6 +406,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chats", method: "GET", path: "/api/topics/forget-preview", handle: housekeeping::get_forget_preview },
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
     Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge", handle: knowledge::get_knowledge },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
     Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
     Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
