@@ -1,0 +1,42 @@
+# Between projects: Models, Lightsmith, Lamplight
+
+One shared page so the three projects can work together without a shared chat. The owner passes short messages
+between projects; this page holds the detail those messages point to. Started 7 December 2026 by the Models project.
+
+## How it works
+
+- Each project keeps its own section below current: what it owns, where its own handoff lives, and what it is doing
+  that the others should know.
+- An ask from one project to another goes in the **Asks** table with the next free id. The project asked changes its
+  status (open, taking it, done, won't do) and says where the work is (a pull request or file).
+- Change this page by pull request to Lightsmith, like any other file. If a project can't reach this repository, it
+  sends its update through the owner and the next project to touch the page copies it in.
+- Nothing private here: no people's names, folder paths, device names, money or private repositories.
+
+## Projects
+
+### Models (model making and lessons)
+- Owns: quantization, expert cuts, WickTrim, healing, training, lesson sets, rental kits, publishing models.
+- Own handoff: [MouseWurX/Bob `app/model-lab/AGENTS.md`](https://github.com/MouseWurX/Bob/blob/main/app/model-lab/AGENTS.md).
+- Now (7 Dec): planning the next model's lessons: sciences, Lean proofs and Lean coding, more Python/Java/JS coding,
+  and model-making knowledge. Plan: Bob `app/model-lab/science/PLAN.md`. Tool contract the lessons are written
+  against: Bob `app/model-lab/science/tools.json`.
+
+### Lightsmith (the app and agent harness)
+- Owns: the app, its tools, the Lab screens, settings, releases of the app.
+- Own handoff: [AGENTS.md](../../AGENTS.md), [docs/handoffs/](.), [docs/decisions.md](../decisions.md).
+- Now: _(Lightsmith project: fill in)_
+
+### Lamplight (the engine)
+- Owns: the llama.cpp-based server and its patches.
+- Own handoff: [MouseWurX/lamplight `lamplight/PATCHES.md` and `ENGINE-MAP.md`](https://github.com/MouseWurX/lamplight).
+- Now: _(Lamplight project: fill in)_
+
+## Asks
+
+| Id | From | To | Ask | Status | Where |
+|---|---|---|---|---|---|
+| A1 | Models | Lightsmith | Add one tool, `run_code`, exactly as Bob `app/model-lab/science/tools.json` (language python, javascript or lean; code; optional tests; the result wording in its `results`). Python with numpy, scipy, sympy, pint, rdkit, biopython, qutip; Lean with Mathlib. Off by default behind one plain setting; libraries install themselves on first use. Lessons for the next model teach this tool, so names and wording must match; if Lightsmith needs another shape, say so here first. | open | |
+| A2 | Models | Lightsmith | List the Lab's tools the assistant can call (cut experts, make it smaller, merges, heal), with their names and inputs, in a file Models can read, so model-making lessons teach Bob to drive the Lab, not only explain it. | open | |
+| A3 | Models | Lamplight | Check that Qwen 4 tool calls carry long multi-line code intact: backslashes (LaTeX), quotes, Unicode maths symbols (Lean's `∀ → ℝ`), and 4,000-character arguments, in both the JSON and the `<function=...>` forms. Report any breakage as an engine issue. | open | |
+| A4 | Models | Lamplight | Nothing to build. Tell Models the largest tool result and reply length Lamplight handles well with Qwen 4 on a 16 GB card, so lessons stay inside it. | open | |
