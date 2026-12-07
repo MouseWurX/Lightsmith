@@ -34,7 +34,8 @@ the held-out matching rule come from the Models project ("spec from Models") and
 
 ## Where it stands (7 Dec 2026)
 
-- Built and tested: see the pull request for the test run. Not yet checked in the app.
+- Built and tested: `cargo build --release --locked --workspace && cargo test --release --locked --workspace` passes on
+  Linux (71 test suites). Not yet checked in the app. No screenshot: the Lab page tests have no picture harness yet.
 - The routes are off by default (group `lab-filter`); switch on with `--rust lab-filter` (or `all`).
 
 ## Next steps
