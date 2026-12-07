@@ -1,0 +1,56 @@
+# Handoff: knowledge library for benchmarks
+
+The owner's ask (Dec 7, 2026): stock the cold-knowledge lookup and the agentic workflows with facts and reference
+knowledge that help on the big public benchmarks, with an on/off switch so the benchmarks can be run both ways and
+compared. Targets named: GPQA Diamond, Humanity's Last Exam, AIME, MATH-500, SWE-bench Verified, Terminal-Bench.
+He chose to put the benchmark sets themselves (questions and answers) in as a pack of their own, so books-only and
+books-plus-answers can both be tested. Facts reach models only through lookup, never training.
+
+Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcDXkwD
+
+## Parts
+
+1. **Library, disk index, switch** (this pull request). Done, see below.
+2. **Pack builders**, run in the app on the owner's computer (the cloud can't reach Wikipedia, OpenStax or
+   Hugging Face): OpenStax textbooks (CC BY 4.0), Wikipedia science, maths and computing (CC BY-SA 4.0), ProofWiki
+   (CC BY-SA), CODATA constants and tables (public domain), Python and Rust docs, the SWE-bench projects' docs,
+   shell manuals (tldr-pages CC BY 4.0, GNU manuals GFDL), optional whole English Wikipedia, "add a folder of your
+   books" (PDF, EPUB, text; the owner has gigabytes on an old drive; stays on his computer), and the benchmark pack.
+   A Knowledge library section in Settings lists packs with a Get button and a tick box each.
+3. **Benchmarks with and without lookup**: one choice on the Benchmarks page runs a pack twice and shows both in
+   Compare; lookup-on scores are labelled "Knowledge system test". Your own packs read GPQA Diamond's CSV, HLE (text
+   questions; picture questions only with a vision model), AIME (integer answers) and MATH-500 (tidied final answer).
+   GPQA is gated and its makers ask that it is never reposted: the app never ships or uploads it.
+4. **Container harness** for SWE-bench Verified and Terminal-Bench: each task in Docker with Lightsmith's agent loop
+   on a Lamplight model. npc needs Docker Desktop.
+
+## What part 1 built
+
+- `brain/src/library.rs`: packs in `<home>/knowledge/<id>/` (pack.json and a tantivy index). `build` writes into
+  `<id>.building` and swaps it in only when whole (a failed build keeps the old pack). `search` merges the best
+  pieces across the packs that are on. Kinds: reference, benchmark, yours. A benchmark pack's pieces say so in the
+  tool's answer.
+- Switch: Settings > Tools, **Look up knowledge** (`knowledgeLookup`, off by default). Per-pack tick:
+  `knowledgePacks: {"<id>": false}` (on by default once installed).
+- The `lookup` tool (agent/tools.rs, run_tools.rs) now also searches the library and names the packs that are on.
+  GET /api/knowledge returns library pieces under `library`.
+- Routes (group `knowledge`, off until switched on like every group): GET /api/knowledge/packs, POST
+  /api/knowledge/packs/import `{id, name, kind, licence, source, file}` (a fact file of JSON lines on this
+  computer; local callers only), POST .../switch `{id, on}`, POST .../remove `{id}` (local only).
+- Dependency: tantivy 0.27 (MIT), no zstd, stop words or stemmers.
+
+## Checked
+
+- Unit tests: library.rs (build, search, odd query characters, tick off, rebuild and failed rebuild, several packs
+  and kinds, bad folders), knowledge.rs (library lines in the tool's answer). Workspace build and tests.
+- Not yet checked in the app. Lookup's lift on any benchmark: unproven in our lab, as we have yet to test.
+
+## Next step
+
+Part 2: pack builders and the Settings library section. Start with OpenStax and CODATA (small), then Wikipedia
+science from the owner's computer.
+
+## Code map
+
+- [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup"
+- `ui/settings-catalog.json` key `knowledgeLookup`

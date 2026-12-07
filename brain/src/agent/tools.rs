@@ -844,7 +844,8 @@ mod tests {
 }
 
 /// Lightsmith's lookup tool (knowledge.rs), last in the list so the tools before it stay as Bob sends them. Offered
-/// only with "knowledgeLookup" on and something to search (an installed plugin's facts, Topics or older chat); off by
+/// only with "knowledgeLookup" on and something to search (an installed plugin's facts, a knowledge library pack
+/// (library.rs), Topics or older chat); off by
 /// default, so a default home's requests are unchanged. Worked out once per run with the rest of the list.
 pub fn lookup_tool(env: &Env) -> Option<Value> {
     if !crate::knowledge::tool_on(&env.cfg) {
@@ -852,11 +853,15 @@ pub fn lookup_tool(env: &Env) -> Option<Value> {
     }
     let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&env.home));
     let past = crate::knowledge::past_shelf(&env.home.data_dir);
-    if shelf.facts.is_empty() && past.facts.is_empty() {
+    let packs = crate::library::names_on(&crate::library::dir(&env.home), &env.cfg);
+    if shelf.facts.is_empty() && past.facts.is_empty() && packs.is_empty() {
         return None;
     }
     let names: Vec<&str> = shelf.plugins.iter().map(|p| p.1.as_str()).collect();
-    let what = if names.is_empty() { String::new() } else { format!("facts installed with these plugins ({}), and ", names.join(", ")) };
+    let mut what = if names.is_empty() { String::new() } else { format!("facts installed with these plugins ({}), and ", names.join(", ")) };
+    if !packs.is_empty() {
+        what = format!("reference knowledge (packs: {}), {what}", packs.join(", "));
+    }
     Some(tidy_schema(&json!({
         "type": "function",
         "function": {

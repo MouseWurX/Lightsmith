@@ -39,6 +39,7 @@ pub mod home;
 pub mod host;
 pub mod js;
 pub mod knowledge;
+pub mod library;
 pub mod skills;
 pub mod logbook;
 pub mod engine_keeper;
@@ -417,6 +418,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
     Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge", handle: knowledge::get_knowledge },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/packs", handle: library::get_packs },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/import", handle: library::post_import },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/switch", handle: library::post_switch },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/remove", handle: library::post_remove },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
     Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
     Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
