@@ -44,6 +44,8 @@ pub struct Forge {
     pub home: Home,
     /// Preference pairs from the Training protocol (`GET /api/lab/protocol`).
     pub pairs: Vec<Value>,
+    /// The rental watchdog of the last run (`GET /api/lab/forge/watchdog`); null until read or when there is none.
+    pub watch: Value,
     dirty: Option<Instant>,
     polled: Option<Instant>,
     scroll_form: bool,
@@ -56,6 +58,7 @@ impl Forge {
     pub fn reload(&mut self, net: &mut Net) {
         net.get("view", "/api/lab/forge");
         net.get("pairs", "/api/lab/protocol");
+        net.get("watchdog", "/api/lab/forge/watchdog");
     }
 
     fn touch(&mut self) { self.dirty = Some(Instant::now()); self.saved.clear(); }
@@ -245,6 +248,7 @@ impl Forge {
                 });
                 ui::pre(ui, "forge-live-tail", &strs(&live, "tail").join("\n"), 220.0);
                 kit::error(ui, s(&live, "failed"));
+                watchdog_ui(ui, &self.watch, b(&live, "running"));
                 ui.horizontal(|ui| {
                     kit::muted(ui, "Every line of it shows live in the Forge console.");
                     if ui::link(ui, "Open the console") { net.open = Some("console"); }
@@ -263,6 +267,28 @@ impl Forge {
             });
         }
     }
+}
+
+/// The rental watchdog's lines on the run card: what it stops for, the last download rate, and why it stopped a run.
+fn watchdog_ui(ui: &mut Ui, w: &Value, running: bool) {
+    ui::legend(ui, "Rental watchdog");
+    if !w.is_object() {
+        kit::muted(ui, if running { "This run's Forge doesn't report a watchdog yet, so a crawling download or a stalled step is not stopped early. The caps still stand." } else { "The last run left no watchdog report." });
+        return;
+    }
+    let stopped = &w["stopped"];
+    ui.horizontal(|ui| {
+        if stopped.is_object() { badge(ui, Status::Bad, "Stopped the run"); } else { badge(ui, Status::Ok, "Watching"); }
+        let since = s(w, "since");
+        if !since.is_empty() { kit::muted(ui, &format!("since {}", since)); }
+    });
+    let floor = kit::num_text(&w["downloadFloorMBs"]);
+    let quiet = kit::num_text(&w["quietStopMinutes"]);
+    ui.label(format!("Stops the run when a download falls under {} MB/s, or after {} minutes with no real progress.", if floor == "-" || floor.is_empty() { "the floor".to_string() } else { floor }, if quiet == "-" || quiet.is_empty() { "a set number of".to_string() } else { quiet }));
+    let rate = &w["lastRate"];
+    if rate.is_object() { kit::muted(ui, &format!("Last download: {} ({})", s(rate, "line"), s(rate, "at"))); }
+    if stopped.is_object() { kit::error(ui, &format!("{} ({})", s(stopped, "why"), s(stopped, "at"))); }
+    for x in strs(w, "warnings") { kit::muted(ui, &x); }
 }
 
 impl Tool for Forge {
@@ -295,6 +321,8 @@ impl Tool for Forge {
                 Err(e) => self.msg = e,
             },
             "pairs" => if let Ok(v) = r { self.pairs = arr(&v, "pairs").to_vec(); },
+            // A brain that doesn't answer this yet (the Forge view still on Node) just shows no watchdog.
+            "watchdog" => self.watch = r.map(|v| v["watchdog"].clone()).unwrap_or(Value::Null),
             "plan" => match r { Ok(v) => self.check = v, Err(e) => self.msg = e },
             "save" => match r { Ok(v) => { self.saved = s(&v, "file").to_string(); self.msg.clear(); self.reload(net); } Err(e) => self.msg = e },
             "lib-add" => {
@@ -335,7 +363,7 @@ impl Tool for Forge {
         // While a rented run is live, read its tail again every few seconds.
         if b(&self.fv["live"], "running") {
             let every = Duration::from_secs(4);
-            if self.polled.is_none_or(|t| t.elapsed() >= every) && !net.busy("view") { self.polled = Some(Instant::now()); net.get("view", "/api/lab/forge"); }
+            if self.polled.is_none_or(|t| t.elapsed() >= every) && !net.busy("view") { self.polled = Some(Instant::now()); net.get("view", "/api/lab/forge"); net.get("watchdog", "/api/lab/forge/watchdog"); }
             ui.ctx().request_repaint_after(every);
         }
         kit::title(ui, "Forge", "Every method of making a new model, your Forge runs, and the form that writes the next plan. Saving a plan costs nothing; a run starts only from its purchase card.");

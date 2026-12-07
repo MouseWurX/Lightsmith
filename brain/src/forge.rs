@@ -314,7 +314,7 @@ fn forge_view(b: &Brain, cfg: &Value) -> Result<Value, Reply> {
     let t = &tables()["forge"];
     Ok(json!({
         "live": live, "allowed": cfg.get("labForgeStart") == Some(&json!(true)), "hasKey": has_key(b, cfg),
-        "methods": t["methods"], "leftOut": t["leftOut"], "found": !dir.is_empty(),
+        "methods": crate::forge_ways::methods(&t["methods"], &dir), "leftOut": t["leftOut"], "found": !dir.is_empty(),
         "looked": if dir.is_empty() { forge_candidates(cfg, &b.machine) } else { vec![] },
         "runs": forge_runs(&dir), "brains": brains, "plans": plans, "saved": saved, "keepFiles": keep, "lessonSets": sets, "skills": skills,
     }))
@@ -616,6 +616,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     plan.insert("run".into(), json!(if run.is_empty() { "lab-plan".to_string() } else { run }));
     let rung_in: Vec<Value> = get(form, "rungs").and_then(Value::as_array).map(|a| a.iter().take(4).cloned().collect()).unwrap_or_default();
     let mut rungs: Vec<Map<String, Value>> = vec![];
+    let mut folded = false;
     for (i, r) in rung_in.iter().enumerate() {
         if r.is_null() {
             return Err(type_error_null("name"));
@@ -659,6 +660,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
                 }
             },
         }
+        folded |= crate::forge_ways::fold_rung(r, &mut out);
         rungs.push(out);
     }
     if rungs.is_empty() {
@@ -1037,6 +1039,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     let ways_v = form.get("ways");
     let ways = if truthy(ways_v) { ways_v.unwrap().clone() } else { json!({}) };
     ways_to_plan(&ways, &mut plan, &mut problems, &mut notes, pairs, &rungs);
+    crate::forge_ways::ways_to_plan(form, folded, &js::string_or_empty(pick.as_ref()), &mut plan, &mut problems, &mut notes);
     let grpo = plan.get("grpo").and_then(|g| g.get("hours")).map(|h| js::number(Some(h)));
     let rung_hours: f64 = rungs.iter().fold(0.0, |a, r| a + js::number(r.get("hours")));
     let hours = js::round(rung_hours + 1.5 + grpo.map_or(0.0, |g| g * rungs.len() as f64));
@@ -1425,7 +1428,10 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
         &if found { on_drive(&dir) } else { vec![] },
         found && Path::new(&dir).join("forge").join("senses.mjs").exists(),
     ) {
-        Ok(p) => p,
+        Ok(mut p) => {
+            p.extend(crate::forge_ways::waiting_problems(&plan, &dir, found));
+            p
+        }
         Err(e) => return Reply::err(400, &e),
     };
     let brains = match get(&plan, "rungs") {
