@@ -42,6 +42,12 @@ impl MoreWays {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heal { pub experts: String, pub epochs: f64, pub learn: String, pub thinking_weight: f64, pub odds_cover: String }
 
+/// "Train the whole model first" (the plan's train_teacher): off unless ticked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Train { pub on: bool, pub name: String, pub nickname: String, pub experts: String, pub epochs: f64, pub hours: f64 }
+
+impl Default for Train { fn default() -> Self { Train { on: false, name: String::new(), nickname: String::new(), experts: "full".into(), epochs: 1.0, hours: 0.0 } } }
+
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Parts { pub off_categories: Vec<String>, pub off_sources: Vec<String>, pub off_thinking: Vec<String>, pub path_name: String }
 
@@ -74,6 +80,7 @@ pub struct ForgeForm {
     pub lessons: Vec<Source>,
     pub ways: Ways,
     pub more: MoreWays,
+    pub train: Train,
 }
 
 impl Default for ForgeForm {
@@ -88,6 +95,7 @@ impl Default for ForgeForm {
             lesson_sets: vec![], lesson_parts: BTreeMap::new(), lessons: vec![],
             ways: Ways { pref: "off".into(), pairs: String::new(), onpolicy: 0.0, grpo: false, grpo_hours: 1.5, targets: vec![], surgery: String::new() },
             more: MoreWays::default(),
+            train: Train::default(),
         }
     }
 }
@@ -123,6 +131,7 @@ impl ForgeForm {
             "base": self.base, "run": self.run,
             "rungs": self.rungs.iter().map(|r| { let mut o = json!({ "name": r.name, "nickname": r.nickname, "how": r.how, "keep": r.keep, "keepFile": r.keep_file }); if r.fold { o["fold"] = json!(true); } o }).collect::<Vec<_>>(),
             "strong": self.strong, "quants": self.quants,
+            "train": { "on": self.train.on, "name": self.train.name, "nickname": self.train.nickname, "experts": self.train.experts, "epochs": self.train.epochs, "hours": self.train.hours },
             "heal": { "experts": self.heal.experts, "epochs": self.heal.epochs, "learn": self.heal.learn, "thinking_weight": self.heal.thinking_weight, "odds_cover": self.heal.odds_cover },
             "teach": num_map(&self.teach),
             "thinking": {
@@ -189,11 +198,12 @@ impl Forge {
         kit::card(ui, |ui| { changed |= self.thinking_ui(ui); });
         kit::card(ui, |ui| { changed |= self.ways_ui(ui, net); });
         kit::card(ui, |ui| { changed |= self.more_ways_ui(ui); });
+        kit::card(ui, |ui| { changed |= self.train_ui(ui); });
         kit::card(ui, |ui| {
             ui::legend(ui, "Healing fine-tune (teaching back)");
             let h = &mut self.form.heal.experts;
             changed |= ui::radio(ui, h, "lora", "LoRA (recommended)", "Light: trains small adapters on every layer and the experts.");
-            changed |= ui::radio(ui, h, "full", "Full fine-tune", "Trains every weight. Small models only.");
+            changed |= ui::radio(ui, h, "full", "Full fine-tune", "Trains every weight of each cut model. The Forge fits this on one card, so keep it for small cuts; to train every expert of a big model, use Train the whole model first.");
             changed |= ui::radio(ui, h, "frozen", "Experts frozen", "Only the rest of the model is trained.");
             changed |= ui::num_hint(ui, "Epochs", &mut self.form.heal.epochs, 0.25, 3.0, 0.25, "One full epoch is the rule. The Lab sets each model's time limit a third above the estimate, so an epoch is never cut short.");
         });
@@ -225,6 +235,27 @@ impl Forge {
             let t = s(&self.check, "text");
             ui::pre(ui, "forge-plan-text", if t.is_empty() { "Choose a Forge plan to start from first." } else { t }, 320.0);
         }
+    }
+
+    /// "Train the whole model first": every weight of every expert, sized onto rented cards by the brain.
+    fn train_ui(&mut self, ui: &mut Ui) -> bool {
+        let mut changed = false;
+        ui::legend(ui, "Train the whole model first");
+        let t = &mut self.form.train;
+        changed |= ui::tick(ui, &mut t.on, "Train the whole model on every lesson before anything else", "It becomes the teacher for the rest of the run. With no models to make above, the run ends when it comes home.");
+        if t.on {
+            changed |= ui::text(ui, "Name of the trained model", &mut t.name, "35Bob", 24);
+            changed |= ui::text(ui, "Nickname (optional)", &mut t.nickname, "", 24);
+            let h = &mut t.experts;
+            changed |= ui::radio(ui, h, "full", "Every weight, every expert", "Trains the whole model, each expert included. Big mixture-of-experts models need several rented cards; the Lab sizes them below.");
+            changed |= ui::radio(ui, h, "lora", "Light (LoRA)", "Small add-ons on every layer and the experts. Fits on one card.");
+            changed |= ui::radio(ui, h, "frozen", "Experts left alone", "Only the rest of the model is trained.");
+            changed |= ui::num_hint(ui, "Epochs", &mut t.epochs, 0.25, 3.0, 0.25, "One full epoch is the rule.");
+            changed |= ui::num_hint(ui, "Hours, at least", &mut t.hours, 0.0, 72.0, 0.5, "0 lets the Lab set it: a third above its estimate, so an epoch is never cut short.");
+            kit::muted(ui, "Lessons teach skills and style. Facts come from lookup, never from training.");
+            if let Some(tr) = self.check.get("train").filter(|v| v.is_object()) { need_ui(ui, tr); }
+        }
+        changed
     }
 
     fn brain_ui(&mut self, ui: &mut Ui, net: &mut Net) -> bool {
@@ -480,6 +511,19 @@ impl Forge {
             changed |= ui::text(ui, "Also check it at (comma separated)", &mut m.fewer_check, "2, 4, 8", 40);
         }
         changed
+    }
+}
+
+/// What the brain worked out for training the whole model: whether the Forge can do it yet, and the cards it needs.
+fn need_ui(ui: &mut Ui, tr: &Value) {
+    use lightsmith_ui::widgets::{badge, Status};
+    ui.horizontal_wrapped(|ui| {
+        let (st, word) = if b(tr, "ready") { (Status::Ok, "Trainable") } else { (Status::Off, "Not yet trainable") };
+        badge(ui, st, word);
+        kit::muted(ui, &format!("{} ({})", s(tr, "familyName"), s(tr, "wayName")));
+    });
+    if kit::n(tr, "cards") > 0.0 {
+        kit::muted(ui, &format!("About {} GB of card memory: {} x {}{}, about ${} an hour.", kit::num_text(&tr["memory_gb"]), kit::num_text(&tr["cards"]), s(tr, "cardName"), if kit::n(tr, "cards") == 1.0 { "" } else { "s" }, kit::num_text(&tr["perHour"])));
     }
 }
 

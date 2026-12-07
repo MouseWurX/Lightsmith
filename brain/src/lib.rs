@@ -60,6 +60,7 @@ pub mod lab_context;
 pub mod lab_diffusion;
 pub mod lab_full;
 pub mod lab_senses;
+pub mod lab_train;
 pub mod lab_turbo;
 pub mod lab_home;
 pub mod lab_home_run;
@@ -77,6 +78,7 @@ pub mod lab_steps;
 pub mod lab_challenge;
 pub mod lab_export;
 pub mod lab_ladder;
+pub mod lab_lineage;
 pub mod lab_heal;
 pub mod lab_spec;
 pub mod lab_wicktrim;
@@ -453,6 +455,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab", method: "GET", path: "/api/lab/measures", handle: lab::get_measures },
     Route { group: "lab", method: "GET", path: "/api/lab/brain-scores", handle: lab::get_brain_scores },
     Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
+    // Run lineage and the lesson ledger (lab_lineage.rs): Lightsmith only, no Node route; reads files only.
+    Route { group: "lab", method: "GET", path: "/api/lab/lineage", handle: lab_lineage::get_lineage },
     Route { group: "lab", method: "GET", path: "/api/lab/specs", handle: lab_spec::get_specs },
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
@@ -521,6 +525,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
     // The rental watchdog's own files (forge_ways.rs): download floor, quiet stop, why a run stopped. New in Lightsmith.
     Route { group: "forge", method: "GET", path: "/api/lab/forge/watchdog", handle: forge_ways::get_watchdog },
+    // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
+    Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
     // Starting and stopping a run from Lightsmith's own Lab (forge_run.rs): the purchase card's press, and Stop.
