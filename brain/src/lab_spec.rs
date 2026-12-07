@@ -334,7 +334,7 @@ pub fn said(line: &str) -> Said {
 /// Runs a spec's program to its end: progress and step lines go to `heard`, the rest to the log. Stop ends it.
 pub fn run(exe: &Path, args: &[String], env: &[(String, String)], stop: &Signal, log: Log, heard: &dyn Fn(Said)) -> Result<(), String> {
     log(&format!("{} {}", crate::lab_run::base(exe), args.join(" ")));
-    let mut c = command(exe, args, env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("Couldn't start {}: {}", crate::lab_run::base(exe), crate::runner::spawn_words(&js::ps(exe), &e)))?;
+    let mut c = command(exe, args, env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("Couldn't start {}: {}", crate::lab_run::program_name(exe), crate::runner::spawn_words(&js::ps(exe), &e)))?;
     let tail = Arc::new(Mutex::new(String::new()));
     let err = pipe_into(c.stderr.take(), tail.clone(), 3000);
     let (tx, rx) = std::sync::mpsc::channel::<String>();
@@ -395,7 +395,7 @@ pub fn run(exe: &Path, args: &[String], env: &[(String, String)], stop: &Signal,
                 lines = last;
             }
             let said = lines[lines.len().saturating_sub(2)..].join(" | ");
-            Err(format!("{} stopped (code {}): {said}", crate::lab_run::base(exe), code.map(|c| c.to_string()).unwrap_or_else(|| "null".into())))
+            Err(format!("{} stopped (code {}): {said}", crate::lab_run::program_name(exe), code.map(|c| c.to_string()).unwrap_or_else(|| "null".into())))
         }
         None => Err(STOPPED.into()),
     }

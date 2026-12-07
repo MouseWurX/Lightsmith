@@ -332,7 +332,7 @@ pub fn dir_log(dir: PathBuf) -> impl Fn(&str) {
 
 /// path.basename.
 /// A program's plain name for a message: no folder, and no ".exe" on Windows (the same words on every system).
-fn program_name(p: &Path) -> String {
+pub(crate) fn program_name(p: &Path) -> String {
     let b = base(p);
     match b.len().checked_sub(4) {
         Some(i) if b.is_char_boundary(i) && b[i..].eq_ignore_ascii_case(".exe") => b[..i].to_string(),
