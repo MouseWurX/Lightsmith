@@ -27,6 +27,7 @@ pub mod house;
 pub mod jsre;
 pub mod live;
 pub mod prompt;
+pub mod remote;
 pub mod request;
 pub mod run_code;
 pub mod run_tools;

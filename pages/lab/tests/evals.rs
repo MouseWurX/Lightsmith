@@ -600,3 +600,12 @@ fn judge_reads_again_when_its_jobs_end() {
     for k in judge::KINDS { h.event(json!({ "type": "lab", "run": { "kind": k, "state": "done" } })); }
     assert_eq!(h.brain.calls("GET", "/api/lab/plus").len(), 4);
 }
+
+#[test]
+fn held_out_swing_and_drift_lines() {
+    let sw = json!({ "rounds": 3, "scores": [70, 64, 67], "low": 64, "high": 70, "mean": 67, "swing": 6 });
+    assert_eq!(evals::swing_line(&sw), "Held-out jobs: 67 over 3 rounds (70, 64, 67), a swing of 6 points.");
+    let d = json!({ "vs": "F16", "ppl": 8.4, "basePpl": 7.92, "kld": 0.031, "sameTop": 95, "step": 6.06, "bar": "fails" });
+    assert_eq!(lightsmith_page_lab::kit::drift_line(&d), "Drift from the parent: perplexity 8.40 against 7.92 for the F16 parent (+6.1%), KLD 0.0310 vs F16, same top token 95.0%. Quality bar: fails.");
+    assert_eq!(lightsmith_page_lab::kit::drift_line(&Value::Null), "");
+}

@@ -21,7 +21,7 @@ const KINDS: &[(&str, bool, bool)] = &[
     ("my_howtos", true, false), ("use_tools", true, false), ("office_read", true, false), ("security_check", true, false),
     ("inspect_file", true, false), ("osint_lookup", true, false), ("check_exposure", true, false), ("security_tips", true, false),
     ("show_made", true, false), ("app_look", true, true), ("list_schedules", true, false), ("browser_read", true, false),
-    ("look_at_job", true, false), ("ask_user", true, false), ("lookup", true, false),
+    ("look_at_job", true, false), ("ask_user", true, false), ("lookup", true, false), ("use_skill", true, false),
     ("write_file", false, false), ("save_spreadsheet", false, false), ("save_reference", false, false), ("save_as", false, false),
     ("make_image", false, false), ("make_video", false, false), ("make_music", false, false), ("make_sound", false, false),
     ("workshop_run", false, false), ("make_diagram", false, false), ("make_3d_part", false, false), ("make_3d_model", false, false),

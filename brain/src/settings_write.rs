@@ -75,6 +75,9 @@ pub(crate) fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Re
             need.push("cloud-helpers");
         }
     }
+    if crate::cloud_brains::turning_on(b, cfg) {
+        need.push(crate::cloud_brains::PRIVACY_ID);
+    }
     privacy_stop(need, &ok)
 }
 
@@ -87,7 +90,11 @@ pub(crate) fn privacy_stop(mut need: Vec<&str>, ok: &[&str]) -> Option<Reply> {
     let cards: Vec<Value> = need.iter().map(|id| {
         let mut card = Map::new();
         card.insert("id".into(), json!(id));
-        card.extend(js::spread(js::at(config::tables(), &["privacyServices", id])));
+        if *id == crate::cloud_brains::PRIVACY_ID {
+            card.extend(js::spread(Some(&crate::cloud_brains::privacy_card())));
+        } else {
+            card.extend(js::spread(js::at(config::tables(), &["privacyServices", id])));
+        }
         Value::Object(card)
     }).collect();
     Some(Reply::json(428, json!({
@@ -159,6 +166,9 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         s.save(&json!({ "wantsAsked": is_true(get(b, "wantsAsked")) }))?;
         put(&mut out, "wantsAsked", Out::View);
     }
+    // Cloud brains (cloud_brains.rs): Lightsmith's own switch. Turned off while a cloud brain is the main brain, the
+    // chat says why at the next turn rather than switching brains for you.
+    switches!(&[crate::cloud_brains::SWITCH]);
     if js_obj(b, "cloudHelpers") {
         s.save(&json!({ "cloudHelpers": b["cloudHelpers"] }))?;
         put(&mut out, "cloud", Out::Value(brains::cloud_status(&s.cfg, m)));
@@ -363,6 +373,8 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
     // autoSession: Node arms its idle check again (auto-session.js); Lightsmith has no idle switch yet.
     switches!(&["autoSession"]);
     switches!(SWITCHES_C);
+    // Skills (skills.rs): Lightsmith's own switch.
+    switches!(&[crate::skills::SWITCH]);
     if let Some(Value::Bool(v)) = get(b, "hfGated") {
         s.save(&json!({ "hfGated": v }))?;
         put(&mut out, "hfGated", Out::View);
@@ -908,6 +920,13 @@ mod tests {
         assert_eq!(r.body["privacy"][0]["id"], "cloud-helpers");
         assert!(r.body["privacy"][0]["sends"].is_string());
         assert!(privacy_gate(&json!({ "webSearch": true }), &json!({}), " web-search , x").is_none());
+        // Cloud brains (Lightsmith's own): its card comes from cloud_brains.rs, once, only when turning it on.
+        let r = privacy_gate(&json!({ "cloudBrains": true }), &json!({}), "").unwrap();
+        assert_eq!(r.body["privacy"][0]["id"], "cloud-brains");
+        assert_eq!(r.body["privacy"][0]["name"], "Cloud brains");
+        assert!(privacy_gate(&json!({ "cloudBrains": true }), &json!({}), "cloud-brains").is_none());
+        assert!(privacy_gate(&json!({ "cloudBrains": false }), &json!({}), "").is_none());
+        assert!(privacy_gate(&json!({ "cloudBrains": true }), &json!({ "cloudBrains": true }), "").is_none());
     }
 
     #[test]

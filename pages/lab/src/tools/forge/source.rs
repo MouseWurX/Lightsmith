@@ -40,7 +40,11 @@ impl Source {
             let i = &self.info;
             if b(i, "ok") {
                 let mut o = json!({ "kind": "hf", "repo": s(i, "repo"), "revision": s(i, "revision"), "file": s(i, "file"), "license": s(i, "license") });
-                if s(i, "kind") == "model" { o["moe"] = i.get("moe").cloned().unwrap_or(Value::Null); }
+                if s(i, "kind") == "model" {
+                    o["moe"] = i.get("moe").cloned().unwrap_or(Value::Null);
+                    // What the Lab needs to size training the whole model, and to name its family.
+                    for k in ["arch", "modelType", "paramsB"] { if let Some(x) = i.get(k).filter(|x| !x.is_null()) { o[k] = x.clone(); } }
+                }
                 return o;
             }
             return json!({ "kind": "hf", "ref": v, "unchecked": true });

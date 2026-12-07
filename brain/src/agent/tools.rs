@@ -109,7 +109,14 @@ fn project_names(cfg: &Value) -> Vec<Value> {
 /// settings fill in when the tools are made. {{USER}} and {{HOME}} still in. Some Node words need what is on the disk
 /// (the tools Bob made); those are refused by name.
 pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
-    let Some(base) = raw_schema_on(env.os, name) else { return Ok(None) };
+    let Some(base) = raw_schema_on(env.os, name) else {
+        // Lightsmith's own tools, which Bob's toolbox doesn't hold: without these the call check refused them.
+        return Ok(match name {
+            "lookup" => lookup_tool(env),
+            crate::skills::TOOL => crate::skills::tool(&env.cfg, &env.home).map(|t| tidy_schema(&t)),
+            _ => None,
+        });
+    };
     let cfg = &env.cfg;
     let mut s = base.clone();
     match name {
@@ -542,6 +549,10 @@ impl Groups {
         }
         if let Some(t) = lookup_tool(env) {
             list.push(t);
+        }
+        // Lightsmith's skills (skills.rs): last of all, offered only with Skills on.
+        if let Some(t) = crate::skills::tool(&env.cfg, &env.home) {
+            list.push(tidy_schema(&t));
         }
         Ok(list)
     }

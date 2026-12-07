@@ -17,3 +17,34 @@ have been mapped so far; add your part when you change it.
 
 Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
 `SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
+
+## Steps and pipelines (`src/tools/steps.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Step cards, run forms, pipelines | src/tools/steps.rs `Steps` | /api/lab/steps, /step/{check,run,stop}, /pipelines, /pipeline/{save,go,skip} |
+| Runs and Compare, with lineage rows (Method, Parent model, Lesson sets, Made from, Cost) | src/tools/steps.rs `compare_runs` | /api/lab/runs, /api/lab/lineage |
+| Lesson ledger (training/heal split, passed/failed, use in runs, never-train) | src/tools/steps.rs `ledger_row` | /api/lab/lineage |
+
+Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger`).
+
+## Measure (quality checks)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Quantization ladder table: perplexity, KLD, same top token, the quality bar, `bar_line` | src/tools/ladder.rs | /api/lab/ladder, /api/lab (ladders) |
+| Benchmarks: Held-out jobs (3 rounds, `swing_line`), packs, your own packs, scoreboard | src/tools/evals.rs, src/tools/evals/board.rs | /api/lab/challenge, /api/lab (heldOut) |
+| A made model's drift from its parent (build run card, My Lab) | src/kit.rs `drift_line`; src/tools/build.rs; src/tools/overview.rs | |
+
+Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift lines).
+
+## Forge (`src/tools/forge.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Forge tab: methods, Forge runs, the family table (`families_table`), Start a run and the purchase card | src/tools/forge.rs | GET /api/lab/forge, /api/lab/protocol, /api/lab/train-families; POST /api/lab/forge/{card, allow, start, stop} |
+| New Forge run form, Train the whole model first (`Train`, `train_ui`, `need_ui`) | src/tools/forge/form.rs | POST /api/lab/forge/plan, /save |
+| Where a model or dataset comes from; a looked-up model sends arch, modelType, paramsB | src/tools/forge/source.rs | POST /api/lab/forge/hf |
+
+Tests: tests/forge.rs (Forge and its neighbours), tests/train.rs (whole-model training and the family table; pictures
+with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test train -- --ignored`).

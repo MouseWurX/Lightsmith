@@ -152,7 +152,7 @@ pub fn events(port: u16, path: &str, body: &str, wait: &Wait, stop: &AtomicBool,
 }
 
 /// One line of the stream (readStream's inner loop).
-fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<String>, String, String)>, on_content: &mut dyn FnMut(&str)) -> Result<(), Fail> {
+pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<String>, String, String)>, on_content: &mut dyn FnMut(&str)) -> Result<(), Fail> {
     let Some(data) = line.strip_prefix("data:") else { return Ok(()) };
     let data = data.trim();
     if data == "[DONE]" {
