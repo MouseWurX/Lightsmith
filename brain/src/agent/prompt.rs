@@ -139,7 +139,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
 }
 
 /// brain-prompting.js withLimits for the front desk (`loaded` = the tool groups this step has) or a hat. Only the
-/// default path: Hands, Web search, plans, house style, cloud helpers and rented brains are refused by check_settings.
+/// default path: Hands, plans, house style, cloud helpers and rented brains are refused by check_settings.
 pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option<Hat>) -> Built<String> {
     let cfg = &env.cfg;
     let who = who(cfg);
@@ -154,8 +154,12 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &fill(pc);
         prompt += &groups.toolbox_prompt();
     }
-    prompt += &fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK });
-    // linkPrompt says nothing while Web search is off.
+    // web.js webPrompt (a line while Web search is off) and linkPrompt (a line while it is on).
+    if super::run_tools::web_on(cfg) {
+        prompt += &format!("\n\n{}", words::LINK_PROMPT);
+    } else {
+        prompt += &super::house::reword(&fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK }));
+    }
     // A family's hidden tools are never named to it (tool-sets.js): every family this slice builds for hides
     // ask_specialist (Qwen), so its lines go; Qwen also hides pick_session, so no session line.
     if let Some(groups) = desk {

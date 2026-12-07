@@ -98,7 +98,7 @@ pub(crate) fn session_file(b: &Brain, id: &str) -> PathBuf {
 }
 
 /// Brain.session(id) as read from the file: the recent part of the chat (missing, unreadable or locked: empty).
-fn read_session(b: &Brain, id: &str) -> Vec<Value> {
+pub(crate) fn read_session(b: &Brain, id: &str) -> Vec<Value> {
     match chats::read_vault_json(&session_file(b, id)) {
         Ok(Some(Value::Array(a))) => a,
         _ => vec![],
@@ -107,7 +107,7 @@ fn read_session(b: &Brain, id: &str) -> Vec<Value> {
 
 /// Brain.saveSession(id): stamped, trimmed to historyKeep (by the chat brain's context), written whole. A guest chat
 /// is never written.
-fn save_session(b: &Brain, cfg: &Value, id: &str, msgs: &mut Vec<Value>) {
+pub(crate) fn save_session(b: &Brain, cfg: &Value, id: &str, msgs: &mut Vec<Value>) {
     if chats::is_guest_id(id) {
         return;
     }

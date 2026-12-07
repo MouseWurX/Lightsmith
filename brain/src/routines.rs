@@ -16,9 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// What the routes answer when Node would have thrown: (status, message).
-type Res<T> = Result<T, (u16, String)>;
+pub(crate) type Res<T> = Result<T, (u16, String)>;
 
-fn tables() -> &'static Value {
+pub(crate) fn tables() -> &'static Value {
     static T: OnceLock<Value> = OnceLock::new();
     T.get_or_init(|| serde_json::from_str(include_str!("../data/routine-tables.json")).expect("routine-tables.json is valid JSON"))
 }
@@ -37,16 +37,16 @@ fn lookup<'a>(table: &'a Value, key: &str) -> Option<&'a Value> {
     table.get(key).or_else(|| PROTO.contains(&key).then(|| EMPTY.get_or_init(|| json!({}))))
 }
 
-fn node_def(kind: &str) -> Option<&'static Value> {
+pub(crate) fn node_def(kind: &str) -> Option<&'static Value> {
     lookup(&tables()["nodes"], kind)
 }
 
 /// ROUTINE_TOOLS[tool], the key being String(tool).
-fn tool_def(tool: Option<&Value>) -> Option<&'static Value> {
+pub(crate) fn tool_def(tool: Option<&Value>) -> Option<&'static Value> {
     lookup(&tables()["tools"], &js::string(tool))
 }
 
-fn is_trigger(kind: &str) -> bool {
+pub(crate) fn is_trigger(kind: &str) -> bool {
     node_def(kind).is_some_and(|d| d["group"] == "trigger")
 }
 
@@ -105,7 +105,7 @@ fn pin_of(n: &Value, pin: &str) -> Pin {
     }
 }
 
-fn s(v: &Value, k: &str) -> String {
+pub(crate) fn s(v: &Value, k: &str) -> String {
     match v.get(k) {
         Some(Value::String(x)) => x.clone(),
         Some(x) => js::string(Some(x)),
@@ -122,15 +122,15 @@ fn at<'a>(n: &'a Value, k: &str) -> Option<&'a Value> {
 const JS_SPACE: &str = r"[\t\n\x0B\x0C\r \xA0\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
 
 /// REF: {{n3.text}} references in a field's text.
-fn ref_re() -> &'static Regex {
+pub(crate) fn ref_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(&format!(r"\{{\{{{JS_SPACE}*([A-Za-z0-9_-]{{1,40}})\.([A-Za-z0-9_]{{1,40}}){JS_SPACE}*\}}\}}")).unwrap())
 }
 
-struct Ref {
-    node: String,
-    pin: String,
-    whole: String,
+pub(crate) struct Ref {
+    pub(crate) node: String,
+    pub(crate) pin: String,
+    pub(crate) whole: String,
 }
 
 /// refsIn: String(v ?? '').
@@ -143,7 +143,7 @@ fn refs_in(v: Option<&Value>) -> Vec<Ref> {
 }
 
 /// onlyRef: the field is exactly one reference (a plain data wire), not words around it.
-fn only_ref(v: Option<&Value>) -> Option<Ref> {
+pub(crate) fn only_ref(v: Option<&Value>) -> Option<Ref> {
     let mut r = refs_in(v);
     (r.len() == 1 && js::trim(&js::string(v)) == r[0].whole).then(|| r.remove(0))
 }
@@ -211,7 +211,7 @@ pub fn graph_hash(r: &Value) -> Res<String> {
     Ok(format!("{h:08x}{len:x}"))
 }
 
-fn plain_id(s: &str) -> bool {
+pub(crate) fn plain_id(s: &str) -> bool {
     !s.is_empty() && s.chars().count() <= 40 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
@@ -635,7 +635,7 @@ pub fn blank_routine(id: &str, name: &str) -> Value {
 // ---- The store (routines.js RoutineStore) ------------------------------------------------------------------------
 
 const MAX_ROUTINES: usize = 100;
-const KEEP_RUNS: usize = 50;
+pub(crate) const KEEP_RUNS: usize = 50;
 const KEEP_VERSIONS: usize = 30;
 
 pub struct Store {
@@ -661,13 +661,18 @@ impl Store {
     fn state_file(&self) -> PathBuf {
         self.dir.join("state.json")
     }
-    fn state(&self) -> Map<String, Value> {
+    pub(crate) fn state(&self) -> Map<String, Value> {
         match read(&self.state_file()) {
             Some(Value::Object(o)) => o,
             _ => Map::new(),
         }
     }
-    fn set_state(&self, id: &str, patch: &[(&str, Option<Value>)]) -> Res<()> {
+    /// setState: read, change and write state.json as one step. Node does this on its one thread; here the minute look
+    /// and runs ending on other threads change it at once, so the brain's changes take turns (a change made between
+    /// another's read and write would be lost: a folder's seen files, or a routine's OK).
+    pub(crate) fn set_state(&self, id: &str, patch: &[(&str, Option<Value>)]) -> Res<()> {
+        static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let mut st = self.state();
         let mut one = js::spread(st.get(id).filter(|v| truthy(Some(v))));
         for (k, v) in patch {
@@ -685,7 +690,7 @@ impl Store {
         write(&self.state_file(), &Value::Object(st), 1)
     }
     /// The routine files' ids, in name order (Node takes the folder's own order).
-    fn ids(&self) -> Vec<String> {
+    pub(crate) fn ids(&self) -> Vec<String> {
         let Ok(rd) = std::fs::read_dir(&self.dir) else { return vec![] };
         let mut ids: Vec<String> = rd
             .flatten()
@@ -828,7 +833,18 @@ impl Store {
         }
         Ok(out)
     }
-    fn run(&self, id: &str, run_id: &str) -> Res<Option<Value>> {
+    /// saveRun: a run's state, after every step (compact, through a temp file).
+    pub(crate) fn save_run(&self, run: &Value) -> Res<()> {
+        let d = self.runs_dir(&s(run, "routine"));
+        std::fs::create_dir_all(&d).map_err(|e| (400, e.to_string()))?;
+        let id: String = s(run, "id").chars().take(8).collect();
+        write(&d.join(format!("{}-{id}.json", js::string(run.get("startedAt")))), run, 0)
+    }
+    /// unfinished: runs that were cut off (Bob closed, or the computer slept, mid-run), to carry on at the next start.
+    pub(crate) fn unfinished(&self) -> Vec<Value> {
+        self.ids().iter().flat_map(|id| self.runs(id, true).unwrap_or_default()).filter(|r| r.get("status").and_then(Value::as_str) == Some("running") && !truthy(r.get("dry"))).collect()
+    }
+    pub(crate) fn run(&self, id: &str, run_id: &str) -> Res<Option<Value>> {
         Ok(self.runs(id, true)?.into_iter().find(|r| r.get("id").and_then(Value::as_str) == Some(run_id)))
     }
 }
@@ -846,7 +862,7 @@ fn after_mail() -> Vec<String> {
 }
 
 /// routineView: what the editor and Settings show for one routine.
-fn view(store: &Store, r: &Value) -> Res<Value> {
+pub(crate) fn view(store: &Store, r: &Value) -> Res<Value> {
     let state = store.state();
     let empty = json!({});
     let st = state.get(&s(r, "id")).filter(|v| truthy(Some(v))).unwrap_or(&empty);
@@ -879,11 +895,11 @@ fn view(store: &Store, r: &Value) -> Res<Value> {
     Ok(Value::Object(o))
 }
 
-fn list(store: &Store) -> Res<Vec<Value>> {
+pub(crate) fn list(store: &Store) -> Res<Vec<Value>> {
     store.list().iter().map(|r| view(store, r)).collect()
 }
 
-fn get_view(store: &Store, id: &str) -> Res<Option<Value>> {
+pub(crate) fn get_view(store: &Store, id: &str) -> Res<Option<Value>> {
     store.get(id).map(|r| view(store, &r)).transpose()
 }
 
@@ -897,11 +913,11 @@ fn out_root(b: &Brain, cfg: &Value) -> String {
     js::ps(&js::resolve(&base))
 }
 
-fn hand_on(b: &Brain, cfg: &Value) -> bool {
+pub(crate) fn hand_on(b: &Brain, cfg: &Value) -> bool {
     crate::hands::hand_on(cfg, "routines", b.machine.os())
 }
 
-fn full_view(b: &Brain, cfg: &Value, store: &Store) -> Res<Value> {
+pub(crate) fn full_view(b: &Brain, cfg: &Value, store: &Store) -> Res<Value> {
     let t = tables();
     let tools: Map<String, Value> = t["tools"]
         .as_object()
@@ -919,7 +935,7 @@ fn full_view(b: &Brain, cfg: &Value, store: &Store) -> Res<Value> {
     }))
 }
 
-fn fail((status, msg): (u16, String)) -> Reply {
+pub(crate) fn fail((status, msg): (u16, String)) -> Reply {
     Reply::err(status, &msg)
 }
 

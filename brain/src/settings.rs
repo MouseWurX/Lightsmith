@@ -13,7 +13,12 @@ use std::path::{Path, PathBuf};
 
 /// GET /api/settings.
 pub fn handle(brain: &Brain, _call: &Call) -> Reply {
-    Reply::ok(view(&brain.cfg(), &brain.machine))
+    let mut v = view(&brain.cfg(), &brain.machine);
+    // With the engine keeper running here, its own view (the updates waiting, its last check as it holds it).
+    if let Some(k) = brain.engine_keeper.get() {
+        v["engineUpdates"] = k.view();
+    }
+    Reply::ok(v)
 }
 
 fn b(v: bool) -> Value {
@@ -599,6 +604,18 @@ fn engine_note(cfg: &Value) -> String {
     }
     format!("Moves to {v}, the llama.cpp build this Bob was tested with: its fixes and speed-ups, nothing for you to change.")
 }
+/// engine-extras.js plainEngineNotes(id, { to }) with no release notes: what an engine update means, in plain words.
+pub(crate) fn plain_engine_note(id: &str, to: &str) -> String {
+    if id == "brainengine" {
+        let n = brain_engine_number(to);
+        return tables()["brainEngineNotes"].get(n.to_string()).and_then(Value::as_str).unwrap_or("").to_string();
+    }
+    if id == "llamacpp" && !to.is_empty() {
+        return format!("Moves to {to}, the llama.cpp build this Bob was tested with: its fixes and speed-ups, nothing for you to change.");
+    }
+    String::new()
+}
+
 /// public/engine-name.js brainEngineBuild(tag).n.
 fn brain_engine_number(tag: &str) -> u64 {
     let s = js::trim(tag);
