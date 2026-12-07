@@ -647,7 +647,11 @@ impl Build {
                 for n in kit::strs(x, "notes") { kit::muted(ui, &n); }
                 let rep = &x["report"];
                 match kit::s(x, "kind") {
-                    "heal" => spec_form::report(ui, &format!("heal-{}", id), &rep["heal"]),
+                    "heal" => {
+                        spec_form::report(ui, &format!("heal-{}", id), &rep["heal"]);
+                        let before = kit::drift_line(&rep["driftBefore"]);
+                        if !before.is_empty() { kit::muted(ui, &format!("Before the heal: {}", before)); }
+                    }
                     "wicktrim" => {
                         spec_form::report(ui, &format!("wick-{}", id), &rep["wicktrim"]);
                         if rep.is_object() { kit::muted(ui, &format!("{} WQH files, {} GB against a budget of {} GB, in {}", kit::arr(rep, "files").len(), kit::num_text(&rep["sizeGB"]), kit::num_text(&rep["budgetGB"]), kit::s(rep, "folder"))); }
