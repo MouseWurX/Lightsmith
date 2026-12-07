@@ -128,3 +128,9 @@ then the Wikipedia science sets.
 
 - [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup", `lab_harbor.rs`, `lab_bench_import.rs`
 - `ui/settings-catalog.json` key `knowledgeLookup`
+
+## Structured facts (in progress)
+
+- `brain/src/library_facts.rs` (code map: brain/src/MAP.md): a brain reads each passage of a pack and writes entries (thing, property, value, unit, source). Entries about the same thing and property with different values are kept and flagged in `conflicts.jsonl`, never merged. The entries become the `<pack>-facts` pack, so lookup finds them by keyword or meaning.
+- Tested with a fake brain (3 tests). Not checked in the app.
+- Next: wire the brain the owner picks (decision pending: Ergo through a cloud API, Ergo on rented B200s, or a smaller brain on one H200), a Lab "Extract facts" button with a priced pilot, then lookup putting facts before passages. Spend nothing without the owner's OK.
