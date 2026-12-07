@@ -140,6 +140,29 @@ pub struct Built {
 /// Builds (or rebuilds) pack `meta.id` in `lib` from fact lines. The new pack is written beside the old one and
 /// swapped in only when whole. `today` goes into pack.json's "built".
 pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today: &str) -> Result<Built, String> {
+    let mut bad: Vec<(usize, String)> = Vec::new();
+    let mut lines = Some(lines);
+    let mut done = build_from(lib, meta, today, &mut |add: &mut dyn FnMut(Fact)| {
+        for (n, line) in lines.take().into_iter().flatten().enumerate() {
+            let line = line.trim().trim_start_matches('\u{feff}').to_string();
+            if line.is_empty() {
+                continue;
+            }
+            match parse_fact(&meta.id, &line) {
+                Ok(x) => add(x),
+                Err(why) => bad.push((n + 1, why)),
+            }
+        }
+        Ok(())
+    })?;
+    done.skipped = bad.len() as u64;
+    done.problems = bad.into_iter().take(20).map(|(n, why)| format!("line {n}: {why}")).collect();
+    Ok(done)
+}
+
+/// Builds pack `meta.id` from whatever `fill` hands to `add` (one piece at a time, so a pack of gigabytes never sits
+/// in memory). Swapped in only when whole; an error or no pieces at all leaves the old pack as it was.
+pub fn build_from(lib: &Path, meta: &Pack, today: &str, fill: &mut dyn FnMut(&mut dyn FnMut(Fact)) -> Result<(), String>) -> Result<Built, String> {
     if !valid_id(&meta.id) {
         return Err("a pack id is 1 to 64 lower-case letters, digits and dashes".into());
     }
@@ -150,36 +173,37 @@ pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today
     let index = Index::create_in_dir(work.join("index"), schema).map_err(|e| e.to_string())?;
     let mut w: IndexWriter = index.writer(WRITER_BYTES).map_err(|e| e.to_string())?;
     let mut done = Built::default();
-    for (n, line) in lines.enumerate() {
-        let line = line.trim().trim_start_matches('\u{feff}').to_string();
-        if line.is_empty() {
-            continue;
+    let mut failed: Option<String> = None;
+    let filled = fill(&mut |x: Fact| {
+        if failed.is_some() {
+            return;
         }
-        match parse_fact(&meta.id, &line) {
-            Ok(x) => {
-                let mut d = TantivyDocument::default();
-                d.add_text(f.id, &x.id);
-                d.add_text(f.topic, &x.topic);
-                d.add_text(f.title, &x.title);
-                d.add_text(f.text, &x.text);
-                d.add_text(f.patch, &x.patch);
-                d.add_text(f.source, &x.source);
-                d.add_text(f.licence, &x.licence);
-                w.add_document(d).map_err(|e| e.to_string())?;
-                done.facts += 1;
-            }
-            Err(why) => {
-                done.skipped += 1;
-                if done.problems.len() < 20 {
-                    done.problems.push(format!("line {}: {why}", n + 1));
-                }
-            }
+        let mut d = TantivyDocument::default();
+        d.add_text(f.id, &x.id);
+        d.add_text(f.topic, &x.topic);
+        d.add_text(f.title, &x.title);
+        d.add_text(f.text, &x.text);
+        d.add_text(f.patch, &x.patch);
+        d.add_text(f.source, &x.source);
+        d.add_text(f.licence, &x.licence);
+        match w.add_document(d) {
+            Ok(_) => done.facts += 1,
+            Err(e) => failed = Some(e.to_string()),
         }
-    }
-    if done.facts == 0 {
+    });
+    let fail = |w: IndexWriter, why: String| {
         drop(w);
         let _ = std::fs::remove_dir_all(&work);
-        return Err("no usable lines: each needs id, title and text".into());
+        Err(why)
+    };
+    if let Err(e) = filled {
+        return fail(w, e);
+    }
+    if let Some(e) = failed {
+        return fail(w, e);
+    }
+    if done.facts == 0 {
+        return fail(w, "no usable lines: each needs id, title and text".into());
     }
     w.commit().map_err(|e| e.to_string())?;
     w.wait_merging_threads().map_err(|e| e.to_string())?;
@@ -191,12 +215,29 @@ pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today
     let old = lib.join(format!("{}.old", meta.id));
     let _ = std::fs::remove_dir_all(&old);
     if live.exists() {
-        std::fs::rename(&live, &old).map_err(|e| format!("can't move the old pack aside: {e}"))?;
+        // On Windows an open index holds its files: close ours first, and give a search still running a moment.
+        forget(&live);
+        rename_soon(&live, &old).map_err(|e| format!("can't move the old pack aside: {e}"))?;
     }
-    std::fs::rename(&work, &live).map_err(|e| format!("can't put the new pack in place: {e}"))?;
+    rename_soon(&work, &live).map_err(|e| format!("can't put the new pack in place: {e}"))?;
     let _ = std::fs::remove_dir_all(&old);
     forget(&live);
     Ok(done)
+}
+
+/// A rename, tried again for up to two seconds while something (a search finishing, a virus scanner) holds a file.
+fn rename_soon(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) if tries >= 10 => return Err(e),
+            Err(_) => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        }
+    }
 }
 
 /// Removes an installed pack (only a folder inside the library, named by a valid id).
