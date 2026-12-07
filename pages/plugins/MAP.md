@@ -15,7 +15,6 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/tests.rs` | Install, update, remove against fakes; the shipped catalog matches its files. |
 | `src/bin/make-catalog.rs` | Writes `catalog/catalog.json` from the plugin folders (`ORDER` lists them). |
 | `tools/sc-knowledge.py` | Writes TACCO's ship facts (`catalog/star-citizen/knowledge/ships.jsonl`) from the Star Citizen Wiki API; run after each game patch. Read by the brain's lookup (`brain/src/knowledge.rs`). |
-| `tools/alt-codes-characters.py` | Writes Alt Codes' character list (`catalog/alt-codes/pages/alt-codes.json`) from the Unicode database. |
 | `src/views/mod.rs` | `KNOWN` views and `make`: which view a page file's `view` names. |
 | `src/views/kit.rs` | Drawing helpers for Adventure, Journey and Everyday; `plain` keeps emoji out of brain text. |
 | `src/views/games.rs`, `games_state.rs` | Games (view `games`): drawing, and the state and move fields tested without a window. |
@@ -31,9 +30,6 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/copilot/live/client.rs` | gRPC over plain HTTP/2 (h2 on a one-thread tokio): `stream`, `Framer`; a fake game server in its tests. |
 | `src/views/copilot/live/pb.rs` | Minimal protobuf wire reader (and a writer for tests). |
 | `src/views/copilot/live/decode.rs` | `TelemetryStreamResponse` to `Telemetry` (field numbers, units, proto3 zeros); ship `Names` from page data. |
-| `src/views/altcodes.rs` | Alt Codes (view `alt-codes`): search and copy characters; the "Type by code anywhere" switch, kept in plugin-data. |
-| `src/views/altcodes/capture.rs` | The type-by-code decisions (tap Right Ctrl, hex, Enter), no system calls, fully tested. |
-| `src/views/altcodes/win.rs` | Windows only: low-level keyboard and mouse hook thread and `SendInput`. |
 | `src/views/everyday.rs` | Everyday (view `everyday`): the today card, focus timer, receipt tracker and Sunday digest cards; Save as CSV; the local clock offset for the today card's times. |
 | `src/views/everyday_state.rs` | Everyday's calls (`Req`), replies, and words (dates, times, money, weather), tested without a window. |
 
@@ -48,8 +44,8 @@ event ends the timer. Focus lengths come from the page file's `data.focusMinutes
 
 ## Data kept outside the plugin folder
 
-`<home>/plugin-data/<id>/` survives plugin updates: TACCO's `settings.json` and `recordings/session-NNN.jsonl`,
-Alt Codes' `settings.json`. Removing a plugin leaves it.
+`<home>/plugin-data/<id>/` survives plugin updates: TACCO's `settings.json` and `recordings/session-NNN.jsonl`.
+Removing a plugin leaves it.
 
 ## Knowledge files
 
