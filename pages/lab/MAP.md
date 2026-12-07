@@ -1,7 +1,7 @@
 # pages/lab: code map
 
 The Lab page (`lightsmith-page-lab`): one tool per sub-item, listed in `src/tools/mod.rs`. Shared kit (calls, cards,
-picks, badges): `src/kit.rs`. Changes to the Lab need the owner's review (AGENTS.md). This map covers the parts that
+picks, badges): `src/kit.rs`. Lab changes merge when they work and a person can use them easily (AGENTS.md). This map covers the parts that
 have been mapped so far; add your part when you change it.
 
 ## Make a brain (Model builder, `src/tools/build.rs`)
@@ -48,3 +48,11 @@ Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift li
 
 Tests: tests/forge.rs (Forge and its neighbours), tests/train.rs (whole-model training and the family table; pictures
 with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test train -- --ignored`).
+
+## Dataset filter (`src/tools/filter.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Set pick, pass/fail/not-scored counts, checks and their rule state, never-train switch, hand review queue (Right, Wrong, Clear) | src/tools/filter.rs `Filter` | POST /api/lab/filter, /api/lab/filter/mark, /api/lab/filter/never-train |
+
+Tests: tests/filter.rs. Brain side: brain/src/lab_filter.rs (see brain/src/MAP.md).

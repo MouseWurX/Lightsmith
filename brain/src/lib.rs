@@ -75,6 +75,7 @@ pub mod lab_peek;
 pub mod lab_steps;
 pub mod lab_challenge;
 pub mod lab_export;
+pub mod lab_filter;
 pub mod lab_ladder;
 pub mod lab_lineage;
 pub mod lab_heal;
@@ -489,6 +490,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/challenge/log", handle: lab_jobs::challenge_log },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set", handle: lab_jobs::set_view },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set/remove", handle: lab_jobs::set_remove },
+    // The lesson filter, hand review and never-train mark (lab_filter.rs): Lightsmith only, no Node counterpart.
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter", handle: lab_filter::filter },
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/mark", handle: lab_filter::mark },
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/never-train", handle: lab_filter::never_train_route },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/ladder/delete", handle: lab_jobs::ladder_delete },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/use", handle: lab_jobs::use_run },
     // Stopping the Lab's jobs (lab_jobs.rs), cut-over: the Lab's job and Peek inside's engine are Node's memory, and a

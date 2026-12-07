@@ -46,3 +46,7 @@ which one it replaces. Format: date, decision, why.
   one-line list (`use_skill`) or forced with `/name`; the app never guesses with hints of its own. Nothing goes into the
   system prompt, so the engine's prompt cache holds. The tool-packs switch, also labelled "Skills" before, is now
   "Tool packs".
+- **2026-12-07. Lab changes no longer wait on the owner's review.** The owner's rule: a Lab change merges once it
+  works and a person can use it easily in the app; the Lab left ARCHITECTURE.md's review-required areas (spending
+  money and renting machines stay there). Lab work, rentals and tests included, goes through the app's own Lab tools,
+  not side scripts.
