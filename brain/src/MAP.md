@@ -61,6 +61,7 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
 | `library_get.rs` | Filling the library: readers (text, Markdown, reStructuredText, HTML, CNXML, EPUB, PDF, course zips with their PDFs, Kiwix ZIM, CODATA, PubChem elements, benchmark CSV/JSON rows), the sources the app can get (`../data/knowledge-sources.json`: subject packs, MIT OCW for Engineering), downloads with curl, background jobs; GET /api/knowledge/sources, POST .../sources/get, POST /api/knowledge/packs/folder |
 | `zip.rs` `read_entry` | One file's bytes straight from a zip (EPUB pages, docs in source zips) |
+| `library_embed.rs` | Search by meaning: an `Embedder` trait (Lamplight's /v1/embeddings in the app, started by `engine::Engines::start_embed` on the processor), a pack's vectors in `<pack>/meaning/` (signed bytes, length 1), nearest pieces, reciprocal rank fusion with keyword search (`search`, what every lookup calls), `knowledgeEmbedModel` (blank is off); POST /api/knowledge/packs/meaning |
 | `library.rs` | The knowledge library: packs in `<home>/knowledge/<id>/` (pack.json plus a tantivy index on disk), built from fact files with a swap-in, searched across the packs that are on; `knowledgePacks` ticks one off; GET /api/knowledge/packs, POST .../import, .../switch, .../remove |
 
 The switch is Settings > Tools, Look up knowledge (`knowledgeLookup`, `knowledge::SWITCH`), kept in `config.rs`

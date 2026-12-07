@@ -19,7 +19,10 @@ fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.
 pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
     match r {
         Err(e) => Some(e.clone()),
-        Ok((st, b)) if *st >= 400 || b.get("ok") == Some(&json!(false)) => Some(b["error"].as_str().or(b["why"].as_str()).map(str::to_string).unwrap_or_else(|| format!("the brain answered {}", st))),
+        Ok((st, b)) if *st >= 400 || b.get("ok") == Some(&json!(false)) => {
+            let problems: Vec<&str> = b["problems"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            Some(b["error"].as_str().or(b["why"].as_str()).map(str::to_string).or_else(|| (!problems.is_empty()).then(|| problems.join(" "))).unwrap_or_else(|| format!("the brain answered {}", st)))
+        }
         _ => None,
     }
 }
@@ -941,7 +944,8 @@ impl Library {
     /// Whether a job is running (the page asks again every few seconds while one is).
     pub fn busy(&self) -> bool {
         let jobs = self.sources["sources"].as_array().into_iter().flatten().map(|s| &s["job"]).chain(self.sources["other"].as_array().into_iter().flatten().map(|s| &s["job"]));
-        jobs.into_iter().any(|j| j["state"] == "busy")
+        let packs = self.packs["packs"].as_array().into_iter().flatten().map(|p| &p["job"]);
+        jobs.chain(packs).any(|j| j["state"] == "busy")
     }
 
     pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
@@ -953,7 +957,7 @@ impl Library {
         match what {
             "packs" => self.packs = body,
             "sources" => self.sources = body,
-            "get" | "folder" => { self.note = (Status::Busy, "Started. It runs in the background; you can close this.".into()); self.refresh(); }
+            "get" | "folder" | "meaning" => { self.note = (Status::Busy, "Started. It runs in the background; you can close this.".into()); self.refresh(); }
             "remove" => { self.note = (Status::Ok, "Removed.".into()); self.refresh(); }
             _ => { self.note = (Status::Off, String::new()); self.refresh(); }
         }
@@ -979,6 +983,8 @@ impl Library {
         if packs.is_empty() { muted(ui, "None yet. Get one below, or add a folder."); }
         let mut toggle = None;
         let mut remove = None;
+        let mut meaning = None;
+        let model = self.packs["embedModel"].as_str().unwrap_or("").to_string();
         for p in &packs {
             ui.horizontal(|ui| {
                 let mut on = p["on"] == json!(true);
@@ -991,6 +997,18 @@ impl Library {
                     });
                     ui.label(RichText::new(format!("{} pieces. Built {}. {}", thousands(&st(p, "facts")), st(p, "built"), st(p, "licence"))).size(SMALL).color(t.muted));
                     if p["kind"] == "benchmark" { ui.label(RichText::new("Benchmark runs with this pack on are knowledge system tests, not the model's own score.").size(SMALL).color(t.muted)); }
+                    // Search by meaning: this pack's meaning index, when Settings names an embedding model.
+                    let job = &p["job"];
+                    if job["state"] == "busy" || job["state"] == "failed" {
+                        say(ui, if job["state"] == "busy" { Status::Busy } else { Status::Bad }, &st(job, "says"));
+                    } else if !model.is_empty() {
+                        let m = &p["meaning"];
+                        if m["model"] == json!(model) {
+                            ui.label(RichText::new(format!("Searchable by meaning ({} pieces).", thousands(&st(m, "count")))).size(SMALL).color(t.muted));
+                        } else if button(ui, Kind::Secondary, None, if m.is_null() { "Build meaning index" } else { "Rebuild meaning index" }).clicked() {
+                            meaning = Some(st(p, "id"));
+                        }
+                    }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let id = st(p, "id");
@@ -1002,6 +1020,7 @@ impl Library {
             });
         }
         if let Some((id, on)) = toggle { self.out.push(post("switch", "/api/knowledge/packs/switch", json!({ "id": id, "on": on }))); }
+        if let Some(id) = meaning { self.out.push(post("meaning", "/api/knowledge/packs/meaning", json!({ "id": id }))); }
         if let Some(id) = remove { self.confirm_remove = None; self.out.push(post("remove", "/api/knowledge/packs/remove", json!({ "id": id }))); }
 
         divider(ui);

@@ -1327,7 +1327,7 @@ fn setting_keys() -> &'static Vec<String> {
 }
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::skills::SWITCH];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH];
 pub fn extra_switches() -> Vec<String> {
     str_list(&tables()["extraSwitches"])
 }
@@ -1428,6 +1428,11 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
             }
         }
         Value::Object(o)
+    });
+    // Meaning search's embedding model (library_embed.rs): a model name or file; blank is off.
+    set!(crate::library_embed::SETTING, |v: Option<&Value>| {
+        let t = trim(v.and_then(Value::as_str).unwrap_or(""));
+        sv(if t.chars().count() <= 400 && !t.contains(['\n', '\r']) { t } else { "" })
     });
     set!(crate::skills::SWITCH, on);
     set!("traceLog", |v: Option<&Value>| {
