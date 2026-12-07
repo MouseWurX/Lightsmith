@@ -2,8 +2,8 @@
 //!
 //! The changes are pure text functions, so they are tested without touching any file:
 //! - [`add`] puts our block of telemetry lines at the top of the file and turns off (comments out, with our marker)
-//!   any existing line for the same settings, so the file says one thing. Action-pressing stays off
-//!   (`server.game.telemetry.trigger.actions.enabled = 0`). The option that opens telemetry to the network is never
+//!   any existing line for the same settings, so the file says one thing. Game actions stay off
+//!   (`server.game.telemetry.trigger.actions.enabled = 0`) unless Voice commands is on ([`add_with`]). The option that opens telemetry to the network is never
 //!   added or changed.
 //! - [`undo`] takes out exactly what `add` did: the block goes, the commented lines come back as they were.
 //!
@@ -38,14 +38,18 @@ fn ours(key: &str) -> bool { LINES.iter().any(|(k, _)| k.eq_ignore_ascii_case(ke
 /// Whether the text already has our block.
 pub fn is_on(text: &str) -> bool { text.lines().any(|l| l.trim_end_matches('\r') == BEGIN) }
 
-/// The file with telemetry turned on. Everything else is kept as it was.
-pub fn add(text: &str) -> String {
+/// The file with telemetry turned on and game actions off. Everything else is kept as it was.
+pub fn add(text: &str) -> String { add_with(text, false) }
+
+/// The file with telemetry turned on, and game actions on or off.
+pub fn add_with(text: &str, actions: bool) -> String {
     let base = undo(text);
     let nl = if base.contains("\r\n") || (base.is_empty() && cfg!(windows)) { "\r\n" } else { "\n" };
     let mut out = String::with_capacity(base.len() + 256);
     out.push_str(BEGIN);
     out.push_str(nl);
     for (k, v) in LINES {
+        let v = if k.contains("trigger.actions") && actions { "1" } else { v };
         out.push_str(&format!("{k} = {v}{nl}"));
     }
     out.push_str(END);
@@ -95,9 +99,12 @@ pub fn channel_files(game_dir: &Path) -> Vec<PathBuf> {
 /// Turns telemetry on in the user.cfg at `cfg` (a missing file is created). Before the first change the file is
 /// copied to `user.cfg.lightsmith-backup`; an existing backup is kept, so it always holds your file from before
 /// Lightsmith touched it. Returns false if telemetry was already on.
-pub fn turn_on(cfg: &Path) -> Result<bool, String> {
+pub fn turn_on(cfg: &Path) -> Result<bool, String> { turn_on_with(cfg, false) }
+
+/// [`turn_on`], with game actions on or off.
+pub fn turn_on_with(cfg: &Path, actions: bool) -> Result<bool, String> {
     let old = read(cfg)?;
-    let new = add(&old);
+    let new = add_with(&old, actions);
     if new == old {
         return Ok(false);
     }
@@ -193,6 +200,10 @@ mod tests {
         assert!(live.contains(&"server.game.telemetry.trigger.actions.enabled = 0"));
         assert_eq!(undo(&on), x);
         assert_eq!(add(&on), on);
+        let acting = add_with(x, true);
+        assert!(acting.contains("server.game.telemetry.trigger.actions.enabled = 1\r\n"), "Voice commands turns game actions on");
+        assert_eq!(add(&acting), on, "and turning it off sets them back to 0");
+        assert_eq!(undo(&acting), undo(&on));
     }
 
     #[test]
