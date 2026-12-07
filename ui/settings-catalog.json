@@ -3049,7 +3049,7 @@
     {
       "key": "labChat",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "Lab tools in chat",
       "description": "Lets the assistant use the Lab: show its jobs and reports, check a Lab form, queue free jobs on this computer, stop a job, and write Forge plans. Anything that rents a machine or costs money still needs your own press in the Lab.",
       "type": "switch",

@@ -9,7 +9,7 @@ can teach the model to drive the Lab. This file is the contract. The schemas the
 
 Built, off by default (Lightsmith pull request "Lab tools in chat"). Not yet checked in the app.
 
-- Setting: **Lab tools in chat** (Settings, Tools; config.json `labChat`). Off by default. Read at every chat turn.
+- Setting: **Lab tools in chat** (Settings, Tools, under advanced; search finds it by name; config.json `labChat`). Off by default. Read at every chat turn.
 - When on, the six tools below are offered at the front desk, right after the core tools, every turn. No `use_tools`
   group is needed.
 - They work only where Lightsmith runs the Lab itself (bob-core `--rust` with the Lab's groups: `lab-live`,
