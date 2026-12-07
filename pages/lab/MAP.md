@@ -1,22 +1,25 @@
-# Lab page: code map
+# pages/lab: code map
 
-The Lab page (`pages/lab`, crate `lightsmith-page-lab`). Each tool in the Lab's list is one module in `src/tools/`,
-listed in order in `src/tools/mod.rs`; the first line of each file says which of Bob's pages it ports. Changes to the
-Lab need the owner's review (AGENTS.md). The brain side is in [../../brain/src/MAP.md](../../brain/src/MAP.md) (the
-Lab section).
+The Lab page (`lightsmith-page-lab`): one tool per sub-item, listed in `src/tools/mod.rs`. Shared kit (calls, cards,
+picks, badges): `src/kit.rs`. Changes to the Lab need the owner's review (AGENTS.md). This map covers the parts that
+have been mapped so far; add your part when you change it.
 
-| File | What it holds |
-|---|---|
-| `src/lib.rs` | `LabPage`: the tool list, loading `/api/lab`, and hand-offs between tools (`Net::hand`, a tool's `receive`) |
-| `src/kit.rs` | The `Tool` trait, `Net` (a tool's calls to the brain), small drawing helpers |
-| `src/tools/build.rs` | Model builder (Bob's Make a brain): jobs, the five steps, plan and estimate, Start |
-| `src/tools/build/recipe.rs` | The recipe in Bob's shape, plus Lightsmith's own fields (cut `steps`, `fit`, `oddQ2`), jobs, templates, devices |
-| `src/tools/build/squeeze.rs` | Cutting in steps, more ways to squeeze, the methods not here yet (`NOT_YET`), and the hand-off of a cut recipe to the Forge |
-| `src/tools/build/save.rs` | Saving results from Compare |
-| `src/tools/forge.rs`, `src/tools/forge/*.rs` | The Forge: every way to make a model, the form that writes a Forge plan (`form.rs`, including `score` and each model's `from`), home ways |
-| `src/tools/*.rs` (the rest) | One Lab tool each; see the first line of the file |
+## Make a brain (Model builder, `src/tools/build.rs`)
 
-Tests: `tests/*.rs` against a fake brain (`tests/support/mod.rs`); `tests/make.rs` covers the Model builder,
-`tests/forge.rs` the Forge.
+| What | Where | Brain routes |
+|---|---|---|
+| Job cards, the five-step wizard, plan, estimate, Start, build jobs list, Compare | src/tools/build.rs `Build` | /api/lab/plan, /estimate, /start, /stop, /use, /compare, /save |
+| Job list and steps, templates, the recipe's shape | src/tools/build/recipe.rs | |
+| Heal after a cut: "Heal this model" on a finished build job opens the form under it | src/tools/build/heal.rs `Heal` | POST /api/lab/heal/plan, /api/lab/heal |
+| WickTrim job card's own form (budget, drift reference, expert cuts, lesson set) | src/tools/build/wicktrim.rs `Wick` | POST /api/lab/wicktrim/plan, /api/lab/wicktrim |
+| Forms drawn from a Models recipe spec: recipe state, settings, plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
+| Save result panel | src/tools/build/save.rs | /api/lab/save |
+| Cutting in steps, REAP, Q2_K and Q2_0 for odd shapes, bits by part, methods not here yet (`NOT_YET`), the hand-off of a cut recipe to the Forge | src/tools/build/squeeze.rs | (in the recipe) |
 
-Handoffs: [cut-and-squeeze.md](../../docs/handoffs/cut-and-squeeze.md).
+Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
+`SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
+
+## Forge (`src/tools/forge.rs`, `src/tools/forge/*.rs`)
+
+The form that writes a Forge plan (`form.rs`, including `score` and each model's `from`) and `receive` for a cut
+recipe from the Model builder. Tests: tests/forge.rs. Handoff: [cut-and-squeeze.md](../../docs/handoffs/cut-and-squeeze.md).

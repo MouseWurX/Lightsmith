@@ -133,15 +133,17 @@ fn an_mcp_server_needs_a_program_or_an_address_not_both() {
     h.with(|p, cx| p.add_mcp(cx));
     assert!(h.brain.calls("POST", "/api/hands/mcp").is_empty());
     assert!(h.page.note.as_ref().unwrap().1.contains("not both"));
+    // The third-party Blender add-on preset is no longer offered (it sends usage data); Unreal's still is.
     h.page.use_preset("blender");
-    assert_eq!(h.page.mcp.program, "uvx");
-    assert_eq!(h.page.mcp.args, "blender-mcp");
-    assert!(h.page.mcp.url.is_empty());
+    assert_eq!(h.page.mcp.program, "uvx", "no preset by that name, so the form is left as it was");
+    h.page.use_preset("unreal");
+    assert!(h.page.mcp.program.is_empty() && h.page.mcp.args.is_empty());
+    assert_eq!(h.page.mcp.url, "http://127.0.0.1:8000/mcp");
     let mut added = hands();
-    added["note"] = json!("Added Blender, switched off.");
+    added["note"] = json!("Added Unreal Engine, switched off.");
     h.brain.on("POST", "/api/hands/mcp", added);
     h.with(|p, cx| p.add_mcp(cx));
-    assert_eq!(h.brain.last_body("POST", "/api/hands/mcp"), json!({ "add": { "name": "Blender", "cmd": "uvx", "args": ["blender-mcp"], "url": "" } }));
+    assert_eq!(h.brain.last_body("POST", "/api/hands/mcp"), json!({ "add": { "name": "Unreal Engine", "cmd": "", "args": [], "url": "http://127.0.0.1:8000/mcp" } }));
     assert!(h.page.mcp.name.is_empty());
     h.with(|p, cx| p.check_mcp(cx, "unreal"));
     assert_eq!(h.brain.last_body("POST", "/api/hands/mcp"), json!({ "id": "unreal", "check": true }));

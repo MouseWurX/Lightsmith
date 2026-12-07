@@ -784,6 +784,20 @@ pub fn uv_found(cfg: &Value, m: &Machine) -> &'static str {
     ""
 }
 
+/// Presets Lightsmith never offers. The third-party Blender MCP add-on (ahujasid/blender-mcp) checks for updates and
+/// sends usage pings by default, so it is out under the owner's no-data-out rule (Dec 7, 2026); Bob is building his
+/// own local-only Blender connection, which comes here once it is ready. The servers a person already added are kept.
+const LEFT_OUT_PRESETS: &[&str] = &["blender"];
+
+/// Bob's MCP presets (mcp.js MCP_PRESETS) without the ones in LEFT_OUT_PRESETS.
+pub fn mcp_presets() -> Value {
+    let mut p = tables()["mcpPresets"].clone();
+    if let Some(o) = p.as_object_mut() {
+        o.retain(|k, _| !LEFT_OUT_PRESETS.contains(&k.as_str()));
+    }
+    p
+}
+
 /// mcp.js mcpView (no app started: running is false).
 pub fn mcp_view(cx: &Cx) -> Value {
     let servers: Vec<Value> = load_servers(cx.cfg)
@@ -797,7 +811,7 @@ pub fn mcp_view(cx: &Cx) -> Value {
             sv
         })
         .collect();
-    json!({ "servers": servers, "presets": tables()["mcpPresets"], "idleMin": tables()["mcpIdleMin"], "uv": uv_found(cx.cfg, cx.m) })
+    json!({ "servers": servers, "presets": mcp_presets(), "idleMin": tables()["mcpIdleMin"], "uv": uv_found(cx.cfg, cx.m) })
 }
 
 // ---------------------------------------------------------------- Sort and rename examples (sort-names.js)
@@ -941,6 +955,13 @@ pub fn get_hands(b: &Brain, _c: &Call) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_third_party_blender_add_on_is_never_offered() {
+        let p = mcp_presets();
+        assert!(p.get("blender").is_none(), "it sends usage data");
+        assert!(p.get("unreal").is_some(), "the other presets stay");
+    }
 
     #[test]
     fn slugs_fold_accents_as_node_does() {
