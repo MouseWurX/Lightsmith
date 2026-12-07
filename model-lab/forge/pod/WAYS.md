@@ -13,7 +13,7 @@ safetensors).
 
 | Way | Script | When run.sh calls it | Arguments |
 |---|---|---|---|
-| Fold experts | `fold.py` (here since Forge build 21) | after a rung's cut, before its heal | `--src <uncut> --cut <cut, changed in place> --counts <counts files>` |
+| Fold experts | `fold.py` (here since Forge build 21) | after a rung's cut, before its heal | `--src <uncut> --cut <cut, changed in place> --counts <counts files>` (Ergo: `[--similar <counts>.similar.pt]`, match by output) |
 | Blend two models | `blend.py` | after a rung's heal (and surgery), before it is counted and exported | `--a <this model> --b <the other model> --parent <the model both were cut from> --share <0.1..0.9, the other model's share> --out <new folder> --report <json>` |
 | Stitch models in as experts | `stitch.py` | before the first rung; the first model is the stitched one, taught back whole (no experts cut) | `--experts <dir,dir,...> (2 to 8) --base <the plan's teacher> --out <new folder> --report <json>` |
 | Teach it to need fewer experts | `fewer.py` | after a rung's cut, before its heal (the heal then trains at that setting) | `--model <cut, changed in place> --top-k <experts per word> --check-at <k,k,...> --report <json>` |
