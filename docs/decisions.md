@@ -29,3 +29,7 @@ which one it replaces. Format: date, decision, why.
   undocumented gRPC stream on 127.0.0.1 (address in Game.log). We use h2 plus a hand-written protobuf reader instead
   of tonic and generated code, to keep the app small; read-only (the game's action calls are not used), and only an
   address on this computer is ever read.
+- **2026-12-07. Lightsmith pins Lamplight itself.** The engine comes from `MouseWurX/Lamplight` releases named
+  `lamplight-<n>b<base>`, starting with `lamplight-48b12359` (the first that loads Qwen 4), not from Bob's
+  `brain-engine-` releases. The generator (`brain/tools/engine-releases.mjs`) keeps the pin. Qwen 4's MTP stays off
+  until a Lamplight release with the draft-mtp fix (patch 0300).

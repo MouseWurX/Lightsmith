@@ -49,3 +49,13 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
+
+## Engine install and pin
+
+| File | What it holds |
+|---|---|
+| `data/engine-releases.json` (made by `tools/engine-releases.mjs`) | Where each engine is fetched from. Lamplight (`brainengine`): repo `MouseWurX/Lamplight`, tag and checksums in `brainEnginePin` (Lightsmith's own pin since Dec 7 2026, kept by the generator). |
+| `releases.rs` | `brain_engine_pin`, `engine_for`, `find_release`: the release and file for this computer. |
+| `engine_install.rs` | `install_overlay`: Lamplight's files on top of llama.cpp's tested build (b12359). |
+| `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
+| `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |

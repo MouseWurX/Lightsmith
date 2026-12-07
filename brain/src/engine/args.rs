@@ -182,7 +182,8 @@ pub fn build_no(cfg: &Value, exe: &Path) -> u64 {
 /// public/engine-name.js brainEngineBuild(tag).n: Lamplight's own build number from its release name (0: not Lamplight).
 pub fn be_number(tag: &str) -> u64 {
     let t = tag.trim();
-    let Some(rest) = t.strip_prefix("brain-engine-") else { return 0 };
+    // Lamplight's release names: "lamplight-<n>b<base>" since 48, "brain-engine-<n>b<base>" before.
+    let Some(rest) = t.strip_prefix("lamplight-").or_else(|| t.strip_prefix("brain-engine-")) else { return 0 };
     if let Some(v) = rest.strip_prefix('v') {
         return if !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) { v.parse().unwrap_or(0) } else { 0 };
     }
@@ -525,7 +526,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let tmax = || if truthy(&tb["max"]) { int(&tb["max"]) } else { Some(8) };
     if truthy(&tb["on"]) && !cpu && (truthy(&tb["mtp"]) || (truthy(&tb["draft"]) && tb["draft"] != model)) {
         let guess = if truthy(&tb["mtp"]) { x::mtp_args(&gguf_file) } else { vec![] };
-        if truthy(&tb["mtp"]) && guess.is_empty() {
+        if truthy(&tb["mtp"]) && (guess.is_empty() || !x::mtp_engine_ready(info.as_ref(), be)) {
             return done(args, env, cond);
         }
         if truthy(&tb["mtp"]) {
@@ -550,7 +551,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         args.extend(["-ngld".into(), if d["ngld"].is_null() { "99".into() } else { js_str(&d["ngld"]) }]);
     }
     {
-        let guesser = if cpu || cond.chat > 0 { vec![] } else { x::mtp_args(&gguf_file) };
+        // Qwen 4's head crashes Lamplight up to 48 (extras::QWEN4_MTP_FROM_BUILD), so it is never asked for.
+        let guesser = if cpu || cond.chat > 0 || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
@@ -684,6 +686,8 @@ mod tests {
     #[test]
     fn lamplight_names_and_help_text() {
         assert_eq!(be_number("brain-engine-47b12359"), 47);
+        assert_eq!(be_number("lamplight-48b12359"), 48);
+        assert_eq!(be_number("lamplight-b12359"), 0);
         assert_eq!(be_number("brain-engine-v4"), 4);
         assert_eq!(be_number("brain-engine-b12282"), 0);
         assert_eq!(be_number("b12359"), 0);
