@@ -119,7 +119,7 @@ fn run_now_does_every_output() {
     let id = routine(&h.brain, "Morning: notes", nodes, wires);
     let r = post(&h.brain, json!({ "runNow": id }));
     assert_eq!(r.status, 200, "{}", r.body);
-    let run_id = r.body["run"]["id"].as_str().expect("the run goes on in the background").to_string();
+    let run_id = r.body["run"]["id"].as_str().unwrap_or_else(|| panic!("the run goes on in the background: {}", r.body)).to_string();
     assert!(r.body.get("list").is_some(), "the whole view comes with it");
     let run = ended_run(&h, &id, &run_id);
     assert_eq!(run["status"], "done", "{run}");

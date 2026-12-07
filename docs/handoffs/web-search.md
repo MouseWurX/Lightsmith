@@ -15,7 +15,10 @@ Branch `claude/project-thread-o8wfnr`, [PR #35](https://github.com/MouseWurX/Lig
   1002 passed, 0 failed after merging main (Dec 7). CI's first Windows run failed in `tests/engine_setups.rs`: its
   expected paths were written with "/" and the brain writes Windows paths with "\"; fixed in the test (`sep`). After
   merging main, `tests/live.rs` (more-tools) failed on Windows only: the folder inside a tool call's arguments is JSON
-  escaped twice; `tests/support/mask.rs` `json` now masks that form too.
+  escaped twice; `tests/support/mask.rs` `json` now masks that form too. Then
+  `tests/routine_runs.rs` run_now_does_every_output failed on Windows: Run now answered with no run when the run
+  had neither shown its first step nor ended 200 ms in (Node's fixed wait). `routine_run.rs` now waits up to 2 s for
+  one or the other.
 - **Not yet checked in the app.** Nobody has run a real search in the running app yet.
 
 ## Next steps

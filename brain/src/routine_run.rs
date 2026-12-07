@@ -1496,14 +1496,30 @@ pub fn post_routines(b: &Brain, c: &Call) -> Reply {
         if let Err(e) = &started {
             crate::logbook::log(&cfg, "routines", &format!("run failed to start: {e}"));
         }
+        // Node answers after 150 ms with the run as it stands. A slow start (a busy computer) may not have written
+        // its first step by then, so a run that is going is waited for, up to 2 s, until it shows or ends; Node's
+        // fixed 150 ms then 50 ms could answer with no run at all.
         std::thread::sleep(Duration::from_millis(150));
-        match runner.live(&id) {
+        let mut ended = None;
+        let mut live = runner.live(&id);
+        if let Ok(Some(Started::Going(rx))) = &started {
+            let until = std::time::Instant::now() + Duration::from_secs(2);
+            while live.is_none() && std::time::Instant::now() < until {
+                if let Ok(run) = rx.try_recv() {
+                    ended = Some(run);
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+                live = runner.live(&id);
+            }
+        }
+        match live {
             Some(live) => {
                 out.insert("run".into(), live);
             }
             None => {
                 let got = match started {
-                    Ok(Some(Started::Going(rx))) => rx.recv_timeout(Duration::from_millis(50)).ok(),
+                    Ok(Some(Started::Going(_))) => ended,
                     Ok(Some(Started::Queued(n))) => Some(json!({ "queued": n })),
                     _ => None,
                 };
