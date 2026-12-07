@@ -88,6 +88,7 @@ flow.rs builds the steps and bodies; where the answers and tool results come fro
 | queue.json and the queue events (Tasks), the status line | brain-queue.js `saveQueue`, `jobsView`, `loadQueue`; brain.js `setState`, `guessKind`; job-home.js `jobHome`; brain-hats.js runHat's step | `Desk::save_queue`, `Job::view`, `load_queue`, `Desk::set_state`, `guess_kind`, `Desk::hat_step` |
 | The turn's frame: start, final, Stopped, error note, steps, save, answer-id, chat-fill, done | brain-turns.js `startTurn`, `run` | live.rs `Desk::run_job` |
 | Streaming the reply: tokens, held text calls, said, timings | llamacpp.js `chat`, `readStream`; brain-run-on.js | stream.rs `chat`; live.rs `Live::reply` |
+| A cloud brain's reply (Lightsmith only: Bob has none) | none | remote.rs `chat`, `adapt`; live.rs `Live::cloud_remote`; ../cloud_brains.rs |
 | Loading the brain and its announce | brain-loading.js `ensureModel`, brain-words.js `loadLine` | live.rs `Link::ensure`, `load_line`; `EngineLink` over engine/ |
 | Running a tool: the tool line, the OK card after outside text, the trace step, turn-changed | brain-tool-runs.js `runTool`, `runToolNow`; brain-asking.js `approve`; outside-text.js | live.rs `Live::tool`, `Live::card`; run_tools.rs |
 | The tools | tools.js, together.js, verify.js, made.js, brain-setup-offers.js | run_tools.rs, file_tools.rs, together.rs (MAP step 2 below lists them) |

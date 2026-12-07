@@ -18,6 +18,9 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_queue.rs` | The job queue and the check after engine updates |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
 | `lab_ladder.rs` | The Playground's size ladder |
+| `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
+| `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file; run kind `heal` |
+| `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
 | `lab_usage.rs`, `lab_cut.rs` | The usage map's reads, cut recipes, and the Lab's own cutter |
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
@@ -49,6 +52,19 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
+
+## Cloud brains (`cloud_brains.rs`, `agent/remote.rs`)
+
+A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
+[../../docs/handoffs/cloud-brains.md](../../docs/handoffs/cloud-brains.md).
+
+| File | What it holds |
+|---|---|
+| `cloud_brains.rs` | The services (fixed addresses, key names, where the data goes) and brains (`SERVICES`, `BRAINS`), GET /api/cloud-brains (`list`), POST /api/cloud-brains/use (`use_brain`), the turn's where-it-goes line (`where_line`), the privacy card (`privacy_card`), what the turn needs to reach one (`remote`) |
+| `agent/remote.rs` | One streamed reply from a server elsewhere: the body fitted per service (`adapt`, `Style`), thinking read from the built request (`thinking_of`), the request through `outside::Fetch::send_web` with the key on curl's standard input (`chat`) |
+| `config.rs` `LIGHTSMITH_KEYS` | Settings only Lightsmith has (Bob's generated tables don't list them) |
+| `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
+| `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
 
 ## Skills (`skills.rs`, `../skills/`)
 

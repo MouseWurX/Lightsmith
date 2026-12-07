@@ -115,6 +115,7 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     for k in config::extra_switches() {
         put(&k, on(&k));
     }
+    put(crate::cloud_brains::SWITCH, on(crate::cloud_brains::SWITCH));
     put(crate::skills::SWITCH, on(crate::skills::SWITCH));
     let pick = reading_pick(cfg);
     put("readingSpeed", s(pick));

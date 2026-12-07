@@ -1327,7 +1327,7 @@ fn setting_keys() -> &'static Vec<String> {
 }
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
-const LIGHTSMITH_KEYS: &[&str] = &[crate::skills::SWITCH];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::skills::SWITCH];
 pub fn extra_switches() -> Vec<String> {
     str_list(&tables()["extraSwitches"])
 }
@@ -1417,6 +1417,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("netReview", on);
     set!("lockSecrets", not_off);
     set!("webSearch", on);
+    set!(crate::cloud_brains::SWITCH, on);
     set!(crate::skills::SWITCH, on);
     set!("traceLog", |v: Option<&Value>| {
         let mb = number(v.and_then(|x| get(x, "maxMB")));
