@@ -12,7 +12,6 @@ use crate::js::{self, get, truthy};
 use crate::outside::Outside;
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Map, Value};
-use std::path::Path;
 
 /// rental.js CARDS, SERVICES, CARD_COUNTS (data/forge-tables.json, brain/tools/forge-tables.mjs).
 fn table() -> &'static Value {
@@ -233,7 +232,8 @@ fn clean_rental(r: &Value, fresh: Option<&str>) -> Result<Option<Value>, Odd> {
         let k = get(r, "keyEnv");
         out.insert("keyEnv".into(), if key_name_ok(&js::string_or_empty(k)) { k.unwrap().clone() } else { json!("") });
     }
-    for k in ["inPerM", "outPerM", "perHour"] {
+    // storagePerMonth and idleSeconds: Lightsmith's own, for serverless endpoints (serverless.rs); kept only when set.
+    for k in ["inPerM", "outPerM", "perHour", "storagePerMonth", "idleSeconds"] {
         let n = js::number(get(r, k));
         if n.is_finite() && n >= 0.0 {
             out.insert(k.into(), js::num(n));
@@ -395,12 +395,38 @@ fn price_line(r: &Value) -> String {
     format!("about {} an hour{more}{}", money_f(ph), if kind == "machine" { " plus the minutes it takes to start" } else { ", only while it works" })
 }
 
+// ---------- for serverless.rs (Lightsmith's own) ----------
+
+/// The cleaned rentals, or None when they can't be read.
+pub(crate) fn rentals_of_pub(cfg: &Value) -> Option<Value> {
+    rentals_of(cfg).ok()
+}
+
+/// This month's spending from the ledger (0 when a row can't be read).
+pub(crate) fn month_spent_pub(b: &Brain, cfg: &Value) -> f64 {
+    month_spent(b, &ledger(cfg), js::now_ms() as i64).unwrap_or(0.0)
+}
+
+pub(crate) fn card_name_pub(id: &str) -> String {
+    card_name(id).unwrap_or_default()
+}
+
+/// Dollars in words, as Online services writes them.
+pub(crate) fn money_text(n: f64) -> String {
+    money_f(n)
+}
+
+/// The folder rentals-ledger.json lives in.
+pub(crate) fn ledger_dir(cfg: &Value) -> std::path::PathBuf {
+    let dir = [get(cfg, "dataDir"), get(cfg, "agentDir")].into_iter().find(|v| truthy(*v)).map(|v| js::string(v)).unwrap_or_else(|| ".".into());
+    std::path::PathBuf::from(dir)
+}
+
 // ---------- the ledger ----------
 
 /// rentals-ledger.json in the data folder (Ledger.load): a list, or none.
 fn ledger(cfg: &Value) -> Vec<Value> {
-    let dir = [get(cfg, "dataDir"), get(cfg, "agentDir")].into_iter().find(|v| truthy(*v)).map(|v| js::string(v)).unwrap_or_else(|| ".".into());
-    match js::read_json_strict(&Path::new(&dir).join("rentals-ledger.json")) {
+    match js::read_json_strict(&ledger_dir(cfg).join("rentals-ledger.json")) {
         Some(Value::Array(a)) => a,
         _ => vec![],
     }

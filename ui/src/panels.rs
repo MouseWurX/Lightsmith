@@ -1,4 +1,5 @@
-// The settings panels that are more than a form: Back up or restore, the Health page and Pair a phone. Each is drawn
+// The settings panels that are more than a form: Back up or restore, the Health page, Pair a phone and Serverless
+// cloud GPUs. Each is drawn
 // as a dialog over the settings window from the brain's answers. Nothing here calls the brain: a panel queues
 // `Request`s in `out`, the settings page makes them and hands each answer back with `answer`.
 use crate::tokens::*;
@@ -7,11 +8,12 @@ use egui::{ComboBox, Frame, Margin, RichText, ScrollArea, Stroke, TextEdit, Ui};
 use serde_json::{json, Value};
 
 /// A call a panel wants made. `what` comes back with the answer.
+/// `privacy_ok` names the privacy cards the person confirmed for this call (sent as x-bob-privacy-ok), empty for most.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Request { pub what: String, pub method: &'static str, pub route: String, pub body: Value }
+pub struct Request { pub what: String, pub method: &'static str, pub route: String, pub body: Value, pub privacy_ok: String }
 
-fn get(what: &str, route: &str) -> Request { Request { what: what.into(), method: "GET", route: route.into(), body: Value::Null } }
-fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.into(), method: "POST", route: route.into(), body } }
+fn get(what: &str, route: &str) -> Request { Request { what: what.into(), method: "GET", route: route.into(), body: Value::Null, privacy_ok: String::new() } }
+fn post(what: &str, route: &str, body: Value) -> Request { Request { what: what.into(), method: "POST", route: route.into(), body, privacy_ok: String::new() } }
 
 /// The brain's reason when it says no: its `error`, or the status.
 pub fn refused(r: &Result<(u16, Value), String>) -> Option<String> {
@@ -507,6 +509,200 @@ impl Phone {
     }
 }
 
+// ------------------------------------------------------------------------------------------------ Serverless cloud GPUs
+
+/// One endpoint being added: the fields the person types.
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct EndpointDraft { pub name: String, pub endpoint_id: String, pub model: String, pub card: String, pub per_hour: String, pub storage: String }
+
+#[derive(Default)]
+pub struct Serverless {
+    /// GET /api/serverless: on, keyFound, endpoints [{ id, name, model, endpointId, cardName, price, inSlot }], caps,
+    /// spentText, storageText.
+    pub view: Value,
+    /// The privacy card the brain asked for before RunPod goes on (the 428's `privacy` list).
+    pub privacy: Option<Value>,
+    pub draft: EndpointDraft,
+    pub adding: bool,
+    /// Per endpoint id: its last status (dot and words).
+    pub states: std::collections::HashMap<String, (Status, String)>,
+    /// The endpoint a wake runs for (one at a time).
+    pub waking: Option<String>,
+    pub note: (Status, String),
+    pub out: Vec<Request>,
+    pub closed: bool,
+}
+
+/// The status words for a state from /api/serverless/status or /wake.
+pub fn cloud_state(state: &str) -> Status {
+    match state { "ready" => Status::Ok, "loading" | "starting" => Status::Busy, "refused" => Status::Bad, _ => Status::Off }
+}
+
+impl Serverless {
+    pub fn open() -> Self { let mut p = Serverless { draft: EndpointDraft { card: "141".into(), ..Default::default() }, ..Default::default() }; p.out.push(get("view", "/api/serverless")); p }
+
+    pub fn turn_on(&mut self, confirmed: bool) {
+        self.note = (Status::Busy, "Working.".into());
+        let mut r = post("on", "/api/rent/settings", json!({ "enabled": { "runpod-serverless": true } }));
+        if confirmed { r.privacy_ok = "rent-serverless".into(); }
+        self.out.push(r);
+    }
+
+    pub fn turn_off(&mut self) { self.out.push(post("on", "/api/rent/settings", json!({ "enabled": { "runpod-serverless": false } }))); }
+
+    /// Why the draft can't be added yet, if it can't.
+    pub fn draft_problem(&self) -> Option<&'static str> {
+        let d = &self.draft;
+        let id_ok = (4..=40).contains(&d.endpoint_id.trim().len()) && d.endpoint_id.trim().bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-');
+        if !id_ok { return Some("Type the endpoint ID as RunPod shows it (lower-case letters and digits)."); }
+        if d.model.trim().is_empty() { return Some("Type the model's name (for example its Hugging Face name)."); }
+        if d.per_hour.trim().parse::<f64>().map_or(true, |n| n <= 0.0) { return Some("Type RunPod's serverless price an hour for this card, so the cost can be shown."); }
+        if !d.storage.trim().is_empty() && d.storage.trim().parse::<f64>().map_or(true, |n| n < 0.0) { return Some("Storage a month must be a number, or left empty."); }
+        None
+    }
+
+    pub fn add(&mut self) {
+        if let Some(p) = self.draft_problem() { self.note = (Status::Bad, p.into()); return; }
+        let d = self.draft.clone();
+        let mut body = json!({ "service": "runpod-serverless", "name": d.name.trim(), "model": d.model.trim(), "endpointId": d.endpoint_id.trim(), "card": d.card, "perHour": d.per_hour.trim().parse::<f64>().unwrap_or(0.0), "use": false });
+        if let Ok(n) = d.storage.trim().parse::<f64>() { body["storagePerMonth"] = json!(n); }
+        self.note = (Status::Busy, "Adding.".into());
+        self.out.push(post("add", "/api/rent/add", body));
+    }
+
+    pub fn remove(&mut self, id: &str) { self.out.push(post("remove", "/api/rent/remove", json!({ "id": id }))); }
+    pub fn use_in_chat(&mut self, id: &str) { self.out.push(post("slot", "/api/rent/settings", json!({ "current": id }))); }
+
+    pub fn status(&mut self, id: &str) {
+        self.states.insert(id.into(), (Status::Busy, "Asking RunPod.".into()));
+        self.out.push(post(&format!("status:{id}"), "/api/serverless/status", json!({ "id": id })));
+    }
+
+    pub fn wake(&mut self, id: &str) {
+        if self.waking.is_some() { return; }
+        self.waking = Some(id.into());
+        self.states.insert(id.into(), (Status::Busy, "Waking. Billing runs from now; a big model can take several minutes to load.".into()));
+        self.out.push(post(&format!("wake:{id}"), "/api/serverless/wake", json!({ "id": id })));
+    }
+
+    fn reload(&mut self) { self.out.push(get("view", "/api/serverless")); }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        if what == "on" {
+            if let Ok((428, b)) = &r {
+                if let Some(p) = b.get("privacy").and_then(|p| p.as_array()).and_then(|a| a.first()) { self.privacy = Some(p.clone()); self.note = (Status::Warn, "Read the privacy card below, then confirm.".into()); return; }
+            }
+        }
+        let no = refused(&r);
+        let body = r.map(|x| x.1).unwrap_or(Value::Null);
+        if let Some(id) = what.strip_prefix("status:").or_else(|| what.strip_prefix("wake:")) {
+            if what.starts_with("wake:") { self.waking = None; self.reload(); }
+            let st = match no {
+                Some(e) => (Status::Bad, e),
+                None => (cloud_state(body["state"].as_str().unwrap_or("")), body["words"].as_str().or(body["why"].as_str()).unwrap_or("").to_string()),
+            };
+            self.states.insert(id.into(), st);
+            return;
+        }
+        match (what, no) {
+            ("view", Some(e)) => self.note = (Status::Bad, format!("Could not read the endpoints: {}", e)),
+            ("view", None) => self.view = body,
+            (_, Some(e)) => self.note = (Status::Bad, e),
+            ("add", None) => { self.draft = EndpointDraft { card: "141".into(), ..Default::default() }; self.adding = false; self.note = (Status::Ok, "Added.".into()); self.reload(); }
+            ("on", None) => { self.privacy = None; self.note = (Status::Off, String::new()); self.reload(); }
+            (_, None) => { self.note = (Status::Off, String::new()); self.reload(); }
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) { if dialog(ctx, "serverless", "Serverless cloud GPUs", |ui| self.body(ui)) { self.closed = true; } }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        let t = theme(ui);
+        muted(ui, "Runs a big open model on a RunPod serverless endpoint with Lamplight as the server. You pay only while a worker is up. The chat leaves this computer for RunPod.");
+        say(ui, self.note.0, &self.note.1);
+        if self.view.is_null() { if self.note.1.is_empty() { muted(ui, "Reading."); } return; }
+        let v = self.view.clone();
+        // The service switch, with its privacy card when the brain asks for it.
+        let mut on = v["on"] == json!(true);
+        row(ui, "Use RunPod serverless", "Off until you turn it on. Turning it on shows where your chats go.", |ui| {
+            if switch(ui, &mut on).changed() { if on { self.turn_on(false) } else { self.turn_off() } }
+        });
+        if let Some(card) = self.privacy.clone() {
+            Frame::new().fill(t.surface2).corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(Margin::same(SPACE[2] as i8)).show(ui, |ui| {
+                ui.label(strong(&st(&card, "name"), BODY).color(t.text));
+                for (k, label) in [("sends", "Sends"), ("to", "To"), ("sees", "Who sees it")] { if !st(&card, k).is_empty() { muted(ui, &format!("{}: {}", label, st(&card, k))); } }
+                for a in card["advice"].as_array().into_iter().flatten().filter_map(Value::as_str) { muted(ui, a); }
+                ui.horizontal(|ui| {
+                    if button(ui, Kind::Primary, None, "Turn on").clicked() { self.turn_on(true); }
+                    if button(ui, Kind::Ghost, None, "Cancel").clicked() { self.privacy = None; self.note = (Status::Off, String::new()); }
+                });
+            });
+            ui.add_space(SPACE[2]);
+        }
+        row(ui, "RunPod key", "Saved as RUNPOD_API_KEY. Never shown or sent anywhere but RunPod.", |ui| {
+            if v["keyFound"] == json!(true) { badge(ui, Status::Ok, "Found"); } else { badge(ui, Status::Warn, "Missing"); }
+        });
+        let cap = &v["caps"]["month"];
+        let cap_text = match cap.as_f64() { Some(c) if c > 0.0 => format!(" of your ${:.2} limit", c), _ => " (no monthly limit set)".into() };
+        row(ui, "This month", "An estimate from the time workers were up. RunPod's bill is the record.", |ui| {
+            ui.label(RichText::new(format!("{}{}", st(&v, "spentText"), cap_text)).color(t.text));
+        });
+        if !st(&v, "storageText").is_empty() { muted(ui, &format!("Plus {}, billed whether or not it runs.", st(&v, "storageText"))); }
+        divider(ui);
+        let eps = v["endpoints"].as_array().cloned().unwrap_or_default();
+        if eps.is_empty() { muted(ui, "No endpoints yet. Make one on RunPod's site (Serverless, New endpoint, load balancing, Lamplight worker), then add it here."); }
+        let mut press: Option<(&'static str, String)> = None;
+        for e in &eps {
+            let id = st(e, "id");
+            ui.add_space(SPACE[1]);
+            ui.horizontal(|ui| {
+                ui.label(strong(&st(e, "name"), BODY).color(t.text));
+                if e["inSlot"] == json!(true) { badge(ui, Status::Ok, "Used in chat"); }
+            });
+            muted(ui, &format!("{} on {}, endpoint {}", st(e, "model"), st(e, "cardName"), st(e, "endpointId")));
+            muted(ui, &st(e, "price"));
+            if let Some((s, words)) = self.states.get(&id) { say(ui, *s, words); }
+            ui.horizontal(|ui| {
+                let busy = self.waking.is_some();
+                if ui.add_enabled_ui(!busy && on, |ui| button(ui, Kind::Secondary, None, "Wake")).inner.clicked() { press = Some(("wake", id.clone())); }
+                if ui.add_enabled_ui(on, |ui| button(ui, Kind::Ghost, None, "Status")).inner.clicked() { press = Some(("status", id.clone())); }
+                if e["inSlot"] != json!(true) && button(ui, Kind::Ghost, None, "Use in chat").clicked() { press = Some(("slot", id.clone())); }
+                if button(ui, Kind::Ghost, None, "Remove").clicked() { press = Some(("remove", id.clone())); }
+            });
+            divider(ui);
+        }
+        match press {
+            Some(("wake", id)) => self.wake(&id),
+            Some(("status", id)) => self.status(&id),
+            Some(("slot", id)) => self.use_in_chat(&id),
+            Some(("remove", id)) => self.remove(&id),
+            _ => {}
+        }
+        ui.add_space(SPACE[2]);
+        if !self.adding {
+            if button(ui, Kind::Secondary, None, "Add an endpoint").clicked() { self.adding = true; }
+            return;
+        }
+        let field = |ui: &mut Ui, label: &str, help: &str, text: &mut String| { row(ui, label, help, |ui| { ui.add(TextEdit::singleline(text).desired_width(220.0)); }); };
+        field(ui, "Name", "How it shows in chat, for example Flash-Next.", &mut self.draft.name);
+        field(ui, "Endpoint ID", "From RunPod's endpoint page.", &mut self.draft.endpoint_id);
+        field(ui, "Model", "The model the worker loads.", &mut self.draft.model);
+        let mut card = self.draft.card.clone();
+        row(ui, "Card", "The card the endpoint runs on.", |ui| {
+            ComboBox::from_id_salt("serverless-card").selected_text(match card.as_str() { "24" => "24 GB card", "48" => "48 GB card", "80" => "80 GB card", _ => "141 GB card (H200)" }).show_ui(ui, |ui| {
+                for (id, name) in [("24", "24 GB card"), ("48", "48 GB card"), ("80", "80 GB card"), ("141", "141 GB card (H200)")] { ui.selectable_value(&mut card, id.to_string(), name); }
+            });
+        });
+        self.draft.card = card;
+        field(ui, "Price an hour (US$)", "RunPod's serverless price for this card, from its pricing page.", &mut self.draft.per_hour);
+        field(ui, "Storage a month (US$)", "The network volume or cached model. Leave empty if none.", &mut self.draft.storage);
+        ui.horizontal(|ui| {
+            if button(ui, Kind::Primary, None, "Add").clicked() { self.add(); }
+            if button(ui, Kind::Ghost, None, "Cancel").clicked() { self.adding = false; }
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,5 +793,58 @@ mod tests {
         assert_eq!(ago(&json!(now - 30.0 * 3600e3), now), "yesterday");
         assert_eq!(ago(&json!(now - 5.0 * 86400e3), now), "5 days ago");
         assert_eq!(ago(&json!(0), now), "");
+    }
+    #[test]
+    fn serverless_adds_only_a_complete_endpoint() {
+        let mut p = Serverless::open();
+        assert_eq!(p.out.remove(0).route, "/api/serverless");
+        p.draft = EndpointDraft { name: "Flash-Next".into(), endpoint_id: "Bad.ID".into(), model: "m".into(), card: "141".into(), per_hour: "6.99".into(), storage: "".into() };
+        p.add();
+        assert!(p.out.is_empty());
+        assert_eq!(p.note.0, Status::Bad);
+        p.draft.endpoint_id = "abc123xyz".into();
+        p.draft.per_hour = "".into();
+        p.add();
+        assert!(p.out.is_empty(), "no price, no add: the cost must be known");
+        p.draft.per_hour = "6.99".into();
+        p.draft.storage = "7.77".into();
+        p.add();
+        let r = p.out.remove(0);
+        assert_eq!((r.method, r.route.as_str()), ("POST", "/api/rent/add"));
+        assert_eq!(r.body, json!({ "service": "runpod-serverless", "name": "Flash-Next", "model": "m", "endpointId": "abc123xyz", "card": "141", "perHour": 6.99, "storagePerMonth": 7.77, "use": false }));
+    }
+
+    #[test]
+    fn serverless_turns_on_only_through_its_privacy_card() {
+        let mut p = Serverless::open();
+        p.out.clear();
+        p.turn_on(false);
+        let r = p.out.remove(0);
+        assert_eq!(r.privacy_ok, "");
+        p.answer("on", Ok((428, json!({ "ok": false, "privacy": [{ "id": "rent-serverless", "name": "Rented brains (RunPod serverless)" }] }))));
+        assert!(p.privacy.is_some());
+        p.turn_on(true);
+        let r = p.out.remove(0);
+        assert_eq!(r.privacy_ok, "rent-serverless");
+        assert_eq!(r.body, json!({ "enabled": { "runpod-serverless": true } }));
+        p.answer("on", Ok((200, json!({}))));
+        assert!(p.privacy.is_none());
+        assert_eq!(p.out.remove(0).route, "/api/serverless");
+    }
+
+    #[test]
+    fn serverless_wakes_one_at_a_time_and_shows_the_answer() {
+        let mut p = Serverless::open();
+        p.out.clear();
+        p.wake("abcd1234");
+        p.wake("efgh5678");
+        assert_eq!(p.out.len(), 1);
+        assert_eq!(p.out[0].what, "wake:abcd1234");
+        p.out.clear();
+        p.answer("wake:abcd1234", Ok((200, json!({ "ok": false, "state": "asleep", "why": "No worker started in time." }))));
+        assert_eq!(p.waking, None);
+        assert_eq!(p.states["abcd1234"], (Status::Bad, "No worker started in time.".into()));
+        p.answer("status:abcd1234", Ok((200, json!({ "ok": true, "state": "ready", "words": "Ready: a worker is up and billing." }))));
+        assert_eq!(p.states["abcd1234"].0, Status::Ok);
     }
 }
