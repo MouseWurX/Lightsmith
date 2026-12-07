@@ -74,6 +74,9 @@
       "/keepFiles/0/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/1/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/2/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder"
+    },
+    "/api/lab": {
+      "/heldOut": "Lightsmith adds the held-out jobs test (Models gap list item 16); Bob's Lab has none"
     }
   },
   "masks": {

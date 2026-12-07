@@ -17,3 +17,13 @@ have been mapped so far; add your part when you change it.
 
 Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
 `SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
+
+## Measure (quality checks)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Quantization ladder table: perplexity, KLD, same top token, the quality bar, `bar_line` | src/tools/ladder.rs | /api/lab/ladder, /api/lab (ladders) |
+| Benchmarks: Held-out jobs (3 rounds, `swing_line`), packs, your own packs, scoreboard | src/tools/evals.rs, src/tools/evals/board.rs | /api/lab/challenge, /api/lab (heldOut) |
+| A made model's drift from its parent (build run card, My Lab) | src/kit.rs `drift_line`; src/tools/build.rs; src/tools/overview.rs | |
+
+Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift lines).
