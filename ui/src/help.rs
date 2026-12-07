@@ -269,7 +269,7 @@ mod tests {
             for s in &t.see { assert!(topics.iter().any(|x| &x.id == s), "{} links to unknown topic {}", t.id, s); }
         }
         // The pages F1 opens Help for have their own topic.
-        for page in ["chat", "files", "lab", "tools", "routines", "plugins", "settings"] { assert!(topics.iter().any(|t| t.id == page), "no topic for page {}", page); }
+        for page in ["chat", "files", "models", "lab", "tools", "routines", "plugins", "settings"] { assert!(topics.iter().any(|t| t.id == page), "no topic for page {}", page); }
     }
 
     #[test]

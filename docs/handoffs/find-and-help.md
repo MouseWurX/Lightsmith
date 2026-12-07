@@ -6,7 +6,7 @@ work moves; the newest state is at the top of "Where it stands".
 ## Where it stands
 
 - 6 Dec 2026, later: main merged in (Tools, Routines, Settings forms and panels, themes). Help gained Tools and
-  Routines topics, then Files (after the second merge); Find anything lists new pages on its own.
+  Routines topics, then Files and Models (later merges); Find anything lists new pages on its own.
 - 6 Dec 2026: built, full build and tests pass on Linux, ready for review; the 3-system CI build is running. Merge
   once it is green.
 - **Not yet checked in the app.** A person needs to press Ctrl+K (Cmd+K on a Mac) and F1 in the running window.

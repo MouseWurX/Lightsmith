@@ -28,6 +28,7 @@ fn pages() -> Vec<Box<dyn Page>> {
         Box::new(lightsmith_page_chat::ChatPage::new()),
         Box::new(lightsmith_page_files::FilesPage::new()),
         Box::new(lightsmith_page_lab::LabPage::new()),
+        Box::new(lightsmith_page_models::ModelsPage::new()),
         Box::new(lightsmith_page_tools::ToolsPage::new()),
         Box::new(lightsmith_page_tools::RoutinesPage::new()),
         Box::new(lightsmith_page_help::HelpPage::new()),

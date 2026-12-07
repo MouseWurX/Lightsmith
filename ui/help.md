@@ -166,6 +166,17 @@ Files has two tabs.
 Mention a reference's name in chat to generate images or video from it. Each reference has notes for the details to keep, such as clothing or colours.
 See also: #chat
 
+## Models {#models}
+words: download catalog fit gguf default model roles role sets hugging face token add a model file this computer memory
+Models has three tabs.
+
+- **On this computer**: the models you have, with Make default. Model files found in model folders that are in no list yet are shown too; add a GGUF file to use it for chat.
+- **Catalog**: models to download, by category, each marked Fits, Partly in RAM or Too large for this computer. Downloads can be paused, resumed and cancelled. Check for new models reads the latest catalog.
+- **Roles**: which model handles each kind of work, such as chat, coding or deep reasoning. Only models on this computer are listed.
+
+Some models need a Hugging Face token. Add it in Settings, Models. Add a model file brings in a GGUF file you already have; Lightsmith checks it before it is used.
+See also: #setup, #glossary
+
 ## Lab {#lab}
 words: models forge cut merge heal train evaluate test datasets console playground
 The Lab is where models are made, cut, merged and tested. Each Lab tool, such as Forge, is listed on the left of the page; Find anything opens a tool by its name.

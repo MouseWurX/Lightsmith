@@ -187,6 +187,16 @@ fn the_client_passes_the_privacy_confirmation_and_reports_the_status() {
 }
 
 #[test]
+fn the_model_catalog_and_model_roles_rows_open_the_models_page() {
+    for k in ["activeModels", "sessionBrains"] {
+        let mut w = wiring();
+        assert!(w.action(k).is_empty(), "{k}: no call");
+        assert!(w.editor.is_none(), "{k}: no JSON editor");
+        assert_eq!(w.go_to, Some("models"), "{k}");
+    }
+}
+
+#[test]
 fn every_form_names_a_setting_the_catalog_has_and_a_known_field_kind() {
     let w = wiring();
     let kinds = ["heading", "color", "contrast", "duration", "switch", "slider", "text", "longtext", "number", "time", "choice", "lines", "picks", "tools", "list", "map"];

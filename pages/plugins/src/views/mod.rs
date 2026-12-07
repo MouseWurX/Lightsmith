@@ -6,11 +6,12 @@ use lightsmith_shell::{Ctx, Page};
 pub mod adventure;
 pub mod altcodes;
 pub mod copilot;
+pub mod everyday;
 pub mod games;
 pub mod journey;
 
 /// Views this Lightsmith can draw.
-pub const KNOWN: &[&str] = &["games", "adventure", "journey", "sc-copilot", "alt-codes"];
+pub const KNOWN: &[&str] = &["games", "adventure", "journey", "sc-copilot", "alt-codes", "everyday"];
 
 pub fn make(spec: PageSpec) -> Box<dyn Page> {
     match spec.view.as_str() {
@@ -19,6 +20,7 @@ pub fn make(spec: PageSpec) -> Box<dyn Page> {
         "journey" => Box::new(journey::JourneyView::new(spec)),
         "sc-copilot" => Box::new(copilot::CopilotView::new(spec)),
         "alt-codes" => Box::new(altcodes::AltCodesView::new(spec)),
+        "everyday" => Box::new(everyday::EverydayView::new(spec)),
         _ => Box::new(Unknown(spec)),
     }
 }
