@@ -26,6 +26,7 @@ $cfg = @{
     reserve_ram_gb  = 3      # Available RAM left free for Windows and the desktop (the floor)
     reserve_disk_gb = 10     # left free on every drive a job writes to
     refuse_paths    = @()    # jobs whose command or folder mention one of these are refused
+    require_project_after = ''   # jobs entered before this time may leave out project (an upgrade aid)
     time_zone       = ''     # Windows zone id for times in logs and status, normally left empty
     keep_done       = 50     # finished jobs listed in the status file
 }
@@ -148,6 +149,12 @@ function Read-Job([System.IO.FileInfo]$file) {
 
     if (-not $job.name) { throw 'no name' }
     if (-not $job.command) { throw 'no command' }
+    if (-not $job.project -and $job.thread -match '^\s*(.+?)\s+/\s+(.+)$') { $job.project = $Matches[1]; $job.thread = $Matches[2] }   # "Project / thread"
+    if (-not $job.project -and $cfg.require_project_after) {
+        # Jobs entered before project became required keep running, marked as such.
+        $cut = [DateTimeOffset]::Parse([string]$cfg.require_project_after)
+        if ($job.queued_at -lt $cut) { $job.project = 'not given (entered before project was required)' }
+    }
     if (-not $job.project) { throw 'no project (which project owns this job)' }
     if (-not $job.thread) { throw 'no thread (which thread owns this job)' }
     if ($job.ram_gb -lt 0) { throw 'no ram_gb (RAM it needs, in GB)' }
@@ -423,12 +430,26 @@ function Ensure-Panel {
 
 # ---------------------------------------------------------------------------------------------------- start up
 
-# Jobs left in running\ by a runner that died: their processes died with its job objects. Mark them failed.
+# Jobs left in running\ by a runner that stopped: their processes died with its job objects. They go back to the
+# front of the queue with the same go (a re-queue never needs a new go), at most twice; then they are marked failed.
 foreach ($f in @(Get-ChildItem -LiteralPath $dirs.running -Filter '*.json' -File)) {
+    try {
+        $o = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
+        $n = [int](Get-Prop $o 'restarts' 0) + 1
+        if ($n -le 2) {
+            $o | Add-Member -NotePropertyName restarts -NotePropertyValue $n -Force
+            ($o | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath (Join-Path $dirs.jobs $f.Name) -Encoding UTF8
+            (Get-Item -LiteralPath (Join-Path $dirs.jobs $f.Name)).LastWriteTime = (Get-Date).AddSeconds(-10)
+            New-Item -ItemType File -Force -Path (Join-Path $dirs.bump $f.BaseName) | Out-Null
+            Remove-Item -LiteralPath $f.FullName -Force
+            Log "re-queued at the front after a runner restart (restart $n): $($f.BaseName)"
+            continue
+        }
+    } catch { }
     try { $job = Read-Job $f } catch { $job = @{ id = $f.BaseName; file = $f.FullName; gpu = $false; raw = (Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json) } }
-    Save-Result $job 'failed' @{ result = 'stopped: the runner restarted while it ran'; ended = (Stamp (Now)) }
+    Save-Result $job 'failed' @{ result = 'stopped: the runner restarted while it ran (twice; not re-queued again)'; ended = (Stamp (Now)) }
     Remove-Item -LiteralPath $f.FullName -Force
-    Log "marked failed after a runner restart: $($f.BaseName)"
+    Log "marked failed after runner restarts: $($f.BaseName)"
 }
 # A GPU lock the runner wrote is stale once no runner job is running.
 Free-Lock

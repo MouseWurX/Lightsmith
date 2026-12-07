@@ -52,6 +52,7 @@ try {
     $noGo    = Queue @{ name = 'nogo'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1 }
     $refused = Queue @{ name = 'refused'; command = 'dir C:\FORBIDDEN-PLACE'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
     $noProj  = Queue @{ name = 'noproj'; project = ''; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
+    $slashed = Queue @{ name = 'slashed'; project = ''; thread = 'Other Project / some thread'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
     $future  = Queue @{ name = 'future'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = @{ by = 'test'; at = (Get-Date).AddDays(1).ToString('o') } }
     $bad     = Queue @{ name = 'bad'; command = 'exit /b 3'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
     $slow    = Queue @{ name = 'slow'; command = (& $sleeper 'slow.pid'); ram_gb = 0.1; disk_gb = 0; max_minutes = 0.1; go = $go }
@@ -69,6 +70,7 @@ try {
     Check 'a job with no go stamp is refused' ((Result 'rejected' $noGo).refused -match 'go stamp')
     Check 'a job touching a refused path is refused' ((Result 'rejected' $refused).refused -match 'refused path')
     Check 'a job that names no project is refused' ((Result 'rejected' $noProj).refused -match 'project')
+    Check 'a thread written as "Project / thread" gives the project' ((Result 'done' $slashed).result -eq 'ok')
     Check 'a go stamp in the future is refused' ((Result 'rejected' $future).refused -match 'future')
     Check 'a failing job is marked failed with its exit code' ((Result 'failed' $bad).exit_code -eq 3)
     Check 'a job past its longest run time is stopped' ((Result 'failed' $slow).result -match 'longest run time')
@@ -123,6 +125,12 @@ try {
     $mach = Invoke-RestMethod "$base/api/machine" -TimeoutSec 15
     Check 'the panel lists what is using the PC' (@($mach.processes).Count -gt 0 -and $mach.total_ram_gb -gt 0)
     Stop-Process -Id $panelProc.Id -Force -ErrorAction SilentlyContinue
+
+    # A job left in running\ by a stopped runner goes back to the queue and runs.
+    $orph = 'job99-left-running'
+    (@{ name = 'left'; project = 'test project'; thread = 'test thread'; command = 'echo again'; workdir = $work; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } | ConvertTo-Json) | Set-Content -LiteralPath (Join-Path $q "running\$orph.json")
+    RunOnce
+    Check 'a job cut off by a runner restart is re-queued and runs' ((Result 'done' $orph).restarts -eq 1)
 
     # Pass 4: a bumped job goes before an older one.
     $older = Queue @{ name = 'gpu-old'; command = 'echo x'; gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 30

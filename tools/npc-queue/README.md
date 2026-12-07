@@ -103,4 +103,4 @@ Times are npc's local time with their offset.
   scheduled task "npc job queue runner" for the signed-in user (no admin). The task fires every 5 minutes and starts
   the runner if it is not running (`start-hidden.vbs`, so no window flashes). It runs only while the user is signed in.
 - `uninstall.ps1`: removes the task and stops the runner. Keeps the folder and results.
-- `test.ps1`: runs the runner on a throwaway queue with a fake lock file and checks it (30 checks). Cleans up after.
+- `test.ps1`: runs the runner on a throwaway queue with a fake lock file and checks it (32 checks). Cleans up after.
