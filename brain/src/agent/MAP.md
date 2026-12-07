@@ -92,6 +92,7 @@ flow.rs builds the steps and bodies; where the answers and tool results come fro
 | Loading the brain and its announce | brain-loading.js `ensureModel`, brain-words.js `loadLine` | live.rs `Link::ensure`, `load_line`; `EngineLink` over engine/ |
 | Running a tool: the tool line, the OK card after outside text, the trace step, turn-changed | brain-tool-runs.js `runTool`, `runToolNow`; brain-asking.js `approve`; outside-text.js | live.rs `Live::tool`, `Live::card`; run_tools.rs |
 | The tools | tools.js, together.js, verify.js, made.js, brain-setup-offers.js | run_tools.rs, file_tools.rs, together.rs (MAP step 2 below lists them) |
+| run_code (Lightsmith's own, no Node part): Python, JavaScript and Lean in a scratch folder, offered with Code sandbox (sandboxCode) on | none (Bob had run_in_sandbox; replaced) | run_code.rs; schema in run_code.json, sent word for word; offered by tools.rs `Groups::with_run_code` in place of the sandbox group (the Models project's lesson contract, docs/handoffs/between-projects.md A1); handoff docs/handoffs/run-code.md |
 | /api/approve, /api/stop, /api/events | server.js, queue-routes.js, brain.js `stop`, `answerApproval` | `Desk::approve`, `Desk::stop`, `Desk::subscribe` and `live::sse` |
 | Saving the chat | brain-chats.js `saveSession`, chats.js `stampMessages` | `Desk::save` |
 
