@@ -25,6 +25,7 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
 | `lab_library.rs`, `lab_export.rs`, `lab_survey.rs` | The lesson library, a set exported as a zip, the lesson builder's survey |
 | `lab_guard.rs` | Guard rails practice, Save as lesson |
+| `lab_filter.rs` | Lightsmith only (group `lab-filter`): the lesson filter (checks, pass/fail counts, `filter.json`), the hand review (`<lab>/lesson-reviews/`, Clean's `--review` form), and the training guards (NEVER-TRAIN mark, held-out jobs in `<lab>/guards/held-out.jsonl`) that the Forge plan, recipes and Pairs check |
 | `lab_play.rs` | The shape the Playground's and My Lab's jobs share: the checks before a job starts |
 | `lab_learn.rs` | The Learn tab's experiments and Guard rails practice's sandbox turn |
 | `lab_library_add.rs`, `lab_hf.rs` | The lesson library's Add a set; brains and sets on Hugging Face (public cards only) |
@@ -34,4 +35,4 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_diffusion.rs` | The Playground's diffusion brains: try and stop |
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 
-Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
