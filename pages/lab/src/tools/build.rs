@@ -647,7 +647,11 @@ impl Build {
                 for n in kit::strs(x, "notes") { kit::muted(ui, &n); }
                 let rep = &x["report"];
                 match kit::s(x, "kind") {
-                    "heal" => spec_form::report(ui, &format!("heal-{}", id), &rep["heal"]),
+                    "heal" => {
+                        spec_form::report(ui, &format!("heal-{}", id), &rep["heal"]);
+                        let before = kit::drift_line(&rep["driftBefore"]);
+                        if !before.is_empty() { kit::muted(ui, &format!("Before the heal: {}", before)); }
+                    }
                     "wicktrim" => {
                         spec_form::report(ui, &format!("wick-{}", id), &rep["wicktrim"]);
                         if rep.is_object() { kit::muted(ui, &format!("{} WQH files, {} GB against a budget of {} GB, in {}", kit::arr(rep, "files").len(), kit::num_text(&rep["sizeGB"]), kit::num_text(&rep["budgetGB"]), kit::s(rep, "folder"))); }
@@ -664,6 +668,8 @@ impl Build {
                         for k in kit::arr(cv, "skills") { ui.label(kit::s(k, "name")); ui.label(format!("{}%", kit::num_text(&k["average"]))); ui.label(format!("{}% (layer {})", kit::num_text(&k["worst"]), kit::num_text(&k["worstLayer"]))); ui.end_row(); }
                     });
                 }
+                let drift = kit::drift_line(&rep["drift"]);
+                if !drift.is_empty() { ui.label(drift); }
                 if let Some(t) = rep.get("tried").filter(|v| v.is_object()) {
                     kit::muted(ui, &format!("Runtime expert masking on Brain Engine: {} with only the kept experts, {} with all of them.", kit::num_text(&t["masked"]), kit::num_text(&t["full"])));
                 }

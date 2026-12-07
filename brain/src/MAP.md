@@ -17,9 +17,10 @@ Changes to the Lab don't wait on the owner's review when they work and a person 
 | `lab_run.rs` | The job runner: one Lab job at a time (POST /api/lab/start, /stop), its run in the run list, progress events, starting and stopping helper programs and servers, Peek inside's held engine |
 | `lab_queue.rs` | The job queue and the check after engine updates; takes `make` and `home` jobs too (Lightsmith's, for the assistant's lab_start) |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
-| `lab_ladder.rs` | The Playground's size ladder |
+| `lab_ladder.rs` | The Playground's size ladder (Surprise, KLD and same top word per size, against the full-size file's saved odds) |
+| `lab_quality.rs` | The Lab's quality checks: drift from a reference (llama-perplexity KLD runs), the quality bar (3% / 5%, provisional until the Models spec), the held-out jobs (`<lab>/guards/held-out.jsonl`) as a 3-round benchmark with its swing |
 | `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
-| `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file; run kind `heal` |
+| `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file and drift before and after (lab_quality.rs); run kind `heal` |
 | `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
 | `lab_usage.rs`, `lab_cut.rs` | The usage map's reads, cut recipes, and the Lab's own cutter |
@@ -65,6 +66,23 @@ A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
 | `config.rs` `LIGHTSMITH_KEYS` | Settings only Lightsmith has (Bob's generated tables don't list them) |
 | `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
 | `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
+
+## Skills (`skills.rs`, `../skills/`)
+
+Lightsmith's own, not part of Bob. Off by default: nothing loads until settings.json has `"skills": true` (Settings,
+Tools, "Skills"). Short how-to-work guides, no facts.
+
+| Where | What |
+|---|---|
+| `../skills/*.md` | The built-in skills, one per job and one per topic; [../skills/MAP.md](../skills/MAP.md) lists them and the file format |
+| `skills.rs` | Reading skills (built-in, then `<home>/skills/*.md`), the switch, the job notes, the `use_skill` tool and its answer, `/name` |
+| `agent/flow.rs` | The chat's skill in the turn note, `/name` as a hidden note, the reviewer's skill at the end of its job |
+| `agent/tools.rs` | `use_skill` last in the tool list; `schema_for` knows Lightsmith's own tools (`lookup`, `use_skill`) for the call check |
+| `agent/run_tools.rs`, `agent/handoff.rs` | Runs `use_skill` (look-only, read-only) |
+| `hk_brain.rs`, `routine_run.rs` | Housekeeping's and a routine "Ask the brain" step's skill |
+| `config.rs` `LIGHTSMITH_KEYS`, `settings.rs`, `settings_write.rs` | The switch |
+
+Handoff: [docs/handoffs/skills.md](../../docs/handoffs/skills.md).
 
 ## No data out (`no_data_out.rs`)
 
