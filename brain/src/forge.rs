@@ -228,14 +228,14 @@ fn not_ported(why: &str) -> Reply {
 pub fn forge_live(cfg: &Value) -> Result<Value, Reply> {
     let lr = lab_dir(cfg);
     let Some(rec) = js::read_json_strict(&lr.join("forge-live.json")).filter(|r| truthy(Some(r))) else { return Ok(Value::Null) };
-    if js::number(get(&rec, "pid")) > 0.0 {
-        return Err(not_ported("a Forge run started from the Lab is on record with its process (whether it still runs is this computer's to say, and Node keeps its record)"));
-    }
+    let pid = js::number(get(&rec, "pid"));
+    // Lightsmith starts the Forge itself (forge_run.rs): a run is going while its process is.
+    let running = pid > 0.0 && pid < u32::MAX as f64 && crate::forge_run::alive(pid as u32);
     let tail: Vec<String> = match get(&rec, "log") {
         Some(Value::String(l)) => text(Path::new(l)).map(|t| nonblank_lines(&t)).map(|a| a[a.len().saturating_sub(12)..].iter().map(|x| scrub(x)).collect()).unwrap_or_default(),
         _ => vec![],
     };
-    if let Some(Value::String(run)) = get(&rec, "run").filter(|v| truthy(Some(v))) {
+    if let Some(Value::String(run)) = get(&rec, "run").filter(|v| truthy(Some(v)) && !running) {
         let state = js::read_json_strict(&lr.join("runs").join(run).join("run.json")).and_then(|r| r.get("state").cloned());
         if state == Some(json!("running")) {
             return Err(not_ported("a Forge run that ended is still marked running in its run record (Node writes its end and cost while answering)"));
@@ -247,7 +247,7 @@ pub fn forge_live(cfg: &Value) -> Result<Value, Reply> {
             o.insert(k.into(), v.clone());
         }
     }
-    o.insert("running".into(), json!(false));
+    o.insert("running".into(), json!(running));
     for k in ["hours", "dollars"] {
         if let Some(v) = get(&rec, k) {
             o.insert(k.into(), v.clone());
@@ -1332,7 +1332,7 @@ pub fn post_allow(b: &Brain, c: &Call) -> Reply {
 }
 
 /// lab-forge.js onDrive: what the Forge says is on its drive.
-fn on_drive(dir: &str) -> Vec<String> {
+pub fn on_drive(dir: &str) -> Vec<String> {
     js::read_json_strict(&Path::new(dir).join("out").join("forge").join("drive.json")).and_then(|j| get(&j, "models").and_then(Value::as_array).map(|a| a.iter().map(|x| js::string(Some(x))).collect())).unwrap_or_default()
 }
 

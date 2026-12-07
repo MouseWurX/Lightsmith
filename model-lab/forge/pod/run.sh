@@ -184,7 +184,28 @@ ELAPSED=$(age)
     python3 -c "import sys; sys.exit(0 if $(age) >= max($ELAPSED + 300, ($H*60-8)*60) else 1)" && break; sleep 60; done
   status failed "time cap reached, pod deleting itself"; \
   python3 -c "import os,urllib.request; r=urllib.request.Request('https://api.runpod.io/v2/pods/'+os.environ['RUNPOD_POD_ID'], method='DELETE', headers={'User-Agent':'bob-forge/1.0','Authorization':'Bearer '+os.environ.get('FORGE_RUNPOD_KEY', os.environ.get('RUNPOD_API_KEY',''))}); print(urllib.request.urlopen(r).read()[:200])" >> $OUT/watchdog.log 2>&1 ) &
-WD=$!; trap 'drive_list; kill $WD 2>/dev/null' EXIT 
+WD=$!; trap 'drive_list; kill $WD ${KC_WATCH_PID:-} 2>/dev/null' EXIT
+# 7 Dec (Lightsmith): the rental watchdog from kit-common/safety.sh (forge.mjs sends it beside pod/). Stall stop: no real
+# progress in out/ or the work folder for KC_STALL_SECS (15 min); download floor: dl_watched below. Either one writes
+# out/STOPPED.txt and stops this script with TERM; watch_stopped marks the run failed (so the PC's watcher fetches what is
+# there and deletes the pod) and, since kc_stop also ended the time-cap loop above, deletes the pod itself after the grace
+# if the PC never answers. The PC brings safety.log, download-rate.log and STOPPED.txt home for the Lab's run card.
+watch_stopped() {
+  local why; why=$(tail -1 $OUT/STOPPED.txt 2>/dev/null | cut -d' ' -f2-)
+  status failed "the watchdog stopped the run: ${why:-stopped}"
+  local GRACE; GRACE=$(plan ".get('done_grace_minutes',120)")
+  ( for i in $(seq 1 $(python3 -c "print(max(6, int($GRACE*6)))")); do [ -f $IN/pc-finished ] && break; sleep 10; done; pod_delete ) > /dev/null 2>&1 &
+  disown $! 2>/dev/null || true
+  exit 1
+}
+if [ -f $IN/kit-common/safety.sh ]; then
+  source $IN/kit-common/safety.sh
+  CAP_USD=$(plan ".get('dollars_max','')"); export CAP_USD
+  kc_watch_start $OUT
+  trap watch_stopped TERM
+else
+  echo "no kit-common/safety.sh beside the pod scripts: this run has no download floor or stall stop, only its caps"
+fi
 
 status setup "installing tools"
 pip install -q aiohttp gguf sentencepiece huggingface_hub pyarrow accelerate 2>&1 | tail -1
@@ -383,19 +404,26 @@ TEACHER=$(plan "['teacher']")
 case "$TEACHER" in Qwen/*) TS=$S/teacher; TEX=();; *) TS=$S/teachers/${TEACHER//\//_}; TEX=(--exclude "original/*" --exclude "metal/*");; esac
 TREV=$(plan ".get('teacher_revision','')"); REV=(); [ -n "$TREV" ] && REV=(--revision "$TREV")   # pin the teacher to one HF revision (the Lab sets it when the owner gives one)
 dl() { hf download "$@" >/dev/null 2>$OUT/hf-dl.log || { echo "download retry (plain)"; HF_HUB_ENABLE_HF_TRANSFER=0 hf download "$@" >/dev/null 2>>$OUT/hf-dl.log; }; }
+# 7 Dec (Lightsmith): a download of something not yet on the drive goes through the watchdog's speed check (kc_download):
+# under the floor (KC_DL_MIN_MBS, 20 MB/s) for the window, the run stops at once instead of crawling to its cap. A model
+# already on the drive keeps plain dl, since checking it moves almost no bytes and would read as a crawl.
+dl_dest() { local a prev=; for a in "$@"; do [ "$prev" = --local-dir ] && { echo "$a"; return; }; prev=$a; done; echo "$HF_HOME"; }
+dl_watched() { if [ -n "${KC_OUT:-}" ] && type kc_download >/dev/null 2>&1; then kc_download "$(dl_dest "$@")" dl "$@"; else dl "$@"; fi; }
 TGF=""
 if [ -n "$TG" ]; then
   # build 19: a GGUF teacher (any llama.cpp model on Hugging Face) that only writes lessons through llama-server; no scores, no heal
   TGR=$(plan "['teacher_gguf']['repo']"); TGP=$(plan "['teacher_gguf']['file']")
   status download "teacher GGUF ($TGR, $TGP${TREV:+ @ $TREV})"
-  dl "$TGR" --include "$TGP" --local-dir $S/teacher-gguf "${REV[@]}" || die "teacher GGUF download (see out/hf-dl.log)"
+  if ls $S/teacher-gguf/$TGP >/dev/null 2>&1; then DL=dl; else DL=dl_watched; fi
+  $DL "$TGR" --include "$TGP" --local-dir $S/teacher-gguf "${REV[@]}" || die "teacher GGUF download (see out/hf-dl.log)"
   TGF=$(find $S/teacher-gguf -name "$TGP" -name '*.gguf' | sort | head -1)   # the first part of a split file loads the rest
   [ -f "$TGF" ] || die "no GGUF in $TGR matched $TGP"
   du -sh $S/teacher-gguf; echo "teacher GGUF: $(basename "$TGF")"
   GENERAL_TOKENS=0
 else
 status download "teacher weights ($TEACHER${TREV:+ @ $TREV})"
-dl "$TEACHER" --local-dir $TS "${REV[@]}" "${TEX[@]}" || die "teacher download (see out/hf-dl.log)"
+if [ -f $TS/config.json ] && ls $TS/*.safetensors >/dev/null 2>&1; then DL=dl; else DL=dl_watched; fi
+$DL "$TEACHER" --local-dir $TS "${REV[@]}" "${TEX[@]}" || die "teacher download (see out/hf-dl.log)"
 [ -f $TS/config.json ] && ls $TS/*.safetensors >/dev/null 2>&1 || die "teacher download incomplete"
 du -sh $TS
 [ "$S" != "$W" ] && echo "volume: $(df -h $S | awk 'NR==2{print $4" free of "$2}') (a trained teacher needs about 70 GB more; the odds about 20 GB)"
@@ -403,8 +431,8 @@ GENERAL_TOKENS=$(plan ".get('general_tokens',30000000)")
 fi
 if [ "$GENERAL_TOKENS" -gt 0 ] && [ ! -d $S/general ]; then
   status download "general text (FineWeb-Edu sample + Tulu 3 chats)"
-  dl HuggingFaceFW/fineweb-edu --repo-type dataset --include "sample/10BT/000_00000.parquet" --local-dir $S/general/fineweb-edu || echo "FineWeb-Edu download failed (going on without it)"
-  dl allenai/tulu-3-sft-mixture --repo-type dataset --include "data/train-00000-of-*.parquet" --local-dir $S/general/tulu3 || echo "Tulu 3 download failed (going on without it)"
+  dl_watched HuggingFaceFW/fineweb-edu --repo-type dataset --include "sample/10BT/000_00000.parquet" --local-dir $S/general/fineweb-edu || echo "FineWeb-Edu download failed (going on without it)"
+  dl_watched allenai/tulu-3-sft-mixture --repo-type dataset --include "data/train-00000-of-*.parquet" --local-dir $S/general/tulu3 || echo "Tulu 3 download failed (going on without it)"
   find $S/general -name '*.parquet' | head
 fi
 GEN="--general $S/general --general-tokens $GENERAL_TOKENS"

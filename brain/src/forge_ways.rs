@@ -162,10 +162,15 @@ pub fn waiting_problems(plan: &Value, dir: &str, found: bool) -> Vec<String> {
 
 // ---------------------------------------------------------------- the rental watchdog
 
-/// Where the Forge brings the watchdog's files home: <forge>/out/forge/safety/ (safety.log, download-rate.log,
-/// STOPPED.txt and DOWNLOAD-SLOW.txt, as kit-common/safety.sh writes them in the run's output folder on the GPU).
-pub fn safety_dir(dir: &str) -> std::path::PathBuf {
-    Path::new(dir).join("out").join("forge").join("safety")
+/// Where the Forge brings the watchdog's files home: <forge>/out/forge/safety/<run>-<rental start>/, the folder that
+/// safety/latest.txt names (forge.mjs fetchSafety), with safety.log, download-rate.log, STOPPED.txt and
+/// DOWNLOAD-SLOW.txt as model-lab/kit-common/safety.sh writes them on the GPU. None before the first rental.
+pub fn safety_dir(dir: &str) -> Option<std::path::PathBuf> {
+    let root = Path::new(dir).join("out").join("forge").join("safety");
+    let latest = std::fs::read_to_string(root.join("latest.txt")).ok()?;
+    let name = latest.trim();
+    let safe = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-')) && name != "." && name != "..";
+    safe.then(|| root.join(name))
 }
 
 fn lines(p: &Path) -> Vec<String> {
@@ -193,7 +198,7 @@ pub fn watchdog(dir: &str) -> Value {
     if dir.is_empty() {
         return Value::Null;
     }
-    let d = safety_dir(dir);
+    let Some(d) = safety_dir(dir) else { return Value::Null };
     let log = lines(&d.join("safety.log"));
     let Some(start) = log.iter().rev().find(|l| stamped(l).1.starts_with("safety start")) else { return Value::Null };
     let (since, start_line) = stamped(start);
@@ -354,8 +359,12 @@ mod tests {
         let t = Tmp::new("watch");
         let dir = t.path().to_string_lossy().to_string();
         assert_eq!(watchdog(&dir), Value::Null, "no run, no watchdog");
-        let d = safety_dir(&dir);
-        std::fs::create_dir_all(&d).unwrap();
+        let root = t.path().join("out").join("forge").join("safety");
+        std::fs::create_dir_all(root.join("run-a-1")).unwrap();
+        std::fs::write(root.join("latest.txt"), "../escape").unwrap();
+        assert_eq!(safety_dir(&dir), None, "latest.txt names a folder inside safety/ only");
+        std::fs::write(root.join("latest.txt"), "run-a-1\n").unwrap();
+        let d = safety_dir(&dir).unwrap();
         std::fs::write(d.join("safety.log"), "2026-12-06T10:00:00Z safety start cap=$40 live=90s quiet-stop=900s download-floor=20MB/s roots=/workspace/out\r\n2026-12-06T10:05:00Z WARNING: live delta 000004 is 120 MB (over KC_LIVE_WARN_MB=100)\n").unwrap();
         std::fs::write(d.join("download-rate.log"), "2026-12-06T10:01:00Z download start into /w/m (floor 20 MB/s): hf download x\n2026-12-06T10:02:00Z 2 MB/s over 60 s (disk 2, network 1), 120 MB in /w/m\n").unwrap();
         let w = watchdog(&dir);

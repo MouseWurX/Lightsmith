@@ -491,7 +491,7 @@ if (args['send-plan']) {
 if (args.restart) {
   const tgz = path.join(outDir, 'forge', `forge-${RUNID}.tgz`);
   const { execSync } = await import('node:child_process');
-  execSync(`tar czf "${tgz}" --exclude=__pycache__ -C "${here}" pod`, { stdio: 'inherit' });
+  execSync(`tar czf "${tgz}" --exclude=__pycache__ -C "${here}" pod -C "${path.join(here, '..')}" kit-common`, { stdio: 'inherit' });
   let r = await get('/stop', { method: 'POST' }); log(`stopped the old run: ${await r.text()}`);
   await sleep(5000);
   await upload('forge.tgz', tgz);
@@ -504,7 +504,7 @@ if (args.restart) {
   // pack the pod scripts
   const tgz = path.join(outDir, 'forge', `forge-${RUNID}.tgz`);
   const { execSync } = await import('node:child_process');
-  execSync(`tar czf "${tgz}" --exclude=__pycache__ -C "${here}" pod`, { stdio: 'inherit' });
+  execSync(`tar czf "${tgz}" --exclude=__pycache__ -C "${here}" pod -C "${path.join(here, '..')}" kit-common`, { stdio: 'inherit' });
   await upload('forge.tgz', tgz);
   await upload('lessons.jsonl', path.join(lessonsDir, 'lessons.jsonl'));
   await upload('toolsets.json', path.join(lessonsDir, 'toolsets.json'));
@@ -665,6 +665,25 @@ async function fetchScan() {
     }
   } catch (e) { log(`scan download: ${e.message.slice(0, 160)}`); }
 }
+// 7 Dec (Lightsmith): the rental watchdog's own files (kit-common/safety.sh, loaded by pod/run.sh) come home every minute to
+// out/forge/safety/<run>-<rental start>/, and out/forge/safety/latest.txt names that folder as soon as this watcher starts,
+// so the Lab's Forge run card (brain/src/forge_ways.rs) never shows an older rental's watchdog. Nothing is deleted.
+const SAFETY_FILES = ['safety.log', 'download-rate.log', 'STOPPED.txt', 'DOWNLOAD-SLOW.txt'];
+const safetyRun = `${RUNID}-${t0}`, safetyDir = path.join(outDir, 'forge', 'safety', safetyRun), safetyBytes = new Map();
+try { fs.mkdirSync(safetyDir, { recursive: true }); fs.writeFileSync(path.join(outDir, 'forge', 'safety', 'latest.txt'), safetyRun); } catch {}
+async function fetchSafety(st) {
+  for (const name of SAFETY_FILES) {
+    const f = (st.files || []).find((x) => x.path === name);
+    if (!f || safetyBytes.get(name) === f.bytes) continue;
+    try {
+      const r = await get(`/out/${name}`);
+      if (!r.ok) continue;
+      fs.writeFileSync(path.join(safetyDir, name), Buffer.from(await r.arrayBuffer()));
+      safetyBytes.set(name, f.bytes);
+    } catch (e) { log(`watchdog file ${name}: ${e.message.slice(0, 80)}`); }
+  }
+}
+
 let driveBytes = -1; // 9 Nov: out/drive.json from the pod = the Forge-made brains really usable on the drive; kept at out/forge/drive.json for the Lab
 while (true) {
   await sleep(args.local ? 3000 : 60000);
@@ -678,6 +697,7 @@ while (true) {
 }
 async function pass(st) {
   if (st) {
+    await fetchSafety(st);
     const ph = `${st.status?.phase || '?'}: ${st.status?.detail || ''}`;
     if (ph !== lastPhase) { lastPhase = ph; log(`[pod] ${ph}`); }
     const tail = (st.log || '').trim().split('\n').slice(-3).join(' | ');

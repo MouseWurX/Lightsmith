@@ -34,6 +34,18 @@ kc_safety_start() {
   trap 'kc_live_pack; pkill -TERM -P "$KC_LIVE_PID,$KC_WATCH_PID" 2>/dev/null; kill $KC_LIVE_PID $KC_WATCH_PID 2>/dev/null; { cat "$KC_OUT.live.sha" 2>/dev/null || echo none; } > "$KC_OUT.done"' EXIT
   trap 'kc_live_pack; exit 143' TERM INT HUP
 }
+# kc_watch_start OUT [MORE_DIRS...] (Dec 7, Lightsmith's Forge): the stall watchdog and the download floor only. The Forge
+# keeps its own dollar and hour caps, its own exit trap and its own downloads to the PC (forge.mjs), so there is no live
+# mirror (KC_NO_LIVE) and no trap here; the caller stops KC_WATCH_PID on exit and handles kc_stop's TERM (run.sh).
+kc_watch_start() {
+  [ $# -ge 1 ] || { echo "SAFETY REFUSED: kc_watch_start needs the output folder(s)"; return 1; }
+  local d; KC_ROOTS=()
+  for d in "$@"; do mkdir -p "$d"; KC_ROOTS+=("$(cd "$d" && pwd)"); done
+  KC_OUT=${KC_ROOTS[0]}; KC_NO_LIVE=1; : > "$KC_OUT/.kc-start"; printf '%s\n' "${KC_ROOTS[@]}" > "$KC_OUT/.kc-roots"
+  KC_MAIN_PID=$BASHPID; export KC_OUT KC_MAIN_PID KC_NO_LIVE; echo "$KC_MAIN_PID" > "$KC_OUT/.kc-main-pid"
+  echo "$(date -u +%FT%TZ) safety start cap=\$${CAP_USD:-none} live=off quiet-stop=${KC_STALL_SECS:-900}s download-floor=${KC_DL_MIN_MBS:-20}MB/s roots=${KC_ROOTS[*]}" >> "$KC_OUT/safety.log"
+  kc_watchdog & KC_WATCH_PID=$!
+}
 # kc_add_output DIR: a later stage that makes a new output folder registers it (the sweep would catch it anyway).
 kc_add_output() { mkdir -p "$1"; KC_ROOTS+=("$(cd "$1" && pwd)"); printf '%s\n' "${KC_ROOTS[@]}" > "$KC_OUT/.kc-roots"; echo "$(date -u +%FT%TZ) add root $1" >> "$KC_OUT/safety.log"; }
 # the background loops re-read the roots each tick, so folders added later are packed and watched too
@@ -62,6 +74,7 @@ kc_strays() {
 # WARNING line in safety.log and $OUT.live/WARNINGS.txt (declare that folder instead); a whole delta over
 # KC_LIVE_WARN_MB (default 100) logs a warning. Declared output is never dropped.
 kc_live_pack() {
+  [ -n "${KC_NO_LIVE:-}" ] && return 0   # kc_watch_start (the Forge): its own watcher brings the output home
   local L="$KC_OUT.live" r f sz off seq tmp st n strays_mb strays_new
   [ -d "$KC_OUT" ] || return 0
   mkdir -p "$L"
