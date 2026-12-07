@@ -85,6 +85,19 @@ the app downloads them on your computer for your own use and never redistributes
 - Not checked: the Hugging Face dataset and config names (Idavidrein/gpqa gpqa_diamond train, cais/hle default test,
   HuggingFaceH4/aime_2024 default train, HuggingFaceH4/MATH-500 default test) from a real computer.
 
+## What part 4 built
+
+- `brain/src/lab_harbor.rs`: SWE-bench Verified and Terminal-Bench 2.0 as agent benchmarks, read as Harbor task folders
+  (both ship in that format: `harbor download swe-bench/swe-bench-verified`, or a clone of
+  github.com/laude-institute/terminal-bench-2, Apache-2.0). Per task: pull `docker_image` (or build `environment/`),
+  start it sleeping, let Lightsmith's agent work with `run_command` (and `lookup` on the knowledge system test pass,
+  up to 40 turns), copy `tests/` in, run `test.sh`, read `/logs/verifier/reward.txt`. Reward 1 is right. The container
+  is removed however the task ends. docker-compose tasks are skipped and counted. Docker is a trait; tests use a fake.
+- Benchmarks: "Import benchmark file" also takes a task folder (`lab_bench_import::harbor_pack`), making your own pack
+  with `harbor` set; `lab_packs::run_my_pack_with` runs such a pack through `lab_harbor`. About 8 minutes a task.
+- Needs Docker Desktop on the computer (the owner's call to install). SWE-bench images are large (several GB each);
+  try a few tasks first. Not yet run against real Docker or a real task.
+
 ## Checked
 
 - Unit tests: library.rs (build, search, odd query characters, tick off, rebuild and failed rebuild, several packs
@@ -93,10 +106,11 @@ the app downloads them on your computer for your own use and never redistributes
 
 ## Next step
 
-Part 4: the Docker harness for SWE-bench Verified and Terminal-Bench. On the owner's computer: Get "Physical constants and the periodic table" first (under 1 MB) to see a pack build end to end,
+Meaning-based search beside the keyword search (Models' ask, Dec 7): a small swappable embedding model, vectors beside
+the index, reciprocal rank fusion, off by default. On the owner's computer: Get "Physical constants and the periodic table" first (under 1 MB) to see a pack build end to end,
 then the Wikipedia science sets.
 
 ## Code map
 
-- [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup"
+- [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup", `lab_harbor.rs`, `lab_bench_import.rs`
 - `ui/settings-catalog.json` key `knowledgeLookup`

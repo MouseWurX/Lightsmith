@@ -1133,6 +1133,11 @@ pub fn read_my_packs(lab_dir: &std::path::Path) -> Vec<Value> {
             o.insert("mine".into(), json!(true));
             o.insert("ranked".into(), json!(false));
             o.insert("items".into(), items.clone());
+            // An agent benchmark keeps its task folder; its tasks take minutes each, not seconds.
+            if let Some(h) = p.get("harbor").filter(|h| h.as_str().is_some_and(|x| !x.is_empty())) {
+                o.insert("harbor".into(), h.clone());
+                o.insert("minutes".into(), json!(n * 8));
+            }
             Some(Value::Object(o))
         })
         .collect()
@@ -1194,6 +1199,10 @@ pub fn run_my_pack(a: &Asker, pack: &Value, on_step: &mut dyn FnMut(usize, usize
 /// run_my_pack, and when `lookup` is given (a "+lookup" pass, a knowledge system test) every question may look things
 /// up first. An item's own "max" (imported benchmarks) gives it more room than the usual 400 tokens.
 pub fn run_my_pack_with(a: &Asker, pack: &Value, lookup: Option<&dyn Fn(&str) -> String>, on_step: &mut dyn FnMut(usize, usize), log: &mut dyn FnMut(Value)) -> Result<Value, String> {
+    // An agent benchmark (SWE-bench, Terminal-Bench): each task runs in its own Docker container.
+    if pack.get("harbor").and_then(Value::as_str).is_some_and(|h| !h.is_empty()) {
+        return crate::lab_harbor::run_harbor_pack(a, pack, lookup, on_step, log);
+    }
     let items = pack["items"].as_array().cloned().unwrap_or_default();
     let (mut right, mut done) = (0usize, 0usize);
     let (mut misses, mut speeds) = (vec![], vec![]);
