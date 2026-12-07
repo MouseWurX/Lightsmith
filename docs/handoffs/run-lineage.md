@@ -37,7 +37,7 @@ Branch `claude/project-thread-px8l8q`.
 - Make-a-brain runs (`<lab>/runs.json`, quants and cuts) are not in this comparison; they already record `from`
   (parent) and `recipe`. Step runs only.
 - Costs show only what a run record holds; Forge runs write their cost when they end (Node's forgeLive, not ported).
-- Not yet checked in the app. Lab change: needs the owner's review.
+- Not yet checked in the running app; picture test pages/lab/tests/lineage_shot.rs. Merged on green per the owner's Dec 7 rule.
 
 ## Tests
 
