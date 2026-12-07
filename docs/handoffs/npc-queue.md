@@ -29,6 +29,14 @@ every job polls on its own, so jobs got killed or stalled.
 - The go stamp is checked once (present, a real time, not in the future). A re-queue copies it; no new go needed.
 - `refuse_paths` in npc's `queue-config.json` refuses jobs naming a path the owner keeps off limits (not in the repo).
 
+## Panel (asked Dec 7, 1:45 PM)
+
+The owner wants to see and control anything using npc directly. `panel.ps1` + `panel.html`: a page on
+127.0.0.1:8791 (this PC only), started by the runner. Pause/resume (the pause records who and when; resume removes the
+flag), every job's project, thread, time entered, input and live output, stop/cancel/move to front, and "This PC":
+GPU use, RAM, the lock holder (Release) and every process using the GPU or the most RAM, queued or not, with Stop.
+Jobs must now name `project` and `thread`.
+
 ## Code map
 
 `tools/npc-queue/MAP.md` (runner.ps1 functions, install/uninstall, test.ps1).

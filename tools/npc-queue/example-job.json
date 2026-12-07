@@ -1,6 +1,8 @@
 {
   "name": "lab heal run 3",
+  "project": "Lightsmith",
   "thread": "Lab heal and WickTrim",
+  "queued_by": "Claude, thread session",
   "command": "powershell -NoProfile -ExecutionPolicy Bypass -File run-heal.ps1",
   "workdir": "C:\\Unreal Projects\\lab-kit-steps",
   "gpu": true,

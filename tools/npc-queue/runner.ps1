@@ -125,7 +125,9 @@ function Read-Job([System.IO.FileInfo]$file) {
         id          = $file.BaseName
         file        = $file.FullName
         name        = [string](Get-Prop $j 'name' '')
+        project     = [string](Get-Prop $j 'project' '')
         thread      = [string](Get-Prop $j 'thread' '')
+        queued_by   = [string](Get-Prop $j 'queued_by' '')
         command     = [string](Get-Prop $j 'command' '')
         workdir     = [string](Get-Prop $j 'workdir' $QueueDir)
         gpu         = [bool](Get-Prop $j 'gpu' $false)
@@ -146,6 +148,8 @@ function Read-Job([System.IO.FileInfo]$file) {
 
     if (-not $job.name) { throw 'no name' }
     if (-not $job.command) { throw 'no command' }
+    if (-not $job.project) { throw 'no project (which project owns this job)' }
+    if (-not $job.thread) { throw 'no thread (which thread owns this job)' }
     if ($job.ram_gb -lt 0) { throw 'no ram_gb (RAM it needs, in GB)' }
     if ($job.disk_gb -lt 0) { throw 'no disk_gb (free disk it needs, in GB)' }
     if ($job.max_minutes -le 0) { throw 'no max_minutes (its longest run time)' }
@@ -185,6 +189,14 @@ function Free-DiskGb([string]$drive) {
 }
 
 # The GPU lock: the old lock file. Taken by creating it, so two writers can never both hold it.
+# Paused when a file named "paused" exists. It says who paused and when ({"by":..., "at":..., "from":...}).
+function Pause-Info {
+    $p = Join-Path $QueueDir 'paused'
+    if (-not (Test-Path -LiteralPath $p)) { return $null }
+    try { $o = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json; return [ordered]@{ by = [string](Get-Prop $o 'by' 'unknown'); at = [string](Get-Prop $o 'at' ''); from = [string](Get-Prop $o 'from' '') } }
+    catch { return [ordered]@{ by = 'unknown'; at = ''; from = '' } }
+}
+
 function Lock-Holder {
     if (-not (Test-Path -LiteralPath $cfg.lock_path)) { return $null }
     try { return ((Get-Content -LiteralPath $cfg.lock_path -Raw) -replace '\s+', ' ').Trim() } catch { return 'unreadable' }
@@ -193,7 +205,7 @@ function Take-Lock($job) {
     try {
         $fs = [System.IO.File]::Open($cfg.lock_path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
     } catch { return $false }
-    $text = "$myTag (job $($job.name), thread $($job.thread)), step: running queued job $($job.id), started $(Stamp (Now))"
+    $text = "$myTag (job $($job.name), project $($job.project), thread $($job.thread)), step: running queued job $($job.id), started $(Stamp (Now))"
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
     $fs.Write($bytes, 0, $bytes.Length); $fs.Close()
     return $true
@@ -236,7 +248,7 @@ function Start-QueuedJob($job) {
 
     $running[$job.id] = @{ job = $job; proc = $proc; handle = $handle; started = (Now); log = $log; drive = (Drive-Of $job.workdir); beat = $beat }
     Remove-Item -LiteralPath (Join-Path $dirs.bump $job.id) -Force -ErrorAction SilentlyContinue
-    Log "start $($job.id) ($($job.name), thread $($job.thread), gpu $($job.gpu), ram $($job.ram_gb) GB, disk $($job.disk_gb) GB, max $($job.max_minutes) min, go by $($job.go_by) at $($job.go_at))"
+    Log "start $($job.id) ($($job.name), project $($job.project), thread $($job.thread), entered $(Stamp $job.queued_at), gpu $($job.gpu), ram $($job.ram_gb) GB, disk $($job.disk_gb) GB, max $($job.max_minutes) min, go by $($job.go_by) at $($job.go_at))"
 }
 
 function Stop-Tree($r) {
@@ -259,10 +271,10 @@ function Finish-Job([string]$id, [string]$why) {
         if (-not $ok) { if ($why -eq 'exited') { $result = "exit code $code" } else { $result = $why } }
         Append $r.log "== $(Stamp $ended) end: $result after $mins min"
         $folder = 'done'; if (-not $ok) { $folder = 'failed' }
-        Save-Result $job $folder @{ result = $result; exit_code = $code; started = (Stamp $r.started); ended = (Stamp $ended); minutes = $mins; log = $r.log }
+        Save-Result $job $folder @{ entered = (Stamp $job.queued_at); result = $result; exit_code = $code; started = (Stamp $r.started); ended = (Stamp $ended); minutes = $mins; log = $r.log }
         Remove-Item -LiteralPath $job.file -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $r.beat -Force -ErrorAction SilentlyContinue
-        [void]$recent.Insert(0, [ordered]@{ id = $id; name = $job.name; thread = $job.thread; result = $result; started = (Stamp $r.started); ended = (Stamp $ended); minutes = $mins })
+        [void]$recent.Insert(0, [ordered]@{ id = $id; name = $job.name; project = $job.project; thread = $job.thread; result = $result; started = (Stamp $r.started); ended = (Stamp $ended); minutes = $mins })
         while ($recent.Count -gt $cfg.keep_done) { $recent.RemoveAt($recent.Count - 1) }
         Log "end $id ($($job.name)): $result after $mins min"
     } finally {
@@ -336,8 +348,10 @@ function Pass {
             Log "refused $($f.BaseName): $reason"
         }
     }
-    # Bumped jobs first, then oldest first.
+    # Bumped jobs first, then oldest first. Paused (a file named "paused" in the queue folder): start nothing new.
+    $paused = Test-Path -LiteralPath (Join-Path $QueueDir 'paused')
     foreach ($job in @($jobs | Sort-Object { -not $_.bumped }, { $_.queued_at.UtcDateTime }, { $_.id })) {
+        if ($paused) { $pi = Pause-Info; $waitingWhy[$job.id] = @{ job = $job; why = "the queue is paused by $($pi.by)" }; continue }
         $why = Why-Not $job
         if ($why) { $waitingWhy[$job.id] = @{ job = $job; why = $why }; continue }
         if ($job.gpu -and -not (Take-Lock $job)) { $waitingWhy[$job.id] = @{ job = $job; why = "waiting for the GPU lock: $(Lock-Holder)" }; continue }
@@ -358,13 +372,13 @@ function Pass {
 function Write-Status {
     $now = Now
     $run = @(foreach ($r in $running.Values) {
-        [ordered]@{ id = $r.job.id; name = $r.job.name; thread = $r.job.thread; gpu = $r.job.gpu; started = (Stamp $r.started)
+        [ordered]@{ id = $r.job.id; name = $r.job.name; project = $r.job.project; thread = $r.job.thread; entered = (Stamp $r.job.queued_at); gpu = $r.job.gpu; started = (Stamp $r.started)
             minutes = [math]::Round(($now - $r.started).TotalMinutes, 1); est_minutes = $r.job.est_minutes; max_minutes = $r.job.max_minutes; log = $r.log }
     })
     $next = @(foreach ($w in @($waitingWhy.Values | Sort-Object { -not $_.job.bumped }, { $_.job.queued_at.UtcDateTime }, { $_.job.id })) {
-        [ordered]@{ id = $w.job.id; name = $w.job.name; thread = $w.job.thread; gpu = $w.job.gpu; queued = (Stamp $w.job.queued_at); est_minutes = $w.job.est_minutes; bumped = $w.job.bumped; why = $w.why }
+        [ordered]@{ id = $w.job.id; name = $w.job.name; project = $w.job.project; thread = $w.job.thread; gpu = $w.job.gpu; queued = (Stamp $w.job.queued_at); est_minutes = $w.job.est_minutes; bumped = $w.job.bumped; why = $w.why }
     })
-    $st = [ordered]@{ updated = (Stamp $now); runner_pid = $PID; gpu_lock = (Lock-Holder); free_ram_gb = (Free-RamGb)
+    $st = [ordered]@{ updated = (Stamp $now); runner_pid = $PID; paused = (Pause-Info); gpu_lock = (Lock-Holder); free_ram_gb = (Free-RamGb)
         running = $run; next = $next; done = @($recent) }
     $tmp = Join-Path $QueueDir 'status.json.tmp'
     ($st | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $tmp -Encoding UTF8
@@ -372,21 +386,39 @@ function Write-Status {
 
     $lines = New-Object System.Collections.ArrayList
     [void]$lines.Add("npc job queue, $(Stamp $now)")
+    if ($st.paused) { [void]$lines.Add("PAUSED by $($st.paused.by) at $($st.paused.at) ($($st.paused.from)): no new jobs start until resumed; running jobs carry on") }
     $gl = Lock-Holder; if (-not $gl) { $gl = 'free' }
     [void]$lines.Add("GPU lock: $gl")
     [void]$lines.Add("Free RAM: $($st.free_ram_gb) GB")
     [void]$lines.Add('')
     [void]$lines.Add("Running ($($run.Count))")
-    foreach ($r in $run) { [void]$lines.Add("  $($r.name)  [$($r.thread)]  started $($r.started), $($r.minutes) min (about $($r.est_minutes), limit $($r.max_minutes))") }
+    foreach ($r in $run) { [void]$lines.Add("  $($r.name)  [$($r.project) / $($r.thread)]  started $($r.started), $($r.minutes) min (about $($r.est_minutes), limit $($r.max_minutes))") }
     [void]$lines.Add('')
     [void]$lines.Add("Next ($($next.Count))")
-    foreach ($w in $next) { $b = ''; if ($w.bumped) { $b = ' (bumped)' }; [void]$lines.Add("  $($w.name)$b  [$($w.thread)]  queued $($w.queued), about $($w.est_minutes) min: $($w.why)") }
+    foreach ($w in $next) { $b = ''; if ($w.bumped) { $b = ' (bumped)' }; [void]$lines.Add("  $($w.name)$b  [$($w.project) / $($w.thread)]  entered $($w.queued), about $($w.est_minutes) min: $($w.why)") }
     [void]$lines.Add('')
     [void]$lines.Add("Done (last $($recent.Count))")
-    foreach ($d in $recent) { [void]$lines.Add("  $($d.name)  [$($d.thread)]  $($d.result), $($d.started) to $($d.ended), $($d.minutes) min") }
+    foreach ($d in $recent) { [void]$lines.Add("  $($d.name)  [$($d.project) / $($d.thread)]  $($d.result), $($d.started) to $($d.ended), $($d.minutes) min") }
     $tmp = Join-Path $QueueDir 'status.txt.tmp'
     $lines | Set-Content -LiteralPath $tmp -Encoding UTF8
     Move-Item -LiteralPath $tmp -Destination (Join-Path $QueueDir 'status.txt') -Force
+}
+
+# ---------------------------------------------------------------------------------------------------- panel
+
+# The panel (panel.ps1, a page on 127.0.0.1) runs beside the runner. Started here when it isn't running.
+function Ensure-Panel {
+    $panel = Join-Path $PSScriptRoot 'panel.ps1'
+    if (-not (Test-Path -LiteralPath $panel)) { return }
+    $m = $null
+    if ([System.Threading.Mutex]::TryOpenExisting("Global\npc-job-queue-panel-$qkey", [ref]$m)) { $m.Dispose(); return }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $panel + '" -QueueDir "' + $QueueDir + '"'
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    [void][System.Diagnostics.Process]::Start($psi)
+    Log 'panel started'
 }
 
 # ---------------------------------------------------------------------------------------------------- start up
@@ -404,7 +436,7 @@ Free-Lock
 foreach ($f in @(Get-ChildItem -LiteralPath $dirs.done, $dirs.failed -Filter '*.json' -File | Sort-Object LastWriteTime -Descending | Select-Object -First $cfg.keep_done)) {
     try {
         $d = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
-        [void]$recent.Add([ordered]@{ id = $f.BaseName; name = (Get-Prop $d 'name' ''); thread = (Get-Prop $d 'thread' ''); result = (Get-Prop $d 'result' '');
+        [void]$recent.Add([ordered]@{ id = $f.BaseName; name = (Get-Prop $d 'name' ''); project = (Get-Prop $d 'project' ''); thread = (Get-Prop $d 'thread' ''); result = (Get-Prop $d 'result' '');
             started = (Get-Prop $d 'started' ''); ended = (Get-Prop $d 'ended' ''); minutes = (Get-Prop $d 'minutes' '') })
     } catch { }
 }
@@ -417,6 +449,7 @@ try {
         Write-Status
     } else {
         while ($true) {
+            try { Ensure-Panel } catch { Log "panel start error: $($_.Exception.Message)" }
             try { Pass } catch { Log "pass error: $($_.Exception.Message)" }
             Start-Sleep -Seconds $PollSeconds
         }

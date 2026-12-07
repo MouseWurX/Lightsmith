@@ -9,12 +9,13 @@ $q = Join-Path $env:TEMP ('npc-queue-test-' + [guid]::NewGuid().ToString('N').Su
 New-Item -ItemType Directory -Path $q | Out-Null
 $work = Join-Path $q 'work'; New-Item -ItemType Directory -Path $work | Out-Null
 $lock = Join-Path $q 'fake-lock.txt'
-@{ lock_path = $lock; reserve_ram_gb = 0; reserve_disk_gb = 1; refuse_paths = @('FORBIDDEN-PLACE'); keep_done = 50 } |
+@{ owner_name = 'tester'; lock_path = $lock; reserve_ram_gb = 0; reserve_disk_gb = 1; refuse_paths = @('FORBIDDEN-PLACE'); keep_done = 50 } |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $q 'queue-config.json')
 New-Item -ItemType Directory -Path (Join-Path $q 'jobs') | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $q 'cancel') | Out-Null
 
 $script:fails = 0
+$panelProc = $null
 function Check([string]$what, $ok) {
     if ($null -ne $ok -and @($ok).Count -gt 0 -and [bool]$ok) { Write-Output "PASS  $what" } else { Write-Output "FAIL  $what"; $script:fails++ }
 }
@@ -24,6 +25,8 @@ function Queue([hashtable]$job, [int]$ageMinutes = 10) {
     $script:n++
     $id = 'job{0:D2}-{1}' -f $script:n, $job.name
     if (-not $job.ContainsKey('workdir')) { $job.workdir = $work }
+    if (-not $job.ContainsKey('project')) { $job.project = 'test project' }
+    if (-not $job.ContainsKey('thread')) { $job.thread = 'test thread' }
     $f = Join-Path $q "jobs\$id.json"
     ($job | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $f
     (Get-Item -LiteralPath $f).LastWriteTime = (Get-Date).AddMinutes(-$ageMinutes)   # queued time, oldest first
@@ -48,6 +51,7 @@ try {
     $ok      = Queue @{ name = 'ok'; command = 'echo hello-from-job'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
     $noGo    = Queue @{ name = 'nogo'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1 }
     $refused = Queue @{ name = 'refused'; command = 'dir C:\FORBIDDEN-PLACE'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
+    $noProj  = Queue @{ name = 'noproj'; project = ''; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
     $future  = Queue @{ name = 'future'; command = 'echo x'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = @{ by = 'test'; at = (Get-Date).AddDays(1).ToString('o') } }
     $bad     = Queue @{ name = 'bad'; command = 'exit /b 3'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
     $slow    = Queue @{ name = 'slow'; command = (& $sleeper 'slow.pid'); ram_gb = 0.1; disk_gb = 0; max_minutes = 0.1; go = $go }
@@ -64,6 +68,7 @@ try {
     Check 'its output is in its log' ((Get-Content -LiteralPath (Join-Path $q "logs\$ok.log") -Raw -ErrorAction SilentlyContinue) -match 'hello-from-job')
     Check 'a job with no go stamp is refused' ((Result 'rejected' $noGo).refused -match 'go stamp')
     Check 'a job touching a refused path is refused' ((Result 'rejected' $refused).refused -match 'refused path')
+    Check 'a job that names no project is refused' ((Result 'rejected' $noProj).refused -match 'project')
     Check 'a go stamp in the future is refused' ((Result 'rejected' $future).refused -match 'future')
     Check 'a failing job is marked failed with its exit code' ((Result 'failed' $bad).exit_code -eq 3)
     Check 'a job past its longest run time is stopped' ((Result 'failed' $slow).result -match 'longest run time')
@@ -90,6 +95,32 @@ try {
     Check 'a waiting job can be cancelled' ((Test-Path (Join-Path $q "rejected\$huge.json")) -and -not (Test-Path (Join-Path $q "jobs\$huge.json")))
     Check 'the next GPU job runs once the GPU is free' ($null -ne (Result 'done' $gpuA))
 
+    # Panel: pause records who, the runner then starts nothing, resume removes the flag.
+    $port = Get-Random -Minimum 20000 -Maximum 40000
+    $panelProc = Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'panel.ps1'), '-QueueDir', $q, '-Port', $port) -WindowStyle Hidden -PassThru
+    $base = "http://127.0.0.1:$port"
+    $up = $false
+    for ($i = 0; $i -lt 40 -and -not $up; $i++) { try { Invoke-RestMethod "$base/api/state" -TimeoutSec 2 | Out-Null; $up = $true } catch { Start-Sleep -Milliseconds 250 } }
+    Check 'the panel answers on 127.0.0.1' $up
+    $forbidden = $false
+    try { Invoke-WebRequest "$base/api/pause" -Method Post -UseBasicParsing -TimeoutSec 3 | Out-Null } catch { $forbidden = $true }
+    Check 'a button press without the panel header is refused' ($forbidden -and -not (Test-Path (Join-Path $q 'paused')))
+    Invoke-RestMethod "$base/api/pause" -Method Post -Headers @{ 'X-Npc-Queue' = '1' } -TimeoutSec 3 | Out-Null
+    $pf = Get-Content -LiteralPath (Join-Path $q 'paused') -Raw -ErrorAction SilentlyContinue
+    Check 'pause records who paused and when' ($pf -match '"by":"tester"' -and $pf -match '"at"')
+    $held = Queue @{ name = 'held'; command = 'echo held'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go }
+    RunOnce
+    $st = Get-Content -LiteralPath (Join-Path $q 'status.json') -Raw | ConvertFrom-Json
+    Check 'a paused queue starts nothing and says who paused it' ((Test-Path (Join-Path $q "jobs\$held.json")) -and (@($st.next | Where-Object { $_.id -eq $held -and $_.why -match 'paused by tester' }).Count -eq 1))
+    Invoke-RestMethod "$base/api/resume" -Method Post -Headers @{ 'X-Npc-Queue' = '1' } -TimeoutSec 3 | Out-Null
+    Check 'resume removes the pause flag' (-not (Test-Path (Join-Path $q 'paused')))
+    RunOnce
+    $jd = Invoke-RestMethod "$base/api/job?id=$held" -TimeoutSec 3
+    Check 'the panel shows a job with its project, thread and output' ($jd.where -eq 'done' -and $jd.job.project -eq 'test project' -and $jd.job.thread -eq 'test thread' -and $jd.output -match 'held')
+    $mach = Invoke-RestMethod "$base/api/machine" -TimeoutSec 15
+    Check 'the panel lists what is using the PC' (@($mach.processes).Count -gt 0 -and $mach.total_ram_gb -gt 0)
+    Stop-Process -Id $panelProc.Id -Force -ErrorAction SilentlyContinue
+
     # Pass 4: a bumped job goes before an older one.
     $older = Queue @{ name = 'gpu-old'; command = 'echo x'; gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 30
     $bumpd = Queue @{ name = 'gpu-bumped'; command = 'echo y'; gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 1
@@ -101,6 +132,7 @@ try {
 }
 catch { Write-Output "ERROR $($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)"; $script:fails++ }
 finally {
+    if ($panelProc) { Stop-Process -Id $panelProc.Id -Force -ErrorAction SilentlyContinue }
     if ($script:fails) {
         # Show what the runner saw before the folder goes.
         Write-Output '--- status.txt'; Get-Content -LiteralPath (Join-Path $q 'status.txt') -ErrorAction SilentlyContinue

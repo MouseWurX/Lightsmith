@@ -3,5 +3,7 @@
   "reserve_ram_gb": 3,
   "reserve_disk_gb": 10,
   "refuse_paths": [],
-  "keep_done": 50
+  "keep_done": 50,
+  "owner_name": "the owner",
+  "panel_port": 8791
 }

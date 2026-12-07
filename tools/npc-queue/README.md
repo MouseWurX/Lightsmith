@@ -14,7 +14,9 @@ first (such as `.json.part`) and rename it, or just write it: the runner ignores
 ```json
 {
   "name": "lab heal run 3",
+  "project": "Lightsmith",
   "thread": "Lab heal and WickTrim",
+  "queued_by": "Claude, thread session",
   "command": "powershell -NoProfile -ExecutionPolicy Bypass -File run-heal.ps1",
   "workdir": "C:\\Unreal Projects\\lab-kit-steps",
   "gpu": true,
@@ -30,7 +32,9 @@ first (such as `.json.part`) and rename it, or just write it: the runner ignores
 | Field | Meaning |
 |---|---|
 | `name` | Short name shown in the status file. Required. |
-| `thread` | Who queued it (thread or project), so others know whom to ask. |
+| `project` | The project that owns the job (Lightsmith, Bob, Models, Lamplight...). Required. |
+| `thread` | The thread in that project that owns it, so anyone knows whom to ask. Required. |
+| `queued_by` | Optional. Who wrote the file (which agent or person). |
 | `command` | One line, run as a batch file (`logs\<id>.cmd`) by `cmd.exe` in `workdir`, so write `%%` for a literal `%`. Its own redirects work; everything else goes to `logs\<id>.log`. Required. |
 | `workdir` | Folder it runs in. Must exist. Defaults to the queue folder. |
 | `gpu` | `true` if it uses the graphics card. Only one GPU job runs at a time, and only when the old lock file is free. |
@@ -40,7 +44,7 @@ first (such as `.json.part`) and rename it, or just write it: the runner ignores
 | `est_minutes` | Optional. Its usual run time, shown in the status file. |
 | `heartbeat_minutes` | Optional. If set, the job must touch the file named in `NPC_QUEUE_HEARTBEAT` at least this often (for example every minute with a limit of 5), or the runner stops it and frees the lock. For jobs that can hang without exiting. |
 | `go` | The owner's go: `by`, `at` (a time with its offset, not in the future) and an optional `note`. Required. Given once, when the job is first queued: a re-queue copies the same stamp and never needs a new go. |
-| `queued_at` | Optional. Defaults to the file's time. Order is oldest first. |
+| `queued_at` | Optional. When it was entered; defaults to the file's time. Order is oldest first. |
 
 The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 
@@ -59,6 +63,21 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 - Refuses (moves to `rejected\` with the reason) a job with a missing field, no go stamp, a missing `workdir`, or a
   command or folder that names a path in `refuse_paths` (in `queue-config.json`).
 
+## Panel
+
+`panel.ps1` serves a page at http://127.0.0.1:8791 on npc (this PC only; `panel_port` in `queue-config.json`). The
+runner starts it. It shows:
+
+- The queue state: running, paused (by whom, when) or runner not running. Pause stops new jobs from starting; running
+  jobs carry on. Resume removes the pause flag. A pause from the panel is recorded as `owner_name` from the config.
+- This PC: graphics card use, RAM, the GPU lock holder (with Release), and every process using the GPU or the most RAM,
+  queued or not, with Stop (ends that process and everything it started; Windows' own processes and the runner are
+  refused).
+- Each job's project, thread, time entered, input (command, folder, needs, time, go) and its output, live while it
+  runs. Stop a running job, move a waiting job to the front, cancel it.
+
+Pause by hand: write `paused` in the queue folder as `{"by": "...", "at": "...", "from": "..."}`. Delete it to resume.
+
 ## Folders and files
 
 | Path | What |
@@ -72,7 +91,8 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 | `logs\<id>.log` | The job's output. `logs\runner.log` is the runner's own log. |
 | `status.txt` | Plain status for a phone: GPU lock, free RAM, running, next (with why each waits), done. |
 | `status.json` | The same, for scripts. |
-| `queue-config.json` | `lock_path`, `reserve_ram_gb`, `reserve_disk_gb`, `refuse_paths`, `keep_done`. |
+| `paused` | Present while the queue is paused: who, when, from where. |
+| `queue-config.json` | `lock_path`, `reserve_ram_gb`, `reserve_disk_gb`, `refuse_paths`, `keep_done`, `owner_name`, `panel_port`. |
 
 Times are npc's local time with their offset.
 
@@ -83,4 +103,4 @@ Times are npc's local time with their offset.
   scheduled task "npc job queue runner" for the signed-in user (no admin). The task fires every 5 minutes and starts
   the runner if it is not running (`start-hidden.vbs`, so no window flashes). It runs only while the user is signed in.
 - `uninstall.ps1`: removes the task and stops the runner. Keeps the folder and results.
-- `test.ps1`: runs the runner on a throwaway queue with a fake lock file and checks it (22 checks). Cleans up after.
+- `test.ps1`: runs the runner on a throwaway queue with a fake lock file and checks it (30 checks). Cleans up after.
