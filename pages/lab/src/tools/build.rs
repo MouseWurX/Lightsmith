@@ -646,6 +646,8 @@ impl Build {
                         for k in kit::arr(cv, "skills") { ui.label(kit::s(k, "name")); ui.label(format!("{}%", kit::num_text(&k["average"]))); ui.label(format!("{}% (layer {})", kit::num_text(&k["worst"]), kit::num_text(&k["worstLayer"]))); ui.end_row(); }
                     });
                 }
+                let drift = kit::drift_line(&rep["drift"]);
+                if !drift.is_empty() { ui.label(drift); }
                 if let Some(t) = rep.get("tried").filter(|v| v.is_object()) {
                     kit::muted(ui, &format!("Runtime expert masking on Brain Engine: {} with only the kept experts, {} with all of them.", kit::num_text(&t["masked"]), kit::num_text(&t["full"])));
                 }

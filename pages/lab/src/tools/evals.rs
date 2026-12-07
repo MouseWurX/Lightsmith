@@ -253,6 +253,12 @@ pub fn run_table(lab: &Value, id: &str) -> Table {
 }
 
 /// A log row counts as a miss when it failed, or when a repeated item was not right every time ("2 of 3").
+/// The held-out jobs' rounds: each round's score and the swing between the lowest and highest.
+pub fn swing_line(sw: &Value) -> String {
+    let scores: Vec<String> = arr(sw, "scores").iter().map(num_text).collect();
+    format!("Held-out jobs: {} over {} rounds ({}), a swing of {} points.", num_text(&sw["mean"]), num_text(&sw["rounds"]), scores.join(", "), num_text(&sw["swing"]))
+}
+
 fn is_miss(row: &Value) -> bool {
     match row.get("ok") {
         Some(Value::Bool(ok)) => !ok,
@@ -409,6 +415,8 @@ impl Evals {
         for c in arr(rp, "challenges") {
             let sp = &c["spread"];
             if sp.is_object() { kit::muted(ui, &format!("{}: lowest {}, highest {}, mean {} over {} runs.", s(c, "title"), num_text(&sp["low"]), num_text(&sp["high"]), num_text(&sp["mean"]), num_text(&sp["runs"]))); }
+            let sw = &c["swing"];
+            if sw.is_object() { ui.label(swing_line(sw)); }
             let g = &c["groups"];
             if g.is_object() {
                 let label = |k: &str| pro["settings"].get(k).and_then(Value::as_str).unwrap_or(k).to_string();
@@ -522,6 +530,7 @@ impl Evals {
             if act == 1 { self.run(net, lab, true); } else if act == 2 { self.not_now(); }
         }
 
+        self.held_out(ui, lab, card, shared);
         self.my_packs(ui, net, lab);
         self.settings(ui, lab);
 
@@ -552,6 +561,36 @@ impl Evals {
             kit::muted(ui, line);
         });
         if !what.is_empty() { ui.indent(("evals-what", &id), |ui| kit::muted(ui, what)); }
+    }
+
+    /// The held-out jobs (never lessons), run three rounds with the swing shown. Ticked like a benchmark when they are
+    /// here and at least one can be scored.
+    fn held_out(&mut self, ui: &mut Ui, lab: &Value, card: f64, shared: bool) {
+        let h = &lab["heldOut"];
+        if !h.is_object() { return; }
+        widgets::heading(ui, "Held-out jobs");
+        let id = "heldout".to_string();
+        let ready = b(h, "here") && n(h, "scored") > 0.0;
+        if !ready { self.packs.retain(|x| *x != id); }
+        let mut on = self.packs.contains(&id);
+        ui.horizontal_wrapped(|ui| {
+            let line = format!("Held-out jobs ({} rounds)", num_text(&h["rounds"]));
+            if ui.add_enabled(ready, egui::Checkbox::new(&mut on, line)).changed() {
+                if on { self.packs.push(id.clone()); } else { self.packs.retain(|x| *x != id); }
+            }
+            if ready { kit::muted(ui, &format!("{} jobs, {}", num_text(&h["scored"]), minutes_line(n(h, "minutes"), card, shared))); }
+        });
+        let what = if !b(h, "here") {
+            "Not here yet. The held-out jobs come from the Models project; once imported they are never used as lessons."
+        } else if n(h, "scored") == 0.0 {
+            "The jobs are here, but none can be scored yet: their checks come from the Models project."
+        } else {
+            "Jobs never used as lessons. Each run asks them three times and shows the swing between rounds, so a small change is not taken for a real one."
+        };
+        ui.indent("evals-held-out", |ui| kit::muted(ui, what));
+        if b(h, "here") && n(h, "scored") > 0.0 && n(h, "scored") < n(h, "jobs") {
+            ui.indent("evals-held-out-part", |ui| kit::muted(ui, &format!("{} of {} jobs have a check so far; the rest are skipped.", num_text(&h["scored"]), num_text(&h["jobs"]))));
+        }
     }
 
     /// lab-pro.js `myPacksHtml`: your own packs, ticked like any benchmark; import, delete.
