@@ -577,9 +577,13 @@ PY
     status train "$TNAME: teaching $(basename $TFROM) every lesson ($THOURS h at most, plain next-word training${TARGS:+ + pairs})"
     # 16 Nov: router settings (heal.py): train_teacher.router "frozen" and train_teacher.route_report, as for a heal
     TROUTE="$(R=$(plan "['train_teacher'].get('router','')"); [ -n "$R" ] && echo "--router $R") $([ -n "$(plan "['train_teacher'].get('route_report') and 'yes' or ''")" ] && echo "--route-report")"
+    # Lightsmith, 7 Dec 2026: every weight of the whole model on a machine with several cards (forge.mjs rents
+    # train_teacher.cards of them): heal.py --spread lays the model over all of them. One card: as before.
+    TSPREAD=""; [ "$(plan "['train_teacher'].get('experts','lora')")" = full ] && [ "$(nvidia-smi -L 2>/dev/null | grep -c '^GPU')" -gt 1 ] && TSPREAD="--spread"
+    [ -n "$TSPREAD" ] && status train "$TNAME: every weight, spread over $(nvidia-smi -L | grep -c '^GPU') cards"
     python3 heal.py --model $TFROM --lessons $IN --save $W/healed-$TNAME --experts $(plan "['train_teacher'].get('experts','lora')") --alpha 0 \
       --epochs $(plan "['train_teacher'].get('epochs',1)") --hours $THOURS --max-len $(plan ".get('max_len',8192)") --cache $W/lessons-tok-train.pt \
-      --report $OUT/$TNAME/train-report.json $TROUTE $GEN $TARGS $TGT || die "$TNAME training"
+      --report $OUT/$TNAME/train-report.json $TROUTE $GEN $TARGS $TGT $TSPREAD || die "$TNAME training"
     echo "$(basename $TFROM)" > $S/bobs/$TNAME/base.txt   # the adapter rebuilds this Bob from this base, not always the stock Qwen
     if [ -n "$(plan "['train_teacher'].get('grpo')")" ]; then
       status train "$TNAME: reward pass on tool calls (GRPO)"

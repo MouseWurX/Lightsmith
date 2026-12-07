@@ -141,6 +141,12 @@ if (args.status || args.kill) {
 }
 const planFile = args.plan; if (!planFile) { console.error('--plan <file> is needed'); process.exit(1); }
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+// Lightsmith, 7 Dec 2026: training every weight of the whole model (train_teacher.experts "full") rents the cards the Lab
+// sized for it (train_teacher.cards, at most 8, and train_teacher.gpus, the card names) on one machine; heal.py --spread
+// lays the model over them. Every other run rents one card, as before. Unproven in our lab, as we have yet to test.
+const FULL_TRAIN = plan.train_teacher?.experts === 'full';
+const CARD_COUNT = FULL_TRAIN ? Math.max(1, Math.min(8, Math.floor(Number(plan.train_teacher.cards) || 1))) : 1;
+const PLAN_GPUS = plan.gpus || (FULL_TRAIN && Array.isArray(plan.train_teacher.gpus) && plan.train_teacher.gpus.length ? plan.train_teacher.gpus : null);
 // 15 Nov 2026: a plan with "ledger_check" trains only on lessons that passed the lesson ledger (lesson-ledger.mjs): no
 // lesson already taught, and none that copies a held-out test, calib question or quiz item (519 of 534 held-out
 // questions were once found word for word in old lesson files). It runs here on the PC, before anything is rented.
@@ -202,8 +208,8 @@ async function rent({ again = false, avoidNow = new Set() } = {}) {
   if (plan.scan) console.log(`Then brain scans (FNRI): the card builds a patched llama.cpp, makes the stock ${plan.scan.stock || 'teacher'} Q4 from the teacher, scans ${(plan.scan.brains || []).join(', ')} one by one, and the recordings come down to this PC as ${plan.scan.zip || 'a zip under out/fnri'}. About 1 to 1.5 hours of card time.`);
   console.log(`Caps: ${hoursMax} hours or $${dollarsMax}, whichever comes first; the pod is deleted when the Bobs are downloaded, or at the cap.`);
   if (plan.volume) { const kv = knownVolumes(); console.log(`Network volume: ${plan.volume.gb || 100} GB kept between sessions (about $${((plan.volume.gb || 100) * 0.07).toFixed(2)} a month each, a standing charge until deleted). Have: ${kv.length ? kv.map((v) => `${v.id} in ${v.name || v.dataCenterId}`).join(', ') : 'none'}. ${plan.data_centers ? `Only in: ${plan.data_centers.join(', ')} (plan.data_centers).` : 'A card is only taken in a data centre with a volume'}${plan.volume_new === false || plan.rebuild ? '; NO new volume is made this run' : '; a new volume is made where the card is if ours are out'}.`); }
-  const stepUpShown = stepUpFor(plan.gpus || GPUS);
-  console.log(`Cards, in order of preference: ${(plan.gpus || GPUS).join(', ')}`);
+  const stepUpShown = stepUpFor(PLAN_GPUS || GPUS);
+  console.log(`Cards, in order of preference: ${(PLAN_GPUS || GPUS).join(', ')}${CARD_COUNT > 1 ? ` (${CARD_COUNT} of them on one machine, for training every weight of the whole model)` : ''}`);
   if (stepUpShown.length) console.log(`Step-up card(s) if none is free after ${plan.volume_wait_minutes || 20} minutes: ${stepUpShown.join(', ')}${plan.step_up_note ? ` (${plan.step_up_note})` : ''}\n`); else console.log('');
   if (plan.write_lessons) { const ws = Array.isArray(plan.write_lessons) ? plan.write_lessons : [plan.write_lessons]; console.log(`First the full Qwen writes ${ws.reduce((t, w) => t + (w.count || 800), 0)} extra lessons on the card (${ws.map((w) => w.jobs || 'coding').join(', ')}).`); }
   if (!args.yes && !again) {
@@ -213,7 +219,7 @@ async function rent({ again = false, avoidNow = new Set() } = {}) {
     if (!['yes', 'y', 'yep', 'yeah'].includes(a)) { log(`Not renting: the answer was "${ans.trim().slice(0, 20)}", not yes.`); process.exit(0); }
     log('yes typed: renting');
   }
-  const gpus = plan.gpus || GPUS;
+  const gpus = PLAN_GPUS || GPUS;
   const run = plan.run || `${plan.rungs[0]?.name || 'counts'}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
   // Build 15 rules (the owner's): (1) a card is taken ONLY in a data centre with a network volume; if our volumes' data centres are
   // out of cards, a volume is made in another data centre that has storage and the card (the teacher downloads again there, once);
@@ -255,7 +261,7 @@ async function rent({ again = false, avoidNow = new Set() } = {}) {
         if (useVol) root = '/forge';
         const pod = await createPod(rp, {
           name: `bob-forge-${plan.rungs[0]?.name || (plan.lessons_only ? 'lessons' : 'counts')}-${String(plan.run || '').replace(/[^\w.-]/g, '_').slice(0, 40)}`, imageName: plan.image || 'vllm/vllm-openai:v0.28.0', cloudType: 'SECURE',
-          gpuTypeIds: cards, gpuTypePriority: 'custom', gpuCount: 1, volumeMountPath: '/workspace',
+          gpuTypeIds: cards, gpuTypePriority: 'custom', gpuCount: CARD_COUNT, volumeMountPath: '/workspace',
           ...(useVol ? { networkVolumeId: useVol.id, dataCenterIds: [useVol.dataCenterId], containerDiskInGb: plan.disk_gb || 350 } : { volumeInGb: plan.disk_gb || 350, containerDiskInGb: 40, ...(t.dc ? { dataCenterIds: [t.dc] } : {}) }),
           ports: directPorts() || ((plan.write_lessons || plan.benchmark) ? ['8000/http', '8001/http'] : ['8000/http']), supportPublicIp: Boolean(plan.direct),
           // the PC's RunPod key goes in as FORGE_RUNPOD_KEY (RunPod injects its own limited RUNPOD_API_KEY into every pod, which cannot delete) so the pod can delete itself near the time cap even if this PC falls asleep.
@@ -267,7 +273,7 @@ async function rent({ again = false, avoidNow = new Set() } = {}) {
         const got = pod.machine?.gpuTypeId || 'a card';
         // 14 Nov: keep the host's id and data centre (RunPod forgets them once a pod is deleted; a stuck host can then be reported)
         const host = pod.machineId || pod.machine?.id || null, where = pod.machine?.dataCenterId || t.dc || null;
-        log(`rented ${got}: pod ${podId}, $${price}/h, in ${t.name}${host ? ` (host ${host}${where ? `, ${where}` : ''})` : ''}${useVol ? ` with volume ${useVol.id}` : ' WITHOUT a volume'}${stepUp.includes(got) ? ' (the STEP-UP card: the wanted one was out)' : ''}`);
+        log(`rented ${CARD_COUNT > 1 ? `${CARD_COUNT} x ` : ''}${got}: pod ${podId}, $${price}/h, in ${t.name}${host ? ` (host ${host}${where ? `, ${where}` : ''})` : ''}${useVol ? ` with volume ${useVol.id}` : ' WITHOUT a volume'}${stepUp.includes(got) ? ' (the STEP-UP card: the wanted one was out)' : ''}`);
         fs.writeFileSync(tokenFile, JSON.stringify({ pod: podId, token, started: Date.now(), price, run, root, volume: useVol?.id || null, gpu: got, dataCenter: where, machine: host }));
         return;
       } catch (e) { if (attempt % 5 === 0) log(`rent in ${t.name}: ${e.message.slice(0, 160)} (asking again every minute, ${minutes} min so far)`); }
