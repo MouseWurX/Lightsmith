@@ -33,5 +33,6 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_context.rs` | The Playground's long-context page and its jobs |
 | `lab_diffusion.rs` | The Playground's diffusion brains: try and stop |
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
+| `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
 Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).

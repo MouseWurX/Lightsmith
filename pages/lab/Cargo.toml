@@ -13,3 +13,7 @@ serde_json = "1"
 
 [dev-dependencies]
 lightsmith-shell = { path = "../../shell" }
+# Pictures of the Forge's training form for review (tests/train.rs, ignored unless asked for): the CPU renderer
+# lightsmith-shot uses.
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
+resvg = { version = "0.48", default-features = false }
