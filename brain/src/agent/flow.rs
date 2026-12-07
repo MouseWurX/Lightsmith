@@ -575,7 +575,8 @@ impl Turn<'_> {
 
     /// Keeps what a request sends within the chat memory (`memory` tokens), leaving room for the reply. `fixed` is
     /// what every request carries besides the chat (system prompt, turn note, tool list). Over the limit, the oldest
-    /// exchanges before this turn are left out in one chunk, back to two thirds of the limit (chats::cut_point), so the
+    /// exchanges before this turn are left out in one chunk, back to two thirds of the room the limit leaves for the
+    /// chat (chats::cut_point), so the
     /// start of the prompt stays the same for many steps and turns and the engine's prompt cache holds. A turn too big
     /// on its own sets its oldest tool results aside, oldest first. If even the turn's own words don't fit, the turn
     /// stops and says how to go on.
@@ -586,7 +587,10 @@ impl Turn<'_> {
         if size(&self.msgs[self.view_from..]) <= limit {
             return Ok(());
         }
-        let low = (limit * 2 / 3).saturating_sub(fixed);
+        // Room for the chat is what the limit leaves after the fixed part; a trim cuts the chat back to two thirds of
+        // that room. (Two thirds of the whole limit, less the fixed part, left no room at all once the system prompt
+        // and tools took a third of a small memory: every turn then dropped the whole history. Found on npc, Dec 7.)
+        let low = limit.saturating_sub(fixed) * 2 / 3;
         let turn_start = turn_start.max(self.view_from);
         // The earliest exchange from which the chat, this turn included, fits `low`; else this turn's own ask.
         let from = chats::cut_point(&self.msgs, self.view_from, usize::MAX, low).min(turn_start);
