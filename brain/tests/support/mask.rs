@@ -38,7 +38,10 @@ pub fn json(t: &str, root: &str) -> String {
     }
     let escaped = serde_json::to_string(root).unwrap();
     let escaped = &escaped[1..escaped.len() - 1];
-    let mut out = slashed(&t.replace(escaped, "<HOME>").replace(root, "<HOME>"), root).replace(&uri(root), "<HOME>").replace(&root.replace('/', "%2F"), "<HOME>");
+    // Escaped twice: JSON inside a JSON string (a tool call's arguments hold the folder that way).
+    let twice = serde_json::to_string(escaped).unwrap();
+    let twice = &twice[1..twice.len() - 1];
+    let mut out = slashed(&t.replace(twice, "<HOME>").replace(escaped, "<HOME>").replace(root, "<HOME>"), root).replace(&uri(root), "<HOME>").replace(&root.replace('/', "%2F"), "<HOME>");
     if out.contains("<HOME>") {
         out = after_home(&out, true);
     }
