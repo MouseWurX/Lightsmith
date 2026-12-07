@@ -15,13 +15,14 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 - **Not built:** the chat on the endpoint. The "Add cloud brains" thread is adding `brain/src/agent/remote.rs`
   (`Remote`, `Style::Lamplight`); hook it with `serverless::current(b, &cfg)` and record use with
   `serverless::after_use`.
-- **Not built:** the worker image (Lamplight on RunPod). Ask A8 in
-  [between-projects.md](between-projects.md); where it lives is the owner's call.
+- **Worker (second PR):** `cloud/runpod-worker/` (owner's pick: this repository). Image with a Lamplight release,
+  the health answerer (`lightsmith-runpod-health`, 4 tests), and `start.sh`. Image build not tested (no Docker
+  daemon in the cloud session). Needs the Lamplight Linux CUDA release archive name (ask A8).
 - **Not yet checked in the app.** No endpoint exists; nothing has been rented.
 
 ## Next steps
 
-1. The owner decides where the worker image lives (Lamplight or here).
+1. Build the worker image once Lamplight names its Linux CUDA release archive (A8).
 2. Once the remote chat path lands: in the chat, wake the endpoint in the Rented brain slot before a turn (showing
    "Waking" in chat), send the turn with `Style::Lamplight`, then `after_use`.
 3. With the owner's go and cost: make one Flash-Next endpoint on one H200 (about $6.99 an hour while up, about
@@ -41,6 +42,7 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 - `brain/src/MAP.md`: section "Serverless cloud GPUs".
 - `ui/src/MAP.md`: row "Back up or restore, Health page, Pair a phone, Serverless cloud GPUs".
 - `pages/settings/MAP.md`: row "The backup, health, phone and serverless panels".
+- `cloud/runpod-worker/MAP.md`: the worker.
 - Code: `brain/src/serverless.rs`; `brain/src/rent.rs` (`storagePerMonth`, `idleSeconds`, `*_pub` helpers);
   `brain/src/lib.rs` (routes, group `serverless`); `ui/src/panels.rs` (`Serverless`); `pages/settings/src/lib.rs`
   (`Panel::Serverless`, `action.serverless`, privacy header on panel calls); `ui/settings-catalog.json` and

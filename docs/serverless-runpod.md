@@ -40,18 +40,13 @@ Not built yet: the chat itself on the endpoint. The "Add cloud brains" work adds
 (`brain/src/agent/remote.rs`, `Style::Lamplight`); `serverless::current` hands it the endpoint in the Rented brain
 slot, and `serverless::after_use` records each stretch of use.
 
-## The worker (not built here)
+## The worker
 
-The worker image is Lamplight's `llama-server` and nothing else that sends data out. It needs:
-
-- `llama-server` listening on `PORT`, with RunPod's health contract on `PORT_HEALTH`: 204 while the model loads, 200
-  when ready. Today `llama-server`'s `/health` answers 503 while loading, which RunPod reads as unhealthy, so this
-  needs a small change on Lamplight's side (ask A8 in [handoffs/between-projects.md](handoffs/between-projects.md)).
-- The model read from RunPod's cached model (host disk, fastest) or the container disk, not memory-mapped from a
-  network volume (the slowest way: 200 to 400 MB/s).
-- No usage data out: nothing in the image may phone home.
-
-Where the image lives (Lamplight's repository, or this one) is the owner's call.
+[cloud/runpod-worker/](../cloud/runpod-worker/README.md) (kept in this repository, the owner's pick, 7 Dec 2026): an
+image with a Lamplight release as published, Lightsmith's small health answerer (RunPod wants 204 while loading;
+`llama-server` answers 503, so the answerer translates), and a start script (`--no-mmap`, `--no-webui`, nothing
+downloaded or reported at run time). Ask A8 to Lamplight stays open: a 204 from Lamplight itself would make the
+answerer unneeded.
 
 ## Costs found (research, 6 Dec 2026)
 

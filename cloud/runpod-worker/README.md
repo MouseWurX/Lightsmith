@@ -1,0 +1,51 @@
+# Lamplight serverless worker for RunPod
+
+A RunPod serverless worker that runs a big open model with Lamplight, for Lightsmith's **Serverless cloud GPUs**
+(see [docs/serverless-runpod.md](../../docs/serverless-runpod.md)). The owner chose to keep it in this repository
+(7 Dec 2026).
+
+What is in the image:
+
+- A **Lamplight release as published**, downloaded at build time and checked against its SHA-256. Nothing from the
+  engine is patched, rebuilt or copied into this repository.
+- **lightsmith-runpod-health** (`health/`): answers RunPod's health check on `PORT_HEALTH`. RunPod wants 204 while a
+  worker starts and 200 when ready; Lamplight's `/health` answers 503 while the model loads. This asks Lamplight's
+  `/health` on 127.0.0.1 and answers in RunPod's terms. It talks to nothing else.
+- **start.sh**: finds the model, starts the health answerer, then `llama-server` with `--no-mmap` (read once into
+  memory, not paged in over a network volume) and `--no-webui`.
+
+No data out: nothing in the image downloads at run time or sends usage data (`HF_HUB_OFFLINE=1`, no Hugging Face
+download flags).
+
+## Build
+
+From the repository root, with the Linux x64 CUDA archive of a Lamplight release:
+
+    docker build -f cloud/runpod-worker/Dockerfile \
+      --build-arg LAMPLIGHT_URL=https://... --build-arg LAMPLIGHT_SHA256=... \
+      -t lightsmith-lamplight-worker .
+
+RunPod can also build it straight from this repository (endpoint, Deploy from GitHub, Dockerfile path
+`cloud/runpod-worker/Dockerfile`, with the two build arguments).
+
+## The endpoint on RunPod
+
+Make it by hand, only with the owner's go (it costs money):
+
+- Serverless, New endpoint, type **Load balancing**.
+- GPU: one H200 (141 GB) for Qwen3.8-Flash-Next at about 4 bits.
+- Environment: `PORT=8080`, `PORT_HEALTH=8081`, and `MODEL_PATH` (or leave it empty to use the first `.gguf` under
+  `/runpod-volume`). Optional: `CONTEXT`, `GPU_LAYERS`, `LAMPLIGHT_ARGS`.
+- Expose HTTP ports 8080 and 8081.
+- Model: RunPod's cached model (fastest) or a network volume holding the GGUF.
+- Max workers 1, active workers 0 (pay only while it works), idle timeout to taste: it is billed.
+
+Then add it in Lightsmith: Settings, Models, Serverless cloud GPUs, Add an endpoint.
+
+## Tested
+
+- `cargo test -p lightsmith-runpod-health`: engine answers become RunPod's, a stand-in engine on this machine, only
+  the health path answered, one request end to end.
+- `sh -n start.sh`.
+- Not yet tested: the image build (no Docker daemon in the cloud session) and a real worker on RunPod. Unproven in
+  our lab, as we have yet to test.
