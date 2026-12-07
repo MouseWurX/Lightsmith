@@ -41,7 +41,8 @@ overspeed" (gear down faster than 100 m/s). Thresholds are first guesses; unprov
 
 ## Voice commands (2026-12-07, #61 merged)
 
-- Voice commands switch (off by default, saved): hold the push-to-talk key (default `mouse5`), speak, let go. Speech
+- Voice commands switch (off by default, saved): hold the push-to-talk button (default `mouse5`; "Push-to-talk button",
+  Change, then press any key or mouse button 3 to 5; Escape cancels), speak, let go. Speech
   goes to the brain's `/api/transcribe`; `command.rs` turns the words into a command; the reply is spoken.
 - Game actions (`live/action.rs`, `TriggerGameAction`): navigation, SCM, mining, salvage, scanning and quantum modes,
   engage quantum, gear up and down, lights on and off, flight ready, power on and off. Only that list is ever sent

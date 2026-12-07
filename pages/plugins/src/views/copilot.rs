@@ -108,6 +108,8 @@ pub struct CopilotView {
     commands_on: bool,
     /// Push-to-talk key, by name.
     ptt: String,
+    /// Waiting for you to press the new push-to-talk key or button.
+    ptt_capture: bool,
     limiter_up: String,
     limiter_down: String,
     /// Your macros, one per line.
@@ -150,6 +152,7 @@ impl CopilotView {
             listener: None,
             commands_on: false,
             ptt: DEFAULT_PTT.to_string(),
+            ptt_capture: false,
             limiter_up: "mwheel_up".to_string(),
             limiter_down: "mwheel_down".to_string(),
             macros_text: String::new(),
@@ -373,6 +376,13 @@ impl CopilotView {
         b
     }
 
+    /// Tells a running listener about a new push-to-talk key.
+    fn set_ptt(&self) {
+        if let (Some(l), Some(k)) = (&self.listener, keys::parse(&self.ptt)) {
+            if let Ok(mut s) = l.setup.lock() { s.key = k; }
+        }
+    }
+
     fn apply_binds(&self) {
         if let Some(h) = &self.hands { h.send(macros::Job::Binds(self.binds())); }
     }
@@ -432,6 +442,26 @@ impl CopilotView {
                 self.game_actions(on);
                 if on { self.start_listening(cx); } else { self.listener = None; }
             }
+            if self.ptt_capture {
+                match ui.input(|i| captured(&i.events)) {
+                    Some(Some(k)) => { self.ptt = k; self.ptt_capture = false; self.save_settings(); self.set_ptt(); }
+                    Some(None) => self.ptt_capture = false,
+                    None => ui.ctx().request_repaint(),
+                }
+            }
+            let capturing = self.ptt_capture;
+            let shown = key_label(&self.ptt);
+            setting_row(ui, "Push-to-talk button",
+                "Hold it to speak a command, then let go. Any key or mouse button except left and right click; mouse button 5 unless you change it.",
+                |ui| {
+                    if capturing {
+                        if button(ui, Kind::Secondary, Some("close"), "Cancel").clicked() { self.ptt_capture = false; }
+                        ui.label(RichText::new("Press a key or mouse button").size(BODY).color(widgets::theme(ui).text));
+                    } else {
+                        if button(ui, Kind::Secondary, None, "Change").clicked() { self.ptt_capture = true; }
+                        ui.label(RichText::new(&shown).size(BODY).color(widgets::theme(ui).text));
+                    }
+                });
             pad(ui, |ui| {
                 if !ready { muted(ui, keys::UNAVAILABLE); }
                 if let Some((s, n)) = &self.commands_note { badge(ui, *s, n); }
@@ -450,11 +480,6 @@ impl CopilotView {
                     r.lost_focus() && keys::parse(value).is_some()
                 };
                 egui::Grid::new("sc-copilot-keys").num_columns(2).spacing([SPACE[3], SPACE[1]]).show(ui, |ui| {
-                    if key_field(ui, "Push-to-talk key", &mut self.ptt) {
-                        self.save_settings();
-                        if let (Some(l), Some(k)) = (&self.listener, keys::parse(&self.ptt)) { if let Ok(mut s) = l.setup.lock() { s.key = k; } }
-                    }
-                    ui.end_row();
                     if key_field(ui, "Speed limiter up", &mut self.limiter_up) { self.save_settings(); self.apply_binds(); }
                     ui.end_row();
                     if key_field(ui, "Speed limiter down", &mut self.limiter_down) { self.save_settings(); self.apply_binds(); }
@@ -685,6 +710,37 @@ impl Page for CopilotView {
     }
 }
 
+/// The push-to-talk key from what you just pressed: Some(Some(name)) for a key or mouse button 3 to 5, Some(None) for
+/// Escape (cancel), None while nothing usable was pressed. Left and right click are ignored: the game needs them.
+pub fn captured(events: &[egui::Event]) -> Option<Option<String>> {
+    for e in events {
+        match e {
+            egui::Event::Key { key: egui::Key::Escape, pressed: true, .. } => return Some(None),
+            egui::Event::Key { key, pressed: true, .. } => {
+                let name = key.name().to_ascii_lowercase();
+                if keys::parse(&name).is_some() { return Some(Some(name)); }
+            }
+            egui::Event::PointerButton { button, pressed: true, .. } => match button {
+                egui::PointerButton::Middle => return Some(Some("mouse3".into())),
+                egui::PointerButton::Extra1 => return Some(Some("mouse4".into())),
+                egui::PointerButton::Extra2 => return Some(Some("mouse5".into())),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A key name as people say it: "mouse5" -> "Mouse button 5", "f" -> "F", "lshift" -> "LSHIFT".
+pub fn key_label(name: &str) -> String {
+    let n = name.trim();
+    match n.strip_prefix("mouse") {
+        Some(b) if b.parse::<u8>().is_ok() => format!("Mouse button {b}"),
+        _ => n.to_ascii_uppercase(),
+    }
+}
+
 /// Plays a feed through the engine at the pace of its timestamps. Returns false if the page went away.
 /// Callouts also go to `voice`, to be spoken.
 pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, voice: Option<&Sender<Callout>>, stop: &AtomicBool, tx: &Sender<Msg>, wake: &dyn Fn()) -> bool {
@@ -833,6 +889,21 @@ mod tests {
         let stop = AtomicBool::new(true);
         assert!(play(&mut replay, Callouts::new(vec![], Settings::default()), &AtomicBool::new(false), None, &stop, &tx, &|| {}));
         assert!(matches!(rx.try_recv(), Ok(Msg::Done { stopped: true })));
+    }
+
+    #[test]
+    fn the_push_to_talk_key_is_set_by_pressing_it() {
+        use egui::{Event, Key as K, Modifiers, PointerButton, Pos2};
+        let key = |k: K| Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+        let click = |b: PointerButton| Event::PointerButton { pos: Pos2::ZERO, button: b, pressed: true, modifiers: Modifiers::NONE };
+        assert_eq!(captured(&[click(PointerButton::Primary), click(PointerButton::Extra2)]), Some(Some("mouse5".into())), "left click is skipped");
+        assert_eq!(captured(&[key(K::F)]), Some(Some("f".into())));
+        assert_eq!(captured(&[key(K::F13)]), Some(Some("f13".into())));
+        assert_eq!(captured(&[key(K::ArrowUp)]), Some(Some("up".into())));
+        assert_eq!(captured(&[key(K::Escape)]), Some(None));
+        assert_eq!(captured(&[click(PointerButton::Secondary)]), None);
+        assert_eq!(key_label("mouse5"), "Mouse button 5");
+        assert_eq!(key_label("f"), "F");
     }
 
     #[test]
