@@ -478,3 +478,26 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     assert_eq!(run(sized), serde_json::json!(65536));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A small memory where the system prompt and tools take most of it (8K, found on npc Dec 7): a trim keeps the
+/// recent exchanges that fit in what is left, never the whole history, and the request still fits.
+#[test]
+fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-small-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" }, "sessionCtx": { "normal": 8192 } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let words = "word ".repeat(60); // about 100 tokens a message
+    let history: Vec<Value> = (0..20).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}: {words}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}: {words}") })]).collect();
+    let mut script = Script { replies: &[], next: 0, results: Vec::new() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let (sent, _) = flow::replay(&env, history, "What did I ask last?", "low", &mut script, &mut clock).expect("the turn runs");
+    let msgs = sent[0]["messages"].as_array().cloned().unwrap_or_default();
+    let kept = msgs.iter().filter(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Question ") || c.starts_with("Answer "))).count();
+    assert!(kept >= 4, "kept {kept} old messages");
+    assert!(kept < 40, "some old messages left");
+    assert!(msgs.iter().any(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Answer 19:"))), "the latest exchange stays");
+    assert!(sent[0].to_string().len() / 3 < 8192 * 3 / 4, "the request fits");
+    let _ = std::fs::remove_dir_all(&root);
+}

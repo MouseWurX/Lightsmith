@@ -1135,6 +1135,7 @@ pub fn use_run(b: &Brain, c: &Call) -> Reply {
         }
         "mix" => format!(" A mix of {from_name}."),
         "stack" => " Stacked layers: expect rambling until it's taught back.".into(),
+        "heal" => " Healed after its cut (scales and norms tuned toward the full model).".into(),
         _ => String::new(),
     };
     let from_part = match get(t, "from").filter(|f| truthy(Some(f))) {
