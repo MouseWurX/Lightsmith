@@ -860,6 +860,29 @@ PY
 fi
 
 publish_tested
+# --- 7 Dec (Lightsmith): the Forge ways blend, stitch and fewer experts. run.sh does the plumbing; each way's science is its
+# own script in pod/ (blend.py, stitch.py, fewer.py), which the Models project writes to the contract in pod/WAYS.md. A way
+# whose script is not here stops the run before anything is cut (the Lab's purchase card already refuses such a plan).
+way_script() { [ -f $POD/$1.py ] || die "plan.$1 needs pod/$1.py, which this Forge build does not have yet (see pod/WAYS.md)"; }
+# a model named in the plan as forge:<name> (full weights on the volume) or hf:<owner/repo> (downloaded through the watchdog)
+way_model() {
+  case "$1" in
+    forge:*) local d=$S/bobs/${1#forge:}/model; [ -f $d/config.json ] || die "$1: its full weights are not on the volume"; readlink -f $d ;;
+    hf:*) local r=${1#hf:}; local d=$S/way-in/${r//\//_}; [ -f $d/config.json ] || dl_watched "$r" --local-dir $d || die "$1: download failed (see out/hf-dl.log)"; echo $d ;;
+    *) die "$1: name a model as forge:<name> or hf:<owner/repo>" ;;
+  esac
+}
+STITCHED=
+if [ -n "$(plan ".get('stitch')")" ]; then
+  way_script stitch
+  EXP=(); for e in $(plan "['stitch']['experts']" | python3 -c "import json,sys; print(' '.join(json.load(sys.stdin)))"); do EXP+=("$(way_model "$e")"); done
+  [ ${#EXP[@]} -ge 2 ] || die "plan.stitch needs at least two models"
+  status cut "stitching ${#EXP[@]} models in as experts"
+  python3 stitch.py --experts "$(IFS=,; echo "${EXP[*]}")" --base "$TEACHER_DIR" --out $W/stitched --report $OUT/stitch-report.json || die "stitch"
+  STITCHED=$W/stitched
+fi
+[ -n "$(plan ".get('fewer')")" ] && way_script fewer
+[ -n "$(plan ".get('blend')")" ] && way_script blend
 # --- the rungs ---
 N=$(plan "['rungs'].__len__()")
 for i in $(seq 0 $((N-1))); do
@@ -882,6 +905,10 @@ PY
   rm -rf $OUT/$NAME $W/healed-$NAME  # a restart redoes this rung from the cut (a raw export or a half heal is not kept)
   if [ "$FROM" = "teacher" ]; then SRC=$TEACHER_DIR; elif [[ "$FROM" == */* ]]; then SRC=$S/$FROM; [ -f $SRC/../counts-$(basename $FROM | sed s/healed-//).json ] && COUNTS=$SRC/../counts-$(basename $FROM | sed s/healed-//).json; else SRC=$W/healed-$FROM; [ -f $W/counts-$FROM.json ] && COUNTS=$W/counts-$FROM.json; fi
   [ -d "$SRC" ] || die "$NAME: source $FROM is missing"
+  if [ -n "$STITCHED" ] && [ "$i" = 0 ]; then
+    # plan.stitch: the first model is the stitched one, whole (no experts cut); it is taught back like any cut
+    status cut "$NAME: the stitched model, every expert kept"; rm -rf $W/cut-$NAME; cp -r $STITCHED $W/cut-$NAME
+  else
   status cut "$NAME: keeping $KEEP of the experts in $FROM"   # "cover" = the coverage rule decides the number
   # a complete cut from an earlier run of this session is reused (a restart should not redo 14 minutes of cutting)
   # (a fold rung's cut only counts as finished once the fold has marked it; a half-folded cut is made again)
@@ -919,6 +946,12 @@ PY
       status cut "$NAME: folding the dropped experts into the kept ones"
       python3 fold.py --src $SRC --cut $W/cut-$NAME --counts "$FOLDC" || die "$NAME fold"
     fi
+  fi
+  fi
+  # plan.fewer: the model is taught back with fewer experts per word (fewer.py sets it up in the cut, the heal follows)
+  if [ -n "$(plan ".get('fewer')")" ]; then
+    mkdir -p $OUT/$NAME;     status heal "$NAME: set up for $(plan "['fewer']['top_k']") experts per word"
+    python3 fewer.py --model $W/cut-$NAME --top-k $(plan "['fewer']['top_k']") --check-at "$(plan "['fewer'].get('check_at',[])" | python3 -c "import json,sys; print(','.join(str(int(x)) for x in json.load(sys.stdin)))")" --report $OUT/$NAME/fewer-report.json || die "$NAME fewer"
   fi
   status heal "$NAME: healing against the teacher"
   kernels_ready
@@ -969,6 +1002,14 @@ PY
     if python3 surgery.py --model $W/healed-$NAME --edits $IN/surgery.json --out $W/surg-$NAME > $OUT/$NAME/surgery.log 2>&1; then
       cp $W/surg-$NAME/surgery-report.json $OUT/$NAME/; rm -rf $W/healed-$NAME; mv $W/surg-$NAME $W/healed-$NAME; echo "$NAME: surgery baked"
     else rm -rf $W/surg-$NAME; echo "$NAME: surgery failed (out/$NAME/surgery.log), the brain stays as it was"; tail -3 $OUT/$NAME/surgery.log; fi
+  fi
+  # plan.blend: this model blended with another cut from the same parent ($SRC), in place, before it is counted and exported
+  if [ -z "${RAW:-}" ] && [ -n "$(plan ".get('blend')")" ]; then
+    BW=$(way_model "$(plan "['blend']['with']")")
+    status heal "$NAME: blending with $(plan "['blend']['with']")"
+    if python3 blend.py --a $W/healed-$NAME --b "$BW" --parent "$SRC" --share $(plan "['blend'].get('share',0.5)") --out $W/blend-$NAME --report $OUT/$NAME/blend-report.json; then
+      rm -rf $W/healed-$NAME; mv $W/blend-$NAME $W/healed-$NAME
+    else die "$NAME blend"; fi
   fi
   status count "$NAME: counting which experts it uses now"
   python3 count.py --model $W/healed-$NAME --lessons $IN --out $W/counts-$NAME.json --cache $CACHE $GEN $REAP --lessons-max $( [ -n "${RAW:-}" ] && echo 300 || echo 600 ) || echo "count failed for $NAME (next rung will use the plan's counts)"

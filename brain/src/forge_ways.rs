@@ -1,12 +1,12 @@
 // The Forge's four rented ways that Bob left "not ready" (Lab gap list item 12, 7 Dec 2026): fold experts, blend two
 // models cut from one parent, stitch whole models in as experts, and teach a model to need fewer experts per word.
-// Plus the rental watchdog (download floor and quiet stop, Models' kit-common/safety.sh) shown on the Forge's run card.
+// Plus the rental watchdog (download floor and quiet stop, model-lab/kit-common/safety.sh) on the Forge's run card.
 //
-// Lightsmith's side only: the method cards, the plan fields, the gate on the purchase card and the watchdog's own
-// files read back. The steps on the rented GPU belong to the Forge, which the Models project owns. A way is ready when
-// the Forge folder next to this copy has that step's script (forge/pod/<way>.py); until then its card says it waits on
-// the Forge, its plan can still be written and saved, and the purchase card refuses to start it. Nothing here rents,
-// starts or stops anything. Contract with Models: docs/handoffs/between-projects.md (A6, A7).
+// Here: the method cards, the plan fields, the gate on the purchase card and the watchdog's files read back. The Forge
+// itself is in model-lab/ (Lightsmith's); run.sh runs each way, and each way's science is its own script in forge/pod/
+// from the Models project (contract: model-lab/forge/pod/WAYS.md). A way is ready when that script is there; until then
+// its card says it waits, its plan can still be written and saved, and the purchase card refuses to start it. Nothing
+// here rents, starts or stops anything (that is forge_run.rs). Asks: docs/handoffs/between-projects.md (G12).
 
 use crate::js::{self, get, truthy};
 use crate::{Brain, Call, Reply};
@@ -22,7 +22,7 @@ pub fn way_ready(dir: &str, way: &str) -> bool {
     !dir.is_empty() && js::exists(&Path::new(dir).join("forge").join("pod").join(script))
 }
 
-const WAITING: &str = "Waiting on the Forge: the Models project has not added this step yet. You can write and save a plan for it now; the purchase card starts it once the Forge can run it.";
+const WAITING: &str = "Waiting on the Forge: the recipe for this way (its script, from the Models project) is not here yet. You can write and save a plan for it now; the purchase card starts it once the Forge can run it.";
 
 fn waiting_why(way: &str) -> &'static str {
     match way {
@@ -120,7 +120,7 @@ pub fn ways_to_plan(form: &Value, folded: bool, start_pick: &str, plan: &mut Map
             problems.push("Stitch: pick at least two models to become the experts.".into());
         }
         plan.insert("stitch".into(), json!({ "experts": experts }));
-        notes.push("Stitching makes a new mixture-of-experts model whose experts are whole models, with a new router. The seams show until it is taught back, so every model in this run is healed after the stitch.".into());
+        notes.push("Stitching makes a new mixture-of-experts model whose experts are whole models, with a new router. The first model in this run is the stitched one, whole (its experts are not cut), and the seams show until it is taught back, so it is healed like any cut.".into());
     }
     if let Some(fw) = form.get("fewer").filter(|v| truthy(Some(v)) && v.is_object()) {
         match int_in(get(fw, "top_k"), 1.0, 64.0) {
@@ -156,7 +156,7 @@ pub fn waiting_problems(plan: &Value, dir: &str, found: bool) -> Vec<String> {
     ways_in(plan)
         .into_iter()
         .filter(|w| !way_ready(dir, w))
-        .map(|w| format!("This plan asks the Forge to {}, and this Forge can't do that yet (it waits on the Models project). The plan stays saved until the Forge update.", plain_name(w)))
+        .map(|w| format!("This plan asks the Forge to {}, and this Forge can't do that yet (its recipe, from the Models project, is not here). The plan stays saved until it is.", plain_name(w)))
         .collect()
 }
 
