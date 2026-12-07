@@ -193,6 +193,9 @@ impl Groups {
                 }
             })));
         }
+        if let Some(t) = lookup_tool(env) {
+            list.push(t);
+        }
         Ok(list)
     }
 }
@@ -297,4 +300,28 @@ pub fn offer_needed(env: &Env) -> bool {
 /// Bob's Hand tools (brain.js HAND_TOOLS), for the old-results check.
 pub fn hand_tool(name: &str) -> bool {
     words::HAND_TOOLS.split(' ').any(|t| t == name)
+}
+
+/// Lightsmith's lookup tool (knowledge.rs), last in the list so the tools before it stay as Bob sends them. Offered
+/// only with "knowledgeLookup" on and something to search (an installed plugin's facts, Topics or older chat); off by
+/// default, so a default home's requests are unchanged. Worked out once per run with the rest of the list.
+pub fn lookup_tool(env: &Env) -> Option<Value> {
+    if !crate::knowledge::tool_on(&env.cfg) {
+        return None;
+    }
+    let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&env.home));
+    let past = crate::knowledge::past_shelf(&env.home.data_dir);
+    if shelf.facts.is_empty() && past.facts.is_empty() {
+        return None;
+    }
+    let names: Vec<&str> = shelf.plugins.iter().map(|p| p.1.as_str()).collect();
+    let what = if names.is_empty() { String::new() } else { format!("facts installed with these plugins ({}), and ", names.join(", ")) };
+    Some(tidy_schema(&json!({
+        "type": "function",
+        "function": {
+            "name": "lookup",
+            "description": format!("Look up {what}what was said in earlier chats and Topics that are no longer in view. Use it before answering about those subjects or about past decisions. Say which game patch a fact is for. If it finds nothing, say you don't know."),
+            "parameters": { "type": "object", "properties": { "query": { "type": "string", "description": "What to look up, in a few key words (names, numbers)" } }, "required": ["query"] }
+        }
+    })))
 }
