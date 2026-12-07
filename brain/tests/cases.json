@@ -3,7 +3,8 @@
   "ignore": {
     "/api/settings": {
       "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains",
-      "/knowledgeLookup": "Lightsmith's own switch (knowledge.rs, library.rs); Bob has no lookup"
+      "/knowledgeLookup": "Lightsmith's own switch (knowledge.rs, library.rs); Bob has no lookup",
+      "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills"
     },
     "/api/status": {
       "/version": "Node's build number; Lightsmith has its own"
@@ -75,6 +76,9 @@
       "/keepFiles/0/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/1/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder",
       "/keepFiles/2/id": "a keep file's id is the sha1 of its full path, which is each home copy's own temp folder"
+    },
+    "/api/lab": {
+      "/heldOut": "Lightsmith adds the held-out jobs test (Models gap list item 16); Bob's Lab has none"
     }
   },
   "masks": {

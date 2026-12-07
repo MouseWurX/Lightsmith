@@ -46,3 +46,10 @@ which one it replaces. Format: date, decision, why.
   in-memory index. The owner chose to put benchmark questions and answers in too, as a pack of their own that can be
   ticked off; runs made with lookup on are labelled knowledge system tests, never the model's own score. Facts still
   never go into training. Handoff: `docs/handoffs/knowledge-library.md`.
+- **2026-12-07. Skills are harness instructions, not training.** How-to-work knowledge (reviewing, citing, Lean proofs,
+  model work) ships as short Markdown skills the harness loads on demand (`brain/skills/`, `brain/src/skills.rs`),
+  editable at any time and working with every model. Training is kept for what a small model still fails after a skill
+  is tried (the Lab quiz decides). Each job's own skill loads by itself; topic skills are picked by the model from a
+  one-line list (`use_skill`) or forced with `/name`; the app never guesses with hints of its own. Nothing goes into the
+  system prompt, so the engine's prompt cache holds. The tool-packs switch, also labelled "Skills" before, is now
+  "Tool packs".
