@@ -7,7 +7,7 @@ reference only and is not changed here.
 
 ## Where it stands
 
-- Done in code. Unit, integration and parity tests pass on Linux; the network recording passes on Linux (below).
+- Done in code. The full verify command passes on Linux; the network recording passes on Linux (below).
 - Not yet checked in the app. The Lab parts (`lab_run.rs`, `lab_challenge.rs`, `lab_survey.rs`) need the owner's review.
 
 ## What it does
@@ -23,6 +23,13 @@ reference only and is not changed here.
   Mesh choice" has nothing to apply to. The one Blender piece was the MCP preset that installs the third-party
   `blender-mcp` add-on; it is no longer offered (`hands.rs mcp_presets`). Servers a person already added are kept.
 - Not touched: the engine launcher. Lamplight, whisper.cpp, sd.cpp, Piper, Kokoro, FFmpeg send nothing (the scan).
+
+## Tests changed
+
+- `brain/tests/lab_survey.rs` (Lab): the "survey writes nothing" snapshot leaves out `office-profile`, LibreOffice's
+  own working folder, where Lightsmith now writes its settings first.
+- `pages/tools/tests/tools.rs`: the preset step uses Unreal's preset; asking for the Blender one changes nothing.
+- `brain/tests/golden/hands.json`, `fresh.json`: the Blender preset taken out, with a parity ignore in `cases.json`.
 
 ## Network recording
 
