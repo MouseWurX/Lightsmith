@@ -84,14 +84,36 @@ pub fn sampling_for(model: &str, tools: bool, think: Think, coding: bool) -> Vec
 
 /// model-family.js thinkKwargs, the part at the top of the request: Qwen 4 reads reasoning_effort there (inside
 /// chat_template_kwargs alone the engine answers HTTP 500).
+///
+/// Owner's rule (Dec 7 2026): every Qwen 4 request names its effort, because one that names none thinks at Qwen 4's
+/// maximum. Planning and reviewing steps think at low or medium, doing steps (tool steps, drafts, fixes, the answer)
+/// have thinking off, never higher, at every Effort. A deliberate difference from Bob, whose thinkKwargs sends nothing
+/// for thinking on (and xhigh for High). `body` refuses a Qwen 4 request without one (`qwen4_effort_problem`).
 pub fn think_top(family: Option<&str>, think: Think) -> Option<&'static str> {
     if family != Some("qwen4") {
         return None;
     }
-    match think {
-        Think::Off => Some("off"),
-        Think::High => Some("xhigh"),
-        _ => None,
+    Some(match think {
+        Think::Off => "off",
+        Think::Own | Think::On => "low",
+        Think::Medium | Think::High => "medium",
+    })
+}
+
+/// The reasoning_effort values a Qwen 4 request may carry (owner's rule, Dec 7 2026): never Qwen 4's maximum.
+pub const QWEN4_EFFORTS: [&str; 3] = ["off", "low", "medium"];
+
+/// What is wrong with a request body's thinking for Qwen 4, if anything: a Qwen 4 request with no reasoning_effort
+/// (Qwen 4 then thinks at its maximum) or one above medium. Nothing for other brains.
+pub fn qwen4_effort_problem(body: &Value) -> Option<String> {
+    let model = body.get("model").and_then(Value::as_str).unwrap_or("");
+    if family_of(model) != Some("qwen4") {
+        return None;
+    }
+    match body.get("reasoning_effort").and_then(Value::as_str) {
+        None => Some(format!("a Qwen 4 request ({model}) with no reasoning_effort, which would think at its maximum")),
+        Some(e) if !QWEN4_EFFORTS.contains(&e) => Some(format!("a Qwen 4 request ({model}) with reasoning_effort {e}; only off, low or medium are allowed")),
+        Some(_) => None,
     }
 }
 
@@ -234,7 +256,11 @@ pub fn body(ask: &Ask) -> Built<Value> {
     if let Some(effort) = think_top(family_of(ask.model), ask.think) {
         b.insert("reasoning_effort".into(), json!(effort));
     }
-    Ok(Value::Object(b))
+    let b = Value::Object(b);
+    if let Some(problem) = qwen4_effort_problem(&b) {
+        return unsupported(&problem);
+    }
+    Ok(b)
 }
 
 #[cfg(test)]
@@ -249,9 +275,29 @@ mod qwen4_tests {
         assert!(off.contains(&("temperature", 0.7)) && off.contains(&("top_p", 0.8)) && off.contains(&("presence_penalty", 1.5)));
         assert_eq!(think_kwargs(Some("qwen4"), Think::Off), None);
         assert_eq!(think_top(Some("qwen4"), Think::Off), Some("off"));
-        assert_eq!(think_top(Some("qwen4"), Think::High), Some("xhigh"));
-        assert_eq!(think_top(Some("qwen4"), Think::Own), None);
+        assert_eq!(think_top(Some("qwen4"), Think::High), Some("medium"));
+        assert_eq!(think_top(Some("qwen4"), Think::Medium), Some("medium"));
+        assert_eq!(think_top(Some("qwen4"), Think::On), Some("low"));
+        assert_eq!(think_top(Some("qwen4"), Think::Own), Some("low"));
         assert_eq!(think_top(Some("qwen3.5"), Think::Off), None);
         assert_eq!(think_kwargs(Some("qwen3.5"), Think::Off), Some(json!({ "enable_thinking": false })));
+    }
+
+    /// Every thinking setting, on every spelling of a Qwen 4 name, sends off, low or medium; a body without one, or
+    /// with a higher one, is caught.
+    #[test]
+    fn every_qwen4_request_names_its_effort() {
+        for model in ["qwen4-35b-a3b", "Qwen4 9B", "qwen_4:27b", "hf.co/x/Qwen-4-35B-A3B-GGUF:Q4_K_M"] {
+            for think in [Think::Own, Think::Off, Think::On, Think::Medium, Think::High] {
+                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false }).expect("builds");
+                let e = b["reasoning_effort"].as_str().unwrap_or_else(|| panic!("{model} {think:?}: no reasoning_effort"));
+                assert!(QWEN4_EFFORTS.contains(&e), "{model} {think:?}: {e}");
+                assert_eq!(e == "off", think == Think::Off, "{model} {think:?}: {e}");
+            }
+        }
+        assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b" })).is_some());
+        assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "xhigh" })).is_some());
+        assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "high" })).is_some());
+        assert!(qwen4_effort_problem(&json!({ "model": "qwen3.6:27b" })).is_none());
     }
 }

@@ -193,12 +193,18 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
 
 /// One recorded case, turn by turn. Returns how many requests matched, or what went wrong.
 fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), String> {
+    replay_case_as(file, default_clock, false)
+}
+
+/// One recorded case. With `qwen4`, each request is checked against Node's request of the same step with `qwen4_step`
+/// instead of byte for byte.
+fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usize, usize), String> {
     let case = read(file);
     let name = case["case"].as_str().unwrap_or("?").to_string();
     if LIVE_ONLY.iter().any(|(c, _)| *c == name) {
         return Ok((0, 0));
     }
-    let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}{}", std::process::id(), if qwen4 { "-qwen4" } else { "" }));
     let _ = std::fs::remove_dir_all(&root);
     let (cfg, home) = home_for(&case, &root);
     let env = Env {
@@ -237,6 +243,11 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
             let want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
             for (k, w) in want.iter().enumerate() {
                 let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                if qwen4 {
+                    qwen4_step(&case, turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                    matched += 1;
+                    continue;
+                }
                 if let Some(d) = deliberate(&case, turn, w, g) {
                     d.map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                     deliberate_count += 1;
@@ -281,6 +292,53 @@ fn requests_match_node_byte_for_byte() {
         let _ = std::fs::remove_dir_all(&dir); // a live recording, not the golden files
     }
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
+}
+
+/// Owner's rule (Dec 7 2026): planning and reviewing may think, doing doesn't, and every Qwen 4 request names its
+/// reasoning_effort (one that names none thinks at Qwen 4's maximum). One step of Bob's Effort workflows as Lightsmith
+/// sends it, rebuilt for Qwen 4 with the same thinking switch: where Bob's step thinks (planning,
+/// reviewing) ours says low or medium; where it doesn't (doing, and Max's steps and answer under the Dec 1 rule) off.
+fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<(), String> {
+    use lightsmith_brain::agent::request::{self, Ask, Think};
+    let off = ours.get("chat_template_kwargs") == Some(&serde_json::json!({ "enable_thinking": false }));
+    // Thinking on is rebuilt at its highest setting (High), the worst case for the cap.
+    let think = if off { Think::Off } else { Think::High };
+    let q = request::body(&Ask { model: "qwen4-35b-a3b", messages: &[], tools: &[], loaded_ctx: None, think, coding: false }).map_err(|e| e.to_string())?;
+    if let Some(problem) = request::qwen4_effort_problem(&q) {
+        return Err(problem);
+    }
+    let effort = q["reasoning_effort"].as_str().unwrap_or("");
+    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
+    let node_thinks = node.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
+    if node_thinks != !off && !solo_max {
+        return Err(format!("Bob's step {} but ours {}", if node_thinks { "thinks" } else { "doesn't" }, if off { "doesn't" } else { "thinks" }));
+    }
+    match (off, effort) {
+        (true, "off") | (false, "low" | "medium") => Ok(()),
+        _ => Err(format!("thinking {} sent Qwen 4 reasoning_effort {effort}", if off { "off" } else { "on" })),
+    }
+}
+
+/// Every recorded case (each Effort's workflow as Bob runs it: Low, Medium, High's moot, Max, and Effort on one brain
+/// at Medium, High and Max) played again: each step thinks where Bob's plans or reviews and not where it does, and
+/// the same step on Qwen 4 carries reasoning_effort low or medium, or off.
+#[test]
+fn every_effort_step_on_qwen4_names_its_reasoning_effort() {
+    let dir = Path::new(HERE).join("tests/golden/prompts");
+    let cases = read(&Path::new(HERE).join("tests/prompts/cases.json"));
+    let clock = cases["clock"].as_str().expect("cases.json has a clock").to_string();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+    files.sort();
+    let (mut total, mut failed) = (0, Vec::new());
+    for f in &files {
+        match replay_case_as(f, &clock, true) {
+            Ok((n, _)) => total += n,
+            Err(e) => failed.push(e),
+        }
+    }
+    eprintln!("prompts: {total} steps checked for Qwen 4's reasoning_effort");
+    assert!(failed.is_empty(), "{} of {} cases send a step wrong:\n{}", failed.len(), files.len(), failed.join("\n\n"));
+    assert!(total > 100, "only {total} steps checked");
 }
 
 #[test]
