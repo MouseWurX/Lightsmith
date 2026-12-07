@@ -1716,8 +1716,10 @@ name = "lightsmith-page-lab"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "egui_software_backend",
  "lightsmith-shell",
  "lightsmith-ui",
+ "resvg",
  "serde_json",
 ]
 
