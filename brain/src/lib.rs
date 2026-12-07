@@ -46,6 +46,7 @@ pub mod skills;
 pub mod library_get;
 pub mod lab_bench_import;
 pub mod lab_harbor;
+pub mod library_embed;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -428,6 +429,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/switch", handle: library::post_switch },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/remove", handle: library::post_remove },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/folder", handle: library_get::post_folder },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/meaning", handle: library_embed::post_meaning },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge/sources", handle: library_get::get_sources },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/sources/get", handle: library_get::post_get },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },

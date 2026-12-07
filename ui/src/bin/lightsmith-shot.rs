@@ -108,8 +108,8 @@ fn main() {
     shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); sv.show(c.ctx()); }).save_png(out.join("panel-serverless.png")).unwrap();
     // The knowledge library: two packs (one benchmark), sources with one downloading and one installed.
     let mut lib = panels::Library::open();
-    lib.answer("packs", Ok((200, json!({ "lookup": true, "packs": [
-        { "id": "wikipedia-physics", "name": "Wikipedia: physics", "kind": "reference", "facts": 412880, "built": "2026-12-07", "licence": "CC BY-SA 4.0", "on": true },
+    lib.answer("packs", Ok((200, json!({ "lookup": true, "embedModel": "embed-small", "packs": [
+        { "id": "wikipedia-physics", "name": "Wikipedia: physics", "kind": "reference", "facts": 412880, "built": "2026-12-07", "licence": "CC BY-SA 4.0", "on": true, "meaning": { "model": "embed-small", "count": 412880 } },
         { "id": "benchmark-sets", "name": "Benchmark sets", "kind": "benchmark", "facts": 698, "built": "2026-12-07", "licence": "Each set's own terms; kept on this computer", "on": false } ] }))));
     lib.answer("sources", Ok((200, json!({ "sources": [
         { "id": "wikipedia-physics", "name": "Wikipedia: physics", "size": "about 310 MB download", "helps": "GPQA Diamond, Humanity's Last Exam", "licence": "CC BY-SA 4.0", "credit": "Wikipedia contributors, packed by Kiwix", "about": "Wikipedia's articles on the subject, without pictures.", "installed": true },

@@ -98,6 +98,20 @@ the app downloads them on your computer for your own use and never redistributes
 - Needs Docker Desktop on the computer (the owner's call to install). SWE-bench images are large (several GB each);
   try a few tasks first. Not yet run against real Docker or a real task.
 
+## Meaning search (its own PR, after part 4)
+
+- `brain/src/library_embed.rs`; setting `knowledgeEmbedModel` ("Search by meaning", Tools, advanced, blank = off).
+- Library panel: each pack shows "Build meaning index" once a model is named; progress runs as the pack's job.
+  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be an npc queue job (a curl to the
+  app's local address).
+- Engine: `Engines.embed` (tag `-embed`, port `embedPort` else the main port plus two, files
+  `llama-server-embed.*`), `Opts.embed` adds `--embedding`. Always on the processor for now: unproven in our lab, as
+  we have yet to test, whether a small model on the card is worth the memory it takes from the brain.
+- Speed: brute-force dot products over signed bytes. About 400,000 pieces of 384 numbers is 150 MB in memory per
+  pack; fine on npc, but untested.
+- Not yet checked: any real embedding model on Lamplight, the lift on any benchmark (run Benchmarks with and without
+  lookup, once with meaning search and once without).
+
 ## Checked
 
 - Unit tests: library.rs (build, search, odd query characters, tick off, rebuild and failed rebuild, several packs

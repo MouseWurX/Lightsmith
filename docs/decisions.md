@@ -57,3 +57,12 @@ which one it replaces. Format: date, decision, why.
   works and a person can use it easily in the app; the Lab left ARCHITECTURE.md's review-required areas (spending
   money and renting machines stay there). Lab work, rentals and tests included, goes through the app's own Lab tools,
   not side scripts.
+- **2026-12-07. Search by meaning beside keyword search, with a swappable model.** The Models project's ask, which the
+  owner forwarded: lookups should find passages worded differently ("velocity" for "speed"). Each pack can carry a
+  vector for every piece (signed bytes, scaled to length 1, beside its tantivy index), and a lookup blends keyword and
+  meaning results by reciprocal rank fusion (k = 60), ties by pack and piece id so the prompt cache holds. The model
+  is whatever GGUF embedding model Settings > Tools > Search by meaning names (blank is off, the default); the Models
+  project picks it (Bob app/model-lab/specs/). It runs on its own Lamplight server through the engine launcher, always
+  on the processor, so it never takes the card from the brain. Vectors from one model are never compared with
+  another's. Brute force over the vectors, no approximate index, until a pack proves too slow.
+

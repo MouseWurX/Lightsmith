@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 396, "no setting is dropped (cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs and the knowledge library added Dec 7)");
+    assert_eq!(w.keys.len(), 397, "no setting is dropped (cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library and Search by meaning added Dec 7)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -341,6 +341,12 @@ fn the_knowledge_library_opens_its_panel_and_follows_a_running_job() {
     w.on_panel("get", Ok((400, json!({ "error": "no such source" }))));
     let Some(Panel::Library(l)) = w.panel.as_mut() else { panic!() };
     assert_eq!(l.note.1, "That did not work: no such source");
+    // A meaning index being built is followed like a download, and a refusal says why.
+    l.packs = json!({ "packs": [{ "id": "phys", "job": { "state": "busy", "says": "Building its meaning index: 32 of 900 pieces" } }], "embedModel": "embed-small" });
+    assert!(l.busy());
+    w.on_panel("meaning", Ok((200, json!({ "ok": false, "problems": ["Pick an embedding model in Settings > Tools > Search by meaning first."] }))));
+    let Some(Panel::Library(l)) = w.panel.as_mut() else { panic!() };
+    assert_eq!(l.note.1, "That did not work: Pick an embedding model in Settings > Tools > Search by meaning first.");
 }
 
 #[test]

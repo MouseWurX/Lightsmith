@@ -4,6 +4,7 @@
     "/api/settings": {
       "/cloudBrains": "Lightsmith's own switch (cloud_brains.rs); Bob has no cloud chat brains",
       "/knowledgeLookup": "Lightsmith's own switch (knowledge.rs, library.rs); Bob has no lookup",
+      "/knowledgeEmbedModel": "Lightsmith's own setting (library_embed.rs); Bob has no knowledge library",
       "/skills": "Lightsmith's own switch (skills.rs); Bob has no skills"
     },
     "/api/status": {

@@ -2557,6 +2557,16 @@
       "was": "New in Lightsmith"
     },
     {
+      "key": "knowledgeEmbedModel",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search by meaning",
+      "description": "An embedding model (a GGUF model name or file) that lets lookup also find passages worded differently, such as velocity for speed. Blank leaves it off. It runs on the processor beside your brain. A pack needs its meaning index built once in the Knowledge library.",
+      "type": "text",
+      "default": "",
+      "was": "New in Lightsmith"
+    },
+    {
       "key": "action.knowledgeLibrary",
       "section": "tools",
       "advanced": false,

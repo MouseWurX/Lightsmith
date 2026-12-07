@@ -409,7 +409,7 @@ pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let plugins: Vec<Value> = s.plugins.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
     // The knowledge library's pieces come back apart ("library"), each with its pack and kind; a plugin filter
     // keeps the answer to that plugin's facts only.
-    let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::library::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
+    let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::library_embed::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
     crate::Reply::ok(json!({ "facts": facts, "count": s.facts.len(), "plugins": plugins, "library": library, "problems": s.problems }))
 }
 

@@ -171,6 +171,11 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
     switches!(&[crate::cloud_brains::SWITCH]);
     // Look up knowledge (knowledge.rs, library.rs): Lightsmith's own switch, off by default.
     switches!(&[crate::knowledge::SWITCH]);
+    // Search by meaning (library_embed.rs): the embedding model; blank turns it off.
+    if is_str(b, crate::library_embed::SETTING) {
+        s.save(&json!({ crate::library_embed::SETTING: b[crate::library_embed::SETTING] }))?;
+        put(&mut out, crate::library_embed::SETTING, Out::View);
+    }
     if js_obj(b, "cloudHelpers") {
         s.save(&json!({ "cloudHelpers": b["cloudHelpers"] }))?;
         put(&mut out, "cloud", Out::Value(brains::cloud_status(&s.cfg, m)));

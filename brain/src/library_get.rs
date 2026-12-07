@@ -649,7 +649,7 @@ pub fn jobs() -> &'static Mutex<HashMap<String, Value>> {
     J.get_or_init(Default::default)
 }
 
-fn say(id: &str, state: &str, words: &str) {
+pub fn say(id: &str, state: &str, words: &str) {
     jobs().lock().unwrap_or_else(|e| e.into_inner()).insert(id.into(), json!({ "state": state, "says": words }));
 }
 
@@ -775,7 +775,7 @@ fn today() -> String {
     crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0))
 }
 
-fn busy(id: &str) -> bool {
+pub fn busy(id: &str) -> bool {
     jobs().lock().unwrap_or_else(|e| e.into_inner()).get(id).is_some_and(|j| j["state"] == "busy")
 }
 
