@@ -373,7 +373,7 @@ mod tests {
         let linux = machine("linux", None);
         let e = engine_for(&linux, "brainengine").unwrap();
         let tag = e["tag"].as_str().unwrap().to_string();
-        let url = format!("https://api.github.com/repos/MouseWurX/Bob/releases/tags/{tag}");
+        let url = format!("https://api.github.com/repos/MouseWurX/Lamplight/releases/tags/{tag}");
         let gh = Gh { pages: vec![(url.clone(), 200, json!({ "tag_name": tag, "assets": [{ "name": format!("{tag}-linux-x64.tar.gz"), "updated_at": "2020-01-01T00:00:00Z", "id": 1, "size": 2 }] }))], asked: Mutex::new(vec![]) };
         let v = latest_engine(&cfg, &linux, &gh, "brainengine", false).unwrap();
         // No marker but the program is there: its file time stands in, so only a file uploaded after it is newer.
