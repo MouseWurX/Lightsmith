@@ -55,6 +55,8 @@ fn opts() -> Opts {
 struct App {
     pages: Vec<Box<dyn Page>>,
     front: usize,
+    /// The page drawn last frame, by id: a page that comes to the front again is told (`Page::on_front`).
+    shown: Option<&'static str>,
     cx: Ctx,
     replies: Receiver<Reply>,
     events: Receiver<Value>,
@@ -95,7 +97,7 @@ impl App {
                 Err(e) => trouble = Some(e),
             }
         }
-        let app = App { pages: pages(), front: 0, cx, replies, events, online: false, started: false, cube, still: false,
+        let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
             host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default() };
         if listen_now { app.listen(); }
         app
@@ -298,6 +300,11 @@ impl egui_software_backend::App for App {
         if !full { Panel::left("rail").resizable(false).exact_size(208.0)
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
             .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
+        let id = self.pages[self.front].id();
+        if self.shown != Some(id) {
+            if self.shown.is_some() { let front = self.front; self.pages[front].on_front(&mut self.cx); }
+            self.shown = Some(id);
+        }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);

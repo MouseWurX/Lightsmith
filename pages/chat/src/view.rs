@@ -362,7 +362,19 @@ fn think_panel(ui: &mut Ui, turn: &str, th: &Think, now: Instant, plain: bool, a
                     (RowKind::Wait, None) => ("hand", t.accent),
                     (RowKind::Wait, Some(true)) => ("check", t.success),
                     (RowKind::Wait, Some(false)) => ("close", t.danger),
+                    (RowKind::Thought, _) => ("thought", t.muted),
                 };
+                // The model's reasoning, in full: the panel grows to fit it (no height cap, no inner scroll box).
+                if r.kind == RowKind::Thought {
+                    ui.horizontal_top(|ui| {
+                        if let Some(img) = icon(ui.ctx(), name, ICON_SMALL, color) { ui.add(img); }
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new("Reasoning").size(CAPTION).color(t.muted));
+                            ui.add(egui::Label::new(RichText::new(r.text.trim()).size(SMALL).italics().color(t.muted)).wrap().selectable(true));
+                        });
+                    });
+                    continue;
+                }
                 ui.horizontal_top(|ui| {
                     if let Some(img) = icon(ui.ctx(), name, ICON_SMALL, color) { ui.add(img); }
                     let text = if r.kind == RowKind::Draft { r.text.trim() } else { r.text.as_str() };

@@ -246,7 +246,10 @@ pub fn speak_body(text: &str) -> Value { json!({ "text": speak_text(text) }) }
 // ---------- The reasoning panel (one per turn) ----------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RowKind { Step, Draft, Note, Fix, Wait }
+pub enum RowKind { Step, Draft, Note, Fix, Wait, Thought }
+
+/// How much of one stretch of reasoning a row keeps: the newest part, so a long think stays light (Bob keeps 20,000).
+pub const THOUGHT_KEEP: usize = 20_000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -274,6 +277,8 @@ pub struct Think {
     pub trace: Vec<Value>,
     /// The panel is open (the person pressed its head).
     pub open: bool,
+    /// A think-start came: the next reasoning starts a row of its own (a new reply, or the review model).
+    pub new_thought: bool,
 }
 
 /// Lines for the panel head while a reply is written: precise, no jokes. Plain mode uses the first only.
@@ -297,6 +302,24 @@ impl Think {
         match self.rows.last_mut() { Some(r) if r.kind == RowKind::Draft => r.text.push_str(&clean(t)), _ => self.row(RowKind::Draft, t) }
     }
 
+    /// The model's reasoning as it streams: one growing row per stretch, kept apart from the answer and from the
+    /// steps (it is not a step).
+    fn thought(&mut self, t: &str) {
+        if t.is_empty() { return; }
+        match self.rows.last_mut() {
+            Some(r) if r.kind == RowKind::Thought && !self.new_thought => r.text.push_str(t),
+            _ => self.rows.push(Row { kind: RowKind::Thought, text: t.to_string(), answered: None }),
+        }
+        self.new_thought = false;
+        if let Some(r) = self.rows.last_mut() {
+            let n = r.text.chars().count();
+            if n > THOUGHT_KEEP { r.text = r.text.chars().skip(n - THOUGHT_KEEP).collect(); }
+        }
+    }
+
+    /// Reasoning is the last thing that came in (the head says Thinking).
+    pub fn thinking(&self) -> bool { !self.done && self.rows.last().is_some_and(|r| r.kind == RowKind::Thought) }
+
     fn undo(&mut self, n: Option<usize>) {
         let cut = |s: &mut String| { match n { Some(n) => { let keep = s.chars().count().saturating_sub(n); *s = s.chars().take(keep).collect(); } None => s.clear() } };
         cut(&mut self.all);
@@ -319,7 +342,7 @@ impl Think {
         if !self.done {
             if self.needs > 0 { return "Waiting for your approval".into(); }
             let ms = self.started.map(|t| now.saturating_duration_since(t).as_millis()).unwrap_or(0);
-            let line = if plain { WORK_LINES[0] } else { WORK_LINES[(ms / WORK_LINE_MS) as usize % WORK_LINES.len()] };
+            let line = if self.thinking() { "Thinking" } else if plain { WORK_LINES[0] } else { WORK_LINES[(ms / WORK_LINE_MS) as usize % WORK_LINES.len()] };
             return match self.started { Some(t) => format!("{} · {}", line, took_text(now.saturating_duration_since(t))), None => line.into() };
         }
         let n = self.steps();
@@ -766,6 +789,10 @@ impl Conversation {
         let summary = if s(ev, "summary").is_empty() { s(ev, "name").to_string() } else { s(ev, "summary").to_string() };
         let hidden_tool = s(ev, "summary").starts_with("hat:") || s(ev, "name") == "edit_my_message";
         let turn_ok = { let tid = s(ev, "turnId"); tid.is_empty() || self.chat.turn.is_empty() || tid == self.chat.turn };
+        // Reasoning lives only in the panel; with "Show reasoning" off it is not shown at all.
+        if matches!(t, "think" | "think-start") {
+            return turn_ok && self.live_think(ev).map(|th| { if t == "think" { th.thought(&text) } else { th.new_thought = true } }).is_some();
+        }
         if turn_ok {
             if let Some(th) = self.live_think(ev) {
                 match t {
@@ -928,6 +955,51 @@ mod tests {
         assert_eq!(trace_line(&th.trace[0]), "Searched the web · 1.2 s · 830 characters back");
         assert_eq!(c.items(), vec![Item::Msg(0), Item::Think("t1".into()), Item::Answer("t1".into())]);
         assert!(!c.busy());
+    }
+
+    #[test]
+    fn the_models_reasoning_grows_in_the_panel_and_is_never_the_answer_or_a_step() {
+        let mut c = Conversation::new("main", true);
+        c.said("why?", 0);
+        let e = |x: Value| ev(x);
+        turn(&mut c, vec![
+            e(json!({ "type": "start", "sessionId": "main", "turnId": "t1" })),
+            e(json!({ "type": "think-start", "sessionId": "main", "turnId": "t1", "who": "main", "model": "qwen4" })),
+            e(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "The user asks " })),
+        ]);
+        assert!(c.thinks["t1"].head(Instant::now(), false).starts_with("Thinking · "), "{}", c.thinks["t1"].head(Instant::now(), false));
+        assert!(c.on_event(&e(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "why." }))), "a piece of reasoning redraws the page");
+        turn(&mut c, vec![
+            e(json!({ "type": "token", "sessionId": "main", "turnId": "t1", "text": "Because." })),
+            // The review model reasons too: a row of its own.
+            e(json!({ "type": "think-start", "sessionId": "main", "turnId": "t1", "who": "reviewer" })),
+            e(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "Looks right." })),
+            // Another chat's reasoning stays there.
+            e(json!({ "type": "think", "sessionId": "other", "turnId": "t9", "text": "elsewhere" })),
+            e(json!({ "type": "final", "sessionId": "main", "turnId": "t1", "text": "Because." })),
+            e(json!({ "type": "done", "sessionId": "main", "turnId": "t1" })),
+        ]);
+        let th = &c.thinks["t1"];
+        assert_eq!(th.rows.iter().map(|r| (r.kind, r.text.as_str())).collect::<Vec<_>>(),
+                   vec![(RowKind::Thought, "The user asks why."), (RowKind::Draft, "Because."), (RowKind::Thought, "Looks right.")]);
+        assert_eq!(th.answer(), Some("Because."));
+        assert_eq!(th.steps(), 0, "reasoning is not a step");
+        assert!(th.head(Instant::now(), false).starts_with("Reasoned for "), "{}", th.head(Instant::now(), false));
+        assert_eq!(c.chat.msgs.iter().filter(|m| m.text.contains("Looks right") || m.text.contains("elsewhere")).count(), 0, "reasoning never lands in the chat");
+    }
+
+    #[test]
+    fn a_long_think_keeps_its_newest_part_and_reasoning_off_shows_none() {
+        let mut c = Conversation::new("main", true);
+        turn(&mut c, vec![ev(json!({ "type": "start", "sessionId": "main", "turnId": "t1" }))]);
+        for _ in 0..3 { c.on_event(&ev(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "a".repeat(THOUGHT_KEEP / 2) + "b" }))); }
+        let r = &c.thinks["t1"].rows[0];
+        assert_eq!(r.text.chars().count(), THOUGHT_KEEP);
+        assert!(r.text.ends_with('b'));
+        let mut off = Conversation::new("main", false);
+        turn(&mut off, vec![ev(json!({ "type": "start", "sessionId": "main", "turnId": "t1" }))]);
+        assert!(!off.on_event(&ev(json!({ "type": "think", "sessionId": "main", "turnId": "t1", "text": "hidden" }))));
+        assert!(off.chat.msgs.iter().all(|m| !m.text.contains("hidden")));
     }
 
     #[test]

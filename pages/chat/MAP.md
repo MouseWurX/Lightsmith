@@ -9,6 +9,8 @@ approval cards, the composer, voice, and the chat memory meter with Size. It tal
 | Size: the main chat's memory (`sessionCtx.normal`, None is Automatic), saved with the other sessions' sizes kept | src/lib.rs `ChatPage::set_size`; src/model.rs `SIZES`, `size_from`, `size_body`, `size_label`, `size_tip` | POST /api/settings { sessionCtx } |
 | The chat memory meter: how full the memory was on the last reply | src/model.rs `Fill`, `Conversation::fill`, `MEMORY_TIP`, `tokens_text` | the `chat-fill` event; `fill` on a saved answer in /api/history |
 | Conversation model, no drawing: messages, reasoning panels, cards, menu, history loading, events | src/model.rs `Conversation` | /api/events |
+| The model's own reasoning, live in the reasoning panel (one growing row per stretch, newest 20,000 characters, never a step or the answer; head says Thinking) | src/model.rs `Think::thought`, `Think::thinking`, `RowKind::Thought`, `THOUGHT_KEEP`; src/view.rs `think_panel` | the `think-start` and `think` events |
+| Settings read again when the page comes back to the front or the brain says `settings-changed` (Show reasoning and the rest apply without a restart) | src/lib.rs `ChatPage::on_front`, `on_event` | GET /api/settings |
 | Drawing: chat list, header (title, memory meter, Size, status badge), messages, cards, composer (Attach, Effort, Read aloud, Dictate, Send, Stop) | src/view.rs `show`, `header`, `memory_meter`, `size_picker`, `composer`, `effort_picker` | |
 | Voice: playing replies, push-to-talk | src/voice.rs `Player`, `Recorder` | POST /api/speak, /api/transcribe |
 | Tests: the page against a fake brain, drawn headless; pictures with `LIGHTSMITH_SHOT_DIR=dir` | tests/fake_brain.rs (`pictures_of_the_page`), tests/common/ | |

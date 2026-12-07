@@ -2521,11 +2521,22 @@ impl Driver for Live<'_> {
                 }
             }
         };
+        // The model's reasoning (Bob's thinking bubble, Dec 6 2026): a think-start once per reply, then each piece as a
+        // think event, which the chat's reasoning panel shows as it grows. It is never part of the answer.
+        let mut thought = false;
+        let who = if review { "reviewer" } else { "main" };
+        let mut on_think = |r: &str| {
+            if !thought {
+                thought = true;
+                emit(json!({ "type": "think-start", "who": who, "model": model }));
+            }
+            emit(json!({ "type": "think", "who": who, "text": r }));
+        };
         let text = serde_json::to_string(body).unwrap_or_default();
         let asked_at = std::time::Instant::now();
         let got = match &cloud {
-            Some((r, fetch)) => super::remote::chat(fetch.as_ref(), r, body, self.stop, &mut on),
-            None => stream::chat(self.link.port(), &text, &self.link.wait(), self.stop, &mut on),
+            Some((r, fetch)) => super::remote::chat_seen(fetch.as_ref(), r, body, self.stop, &mut on, &mut on_think),
+            None => stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, &mut on, &mut on_think),
         };
         // A serverless endpoint bills while it works: each request's time goes in the ledger as an estimate.
         if crate::serverless::is_serverless(&model) {
