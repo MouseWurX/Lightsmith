@@ -1643,7 +1643,9 @@ dependencies = [
  "egui_software_backend",
  "lightsmith-page-chat",
  "lightsmith-page-files",
+ "lightsmith-page-help",
  "lightsmith-page-lab",
+ "lightsmith-page-models",
  "lightsmith-page-plugins",
  "lightsmith-page-settings",
  "lightsmith-page-tools",
@@ -1699,12 +1701,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "lightsmith-page-help"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "serde_json",
+]
+
+[[package]]
 name = "lightsmith-page-lab"
 version = "0.1.0"
 dependencies = [
  "egui",
  "lightsmith-shell",
  "lightsmith-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "lightsmith-page-models"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "egui_software_backend",
+ "lightsmith-page-settings",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "open",
+ "resvg",
+ "rfd 0.18.0",
  "serde_json",
 ]
 
@@ -1716,12 +1743,15 @@ dependencies = [
  "egui",
  "h2",
  "http",
+ "libc",
  "lightsmith-shell",
  "lightsmith-ui",
+ "rfd 0.18.0",
  "serde_json",
  "sha2",
  "tokio",
  "ureq",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

@@ -14,7 +14,7 @@ mod view;
 pub mod voice;
 
 use egui_commonmark::CommonMarkCache;
-use lightsmith_shell::{Brain, Ctx, Page, Reply, Slot};
+use lightsmith_shell::{Brain, Ctx, Findable, Page, Reply, Slot};
 use model::{Attachment, ChatInfo, Conversation, Effort};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -316,6 +316,12 @@ impl Page for ChatPage {
     fn id(&self) -> &'static str { ID }
     fn title(&self) -> &'static str { "Chat" }
     fn icon(&self) -> &'static str { "talk" }
+    fn words(&self) -> &'static str { "conversation message ask new chat" }
+    /// Every chat in the list, by title.
+    fn finds(&self) -> Vec<Findable> {
+        self.chats.iter().map(|c| Findable { label: c.title.clone(), kind: "Chat", words: if c.pinned { "pinned".into() } else { String::new() }, key: c.id.clone() }).collect()
+    }
+    fn open_found(&mut self, key: &str, cx: &mut Ctx) { self.open_chat(key, cx); }
     fn slot(&self) -> Slot { Slot::Main }
 
     fn start(&mut self, cx: &mut Ctx) {

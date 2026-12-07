@@ -91,6 +91,29 @@
         "files"
       ],
       "version": "0.3.0"
+    },
+    {
+      "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",
+      "files": [
+        {
+          "path": "pages/everyday.json",
+          "sha256": "8e1b5e9e4e3c974ff6083ea2618d8eb6754bf4b9dd5146e129b85ce095d14761",
+          "size": 128,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/everyday/pages/everyday.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "4f7e5bb2d848ce6383247f318e0961ec59617fa760e10a35f11bc694569c4273",
+          "size": 327,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/everyday/plugin.json"
+        }
+      ],
+      "id": "everyday",
+      "name": "Everyday",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
     }
   ],
   "version": 1

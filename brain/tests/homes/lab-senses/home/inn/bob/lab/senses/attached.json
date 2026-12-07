@@ -1,0 +1,13 @@
+[
+ {
+  "id": "lab-old-eyes",
+  "name": "Old with eyes (made in the Lab)",
+  "brain": "own-wide",
+  "senses": [
+   "sight"
+  ],
+  "reader": "<ROOT>/home/models/bob/lab/senses/someone-relative/mmproj-relative.gguf",
+  "from": "x",
+  "at": 1
+ }
+]

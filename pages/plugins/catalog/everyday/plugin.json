@@ -1,0 +1,8 @@
+{
+  "id": "everyday",
+  "name": "Everyday",
+  "version": "1.0.0",
+  "permissions": ["brain"],
+  "pages": ["pages/everyday.json"],
+  "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest."
+}

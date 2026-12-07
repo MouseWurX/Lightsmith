@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
-fn lv() -> &'static Value {
+pub(crate) fn lv() -> &'static Value {
     &crate::voice::tables()["labView"]
 }
 
@@ -601,6 +601,11 @@ fn size_gb(s: &Sized) -> Value {
 
 /// GET /api/lab/context (lab-context.js contextView).
 pub fn get_context(b: &Brain, _c: &Call) -> Reply {
+    Reply::ok(context_view(b))
+}
+
+/// lab-context.js contextView.
+pub(crate) fn context_view(b: &Brain) -> Value {
     let cfg = b.cfg();
     let t = lv();
     let brains: Vec<Value> = sized(&cfg, &b.machine)
@@ -617,10 +622,10 @@ pub fn get_context(b: &Brain, _c: &Call) -> Reply {
             })
         })
         .collect();
-    Reply::ok(json!({
+    json!({
         "brains": brains, "cardBytes": js::num(card_gb(&cfg) * GIB), "ramBytes": js::num(total_mem(&b.machine)), "squeeze": t["squeeze"],
         "lengths": t["lengths"], "stretch": t["stretch"], "runs": page_runs(&lab_dir(&cfg).join("context")), "forgetWindow": t["forgetWindow"],
-    }))
+    })
 }
 
 /// lab-turbo.js draftsFor: the brains that can guess for `main`, best first.
@@ -650,6 +655,11 @@ fn drafts_for(main: &Value, brains: &[Value], card_bytes: f64) -> Vec<Value> {
 
 /// GET /api/lab/turbo (lab-turbo.js turboView).
 pub fn get_turbo(b: &Brain, _c: &Call) -> Reply {
+    Reply::ok(turbo_view(b))
+}
+
+/// lab-turbo.js turboView.
+pub(crate) fn turbo_view(b: &Brain) -> Value {
     let cfg = b.cfg();
     let t = lv();
     let list: Vec<Value> = sized(&cfg, &b.machine)
@@ -672,10 +682,10 @@ pub fn get_turbo(b: &Brain, _c: &Call) -> Reply {
             o
         })
         .collect();
-    Reply::ok(json!({
+    json!({
         "brains": brains, "cardBytes": js::num(card_bytes), "ramBytes": js::num(total_mem(&b.machine)), "guess": t["guess"], "prompts": t["turboPrompts"],
         "runs": page_runs(&lab_dir(&cfg).join("turbo")), "engine": if brain_engine(&cfg, &b.machine).found { "Brain Engine" } else { "llama.cpp" },
-    }))
+    })
 }
 
 /// lab-mistakes.js readMyTests: how many of the person's own test asks there are (no repeats, none too long).
@@ -936,7 +946,8 @@ fn decode_uri(s: &str) -> Option<String> {
 }
 
 /// lab-senses.js catalogReaders: the catalogue's picture and sound readers, one per download address.
-fn catalog_readers(cfg: &Value) -> Result<Vec<Value>, String> {
+/// lab-senses.js catalogReaders, whole (the download address and sha256 too; the page's view leaves them out).
+pub(crate) fn catalog_readers(cfg: &Value) -> Result<Vec<Value>, String> {
     let cat = crate::catalog::current(cfg);
     let mut seen: Vec<String> = vec![];
     let mut out = vec![];
@@ -963,8 +974,8 @@ fn catalog_readers(cfg: &Value) -> Result<Vec<Value>, String> {
         let bytes = get(f, "bytes").filter(|v| truthy(Some(v)));
         out.push(json!({
             "id": format!("cat-{}", &crate::hash::sha1_hex(url.as_bytes())[..10]), "name": format!("{}'s reader", tpl(e.get("name"))),
-            "family": or(e.get("family"), json!("")), "from": e.get("id"), "repo": repo, "revision": revision, "file": file,
-            "saveAs": or(f.get("saveAs"), json!("")), "sizeGB": bytes.map(|b| js::num(round1(js::number(Some(b)) / GIB))).unwrap_or(Value::Null),
+            "family": or(e.get("family"), json!("")), "from": e.get("id"), "url": url, "repo": repo, "revision": revision, "file": file,
+            "saveAs": or(f.get("saveAs"), json!("")), "sha256": or(f.get("sha256"), json!("")), "sizeGB": bytes.map(|b| js::num(round1(js::number(Some(b)) / GIB))).unwrap_or(Value::Null),
             "license": or(e.get("license"), json!("")),
         }));
     }
@@ -997,8 +1008,17 @@ pub fn get_senses(b: &Brain, c: &Call) -> Reply {
             })
         })
         .collect();
-    let catalog = match catalog_readers(&cfg) {
-        Ok(v) => v,
+    let catalog: Vec<Value> = match catalog_readers(&cfg) {
+        Ok(v) => v
+            .into_iter()
+            .map(|mut r| {
+                if let Some(o) = r.as_object_mut() {
+                    o.shift_remove("url");
+                    o.shift_remove("sha256");
+                }
+                r
+            })
+            .collect(),
         Err(e) => return Reply::err(400, &e),
     };
     let senses_dir = lab_dir(&cfg).join("senses");

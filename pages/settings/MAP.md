@@ -17,3 +17,4 @@ Lightsmith's Settings window and first-run setup (`lightsmith-page-settings`). E
 | Settings kept by Lightsmith itself | `src/lib.rs`: `LocalPrefs` (prefs.json) |
 | Tests | `src/tests.rs` (wiring, forms), `tests/live.rs` (against a running brain, skipped unless `LIGHTSMITH_LIVE_BRAIN`) |
 | Round-trip check of every key against a running brain | `tools/roundtrip.py`, `tools/fresh-check.sh` |
+| Sections and settings in Find anything (Ctrl+K); opening one shows it by searching its label | `src/lib.rs`: `finds`, `open_found` (the `Page` methods from `shell/src/lib.rs`) |
