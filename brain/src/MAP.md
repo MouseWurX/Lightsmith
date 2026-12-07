@@ -63,3 +63,20 @@ its privacy card and key. Nothing here creates or rents anything on RunPod.
 
 Doc: [docs/serverless-runpod.md](../../docs/serverless-runpod.md). Handoff:
 [docs/handoffs/serverless-runpod.md](../../docs/handoffs/serverless-runpod.md).
+
+## No data out (`no_data_out.rs`)
+
+The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usage data. Always on, no setting.
+
+| Where | What |
+|---|---|
+| `no_data_out.rs` `SWITCHES` | Every tool's off-switch environment key, from Bob's phone-home scan; `FILE_SWITCHES` and `NO_SWITCH` list the rest |
+| `runner.rs` `command` | Sets the switches on every program started through `Outside` (uv, Python, voice, painter, office) |
+| `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs (Lab: owner's review) |
+| `lab_survey.rs` `office_job` | Writes LibreOffice's profile settings (update check, crash reports, usage collection off) first |
+| `hands.rs` `mcp_presets` | MCP presets without the third-party Blender add-on |
+| `../../app/src/host.rs` | Sets the switches on Bob's brain program and bob-core (shares `no_data_out.rs` by path) |
+
+Not touched: the engine launcher (Lamplight sends nothing). Tests: `no_data_out.rs` unit tests,
+`../tests/no_data_out.rs` (every started program gets the switches; `--ignored`: network recording with real tools).
+Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).

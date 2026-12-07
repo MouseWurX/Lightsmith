@@ -16,6 +16,7 @@ against fakes on this computer, never the internet or the real machine.
 | `lab_gguf.rs` | The Lab's GGUF reader against Bob's (`lab/`). |
 | `painter_args.rs`, `voice_args.rs` | Picture and voice programs and requests against Bob's (`painter/`, `voice/`). |
 | `routines.rs` | Routines where parity can't compare (random ids, not ported parts). |
+| `no_data_out.rs` | Every program the brain starts gets the no-data-out switches. With `--ignored`: network recording, real npm, Hugging Face and Gradio pointed at a recorder must try nothing. |
 
 Folders: `golden/` (Node's answers and recordings), `homes/` (test home folders), `prompts/` (the recorder and its
 cases), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).

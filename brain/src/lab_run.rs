@@ -309,6 +309,7 @@ pub fn child_env(b: &Brain) -> Vec<(String, String)> {
 pub(crate) fn command(exe: &Path, args: &[String], env: &[(String, String)]) -> Command {
     let mut c = Command::new(exe);
     c.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v)));
+    crate::no_data_out::apply(&mut c);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
