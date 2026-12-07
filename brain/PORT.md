@@ -225,9 +225,10 @@ tool-learning.json. Turning catalogUpdates on fetches the newest brain list thro
 /api/catalog/latest does (the parity homes never turn it on, as Node would ask GitHub; unit-tested with a fake);
 a list that isn't JSON says so in Lightsmith's words, not V8's.
 
-sandboxCode on answers sandboxWhy ("The sandbox doesn't hold on this replicant matrix (Lightsmith has no sandbox for
-code yet), so this stays off.") and saves nothing: Node's sandbox is its own permission model (selftools.js
-sandboxHolds runs a probe tool under node --permission). Off saves as Node does.
+sandboxCode (Code sandbox) saves on and off as it comes, with no sandboxWhy: a deliberate difference. Node's sandbox
+is its own permission model (selftools.js sandboxHolds runs a probe tool under node --permission) and offers
+run_in_sandbox; Lightsmith's is the run_code tool (agent/run_code.rs, the Models project's lesson contract), and a
+language that can't run on the computer says why when it is called.
 
 What Node then hands to its window (tray, lookIcon, ownBar, style, look and the tray dot through applyWindowState,
 the focus timer stopped by focusTimer false) is the Lightsmith shell's, as are the engine's own reactions (perWordSent

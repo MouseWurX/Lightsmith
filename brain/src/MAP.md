@@ -59,6 +59,20 @@ tool needs `"knowledgeLookup": true` in settings.json.
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
 
+## Serverless cloud GPUs (`serverless.rs`; group `serverless`)
+
+Lightsmith's own, not part of Bob: a big open model on a RunPod serverless (load balancing) endpoint with Lamplight
+as the server. Off by default twice over: the route group is off, and the RunPod (serverless) service must be on with
+its privacy card and key. Nothing here creates or rents anything on RunPod.
+
+| File | What it holds |
+|---|---|
+| `serverless.rs` | The endpoint's address from the rental's `endpointId`; health (`/ping`: ready, loading, starting, refused); `wake` (asks until ready or the time limit); the month's limit check; the cost line and estimate; ledger rows (`rentals-ledger.json`, marked as estimates); `current` (the endpoint in the Rented brain slot, for the chat path); making an endpoint on RunPod (`plan_of`, `pool_for`, `create_body`, `made`, API v2 through `Fetch::send_web`); GET /api/serverless, POST /api/serverless/wake, /status, /create |
+| `rent.rs` | The rental list it reads (service `runpod-serverless`); keeps `storagePerMonth`, `idleSeconds` and RunPod's own `address` when set; `add_made`, `*_pub` helpers for serverless.rs |
+
+Doc: [docs/serverless-runpod.md](../../docs/serverless-runpod.md). Handoff:
+[docs/handoffs/serverless-runpod.md](../../docs/handoffs/serverless-runpod.md).
+
 ## Cloud brains (`cloud_brains.rs`, `agent/remote.rs`)
 
 A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:

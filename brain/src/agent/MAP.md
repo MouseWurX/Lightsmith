@@ -17,7 +17,7 @@ This covers what Bob's Node brain (app/src) sends to its model server during one
 | Web tools | tools.js `fetch_page`, `web_search`, `fetchRetry`, `pieceOf`, `readBytes`; page-text.js; private-web.js; web-search.js `searchOnce`, `freePage`, `robotsAllows`, `askBackups`, `ASK`, the backup counts; security-web.js `isPrivateHost` | web.rs; tests/golden/web.json (tests/prompts/gen-web.mjs) |
 | Document words | doc-text.js `docTextFrom`, `docText`, `pdfPages`, `htmlText`, `decodeEntities` (for compare_files and fetch_page's document links) | doc_text.rs; tests/golden/doctext.json (tests/prompts/gen-doctext.mjs), tests/golden/docs |
 | Thinking per step | step-thinking.js `stepThink`; solo-effort.js `soloThink` | flow.rs `step_think` |
-| Which brain, and its memory size | moot.js `draftBrain`, `reviewBrain`; brain-lanes.js `modelFor`; solo-effort.js `soloBrain` | flow.rs `run_on`, `reviewer` |
+| Which brain, and its memory size | moot.js `draftBrain`, `reviewBrain`; brain-lanes.js `modelFor`; solo-effort.js `soloBrain` | flow.rs `run_on`, `reviewer` ; a rented serverless endpoint (`serverless:<id>`, Lightsmith's own) goes through live.rs `cloud_remote`: woken first, then `remote::chat` with `Style::Lamplight` (../serverless.rs) |
 | Body: messages shape, tools, stream, max_tokens, sampling, thinking switch (Qwen 4: reasoning_effort on every request, below) | llamacpp.js `post`, `toOpenAI`; model-family.js `familyOf`, `samplingFor`, `thinkKwargs` | request.rs `body`, `think_top`, `qwen4_effort_problem` |
 | Second look (High, Extreme) | moot.js `runMoot`, `checkTask`; brain-hats.js `runHat`, `wearHat`, `handoff`; clan.js `copyName` | flow.rs `moot`, `reviewer`; hats.rs |
 | Effort on one brain (High, Max) | solo-effort.js `soloRun`, `reviewTask`, `planGateTask`, `stepNote`, `planSteps`, `weakAnswer`, `soloLedger` | flow.rs `solo_high`, `solo_max`; hats.rs |
@@ -92,6 +92,7 @@ flow.rs builds the steps and bodies; where the answers and tool results come fro
 | Loading the brain and its announce | brain-loading.js `ensureModel`, brain-words.js `loadLine` | live.rs `Link::ensure`, `load_line`; `EngineLink` over engine/ |
 | Running a tool: the tool line, the OK card after outside text, the trace step, turn-changed | brain-tool-runs.js `runTool`, `runToolNow`; brain-asking.js `approve`; outside-text.js | live.rs `Live::tool`, `Live::card`; run_tools.rs |
 | The tools | tools.js, together.js, verify.js, made.js, brain-setup-offers.js | run_tools.rs, file_tools.rs, together.rs (MAP step 2 below lists them) |
+| run_code (Lightsmith's own, no Node part): Python, JavaScript and Lean in a scratch folder, offered with Code sandbox (sandboxCode) on | none (Bob had run_in_sandbox; replaced) | run_code.rs; schema in run_code.json, sent word for word; offered by tools.rs `Groups::with_run_code` in place of the sandbox group (the Models project's lesson contract, docs/handoffs/between-projects.md A1); handoff docs/handoffs/run-code.md |
 | /api/approve, /api/stop, /api/events | server.js, queue-routes.js, brain.js `stop`, `answerApproval` | `Desk::approve`, `Desk::stop`, `Desk::subscribe` and `live::sse` |
 | Saving the chat | brain-chats.js `saveSession`, chats.js `stampMessages` | `Desk::save` |
 
