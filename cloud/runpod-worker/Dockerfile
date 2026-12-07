@@ -1,34 +1,47 @@
 # Lamplight serverless worker for RunPod (load balancing endpoint). Build from the repository root:
 #
-#   docker build -f cloud/runpod-worker/Dockerfile \
-#     --build-arg LAMPLIGHT_URL=<Lamplight release archive for Linux x64 with CUDA> \
-#     --build-arg LAMPLIGHT_SHA256=<its SHA-256> -t lightsmith-lamplight-worker .
+#   docker build -f cloud/runpod-worker/Dockerfile -t lightsmith-lamplight-worker .
 #
+# Defaults: Lamplight 48 (lamplight-48b12359) over llama.cpp's CUDA server image b12359. For another release pass
+# LAMPLIGHT_TAG and LLAMACPP_IMAGE (same llama.cpp base), and LAMPLIGHT_SHA256 to pin the archive.
 # The image holds a Lamplight release as published (nothing patched or rebuilt here) and Lightsmith's small health
 # answerer. See README.md beside this file.
+
+# Lamplight's llama.cpp base build (Lamplight 48: b12359). Declared before the first FROM so the second can use it.
+ARG LLAMACPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda-b12359
 
 FROM rust:1-slim-bookworm AS health
 WORKDIR /src
 COPY . .
 RUN cargo build --release --locked -p lightsmith-runpod-health
 
-FROM nvidia/cuda:12.8.1-runtime-ubuntu24.04
-ARG LAMPLIGHT_URL
-ARG LAMPLIGHT_SHA256
-RUN test -n "$LAMPLIGHT_URL" && test -n "$LAMPLIGHT_SHA256" || { echo "Set LAMPLIGHT_URL and LAMPLIGHT_SHA256." >&2; exit 1; } \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip libgomp1 \
- && curl -fsSL --proto '=https' -o /tmp/lamplight.archive "$LAMPLIGHT_URL" \
- && echo "$LAMPLIGHT_SHA256  /tmp/lamplight.archive" | sha256sum -c - \
- && mkdir -p /opt/lamplight \
- && (unzip -q /tmp/lamplight.archive -d /opt/lamplight || tar -xf /tmp/lamplight.archive -C /opt/lamplight) \
- && rm /tmp/lamplight.archive \
- && server="$(find /opt/lamplight -type f -name llama-server | head -n 1)" && test -n "$server" \
- && ln -s "$server" /usr/local/bin/llama-server \
- && echo "$(dirname "$server")" > /etc/ld.so.conf.d/lamplight.conf && ldconfig \
- && apt-get purge -y curl unzip && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+# Lamplight goes over the official llama.cpp build of the same base (the owner's install rule), here llama.cpp's own
+# CUDA server image at that build. Lamplight 48: base b12359.
+FROM ${LLAMACPP_IMAGE}
+ARG LAMPLIGHT_TAG=lamplight-48b12359
+ARG LAMPLIGHT_URL=https://github.com/MouseWurX/Lamplight/releases/download/${LAMPLIGHT_TAG}/${LAMPLIGHT_TAG}-linux-x64.tar.gz
+# Pin the archive by passing its SHA-256. Left empty, the release's own .sha256 file is used, which only guards
+# against a broken download.
+ARG LAMPLIGHT_SHA256=
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && curl -fsSL --proto '=https' -o /tmp/lamplight.tar.gz "$LAMPLIGHT_URL" \
+ && sum="$LAMPLIGHT_SHA256" \
+ && if [ -z "$sum" ]; then sum="$(curl -fsSL --proto '=https' "$LAMPLIGHT_URL.sha256" | cut -d' ' -f1)"; fi \
+ && echo "$sum  /tmp/lamplight.tar.gz" | sha256sum -c - \
+ && server_dir="$(dirname "$(command -v llama-server 2>/dev/null || find / -xdev -type f -name llama-server 2>/dev/null | head -n 1)")" \
+ && test -d "$server_dir" \
+ && mkdir -p /tmp/lamplight && tar -xzf /tmp/lamplight.tar.gz -C /tmp/lamplight \
+ && top="$(find /tmp/lamplight -type f -name llama-server -printf '%h\n' | head -n 1)" \
+ && cp -a "${top:-/tmp/lamplight}/." "$server_dir/" \
+ && ln -sf "$server_dir/llama-server" /usr/local/bin/llama-server \
+ && if [ -f "$server_dir/llama-grow-get" ]; then ln -sf "$server_dir/llama-grow-get" /usr/local/bin/llama-grow-get; fi \
+ && echo "$server_dir" > /etc/ld.so.conf.d/lamplight.conf && ldconfig \
+ && rm -rf /tmp/lamplight /tmp/lamplight.tar.gz /var/lib/apt/lists/*
 COPY --from=health /src/target/release/lightsmith-runpod-health /usr/local/bin/
 COPY cloud/runpod-worker/start.sh /usr/local/bin/start-worker
 # No data out: no Hugging Face downloads at run time, no usage reports.
 ENV HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 PORT=8080 PORT_HEALTH=8081
 EXPOSE 8080 8081
+ENTRYPOINT []
 CMD ["start-worker"]

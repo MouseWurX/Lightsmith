@@ -24,8 +24,8 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 
 ## Next steps
 
-1. Build and publish the worker image (needs the Lamplight Linux CUDA release archive name, A8, and the owner's go to
-   publish it to a registry).
+1. Build and publish the worker image (defaults: Lamplight 48 over llama.cpp `server-cuda-b12359`; needs Lamplight to
+   confirm that pairing and a public release, A8, and the owner's go to publish it to a registry).
 2. Show serverless endpoints in Models (Roles) beside cloud brains, so they can be picked there too.
 3. With the owner's press in the panel: make one Flash-Next endpoint on one H200 (about $6.99 an hour while up, about
    $7.77 a month for storage, 6 Dec prices), wake it, chat, and measure cold start and tokens a second.
