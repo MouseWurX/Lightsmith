@@ -11,7 +11,7 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
   in chat, Remove, Add an endpoint).
 - **Tests:** `brain/src/serverless.rs` (8: address, health answers, wake through starting and loading, refusals,
   the limit, no key in words, prices, the month's limit, ledger rows) and `ui/src/panels.rs` (3: add only a
-  complete endpoint, privacy card before turning on, one wake at a time). All with fakes; nothing reaches RunPod.
+  complete endpoint, privacy card before turning on, one wake at a time). All with fakes; nothing reaches RunPod. Full verify command on Linux, 7 Dec: 1050 passed, 0 failed.
 - **Not built:** the chat on the endpoint. The "Add cloud brains" thread is adding `brain/src/agent/remote.rs`
   (`Remote`, `Style::Lamplight`); hook it with `serverless::current(b, &cfg)` and record use with
   `serverless::after_use`.

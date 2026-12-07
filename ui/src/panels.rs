@@ -640,7 +640,9 @@ impl Serverless {
             ui.add_space(SPACE[2]);
         }
         row(ui, "RunPod key", "Saved as RUNPOD_API_KEY. Never shown or sent anywhere but RunPod.", |ui| {
-            if v["keyFound"] == json!(true) { badge(ui, Status::Ok, "Found"); } else { badge(ui, Status::Warn, "Missing"); }
+            let (s, word) = if v["keyFound"] == json!(true) { (Status::Ok, "Found") } else { (Status::Warn, "Missing") };
+            // A badge fills the width it is given: keep it to its own size at the right.
+            ui.allocate_ui_with_layout(egui::vec2(90.0, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| { badge(ui, s, word); });
         });
         let cap = &v["caps"]["month"];
         let cap_text = match cap.as_f64() { Some(c) if c > 0.0 => format!(" of your ${:.2} limit", c), _ => " (no monthly limit set)".into() };
