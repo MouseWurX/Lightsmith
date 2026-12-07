@@ -27,6 +27,13 @@ it). Until then the normal load path is used.
 No data out: nothing in the image downloads at run time or sends usage data (`HF_HUB_OFFLINE=1`, no Hugging Face
 download flags).
 
+## Published image
+
+`ghcr.io/mousewurx/lightsmith-lamplight-worker` (public; the owner's pick, 7 Dec 2026), built by
+`.github/workflows/worker-image.yml` on each change here that reaches main, and by hand from the Actions tab. Tags:
+the Lamplight release (`lamplight-48b12359`), `sha-<commit>`, `latest`. The workflow checks that no key-like
+setting or key file is in the image before it publishes. Make a new endpoint fills in the Lamplight tag.
+
 ## Build
 
 From the repository root:
