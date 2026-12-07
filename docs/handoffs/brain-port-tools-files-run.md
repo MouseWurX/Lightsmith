@@ -25,6 +25,9 @@ Branch `claude/project-thread-fmdjci`. Updated with each push. Follows #35 (the 
 - Cherry-pick conflicts with the chat memory fix (#33) in `flow.rs` and `live.rs`: kept #33's memory fit and the
   `cut` field; took tools3's `stale_hand_errors` (it replaces the old refusal) and its `rows` field.
 - Linux: `TZ=America/Edmonton cargo test --locked -p lightsmith-brain -p bob-core` passes. Windows and Mac: CI.
+- Windows CI, first run: tidy and sort plans listed files in NTFS order (case ignored). `js::read_dir`
+  (brain/src/js.rs) now sorts by bytes on every system, so plans read the same everywhere. The test mask
+  (brain/tests/support/mask.rs) now reads parentheses in a path, as in "The Film (2019)".
 
 ## Next
 
