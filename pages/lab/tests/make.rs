@@ -355,3 +355,24 @@ fn the_three_tools_draw_inside_the_lab_page() {
     let mut h = Harness::new();
     for id in ["build", "fullsize", "usage"] { h.open(id); h.frame(); }
 }
+
+/// The job cards wrap their text and drop to fewer columns instead of running past the page: the width the Model
+/// builder gets in a 1280 px window (rail 208, page margins 48, Lab list 188 and its gap 12) and in a 1024 px one.
+#[test]
+fn job_cards_stay_inside_the_page_at_1280_and_1024_px() {
+    let mut h = build();
+    for (window, cols) in [(1280.0_f32, 3), (1024.0, 2)] {
+        let width = window - 208.0 - 48.0 - 188.0 - 12.0;
+        assert_eq!(lightsmith_page_lab::tools::build::job_columns(width, 12.0, 26.0), cols, "{} px window", window);
+        let (tool, cx, pending, lab) = (&mut h.tool, &mut h.cx, &mut h.pending, &h.lab);
+        let mut used = egui::Rect::NOTHING;
+        for _ in 0..2 {
+            let _ = h.ctx.run_ui(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 2000.0))), ..Default::default() }, |ui| {
+                use lightsmith_page_lab::kit::Tool;
+                let mut net = lightsmith_page_lab::kit::Net::new(cx, "build", pending);
+                egui::CentralPanel::default().frame(egui::Frame::new()).show_inside(ui, |ui| { tool.show(ui, &mut net, lab); used = ui.min_rect(); });
+            });
+        }
+        assert!(used.right() <= width + 0.5, "{} px window: content reaches {} of {}", window, used.right(), width);
+    }
+}

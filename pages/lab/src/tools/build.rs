@@ -247,21 +247,34 @@ impl Build {
         widgets::heading(ui, "What do you want to do?");
         kit::muted(ui, "Each job shows only the steps it needs.");
         let mut pick = None;
-        egui::Grid::new("build-jobs").num_columns(3).spacing([SPACE[2], SPACE[2]]).show(ui, |ui| {
-            for (i, j) in recipe::JOBS.iter().enumerate() {
-                let on = self.job == j.id;
-                let t = widgets::theme(ui);
-                let r = egui::Frame::new().fill(if on { t.surface2 } else { t.surface }).stroke(egui::Stroke::new(1.0_f32, if on { t.accent } else { t.border }))
-                    .corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(egui::Margin::same(SPACE[2] as i8))
-                    .show(ui, |ui| {
-                        ui.set_width(220.0); ui.set_min_height(64.0);
-                        ui.label(widgets::strong(j.title, BODY).color(t.text));
-                        ui.label(RichText::new(j.what).size(SMALL).color(t.muted));
-                    }).response.interact(egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-                if r.clicked() { pick = Some(j.id); }
-                if i % 3 == 2 { ui.end_row(); }
-            }
-        });
+        // As many columns of job cards as fit (one to three), each card as wide as its column, with the text
+        // wrapped inside it, so the cards never run past the page at 1280 px wide or narrower.
+        let (gap, pad) = (SPACE[2], 2.0 * SPACE[2] + 2.0);
+        let cols = job_columns(ui.available_width(), gap, pad);
+        let w = ((ui.available_width() - gap * (cols - 1) as f32) / cols as f32 - pad).floor().max(1.0);
+        let t = widgets::theme(ui);
+        ui.vertical(|ui| { ui.spacing_mut().item_spacing.y = gap; for row in recipe::JOBS.chunks(cols) {
+            // Cards in a row share the tallest one's height: its two lines of text laid out at the card's width.
+            let sp = ui.spacing().item_spacing.y;
+            let text_h = |rt: RichText, ui: &Ui| egui::WidgetText::from(rt).into_galley(ui, Some(egui::TextWrapMode::Wrap), w, egui::FontSelection::Default).size().y;
+            let tall = row.iter().map(|j| text_h(widgets::strong(j.title, BODY), ui) + sp + text_h(RichText::new(j.what).size(SMALL), ui)).fold(64.0_f32, f32::max);
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for j in row {
+                    let on = self.job == j.id;
+                    let r = egui::Frame::new().fill(if on { t.surface2 } else { t.surface }).stroke(egui::Stroke::new(1.0_f32, if on { t.accent } else { t.border }))
+                        .corner_radius(egui::CornerRadius::same(RADIUS_PANEL)).inner_margin(egui::Margin::same(SPACE[2] as i8))
+                        .show(ui, |ui| {
+                            ui.vertical(|ui| {
+                                ui.set_width(w); ui.set_min_height(tall);
+                                ui.add(egui::Label::new(widgets::strong(j.title, BODY).color(t.text)).wrap());
+                                ui.add(egui::Label::new(RichText::new(j.what).size(SMALL).color(t.muted)).wrap());
+                            });
+                        }).response.interact(egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if r.clicked() { pick = Some(j.id); }
+                }
+            });
+        } });
         if let Some(id) = pick { self.pick_job(net, id); }
     }
 
@@ -721,6 +734,9 @@ pub fn made_table(x: &Value) -> save::Table {
     push("Tokens per second", tps(made), tps(from));
     save::Table { title: format!("Lab test: {}", name), head, rows, note: "Out of 100.".into() }
 }
+
+/// How many job cards fit side by side in `width`: one to three, each at least 220 px of text wide.
+pub fn job_columns(width: f32, gap: f32, pad: f32) -> usize { (((width + gap) / (220.0 + pad + gap)).floor() as usize).clamp(1, 3) }
 
 impl Tool for Build {
     fn id(&self) -> &'static str { "build" }
