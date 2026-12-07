@@ -23,6 +23,8 @@ pub mod days;
 pub mod everyday;
 pub mod files;
 pub mod forge;
+pub mod forge_ways;
+pub mod forge_run;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -532,10 +534,15 @@ pub const ROUTES: &[Route] = &[
     // stopping a run and looking up Hugging Face stay Node's.
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
+    // The rental watchdog's own files (forge_ways.rs): download floor, quiet stop, why a run stopped. New in Lightsmith.
+    Route { group: "forge", method: "GET", path: "/api/lab/forge/watchdog", handle: forge_ways::get_watchdog },
     // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
     Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
+    // Starting and stopping a run from Lightsmith's own Lab (forge_run.rs): the purchase card's press, and Stop.
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/start", handle: forge_run::post_start },
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/stop", handle: forge_run::post_stop },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
     // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
     // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the

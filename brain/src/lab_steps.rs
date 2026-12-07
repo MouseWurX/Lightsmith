@@ -215,7 +215,7 @@ impl Drop for Kid {
 
 /// The Node program the Forge's scripts run with: BOB_NODE, else `node` on the PATH, else just "node" (which then
 /// fails to start, as a missing program does in Node's spawn).
-fn node_program(m: &Machine) -> PathBuf {
+pub(crate) fn node_program(m: &Machine) -> PathBuf {
     if let Some(n) = m.env.get("BOB_NODE").filter(|n| !n.is_empty()) {
         return PathBuf::from(n);
     }

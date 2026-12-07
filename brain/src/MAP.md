@@ -28,6 +28,9 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
 | `lab_steps.rs` | Free steps, the training protocol's steps and pipelines |
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
+| `forge.rs` | The Forge tab: methods, past runs, the run form's plan, the purchase card's checks |
+| `forge_run.rs` | Starting and stopping a Forge run from the Lab (POST /api/lab/forge/start, /stop): `node model-lab/forge/forge.mjs`, its process on record in forge-live.json |
+| `forge_ways.rs` | The four rented ways (fold experts, blend two, stitch as experts, fewer experts): ready when the Forge has the step; their plan fields and the purchase card's gate; the rental watchdog's files read back (GET /api/lab/forge/watchdog). Handoff: [docs/handoffs/forge-ways.md](../../docs/handoffs/forge-ways.md) |
 | `lab_library.rs`, `lab_export.rs`, `lab_survey.rs` | The lesson library, a set exported as a zip, the lesson builder's survey |
 | `lab_guard.rs` | Guard rails practice, Save as lesson |
 | `lab_filter.rs` | Lightsmith only (group `lab-filter`): the lesson filter (checks, pass/fail counts, `filter.json`), the hand review (`<lab>/lesson-reviews/`, Clean's `--review` form), and the training guards (NEVER-TRAIN mark, held-out jobs in `<lab>/guards/held-out.jsonl`) that the Forge plan, recipes and Pairs check |
