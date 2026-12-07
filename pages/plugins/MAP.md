@@ -23,6 +23,11 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/copilot.rs` | TACCO, the Star Citizen co-pilot (view `sc-copilot`): the page (Read the game, callouts, replay, readings, log, user.cfg), settings in plugin-data. |
 | `src/views/copilot/feed.rs` | `Telemetry` (readings), `Frame`, `Replay` of JSON-lines recordings, `to_line` for recording. |
 | `src/views/copilot/callouts.rs` | Rule engine: hysteresis, cooldown, quiet start, de-duplication, reminders (`repeat`), several lines taken in turn; built-in `DEFAULTS` rules (gear still down, sink rate, armistice, comms). |
+| `src/views/copilot/listen.rs` | Voice commands: push-to-talk key, `/api/transcribe`, `act` (words to game action or keypress job, spoken reply); `Ears` and `Game` traits for fakes. |
+| `src/views/copilot/command.rs` | Words to `Command`: number words to digits, the allowed game `ACTIONS` (never destructive ones), speed, limiter, wiggle, auto-run, your macros. |
+| `src/views/copilot/macros.rs` | The hands thread: macros ("phrase: steps"), wiggle, auto-run, speed limiter by notches watching speed; `Binds`, `Limiter`. |
+| `src/views/copilot/keys.rs` | Key names (the game's own too) to scan codes and mouse inputs; `Input` trait; Windows `SendInput` and `GetAsyncKeyState`. |
+| `src/views/copilot/live/action.rs` | `TriggerGameAction` gRPC call and its status answers. |
 | `src/views/copilot/voice.rs` | Callouts spoken through the brain's `/api/speak` and Chat's player: `Speaker` (short queue, urgent lines cut in, stale lines dropped), `Voice` trait for fakes. |
 | `src/views/copilot/speak.rs` | Numbers and units as words. |
 | `src/views/copilot/user_cfg.rs` | Adding and undoing the telemetry lines in the game's user.cfg, per channel folder. |

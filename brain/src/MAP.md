@@ -62,3 +62,20 @@ A cloud model as the chat brain, off by default (`cloudBrains`). Handoff:
 | `config.rs` `LIGHTSMITH_KEYS` | Settings only Lightsmith has (Bob's generated tables don't list them) |
 | `settings_write.rs` `privacy_gate` | The Cloud brains privacy card before the switch turns on |
 | `agent/live.rs` `Live::reply`, `Live::cloud_remote` | A cloud brain skips loading and goes through remote.rs; its failures are said plainly |
+
+## No data out (`no_data_out.rs`)
+
+The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usage data. Always on, no setting.
+
+| Where | What |
+|---|---|
+| `no_data_out.rs` `SWITCHES` | Every tool's off-switch environment key, from Bob's phone-home scan; `FILE_SWITCHES` and `NO_SWITCH` list the rest |
+| `runner.rs` `command` | Sets the switches on every program started through `Outside` (uv, Python, voice, painter, office) |
+| `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs (Lab: owner's review) |
+| `lab_survey.rs` `office_job` | Writes LibreOffice's profile settings (update check, crash reports, usage collection off) first |
+| `hands.rs` `mcp_presets` | MCP presets without the third-party Blender add-on |
+| `../../app/src/host.rs` | Sets the switches on Bob's brain program and bob-core (shares `no_data_out.rs` by path) |
+
+Not touched: the engine launcher (Lamplight sends nothing). Tests: `no_data_out.rs` unit tests,
+`../tests/no_data_out.rs` (every started program gets the switches; `--ignored`: network recording with real tools).
+Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
