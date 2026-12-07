@@ -49,12 +49,13 @@ fn seen(k: &str) -> Vec<String> {
 #[test]
 fn checks_match_node() {
     let g = golden();
-    let mut off = vec![Off { key: "web".into(), name: "Web search".into(), r#where: "Settings, How Bob works".into(), words: None }];
+    let mut off = vec![Off { key: "web".into(), name: "Web search".into(), r#where: "Settings, Tools".into(), words: None }];
     off.extend(guards::more_switches_off(&json!({"userName": "Sam"})));
     let mut bad: Vec<String> = Vec::new();
     let mut n = 0;
     let mut check = |what: String, got: Value, want: &Value| {
         n += 1;
+        let want = &lightsmith_brain::agent::house::value_as_lightsmith(want); // Lightsmith's wording (agent/house.rs)
         if &got != want {
             bad.push(format!("{what}\n   node: {want}\n   rust: {got}"));
         }

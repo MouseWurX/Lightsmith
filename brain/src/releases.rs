@@ -28,6 +28,27 @@ fn computer_key(m: &Machine) -> String {
     format!("{}-{arch}", m.os())
 }
 
+/// engines.js brainEnginePin: the Brain Engine build this Bob names for this computer (its release and the file's
+/// checksum), on Windows and x64 Linux only.
+pub fn brain_engine_pin(m: &Machine) -> Option<(String, String)> {
+    let pins = &table()["brainEnginePin"];
+    let key = if m.platform == "win32" { "win-x64" } else if m.platform == "linux" && m.arch == "x64" { "linux-x64" } else { "" };
+    let tag = pins.get("tag").filter(|t| truthy(Some(t)))?;
+    let print = pins.get(key).filter(|p| !key.is_empty() && truthy(Some(p)))?;
+    Some((js::string(Some(tag)), js::string(Some(print))))
+}
+
+/// engines.js TESTED_LLAMA: the llama.cpp build this Bob was tested with (package.json bob.bundledLlamaTag).
+pub fn tested_llama() -> String {
+    js::string(table().get("testedLlama"))
+}
+
+/// What Bob's installers and set-ups download, pinned (engine-releases.json "setups"): LibreOffice, OpenSCAD per
+/// computer, the audio workshop's packages and Bob's own Python, the 3D workshop's packages, commit and add-ons.
+pub fn setup_pins() -> Value {
+    table()["setups"].clone()
+}
+
 /// The engine as this computer sees it, or None when Bob has no engine by that id.
 pub fn engine_for(m: &Machine, id: &str) -> Option<Value> {
     table()["computers"][computer_key(m)].as_array()?.iter().find(|e| e["id"] == id).cloned()

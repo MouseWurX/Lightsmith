@@ -236,6 +236,7 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
             }
             let want: Vec<&Value> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| &r["body"]).collect();
             for (k, w) in want.iter().enumerate() {
+                let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
                 if let Some(d) = deliberate(&case, turn, w, g) {
                     d.map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
@@ -304,9 +305,13 @@ fn unported_settings_and_groups_are_refused() {
         flow::replay(e, Vec::new(), text, "low", &mut script, &mut clock).map(|(sent, _)| sent.len()).map_err(|e| e.to_string())
     };
     assert_eq!(run(&env(cfg.clone()), "Hello Bob"), Ok(1));
+    // Web search is ported (the link opened first, Facts first): a turn with it on is built.
     let mut web = cfg.clone();
     web["webSearch"] = Value::Bool(true);
-    assert_eq!(run(&env(web), "Hello Bob"), Err("not ported yet: Web search".into()));
+    assert_eq!(run(&env(web.clone()), "Hello Bob"), Ok(1));
+    let mut read_first = web;
+    read_first["readFirst"] = Value::Bool(true);
+    assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));

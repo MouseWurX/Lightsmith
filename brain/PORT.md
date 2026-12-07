@@ -60,7 +60,7 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 1 | status | GET /api/status, /api/brain | cut-over: parity on idle homes (fresh, status-coding, status-gaming); Ollama asked live, picture engine and queue as never started |
 | 2 | engine | Lamplight start/stop, health, model load | cut-over: command line and Lamplight keys match Node on 16 starts and 6 engine picks (tests/engine_args.rs), start/health/stop/crash restart against a fake server (tests/engine_life.rs); beside role, shared graphics, step fit, hot experts and Bob-Net spread not yet ported |
 | 3 | agent | POST /api/chat, /api/approve, /api/stop, GET /api/events: the agent loop, tools, Effort workflows | cut-over, wired: `--rust agent` sends the three POSTs to the Rust desk and bob-core streams /api/events itself (one frame per event, Bob's state and the waiting cards first, the 20 s beat, a closed window dropped); core/tests/agent.rs runs a turn through the front door against the fake model server |
-| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home: 170 requests in 60 recorded cases byte-identical, 7 more Max steps deliberately without thinking, 17 cases replayed only live (tests/prompts.rs); unported settings refused by name |
+| 3 | agent: requests | the /v1/chat/completions bodies of a turn, every Effort (src/agent, MAP.md) | ported for a default home and Web search (the link opened first, Facts first): 170 requests in 60 recorded cases byte-identical, 7 web cases more, 7 more Max steps deliberately without thinking, 17 cases replayed only live (tests/prompts.rs); unported settings refused by name |
 | 3 | agent: live loop | POST /api/chat, /api/approve, /api/stop, /api/events, GET /api/queue and POST /api/queue/{cancel,retry,pause,resume,move,remove,clear}, GET /api/turn-changes, POST /api/turn-undo, POST /api/setup/answer (src/agent/live.rs, stream.rs, run_tools.rs, file_tools.rs, together.rs, stop_words.rs, handoff.rs, turn_changes.rs, chats.rs, self_help.rs) | cut-over: 78 recordings replayed live with the same requests, turn events, saved chat, older file and Undo records (tests/live.rs: every Effort and a mix of them in one chat, the core tools, write_file and edit_file with their diff cards, Allow all, the combined card with some steps ticked, reminders, search_files, show_made, offer_setup for a setting and for something to download, bob_help, Stop on a card and mid-reply, Pause and Resume, stop, wait and wrap words, Undo, history trimming, jobs picked up from the last run, a slow healthy server, Sum up and carry on, Tidy up now, a Set it up card answered), with queue.json, the queue events, the status line and the wake after a job as Node's; left: park for Gaming, mid-job messages and the rest in MAP.md |
 | 4 | models | GET /api/models, /api/roles, /api/hardware, /api/models/caps, /api/idle, /api/presets, /api/cloud | ported, parity on 2 brain homes (brains, brains-ollama) and every older home. /api/models and /api/idle are cut-over (Node's downloads, last folder scan, quiet time: quietForSeconds counts from each brain's own start or last POST, unit-tested); /api/roles, /api/models/caps, /api/presets, /api/cloud and /api/hardware read only files, Ollama and the `Machine`, so they can switch on now |
 | 4 | catalog | GET /api/catalog/latest | ported, parity-tested; cut-over: checkedAt, ok and why are the last check this brain made while it runs (Check now, POST /api/catalog/latest in model-writes); before one, the never-checked answer. Node's daily check stays Node's |
@@ -111,7 +111,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | everyday | GET /api/everyday/today, /api/everyday/profiles, /api/everyday/spending, /api/checkins, /api/weekly (everyday.rs) | ported, parity on 3 everyday homes (check-ins daily, on weekdays and every few hours with their own lines, last results of every shape; reminders and schedules of each kind, a reminders file that isn't a list, a schedules file that isn't JSON and a schedule with no time; weekly stats with a byte-order mark; the people with none set up; no spending sheet yet) and the fresh home, and the spending sheet on 3 locked-box homes (a sealed sheet that opens, one the box can't open, one saved plain by an older Bob with totals as text, missing and null); can switch on now (Node reads these files on each call; its weekly stats are the file it writes after each reply). The today card's weather asks open-meteo.com through `Outside` (unit-tested with a fake; parity homes name no place) |
 | 4 | everyday-live | GET /api/everyday/focus (everyday.rs) | ported, parity on the same 4 homes; cut-over: a running focus timer is Node's memory (Rust gives none running) |
 | 4 | everyday: more | POST /api/everyday/{focus,spending,profiles,seen}, /api/checkins, /api/users/switch, /api/digest/now | not started. GET /api/everyday/spending and spending.csv are ported (everyday group; parity on 2 raw homes and 3 locked-box homes); routines are their own group (below) |
-| 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. Run now, Test and an n8n workflow answer 501 |
+| 5 | routines | GET /api/routines (brief, one routine, one run, everything); POST /api/routines create, save, bringIn of a saved routine, remove, approve, on, rollback, stop (routines.rs) | cut-over (Node keeps its runs in memory and looks at what starts each routine every minute; a GET deletes run records past the newest 50): 26 calls on the routines home compared with Node by answer and files (routines on, off, changed since their OK, paused, with 25 problems, reading e-mail under the mail lock, unreadable, misnamed; versions, runs, rollback, remove); New routine and bringing a saved one in (random ids), the 403s from another computer and the run records in tests/routines.rs. An n8n workflow answers 501 |
+| 5 | routines-run | GET and POST /api/routines with Run now, Test and Stop, plus the once-a-minute look, carrying on a cut-off run and pausing after two failed runs (routine_run.rs), and the routine tools calculate, compare_files, query_data and make_chart (agent/run_tools.rs) | cut-over, off by default: its background work starts only when bob-core runs the group. 14 tests in tests/routine_runs.rs against fakes and a fake model server; see Running routines below |
 | 4 | games | GET /api/games, /api/adventure, /api/adventure/players (games.rs) | ported, parity on 7 games homes (a kept game of each of hangman, Hidden fleet, Trivia night with two players, Mini crossword, Code breaker, Riddles picked up again; scores, Bob's new words of every shape, daily streaks, kept stories; saved campaigns, characters, beasts met, the clan roll; Gaming on, nothing equipped, keeping off) and the fresh home; cut-over: the game being played, Adventure's live game and the Bobs on Bob-Net are Node's memory (Rust gives the game kept on file or none, and no game at the table) |
 | 4 | games: files | GET /api/adventure/storybook/<id>, .../<id>/save, /api/adventure/export/<id> (storybook.rs) | ported, parity on 2 raw homes (a campaign with scenes before, between and after the log, pictures from the painter put inside, a missing one, every kind of log line, the party from you, a friend and Bob-Net, quests done and not; one with nothing; a file with a byte-order mark; ids missing and malformed; scenes saved as an object, 409 as in Node); cut-over: Node shows the game at the table from its memory, Rust the saved one |
 | 4 | games: more | GET /api/adventure/journey, /api/games/story; POST /api/games/*, /api/adventure/* | not started: the journey is checked against its land, made by journey-world.js (not ported); the story is a page of its own; the POSTs play the games with a brain |
@@ -137,7 +138,8 @@ Saving a chat as a file (GET /api/chats/save) only reads the files and is ported
 | 4 | app: more | POST /api/backup*, /api/update/check, /api/update/{start,cancel,...}, /api/quit, /api/uninstall, /api/watchdog/restart, /api/window-front, /api/window-bar, /api/wake, /api/stop-after, /api/gaming-lock, /api/pick-folder, /api/self-work/copy | not started: the backup POSTs write zips and restores; /api/update/check asks GitHub and compares with Bob's own version; /api/uninstall, the window routes and the folder picker are Bob's own window (Electron); the rest write or stop Bob |
 | 5 | chat-writes | POST /api/chat/msg-edit, /api/chat/msg-delete, /api/chat/redo, /api/chat/clear, /api/pins, /api/pin, /api/topics/{rename,edit,pin,fade,merge,move,accept}; fading in delete mode (the desk's minute timer) | cut-over: 47 calls on the chat-writes home, each write compared with Node by its answer and the files it changed (tests/parity.rs); the sweep unit-tested |
 | 5 | settings-writes | POST /api/settings, /api/settings-undo | cut-over: 109 calls on the settings-writes home and 10 on settings-undo, each answer and the files it changed compared with Node (below) |
-| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer; engine installs and updates (engine:<id>, @newest, @missing) in tests/engine_installs.rs against a fake GitHub on this computer (below) |
+| 5 | model-writes | POST /api/models/{role,use,cancel,pause,resume,move,remove,clear,download,scan}, /api/catalog/latest, /api/presets, /api/presets/pick | cut-over: 53 calls on the model-writes home, each answer and the files it changed compared with Node; real downloads in tests/downloads.rs against a fake server on this computer; engine installs and updates (engine:<id>, @newest, @missing) in tests/engine_installs.rs against a fake GitHub on this computer, Bob's own installers and the set-ups after a download in tests/engine_setups.rs (below) |
+| 5 | engine-keeper | no routes of its own: the engine keeper's thread, its view in GET /api/settings and the check when POST /api/settings switches it on (engine_keeper.rs) | cut-over, off by default (a background group: bob-core accepts it in --rust, Brain::start_groups starts it). 6 tests in tests/engine_keeper.rs with a fake outside; see The engine keeper below |
 | 5 | engine-writes | POST /api/engines/back, /api/engines/remove (engine_install.rs) | cut-over (Node's engine holds the files of the build it runs, and Node's engine paths are worked out at start): 17 calls on the engines home compared with Node by answer and files (Go back over a kept build, twice, with engine-blocked.json written and cleared; Remove of a whole engine, its .previous and .incomplete copies; engines that share a folder, have no kept build, aren't here or don't exist) |
 | 5 | tidy | POST /api/topics/forget (chat-writes) and GET /api/topics/forget-preview (chats); GET /api/hk, POST /api/hk/scan, /api/hk/tidy, /api/hk/run; POST /api/chat/compact (agent) | cut-over: 23 calls on the forget and tidy homes compared with Node by answer and files, the logbook's lines included (tests/parity.rs); "Tidy up now" and "Sum up and carry on" replayed against Node's recordings with the fake model server (tests/live.rs: requests, queue and housekeeping events, the files they leave); recycle.rs, the logbook and Tasks tidies, the rounds in Tasks and the idle round every five minutes unit-tested |
 | 6 | write inventory | every other POST outside Lab, hands, voice, pictures and Bob-Net (listed by area under "Write routes still Node's") | not started |
@@ -277,9 +279,8 @@ downloads over https from Hugging Face, ModelScope and GitHub, so it can't be po
   phase, Ollama's error line as "Ollama: <words>", ten quiet minutes as the stop. Ollama not answering: Bob's own
   files when the brain has them, else Node's plain reason. The answer to Download says "starting" (Node asks Ollama
   for its list before its first wait). Tested against a fake Ollama on this computer (tests/downloads.rs).
-- Not ported, answered 501 before anything is added (and before an equip plan is kept): an engine that is set up by
-  its own installer (LibreOffice, OpenSCAD) or after its download (the audio workshop, Kokoro, Chatterbox, the 3D
-  workshop: engines.js afterEngineInstall), a brain that needs a Hugging Face account
+- Not ported, answered 501 before anything is added (and before an equip plan is kept): a brain that needs a Hugging
+  Face account
   (its key is in the locked secrets), ACE-Step's checkpoints, and a brain that comes only through Ollama while Ollama
   isn't the engine (Node puts it on the list and it fails there). Resume answers 501 for one of these. One already
   queued when the shop starts stays queued.
@@ -394,8 +395,8 @@ ask me again."), plans the slots, puts the downloads on the list and the job wai
 answering { ok, done: "download", names, size }; a download the shop refuses answers ok: false with its reason, as
 Node's catch does. "Not now" and "switched on <key> (your click)" go in the logbook. Tested in tests/downloads.rs
 (a card added to the desk, downloads from the fake Hugging Face) and live.rs's unit tests (the job waiting, then
-interrupted). Not ported (501 by name, before the card is taken): a card whose download includes an engine that
-is still answered 501 (above); other engines go on the list as Node puts them there. The
+interrupted). Not ported (501 by name, before the card is taken): a card whose download includes a brain that is
+still answered 501 (above); engines go on the list as Node puts them there. The
 folder card (offerFolder) is never shown by the Rust agent.
 
 ### Write routes still Node's (inventory)
@@ -483,8 +484,8 @@ Writes that stay Node's, and what each would take:
 
 | Route | What it would take |
 |---|---|
-| POST /api/models/download of a brain behind a Hugging Face account, or of LibreOffice, OpenSCAD, the audio workshop, Kokoro, Chatterbox or the 3D workshop | reading HF_TOKEN from the locked secrets (signedFetch); the engines' own installers (engines.js e.install) and afterEngineInstall (uv, Python packages, voice models). Model downloads, Ollama pulls, the other engines, the equip plan and thenJob are ported (shop.rs, engine_install.rs, live.rs) |
-| POST /api/setup/answer with one of those engines to download | as above (the rest of the card is ported in group "agent") |
+| POST /api/models/download of a brain behind a Hugging Face account | reading HF_TOKEN from the locked secrets (signedFetch). Model downloads, Ollama pulls, every engine (with Bob's own installers and the set-ups after a download), the equip plan and thenJob are ported (shop.rs, engine_install.rs, workshop.rs, live.rs) |
+| POST /api/setup/answer with such a brain to download | as above (the rest of the card is ported in group "agent") |
 
 POST /api/models/move and /remove change the download list (moveDownload, removeDownload), not model files.
 
@@ -518,10 +519,9 @@ Node's ways kept:
 
 Differences, cut-over and not ported:
 
-- Nothing runs in Rust before the cut-over: Run now and Test answer 501 (Bob's tool runner and the small brain are not
-  ported), Stop answers stopped: false, a routine's `running` is "", and a run is always read from its file. The
-  once-a-minute look at what starts each routine, carrying on a cut-off run and pausing after two failed runs are not
-  ported; Node keeps doing them while it runs.
+- With only the "routines" group on, nothing runs in Rust: Run now and Test answer 501, Stop answers stopped: false, a
+  routine's `running` is "", and a run is always read from its file; Node keeps running routines. The
+  "routines-run" group (below) runs them.
 - Bringing in an n8n workflow answers 501 (public/n8n-import.js is not ported); a routine saved from Bob, a file that
   is too big and one that isn't JSON are answered as Node answers them.
 - Routine files are read in name order (Node takes the folder's order), so two routines with the same name may list
@@ -529,6 +529,210 @@ Differences, cut-over and not ported:
   with the same id are fingerprinted in the order they came (Node's sort gives no order for them).
 - outFolder is routinesOut from config.json when it is a path (as in tests), else Documents/Bob/Routines in the
   user's home folder. Unproven in our lab, as we have yet to test, on Windows and Mac.
+
+## Running routines (routine_run.rs, loops.rs)
+
+Group "routines-run" answers GET and POST /api/routines in place of the "routines" group (its rows come first in
+ROUTES; the store, the checks and every other POST are routines.rs's) and adds what routines.js RoutineRunner does:
+runRoutine's walk of the graph (every box kind, the failed pin, For each with its `#i/` step keys, the 400-step cap,
+a Stop box, Test's "would ..." lines), one run of a routine at a time with up to 20 waiting, Stop, the record after a
+run (lastRun, fails, pausing after 2 failed runs in a row with a tap on the shoulder), carrying on runs Bob was closed
+in the middle of, and the minute look (`routine_run::start`: first after 5 s, then every 60 s). Run now and Test log
+"run now: <id> (your click)" and "test run: <id> (your click)" and answer the whole view with the run once it is
+going, as Node does after its 150 ms wait.
+
+The steps (hands-routines.js runDeps): a tool box runs through Bob's tool runner (agent/run_tools.rs) with the routine
+card's OK in the logbook, its limit of 5 minutes and Node's retry wait; files go in the routine's own folder; taps
+broadcast a reminder event (to the phone too when phoneReminders is on); posts go to the Routines chat. "Ask the
+brain" asks the small brain (sessionBrains.small, else the gaming brain) on a second engine beside the main one
+(Engine::beside: besidePort or the port after Bob's, half the cores, CPU only, its own pid, args and load files),
+started when needed and stopped after unless the brain mode is "always" or the session runs light; `--agent-engine`
+points it at a running model server instead. The request is the agent's body with no tools and thinking off, sent
+with a connect timeout and streaming, and /health is asked before the server is called lost.
+
+The background work lives in loops.rs: a quit flag that wakes every sleeper at once, and the threads, which
+`Brain::stop` joins. `Brain::start_groups` (called by bob-core with its `--rust` groups) starts nothing unless its
+group is named.
+
+Node's ways kept:
+
+- A Routines-chat post has no question ahead of it, so saving the chat moves it straight to routines.older.json
+  (without its `routine` mark), and routines.json stays empty, as in Node's saveSession.
+- When a run carries on, a For each box runs again (its list is read anew); only its inner steps already done are
+  skipped. A change that had begun is not run again (the run fails at it with Node's words); a step that only looks
+  is run again.
+- A new file named exactly like something every JavaScript object has (toString, constructor, ...) never starts a
+  folder routine: Node's `name in seen` finds it. toString.txt does start it.
+- The time trigger's `at` is en-US toLocaleString in the computer's time zone, with the narrow no-break space (U+202F)
+  before AM or PM that current Node writes.
+- A tool step's own limit ends the step, but the tool goes on in the background, as Node's promise does.
+
+Differences and not ported:
+
+- Node changes a routine's state on its one thread; here the minute look and runs ending on other threads change
+  state.json at once. Store::set_state reads, changes and writes it as one step (the brain's changes take turns), and
+  saving.rs gives each save a temp file of its own (the process id and a count): with one temp name per process, two
+  saves at once mixed their bytes, a reader found half a file, and a routine read without its OK refused to start
+  (the minute look test once waited in vain under a heavy load). saving.rs tests saves from several threads at once.
+- Node's 170-second abort on the small brain's answer and its 3-minute limit on a brain step are left out (the port
+  puts no whole-request limit on a brain call); Stop and the brain stopping end the wait.
+- When the brain stops (Bob closing), a run going is left "running" on disk, so it carries on at the next start, as
+  when Node's process ends; Stop, switching a routine off and Remove end it as "stopped".
+- A folder's files are looked at in name order (Node takes the folder's order), so several new files start their
+  runs in name order.
+- The tools the Rust runner has are listed under "Routine tools" below; any other tool fails its step with "not ported
+  yet: running the <tool> tool". read_file, list_folder, search_files and write_file refuse while the Hands are on
+  ("not ported yet: the Hands' folders as readable folders"), and the Routines Hand needs the Hands on, so those four
+  don't work in a routine yet.
+- E-mail and web page triggers never fire (mail and page watching are not ported); Ollama as the small brain fails
+  the step with "not ported yet". besidePlace (putting the small brain on the graphics card) is not ported: the
+  second engine always runs on the CPU. Unproven in our lab, as we have yet to test, with a real Lamplight build.
+
+### Routine tools (agent/run_tools.rs, calc.rs, compare.rs, data.rs)
+
+The routine tool table (public/routine-nodes.js ROUTINE_TOOLS) beyond the first six, in the order a routine most likely
+uses them. Each is ported from Bob's tool code into the agent's tool runner (run_tools::run), which the routine runner
+calls, so the agent has the same tool. Off by default as in Bob: each needs its More tools switch, Web search or its
+Hand, and the "routines-run" group.
+
+The chat agent offers every tool group as Bob builds it (agent/tools.rs, agent/toolbox.json from
+tests/prompts/gen-toolbox.mjs): offTools for any settings, groupsFor with the Hands' groups and the shared Undo,
+guessGroups, toolboxPrompt, use_tools (its words, its chip, and handOffWhy for a Hand that is off), frontDeskTools
+(ask_together with any tool that has a check of its own, show_plan with Plan before big jobs) and every schema,
+including the ones Bob words from the settings (projects, the gap fixes, quick notes, Python in the sandbox, saved web
+services, the memory switches) and the per-system words of the Apps and Security Hands. Checked against Node on 22 sets
+of settings (tests/golden/toolbox.json). The More tools switches no longer stop a chat (check_settings), except
+forgetMemory, realXlsx and honestNothing, which change more than the tool list. A tool whose run isn't ported answers
+Unsupported by name when called.
+
+Before a tool runs, runToolNow's `usable` check (run_tools::unusable, routine_run.rs run_tool): a More tools switch
+that is off answers "Error: <tool> can't be used on this replicant matrix right now."; a Hand's tool whose Hand is off
+answers handOffWhy's words, without "Error:"; a web tool with Web search off answers the Set it up card's words
+("Not on yet: "Web search" stays off until ...") and logs "offered to switch on web". Neither of the last two is an
+error, so the step succeeds with those words, as in Node. Node also keeps the offer in memory (brain.offers) and sends
+its card to the routine's own event list, which nobody reads; the port keeps neither.
+
+| Tool | State |
+|---|---|
+| calculate | ported (calc.js: exact fractions of big whole numbers, bigint.rs; the parser, functions, units, Node's number text); unit-tested against answers from Bob's calc.js. On unless switched off |
+| compare_files | ported (compare-files.js: Myers' difference walked as Bob walks it, word changes, readRoots and the secret files); unit-tested against Bob's compareText. Word, Excel, PowerPoint, OpenDocument, EPUB, RTF and PDF files are compared by their words (doc_text.rs; see Document words below), checked through the tool runner against Node's answer for two LibreOffice-made files |
+| query_data | ported but SQL: the file checks, the CSV reader, the look at a CSV, readOnlySql; a SELECT, and any SQLite database file, answer Unsupported (Node runs them on node:sqlite; why SQL stays unported is under Tools below) |
+| make_chart | ported for a table given in the call and a CSV's first rows (chartSource, rowsFromText, saveDiagram's .mmd file in the painter folder); with SQL or a database file, Unsupported. In a chat its diagram event goes out as Node sends it and is kept with the answer (media) and in the ledger (recorded turn make-chart). Node's quirk kept: asked to "draw" a chart, the answer still gets "Bob didn't make a picture you asked for", as a diagram doesn't count as a picture |
+| fetch_page | ported (agent/web.rs; tools.js fetch_page, page-text.js, private-web.js): the link check, the home-network check on every hop, 5 redirects by hand, fetchRetry's one retry, blocked pages named and skipped, mainText, the 2 MB cap, the parts of 15,000 characters, "Try other sources" (a search for the same facts, the Internet Archive's copy) and the sites that blocked Bob in a job, Private web's clean links and headers. Checked against Node on 56 cases with a fake web (tests/golden/web.json, tests/prompts/gen-web.mjs). A PDF or Office link is read whole up to 20 MB and turned into its words (doc_text.rs), checked on 10 more cases in the same golden (a PDF, a scan, a .docx sent as octet-stream, an untyped .pptx, find and part 2 in a document, a broken one, an empty one, one that turned Bob away); Private web's own route fails closed as in Node outside the desktop app |
+| web_search | ported (web-search.js searchOnce on the free pages): DuckDuckGo's plain page, then Mojeek's, their manners (the 5 to 10 second gap, robots.txt once a day, the rests after a "slow down" or a robot check, 6 free-page searches for one answer in a chat) and every answer Node gives; checked in the same golden. The backup search services (Marginalia, Brave Search, Mojeek, Tavily, Firecrawl; each off until turned on) are ported too: see Backup search below |
+| office_read, read_calendar, file_hands, convert_file, read_email, run_recipe | the usable check only; then "not ported yet" |
+
+Deliberate difference from Bob (security fix): Bob's home-network check (security-web.js isPrivateHost) misses an
+IPv4 address carried inside an IPv6 one. A link to `[::ffff:127.0.0.1]` is read by URL as `[::ffff:7f00:1]`, which
+isPrivateHost doesn't know (it only knows the dotted form), so Bob opens this computer's own pages through it, on the
+first address and on any redirect hop (tests/golden/web.json, case v4-mapped, records Node doing it). Lightsmith
+(web.rs is_private_host) checks the IPv4 address inside every IPv4-mapped (`::ffff:a.b.c.d`, `::ffff:7f00:1`, the
+long form `0:0:0:0:0:ffff:7f00:1`), IPv4-translated (`::ffff:0:a.b.c.d`) and IPv4-compatible (`::a.b.c.d`, `::7f00:1`)
+spelling as the IPv4 address it is, so every loopback and home-network address in them is refused, on every hop.
+Unit tests in web.rs (home_network_addresses_inside_ipv6_are_refused, fetch_page_refuses_ipv4_inside_ipv6_on_every_hop)
+check the spellings, the first address and redirects one and two hops in; the golden case v4-mapped is checked as this
+difference (refused, nothing asked). Public addresses written these ways (`::ffff:8.8.8.8`) are still read. A name
+that resolves to a home address is not checked, in Bob or here (as before).
+
+Private web's own route (a proxy or Tor) is ported as Node runs it outside the desktop app: there is no routed fetch
+there (no globalThis.bobRoute, and Bob ships no undici for a plain proxy), so with a route set every request of the web
+tools stops with Node's words ("A SOCKS route (like Tor) works in the Bob desktop app for now, so I stopped instead of
+going direct. ..." or the proxy's), nothing goes direct, and no catch along the way swallows it (e.route); checked
+against Node's webGet and in web.rs (a_private_web_route_fails_closed).
+
+Backup search (web-search.js askBackups, ASK, searchBackup's counts) is ported: the services turned on, in the chosen
+order, a service already answering a search side by side asked last; each one's key read as secret-box.js keyValue
+reads it (the environment's, else the one saved in Settings; the Lab's keys handed in with the settings); the monthly
+counts, the caps and the "enough for today" rests in search-backup-count.json in the data folder; with Private web on,
+or with another search under way, the services are asked before the free pages. A key never goes in what Bob says
+back (it is cut out of a service's words), and never on a command line: a request with a key or a body goes to curl
+on its standard input (Fetch::send_web, --config -), which no test runs, so that path is unproven in our lab, as we
+have yet to test it against a real service; the tests use a fake web. Checked against Node's searchOnce on 10 made-up
+cases in tests/golden/web.json (each service's answer shapes, the order and the Lab's keys, a cap of 0 and a "too
+many", a rest kept to the next day, Private web first, a key in a service's error, every service finding nothing,
+robot checks with no key), with each request's method, headers and body and the counts file after each case. Node's
+quirks kept: a POST that meets a 301 or 302 (and any 303) goes on as a GET with no body, as fetch does; Firecrawl's
+"too many" is not tried again after the usual pause (opts.once), and it rests the service for the day. Searches under way and the services busy are kept
+with the web state the desk and the routines share (Node keeps them at module level). Difference: an answer that isn't
+JSON reads "the answer isn't JSON" where Node gives V8's SyntaxError words; an empty answer gives Node's "Unexpected
+end of JSON input".
+
+fetch_page and web_search, as Node runs them, kept: a link Node's URL reads as an address on the home network is
+refused; the search for the same facts drops the link's numbers and short words ("2026", "story"), so a link may give no
+search at all and only the Internet Archive is tried; a link whose path has a bad %-escape throws "URI malformed" when
+it is blocked (sameFactsQuery's decodeURIComponent is outside its try); a link inside a longer text is taken up to the
+first space or quote; with "Let me finish robot checks" on, a search page resting after a robot check counts as
+blocking (the person path), though nothing can be handed over without the desktop app's window. Differences: no
+20-second limit on a look-up (connect timeout only, and Stop); the address parser is WHATWG's for http and https, with
+a host in other scripts sent as written (no xn-- form), unproven in our lab, as we have yet to test against curl; a
+character code naming half a surrogate pair becomes U+FFFD. In a routine there is no job and no answer, so the blocked
+sites are kept under "no-job" and there is no cap on free-page searches, as in Node's callTool.
+
+In the chat (agent/flow.rs, live.rs, facts.rs), Web search is ported with what Bob's loop does around it: the prompt's
+link line (linkPrompt) in place of the "Web search is OFF" line; a link in the message opened by the app first
+(1.5.60: findLinks, its first link only; 1.5.65: "that page" opens the newest link of the last four messages), shown
+as a normal fetch_page step and put in the chat as a call with no id; part 1 of a page so opened answered "already
+open above" when the brain asks again (1.5.207); the same page and part again in one run answered "Not read again"
+(#48); after "I can't" with a link about, the link opened and one more go (LINK_NUDGE); and Facts first
+(facts-first.js, off by default: factsFirst 'high' for High and Max, 'all' for every level): the quiet step that
+writes down what he remembers (its tokens not shown, the reply kept out of the chat, CHECK_NOTE hidden after it), the
+send-back when an answer has no look-up behind it, and the app's "not checked" line when no source was read; his own
+review at High and Max with Effort on one brain checks the sources too and gets the web tools (brain-hats.js). The
+desk's web tools run through the brain's Fetch with a connect timeout only, Stop cutting a request under way, and the
+web state Node keeps at module level (pacing, robots.txt, the sites that blocked a job) shared with the routines.
+Recorded with a fake web (tests/prompts/fake-pc.mjs answers every request to another host from the case's pages,
+`web` in cases.json, and logs them as webAsked): web-search, web-link, web-link-again, web-link-earlier, facts-first,
+facts-unchecked and web-high, replayed in tests/live.rs (requests, events, saved chats and every request to the web)
+and tests/prompts.rs. links and Facts first's checks are compared with Node's own functions on 57 messages
+(tests/golden/facts.json from tests/prompts/gen-facts.mjs). Node's quirks kept: a bare address is a link only with
+one of web.js's 33 endings (lights.example/guide is not, so the brain opens it itself); every web result counts as a
+source read for Facts first (the outside-text marks put in front of it hide "No results" from webSourceRead's
+pattern), so "not checked" only shows when no web tool ran or one failed with an error; a trace step names the brain
+on the status line (none before the first brain loads). "Read what you were given" (readFirst) is refused by name.
+
+Document words (agent/doc_text.rs, doc-text.js) are ported whole: the zip read in memory with Node's caps (50 MB a
+file, 200 MB unpacked, 200 times an entry's packed size, 2,000,000 characters kept), Word, Excel, PowerPoint,
+OpenDocument, EPUB and RTF, and PDF with its page tree, object streams, font maps (ToUnicode), glyph widths, ASCII85
+and Flate (a stream cut short gives the words before the cut, as Node's Z_SYNC_FLUSH retry does). His patterns are
+copied as written and read as JavaScript reads them (its \s, its ASCII \b; a PDF and an RTF file as Latin-1 bytes).
+Checked against Node's own docTextFrom and pdfPages on 72 made-up documents (tests/golden/doctext.json from
+tests/prompts/gen-doctext.mjs: Bob's own test documents, the corners of his reader, and LibreOffice-made Word, Excel,
+PowerPoint, OpenDocument, EPUB, RTF and PDF files in tests/golden/docs, made from the made-up .fodt, .fods and .fodp
+there), all the same, errors included. Used by compare_files and fetch_page; read_file's documents and "Find in my
+documents" stay with docTools, which the chat still refuses by name. Node's quirks kept: "&constructor;" reads as
+"function Object() { [native code] }" (his entity table is a plain object); an indirect /Length (`12 0 R`) is read
+as its first digits, so the stream runs to "endstream"; a broken %-escape in an e-book's chapter list stops with "URI
+malformed". Where Node has no answer to give: a lone half of a UTF-16 pair left at the end reads as U+FFFD; a cell
+reference past column 1,048,576 is read there (Node grows an array until memory runs out); a font map range with
+codes past 2^53 is skipped (Node's loop never ends).
+
+SQL (query_data's SELECT and SQLite files, make_chart's SQL) stays Unsupported by name. Node runs it on node:sqlite,
+which ships inside Node; the Rust way is rusqlite with its `bundled` feature, which builds SQLite's C source with the
+target's C compiler. Tried here (rusqlite 0.32, bundled): the Linux build and clippy pass, but neither cross target
+the kit checks builds. x86_64-pc-windows-gnu fails in libsqlite3-sys's build script with `failed to find tool
+"x86_64-w64-mingw32-gcc"`, and with CC=clang and --target=x86_64-w64-mingw32 with `'stdio.h' file not found` (no
+MinGW headers here). aarch64-apple-darwin fails with `cc: error: unrecognized command-line option '-arch'` (and
+`-mmacosx-version-min=11.0`), and with CC=clang with `'bits/libc-header-start.h' file not found` (no macOS SDK). So the
+dependency isn't added: a kit that can build both (a MinGW cross compiler and a macOS SDK, or a pure-Rust SQLite) is
+needed first.
+
+Node's quirks kept (a routine's tool box sends only the table's fields, which for some tools are not the names the
+tool reads):
+
+- calculate gets `expression`, but reads `sum` or `value`, so a routine's calculate step always fails with "There was
+  no sum to work out." (after its second try, as a look).
+- compare_files gets `a` and `b`, but reads `first` and `second`, so it always fails with "Give the full path to both
+  files."
+- query_data gets `path`, but reads `file`, so it always answers "Give the full path to the file." without an error,
+  and the step goes on with those words; make_chart likewise answers "Give a file or a table of numbers to draw."
+- The calculator's word "constructor" is a function (Object): constructor(x) gives an exact x back, and a decimal inside
+  it fails with "Cannot mix BigInt and other types, use explicit conversions" (in Node, often at the next step); a unit
+  named "constructor" or "__proto__" counts as a temperature.
+- make_chart's "Chart" in the words and file name when no title is given, though the drawing's title is the file's
+  name; a chart's file is named by the UTC day.
+- sin, log and the other Math functions come from this computer's maths library, which may differ from V8's in the
+  last bit; answers are rounded to 15 digits, so the shown digits agree, unproven in our lab, as we have yet to test,
+  for every input.
 
 ## Engine installs and updates (engine_install.rs)
 
@@ -563,18 +767,120 @@ Differences from Node, and Node's ways kept:
 - GitHub's API is asked through `Outside` with a connect timeout only (Node allows 30 seconds in all), and the archive
   is streamed with a connect timeout and the two-minute quiet guard, never a whole-request timeout.
 - Redirects are followed by hand (up to 20), with the final host checked as Node checks it.
-- On Linux, a .zip needs the computer's unzip, as in Node; Lightsmith has no unzip of its own, and says so when unzip
-  is missing.
+- On Linux, a .zip is unpacked with the computer's unzip; without it, with Bob's own unzip (zip.rs, a port of zip.js:
+  stored and deflate entries, unsafe names, links and zip bombs refused with Node's words) into `<folder>.unzip`,
+  then copied in, as in Node.
 - Folders are read in name order (Node takes the system's order), and tar runs without a working folder of its own
   (it is given the target with -C, as in Node).
 - @missing with no version noted keeps Node's note "<archive> (null)".
 - Node works out its engine paths (llamacpp.exe) once at start, so after Remove of Brain Engine its GET /api/models
   still says brainsNow "brainengine" until Bob restarts (the answer says restart: true); Rust reads the folders again
   on each call. The engines home asks GET /api/models before that Remove.
-- Not ported: the engine keeper (Node's daily check for engine updates and its install when Bob is idle, withBob);
-  LibreOffice's and OpenSCAD's installers and the set-ups after a download (501, above). Windows' trial run and CUDA
-  runtime are unit-tested only: unproven in our lab, as we have yet to test, on Windows and Mac.
+- The engine keeper is its own group (below).
+  Windows' trial run and CUDA runtime are unit-tested only: unproven in our lab, as we have yet to test, on Windows
+  and Mac.
 
+### Bob's own installers and the set-ups after a download (engine_install.rs, workshop.rs, zip.rs)
+
+In the same cut-over group ("model-writes"), so off by default. What they download is pinned in
+data/engine-releases.json "setups" (tools/engine-releases.mjs, from office-pins.json, openscad-pins.json, audio.js
+PINS and OWN_PYTHON, model3d/sources.json and addons-pins.json); the shop holds a copy that tests replace
+(`Shop::use_pins`, as Node's tests pass `pins`).
+
+- OpenSCAD (installOpenscad): only the pinned download for this computer (scadPinFor: files.openscad.org, a sha256),
+  through grab with OpenSCAD's own host list (the first and the final host both checked), into
+  agentDir/openscad-download, then a zip unpacked by Bob's own unzip into `openscad.unzip` and moved into place as
+  agentDir/openscad (a deliberate difference, below), an AppImage moved in and made runnable, the program found as
+  Bob's own (findOpenscad) and bob-openscad.json written.
+- LibreOffice (installLibreOffice, Windows): only the pinned installer from The Document Foundation's archive
+  (downloadarchive. or download.documentfoundation.org), checked, then `%SystemRoot%\System32\msiexec.exe` with the
+  line `/a "<msi>" /qn TARGETDIR="<folder>"` passed exactly as written (`Outside::start_line`, runner.rs start_line:
+  CommandExt::raw_arg behind cfg(windows); elsewhere it answers ENOTSUP), 20 minutes at most, as Node's execFile with
+  windowsVerbatimArguments. msiexec /a makes an administrative image: files only, no install and no admin rights, so
+  there is no UAC prompt and nothing to say about one (Node says nothing either). Failing, Node's words with the exit
+  code ("Windows couldn't unpack LibreOffice (1639)...").
+- The set-ups after uv is in (engines.js `after`, run after the program check and before the marker, as in Node):
+  audio.js setupWorkshop (ACE-Step 1.5's zip from codeload.github.com at its pinned commit, `uv sync` in it, the sound
+  effects' Python, PyTorch and AudioLDM 2), setupVoice for Kokoro and Chatterbox (with the overrides file), and
+  model3d.js setupModel3d (Python 3.12 checked with --version, PyTorch, the add-on wheels through grab with
+  addonAllowed, `--no-deps`, the runtime packages, TRELLIS.2's zip, the weights through Bob's runner with HF_TOKEN
+  from the environment, GATED words, ready.json with two spaces). findSystemPython and getOwnPython as Node's: the
+  saved Python, Bob's own, the usual places (asked through `Machine::outside_exists`), `py -3.12`/`-3.11`, uv's
+  Pythons under APPDATA, Program Files; else `uv python install` (Mac, Linux) or NuGet's signed package checked and
+  unpacked by Bob's own unzip (Windows). uvEnv, the progress lines shown as `detail`, the phases (`setup` added) and the
+  one retry after Smart App Control's 0xc0e90002 are Node's; explainSetupError turns that code into plain words.
+- uv and Python run through `Outside::stream` (runner.rs stream): output from both streams handed over piece by piece
+  as it comes, split into trimmed lines per piece (a line cut between two pieces counts as two, as in Node), the last
+  3000 characters kept (4000 for the 3D workshop) and the last 400 (500) shown on failure, no time limit, Pause and
+  Cancel stopping the program ("Stopped."). Bob's environment with the step's keys on top.
+- Tested in tests/engine_setups.rs against fake servers and a fake uv, Python, runner and msiexec (each run kept with
+  its folder and environment): Kokoro with Bob's own Python from `uv python install`, Chatterbox after it; the audio
+  workshop with ACE-Step's zip, a retry after Smart App Control and its plain words when it blocks twice; Windows'
+  NuGet Python (and a damaged one refused); the 3D workshop through to ready.json, and a gated model; OpenSCAD's pin,
+  host and redirect checks and its install; LibreOffice's exact msiexec line, its failure words and an off-site pin; a .zip engine on
+  Linux unpacked by Bob's own unzip. runner.rs tests stream with a real program (this test binary again): its lines,
+  code, tail and a stop. Unproven in our lab, as we have yet to test, with the real uv, msiexec and downloads, and on
+  Windows and Mac.
+
+Node's ways kept (quirks):
+
+- After a failed step, what Node leaves stays: the download folders, ACE-Step's or TRELLIS.2's zip and temp folder when
+  their project isn't in it, a .part file.
+- Node puts the Python it found into its live settings (cfg.audio.systemPython) for the rest of its run; here it lives
+  for the set-up only, and later reads come from ready.json's `python`, which is the same Python once a step is marked.
+- ready.json is extended as Node extends it: what was there stays, `at` keeps its place; a ready.json that isn't an
+  object is started afresh (Node would fail on a null one).
+- An error naming Python or Smart App Control is not tried again (the shop's hopeless list).
+
+Differences:
+
+- OpenSCAD on Windows gets in here, on purpose. In Node it never does: installOpenscad makes agentDir/openscad and then
+  asks zip.js unzip to unpack into it, and unzip refuses a folder that is already there ("<folder> already exists."),
+  leaving the checked download in openscad-download. Bob takes security fixes only, so Lightsmith fixes it itself, the
+  way grab does: the old folder is removed, the zip unpacked into `<folder>.unzip`, and that folder renamed into place
+  (copied in when a rename is refused). The AppImage path (Linux) is Node's. tests/engine_setups.rs checks the install
+  succeeds, is marked and replaces an older folder.
+- ACE-Step's and TRELLIS.2's code downloads have a 15-minute limit in Node; here a connect timeout, the two-minute
+  quiet guard ("The download stopped coming...") and Pause or Cancel, with the file streamed to disk instead of held
+  in memory. Their redirects are followed by hand as grab's are.
+- Node's audio.js run leaves uv's standard input open; here it is closed after the (empty) input.
+- The answer to Download is the download's progress as startDownload left it, kept when the shop starts it, as
+  Node's `pub` is (before this, a download over in a few milliseconds could answer its finished line instead).
+- findSystemPython on Windows skips uv's Pythons when APPDATA is not set (Node would look in a folder relative to its
+  working folder).
+
+
+## The engine keeper (engine_keeper.rs)
+
+engine-keeper.js EngineKeeper, run when bob-core names the background group "engine-keeper" (it has no routes; groups()
+lists it so --rust accepts it). One thread (loops.rs): withBob after 5 seconds, the first look 2 minutes after start
+(always a check), then a look every hour, every 10 minutes while an update waits, with a check when the last one is 23
+hours old. Brain::stop ends it at once.
+
+- Candidates are llama.cpp and Brain Engine where Bob has his own copy: a build for this computer, its own folder, the
+  program in it and a marker with a version. llama.cpp moves only up to the tested build (b<number> compared), with
+  no question to GitHub; Brain Engine goes with Bob: when its marker differs from the build this Bob names
+  (package.json bob.brainEngine, now in data/engine-releases.json with the tested llama.cpp build), GitHub is asked
+  once, through releases.rs latest_engine, and the named build comes at start whatever the switch says. Where Bob
+  names no Brain Engine build (a Mac, arm64 Linux), the daily check follows GitHub's newest. A build Bob went back
+  from (engine-blocked.json) or one Windows stopped (engine-blocks.json) is left alone.
+- An update waits while Bob works (a job runs or waits on the desk), while a download runs, or while a brain is loaded
+  on the engine Bob's brains use; it says so once. Then it goes on the Downloads list as `engine:<id>` through the
+  shop (shop.rs, engine_install.rs), and the keeper follows that entry and says when it is done or failed, with the
+  plain note when Engine update notes is on. Bob's words go to the logbook ("settings") and to every open window as
+  an announce event.
+- engine-updates.json keeps lastCheck and lastError as Node writes them (two-space JSON). GET /api/settings shows the
+  keeper's own view (with the updates waiting) while it runs here, and the file's otherwise; POST /api/settings that
+  switches it on checks at once on another thread and answers without waiting, as Node does.
+
+Differences and not ported:
+
+- Node's "the Lab is busy" is not asked: the Lab's jobs are not ported. Node counts a chat turn as busy; the Rust desk
+  counts a job running or waiting. A brain is loaded when the status engine or the desk's engine holds one; the
+  routines' second engine (beside the main one) is not counted.
+- The real outside (GitHub, the shop) is not exercised by the tests, which would reach the internet through the shop's
+  install; it is built from the parts tests/engine_installs.rs covers. Unproven in our lab, as we have yet to test,
+  on a real home.
 
 ## Brain placement, context, GUPPI, speed and engine releases (place.rs, speed.rs, releases.rs)
 
