@@ -906,3 +906,172 @@ mod tests {
         assert!(p.out.is_empty());
     }
 }
+
+// ------------------------------------------------------------------------------------------------ Knowledge library
+
+/// The knowledge library (brain library.rs, library_get.rs): the packs you have, each with a tick, the sources the app
+/// can get, and "Add a folder" for your own books or benchmark files. Look up knowledge itself is the switch on the
+/// Tools page; this panel only fills and ticks the library.
+#[derive(Default)]
+pub struct Library {
+    /// GET /api/knowledge/packs: { packs: [{ id, name, kind, licence, facts, built, on }], lookup, folder, problems }.
+    pub packs: Value,
+    /// GET /api/knowledge/sources: { sources: [{ id, name, size, helps, licence, credit, about, installed, job }], other }.
+    pub sources: Value,
+    /// Add a folder: its path and whether it holds benchmark files.
+    pub folder: String,
+    pub benchmark: bool,
+    /// Remove takes a second press: the id waiting for it.
+    pub confirm_remove: Option<String>,
+    pub note: (Status, String),
+    pub out: Vec<Request>,
+    pub closed: bool,
+    /// When the library was last asked (egui seconds), so a running job is followed every few seconds.
+    pub last: f64,
+}
+
+impl Library {
+    pub fn open() -> Self { let mut l = Library::default(); l.refresh(); l }
+
+    pub fn refresh(&mut self) {
+        self.out.push(get("packs", "/api/knowledge/packs"));
+        self.out.push(get("sources", "/api/knowledge/sources"));
+    }
+
+    /// Whether a job is running (the page asks again every few seconds while one is).
+    pub fn busy(&self) -> bool {
+        let jobs = self.sources["sources"].as_array().into_iter().flatten().map(|s| &s["job"]).chain(self.sources["other"].as_array().into_iter().flatten().map(|s| &s["job"]));
+        jobs.into_iter().any(|j| j["state"] == "busy")
+    }
+
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) {
+        if let Some(e) = refused(&r) {
+            self.note = (Status::Bad, match what { "packs" | "sources" => format!("Could not read the library: {}", e), _ => format!("That did not work: {}", e) });
+            return;
+        }
+        let body = r.map(|x| x.1).unwrap_or(Value::Null);
+        match what {
+            "packs" => self.packs = body,
+            "sources" => self.sources = body,
+            "get" | "folder" => { self.note = (Status::Busy, "Started. It runs in the background; you can close this.".into()); self.refresh(); }
+            "remove" => { self.note = (Status::Ok, "Removed.".into()); self.refresh(); }
+            _ => { self.note = (Status::Off, String::new()); self.refresh(); }
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) {
+        let now = ctx.input(|i| i.time);
+        if self.busy() {
+            if now - self.last > 3.0 && self.out.is_empty() { self.last = now; self.refresh(); }
+            ctx.request_repaint_after(std::time::Duration::from_secs(3));
+        }
+        if dialog(ctx, "library", "Knowledge library", |ui| self.body(ui)) { self.closed = true; }
+    }
+
+    pub fn body(&mut self, ui: &mut Ui) {
+        let t = theme(ui);
+        muted(ui, "Reference packs the model can look up before it answers. Everything is downloaded and read on this computer; nothing is sent. Turn lookup on or off with Look up knowledge in Tools.");
+        if self.packs.get("lookup") == Some(&json!(false)) { say(ui, Status::Warn, "Look up knowledge is off, so the model doesn't search these packs yet."); }
+        say(ui, self.note.0, &self.note.1);
+        ui.add_space(SPACE[2]);
+        heading(ui, "Your packs");
+        let packs = self.packs["packs"].as_array().cloned().unwrap_or_default();
+        if packs.is_empty() { muted(ui, "None yet. Get one below, or add a folder."); }
+        let mut toggle = None;
+        let mut remove = None;
+        for p in &packs {
+            ui.horizontal(|ui| {
+                let mut on = p["on"] == json!(true);
+                if switch(ui, &mut on).changed() { toggle = Some((st(p, "id"), on)); }
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width() - 150.0);
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(st(p, "name")).color(t.text));
+                        if p["kind"] == "benchmark" { badge(ui, Status::Warn, "Benchmark answers"); }
+                    });
+                    ui.label(RichText::new(format!("{} pieces. Built {}. {}", thousands(&st(p, "facts")), st(p, "built"), st(p, "licence"))).size(SMALL).color(t.muted));
+                    if p["kind"] == "benchmark" { ui.label(RichText::new("Benchmark runs with this pack on are knowledge system tests, not the model's own score.").size(SMALL).color(t.muted)); }
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let id = st(p, "id");
+                    let asking = self.confirm_remove.as_deref() == Some(id.as_str());
+                    if button(ui, if asking { Kind::Danger } else { Kind::Ghost }, None, if asking { "Remove for good" } else { "Remove" }).clicked() {
+                        if asking { remove = Some(id); } else { self.confirm_remove = Some(id); }
+                    }
+                });
+            });
+        }
+        if let Some((id, on)) = toggle { self.out.push(post("switch", "/api/knowledge/packs/switch", json!({ "id": id, "on": on }))); }
+        if let Some(id) = remove { self.confirm_remove = None; self.out.push(post("remove", "/api/knowledge/packs/remove", json!({ "id": id }))); }
+
+        divider(ui);
+        heading(ui, "Get a pack");
+        let mut getting = None;
+        for s in self.sources["sources"].as_array().cloned().unwrap_or_default() {
+            ui.add_space(SPACE[1]);
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width() - 130.0);
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(st(&s, "name")).color(t.text));
+                        match s["job"]["state"].as_str() {
+                            Some("busy") => { badge(ui, Status::Busy, "Working"); }
+                            Some("failed") => { badge(ui, Status::Bad, "Failed"); }
+                            _ if s["installed"] == json!(true) => { badge(ui, Status::Ok, "Installed"); }
+                            _ => {}
+                        }
+                    });
+                    ui.label(RichText::new(format!("{} Helps with {}. {}.", st(&s, "about"), st(&s, "helps"), capital(&st(&s, "size")))).size(SMALL).color(t.muted));
+                    ui.label(RichText::new(format!("{}. {}.", st(&s, "credit"), st(&s, "licence"))).size(SMALL).color(t.muted));
+                    let says = st(&s["job"], "says");
+                    if !says.is_empty() { ui.label(RichText::new(says).size(SMALL).color(if s["job"]["state"] == "failed" { t.danger } else { t.muted })); }
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let label = if s["installed"] == json!(true) { "Get again" } else { "Get" };
+                    if s["job"]["state"] != "busy" && button(ui, Kind::Secondary, None, label).clicked() { getting = Some(st(&s, "id")); }
+                });
+            });
+        }
+        if let Some(id) = getting { self.out.push(post("get", "/api/knowledge/sources/get", json!({ "id": id }))); }
+        for o in self.sources["other"].as_array().cloned().unwrap_or_default() {
+            let says = st(&o["job"], "says");
+            if !says.is_empty() { say(ui, if o["job"]["state"] == "failed" { Status::Bad } else { Status::Off }, &format!("{}: {}", st(&o, "id"), says)); }
+        }
+
+        divider(ui);
+        heading(ui, "Add a folder");
+        muted(ui, "Your own books and notes (PDF, EPUB, text, Markdown, HTML), read where they are. Or a folder of benchmark files (CSV or JSON lines with question and answer columns) as a benchmark pack.");
+        row(ui, "Folder", "The full path, for example on an external drive.", |ui| { ui.add(TextEdit::singleline(&mut self.folder).hint_text("Folder path").desired_width(240.0)); });
+        row(ui, "Benchmark files", "Makes a benchmark pack you can tick off to compare.", |ui| { switch(ui, &mut self.benchmark); });
+        if button(ui, Kind::Primary, None, "Add the folder").clicked() {
+            if self.folder.trim().is_empty() { self.note = (Status::Bad, "Type the folder's path first.".into()); }
+            else { self.out.push(post("folder", "/api/knowledge/packs/folder", json!({ "path": self.folder.trim(), "kind": if self.benchmark { "benchmark" } else { "yours" } }))); }
+        }
+        ui.add_space(SPACE[2]);
+        if button(ui, Kind::Ghost, None, "Check again").clicked() { self.refresh(); }
+    }
+}
+
+/// "412880" as "412,880".
+fn thousands(n: &str) -> String {
+    if n.len() <= 3 || !n.chars().all(|c| c.is_ascii_digit()) { return n.to_string(); }
+    let mut out = String::new();
+    for (i, c) in n.chars().enumerate() { if i > 0 && (n.len() - i) % 3 == 0 { out.push(','); } out.push(c); }
+    out
+}
+
+/// The first letter in capitals, for a size that starts a sentence.
+fn capital(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() { Some(f) => f.to_uppercase().collect::<String>() + c.as_str(), None => String::new() }
+}
+
+#[cfg(test)]
+mod library_tests {
+    #[test]
+    fn numbers_and_sizes_read_well() {
+        assert_eq!(super::thousands("412880"), "412,880");
+        assert_eq!(super::thousands("698"), "698");
+        assert_eq!(super::capital("about 310 MB download"), "About 310 MB download");
+    }
+}

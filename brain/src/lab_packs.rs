@@ -1144,6 +1144,8 @@ pub fn mark_my(item: &Value, text: &str) -> bool {
     let a = item.get("a");
     match item["check"].as_str().unwrap_or("") {
         "letter" => Some(letter(t)) == a.and_then(Value::as_str).map(str::to_string),
+        // Lightsmith's own: a final answer, tidied (imported MATH-500 and HLE questions, lab_bench_import.rs).
+        "math" => crate::lab_bench_import::math_ok(t, &js::string(a)),
         "number" => number_of(t).is_some_and(|n| a.and_then(Value::as_f64) == Some(n)),
         "contains" => a.and_then(Value::as_array).is_some_and(|l| l.iter().all(|w| t.to_lowercase().contains(&js::string(Some(w)).to_lowercase()))),
         "exact" => jsre::replace(r"\.$", "", t, "").to_lowercase() == jsre::replace(r"\.$", "", &js::string(a), "").to_lowercase(),
@@ -1159,7 +1161,39 @@ pub fn mark_my(item: &Value, text: &str) -> bool {
 }
 
 /// runMyPack: each item asked (with its own system words when it has them), marked by markMy.
+/// The lookup tool a "+lookup" pass offers (the same words as chat's lookup tool, library.rs and knowledge.rs).
+fn lookup_tools() -> Value {
+    json!([{ "type": "function", "function": { "name": "lookup", "description": "Look up reference knowledge (textbooks, encyclopedia articles, constants, manuals) before answering. Use a few key words.", "parameters": { "type": "object", "properties": { "query": { "type": "string", "description": "What to look up, in a few key words" } }, "required": ["query"] } } }])
+}
+
+/// One question with the lookup tool: up to three rounds of lookups, then the answer. Returns the answer and the
+/// queries made.
+fn ask_with_lookup(a: &Asker, m: &mut Vec<Value>, max: u64, lookup: &dyn Fn(&str) -> String) -> Result<(Said, Vec<String>), String> {
+    let tools = lookup_tools();
+    let mut asked = Vec::new();
+    for round in 0..4 {
+        let s = chat(a, m, if round < 3 { Some(&tools) } else { None }, max, false)?;
+        if s.calls.is_empty() || round == 3 {
+            return Ok((s, asked));
+        }
+        m.push(s.msg.clone());
+        for c in &s.calls {
+            let q = c.args.as_ref().and_then(|x| x.get("query")).and_then(Value::as_str).unwrap_or("").to_string();
+            asked.push(q.clone());
+            let answer = if c.name == "lookup" { lookup(&q) } else { format!("There is no tool called {}.", c.name) };
+            m.push(json!({ "role": "tool", "tool_call_id": c.id, "content": answer }));
+        }
+    }
+    Err("lookup rounds ran out".into())
+}
+
 pub fn run_my_pack(a: &Asker, pack: &Value, on_step: &mut dyn FnMut(usize, usize), log: &mut dyn FnMut(Value)) -> Result<Value, String> {
+    run_my_pack_with(a, pack, None, on_step, log)
+}
+
+/// run_my_pack, and when `lookup` is given (a "+lookup" pass, a knowledge system test) every question may look things
+/// up first. An item's own "max" (imported benchmarks) gives it more room than the usual 400 tokens.
+pub fn run_my_pack_with(a: &Asker, pack: &Value, lookup: Option<&dyn Fn(&str) -> String>, on_step: &mut dyn FnMut(usize, usize), log: &mut dyn FnMut(Value)) -> Result<Value, String> {
     let items = pack["items"].as_array().cloned().unwrap_or_default();
     let (mut right, mut done) = (0usize, 0usize);
     let (mut misses, mut speeds) = (vec![], vec![]);
@@ -1174,7 +1208,16 @@ pub fn run_my_pack(a: &Asker, pack: &Value, on_step: &mut dyn FnMut(usize, usize
         }
         m.push(json!({ "role": "user", "content": it["q"] }));
         let (mut ok, mut ans) = (false, String::new());
-        match chat(a, &m, None, 400, false) {
+        let max = it.get("max").and_then(Value::as_u64).filter(|n| (1..=8192).contains(n)).unwrap_or(400);
+        let mut looked: Vec<String> = Vec::new();
+        let said = match lookup {
+            Some(l) => ask_with_lookup(a, &mut m, max, l).map(|(s, q)| {
+                looked = q;
+                s
+            }),
+            None => chat(a, &m, None, max, false),
+        };
+        match said {
             Ok(s) => {
                 ans = s.text.clone();
                 if s.tps != 0.0 {
@@ -1188,7 +1231,11 @@ pub fn run_my_pack(a: &Asker, pack: &Value, on_step: &mut dyn FnMut(usize, usize
                 }
             }
         }
-        log(json!({ "q": q, "answer": ans, "ok": ok }));
+        if lookup.is_some() {
+            log(json!({ "q": q, "answer": ans, "ok": ok, "lookups": looked }));
+        } else {
+            log(json!({ "q": q, "answer": ans, "ok": ok }));
+        }
         if ok {
             right += 1;
         } else {

@@ -106,6 +106,18 @@ fn main() {
     sv.draft = panels::EndpointDraft { name: "Flash-Next".into(), image: "ghcr.io/owner/lightsmith-lamplight-worker:1".into(), model: "Qwen3.8-Flash-Next".into(), card: "141".into(), per_hour: "6.99".into(), storage: "7.77".into(), volume: "vol_example".into(), model_path: "/runpod-volume/flash-next-q4.gguf".into(), ..Default::default() };
     set.section = "models".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); sv.show(c.ctx()); }).save_png(out.join("panel-serverless.png")).unwrap();
+    // The knowledge library: two packs (one benchmark), sources with one downloading and one installed.
+    let mut lib = panels::Library::open();
+    lib.answer("packs", Ok((200, json!({ "lookup": true, "packs": [
+        { "id": "wikipedia-physics", "name": "Wikipedia: physics", "kind": "reference", "facts": 412880, "built": "2026-12-07", "licence": "CC BY-SA 4.0", "on": true },
+        { "id": "benchmark-sets", "name": "Benchmark sets", "kind": "benchmark", "facts": 698, "built": "2026-12-07", "licence": "Each set's own terms; kept on this computer", "on": false } ] }))));
+    lib.answer("sources", Ok((200, json!({ "sources": [
+        { "id": "wikipedia-physics", "name": "Wikipedia: physics", "size": "about 310 MB download", "helps": "GPQA Diamond, Humanity's Last Exam", "licence": "CC BY-SA 4.0", "credit": "Wikipedia contributors, packed by Kiwix", "about": "Wikipedia's articles on the subject, without pictures.", "installed": true },
+        { "id": "wikipedia-chemistry", "name": "Wikipedia: chemistry", "size": "about 130 MB download", "helps": "GPQA Diamond, Humanity's Last Exam", "licence": "CC BY-SA 4.0", "credit": "Wikipedia contributors, packed by Kiwix", "about": "Wikipedia's articles on the subject, without pictures.", "installed": false, "job": { "state": "busy", "says": "Downloading 1 of 1: Wikipedia" } },
+        { "id": "constants-tables", "name": "Physical constants and the periodic table", "size": "under 1 MB download", "helps": "GPQA Diamond, MATH-500", "licence": "Public domain (NIST, PubChem)", "credit": "NIST CODATA; PubChem", "about": "Every CODATA constant and every element.", "installed": false } ] }))));
+    lib.folder = "E:\\Books".into();
+    set.section = "tools".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); lib.show(c.ctx()); }).save_png(out.join("panel-library.png")).unwrap();
     // Find anything over an empty window, with a query typed, and Help at the Effort topic.
     let topics = lightsmith_ui::help::all_topics(&screens::catalog());
     let mut items: Vec<lightsmith_ui::find::Item> = [("chat", "Chat"), ("lab", "Lab"), ("help", "Help"), ("plugins", "Plugins"), ("settings", "Settings")]

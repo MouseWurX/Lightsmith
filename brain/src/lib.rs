@@ -43,6 +43,8 @@ pub mod js;
 pub mod knowledge;
 pub mod library;
 pub mod skills;
+pub mod library_get;
+pub mod lab_bench_import;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -424,6 +426,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/import", handle: library::post_import },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/switch", handle: library::post_switch },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/remove", handle: library::post_remove },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/folder", handle: library_get::post_folder },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/sources", handle: library_get::get_sources },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/sources/get", handle: library_get::post_get },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
     Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
     Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
@@ -493,6 +498,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/engine", handle: lab_jobs::engine },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/forge/allow", handle: lab_jobs::forge_allow },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/import", handle: lab_jobs::mypack_import },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/benchmarks/import", handle: lab_bench_import::post_import },
+    Route { group: "lab-writes", method: "GET", path: "/api/lab/benchmarks/sets", handle: lab_bench_import::get_sets },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/delete", handle: lab_jobs::mypack_delete },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/challenge/log", handle: lab_jobs::challenge_log },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set", handle: lab_jobs::set_view },
