@@ -34,3 +34,7 @@ which one it replaces. Format: date, decision, why.
   list from Bob's phone-home scan of the same day, reused rather than redone). It is always on with no setting: the
   "off by default" rule is for features, and sending usage data is never a feature. Tools with no switch (uv) ship as
   a trimmed copy of our own. The third-party Blender MCP add-on preset is left out.
+- **2026-12-07. Lab changes no longer wait on the owner's review.** The owner's rule: a Lab change merges once it
+  works and a person can use it easily in the app; the Lab left ARCHITECTURE.md's review-required areas (spending
+  money and renting machines stay there). Lab work, rentals and tests included, goes through the app's own Lab tools,
+  not side scripts.

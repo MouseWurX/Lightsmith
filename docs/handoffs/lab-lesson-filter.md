@@ -36,6 +36,7 @@ the held-out matching rule come from the Models project ("spec from Models") and
 
 - Built and tested: `cargo build --release --locked --workspace && cargo test --release --locked --workspace` passes on
   Linux (71 test suites). Not yet checked in the app. No screenshot: the Lab page tests have no picture harness yet.
+- Merges on green under the owner's rule of 7 Dec (Lab changes that work don't wait on his review).
 - The routes are off by default (group `lab-filter`); switch on with `--rust lab-filter` (or `all`).
 
 ## Next steps
