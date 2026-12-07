@@ -16,7 +16,7 @@ fn every_setting_has_a_place_to_read_and_save_or_is_an_action_or_kept_locally() 
         assert!(r.get.starts_with("/api/") && r.post.starts_with("/api/"), "{}: {:?}", k, r);
         kinds.0 += 1;
     }
-    assert_eq!(w.keys.len(), 393, "no setting is dropped (cloudBrains and skills added Dec 7)");
+    assert_eq!(w.keys.len(), 397, "no setting is dropped (cloudBrains, skills, knowledgeLookup, Serverless cloud GPUs, the knowledge library and Search by meaning added Dec 7)");
     assert!(kinds.0 > 340 && kinds.1 == 4, "{:?}", kinds);
     assert!(w.start().contains(&Call::Get { route: "/api/settings".into() }));
 }
@@ -319,6 +319,34 @@ fn backup_health_and_phone_open_their_own_panels() {
     assert!(w.panel.is_none() && w.go_to == Some("lab"));
     w.go_to = None;
     assert!(matches!(&w.action("action.pairPhone")[..], [Call::Panel(r)] if r.route == "/api/phone-access"));
+}
+
+#[test]
+fn the_knowledge_library_opens_its_panel_and_follows_a_running_job() {
+    let mut w = wiring();
+    let calls = w.action("action.knowledgeLibrary");
+    let routes: Vec<&str> = calls.iter().filter_map(|c| if let Call::Panel(r) = c { Some(r.route.as_str()) } else { None }).collect();
+    assert_eq!(routes, vec!["/api/knowledge/packs", "/api/knowledge/sources"]);
+    w.on_panel("packs", Ok((200, json!({ "packs": [{ "id": "bench", "kind": "benchmark", "on": true }], "lookup": false }))));
+    w.on_panel("sources", Ok((200, json!({ "sources": [{ "id": "wikipedia-physics", "job": { "state": "busy", "says": "Downloading" } }] }))));
+    let Some(Panel::Library(l)) = w.panel.as_mut() else { panic!() };
+    assert!(l.busy());
+    l.sources = json!({ "sources": [{ "id": "wikipedia-physics", "job": { "state": "done" } }] });
+    assert!(!l.busy());
+    // Getting a pack starts it and reads the library again.
+    let calls = w.on_panel("get", Ok((200, json!({ "ok": true, "id": "wikipedia-physics" }))));
+    assert_eq!(calls.len(), 2);
+    let Some(Panel::Library(l)) = w.panel.as_mut() else { panic!() };
+    assert_eq!(l.note.1, "Started. It runs in the background; you can close this.");
+    w.on_panel("get", Ok((400, json!({ "error": "no such source" }))));
+    let Some(Panel::Library(l)) = w.panel.as_mut() else { panic!() };
+    assert_eq!(l.note.1, "That did not work: no such source");
+    // A meaning index being built is followed like a download, and a refusal says why.
+    l.packs = json!({ "packs": [{ "id": "phys", "job": { "state": "busy", "says": "Building its meaning index: 32 of 900 pieces" } }], "embedModel": "embed-small" });
+    assert!(l.busy());
+    w.on_panel("meaning", Ok((200, json!({ "ok": false, "problems": ["Pick an embedding model in Settings > Tools > Search by meaning first."] }))));
+    let Some(Panel::Library(l)) = w.panel.as_mut() else { panic!() };
+    assert_eq!(l.note.1, "That did not work: Pick an embedding model in Settings > Tools > Search by meaning first.");
 }
 
 #[test]

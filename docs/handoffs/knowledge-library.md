@@ -1,0 +1,130 @@
+# Handoff: knowledge library for benchmarks
+
+The owner's ask (Dec 7, 2026): stock the cold-knowledge lookup and the agentic workflows with facts and reference
+knowledge that help on the big public benchmarks, with an on/off switch so the benchmarks can be run both ways and
+compared. Targets named: GPQA Diamond, Humanity's Last Exam, AIME, MATH-500, SWE-bench Verified, Terminal-Bench.
+He chose to put the benchmark sets themselves (questions and answers) in as a pack of their own, so books-only and
+books-plus-answers can both be tested. Facts reach models only through lookup, never training.
+
+Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcDXkwD
+
+## Parts
+
+1. **Library, disk index, switch** (PR 80). Done, see below.
+2. **Pack builders** (done, see below), run in the app on the owner's computer (the cloud can't reach Wikipedia, OpenStax or
+   Hugging Face): OpenStax textbooks (CC BY 4.0), Wikipedia science, maths and computing (CC BY-SA 4.0), ProofWiki
+   (CC BY-SA), CODATA constants and tables (public domain), Python and Rust docs, the SWE-bench projects' docs,
+   shell manuals (tldr-pages CC BY 4.0, GNU manuals GFDL), optional whole English Wikipedia, "add a folder of your
+   books" (PDF, EPUB, text; the owner has gigabytes on an old drive; stays on his computer), and the benchmark pack.
+   A Knowledge library section in Settings lists packs with a Get button and a tick box each.
+3. **Benchmarks with and without lookup** (done, see below): one choice on the Benchmarks page runs a pack twice and shows both in
+   Compare; lookup-on scores are labelled "Knowledge system test". Your own packs read GPQA Diamond's CSV, HLE (text
+   questions; picture questions only with a vision model), AIME (integer answers) and MATH-500 (tidied final answer).
+   GPQA is gated and its makers ask that it is never reposted: the app never ships or uploads it.
+4. **Container harness** for SWE-bench Verified and Terminal-Bench: each task in Docker with Lightsmith's agent loop
+   on a Lamplight model. npc needs Docker Desktop.
+
+## What part 1 built
+
+- `brain/src/library.rs`: packs in `<home>/knowledge/<id>/` (pack.json and a tantivy index). `build` writes into
+  `<id>.building` and swaps it in only when whole (a failed build keeps the old pack). `search` merges the best
+  pieces across the packs that are on. Kinds: reference, benchmark, yours. A benchmark pack's pieces say so in the
+  tool's answer.
+- Switch: Settings > Tools, **Look up knowledge** (`knowledgeLookup`, off by default). Per-pack tick:
+  `knowledgePacks: {"<id>": false}` (on by default once installed).
+- The `lookup` tool (agent/tools.rs, run_tools.rs) now also searches the library and names the packs that are on.
+  GET /api/knowledge returns library pieces under `library`.
+- Routes (group `knowledge`, off until switched on like every group): GET /api/knowledge/packs, POST
+  /api/knowledge/packs/import `{id, name, kind, licence, source, file}` (a fact file of JSON lines on this
+  computer; local callers only), POST .../switch `{id, on}`, POST .../remove `{id}` (local only).
+- Dependency: tantivy 0.27 (MIT), no zstd, stop words or stemmers.
+
+## What part 2 built
+
+- `brain/src/library_get.rs`: readers for text, Markdown, reStructuredText, HTML/XHTML, OpenStax CNXML, EPUB, PDF
+  (pdf-extract), Kiwix ZIM (zstd via ruzstd, xz via lzma-rs), CODATA's table, PubChem's periodic table, and benchmark
+  rows (GPQA CSV with wrong choices, JSON lines, JSON arrays, Hugging Face dataset-viewer JSON). Pieces of about
+  1,100 characters under their headings; Wikipedia's reference and link sections left out.
+- `brain/data/knowledge-sources.json`: one pack per subject (the owner's ask, Dec 7: "break it into sections", not all of
+  Wikipedia). Mathematics, Physics (with CODATA constants), Chemistry (with the periodic table), Biology, Medicine,
+  Astronomy, Computing (with Python docs), History, Geography, Sociology: each that subject's Kiwix Wikipedia set (newest
+  found from the folder listing) plus the matching OpenStax books. Also Shell and command line (GNU manuals, tldr),
+  Python projects SWE-bench uses (their docs folders), and General knowledge (every Wikipedia article's opening
+  section, 13 GB, for HLE). Engineering (Kiwix has no engineering set) is 23 MIT OpenCourseWare courses: civil and
+  structural, mechanical, fluids and heat, materials, electrical, chemical, aerospace and nuclear. MIT courses also
+  extend Physics (8), Chemistry (11: general, inorganic emphasis, organic I and II, advanced organic, physical, lab
+  techniques) and Mathematics (6); Chemistry adds the NIOSH Pocket Guide to Chemical Hazards for safety (public domain).
+  Course zips are read for their pages and PDFs (an unreadable PDF is skipped). OCW is CC BY-NC-SA 4.0: downloaded on
+  your computer for your own use, never redistributed. The owner's ask, Dec 7. Downloads go to
+  `<home>/knowledge/.downloads/<id>/` and are deleted once built (kept for another try when an item failed). One
+  failed item is named and skipped.
+- Routes: GET /api/knowledge/sources, POST /api/knowledge/sources/get `{id}` (background job), POST
+  /api/knowledge/packs/folder `{path, kind: yours | benchmark}` (your books, or benchmark files as the benchmark pack;
+  read where they are, never copied).
+- Settings > Tools > **Knowledge library** (Open): your packs with a tick and Remove (second press), Get a pack with
+  size, licence and what it helps, progress while a job runs, and Add a folder. Picture: `panel-library.png` from
+  the shot program.
+
+Checked Dec 7 from the cloud and the owner's browser: Kiwix's folder listing and topic file sizes, the OpenStax
+osbooks repositories, the Python 3.12 text archive, the GNU Coreutils text manual, every MIT OCW course zip address
+(from each course's download page) and the NIOSH guide's PDF address. Not yet downloaded on a real
+computer: every source. OpenStax's repositories say CC BY-NC-SA 4.0 in some READMEs while openstax.org says CC BY 4.0;
+the app downloads them on your computer for your own use and never redistributes them.
+
+## What part 3 built
+
+- `brain/src/lab_bench_import.rs`: GPQA Diamond, Humanity's Last Exam (text questions; picture ones left out), AIME
+  2024 and MATH-500 as your own Benchmarks packs, by name from Hugging Face's dataset viewer with your HF_TOKEN
+  (headers on curl's standard input) or from a downloaded CSV/JSON file. GPQA's choices are shuffled by a fixed hash
+  and marked by letter; AIME by number; MATH-500 and HLE short answers by the new "math" check (final answer tidied:
+  \boxed{}, "Answer:", LaTeX spacing, \dfrac, degrees, numbers compared as numbers). Items get 2,048 tokens; thinking
+  stays off. Routes: POST /api/lab/benchmarks/import `{set}` or `{path}`, GET /api/lab/benchmarks/sets.
+- Benchmarks, Options: **Run with and without lookup** (`lookup: "both"`). Each of your own packs runs twice; the
+  second pass is `<id>+lookup`, titled "(knowledge system test: lookup on)", with the lookup tool over the library
+  packs that are ticked on and plugin facts (never your chats); up to three lookups a question, each logged.
+- Not checked: the Hugging Face dataset and config names (Idavidrein/gpqa gpqa_diamond train, cais/hle default test,
+  HuggingFaceH4/aime_2024 default train, HuggingFaceH4/MATH-500 default test) from a real computer.
+
+## What part 4 built
+
+- `brain/src/lab_harbor.rs`: SWE-bench Verified and Terminal-Bench 2.0 as agent benchmarks, read as Harbor task folders
+  (both ship in that format: `harbor download swe-bench/swe-bench-verified`, or a clone of
+  github.com/laude-institute/terminal-bench-2, Apache-2.0). Per task: pull `docker_image` (or build `environment/`),
+  start it sleeping, let Lightsmith's agent work with `run_command` (and `lookup` on the knowledge system test pass,
+  up to 40 turns), copy `tests/` in, run `test.sh`, read `/logs/verifier/reward.txt`. Reward 1 is right. The container
+  is removed however the task ends. docker-compose tasks are skipped and counted. Docker is a trait; tests use a fake.
+- Benchmarks: "Import benchmark file" also takes a task folder (`lab_bench_import::harbor_pack`), making your own pack
+  with `harbor` set; `lab_packs::run_my_pack_with` runs such a pack through `lab_harbor`. About 8 minutes a task.
+- Needs Docker Desktop on the computer (the owner's call to install). SWE-bench images are large (several GB each);
+  try a few tasks first. Not yet run against real Docker or a real task.
+
+## Meaning search (its own PR, after part 4)
+
+- `brain/src/library_embed.rs`; setting `knowledgeEmbedModel` ("Search by meaning", Tools, advanced, blank = off).
+- Library panel: each pack shows "Build meaning index" once a model is named; progress runs as the pack's job.
+  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be an npc queue job (a curl to the
+  app's local address).
+- Engine: `Engines.embed` (tag `-embed`, port `embedPort` else the main port plus two, files
+  `llama-server-embed.*`), `Opts.embed` adds `--embedding`. Always on the processor for now: unproven in our lab, as
+  we have yet to test, whether a small model on the card is worth the memory it takes from the brain.
+- Speed: brute-force dot products over signed bytes. About 400,000 pieces of 384 numbers is 150 MB in memory per
+  pack; fine on npc, but untested.
+- Not yet checked: any real embedding model on Lamplight, the lift on any benchmark (run Benchmarks with and without
+  lookup, once with meaning search and once without).
+
+## Checked
+
+- Unit tests: library.rs (build, search, odd query characters, tick off, rebuild and failed rebuild, several packs
+  and kinds, bad folders), knowledge.rs (library lines in the tool's answer). Workspace build and tests.
+- Not yet checked in the app. Lookup's lift on any benchmark: unproven in our lab, as we have yet to test.
+
+## Next step
+
+Meaning-based search beside the keyword search (Models' ask, Dec 7): a small swappable embedding model, vectors beside
+the index, reciprocal rank fusion, off by default. On the owner's computer: Get "Physical constants and the periodic table" first (under 1 MB) to see a pack build end to end,
+then the Wikipedia science sets.
+
+## Code map
+
+- [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup", `lab_harbor.rs`, `lab_bench_import.rs`
+- `ui/settings-catalog.json` key `knowledgeLookup`

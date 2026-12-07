@@ -61,7 +61,7 @@ code has been formatted once (planned; today `fmt --check` flags most files).
 | Build, tests and parity tests (above) | Speed (tokens a second) and memory on real graphics cards |
 | Screens with no window: `cargo run --release -p lightsmith-ui --features shot --bin lightsmith-shot -- OUT_DIR` | Real models loading on Lamplight |
 | Your change on the systems CI runs (Windows, Mac, Linux) | Handhelds, phones, signed builds, installs on a used machine |
-| | Anything in the review-required areas of [ARCHITECTURE.md](ARCHITECTURE.md), including the Lab |
+| | Anything in the review-required areas of [ARCHITECTURE.md](ARCHITECTURE.md) |
 
 Every pull request says what was tested and how, and lists what still needs hardware or review. Don't claim a gain
 you didn't measure.
@@ -77,7 +77,8 @@ you didn't measure.
 
 - Everything new is off by default (a setting, flag or environment key turns it on) until a test shows a gain.
 - Lossy speed tricks only behind Turbo and its quality gate.
-- Changes to the Lab need the owner's review even when tests pass.
+- Lab changes merge without waiting for the owner's review when they work and a person can use them easily in the
+  app (owner, 7 Dec 2026). Run Lab work, rentals included, through the app's own Lab tools, not side scripts.
 - Untested claims read "unproven in our lab, as we have yet to test".
 - Calls to a model server: connect time limit only, never a whole-request limit; check `/health` before calling a
   server lost; keep the prompt prefix stable so the server's cache works.

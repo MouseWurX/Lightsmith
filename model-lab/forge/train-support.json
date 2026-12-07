@@ -1,0 +1,18 @@
+{
+  "about": "Which model families the Forge can train, and how. Read by Lightsmith's Lab (Forge > Train the whole model first); contract in Lightsmith docs/handoffs/lab-train-every-expert.md. Written by the Models project, 7 Dec 2026. A family is marked only when the Forge's code handles it; families not listed are not yet trainable.",
+  "families": {
+    "qwen3.5": {
+      "lora": true,
+      "frozen": true,
+      "full": false,
+      "note": "Mixture-of-experts Qwen 3.5 and 3.6 only (pod/family.py loads Qwen3_5MoeForConditionalGeneration); dense Qwen 3.5 is not yet trainable. Full needs several cards (35B x 6 bytes x 1.2 = 252 GB) and the Forge rents one today."
+    },
+    "gpt-oss": {
+      "lora": true,
+      "frozen": true,
+      "full": false,
+      "note": "MXFP4 experts are unpacked to BF16 for training (pod/family.py). Full needs several cards (20B x 6 x 1.2 = 144 GB) and the Forge rents one today."
+    }
+  },
+  "full": { "bytesPerParam": 6, "headroom": 1.2, "maxCards": 8, "multiCard": false }
+}
