@@ -27,7 +27,9 @@ Branch `claude/project-thread-ieh3di`. Item 13 of the Lab gap list from the Mode
 - `job_cards_stay_inside_the_page_at_1280_and_1024_px` (pages/lab/tests/make.rs) passes, and fails on the old code
   (content reached 2196.5 of 824 px).
 - Pictures at 1280 and 1024 px from `pages/lab/tests/shots.rs` checked by eye.
-- The installer: see the Kit run linked in the pull request.
+- The installer: Kit run 47753439057 on this branch (7 December 2026, no publish) passed on all three systems. The
+  Windows runner had no Inno Setup, so Chocolatey installed 6.7.1; the installer compiled, installed silently, had
+  every checked file, and uninstalled cleanly. Installer about 43 MB (artifact `lightsmith-setup-windows-x64`).
 
 ## Not yet checked in the app
 
