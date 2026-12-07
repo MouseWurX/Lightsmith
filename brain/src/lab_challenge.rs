@@ -225,6 +225,7 @@ pub fn run_tool_lines(exe: &Path, args: &[String], env: &[(String, String)], sto
     use std::sync::mpsc;
     let mut cmd = std::process::Command::new(exe);
     cmd.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v))).current_dir(exe.parent().unwrap_or(Path::new("."))).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    crate::no_data_out::apply(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

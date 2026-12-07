@@ -309,6 +309,7 @@ pub fn child_env(b: &Brain) -> Vec<(String, String)> {
 pub(crate) fn command(exe: &Path, args: &[String], env: &[(String, String)]) -> Command {
     let mut c = Command::new(exe);
     c.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v)));
+    crate::no_data_out::apply(&mut c);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -332,7 +333,7 @@ pub fn dir_log(dir: PathBuf) -> impl Fn(&str) {
 
 /// path.basename.
 /// A program's plain name for a message: no folder, and no ".exe" on Windows (the same words on every system).
-fn program_name(p: &Path) -> String {
+pub(crate) fn program_name(p: &Path) -> String {
     let b = base(p);
     match b.len().checked_sub(4) {
         Some(i) if b.is_char_boundary(i) && b[i..].eq_ignore_ascii_case(".exe") => b[..i].to_string(),

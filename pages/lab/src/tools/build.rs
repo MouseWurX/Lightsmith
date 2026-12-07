@@ -3,8 +3,11 @@
 //! saving results (public/lab-save.js). A job card picks which of the five steps show; the recipe is planned by the
 //! brain after every change (POST /api/lab/plan), and Start sends it (POST /api/lab/start), asking before the brain
 //! unloads the chat model from the GPU.
+pub mod heal;
 pub mod recipe;
 pub mod save;
+pub mod spec_form;
+pub mod wicktrim;
 
 use crate::kit::{self, Group, Net, Tool};
 use egui::{RichText, Ui};
@@ -58,6 +61,10 @@ pub struct Build {
     copied: bool,
     /// The recipe a Run again copied from (shows what changed until Done comparing).
     pub again_was: Value,
+    /// Heal after a cut: the form under a finished build job.
+    pub heal: heal::Heal,
+    /// The WickTrim job's own form.
+    pub wick: wicktrim::Wick,
 }
 
 impl Default for Build {
@@ -67,6 +74,7 @@ impl Default for Build {
             show_recipe: false, msg: String::new(), note: String::new(), ask_unload: vec![], recipes: vec![], device: "here".into(), recipe_id: String::new(),
             applying: String::new(), applied: Value::Null, measures: vec![], picked: vec![], table: Value::Null, saved: String::new(), engine: Value::Null,
             saves: HashMap::new(), save_tables: HashMap::new(), view: Value::Null, edited: None, copied: false, again_was: Value::Null,
+            heal: heal::Heal::default(), wick: wicktrim::Wick::default(),
         }
     }
 }
@@ -122,6 +130,7 @@ impl Build {
     pub fn pick_job(&mut self, net: &mut Net, id: &str) {
         let Some(j) = recipe::job(id) else { self.job.clear(); return };
         if j.forge { net.open = Some("forge"); return; }
+        if id == "wicktrim" { self.job = id.to_string(); self.msg.clear(); self.wick.replan(net); return; }
         self.job = id.to_string(); self.step = "brain".into(); self.msg.clear();
         if !self.has("senses") { self.r.smaller.sight = false; self.r.smaller.hearing = false; }
         if !self.has("cut") { self.r.smaller.cut = None; self.r.smaller.try_first = false; self.r.template.clear(); }
@@ -613,7 +622,8 @@ impl Build {
     }
 
     fn runs(&mut self, ui: &mut Ui, net: &mut Net, lab: &Value) {
-        let runs: Vec<Value> = kit::arr(lab, "runs").iter().filter(|x| matches!(kit::s(x, "kind"), "make" | "")).cloned().collect();
+        let runs: Vec<Value> = kit::arr(lab, "runs").iter().filter(|x| matches!(kit::s(x, "kind"), "make" | "" | "heal" | "wicktrim")).cloned().collect();
+        let busy_lab = running(lab);
         if runs.is_empty() { return; }
         widgets::heading(ui, "Build jobs");
         let hw = kit::s(lab, "hardware").to_string();
@@ -636,6 +646,14 @@ impl Build {
                 if matches!(kit::s(x, "state"), "failed" | "stopped") { kit::error(ui, kit::s(x, "error")); }
                 for n in kit::strs(x, "notes") { kit::muted(ui, &n); }
                 let rep = &x["report"];
+                match kit::s(x, "kind") {
+                    "heal" => spec_form::report(ui, &format!("heal-{}", id), &rep["heal"]),
+                    "wicktrim" => {
+                        spec_form::report(ui, &format!("wick-{}", id), &rep["wicktrim"]);
+                        if rep.is_object() { kit::muted(ui, &format!("{} WQH files, {} GB against a budget of {} GB, in {}", kit::arr(rep, "files").len(), kit::num_text(&rep["sizeGB"]), kit::num_text(&rep["budgetGB"]), kit::s(rep, "folder"))); }
+                    }
+                    _ => {}
+                }
                 if let Some(fd) = rep.get("folded").filter(|v| v.is_object()) {
                     kit::muted(ui, &format!("Merged, not dropped: {} experts were merged into the {} kept per layer. No healing fine-tune yet, so evaluate it beside a plain prune of the same size.", kit::num_text(&fd["experts"]), kit::num_text(&fd["kept"])));
                 }
@@ -660,7 +678,9 @@ impl Build {
                     ui.horizontal(|ui| {
                         if kit::b(x, "used") { kit::muted(ui, "Available in Models."); }
                         else if kit::act(ui, Kind::Primary, "Use this model", net.busy("use")) { self.use_run(net, &id); }
+                        if matches!(kit::s(x, "kind"), "make" | "") && kit::act(ui, Kind::Secondary, if self.heal.run == id { "Close heal" } else { "Heal this model" }, false) { self.heal.toggle(net, &id); }
                     });
+                    if self.heal.run == id { self.heal.show(ui, net, lab, busy_lab); }
                     let p = self.saves.entry(id.clone()).or_default();
                     if save::show(ui, &format!("build-save-{}", id), p, &hw, net.busy(&format!("save:{}", id))) { save_now = Some((id.clone(), t)); }
                 }
@@ -764,6 +784,7 @@ impl Tool for Build {
 
     fn reply(&mut self, tag: &str, r: Result<Value, String>, net: &mut Net) {
         let r = kit::settle(r);
+        if self.heal.reply(tag, &r, net) || self.wick.reply(tag, &r, net) { return; }
         if let Some(n) = tag.strip_prefix("plan:") {
             if n.parse::<u64>().ok() != Some(self.plan_seq) { return; }
             self.plan = match r { Ok(v) => v, Err(e) => json!({ "problems": [e], "notes": [], "steps": [] }) };
@@ -839,7 +860,10 @@ impl Tool for Build {
         }
         self.runs(ui, net, lab);
         self.jobs(ui, net);
-        if !self.job.is_empty() {
+        if self.job == "wicktrim" {
+            let busy_lab = running(lab);
+            self.wick.show(ui, net, lab, busy_lab);
+        } else if !self.job.is_empty() {
             if self.has("cut") {
                 let open = !self.r.template.is_empty() || !self.recipe_id.is_empty();
                 egui::CollapsingHeader::new(RichText::new("Fill the steps for me: start from a goal or a template").size(BODY)).id_salt("build-fill").default_open(open).show(ui, |ui| {
