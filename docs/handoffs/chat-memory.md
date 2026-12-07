@@ -14,6 +14,9 @@ Fixed in the Rust brain only (the owner's pick, 6 Dec).
   wins, so GUPPI's size pick (#31) is followed.
 - Open (second PR): the chat page's header shows a memory meter (how full the memory was on the last reply, from the
   brain's `chat-fill`) and a Size picker beside it (Auto, 8K to 256K). Auto leaves the size to Lightsmith.
+  Found while building it: the Rust brain refused to chat at all once any Size was saved (`check_settings`), and a Low
+  message always loaded 32K whatever Size said. Now Size is honoured: a Low step and the wake after a job load the
+  brain at Size when it is set (`flow::low_ctx`), else 32K as Bob did.
 - Tested: brain workspace tests (700 passed before #33 merged, 3-system build green); chat page tests and a headless
   picture of the page (light and dark).
 - Not yet checked in the app.
@@ -37,7 +40,8 @@ Fixed in the Rust brain only (the owner's pick, 6 Dec).
 | `brain/src/agent/flow.rs` `Turn::fit_memory`, `SET_ASIDE`, `Driver::trimmed` | Fitting each request to the memory; the cut kept for the turn. |
 | `brain/src/agent/chats.rs` `Fit`, `tokens`, `cut_point`, `trim_chunked`, `save_turn` | The chunked trim at save, and the older file. |
 | `brain/src/agent/live.rs` `Desk::run_job`, `Desk::save`, `Live::trimmed` | The memory size used at save, and the turn's cut passed to it. |
-| `brain/src/agent/mod.rs` `stop_plainly` | A plain stop message, without "not ported yet". |
+| `brain/src/agent/mod.rs` `stop_plainly`; `check_settings` (Size no longer refused) | A plain stop message, without "not ported yet". |
+| `brain/src/agent/flow.rs` `low_ctx`; `live.rs` `Desk::wake` | Size is the memory a Low step and the wake load the brain with. Test: `size_sets_the_memory_a_low_message_asks_for`. |
 | [brain/tests/MAP.md](../../brain/tests/MAP.md): `prompts.rs`, `live.rs` (`CHUNK_TRIM`) | The brain's tests. |
 | [pages/chat/MAP.md](../../pages/chat/MAP.md): Size and the memory meter rows | The chat page's Size picker and meter (`model.rs` `Fill`, `SIZES`, `size_body`; `view.rs` `memory_meter`, `size_picker`; `lib.rs` `set_size`), and their tests. |
 

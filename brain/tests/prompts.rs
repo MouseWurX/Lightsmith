@@ -370,3 +370,24 @@ fn a_turn_too_big_for_its_memory_sets_old_results_aside() {
     assert!(err.starts_with("This request needs more chat memory than the Size setting gives (32768 tokens)"), "{err}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Size (sessionCtx.normal) is the chat memory a Low message loads the brain with; unset, Node's 32768 stands.
+#[test]
+fn size_sets_the_memory_a_low_message_asks_for() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-size-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let run = |cfg: Value| {
+        let env = Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+        let mut script = Script { replies: &[], next: 0, results: Vec::new() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let (sent, _) = flow::replay(&env, Vec::new(), "Hello Bob", "low", &mut script, &mut clock).expect("the turn runs");
+        sent[0]["max_tokens"].clone()
+    };
+    assert_eq!(run(cfg.clone()), serde_json::json!(32768));
+    let mut sized = cfg.clone();
+    sized["sessionCtx"] = serde_json::json!({ "normal": 65536 });
+    assert_eq!(run(sized), serde_json::json!(65536));
+    let _ = std::fs::remove_dir_all(&root);
+}
