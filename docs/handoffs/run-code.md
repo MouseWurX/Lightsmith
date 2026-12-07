@@ -8,9 +8,11 @@ The owner said take it (7 Dec).
 One tool, `run_code`: the assistant runs a short Python, JavaScript or Lean program and reads what it prints. The
 name, inputs and result wording follow the Models project's lesson contract (MouseWurX/Bob
 `app/model-lab/science/tools.json`, version 1), so a model taught on those lessons calls it here unchanged. The schema
-in `brain/src/agent/tools.json` is the contract's, sent word for word (not tidied like Bob's tools).
+in `brain/src/agent/run_code.json` is the contract's, sent word for word (not tidied like Bob's tools).
 
 It is offered only when the existing setting **Code sandbox** (`sandboxCode`, Settings, Tools) is on. Off by default.
+Then it sits with the core tools, in place of Bob's sandbox group and its run_in_sandbox (`Groups::with_run_code`;
+the toolbox itself stays Node's, so the golden toolbox test is unchanged).
 Turning it on now saves (it used to answer "Lightsmith has no sandbox for code yet").
 
 ## How it runs
@@ -57,6 +59,6 @@ Lean is not guarded. Unproven in our lab, as we have yet to test it as a securit
 ## Code map locations
 
 - [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md), "The live loop" table: run_code row.
-- `brain/src/agent/run_code.rs` (the tool), `tools.rs` (offered with Code sandbox on), `run_tools.rs` (summary,
-  dispatch), `handoff.rs` (a look tool), `tools.json` (schema), `brain/src/settings_write.rs` (the setting saves).
+- `brain/src/agent/run_code.rs` (the tool), `tools.rs` (`with_run_code`, `run_code_schema`), `run_tools.rs` (summary,
+  dispatch), `handoff.rs` (a look tool), `run_code.json` (schema), `brain/src/settings_write.rs` (the setting saves).
 - [brain/PORT.md](../../brain/PORT.md): the sandboxCode note under settings writes.

@@ -31,8 +31,7 @@ MouseWurX/Lightsmith-plugins #2 (the catalog copy).
    file) is merged; the parity thread was asked.
 3. Later: the today card once a day in Chat, and a focus button beside Effort, as Bob had (both need hooks into the
    Chat page that plugins don't have yet).
-4. The plugins repository dropped Alt Codes (plugins #6) while `pages/plugins/catalog/` here still has it; the next
-   catalog change should bring the two back in step.
+4. Done: `pages/plugins/catalog/` and the plugins repository are back in step (Lightsmith #51).
 
 ## What failed or was left
 

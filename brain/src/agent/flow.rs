@@ -9,7 +9,7 @@
 // per-step notes (Max's step notes, "Where we are") go at the tail.
 
 use super::hats::{self, looks_right};
-use super::{chats, guards, jsre, run_tools};
+use super::{chats, facts, guards, jsre, run_tools};
 use crate::js;
 use std::collections::HashMap;
 use super::prompt::{self, js_len};
@@ -36,6 +36,13 @@ pub fn one_brain_ctx(cfg: &Value, held: bool) -> Option<Option<u64>> {
         return None;
     }
     Some(if held { None } else { Some(chat_ctx(cfg)) })
+}
+
+/// The size a Low step and the wake after a job load the chat brain with when One brain is off: the Size setting
+/// (`sessionCtx.normal`) when it is set, else LOW_CTX as Node does (fitCtx). Without this, Size changed nothing
+/// for Low messages.
+pub fn low_ctx(cfg: &Value) -> u64 {
+    cfg.pointer("/sessionCtx/normal").and_then(Value::as_u64).filter(|n| crate::status::CTX_CHOICES.contains(&(*n as i64))).unwrap_or(LOW_CTX)
 }
 
 /// The chat brain's size: what `status::model_for` gives the main brain, else LOW_CTX.
@@ -119,7 +126,14 @@ impl Script<'_> {
     /// A call's result as the saved chat holds it: the loop's own lines (hints, the other-route note) are already in.
     fn result(&self, call: &Value) -> Built<Ran> {
         let id = call["id"].as_str().unwrap_or("");
-        let Some(m) = self.results.iter().find(|m| m["role"] == "tool" && m.get("tool_call_id").and_then(Value::as_str) == Some(id)) else {
+        // A call the app made itself (a link opened first) has no id: its result is the message after the newest such
+        // call in the saved chat.
+        let own = || {
+            let at = self.results.iter().rposition(|m| m["role"] == "assistant" && m["tool_calls"].as_array().is_some_and(|c| c.len() == 1 && c[0].get("id").is_none() && c[0]["function"] == call["function"]))?;
+            self.results.get(at + 1).filter(|m| m["role"] == "tool")
+        };
+        let found = if call.get("id").is_none() { own() } else { self.results.iter().find(|m| m["role"] == "tool" && m.get("tool_call_id").and_then(Value::as_str) == Some(id)) };
+        let Some(m) = found else {
             return unsupported(format!("a tool result for call {id} that the script doesn't have"));
         };
         let text = m.get("content").and_then(Value::as_str).unwrap_or("").to_string();
@@ -162,6 +176,8 @@ pub trait Driver {
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value>;
     /// One tool call run (brain-tool-runs.js runTool). `msgs` is the job's chat.
     fn tool(&mut self, call: &Value, msgs: &[Value]) -> Built<Ran>;
+    /// The tool groups the turn has just before a call runs (ctx.loaded: use_tools says what it adds against them).
+    fn groups_now(&mut self, _loaded: &[String]) {}
     /// Before a reply's calls run: two or more that need an OK go on one card first (together.js askTogether).
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
@@ -222,6 +238,10 @@ pub trait Driver {
     }
     /// A run of the loop is over: the groups it used stay for the chat's next messages (brain-prompting.js keepGroups).
     fn keep_groups(&mut self, _used: &[String]) {}
+    /// Facts first's quiet step: the reply's words are not shown (its tokens go nowhere).
+    fn quiet(&mut self, _on: bool) {}
+    /// A run of the loop starts (runOn's own ctx: its free-page search count starts over).
+    fn new_run(&mut self) {}
     /// The turn left the chat's first `from` messages out to fit the chat memory: the save moves them to the older
     /// file, so the next turn starts where this one's requests did.
     fn trimmed(&mut self, _from: usize) {}
@@ -287,9 +307,26 @@ pub struct Turn<'a> {
     /// job.soloSeen and job.soloLedger: a High or Max job's repeat guard and record, through all its parts.
     solo_seen: HashMap<String, (usize, String)>,
     solo_actions: Vec<guards::Action>,
+    /// Facts first (facts-first.js, job.factsState): set on the first run of a question of fact, carried by the later
+    /// parts of a High or Max job with Effort on one brain.
+    facts: Option<Facts>,
     /// The first message of the chat the requests send: the ones before it were left out to fit the chat memory.
     view_from: usize,
 }
+
+/// Facts first's record for one job (ctx.facts): what he remembered, and whether he was sent back to search.
+#[derive(Debug, Clone, Default)]
+struct Facts {
+    memory: String,
+    nudged: bool,
+}
+
+/// What Bob says when Facts first starts (brain-run-on.js).
+const FACTS_ANNOUNCE: &str = "Facts first: I note what I remember, then check it against sources before I answer.";
+/// brain-tool-runs.js runTool: part 1 of a page the app already opened this turn isn't fetched again.
+const ALREADY_OPEN: &str = "That page is already open above, from the start of this turn: use that text. For more of it, ask for part 2 or give find.";
+/// brain-run-on.js #48: the same page and part again in one turn.
+const PAGE_AGAIN: &str = "(Not read again: you already read that exact page and part this turn, and it gives the same text. To see more, call fetch_page with the same url and the next part number, or use find with a word you are looking for. If you have enough, answer now.)";
 
 /// What the loop does after a check: one more step, or the turn's answer is in.
 enum Next {
@@ -337,6 +374,16 @@ struct Ctx {
     seen: Vec<String>,
     nudged: usize,
     noted: bool,
+    /// web.js: Web search is on and fetch_page usable, in a first run (brain-run-on.js webLinks).
+    web_links: bool,
+    /// A link was opened by the app this run (ctx.linkOpened), and the links it opened (ctx.openedUrls, by linkKey).
+    link_opened: bool,
+    opened_urls: Vec<String>,
+    /// #48: the fetch_page calls that ran this run (ctx.pagesRead, by the repeat guard's key).
+    pages_read: Vec<String>,
+    /// Facts first applies to this run (ctx.facts), and its quiet first step is next (ctx.quiet).
+    facts: bool,
+    quiet: bool,
 }
 
 impl Ctx {
@@ -374,6 +421,12 @@ impl Ctx {
             seen: Vec::new(),
             nudged: 0,
             noted: false,
+            web_links: false,
+            link_opened: false,
+            opened_urls: Vec::new(),
+            pages_read: Vec::new(),
+            facts: false,
+            quiet: false,
         }
     }
 }
@@ -461,7 +514,7 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     check_settings(&env.cfg)?;
     check_env(env)?;
     let solo = is_true(&env.cfg, "/soloEffort");
-    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), view_from: 0 };
+    let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0 };
     let base = t.msgs.len();
     // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
     // before the ask goes into the chat.
@@ -576,6 +629,7 @@ impl Turn<'_> {
             return unsupported("a later part of the job whose ask is no longer the chat's last message");
         }
         self.ran = true;
+        self.driver.new_run();
         if again {
             self.msgs.push(hidden(note));
         } else {
@@ -611,6 +665,16 @@ impl Turn<'_> {
                 ctx.actions = self.solo_actions.clone();
             }
         }
+        // 1.5.60 and 1.5.65: a link in the message (or, for "that page", the newest one in the last few messages), with
+        // Web search on: the app opens it first, as a normal fetch_page step, before the brain answers.
+        ctx.web_links = !again && run_tools::web_on(&self.env.cfg) && !tools::off_tools(self.env)?.contains("fetch_page");
+        if ctx.web_links {
+            let turn_start = self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
+            let url = facts::find_links(&self.text, 1).into_iter().next().or_else(|| if facts::refers_to_link(&self.text) { facts::earlier_link(&self.msgs[..turn_start]) } else { None });
+            if let Some(u) = url {
+                self.open_link(&mut ctx, &u)?;
+            }
+        }
         if !again && !no_tools && phase != Phase::Plan {
             ctx.steps_asked = guards::asked_steps(&self.text);
             if !ctx.steps_asked.is_empty() {
@@ -637,16 +701,28 @@ impl Turn<'_> {
         if !again && !note.is_empty() {
             self.msgs.push(hidden(note));
         }
+        // Facts first (facts-first.js): on a question of fact he first writes down what he remembers (one quiet step, no
+        // tools, kept hidden), then must look it up before he answers. Off by default (factsFirst 'off'); only when a
+        // web search can run. A later part of a High or Max job carries the first part's record.
+        if again && self.facts.is_some() {
+            ctx.facts = true;
+        } else if !again && !ctx.no_tools && facts::facts_first_for(&env.cfg, self.effort, &self.text, run_tools::web_on(&env.cfg) && !tools::off_tools(env)?.contains("web_search")) {
+            self.facts = Some(Facts::default());
+            ctx.facts = true;
+            ctx.quiet = true;
+            self.msgs.push(hidden(&words::FACTS_RECALL_NOTE.replace("{{WHO}}", &who)));
+            self.driver.event(json!({ "type": "announce", "text": FACTS_ANNOUNCE }));
+        }
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
         let (think, asked_ctx) = match self.effort {
-            Effort::Low => (Think::Off, Some(LOW_CTX)),
+            Effort::Low => (Think::Off, Some(low_ctx(&env.cfg))),
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
-        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?);
+        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env));
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
         let base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
@@ -672,7 +748,7 @@ impl Turn<'_> {
                 return unsupported("the last step of a capped run (a few extra steps once a turn, then no tools)");
             }
             let groups = ctx.groups.clone().expect("groups are set");
-            let mut tools = if ctx.no_tools { Vec::new() } else { groups.front_desk_tools(env)? };
+            let mut tools = if ctx.no_tools || ctx.quiet { Vec::new() } else { groups.front_desk_tools(env)? };
             if plan_step {
                 tools.retain(|t| tools::look_only(t["function"]["name"].as_str().unwrap_or("")));
             }
@@ -710,7 +786,22 @@ impl Turn<'_> {
                 note_text = format!("{note_text}\n\n{}", env.recalled);
             }
             messages.extend(meanwhile_near(view, &note_text));
-            let mut reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false }, false)?;
+            self.driver.quiet(ctx.quiet);
+            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false }, false);
+            self.driver.quiet(false);
+            let mut reply = reply?;
+            // Facts first: the quiet step's words are what he remembers. They go in a hidden note, never the chat, and the
+            // checking starts (this step doesn't count against the job's steps).
+            if ctx.quiet {
+                ctx.quiet = false;
+                let memory = js::slice(js::trim(reply["content"].as_str().unwrap_or("")), 1500);
+                let memory = if memory.is_empty() { "(nothing written)".to_string() } else { memory };
+                if let Some(f) = self.facts.as_mut() {
+                    f.memory = memory.clone();
+                }
+                self.msgs.push(hidden(&words::FACTS_CHECK_NOTE.replace("{{WHO}}", &who).replace("{{MEMORY}}", &js::slice(&memory, 1500))));
+                continue;
+            }
             // A round with no tools offered runs no calls, even if the brain writes some anyway.
             if ctx.no_tools && calls_of(&reply).is_some() {
                 if let Some(o) = reply.as_object_mut() {
@@ -736,7 +827,7 @@ impl Turn<'_> {
             }
             step += 1;
             if !has_calls {
-                match self.check_reply(ctx, &mut ri, turn_start, plan_step)? {
+                match self.check_reply(ctx, &mut ri, turn_start, plan_step, phase)? {
                     Next::Again => {
                         step -= 1; // nudged(): a send-back isn't a step
                         continue;
@@ -752,7 +843,7 @@ impl Turn<'_> {
     }
 
     /// The checks on a reply with no tool calls, in Node's order: Again for one more go, Done when it is the answer.
-    fn check_reply(&mut self, ctx: &mut Ctx, ri: &mut Option<usize>, turn_start: usize, plan_step: bool) -> Built<Next> {
+    fn check_reply(&mut self, ctx: &mut Ctx, ri: &mut Option<usize>, turn_start: usize, plan_step: bool, phase: Phase) -> Built<Next> {
         let who = who(&self.env.cfg);
         let content = |me: &Self, ri: &Option<usize>| ri.map(|i| me.msgs[i]["content"].as_str().unwrap_or("").to_string()).unwrap_or_default();
         let nudge_ok = !plan_step;
@@ -800,6 +891,17 @@ impl Turn<'_> {
             ctx.cant_retried = true;
         }
         if !ctx.cant_retried && nudge_ok && says_cant {
+            // 1.5.65: Web search is on and a link is there (this message or a recent one): open it and one more go.
+            let url = if ctx.web_links && !ctx.link_opened && !js::trim(&text).is_empty() { facts::find_links(&self.text, 1).into_iter().next().or_else(|| facts::earlier_link(&self.msgs[..turn_start])) } else { None };
+            if let Some(u) = url {
+                ctx.cant_retried = true;
+                ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+                self.open_link(ctx, &u)?;
+                self.msgs.push(hidden(words::LINK_NUDGE));
+                ctx.retrying = true;
+                self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+                return Ok(Next::Again);
+            }
             let groups = ctx.groups.as_mut().expect("groups are set");
             let missing = groups.missing();
             if !missing.is_empty() || empty {
@@ -865,6 +967,31 @@ impl Turn<'_> {
                 self.msgs[i]["content"] = json!(format!("{text}{}", guards::PROMISE_UNDONE_LINE));
             }
         }
+        // Facts first: an answer to a question of fact with no look-up behind it: one more go to search, then answer again.
+        if !empty && ctx.facts && self.facts.as_ref().is_some_and(|f| !f.nudged) && !ctx.no_tools && phase != Phase::Plan && nudge_ok && !facts::looked_up_web(&self.msgs[turn_start..]) {
+            if let Some(f) = self.facts.as_mut() {
+                f.nudged = true;
+            }
+            if let Some(g) = ctx.groups.as_ref().and_then(|g| g.group_of("web_search")) {
+                ctx.groups.as_mut().unwrap().add(&g);
+            }
+            if ctx.cant_at.is_none() {
+                ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+            }
+            self.msgs.push(hidden(&words::FACTS_SEARCH_NUDGE.replace("{{WHO}}", &who)));
+            ctx.retrying = true;
+            self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            return Ok(Next::Again);
+        }
+        // Facts first: no source was read (every look-up failed or was blocked, or none ran), and the answer doesn't say
+        // so: the app says it, under the answer. Not on a Max plan or a middle step.
+        if ctx.facts && !matches!(phase, Phase::Plan | Phase::Do) {
+            let text = content(self, ri);
+            let corrected = ri.is_some_and(|i| self.msgs[i].get("correction").is_some());
+            if !facts::web_source_read(&self.msgs[turn_start..]) && !corrected && !facts::says_unchecked(&text) {
+                self.correct(ri, words::FACTS_UNCHECKED, None);
+            }
+        }
         // The answer: said but not done, the record, a tool set aside.
         self.check_said(ctx, ri);
         self.check_record(ctx, ri);
@@ -879,6 +1006,33 @@ impl Turn<'_> {
             }
         }
         Ok(Next::Done)
+    }
+
+    /// brain-run-on.js openLink: the app opens a link itself (a normal fetch_page step, its tool line included) and the
+    /// call and its result go into the chat as if the brain had asked for it (no call id, no ok).
+    fn open_link(&mut self, ctx: &mut Ctx, url: &str) -> Built<()> {
+        ctx.link_opened = true;
+        let call = json!({ "function": { "name": "fetch_page", "arguments": { "url": url } } });
+        self.driver.groups_now(&ctx.groups.as_ref().map(|g| g.loaded.clone()).unwrap_or_default());
+        let res = self.driver.tool(&call, &self.msgs)?;
+        if !res.text.starts_with("Error:") {
+            ctx.opened_urls.push(facts::link_key(url));
+        }
+        self.msgs.push(json!({ "role": "assistant", "content": "", "tool_calls": [call] }));
+        self.msgs.push(json!({ "role": "tool", "tool_name": "fetch_page", "content": res.text }));
+        Ok(())
+    }
+
+    /// brain-tool-runs.js runTool's own checks before a tool runs, then the driver's run.
+    fn run_tool(&mut self, ctx: &Ctx, call: &Value) -> Built<Ran> {
+        let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
+        let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
+        // 1.5.207: part 1 of a page the app already opened this turn is in the chat above.
+        if name == "fetch_page" && ctx.opened_urls.contains(&facts::link_key(&js::string(args.get("url")))) && js::number(args.get("part")).partial_cmp(&1.0) != Some(std::cmp::Ordering::Greater) && !js::truthy(args.get("find")) {
+            return Ok(Ran { text: ALREADY_OPEN.into(), ..Default::default() });
+        }
+        self.driver.groups_now(&ctx.groups.as_ref().map(|g| g.loaded.clone()).unwrap_or_default());
+        self.driver.tool(call, &self.msgs)
     }
 
     fn driver_struck(&self) -> Vec<String> {
@@ -917,7 +1071,8 @@ impl Turn<'_> {
             .into_iter()
             .map(|s| {
                 let r#where = match s.key.as_str() {
-                    "web" => "Settings, How Bob works",
+                    _ if s.held => "the \u{270b} Hands switch on the chat page",
+                    "web" => super::house::WEB_PLACE,
                     "workshop" => "Settings, Other apps",
                     _ => "Settings, Hands",
                 };
@@ -989,12 +1144,10 @@ impl Turn<'_> {
     fn mend_calls(&mut self, ctx: &mut Ctx, offered: &[Value]) -> Built<()> {
         let last = self.msgs.len() - 1;
         let groups = ctx.groups.clone().expect("groups are set");
-        let open = groups.missing();
+        // Node mends against brain.tools' own schemas: use_tools's enum there is still its "{{GROUP_IDS}}" marker, so
+        // a group in other capitals goes through as written (use_tools lowercases it itself).
         let schema = |n: &str| -> Option<Value> {
-            if n == "use_tools" {
-                return Some(json!({ "parameters": { "type": "object", "properties": { "group": { "type": "string", "enum": open } }, "required": ["group"] } }));
-            }
-            tools::raw_schema(n).map(|s| s["function"].clone())
+            tools::schema_for(self.env, n).ok().flatten().map(|s| s["function"].clone())
         };
         let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
         guards::fix_calls(&mut calls, &schema, &mut ctx.bounced).map_err(super::Unsupported)?;
@@ -1041,7 +1194,7 @@ impl Turn<'_> {
                         return false;
                     }
                     let key = key_of(c);
-                    if seen_keys.contains(&key) || ctx.calls_seen.contains_key(&key) || ctx.repeat_stop {
+                    if seen_keys.contains(&key) || ctx.calls_seen.contains_key(&key) || ctx.pages_read.contains(&key) || ctx.repeat_stop {
                         return false;
                     }
                     seen_keys.push(key);
@@ -1051,7 +1204,7 @@ impl Turn<'_> {
                 .collect();
             if picked.len() >= 2 {
                 for i in picked {
-                    let r = self.driver.tool(&calls[i], &self.msgs)?;
+                    let r = self.run_tool(ctx, &calls[i])?;
                     early.insert(i, r);
                 }
             }
@@ -1095,13 +1248,16 @@ impl Turn<'_> {
             } else if doing && ctx.last_doing.as_ref().is_some_and(|d| d.0 == key) {
                 text = format!("(Not done again: that exact call just ran. Its result: {}) Report that result; don't repeat the call.", js::slice(&ctx.last_doing.as_ref().unwrap().1, 300));
                 ctx.repeat_skips += 1;
+            } else if name == "fetch_page" && ctx.pages_read.contains(&key) {
+                text = PAGE_AGAIN.into();
+                ctx.repeat_skips += 1;
             } else if again == "repeat" {
                 text = guards::repeat_note(&ctx.calls_seen.get(&key).map(|e| e.1.clone()).unwrap_or_default());
                 ctx.repeat_skips += 1;
             } else {
                 let res = match early.remove(&i) {
                     Some(r) => r,
-                    None => self.driver.tool(call, &self.msgs)?,
+                    None => self.run_tool(ctx, call)?,
                 };
                 ran += 1;
                 ran_it = true;
@@ -1137,6 +1293,9 @@ impl Turn<'_> {
                 }
                 if !res.whole && !res.hinted && bad {
                     t.push_str(&guards::error_hint(&name, &t));
+                }
+                if name == "fetch_page" && !ctx.pages_read.contains(&key) {
+                    ctx.pages_read.push(key.clone());
                 }
                 if doing {
                     ctx.calls_seen.clear();
@@ -1266,7 +1425,7 @@ impl Turn<'_> {
         let sys = prompt::with_limits(env, prompt::system_prompt(env, Some(prompt::Hat::Reviewer), &now, Some(&copy)), None, Some(prompt::Hat::Reviewer))?;
         let packet = hats::handoff(env, &self.msgs, &self.text)?;
         let mut messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("{packet}## The job\n{task}") })];
-        let tools = if no_tools { Vec::new() } else { tools::reviewer_tools(env)? };
+        let tools = if no_tools { Vec::new() } else { tools::reviewer_tools(env, self.solo)? };
         // Its first step (hatView): the last-step note when that is the only step (Max's plan check); "where we are"
         // needs two rounds of tool calls, so not yet. A review that calls tools stops the replay below: the results
         // its tools gave are not in the saved chat.
@@ -1346,7 +1505,7 @@ impl Turn<'_> {
         self.say(&format!("\n\n---\n**Checking my own work{}:**\n\n", if n > 1 { " (again)" } else { "" }));
         *reviews += 1;
         let who = who(&self.env.cfg);
-        let task = hats::review_task(&self.text, &who, true, &hats::solo_ledger(&self.msgs, start), better);
+        let task = hats::review_task(&self.text, &who, true, &hats::solo_ledger(&self.msgs, start), better, self.facts.is_some());
         let text = self.reviewer(&task, Think::Medium, Some(REVIEW_STEPS), false)?;
         self.msgs.push(json!({ "role": "assistant", "content": format!("My own review: {text}"), "moot": "check" }));
         rounds.push(Round::Check { n, ok: looks_right(&text) });

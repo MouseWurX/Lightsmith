@@ -1,0 +1,1408 @@
+{
+ "texts": [
+  {
+   "text": "",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "hello",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "hello",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Hi Bob!",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "hi bob!",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "thanks a lot",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "thanks a lot",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Check out github.com/name/project please",
+   "links": [
+    "https://github.com/name/project"
+   ],
+   "first": [
+    "https://github.com/name/project"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "check out github.com/name/project please",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "Read https://docs.example.org/guide and sum it up.",
+   "links": [
+    "https://docs.example.org/guide"
+   ],
+   "first": [
+    "https://docs.example.org/guide"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "read https://docs.example.org/guide and sum it up.",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "Look at https:/one.example.com/a (one slash)",
+   "links": [
+    "https://one.example.com/a"
+   ],
+   "first": [
+    "https://one.example.com/a"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "look at https:/one.example.com/a (one slash)",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "two links: https://a.example.com/x, and b.example.net/y.",
+   "links": [
+    "https://a.example.com/x",
+    "https://b.example.net/y"
+   ],
+   "first": [
+    "https://a.example.com/x"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "two links: https://a.example.com/x, and b.example.net/y.",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "see example.com.",
+   "links": [
+    "https://example.com/"
+   ],
+   "first": [
+    "https://example.com/"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "see example.com.",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "mail me at me@example.com",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "mail me at me@example.com",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "the file notes.txt",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": {
+    "named": true,
+    "vague": false
+   },
+   "unchecked": false,
+   "linkKey": "the file notes.txt",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "open C:\\work\\plan.docx",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": {
+    "named": true,
+    "vague": false
+   },
+   "unchecked": false,
+   "linkKey": "open c:\\work\\plan.docx",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "https://example",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "example",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "http://localhost:8080/admin",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "localhost:8080/admin",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "HTTPS://Ex.Example.COM/Path?q=1#top",
+   "links": [
+    "https://ex.example.com/Path?q=1#top"
+   ],
+   "first": [
+    "https://ex.example.com/Path?q=1#top"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "ex.example.com/Path?q=1",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "www.example.io/page)",
+   "links": [
+    "https://www.example.io/page"
+   ],
+   "first": [
+    "https://www.example.io/page"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "www.example.io/page)",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "news on bbc.co.uk today?",
+   "links": [
+    "https://bbc.co.uk/"
+   ],
+   "first": [
+    "https://bbc.co.uk/"
+   ],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "news on bbc.co.uk today?",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "look at ./src/app.js",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "look at ./src/app.js",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "a link in brackets [https://x.example.dev/a]",
+   "links": [
+    "https://x.example.dev/a"
+   ],
+   "first": [
+    "https://x.example.dev/a"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "a link in brackets [https://x.example.dev/a]",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "go to \"example.org/quote\" now",
+   "links": [
+    "https://example.org/quote"
+   ],
+   "first": [
+    "https://example.org/quote"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "go to \"example.org/quote\" now",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "a.b.c.d.wiki/z",
+   "links": [
+    "https://a.b.c.d.wiki/z"
+   ],
+   "first": [
+    "https://a.b.c.d.wiki/z"
+   ],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "a.b.c.d.wiki/z",
+   "turns": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "text": "What does that page say?",
+   "links": [],
+   "first": [],
+   "refers": true,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what does that page say?",
+   "turns": [
+    false,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "text": "Can you check the repo I sent you earlier?",
+   "links": [],
+   "first": [],
+   "refers": true,
+   "askKind": "",
+   "local": {
+    "named": false,
+    "vague": true
+   },
+   "unchecked": false,
+   "linkKey": "can you check the repo i sent you earlier?",
+   "turns": [
+    false,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "text": "what about the link?",
+   "links": [],
+   "first": [],
+   "refers": true,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what about the link?",
+   "turns": [
+    false,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "text": "summarise the article",
+   "links": [],
+   "first": [],
+   "refers": true,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "summarise the article",
+   "turns": [
+    false,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "text": "Tell me about it from before",
+   "links": [],
+   "first": [],
+   "refers": true,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "tell me about it from before",
+   "turns": [
+    false,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "text": "Who invented the telephone?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "who invented the telephone?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Who is the current president of France?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "who is the current president of france?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What is the capital of Australia?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what is the capital of australia?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "How many people live in Tokyo?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "how many people live in tokyo?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "When was the Eiffel Tower built?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "when was the eiffel tower built?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What do you think about cats?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what do you think about cats?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "how are you",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "how are you",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What is 2+2?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what is 2+2?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "2 + 2 =",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "2 + 2 =",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Write a poem about the sea",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "write a poem about the sea",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Write a poem about the sea?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "write a poem about the sea?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Did you save the file?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": {
+    "named": false,
+    "vague": true
+   },
+   "unchecked": false,
+   "linkKey": "did you save the file?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Why did you do that?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "why did you do that?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What is in my documents folder?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": {
+    "named": false,
+    "vague": true
+   },
+   "unchecked": false,
+   "linkKey": "what is in my documents folder?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What is the latest version of Python?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what is the latest version of python?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Is it true that bats are blind?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "is it true that bats are blind?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What are the free plan limits for GitHub Actions?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what are the free plan limits for github actions?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "explain who wrote Hamlet",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "explain who wrote hamlet",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "look it up: the population of Peru",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "look it up: the population of peru",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Summarise report.pdf for me",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": {
+    "named": true,
+    "vague": false
+   },
+   "unchecked": false,
+   "linkKey": "summarise report.pdf for me",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What does my CV say about Python?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": {
+    "named": false,
+    "vague": true
+   },
+   "unchecked": false,
+   "linkKey": "what does my cv say about python?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "What is the price of gold today",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what is the price of gold today",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "I need to know when the deadline is",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "i need to know when the deadline is",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Where is the nearest station?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "where is the nearest station?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Why is the sky blue?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "why is the sky blue?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Can you tell me about the history of Rome?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "can you tell me about the history of rome?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "fact-check this: the moon is made of cheese",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "fact-check this: the moon is made of cheese",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Which version of Node is current?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "which version of node is current?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "what is the record for the 100m",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "what is the record for the 100m",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "Translate this into French: who are you?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "translate this into french: who are you?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "text": "make a list of the rules of chess?",
+   "links": [],
+   "first": [],
+   "refers": false,
+   "askKind": "fact",
+   "local": null,
+   "unchecked": false,
+   "linkKey": "make a list of the rules of chess?",
+   "turns": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "text": "",
+   "unchecked": false
+  },
+  {
+   "text": "The capital is Canberra.",
+   "unchecked": false
+  },
+  {
+   "text": "From memory, it was Bell, but I could not verify it.",
+   "unchecked": true
+  },
+  {
+   "text": "This is unverified.",
+   "unchecked": true
+  },
+  {
+   "text": "I couldn't check that.",
+   "unchecked": true
+  },
+  {
+   "text": "No source backs this.",
+   "unchecked": true
+  },
+  {
+   "text": "Paris (not checked).",
+   "unchecked": true
+  },
+  {
+   "text": "It is 42.",
+   "unchecked": false
+  }
+ ],
+ "turns": [
+  {
+   "msgs": [],
+   "looked": false,
+   "sourced": false
+  },
+  {
+   "msgs": [
+    {
+     "role": "tool",
+     "tool_name": "web_search",
+     "content": "1. A result\n   https://a.example.com/\n   words"
+    }
+   ],
+   "looked": true,
+   "sourced": true
+  },
+  {
+   "msgs": [
+    {
+     "role": "tool",
+     "tool_name": "web_search",
+     "content": "No results (or the search pages changed). Try different words."
+    }
+   ],
+   "looked": true,
+   "sourced": false
+  },
+  {
+   "msgs": [
+    {
+     "role": "tool",
+     "tool_name": "fetch_page",
+     "content": "Error: fetch failed"
+    }
+   ],
+   "looked": true,
+   "sourced": false
+  },
+  {
+   "msgs": [
+    {
+     "role": "tool",
+     "name": "fetch_page",
+     "content": "Page words"
+    }
+   ],
+   "looked": true,
+   "sourced": true
+  },
+  {
+   "msgs": [
+    {
+     "role": "tool",
+     "tool_name": "read_file",
+     "content": "file words"
+    }
+   ],
+   "looked": false,
+   "sourced": false
+  },
+  {
+   "msgs": [
+    {
+     "role": "tool",
+     "tool_name": "web_search",
+     "content": "The search pages are blocking this computer right now."
+    },
+    {
+     "role": "tool",
+     "tool_name": "fetch_page",
+     "content": "(Not run: x)"
+    }
+   ],
+   "looked": true,
+   "sourced": false
+  },
+  {
+   "msgs": [
+    {
+     "role": "tool",
+     "tool_name": "osint_lookup",
+     "content": "Not run: nope"
+    },
+    {
+     "role": "assistant",
+     "content": "hi"
+    }
+   ],
+   "looked": true,
+   "sourced": false
+  }
+ ],
+ "factsFor": [
+  {
+   "mode": "off",
+   "effort": "low",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "off",
+   "effort": "low",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "off",
+   "effort": "medium",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "off",
+   "effort": "medium",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "off",
+   "effort": "high",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "off",
+   "effort": "high",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "off",
+   "effort": "extreme",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "off",
+   "effort": "extreme",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "high",
+   "effort": "low",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "high",
+   "effort": "low",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "high",
+   "effort": "medium",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "high",
+   "effort": "medium",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "high",
+   "effort": "high",
+   "searchReady": true,
+   "on": true
+  },
+  {
+   "mode": "high",
+   "effort": "high",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "high",
+   "effort": "extreme",
+   "searchReady": true,
+   "on": true
+  },
+  {
+   "mode": "high",
+   "effort": "extreme",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "all",
+   "effort": "low",
+   "searchReady": true,
+   "on": true
+  },
+  {
+   "mode": "all",
+   "effort": "low",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "all",
+   "effort": "medium",
+   "searchReady": true,
+   "on": true
+  },
+  {
+   "mode": "all",
+   "effort": "medium",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "all",
+   "effort": "high",
+   "searchReady": true,
+   "on": true
+  },
+  {
+   "mode": "all",
+   "effort": "high",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "all",
+   "effort": "extreme",
+   "searchReady": true,
+   "on": true
+  },
+  {
+   "mode": "all",
+   "effort": "extreme",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "low",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "low",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "medium",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "medium",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "high",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "high",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "extreme",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": "nonsense",
+   "effort": "extreme",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "low",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "low",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "medium",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "medium",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "high",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "high",
+   "searchReady": false,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "extreme",
+   "searchReady": true,
+   "on": false
+  },
+  {
+   "mode": null,
+   "effort": "extreme",
+   "searchReady": false,
+   "on": false
+  }
+ ]
+}

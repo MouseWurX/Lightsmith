@@ -20,6 +20,7 @@ const loopHelp = await load('src/loop-help.js');
 const hands = await load('src/hands.js');
 const toolbox = await load('src/toolbox.js');
 const handsSettings = await load('src/hands-settings.js');
+const facts = await load('src/facts-first.js');
 
 const WHO = '{{WHO}}';
 const pc = (s) => s.replaceAll('Linux computer', '{{PC}}');
@@ -44,7 +45,13 @@ const out = {
   DIRECT_NOTE: solo.DIRECT_NOTE,
   ANSWER_NOTE: solo.ANSWER_NOTE,
   ANSWER_AGAIN: solo.ANSWER_AGAIN,
-  LAST_ROUND_NOTE: loopHelp.LAST_ROUND_NOTE(WHO)
+  LAST_ROUND_NOTE: loopHelp.LAST_ROUND_NOTE(WHO),
+  LINK_PROMPT: web.LINK_PROMPT,
+  LINK_NUDGE: words.LINK_NUDGE,
+  FACTS_RECALL_NOTE: facts.RECALL_NOTE(WHO),
+  FACTS_CHECK_NOTE: facts.CHECK_NOTE('{{MEMORY}}', WHO),
+  FACTS_SEARCH_NUDGE: facts.SEARCH_FIRST_NUDGE(WHO),
+  FACTS_UNCHECKED: facts.UNCHECKED_CORRECTION
 };
 
 // The toolbox groups a fresh home has (toolbox.js groupsFor), with the words that add each one to a turn. JS regex

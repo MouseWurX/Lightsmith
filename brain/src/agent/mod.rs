@@ -11,12 +11,19 @@
 // request that is not byte for byte Node's would throw away the engine's prompt cache, or worse, say something else.
 // MAP.md maps the Node code, the step sequence per Effort, and what is left for the loop.
 
+pub mod bigint;
+pub mod calc;
+pub mod compare;
+pub mod data;
+pub mod doc_text;
+pub mod facts;
 pub mod file_tools;
 pub mod flow;
 pub mod guards;
 pub mod chats;
 pub mod handoff;
 pub mod hats;
+pub mod house;
 pub mod jsre;
 pub mod live;
 pub mod prompt;
@@ -30,6 +37,7 @@ pub mod stream;
 pub mod together;
 pub mod tools;
 pub mod turn_changes;
+pub mod web;
 pub mod words;
 
 use crate::Home;
@@ -191,9 +199,9 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickOnCpu"), "Quick answers on CPU"),
         (set("/laptopMode"), "Laptop mode"),
         (on("/brainCtxOn"), "a chat memory size picked for a brain"),
-        (set("/sessionCtx"), "a chat memory size picked for a session"),
+        // Size (sessionCtx) is honoured: sessions other than Normal are refused above, and Normal's size is the chat
+        // memory a Low step and the wake load the brain with (flow::low_ctx).
         (set("/sessionBrains"), "session brains (Deep thinking, Quick, Gaming)"),
-        (on("/webSearch"), "Web search"),
         (on("/allTools"), "Send all tools"),
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
         (cfg.get("toolSets") == Some(&Value::Bool(false)) || cfg.get("toolSets").is_some_and(Value::is_object), "tool wording per brain family changed"),
@@ -208,6 +216,7 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/hands/enabled"), "Hands"),
         (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/planFirst"), "Plan before big jobs"),
+        (on("/readFirst"), "Read what you were given (facts-first.js readFirst)"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/receipts"), "Receipt tracker"),
@@ -217,7 +226,10 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/model3d"), "Pictures to 3D models"),
         (on("/howtos"), "Learn how-tos"),
         (on("/selfWork/enabled"), "Work on repositories"),
-        (set("/moreTools"), "More tools switches"),
+        // More tools: the switches only change which tools are offered (tools.rs), except these three.
+        (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
+        (self_help::tool_on(cfg, "forgetMemory"), "Let Bob forget one memory"),
+        (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
         (on("/memoryRecall"), "Relevant memories only"),
         (on("/memoryExpiry"), "Expiring memories"),
         (on("/pinMessages"), "Pin messages"),
@@ -235,7 +247,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/qwenPresets/on"), "Qwen presets set by hand"),
         (set("/llamacpp/templates"), "a chat template picked by hand"),
         (set("/stepCap"), "a test step cap"),
-        (set("/factsFirst"), "Facts first set by hand"),
         (set("/sharedGraphics"), "built-in graphics (the engine's memory levers)"),
         (set("/hands/held"), "the Hands kill switch"),
         (cfg.pointer("/llamacpp/sampling") == Some(&Value::Bool(false)), "sampling switched off"),
