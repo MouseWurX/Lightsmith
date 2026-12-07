@@ -1,0 +1,28 @@
+[package]
+name = "lightsmith-page-models"
+version = "0.1.0"
+edition = "2021"
+description = "Lightsmith's Models page: the catalog with fit to this computer, downloads, the models on this computer, and model roles"
+license = "GPL-3.0-only"
+
+[dependencies]
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+lightsmith-shell = { path = "../../shell" }
+lightsmith-ui = { path = "../../ui" }
+# The engines a picked model runs on (setup::engines_for), shared with the first-run setup.
+lightsmith-page-settings = { path = "../settings" }
+serde_json = "1"
+# Add a model file: the system file picker, in the window (not the brain's own picker).
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+open = "5"
+# Pictures of the page with no window (models-shot), drawn on the CPU like the app.
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"], optional = true }
+resvg = { version = "0.48", default-features = false, optional = true }
+
+[features]
+shot = ["dep:egui_software_backend", "dep:resvg"]
+
+[[bin]]
+name = "models-shot"
+path = "src/bin/models-shot.rs"
+required-features = ["shot"]

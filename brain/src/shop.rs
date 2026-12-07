@@ -477,7 +477,9 @@ impl Shop {
             }
             self.save(&s);
         }
-        let started = self.pump_started();
+        // The answer is the progress as start left it, taken before its thread could move it on: Node answers with
+        // its pub object before startDownload's first wait, so the phase is still the one start set.
+        let started = self.start_some();
         let first = st(&items[0], "id");
         if let Some((_, p)) = started.into_iter().find(|(id, _)| *id == first) {
             return Ok(p);
@@ -494,12 +496,11 @@ impl Shop {
 
     /// ModelShop.pumpDownloads: start what may start now (one at a time, or two), and wake again for a retry.
     pub fn pump(&self) {
-        self.pump_started();
+        self.start_some();
     }
 
-    /// pump, giving the progress of each download it started (startDownload returns its `pub`, which the answer to
-    /// Download is, even when the download is over before the answer goes).
-    fn pump_started(&self) -> Vec<(String, Value)> {
+    /// pump, giving back each download it started with its progress as start left it (id, progress).
+    fn start_some(&self) -> Vec<(String, Value)> {
         let mut started = Vec::new();
         let gen = self.inner.retry_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let cfg = self.cfg();
@@ -529,7 +530,7 @@ impl Shop {
                     i += 1;
                     continue;
                 }
-                started.push(self.start(&mut s, i, None, &cfg));
+                started.push((id, self.start(&mut s, i, None, &cfg)));
                 i += 1;
                 continue;
             }
@@ -539,7 +540,7 @@ impl Shop {
                 i += 1;
                 continue;
             }
-            started.push(self.start(&mut s, i, entry, &cfg));
+            started.push((id, self.start(&mut s, i, entry, &cfg)));
             i += 1;
         }
         drop(s);
@@ -559,7 +560,7 @@ impl Shop {
     /// ModelShop.startDownload: the line goes to downloading, its progress starts, and the files are looked up (the
     /// part Node runs before its first wait, so the answer to the click already says "links"); the rest runs on its
     /// own thread.
-    fn start(&self, s: &mut St, i: usize, entry: Option<Value>, cfg: &Value) -> (String, Value) {
+    fn start(&self, s: &mut St, i: usize, entry: Option<Value>, cfg: &Value) -> Value {
         let id = st(&s.dl[i], "id");
         let queue: Vec<String> = s.dl.iter().filter(|x| st(x, "state") == "queued" && st(x, "id") != id).map(|x| st(x, "id")).collect();
         let d = &mut s.dl[i];
@@ -593,12 +594,10 @@ impl Shop {
                 What::Model(entry, Some(todo))
             }
         };
-        // The answer to the click is the progress as it is now, before the download goes on (Node answers before its
-        // first wait).
-        let now_pub = pubv.lock().unwrap().clone();
+        let answer = pubv.lock().unwrap().clone();
         let me = self.clone();
         std::thread::spawn(move || me.run(a, what, ticker));
-        (id, now_pub)
+        answer
     }
 
     /// ModelShop.runEngine: an engine installed, its tested build unless "@newest", or only the files a kept update

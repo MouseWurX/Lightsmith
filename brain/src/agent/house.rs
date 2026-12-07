@@ -12,11 +12,12 @@ pub const PROMPT: &[(&str, &str)] = &[
     ("can click \"\u{1F310} Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings", "can turn on Web search in Settings, Tools"),
 ];
 
-/// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs, live.rs): (Bob's, Lightsmith's).
+/// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
 pub const TOOLS: &[(&str, &str)] = &[
     ("Web search is still off. It's in Settings, How Bob works.", "Web search is still off. It's in Settings, Tools."),
     ("(Windows NT 10.0; Win64; x64) Bob/0.1", "(Windows NT 10.0; Win64; x64) Lightsmith/0.1"),
     ("first because Private web is on", "first because Private browsing is on"),
+    ("\u{1F4CC} Facts first: I note what I remember", "Facts first: I note what I remember"),
     ("(a robot check)", "(a CAPTCHA)"),
     ("DuckDuckGo showed its robot check", "DuckDuckGo showed a CAPTCHA"),
     ("showed a robot check, so I'm leaving it alone for", "showed a CAPTCHA, so it is skipped for"),

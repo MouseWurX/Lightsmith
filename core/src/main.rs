@@ -157,6 +157,13 @@ async fn serve(opts: Options) -> std::io::Result<()> {
             Err(_) => None,
         }
     };
+    // The Lab's job queue looks every 20 seconds while Rust runs the Lab's jobs (server.js lab.queue.start()); its
+    // timer holds the Lab weakly and ends with the brain.
+    if opts.rust.iter().any(|g| g == "lab-jobs") {
+        if let Some(b) = &rust_brain {
+            lightsmith_brain::lab_queue::start_timer(b);
+        }
+    }
     let own_port = opts.own_port;
     let ctx = Arc::new(routes::Ctx { port, home: opts.home, plugins: opts.plugins, rust: opts.rust, brain: rust_brain });
     loop {

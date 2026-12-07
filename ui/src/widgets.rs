@@ -64,8 +64,8 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Status { Ok, Warn, Bad, Off, Busy }
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Status { Ok, Warn, Bad, #[default] Off, Busy }
 
 /// Status is always a coloured dot plus a word ("Connected", "Failed"), never colour alone.
 pub fn badge(ui: &mut Ui, s: Status, word: &str) -> Response {

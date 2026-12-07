@@ -317,3 +317,61 @@ fn unported_settings_and_groups_are_refused() {
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Bob stopped with "more than this brain can hold" once a chat outgrew the brain's memory. Lightsmith leaves the
+/// oldest exchanges out in one chunk instead, and keeps that cut for the rest of the turn, so the start of the prompt
+/// stays the same from step to step (the engine's prompt cache holds).
+#[test]
+fn a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-fit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let words = "word ".repeat(600);
+    let history: Vec<Value> = (0..30).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}: {words}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}: {words}") })]).collect();
+    let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_board", "name": "notice_board", "arguments": { "action": "read" } }] }), serde_json::json!({ "content": "Still the bike." })];
+    let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_board", "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike" })];
+    let mut script = Script { replies: &replies, next: 0, results };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let (sent, _) = flow::replay(&env, history, "What is on my board?", "low", &mut script, &mut clock).expect("the turn runs");
+    assert_eq!(sent.len(), 2);
+    let first = |b: &Value| b["messages"][1]["content"].as_str().unwrap_or("").chars().take(12).collect::<String>();
+    assert_ne!(first(&sent[0]), "Question 0: ", "the oldest exchanges are left out");
+    assert!(first(&sent[0]).starts_with("Question "), "the chat starts with an ask");
+    assert_eq!(first(&sent[0]), first(&sent[1]), "the same cut at every step");
+    let size = |b: &Value| b.to_string().len() / 3;
+    assert!(size(&sent[1]) < 32768 * 3 / 4, "{} tokens sent", size(&sent[1]));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A turn bigger than the memory on its own: its older tool results are set aside, the latest kept; a message bigger
+/// than the memory stops the turn with what to do.
+#[test]
+fn a_turn_too_big_for_its_memory_sets_old_results_aside() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-aside-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let (a, b) = ("alpha ".repeat(7000), "bravo ".repeat(7000));
+    let replies = [
+        serde_json::json!({ "tool_calls": [{ "id": "call_a", "name": "notice_board", "arguments": { "action": "read" } }] }),
+        serde_json::json!({ "tool_calls": [{ "id": "call_b", "name": "list_folder", "arguments": { "path": "/home/sam" } }] }),
+        serde_json::json!({ "content": "Done." }),
+    ];
+    let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": a }), serde_json::json!({ "role": "tool", "tool_call_id": "call_b", "content": b })];
+    let mut script = Script { replies: &replies, next: 0, results };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let (sent, _) = flow::replay(&env, Vec::new(), "Check my board.", "low", &mut script, &mut clock).expect("the turn runs");
+    let last = sent.last().expect("sent").to_string();
+    assert!(last.contains("set aside to fit the chat memory"), "the older result is set aside");
+    assert!(!last.contains("alpha alpha"));
+    assert!(last.contains("bravo bravo"), "the latest result stays");
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_a", "name": "notice_board", "arguments": { "action": "read" } }] })];
+    let mut script = Script { replies: &replies, next: 0, results: vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": "huge ".repeat(30000) })] };
+    let err = flow::replay(&env, Vec::new(), "Read my board.", "low", &mut script, &mut clock).map(|_| ()).unwrap_err().to_string();
+    assert!(err.starts_with("This request needs more chat memory than the Size setting gives (32768 tokens)"), "{err}");
+    let _ = std::fs::remove_dir_all(&root);
+}

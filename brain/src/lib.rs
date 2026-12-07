@@ -43,13 +43,35 @@ pub mod loops;
 pub mod maestro;
 pub mod model_writes;
 pub mod lab;
+pub mod lab_cut;
 pub mod lab_gguf;
 pub mod lab_guard;
-pub mod lab_home;
-pub mod lab_jobs;
+pub mod lab_hf;
+pub mod lab_learn;
 pub mod lab_library;
+pub mod lab_library_add;
+pub mod lab_play;
+pub mod lab_context;
+pub mod lab_diffusion;
+pub mod lab_full;
+pub mod lab_senses;
+pub mod lab_turbo;
+pub mod lab_home;
+pub mod lab_home_run;
+pub mod lab_survey;
+pub mod lab_queue;
+pub mod lab_merge;
+pub mod lab_jobs;
 pub mod lab_pages;
 pub mod lab_plans;
+pub mod lab_quiz;
+pub mod lab_packs;
+pub mod lab_peek;
+pub mod lab_steps;
+pub mod lab_challenge;
+pub mod lab_export;
+pub mod lab_ladder;
+pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
 pub mod lab_view;
@@ -228,6 +250,8 @@ pub struct Brain {
     pub routines: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<routine_run::Runner>>>,
     /// The engine keeper (group "engine-keeper"), made on first use.
     pub engine_keeper: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<engine_keeper::Keeper>>>,
+    /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
+    pub lab: lab_run::Lab,
 }
 
 fn now_ms() -> i64 {
@@ -237,13 +261,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default() }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default() }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -332,7 +356,7 @@ impl Brain {
     }
 
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -453,10 +477,27 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/use", handle: lab_jobs::use_run },
     // Stopping the Lab's jobs (lab_jobs.rs), cut-over: the Lab's job and Peek inside's engine are Node's memory, and a
     // running step is a program Node started (stopping one answers 501 by name).
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/stop", handle: lab_jobs::stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/start", handle: lab_run::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/stop", handle: lab_run::stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/challenge", handle: lab_challenge::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder", handle: lab_ladder::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/build/survey", handle: lab_survey::build_survey },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/queue", handle: lab_queue::queue_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_peek::peek_stop },
+    // Peek inside's questions on a held Brain Engine, the expert switch in the brain file, and the usage map's job
+    // (lab_peek.rs).
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/ask", handle: lab_peek::peek_ask },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/switch", handle: lab_peek::peek_switch },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/usage/start", handle: lab_peek::usage_start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_steps::step_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_steps::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/run", handle: lab_steps::step_run_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/run", handle: lab_steps::protocol_run },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
     // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
     // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and
@@ -481,6 +522,29 @@ pub const ROUTES: &[Route] = &[
     Route { group: "rent-writes", method: "POST", path: "/api/rent/check", handle: rent::post_check },
     Route { group: "rent-writes", method: "POST", path: "/api/rent/answer", handle: rent::post_answer },
     Route { group: "rent-writes", method: "POST", path: "/api/rent/forget", handle: rent::post_forget },
+    // The Learn tab's experiments and Guard rails practice's sandbox turn on the brain Rust's own engine holds
+    // (lab_learn.rs), and the lesson library's Add a set (lab_library_add.rs).
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/library/add", handle: lab_library_add::library_add },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/match", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/check", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/attach", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/try", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/measure", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/noeyes", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/plan", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/save", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/lessons", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/forget", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/turbo/*", handle: lab_play::pages_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/context/*", handle: lab_play::pages_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/diffusion/try", handle: lab_diffusion::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/diffusion/stop", handle: lab_diffusion::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/look", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/get", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/stop", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/add", handle: lab_full::post },
     // The Lab's plans (lab_plans.rs): what a job would do and what stands in its way, from the brain files, the lesson
     // sets and the Forge. Cut-over (group "lab-plans"): the estimate reads the run list Node holds in memory, and the
     // plans go with the jobs they plan.

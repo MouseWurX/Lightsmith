@@ -5,9 +5,9 @@
 // Groups: "lab-pages" (/context, /turbo, /watch) read only files, as Node does on each call, so they can switch on now.
 // "lab-live" (/api/lab, /senses, /teach, /best, /plus) also show what Node keeps in memory: the Lab's run list (read
 // from runs.json at start, then kept and written by Node), the job running now, the job queue and Bring in a
-// full-size brain. Rust gives Node's answer right after a start with nothing running: the run list and the queue as
-// their files hold them (a run or a queue entry left running marked as Node marks it at start), no job, no full-size
-// download. These switch on with the cut-over.
+// full-size brain. Rust shows the run list and the queue as the Lab holds them (read from their files on first use, a
+// run or a queue entry left running marked as Node marks it at start), the job Rust runs, and no full-size download.
+// These switch on with the cut-over.
 //
 // The fixed lists come from Bob's source through brain/tools/rest-tables.mjs (data/rest-tables.json, labView).
 
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
-fn lv() -> &'static Value {
+pub(crate) fn lv() -> &'static Value {
     &crate::voice::tables()["labView"]
 }
 
@@ -95,7 +95,7 @@ pub(crate) fn brain_engine(cfg: &Value, m: &Machine) -> Tool {
 }
 
 /// engines.js engineNameOf: Brain Engine when the folder is Brain Engine's, else llama.cpp.
-fn engine_name_of(cfg: &Value, dir: &Path) -> &'static str {
+pub(crate) fn engine_name_of(cfg: &Value, dir: &Path) -> &'static str {
     let be = js::resolve(&PathBuf::from(js::string_or_empty(get(cfg, "agentDir"))).join("brain-engine"));
     if js::resolve(dir).starts_with(&be) {
         "Brain Engine"
@@ -124,7 +124,7 @@ pub(crate) fn engine_view(cfg: &Value, m: &Machine) -> Value {
 // ---------------------------------------------------------------- the run list (lab.js runs, runView)
 
 /// The Lab's runs as Node holds them right after a start: runs.json, a run left running marked failed.
-pub fn lab_runs(cfg: &Value) -> Vec<Value> {
+pub fn lab_runs_file(cfg: &Value) -> Vec<Value> {
     let list = read_json(&lab_dir(cfg).join("runs.json"), json!([]));
     let mut runs = list.as_array().cloned().unwrap_or_default();
     for r in runs.iter_mut() {
@@ -134,6 +134,11 @@ pub fn lab_runs(cfg: &Value) -> Vec<Value> {
         }
     }
     runs
+}
+
+/// The Lab's runs as this brain holds them: read from runs.json once, then kept (and saved) as jobs run.
+pub fn lab_runs(b: &Brain) -> Vec<Value> {
+    b.lab.runs(&b.cfg())
 }
 
 /// runView: what the page shows of a run (fields that aren't there are left out, as JSON drops undefined).
@@ -177,8 +182,8 @@ fn pick(x: &Value, keys: &[&str]) -> Value {
 }
 
 /// `lab.runs.filter((r) => r.kind === kind).slice(-5).reverse().map(runView)`.
-fn last_runs(cfg: &Value, kind: &str) -> Vec<Value> {
-    let runs: Vec<Value> = lab_runs(cfg).into_iter().filter(|r| r.get("kind") == Some(&json!(kind))).collect();
+fn last_runs(b: &Brain, kind: &str) -> Vec<Value> {
+    let runs: Vec<Value> = lab_runs(b).into_iter().filter(|r| r.get("kind") == Some(&json!(kind))).collect();
     runs[runs.len().saturating_sub(5)..].iter().rev().map(run_view).collect()
 }
 
@@ -207,7 +212,7 @@ fn fact0(f: &Option<Map<String, Value>>, k: &str) -> Value {
 // ---------------------------------------------------------------- GET /api/lab (lab.js view)
 
 /// labRoom: whether the computer has the memory the Lab needs.
-fn room(m: &Machine) -> Value {
+pub(crate) fn room(m: &Machine) -> Value {
     let gb = total_mem(m) / GIB;
     let min = js::number(lv().get("minRamGB"));
     if gb < min {
@@ -308,14 +313,14 @@ fn my_packs(cfg: &Value) -> Vec<Value> {
 }
 
 /// scoreboard: one row per brain with Challenges scores, by name.
-fn scoreboard(cfg: &Value) -> Vec<Value> {
+pub(crate) fn scoreboard(cfg: &Value) -> Vec<Value> {
     let mut rows: Vec<Value> = read_scores(cfg).iter().map(score_row).collect();
     rows.sort_by(|a, b| crate::settings::locale_cmp(&js::string(a.get("name")), &js::string(b.get("name"))));
     rows
 }
 
 /// lab-playground.js ladderTable: each size made, its score drop and how much worse it reads than the biggest.
-fn ladder_table(rungs: &[Value]) -> Vec<Value> {
+pub(crate) fn ladder_table(rungs: &[Value]) -> Vec<Value> {
     let base = rungs.iter().find(|r| truthy(r.get("ppl"))).and_then(|r| r.get("ppl")).cloned().filter(|v| truthy(Some(v)));
     let top = rungs.iter().find(|r| !r.get("score").is_none_or(Value::is_null)).map(|r| or_null(r.get("score"))).unwrap_or(Value::Null);
     let ladder = lv()["ladder"].as_array().cloned().unwrap_or_default();
@@ -365,7 +370,7 @@ fn tpl(v: Option<&Value>) -> String {
 }
 
 /// ladderSaw: the line under the table.
-fn ladder_saw(rows: &[Value]) -> String {
+pub(crate) fn ladder_saw(rows: &[Value]) -> String {
     let rel = |r: &Value| r.get("rel").and_then(Value::as_f64);
     let ok: Vec<&Value> = rows.iter().filter(|r| rel(r).is_some_and(|x| x - 1.0 <= 0.08)).collect();
     let slip = rows.iter().find(|r| rel(r).is_some_and(|x| x - 1.0 > 0.08));
@@ -471,28 +476,6 @@ fn scans(cfg: &Value, brains: &[Value]) -> Vec<Value> {
     out
 }
 
-/// LabQueue's view as Node has it right after a start: queue.json, an entry left running marked done.
-fn queue_view(cfg: &Value) -> Value {
-    let saved = read_json(&PathBuf::from(js::string_or_empty(get(cfg, "dataDir"))).join("lab").join("queue.json"), json!({}));
-    let items: Vec<Value> = saved
-        .get("items")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|mut x| {
-            if x.get("state") == Some(&json!("running")) {
-                x["state"] = json!("done");
-                x["note"] = json!("Bob closed while it ran; its report says how far it got.");
-            }
-            if let Some(o) = x.as_object_mut() {
-                o.shift_remove("body");
-            }
-            x
-        })
-        .collect();
-    json!({ "paused": saved.get("paused") == Some(&json!(true)), "items": items })
-}
 
 /// GET /api/lab: the whole Lab page.
 pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
@@ -501,7 +484,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
     let card = card_gb(&cfg);
     let all = lab_brains(&cfg, m);
     let brains: Vec<Value> = all.iter().map(|x| brain_card(x, card)).collect();
-    let runs = lab_runs(&cfg);
+    let runs = lab_runs(b);
     let runs_view: Vec<Value> = runs[runs.len().saturating_sub(20)..].iter().rev().map(run_view).collect();
     let made: Vec<Value> = crate::catalog::made_brains(&cfg)
         .iter()
@@ -521,7 +504,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
         "on": lab_on(&cfg), "mode": if cfg.get("labPro") == Some(&json!(true)) { "pro" } else { "simple" },
         "lessons": cfg.get("labLessons") == Some(&json!(true)), "engine": engine_view(&cfg, m), "room": room(m), "cardGB": js::num(card),
         "sharedMemory": m.os() == "mac", "brains": brains, "runs": runs_view,
-        "recipes": read_json(&lab_dir(&cfg).join("recipes.json"), json!([])), "made": made, "busy": false,
+        "recipes": read_json(&lab_dir(&cfg).join("recipes.json"), json!([])), "made": made, "busy": b.lab.busy(),
         "gaming": cfg.get("session") == Some(&json!("light")), "types": t["runningTypes"], "lessonSkills": t["lessonSkills"],
         "lessonSets": sets, "secondsPerLesson": t["secondsPerLesson"], "lessonKinds": t["lessonKinds"], "sampleCount": t["sampleCount"],
     });
@@ -533,7 +516,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
         "layerChoices": t["layerChoices"], "kept": t["kept"], "homeMaxGB": t["playMaxGB"],
         "cvector": tool(&cfg, m, "llama-cvector-generator").found, "benchHere": crate::lab_pages::find_tool(&cfg, m, "bench").0,
         "full": null, "fullDir": js::ps(&lab_models_dir(&cfg).join("full-size")), "peekLive": be,
-        "plainPrompts": t["plainPrompts"], "reluctantPrompts": t["reluctantPrompts"], "queue": queue_view(&cfg),
+        "plainPrompts": t["plainPrompts"], "reluctantPrompts": t["reluctantPrompts"], "queue": b.lab.with_queue(&cfg, |q| q.view()),
         "recheck": { "on": cfg.get("labRecheck") == Some(&json!(true)), "last": or(recheck.get("last"), Value::Null) },
         "scans": scans(&cfg, &all),
     });
@@ -618,6 +601,11 @@ fn size_gb(s: &Sized) -> Value {
 
 /// GET /api/lab/context (lab-context.js contextView).
 pub fn get_context(b: &Brain, _c: &Call) -> Reply {
+    Reply::ok(context_view(b))
+}
+
+/// lab-context.js contextView.
+pub(crate) fn context_view(b: &Brain) -> Value {
     let cfg = b.cfg();
     let t = lv();
     let brains: Vec<Value> = sized(&cfg, &b.machine)
@@ -634,10 +622,10 @@ pub fn get_context(b: &Brain, _c: &Call) -> Reply {
             })
         })
         .collect();
-    Reply::ok(json!({
+    json!({
         "brains": brains, "cardBytes": js::num(card_gb(&cfg) * GIB), "ramBytes": js::num(total_mem(&b.machine)), "squeeze": t["squeeze"],
         "lengths": t["lengths"], "stretch": t["stretch"], "runs": page_runs(&lab_dir(&cfg).join("context")), "forgetWindow": t["forgetWindow"],
-    }))
+    })
 }
 
 /// lab-turbo.js draftsFor: the brains that can guess for `main`, best first.
@@ -667,6 +655,11 @@ fn drafts_for(main: &Value, brains: &[Value], card_bytes: f64) -> Vec<Value> {
 
 /// GET /api/lab/turbo (lab-turbo.js turboView).
 pub fn get_turbo(b: &Brain, _c: &Call) -> Reply {
+    Reply::ok(turbo_view(b))
+}
+
+/// lab-turbo.js turboView.
+pub(crate) fn turbo_view(b: &Brain) -> Value {
     let cfg = b.cfg();
     let t = lv();
     let list: Vec<Value> = sized(&cfg, &b.machine)
@@ -689,10 +682,10 @@ pub fn get_turbo(b: &Brain, _c: &Call) -> Reply {
             o
         })
         .collect();
-    Reply::ok(json!({
+    json!({
         "brains": brains, "cardBytes": js::num(card_bytes), "ramBytes": js::num(total_mem(&b.machine)), "guess": t["guess"], "prompts": t["turboPrompts"],
         "runs": page_runs(&lab_dir(&cfg).join("turbo")), "engine": if brain_engine(&cfg, &b.machine).found { "Brain Engine" } else { "llama.cpp" },
-    }))
+    })
 }
 
 /// lab-mistakes.js readMyTests: how many of the person's own test asks there are (no repeats, none too long).
@@ -746,7 +739,7 @@ pub fn get_teach(b: &Brain, _c: &Call) -> Reply {
         "mistakes": my_tests(&cfg), "teachers": names,
         "trainer": { "ok": tr["ok"], "sizeGB": tr["sizeGB"], "version": tr["version"], "licences": tr["licences"], "supported": tr["supported"], "uv": t["trainer"]["uv"], "python": t["trainer"]["python"], "llamacpp": t["trainer"]["llamacpp"] },
         "fit": fit, "squeezeTypes": t["squeezeTypes"], "perplexity": tool(&cfg, m, "llama-perplexity").found, "brains": names, "sets": sets_short(&cfg),
-        "runs": last_runs(&cfg, "teach"), "os": m.os(), "ram": js::num(js::round(total_mem(m) / GIB)),
+        "runs": last_runs(b, "teach"), "os": m.os(), "ram": js::num(js::round(total_mem(m) / GIB)),
     }))
 }
 
@@ -770,7 +763,7 @@ pub fn get_best(b: &Brain, _c: &Call) -> Reply {
     Reply::ok(json!({
         "trainer": { "ok": tr["ok"], "supported": tr["supported"], "sizeGB": tr["sizeGB"], "uv": t["trainer"]["uv"] }, "brains": brains, "sets": sets_short(&cfg),
         "answers": t["answers"], "answersDefault": t["answersDefault"], "limits": t["limits"], "limitDefault": t["limitDefault"], "good": t["good"], "gap": t["gap"],
-        "runs": last_runs(&cfg, "best"),
+        "runs": last_runs(b, "best"),
     }))
 }
 
@@ -907,7 +900,7 @@ fn defined(fields: &[(&str, Option<Value>)]) -> Value {
 /// GET /api/lab/plus (lab-plus.js plusView).
 pub fn get_plus(b: &Brain, _c: &Call) -> Reply {
     let cfg = b.cfg();
-    let runs = lab_runs(&cfg);
+    let runs = lab_runs(b);
     let extras: Map<String, Value> = ["hoverWords", "tellPhone", "saveQuestions"].iter().map(|k| (k.to_string(), json!(js::at(&cfg, &["labExtras", k]) == Some(&json!(true))))).collect();
     let taste = match taste_view(&cfg) {
         Ok(v) => v,
@@ -953,7 +946,8 @@ fn decode_uri(s: &str) -> Option<String> {
 }
 
 /// lab-senses.js catalogReaders: the catalogue's picture and sound readers, one per download address.
-fn catalog_readers(cfg: &Value) -> Result<Vec<Value>, String> {
+/// lab-senses.js catalogReaders, whole (the download address and sha256 too; the page's view leaves them out).
+pub(crate) fn catalog_readers(cfg: &Value) -> Result<Vec<Value>, String> {
     let cat = crate::catalog::current(cfg);
     let mut seen: Vec<String> = vec![];
     let mut out = vec![];
@@ -980,8 +974,8 @@ fn catalog_readers(cfg: &Value) -> Result<Vec<Value>, String> {
         let bytes = get(f, "bytes").filter(|v| truthy(Some(v)));
         out.push(json!({
             "id": format!("cat-{}", &crate::hash::sha1_hex(url.as_bytes())[..10]), "name": format!("{}'s reader", tpl(e.get("name"))),
-            "family": or(e.get("family"), json!("")), "from": e.get("id"), "repo": repo, "revision": revision, "file": file,
-            "saveAs": or(f.get("saveAs"), json!("")), "sizeGB": bytes.map(|b| js::num(round1(js::number(Some(b)) / GIB))).unwrap_or(Value::Null),
+            "family": or(e.get("family"), json!("")), "from": e.get("id"), "url": url, "repo": repo, "revision": revision, "file": file,
+            "saveAs": or(f.get("saveAs"), json!("")), "sha256": or(f.get("sha256"), json!("")), "sizeGB": bytes.map(|b| js::num(round1(js::number(Some(b)) / GIB))).unwrap_or(Value::Null),
             "license": or(e.get("license"), json!("")),
         }));
     }
@@ -1014,8 +1008,17 @@ pub fn get_senses(b: &Brain, c: &Call) -> Reply {
             })
         })
         .collect();
-    let catalog = match catalog_readers(&cfg) {
-        Ok(v) => v,
+    let catalog: Vec<Value> = match catalog_readers(&cfg) {
+        Ok(v) => v
+            .into_iter()
+            .map(|mut r| {
+                if let Some(o) = r.as_object_mut() {
+                    o.shift_remove("url");
+                    o.shift_remove("sha256");
+                }
+                r
+            })
+            .collect(),
         Err(e) => return Reply::err(400, &e),
     };
     let senses_dir = lab_dir(&cfg).join("senses");
@@ -1043,7 +1046,7 @@ pub fn get_senses(b: &Brain, c: &Call) -> Reply {
     Reply::ok(json!({
         "on": lab_on(&cfg), "senses": t["senses"], "ways": t["ways"], "builtinLessons": t["builtinLessons"], "brains": brains, "catalog": catalog,
         "attached": attached, "measures": measures, "pipeline": { "hearing": truthy(caps.get("hearing")), "voice": truthy(caps.get("voice")) },
-        "forgeReady": forge_ready, "forgeFound": !forge.is_empty(), "busy": false,
+        "forgeReady": forge_ready, "forgeFound": !forge.is_empty(), "busy": b.lab.busy(),
     }))
 }
 

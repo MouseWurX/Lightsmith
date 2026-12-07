@@ -14,6 +14,25 @@ serde_json = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 # Every downloaded file is checked against the catalog's sha256 before it is used.
 sha2 = "0.10"
+# Everyday saves the spending sheet where you pick (the same file dialog as Chat's attachments).
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# TACCO's live reader: Star Citizen serves its telemetry as gRPC over plain HTTP/2 on 127.0.0.1. h2 is the HTTP/2
+# client hyper itself uses; tokio runs it on one thread with only sockets and timers. The protobuf messages are read
+# by our own small decoder (views/copilot/live/pb.rs), so no code generator or protobuf library is needed.
+tokio = { version = "1.54", default-features = false, features = ["rt", "net", "time"] }
+h2 = "0.4"
+http = "1"
+bytes = "1"
+
+# Why libc: Everyday's today card shows times on this computer's clock (its local offset, read the same way as the
+# brain's, brain/src/config.rs). Already in the workspace's lock file.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Alt Codes' type-by-code key: a low-level keyboard and mouse hook and SendInput (views/altcodes/win.rs). Win32_System_Time:
+# Everyday's local clock offset on Windows (SystemTimeToTzSpecificLocalTime).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [[bin]]
 name = "lightsmith-make-catalog"

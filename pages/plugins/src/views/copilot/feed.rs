@@ -15,6 +15,8 @@ pub struct Telemetry {
     // Ship
     pub ship: Option<String>,
     pub hull: Option<f64>,
+    /// All shields together (the live game sends this; per-side readings come from recordings).
+    pub shield: Option<f64>,
     pub shield_front: Option<f64>,
     pub shield_rear: Option<f64>,
     pub shield_left: Option<f64>,
@@ -45,7 +47,7 @@ pub struct Telemetry {
 
 /// Fields that hold a number, as named in frames and callout rules.
 pub const NUMBERS: &[&str] = &[
-    "hull", "shield_front", "shield_rear", "shield_left", "shield_right", "shield_top", "shield_bottom", "speed",
+    "hull", "shield", "shield_front", "shield_rear", "shield_left", "shield_right", "shield_top", "shield_bottom", "speed",
     "hydrogen", "quantum", "health", "oxygen", "temperature", "ammo", "missiles", "decoys", "noise",
 ];
 /// Fields that are on or off.
@@ -61,6 +63,7 @@ impl Telemetry {
         }
         match key {
             "hull" => self.hull,
+            "shield" => self.shield,
             "shield_front" => self.shield_front,
             "shield_rear" => self.shield_rear,
             "shield_left" => self.shield_left,
@@ -100,6 +103,7 @@ impl Telemetry {
     fn number_slot(&mut self, key: &str) -> Option<&mut Option<f64>> {
         Some(match key {
             "hull" => &mut self.hull,
+            "shield" => &mut self.shield,
             "shield_front" => &mut self.shield_front,
             "shield_rear" => &mut self.shield_rear,
             "shield_left" => &mut self.shield_left,
@@ -152,6 +156,24 @@ impl Telemetry {
             }
         }
     }
+}
+
+/// One recording line for a state at time `t`: every reading that is known, numbers to two decimals.
+/// `parse_line(&to_line(t, s))` gives back `s` (within the rounding).
+pub fn to_line(t: u64, s: &Telemetry) -> String {
+    let mut o = Map::new();
+    o.insert("t".into(), Value::from(t));
+    if let Some(v) = &s.ship { o.insert("ship".into(), Value::from(v.clone())); }
+    if let Some(v) = &s.warnings { o.insert("warnings".into(), Value::from(v.clone())); }
+    for k in NUMBERS {
+        if let Some(v) = s.number(k).filter(|v| v.is_finite()) {
+            o.insert((*k).into(), Value::from((v * 100.0).round() / 100.0));
+        }
+    }
+    for k in FLAGS {
+        if let Some(v) = s.flag(k) { o.insert((*k).into(), Value::from(v)); }
+    }
+    Value::Object(o).to_string()
 }
 
 /// One update from a feed: the readings that changed, at a time.
@@ -292,6 +314,19 @@ mod tests {
         assert_eq!(lines, ["line 2", "line 3", "line 4", "line 5", "line 6", "line 7", "line 8", "line 10"]);
         assert!(r.errors[4].contains("\"hull\" must be a number"));
         assert!(r.errors[7].contains("goes back in time"));
+    }
+
+    #[test]
+    fn a_state_written_as_a_line_reads_back() {
+        let mut s = Telemetry::default();
+        s.merge(&parse_line("{\"t\":0,\"ship\":\"Anvil C8 Pisces\",\"hull\":87.123,\"shield\":100,\"gear_down\":true,\"warnings\":[\"missile\"]}").unwrap().set);
+        let line = to_line(1500, &s);
+        let back = parse_line(&line).unwrap();
+        assert_eq!(back.t, 1500);
+        assert_eq!(back.set.hull, Some(87.12));
+        assert_eq!((back.set.ship, back.set.shield, back.set.gear_down, back.set.speed), (s.ship.clone(), Some(100.0), Some(true), None));
+        assert_eq!(back.set.warnings, Some(vec!["missile".to_string()]));
+        assert!(!line.contains("speed"), "unknown readings are left out: {line}");
     }
 
     #[test]

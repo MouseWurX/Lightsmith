@@ -49,6 +49,8 @@ pub trait Link: Send + Sync {
     fn current(&self) -> Option<(String, Option<u64>)> {
         None
     }
+    /// Lets go of every brain the engine holds (a Lab job needs the card). A link that holds none does nothing.
+    fn unload_all(&self) {}
     /// Where the engine answers.
     fn port(&self) -> u16;
     /// The chat memory the brain is loaded with (engine.currentCtx || lc.ctx || DEFAULT_CTX).
@@ -83,6 +85,9 @@ impl Link for EngineLink {
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()
+    }
+    fn unload_all(&self) {
+        self.engines.main.stop();
     }
     fn port(&self) -> u16 {
         self.engines.main.report().port
@@ -1521,8 +1526,15 @@ impl Desk {
             return;
         }
         let link = self.inner.setup.link.clone();
-        let ctx = Some(flow::LOW_CTX);
-        if !link.loaded(&model, ctx) {
+        // One brain: the main brain already held, at whatever size, stays as it is (no reload for size alone); one
+        // not held loads at the chat brain's size, as every step of a job asks.
+        let held = link.current().is_some_and(|(m, _)| m == model);
+        let (keep, ctx) = match flow::one_brain_ctx(cfg, held) {
+            Some(None) => (true, None),
+            Some(size) => (false, size),
+            None => (false, Some(flow::LOW_CTX)),
+        };
+        if !keep && !link.loaded(&model, ctx) {
             self.set_state("waking", "Waking up...", Some(json!(model)), None);
             self.inner.bus.send(json!({ "type": "brain" }));
             let _ = link.ensure(&model, ctx, &mut |_, _| {});
@@ -1573,9 +1585,11 @@ impl Desk {
             self.inner.st.lock().unwrap().approvals.remove(id);
         };
         let env = (s.env)();
-        // saveSession's historyKeep, by the chat brain's context (brain-mode.js chatBrain).
-        let keep = env.as_ref().map(|e| chats::history_keep(crate::status::model_for(&e.cfg, "bob").2.unwrap_or(0))).unwrap_or(chats::MAX_HISTORY);
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), quiet: false, free_searches: Default::default() };
+        // The chat brain's memory (the Size setting), for the trim when the chat is saved (chats::Fit). The count kept
+        // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
+        let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
+        let keep = chats::history_keep(size.unwrap_or(0));
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, quiet: false, free_searches: Default::default() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -1634,14 +1648,17 @@ impl Desk {
             }
             emit(json!({ "type": "steps", "list": list }));
         }
-        self.save(&file, &mut msgs, keep, &job.session);
+        // What the engine really holds the brain with, when a reply said so; else the Size setting.
+        let memory = live.stats.map(|(_, ctx)| ctx as usize).filter(|c| *c > 0).or(size.map(|c| c as usize)).unwrap_or(flow::LOW_CTX as usize);
+        let fit = chats::Fit { keep, ctx: memory };
+        self.save(&file, &mut msgs, &fit, live.cut, &job.session);
         if let Some(id) = last_answer(&msgs).and_then(|i| msgs[i].get("id").cloned()) {
             emit(json!({ "type": "answer-id", "id": id }));
         }
         if let Some((used, ctx)) = live.stats {
             if let Some(i) = last_answer(&msgs) {
                 msgs[i]["fill"] = json!({ "used": used, "ctx": ctx });
-                self.save(&file, &mut msgs, keep, &job.session);
+                self.save(&file, &mut msgs, &fit, 0, &job.session);
             }
             emit(json!({ "type": "chat-fill", "used": used, "ctx": ctx }));
         }
@@ -1719,11 +1736,11 @@ impl Desk {
         true
     }
 
-    /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat keeps its last
-    /// `keep` messages (the older ones go to its older file, chats.rs), pictures stay on the shelf, and the file is
-    /// written in one go.
-    fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, keep: usize, session: &str) {
-        chats::save_session(file, &self.inner.setup.sessions, session, msgs, keep, (self.inner.setup.now)(), new_msg_id);
+    /// brain-chats.js saveSession: every user and assistant message gets an id and a time, the chat is trimmed in
+    /// chunks to fit (chats::trim_chunked; the first `cut` messages go first, as the turn left them out), the older
+    /// ones go to its older file, pictures stay on the shelf, and the file is written in one go.
+    fn save(&self, file: &std::path::Path, msgs: &mut Vec<Value>, fit: &chats::Fit, cut: usize, session: &str) {
+        chats::save_turn(file, &self.inner.setup.sessions, session, msgs, fit, cut, (self.inner.setup.now)(), new_msg_id);
     }
 }
 
@@ -1992,10 +2009,13 @@ fn pick_answer(added: &mut [Value]) -> (String, Option<Value>, Option<String>, O
     }
 }
 
-/// hands-settings.js freeOn: "Work without asking" (Settings, Hands; off by default).
-fn free_on(cfg: &Value) -> bool {
+/// "Skip approvals" (`hands.free`, Settings; off by default), Lightsmith's autonomy switch. A deliberate difference from
+/// Bob's hands-settings.js freeOn (docs/bob-bugs-dec4.md): it doesn't need Hands switched on, and while it is on no
+/// card is shown, even after a file or page was read this turn (in Bob that outside text brought the cards back, the
+/// cause of "asks for everything"). The kill switch (`hands.held`) still turns it off.
+pub(crate) fn free_on(cfg: &Value) -> bool {
     let yes = |p: &str| cfg.pointer(p) == Some(&json!(true));
-    yes("/hands/enabled") && yes("/hands/free") && !yes("/hands/held")
+    yes("/hands/free") && !yes("/hands/held")
 }
 
 /// setup-offer.js HAND_CAN: what a Hand lets Bob do, as the Set it up card says it.
@@ -2061,6 +2081,8 @@ struct Live<'a> {
     trace: Vec<Value>,
     /// The last reply's tokens and the chat memory (for the meter).
     stats: Option<(u64, u64)>,
+    /// The chat's first messages this turn left out to fit the chat memory (flow.rs Turn::fit_memory).
+    cut: usize,
     /// A web page or file was read this turn (outside-text.js): anything that keeps something asks first.
     outside_read: bool,
     /// The turn's tool groups just before the call that runs now (flow.rs `Driver::groups_now`).
@@ -2352,6 +2374,10 @@ impl Driver for Live<'_> {
         self.carry_on.clone()
     }
 
+    fn trimmed(&mut self, from: usize) {
+        self.cut = from;
+    }
+
     fn loaded_ctx(&self, model: &str, asked: Option<u64>) -> Option<u64> {
         // llamacpp.js post: max_tokens is the memory the engine holds this brain with (currentCtx). A step that asks
         // for none uses the brain as it is loaded (isLoaded); one that asks for another size loads it again first.
@@ -2359,6 +2385,10 @@ impl Driver for Live<'_> {
             Some((m, c)) if m == model && (asked.is_none() || c == asked) => c,
             _ => asked,
         }
+    }
+
+    fn holds(&self, model: &str) -> bool {
+        self.link.current().is_some_and(|(m, _)| m == model)
     }
 
     fn sticky(&self) -> Vec<String> {
@@ -2645,10 +2675,11 @@ impl Live<'_> {
                 };
             }
             let group = file_tools::approval_group(&name);
+            // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
+            if free_on(&env.cfg) {
+                need = None;
+            }
             if let Some(need) = need {
-                if !after_outside && free_on(&env.cfg) {
-                    return unsupported("\"Work without asking\" (the auto-approved line instead of a card)");
-                }
                 let all =group.is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
                 if !all {
                     let earlier = if self.answers.any() { self.answers.take(&name, &args, &need) } else { None };
@@ -2886,5 +2917,15 @@ mod tests {
         assert_eq!(pick_answer(&mut added).0, "Done.");
         assert_eq!(added[1]["step"], json!(true));
         assert!(added[3].get("step").is_none());
+    }
+
+    /// Bob's Dec 4 bug (docs/bob-bugs-dec4.md): Skip approvals is one switch; it needs no Hands, and the kill switch wins.
+    #[test]
+    fn skip_approvals_is_one_switch() {
+        assert!(super::free_on(&json!({ "hands": { "free": true } })));
+        assert!(super::free_on(&json!({ "hands": { "enabled": true, "free": true } })));
+        assert!(!super::free_on(&json!({ "hands": { "free": true, "held": true } })));
+        assert!(!super::free_on(&json!({ "hands": { "enabled": true } })));
+        assert!(!super::free_on(&json!({})));
     }
 }
