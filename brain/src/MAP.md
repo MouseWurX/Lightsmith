@@ -5,7 +5,7 @@ The Rust port of Bob's brain program. Route by route status: [../PORT.md](../POR
 
 ## The Lab (`lab*.rs`; group `lab-jobs` and the Lab read groups)
 
-Changes to the Lab need the owner's review (AGENTS.md).
+Lab changes merge when they work and a person can use them easily (AGENTS.md).
 
 | File | What it holds |
 |---|---|
@@ -17,10 +17,11 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_run.rs` | The job runner: one Lab job at a time (POST /api/lab/start, /stop), its run in the run list, progress events, starting and stopping helper programs and servers, Peek inside's held engine |
 | `lab_queue.rs` | The job queue and the check after engine updates |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
+| `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only |
 | `lab_ladder.rs` | The Playground's size ladder (Surprise, KLD and same top word per size, against the full-size file's saved odds) |
 | `lab_quality.rs` | The Lab's quality checks: drift from a reference (llama-perplexity KLD runs), the quality bar (3% / 5%, provisional until the Models spec), the held-out jobs (`<lab>/guards/held-out.jsonl`) as a 3-round benchmark with its swing |
 | `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
-| `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file; run kind `heal` |
+| `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file and drift before and after (lab_quality.rs); run kind `heal` |
 | `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
 | `lab_usage.rs`, `lab_cut.rs` | The usage map's reads, cut recipes, and the Lab's own cutter |
@@ -32,6 +33,7 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `forge_ways.rs` | The four rented ways (fold experts, blend two, stitch as experts, fewer experts): ready when the Forge has the step; their plan fields and the purchase card's gate; the rental watchdog's files read back (GET /api/lab/forge/watchdog). Handoff: [docs/handoffs/forge-ways.md](../../docs/handoffs/forge-ways.md) |
 | `lab_library.rs`, `lab_export.rs`, `lab_survey.rs` | The lesson library, a set exported as a zip, the lesson builder's survey |
 | `lab_guard.rs` | Guard rails practice, Save as lesson |
+| `lab_filter.rs` | Lightsmith only (group `lab-filter`): the lesson filter (checks, pass/fail counts, `filter.json`), the hand review (`<lab>/lesson-reviews/`, Clean's `--review` form), and the training guards (NEVER-TRAIN mark, held-out jobs in `<lab>/guards/held-out.jsonl`) that the Forge plan, recipes and Pairs check |
 | `lab_play.rs` | The shape the Playground's and My Lab's jobs share: the checks before a job starts |
 | `lab_learn.rs` | The Learn tab's experiments and Guard rails practice's sandbox turn |
 | `lab_library_add.rs`, `lab_hf.rs` | The lesson library's Add a set; brains and sets on Hugging Face (public cards only) |
@@ -40,8 +42,9 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_context.rs` | The Playground's long-context page and its jobs |
 | `lab_diffusion.rs` | The Playground's diffusion brains: try and stop |
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
+| `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
-Tests: `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
@@ -54,8 +57,25 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `agent/tools.rs` `lookup_tool` | The tool's schema, last in the list so Bob's tools before it are unchanged |
 | `agent/run_tools.rs` | Runs `lookup` (look-only); `agent/handoff.rs` marks it read-only |
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
+| `library.rs` | The knowledge library: packs in `<home>/knowledge/<id>/` (pack.json plus a tantivy index on disk), built from fact files with a swap-in, searched across the packs that are on; `knowledgePacks` ticks one off; GET /api/knowledge/packs, POST .../import, .../switch, .../remove |
 
-Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
+The switch is Settings > Tools, Look up knowledge (`knowledgeLookup`, `knowledge::SWITCH`), kept in `config.rs`
+`LIGHTSMITH_KEYS` with `knowledgePacks`. Handoffs: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md),
+[docs/handoffs/knowledge-library.md](../../docs/handoffs/knowledge-library.md).
+
+## Serverless cloud GPUs (`serverless.rs`; group `serverless`)
+
+Lightsmith's own, not part of Bob: a big open model on a RunPod serverless (load balancing) endpoint with Lamplight
+as the server. Off by default twice over: the route group is off, and the RunPod (serverless) service must be on with
+its privacy card and key. Nothing here creates or rents anything on RunPod.
+
+| File | What it holds |
+|---|---|
+| `serverless.rs` | The endpoint's address from the rental's `endpointId`; health (`/ping`: ready, loading, starting, refused); `wake` (asks until ready or the time limit); the month's limit check; the cost line and estimate; ledger rows (`rentals-ledger.json`, marked as estimates); `current` (the endpoint in the Rented brain slot, for the chat path); making an endpoint on RunPod (`plan_of`, `pool_for`, `create_body`, `made`, API v2 through `Fetch::send_web`); GET /api/serverless, POST /api/serverless/wake, /status, /create |
+| `rent.rs` | The rental list it reads (service `runpod-serverless`); keeps `storagePerMonth`, `idleSeconds` and RunPod's own `address` when set; `add_made`, `*_pub` helpers for serverless.rs |
+
+Doc: [docs/serverless-runpod.md](../../docs/serverless-runpod.md). Handoff:
+[docs/handoffs/serverless-runpod.md](../../docs/handoffs/serverless-runpod.md).
 
 ## Cloud brains (`cloud_brains.rs`, `agent/remote.rs`)
 
@@ -95,7 +115,7 @@ The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usag
 |---|---|
 | `no_data_out.rs` `SWITCHES` | Every tool's off-switch environment key, from Bob's phone-home scan; `FILE_SWITCHES` and `NO_SWITCH` list the rest |
 | `runner.rs` `command` | Sets the switches on every program started through `Outside` (uv, Python, voice, painter, office) |
-| `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs (Lab: owner's review) |
+| `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs  |
 | `lab_survey.rs` `office_job` | Writes LibreOffice's profile settings (update check, crash reports, usage collection off) first |
 | `hands.rs` `mcp_presets` | MCP presets without the third-party Blender add-on |
 | `../../app/src/host.rs` | Sets the switches on Bob's brain program and bob-core (shares `no_data_out.rs` by path) |

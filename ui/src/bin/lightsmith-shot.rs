@@ -97,6 +97,15 @@ fn main() {
     ph.note = Default::default();
     set.section = "devices".into();
     shot(&mut r, &ctx, Vec2::new(960.0, 860.0), scale, |c| { set.show(c); ph.show(c.ctx()); }).save_png(out.join("panel-phone.png")).unwrap();
+    let mut sv = panels::Serverless::open();
+    sv.answer("view", Ok((200, json!({ "on": true, "keyFound": true, "caps": { "month": 50 }, "spentText": "$3.42", "storageText": "$7.77 a month for storage",
+        "endpoints": [{ "id": "a1b2c3d4", "name": "Flash-Next", "model": "Qwen3.8-Flash-Next-Q4_K_M", "endpointId": "abc123xyz", "cardName": "141 GB card", "price": "about $6.99 an hour while it works, plus $7.77 a month for storage", "inSlot": true }] }))));
+    sv.answer("status:a1b2c3d4", Ok((200, json!({ "ok": true, "state": "starting", "words": "Starting: RunPod is finding a card." }))));
+    sv.adding = true;
+    sv.making = true;
+    sv.draft = panels::EndpointDraft { name: "Flash-Next".into(), image: "ghcr.io/owner/lightsmith-lamplight-worker:1".into(), model: "Qwen3.8-Flash-Next".into(), card: "141".into(), per_hour: "6.99".into(), storage: "7.77".into(), volume: "vol_example".into(), model_path: "/runpod-volume/flash-next-q4.gguf".into(), ..Default::default() };
+    set.section = "models".into();
+    shot(&mut r, &ctx, Vec2::new(960.0, 900.0), scale, |c| { set.show(c); sv.show(c.ctx()); }).save_png(out.join("panel-serverless.png")).unwrap();
     // Find anything over an empty window, with a query typed, and Help at the Effort topic.
     let topics = lightsmith_ui::help::all_topics(&screens::catalog());
     let mut items: Vec<lightsmith_ui::find::Item> = [("chat", "Chat"), ("lab", "Lab"), ("help", "Help"), ("plugins", "Plugins"), ("settings", "Settings")]

@@ -173,6 +173,7 @@ pub fn post_start(b: &Brain, c: &Call) -> Reply {
         found && Path::new(&dir).join("import-lessons.mjs").exists(),
         &drive,
         found && Path::new(&dir).join("forge").join("senses.mjs").exists(),
+        &crate::lab_train::support(&dir),
     ) {
         Ok(p) => p,
         Err(e) => return Reply::err(400, &e),

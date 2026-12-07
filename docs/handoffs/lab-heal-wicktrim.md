@@ -33,8 +33,9 @@ with the owner: Lightsmith builds the screens and jobs, the Models project sends
    them? Today it does not.
 3. Once the lesson filter (branch `claude/project-thread-lwxfna`, `lab_filter.rs`) is on main: call
    `train_problems` in `lab_heal::plan` and offer passed-only lessons.
-4. Once the quality checks (`lab_quality.rs`, branch `claude/project-thread-nr69wn`) are on main: add the drift
-   measure after the heal's Lab test, healed file against the full parent.
+4. Done (PR 70 merged): the heal measures drift (Surprise, KLD, same top word) of the squeezed file and of the
+   healed file against the parent's saved odds, when the parent is BF16, F16, F32 or Q8_0 and llama-perplexity is
+   there. The job card shows both lines.
 5. The job cards overflow at 1280 px (gap item 13, the release thread): WickTrim is the seventh card and sits in the
    third column, which is cut off until that fix lands.
 

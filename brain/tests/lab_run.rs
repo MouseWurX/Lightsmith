@@ -719,7 +719,7 @@ fn a_heal_after_a_cut_and_a_wicktrim_job() {
     let r = lab.post("/api/lab/heal", json!({ "run": "lab-src", "form": { "lessons": "mine", "settings": { "wikiShare": 0.3 } } }));
     assert_eq!(r.status, 200, "{}", r.body);
     assert_eq!(r.body["started"]["kind"], "heal");
-    assert_eq!(steps_of(&r), ["heal", "test"]);
+    assert_eq!(steps_of(&r), ["heal", "test", "drift"]);
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
     assert!(evs.iter().any(|e| e["run"]["stepLabel"] == "Heal scales and norms: Measuring drift"), "the program's step line reached the page");
@@ -735,6 +735,10 @@ fn a_heal_after_a_cut_and_a_wicktrim_job() {
     assert!(run["report"]["made"]["score"].is_number(), "{run}");
     assert_eq!(run["report"]["from"], json!({ "score": 61 }));
     assert_eq!(run["report"]["recipe"]["version"], "test-1");
+    // Drift before and after the heal, against the full parent's saved odds.
+    assert_eq!(run["report"]["driftBefore"]["vs"], "F16", "{run}");
+    assert!(run["report"]["drift"]["ppl"].is_number(), "{run}");
+    assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done"), "{run}");
     let call: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--squeezed")).collect();
     assert_eq!(call.len(), 1, "{call:?}");
     assert!(call[0].contains("\t--wiki\t0.3\t") && call[0].contains("mine"), "{}", call[0]);

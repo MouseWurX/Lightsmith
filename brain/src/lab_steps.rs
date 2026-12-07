@@ -90,7 +90,7 @@ const QUICK_OVER: u64 = 512 * 1024 * 1024;
 const MB: usize = 1024 * 1024;
 
 /// contentId: SHA-256 over every file's relative path, size and bytes in name order (a file over 512 MB by its
-/// first and last megabyte, marked quick); the NEVER-TRAIN tag file is left out.
+/// first and last megabyte, marked quick); the NEVER-TRAIN tag file and the filter's filter.json are left out.
 pub fn content_id(p: &Path) -> std::io::Result<String> {
     let mut h = crate::hash::Sha256::default();
     let mut quick = false;
@@ -116,7 +116,7 @@ pub fn content_id(p: &Path) -> std::io::Result<String> {
         let mut names: Vec<String> = std::fs::read_dir(d)?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         names.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
         for n in names {
-            if n == "NEVER-TRAIN" {
+            if n == "NEVER-TRAIN" || n == crate::lab_filter::SUMMARY {
                 continue;
             }
             let f = d.join(&n);
@@ -626,8 +626,13 @@ pub(crate) fn protocol_plan(cfg: &Value, m: &Machine, tool: &str, form: Option<&
             let work = root.join("clean-work");
             let out = work.join(free_name(&work, &set_slug));
             p.args.extend(["--from".into(), js::ps(sd), "--out".into(), js::ps(&out)]);
+            // The set's own hand review from Dataset filter (lab_filter.rs) comes first; the Forge's file otherwise.
+            let own = set.as_ref().and_then(|s| crate::lab_filter::clean_review_file(cfg, &js::string(s.get("id"))));
             if get(&form, "review") != Some(&json!("none")) {
-                if let Some(r) = &review {
+                if let Some(r) = &own {
+                    p.args.extend(["--review".into(), js::ps(r)]);
+                    p.notes.push("Your hand review from Dataset filter is used: lessons you marked wrong go to the wrong side of the pairs.".into());
+                } else if let Some(r) = &review {
                     p.args.extend(["--review".into(), js::ps(r)]);
                     p.notes.push("The hand review's decisions are used: lessons it marked wrong go to the wrong side of the pairs.".into());
                 }
@@ -638,6 +643,10 @@ pub(crate) fn protocol_plan(cfg: &Value, m: &Machine, tool: &str, form: Option<&
             p.out = Some(out);
         }
         ("pairs", Some(sd)) => {
+            // Lightsmith's guards (lab_filter.rs): pairs are taught, so a never-train set or held-out jobs stop it.
+            if let Some(s) = &set {
+                p.problems.extend(crate::lab_filter::train_problems(cfg, &set_name, Path::new(&js::string(s.get("file")))));
+            }
             let kind = js::str_in(get(&form, "kind"), &["bob", "style", "distill"]).unwrap_or("bob");
             let pairs = root.join("pairs");
             let out = pairs.join(free_name(&pairs, &set_slug));
