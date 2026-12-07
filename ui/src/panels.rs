@@ -518,6 +518,15 @@ impl Phone {
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct EndpointDraft { pub name: String, pub endpoint_id: String, pub model: String, pub card: String, pub per_hour: String, pub storage: String, pub image: String, pub model_path: String, pub volume: String }
 
+/// The worker image Lightsmith publishes (.github/workflows/worker-image.yml), tagged by the Lamplight release it
+/// carries.
+pub const WORKER_IMAGE: &str = "ghcr.io/mousewurx/lightsmith-lamplight-worker:lamplight-48b12359";
+
+impl EndpointDraft {
+    /// A fresh form: the 141 GB card and Lightsmith's own worker image.
+    pub fn new() -> Self { EndpointDraft { card: "141".into(), image: WORKER_IMAGE.into(), ..Default::default() } }
+}
+
 #[derive(Default)]
 pub struct Serverless {
     /// GET /api/serverless: on, keyFound, endpoints [{ id, name, model, endpointId, cardName, price, inSlot }], caps,
@@ -544,7 +553,7 @@ pub fn cloud_state(state: &str) -> Status {
 }
 
 impl Serverless {
-    pub fn open() -> Self { let mut p = Serverless { draft: EndpointDraft { card: "141".into(), ..Default::default() }, ..Default::default() }; p.out.push(get("view", "/api/serverless")); p }
+    pub fn open() -> Self { let mut p = Serverless { draft: EndpointDraft::new(), ..Default::default() }; p.out.push(get("view", "/api/serverless")); p }
 
     pub fn turn_on(&mut self, confirmed: bool) {
         self.note = (Status::Busy, "Working.".into());
@@ -640,8 +649,8 @@ impl Serverless {
             ("view", Some(e)) => self.note = (Status::Bad, format!("Could not read the endpoints: {}", e)),
             ("view", None) => self.view = body,
             (_, Some(e)) => self.note = (Status::Bad, e),
-            ("make", None) => { self.draft = EndpointDraft { card: "141".into(), ..Default::default() }; self.adding = false; self.note = (Status::Ok, body["words"].as_str().unwrap_or("Made.").to_string()); self.reload(); }
-            ("add", None) => { self.draft = EndpointDraft { card: "141".into(), ..Default::default() }; self.adding = false; self.note = (Status::Ok, "Added.".into()); self.reload(); }
+            ("make", None) => { self.draft = EndpointDraft::new(); self.adding = false; self.note = (Status::Ok, body["words"].as_str().unwrap_or("Made.").to_string()); self.reload(); }
+            ("add", None) => { self.draft = EndpointDraft::new(); self.adding = false; self.note = (Status::Ok, "Added.".into()); self.reload(); }
             ("on", None) => { self.privacy = None; self.note = (Status::Off, String::new()); self.reload(); }
             (_, None) => { self.note = (Status::Off, String::new()); self.reload(); }
         }
@@ -724,7 +733,7 @@ impl Serverless {
         let field = |ui: &mut Ui, label: &str, help: &str, text: &mut String| { row(ui, label, help, |ui| { ui.add(TextEdit::singleline(text).desired_width(220.0)); }); };
         field(ui, "Name", "How it shows in chat, for example Flash-Next.", &mut self.draft.name);
         if self.making {
-            field(ui, "Worker image", "The Lamplight worker image as published.", &mut self.draft.image);
+            field(ui, "Worker image", "Lightsmith's Lamplight worker. Change it only for your own build.", &mut self.draft.image);
             field(ui, "Network volume ID", "The RunPod volume holding the model. Optional.", &mut self.draft.volume);
             field(ui, "Model file", "Its path on the volume, such as /runpod-volume/model.gguf. Optional.", &mut self.draft.model_path);
         } else {
@@ -843,6 +852,7 @@ mod tests {
     fn serverless_adds_only_a_complete_endpoint() {
         let mut p = Serverless::open();
         assert_eq!(p.out.remove(0).route, "/api/serverless");
+        assert_eq!(p.draft.image, WORKER_IMAGE);
         p.draft = EndpointDraft { name: "Flash-Next".into(), endpoint_id: "Bad.ID".into(), model: "m".into(), card: "141".into(), per_hour: "6.99".into(), storage: "".into(), ..Default::default() };
         p.add();
         assert!(p.out.is_empty());

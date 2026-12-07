@@ -1,0 +1,46 @@
+# Builds the RunPod worker image (cloud/runpod-worker) and publishes it to GitHub's container registry, public
+# (the owner's pick, 7 Dec 2026). The image holds a Lamplight release over llama.cpp's CUDA server image, the
+# health answerer and start.sh: no keys, no models, nothing that sends usage data.
+name: worker-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloud/runpod-worker/**"
+      - ".github/workflows/worker-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/mousewurx/lightsmith-lamplight-worker
+  # The Lamplight release the image carries (the Dockerfile's default); also the image's tag.
+  LAMPLIGHT_TAG: lamplight-48b12359
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to GitHub's registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build
+        run: |
+          docker build -f cloud/runpod-worker/Dockerfile \
+            --build-arg LAMPLIGHT_TAG="$LAMPLIGHT_TAG" \
+            --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" \
+            --label org.opencontainers.image.description="Lamplight serverless worker for RunPod (Lightsmith)" \
+            -t "$IMAGE:$LAMPLIGHT_TAG" -t "$IMAGE:sha-${GITHUB_SHA::12}" -t "$IMAGE:latest" .
+      - name: Check nothing secret is in it
+        run: |
+          # No key-like settings baked in (the RunPod key and any Hugging Face token are given at run time only).
+          docker inspect "$IMAGE:$LAMPLIGHT_TAG" --format '{{range .Config.Env}}{{println .}}{{end}}' | tee env.txt
+          if grep -Ei '^[A-Z_]*(KEY|TOKEN|SECRET|PASSWORD)[A-Z_]*=.' env.txt; then echo "A key-like setting is in the image." >&2; exit 1; fi
+      - name: Publish
+        run: |
+          docker push "$IMAGE:$LAMPLIGHT_TAG"
+          docker push "$IMAGE:sha-${GITHUB_SHA::12}"
+          docker push "$IMAGE:latest"

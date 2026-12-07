@@ -13,6 +13,10 @@ What is in the image:
 - **lightsmith-runpod-health** (`health/`): answers RunPod's health check on `PORT_HEALTH`. RunPod wants 204 while a
   worker starts and 200 when ready; Lamplight's `/health` answers 503 while the model loads. This asks Lamplight's
   `/health` on 127.0.0.1 and answers in RunPod's terms. It talks to nothing else.
+- **Health with newer Lamplight**: patch 0303 (Lamplight PR 76, on lamplight-next, not in Lamplight 48) makes
+  `/health` answer 204 while loading when `LAMPLIGHT_HEALTH_LOADING=204` (set by default here). With such a release,
+  set `PORT_HEALTH=8080` and `HEALTH_CHECK_PATH=/health` and RunPod asks llama-server directly; start.sh then skips
+  the health answerer. In the app, flip `serverless::LAMPLIGHT_DIRECT_HEALTH` when the image moves to that release.
 - **start.sh**: finds the model, starts the health answerer, then `llama-server` with `--no-mmap` (read once into
   memory, not paged in over a network volume) and `--no-webui`.
 
@@ -22,6 +26,13 @@ it). Until then the normal load path is used.
 
 No data out: nothing in the image downloads at run time or sends usage data (`HF_HUB_OFFLINE=1`, no Hugging Face
 download flags).
+
+## Published image
+
+`ghcr.io/mousewurx/lightsmith-lamplight-worker` (public; the owner's pick, 7 Dec 2026), built by
+`.github/workflows/worker-image.yml` on each change here that reaches main, and by hand from the Actions tab. Tags:
+the Lamplight release (`lamplight-48b12359`), `sha-<commit>`, `latest`. The workflow checks that no key-like
+setting or key file is in the image before it publishes. Make a new endpoint fills in the Lamplight tag.
 
 ## Build
 
@@ -42,7 +53,7 @@ Make it by hand, only with the owner's go (it costs money):
 
 - Serverless, New endpoint, type **Load balancing**.
 - GPU: one H200 (141 GB) for Qwen3.8-Flash-Next at about 4 bits.
-- Environment: `PORT=8080`, `PORT_HEALTH=8081`, and `MODEL_PATH` (or leave it empty to use the first `.gguf` under
+- Environment: `PORT=8080`, `PORT_HEALTH=8081`, `HEALTH_CHECK_PATH=/ping`, `LAMPLIGHT_HEALTH_LOADING=204`, and `MODEL_PATH` (or leave it empty to use the first `.gguf` under
   `/runpod-volume`). Optional: `CONTEXT`, `GPU_LAYERS`, `LAMPLIGHT_ARGS`.
 - Expose HTTP ports 8080 and 8081.
 - Model: RunPod's cached model (fastest) or a network volume holding the GGUF.

@@ -24,18 +24,25 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 
 ## Next steps
 
-1. Build and publish the worker image (defaults: Lamplight 48 over llama.cpp `server-cuda-b12359`; needs Lamplight to
-   confirm that pairing and a public release, A8, and the owner's go to publish it to a registry).
+1. Worker image: published publicly to `ghcr.io/mousewurx/lightsmith-lamplight-worker` by
+   `.github/workflows/worker-image.yml` (owner's go, 7 Dec). Check its first run; if GitHub made the package private,
+   the owner sets it public once in the package settings. The build needs the Lamplight release downloadable without
+   a sign-in.
 2. Show serverless endpoints in Models (Roles) beside cloud brains, so they can be picked there too.
 3. With the owner's press in the panel: make one Flash-Next endpoint on one H200 (about $6.99 an hour while up, about
    $7.77 a month for storage, 6 Dec prices), wake it, chat, and measure cold start and tokens a second.
 4. Check what RunPod's `/ping` does on an endpoint with no worker: whether it starts one (billed) or only answers
    "no workers available". Status's wording depends on it.
 
+## Health check (Dec 7)
+
+Lamplight PR 76 (patch 0303, on lamplight-next, not in Lamplight 48): `LAMPLIGHT_HEALTH_LOADING=204` makes
+`/health` answer 204 while loading. The worker always sets it. Lamplight 48 still answers 503, so endpoints keep
+RunPod's check on the health answerer (8081, /ping). When the image moves to a release with 0303: set
+`serverless::LAMPLIGHT_DIRECT_HEALTH` to true (RunPod then asks 8080 /health; start.sh skips the answerer).
+
 ## What failed or is unknown
 
-- RunPod's load balancer wants 204 while loading; `llama-server` answers 503. Unproven whether RunPod tolerates
-  503 during start-up. Ask A8 covers it.
 - The estimate counts the time Lightsmith saw the worker up plus the idle timeout (5 seconds unless the endpoint's
   `idleSeconds` says otherwise). A worker kept up by someone else or by RunPod's FlashBoot is not seen.
 
