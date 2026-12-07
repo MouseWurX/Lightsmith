@@ -1513,6 +1513,16 @@
       "action": "Edit"
     },
     {
+      "key": "cloudBrains",
+      "section": "models",
+      "advanced": false,
+      "label": "Cloud brains",
+      "description": "Lets you pick a cloud model, such as DeepSeek, Qwen 4 Max or Gemini, as the chat brain in Models, Cloud. Your chats are then sent to that company.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
+    },
+    {
       "key": "rentals",
       "section": "models",
       "advanced": true,
@@ -2674,12 +2684,22 @@
       "key": "hands.packs.on",
       "section": "tools",
       "advanced": false,
-      "label": "Skills",
+      "label": "Tool packs",
       "description": "Installs tool packs shared by other people.",
       "type": "switch",
       "default": false,
       "was": "Tool packs from other people",
       "parent": "hands.enabled"
+    },
+    {
+      "key": "skills",
+      "section": "tools",
+      "advanced": false,
+      "label": "Skills",
+      "description": "Gives the assistant short guides on how to do each kind of job, such as reviewing, research or Lean proofs. You can add your own in the skills folder of the data folder.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
     },
     {
       "key": "hands.today",

@@ -426,3 +426,50 @@ pub fn set_call(sets: &[Role], key: &str, value: &str) -> Call {
     }
     ("/api/settings", json!({ "sessionBrains": o }))
 }
+
+/// One cloud brain as GET /api/cloud-brains lists it (brain/src/cloud_brains.rs).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CloudBrain {
+    pub id: String,
+    pub name: String,
+    pub service: String,
+    /// Where the chat goes, as one sentence.
+    pub to: String,
+    pub open: bool,
+    pub licence: String,
+    pub note: String,
+    pub key_found: bool,
+    pub key_name: String,
+    pub in_use: bool,
+}
+
+/// The Cloud tab: whether the switch is on, and the brains.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cloud {
+    pub on: bool,
+    pub brains: Vec<CloudBrain>,
+}
+
+impl Cloud {
+    pub fn read(v: &Value) -> Cloud {
+        let s = |x: &Value, k: &str| x[k].as_str().unwrap_or("").to_string();
+        let brains = v["brains"].as_array().into_iter().flatten().map(|b| CloudBrain {
+            id: s(b, "id"), name: s(b, "name"), service: s(b, "service"), to: s(b, "to"), open: b["open"] == json!(true),
+            licence: s(b, "licence"), note: s(b, "note"), key_found: b["keyFound"] == json!(true), key_name: s(b, "keyName"), in_use: b["inUse"] == json!(true),
+        }).collect();
+        Cloud { on: v["on"] == json!(true), brains }
+    }
+}
+
+impl CloudBrain {
+    /// The row's lines: where the chat goes, whether it can run privately, and the key.
+    pub fn lines(&self) -> Vec<String> {
+        let mut l = vec![format!("Sends your chats to {}", self.to)];
+        l.push(if self.open { format!("Open model ({}): it can also run privately on your own hardware or rented server.", self.licence) } else { "Cloud only: there is no private way to run it.".into() });
+        if !self.note.is_empty() { l.push(self.note.clone()); }
+        if !self.key_found { l.push(format!("Needs your {} key ({}) in Settings, Keys.", self.service, self.key_name)); }
+        l
+    }
+}
+
+pub fn cloud_use_call(id: &str) -> Call { ("/api/cloud-brains/use", json!({ "id": id })) }

@@ -281,7 +281,18 @@ fn fake(role: &str) {
             let m = arg("-m");
             let ppl = [("Q8_0", "8.00"), ("Q6_K", "8.05"), ("Q5_K_M", "8.10"), ("Q4_K_M", "8.40"), ("Q3_K_M", "9.50"), ("Q2_K", "12.00")].iter().find(|x| m.contains(x.0)).map(|x| x.1).unwrap_or("10");
             println!("perplexity: calculating over 23 chunks");
-            println!("Final estimate: PPL = {ppl} +/- 0.05");
+            let base = arg("--kl-divergence-base");
+            if argv.iter().any(|a| a == "--kl-divergence") {
+                // Against the saved reference odds: Surprise, KLD and same top word, as llama-perplexity prints them.
+                assert!(Path::new(&base).is_file(), "the reference odds were saved first");
+                let (kld, top) = [("Q8_0", "0.001200", "99.100"), ("Q6_K", "0.004000", "98.200"), ("Q5_K_M", "0.009000", "97.500"), ("Q4_K_M", "0.031000", "95.000"), ("Q3_K_M", "0.120000", "90.300"), ("Q2_K", "0.450000", "80.000")].iter().find(|x| m.contains(x.0)).map(|x| (x.1, x.2)).unwrap_or(("0.050000", "94.000"));
+                println!("====== Perplexity statistics ======\nMean PPL(Q)                   :   {ppl} ±   0.050000\n====== KL divergence statistics ======\nMean    KLD:   {kld} ±   0.000100\n====== Token probability statistics ======\nSame top p:  {top} ±  0.100 %");
+            } else if !base.is_empty() {
+                std::fs::write(&base, b"odds").unwrap();
+                println!("Final estimate: PPL = 7.92 +/- 0.05");
+            } else {
+                println!("Final estimate: PPL = {ppl} +/- 0.05");
+            }
         }
         "llama-bench" => {
             if on("benchFail") {
@@ -741,7 +752,7 @@ fn a_heal_after_a_cut_and_a_wicktrim_job() {
     let r = lab.post("/api/lab/heal", json!({ "run": "lab-src", "form": { "lessons": "mine", "settings": { "wikiShare": 0.3 } } }));
     assert_eq!(r.status, 200, "{}", r.body);
     assert_eq!(r.body["started"]["kind"], "heal");
-    assert_eq!(steps_of(&r), ["heal", "test"]);
+    assert_eq!(steps_of(&r), ["heal", "test", "drift"]);
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
     assert!(evs.iter().any(|e| e["run"]["stepLabel"] == "Heal scales and norms: Measuring drift"), "the program's step line reached the page");
@@ -757,6 +768,10 @@ fn a_heal_after_a_cut_and_a_wicktrim_job() {
     assert!(run["report"]["made"]["score"].is_number(), "{run}");
     assert_eq!(run["report"]["from"], json!({ "score": 61 }));
     assert_eq!(run["report"]["recipe"]["version"], "test-1");
+    // Drift before and after the heal, against the full parent's saved odds.
+    assert_eq!(run["report"]["driftBefore"]["vs"], "F16", "{run}");
+    assert!(run["report"]["drift"]["ppl"].is_number(), "{run}");
+    assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done"), "{run}");
     let call: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--squeezed")).collect();
     assert_eq!(call.len(), 1, "{call:?}");
     assert!(call[0].contains("\t--wiki\t0.3\t") && call[0].contains("mine"), "{}", call[0]);
@@ -818,7 +833,7 @@ fn a_make_job_runs_to_the_end() {
     assert_eq!(started["state"], "running");
     assert!(started["id"].as_str().unwrap().starts_with("lab-"));
     let ids: Vec<&str> = started["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare"]);
+    assert_eq!(ids, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare", "drift"]);
     let evs = until(&rx, is_done);
     let done = evs.last().unwrap();
     assert_eq!(done["ok"], true, "{done}");
@@ -834,14 +849,17 @@ fn a_make_job_runs_to_the_end() {
             }
         }
     }
-    assert_eq!(order, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare", ""]);
+    assert_eq!(order, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare", "drift", ""]);
     let runs = lab.runs();
     let run = runs.as_array().unwrap().last().unwrap();
     assert_eq!(run["state"], "done");
     assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done" && s["ms"].is_number()), "{run}");
     assert_eq!(run["report"]["made"]["engine"], "llama.cpp");
     assert_eq!(run["report"]["from"]["where"], "card");
+    // Drift from the F16 parent: Surprise, KLD and same top token against its saved odds, and the quality bar.
+    assert_eq!(run["report"]["drift"], json!({ "vs": "F16", "ppl": 8.4, "basePpl": 7.92, "kld": 0.031, "sameTop": 95, "step": 6.06, "bar": "fails" }));
     let dir = lab.made("small-test");
+    assert!(!dir.join("reference-odds.kld").exists(), "the reference odds are deleted after the drift step");
     for f in ["lessons.txt", "counts.gguf", "small-test-keep.json", "small-test-2x.gguf", "small-test-reader.gguf", "imatrix.gguf", "small-test-Q4_K_M.gguf", "lab-report.json", "measure.json", "measure-parent.json", "lab.log"] {
         assert!(dir.join(f).is_file(), "{f} wasn't made");
     }
@@ -961,7 +979,7 @@ fn try_it_first() {
     let recipe = json!({ "name": "Tried", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons() }, "smaller": { "cut": { "how": "busiest", "keep": 2 }, "try": true } });
     let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
     let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["lessons", "count", "try", "cut", "reader", "test"]);
+    assert_eq!(ids, ["lessons", "count", "try", "cut", "reader", "test", "drift"]);
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
     let masks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("mask\t")).collect();
@@ -984,7 +1002,7 @@ fn a_coverage_cut_folded() {
     let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
     assert_eq!(r.status, 200, "{}", r.body);
     let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["lessons", "count", "count", "cut", "reader", "test"]);
+    assert_eq!(ids, ["lessons", "count", "count", "cut", "reader", "test", "drift"]);
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
     let dir = lab.made("covered");
@@ -1016,7 +1034,7 @@ fn a_reap_cut_in_steps_and_more_squeezes() {
     let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
     assert_eq!(r.status, 200, "{}", r.body);
     let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["lessons", "reap", "cut", "reap", "cut", "reader", "quantize", "quantize", "test"]);
+    assert_eq!(ids, ["lessons", "reap", "cut", "reap", "cut", "reader", "quantize", "quantize", "test", "drift"]);
     let labels: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["label"].as_str().unwrap()).collect();
     assert_eq!(labels[1..5], ["Step 1 of 2: Score the experts by REAP", "Step 1 of 2: cut to 3 experts per layer", "Step 2 of 2: Score the experts by REAP", "Step 2 of 2: cut to 2 experts per layer"]);
     let evs = until(&rx, is_done);
@@ -1256,6 +1274,43 @@ fn the_checks_before_a_challenge() {
     assert!(!lab.root.join("home").join("inn").join("bob").join("lab").join("runs.json").exists(), "no run was started");
 }
 
+fn held_out_jobs_three_rounds() {
+    let lab = lab_home("held-out", json!({ "reply": "B" }), json!({}));
+    // Not imported yet: the job says where they come from.
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["heldout"] } }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("The held-out jobs aren't here yet. They come from the Models project; until they're imported, untick Held-out jobs.")));
+    let guards = lab.lab_dir().join("guards");
+    std::fs::create_dir_all(&guards).unwrap();
+    std::fs::write(guards.join("held-out.jsonl"), json!({ "prompt": "A job with no check yet" }).to_string()).unwrap();
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["heldout"] } }));
+    assert_eq!(r.status, 400, "none can be scored yet");
+    let lines = [json!({ "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "messages": [{ "role": "user", "content": "Pick again" }], "check": "letter", "a": "C" }), json!({ "ask": "Not scored yet" })];
+    std::fs::write(guards.join("held-out.jsonl"), lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
+    let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+    let view = (find(&groups, "GET", "/api/lab").unwrap().handle)(&lab.brain, &Call::get("/api/lab")).body;
+    assert_eq!(view["heldOut"], json!({ "here": true, "jobs": 3, "scored": 2, "rounds": 3, "minutes": 1 }));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["sums", "heldout"] } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["serve", "sums", "heldout"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    let by: std::collections::HashMap<String, Value> = run["report"]["challenges"].as_array().unwrap().iter().map(|c| (c["id"].as_str().unwrap().to_string(), c.clone())).collect();
+    // Three rounds of the held-out jobs, one of the rest; the swing between the rounds.
+    assert_eq!(by["heldout"]["title"], "Held-out jobs");
+    assert_eq!(by["heldout"]["swing"], json!({ "rounds": 3, "scores": [50, 50, 50], "low": 50, "high": 50, "mean": 50, "swing": 0 }));
+    assert_eq!(by["heldout"]["spread"]["runs"], 3);
+    assert!(by["sums"].get("spread").is_none());
+    let rounds: Vec<Value> = std::fs::read_to_string(lab.lab_dir().join("challenges").join("logs").join(format!("{}.jsonl", run["id"].as_str().unwrap()))).unwrap().lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|l| l["pack"] == "heldout").map(|l| l["run"].clone()).collect();
+    assert_eq!(rounds, [json!(1), json!(1), json!(2), json!(2), json!(3), json!(3)]);
+    // The held-out jobs never go on the scoreboard.
+    let board = read(&lab.lab_dir().join("scores").join("test-experts.json"));
+    assert!(board["packs"].get("heldout").is_none() && board["packs"].get("sums").is_some(), "{board}");
+    lab.all_stopped();
+}
+
 // ---------------------------------------------------------------- the ladder (lab_ladder.rs)
 
 fn a_ladder_and_its_question() {
@@ -1263,7 +1318,7 @@ fn a_ladder_and_its_question() {
     let rx = lab.brain.lab.listen();
     let r = lab.post("/api/lab/ladder", json!({ "from": "own-moe", "types": ["Q2_K", "Q8_0", "Q4_K_M", "Q9"] }));
     assert_eq!(r.status, 200, "{}", r.body);
-    assert_eq!(steps_of(&r), ["measure", "Q8_0", "Q4_K_M", "Q2_K"]);
+    assert_eq!(steps_of(&r), ["measure", "reference", "Q8_0", "Q4_K_M", "Q2_K"]);
     assert_eq!(r.body["started"]["kind"], "ladder");
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Ladder for Test Experts", "ok": true }));
@@ -1277,6 +1332,13 @@ fn a_ladder_and_its_question() {
         (json!("Q2"), json!(12), json!(1.5), json!("falls apart")),
     ]);
     assert!(rows.iter().all(|x| x["score"].is_number() && x["tps"] == 20), "{rows:?}");
+    // KLD and same top word against the full-size file's saved odds, and the quality bar level by level.
+    assert_eq!(rows.iter().map(|x| (x["kld"].clone(), x["sameTop"].clone(), x["step"].clone(), x["bar"].clone())).collect::<Vec<_>>(), [
+        (json!(0.0012), json!(99.1), json!(1.01), json!("passes")),
+        (json!(0.031), json!(95), json!(5), json!("jobs check")),
+        (json!(0.45), json!(80), json!(42.86), json!("fails")),
+    ]);
+    assert_eq!(run["report"]["kldVs"], "F16");
     assert_eq!(run["report"]["saw"], "Q4 is the smallest size here that's still close to Q8. From Q2 down it starts to slip: ask them all the same question below and read where.");
     assert_eq!(run["report"]["id"], "test-experts");
     let rec = read(&lab.lab_dir().join("playground").join("test-experts").join("ladder.json"));
@@ -1292,7 +1354,9 @@ fn a_ladder_and_its_question() {
     let im: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-imatrix")).collect();
     assert!(im.len() == 1 && im[0].contains("\t--chunks\t20\t--fit\ton"), "{im:?}");
     let pp: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-perplexity")).collect();
-    assert!(pp.len() == 3 && pp.iter().all(|l| l.contains("\t-c\t512\t--fit\ton")), "{pp:?}");
+    assert!(pp.len() == 4 && pp.iter().all(|l| l.contains("\t-c\t512\t--kl-divergence-base\t")), "{pp:?}");
+    assert!(!pp[0].contains("\t--kl-divergence\t") && pp[1..].iter().all(|l| l.contains("\t--kl-divergence\t--fit\ton")), "{pp:?}");
+    assert!(!made.join("reference-odds.kld").exists(), "the reference odds are deleted when the ladder ends");
     lab.all_stopped();
 
     // The same question, every size: its own server for each, 4,096 of room, the thinking taken out.
@@ -2873,13 +2937,14 @@ fn main() {
         ("a usage map", a_usage_map),
         ("a usage map stopped", a_usage_map_stopped),
     ];
-    let more: [(&str, fn()); 9] = [
+    let more: [(&str, fn()); 10] = [
         ("a coverage cut, folded", a_coverage_cut_folded),
         ("a REAP cut in steps, and more squeezes", a_reap_cut_in_steps_and_more_squeezes),
         ("REAP and squeeze refusals", reap_and_squeeze_refusals),
         ("the checks before a challenge", the_checks_before_a_challenge),
         ("a challenge run", a_challenge_run),
         ("a wobble run, and a stopped one", a_wobble_run_and_a_stopped_one),
+        ("held-out jobs, three rounds", held_out_jobs_three_rounds),
         ("a ladder and its question", a_ladder_and_its_question),
         ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
         ("a lesson set exported", a_lesson_set_exported),

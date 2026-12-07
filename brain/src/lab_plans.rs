@@ -550,6 +550,19 @@ fn plan_recipe(r: &Value, brain: Option<&Value>, facts: &Facts, tools: &Tools, o
     if compare && !tries {
         steps.push(step(&[("id", json!("compare")), ("label", json!(format!("Test {bname} too, to compare"))), ("cmd", json!(format!("{} -m {} -c 8192 --jinja --fit on", q(&server), q(&gguf)))), ("card", json!(true)), ("run", json!({ "gguf": gguf, "mmproj": null }))]));
     }
+    // Drift from the parent (Surprise, KLD, same top word), when a cut or a running file made something new and the
+    // parent is a reference worth measuring against (BF16, F16, F32 or Q8_0).
+    let parent_type = js::string_or_empty(facts.get("fileType")).to_uppercase();
+    if tools.found("perplexity") && (cut.is_some() || !files.is_empty()) && ["BF16", "F16", "F32", "Q8_0"].contains(&parent_type.as_str()) {
+        let pp = tools.path("perplexity").to_string();
+        steps.push(step(&[
+            ("id", json!("drift")),
+            ("label", json!(format!("Measure drift from {bname} ({parent_type})"))),
+            ("cmd", json!(format!("{} -m {} -f {} -c 512 --kl-divergence-base {} --fit on\n{} -m {} -f {} -c 512 --kl-divergence-base {} --kl-divergence --fit on", q(&pp), q(&gguf), q(&dirp("score.txt")), q(&dirp("reference-odds.kld")), q(&pp), q(&finals[0]), q(&dirp("score.txt")), q(&dirp("reference-odds.kld"))))),
+            ("card", json!(true)),
+            ("run", json!({ "gguf": real_finals[0], "ref": gguf, "refType": parent_type, "text": real("score.txt"), "odds": real("reference-odds.kld") })),
+        ]));
+    }
     if finals[0] == gguf && cut.is_none() && files.is_empty() {
         notes.push(format!("The new brain uses {bname}'s own brain file; only the reader changes. Nothing big is copied."));
     }
@@ -692,6 +705,8 @@ fn step_minutes(id: &str, size_gb: f64, chunks: f64) -> f64 {
         "fingerprint" => (size_gb * 1024.0) / 500.0 / 60.0 + 0.2,
         "try" => 2.0 * (4.0 + size_gb / 8.0),
         "test" | "compare" => 4.0 + size_gb / 8.0,
+        // Two llama-perplexity runs over the score text: the parent's and the new file's.
+        "drift" => 2.0 * (1.0 + size_gb / 10.0),
         _ => 1.0,
     }
 }

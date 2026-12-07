@@ -274,7 +274,7 @@ impl Fetch for Curl {
             conf.push_str(&format!("data-raw = {}\n", q(&String::from_utf8_lossy(body))));
         }
         let mut c = std::process::Command::new("curl");
-        c.args(["-sS", "--proto", "=http,https", "--connect-timeout", &CONNECT.as_secs().to_string(), "-D", "-", "--config", "-"]);
+        c.args(["-sS", "-N", "--proto", "=http,https", "--connect-timeout", &CONNECT.as_secs().to_string(), "-D", "-", "--config", "-"]);
         let mut child = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|_| "fetch failed".to_string())?;
         {
             let mut stdin = child.stdin.take().ok_or("fetch failed")?;
