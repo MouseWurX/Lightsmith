@@ -144,8 +144,13 @@ pub fn safe_env(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
 /// hands-run.js launchPlan: how to start it without a shell. The program, its arguments, and the argument line handed
 /// over as written (a .bat or .cmd file on Windows, through cmd /d /s /c).
 pub fn launch_plan(cmd: &str, args: &[String], os: super::Os, env: &BTreeMap<String, String>) -> (String, Vec<String>, Option<String>) {
-    let ext = super::hands_files::extname_of(cmd).to_lowercase();
     let win = os == super::Os::Win;
+    // Windows: mkdir, dir, type, start and the rest are part of cmd.exe, not programs, so without a shell they "don't
+    // exist" (Bob's Dec 4 bug: "couldn't find mkdir" on Qwen 4). They run through cmd /d /s /c like a .bat file.
+    if win && is_cmd_builtin(cmd) {
+        return through_cmd(cmd, args, env);
+    }
+    let ext = super::hands_files::extname_of(cmd).to_lowercase();
     let with = |file: &str, pre: &[&str]| -> (String, Vec<String>, Option<String>) { (file.to_string(), pre.iter().map(|s| s.to_string()).chain(std::iter::once(cmd.to_string())).chain(args.iter().cloned()).collect(), None) };
     match ext.as_str() {
         ".ps1" => with(if win { "powershell.exe" } else { "pwsh" }, &["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]),
@@ -153,14 +158,44 @@ pub fn launch_plan(cmd: &str, args: &[String], os: super::Os, env: &BTreeMap<Str
         // Node runs these with its own program; Lightsmith has none of its own, so the node on the PATH.
         ".js" | ".mjs" | ".cjs" => with("node", &[]),
         ".sh" => with("bash", &[]),
-        ".bat" | ".cmd" if win => {
-            let q = |s: &str| if s.is_empty() || s.chars().any(char::is_whitespace) { format!("\"{s}\"") } else { s.to_string() };
-            let inner = std::iter::once(cmd.to_string()).chain(args.iter().cloned()).map(|s| q(&s)).collect::<Vec<_>>().join(" ");
-            let comspec = env.get("ComSpec").cloned().unwrap_or_else(|| "cmd.exe".into());
-            (comspec, Vec::new(), Some(format!("/d /s /c \"{inner}\"")))
-        }
+        ".bat" | ".cmd" if win => through_cmd(cmd, args, env),
         _ => (cmd.to_string(), args.to_vec(), None),
     }
+}
+
+/// cmd.exe's own commands (no program file of their own on Windows).
+const CMD_BUILTINS: &[&str] = &["assoc", "call", "cd", "chdir", "cls", "copy", "date", "del", "dir", "echo", "erase", "ftype", "md", "mkdir", "mklink", "move", "path", "popd", "pushd", "rd", "ren", "rename", "rmdir", "set", "start", "time", "title", "type", "ver", "vol"];
+
+/// A bare name (no folder, no extension) that is one of cmd.exe's own commands.
+pub fn is_cmd_builtin(cmd: &str) -> bool {
+    !cmd.contains(['/', '\\', '.']) && CMD_BUILTINS.contains(&cmd.to_ascii_lowercase().as_str())
+}
+
+/// Runs it through cmd /d /s /c "...", each argument quoted when it holds a space (a .bat or .cmd file, a built-in).
+fn through_cmd(cmd: &str, args: &[String], env: &BTreeMap<String, String>) -> (String, Vec<String>, Option<String>) {
+    let q = |s: &str| if s.is_empty() || s.chars().any(char::is_whitespace) { format!("\"{s}\"") } else { s.to_string() };
+    let inner = std::iter::once(cmd.to_string()).chain(args.iter().cloned()).map(|s| q(&s)).collect::<Vec<_>>().join(" ");
+    let comspec = env.get("ComSpec").cloned().unwrap_or_else(|| "cmd.exe".into());
+    (comspec, Vec::new(), Some(format!("/d /s /c \"{inner}\"")))
+}
+
+/// Windows: a bare name found on the PATH the way cmd.exe finds it (each folder in order, each PATHEXT ending), so
+/// `npm` and `npx` (npm.cmd, npx.cmd) start as their .cmd files instead of failing as programs that aren't there.
+pub fn find_on_path(cmd: &str, env: &BTreeMap<String, String>, is_file: &dyn Fn(&Path) -> bool) -> Option<String> {
+    if cmd.contains(['/', '\\']) || !super::hands_files::extname_of(cmd).is_empty() {
+        return None;
+    }
+    let get = |k: &str| env.iter().find(|(n, _)| n.eq_ignore_ascii_case(k)).map(|(_, v)| v.clone());
+    let exts = get("PATHEXT").unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into());
+    for dir in get("PATH").unwrap_or_default().split(';').filter(|d| !d.trim().is_empty()) {
+        for e in exts.split(';').filter(|e| !e.is_empty()) {
+            let p = Path::new(dir.trim().trim_matches('"')).join(format!("{cmd}{}", e.to_ascii_lowercase()));
+            if is_file(&p) {
+                return Some(p.to_string_lossy().into_owned());
+            }
+        }
+    }
+    None
 }
 
 /// What a run left: hands-run.js runCommand's { code, out, killed, why }.
@@ -198,6 +233,7 @@ fn kill_tree(child: &mut std::process::Child) {
 /// codes out), stopped by `stopped` or after `timeout`. Never fails for the program's own failure.
 pub fn run_command(a: &Cmd, os: super::Os, env: &BTreeMap<String, String>, timeout: Duration, stopped: &dyn Fn() -> bool, on_output: &mut dyn FnMut(&str)) -> Built<RunOut> {
     let full = if js::is_abs(&a.cmd) || !jsre::test(r"[\\/]", "", &a.cmd) { a.cmd.clone() } else { js::ps(&js::resolve(&Path::new(&a.cwd).join(&a.cmd))) };
+    let full = if os == super::Os::Win { find_on_path(&full, env, &|p| p.is_file()).unwrap_or(full) } else { full };
     let (file, args, line) = launch_plan(&full, &a.args, os, env);
     let mut c = Command::new(&file);
     c.args(&args).env_clear().envs(safe_env(env)).current_dir(&a.cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -566,5 +602,26 @@ mod tests {
         let m = crate::Machine { local_offset: |_| 60, ..crate::Machine::test() };
         // 23:30 UTC is 00:30 the next day an hour ahead: that day ends at 23:00 UTC.
         assert_eq!(end_of_day(&m, 1_700_004_600_000 - 1_700_004_600_000 % 86_400_000 + 23 * 3_600_000 + 1_800_000), 1_700_004_600_000 - 1_700_004_600_000 % 86_400_000 + 86_400_000 + 23 * 3_600_000);
+    }
+
+    /// Bob's Dec 4 bug ("couldn't find mkdir"): cmd.exe's own commands run through cmd on Windows, and only there.
+    #[test]
+    fn windows_builtins_run_through_cmd() {
+        let env: BTreeMap<String, String> = [("ComSpec".to_string(), "C:\\Windows\\System32\\cmd.exe".to_string())].into();
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(launch_plan("mkdir", &a(&["C:\\Users\\me\\New folder"]), super::super::Os::Win, &env), ("C:\\Windows\\System32\\cmd.exe".into(), vec![], Some("/d /s /c \"mkdir \"C:\\Users\\me\\New folder\"\"".into())));
+        assert_eq!(launch_plan("MD", &a(&["x"]), super::super::Os::Win, &env).2, Some("/d /s /c \"MD x\"".into()));
+        assert_eq!(launch_plan("mkdir", &a(&["x"]), super::super::Os::Linux, &env), ("mkdir".into(), a(&["x"]), None));
+        assert!(!is_cmd_builtin("C:\\tools\\mkdir.exe") && !is_cmd_builtin("git"));
+    }
+
+    /// npm and npx are .cmd files on Windows: found on the PATH as cmd.exe finds them, then run through cmd.
+    #[test]
+    fn a_cmd_shim_on_the_path_is_found() {
+        let env: BTreeMap<String, String> = [("Path".to_string(), "C:\\a;C:\\node".to_string()), ("PATHEXT".to_string(), ".COM;.EXE;.BAT;.CMD".to_string())].into();
+        let here = |p: &Path| p == Path::new("C:\\node").join("npm.cmd");
+        assert_eq!(find_on_path("npm", &env, &here), Some(Path::new("C:\\node").join("npm.cmd").to_string_lossy().into_owned()));
+        assert_eq!(find_on_path("git", &env, &here), None);
+        assert_eq!(find_on_path("npm.cmd", &env, &here), None, "a name with its ending is left as written");
     }
 }
