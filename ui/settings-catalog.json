@@ -3001,7 +3001,7 @@
       "section": "tools",
       "advanced": false,
       "label": "Code sandbox",
-      "description": "Runs code for math, dates and counting in a sandbox with no file or network access.",
+      "description": "Lets the assistant run short Python, JavaScript and Lean programs to work out exact answers and check code. Programs run in a scratch folder with the internet blocked. Needs Python, Node.js or Lean installed; their libraries install on first use.",
       "type": "switch",
       "default": false,
       "was": "Code sandbox"

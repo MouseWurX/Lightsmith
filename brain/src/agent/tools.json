@@ -856,5 +856,38 @@
         ]
       }
     }
+  },
+  "run_code": {
+    "type": "function",
+    "function": {
+      "name": "run_code",
+      "description": "Run a short program and get back what it prints. Use it to work out maths, science and engineering answers exactly, to test code you wrote, and to check a Lean proof or Lean program. Python has numpy, scipy, sympy, pint (units), rdkit (chemistry), biopython (biology) and qutip (quantum) ready. No internet; files written go to a scratch folder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "python",
+              "javascript",
+              "lean"
+            ],
+            "description": "python for maths and science; javascript for web code; lean for proofs and Lean programs (Mathlib is ready)."
+          },
+          "code": {
+            "type": "string",
+            "description": "The whole program. Print the results you need to see."
+          },
+          "tests": {
+            "type": "string",
+            "description": "Optional. Extra code run after it, such as asserts or Lean #eval and example lines, to check the program."
+          }
+        },
+        "required": [
+          "language",
+          "code"
+        ]
+      }
+    }
   }
 }

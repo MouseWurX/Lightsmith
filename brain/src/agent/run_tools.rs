@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record")
+    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -100,6 +100,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "show_made" => super::file_tools::show_made_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
+        "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         other => return unsupported(format!("the {other} tool's summary")),
     })
@@ -123,6 +124,8 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
+        "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
         other => unsupported(format!("running the {other} tool")),

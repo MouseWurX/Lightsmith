@@ -95,6 +95,9 @@ pub struct Groups {
     hide: &'static [&'static str],
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
+    /// Code sandbox (sandboxCode) is on: run_code is offered after the core tools. Lightsmith's own; Bob offered his
+    /// run_in_sandbox here instead.
+    code: bool,
 }
 
 /// toolbox.js and more-tools.js: each default group's tools that a default home can use, in Node's order.
@@ -123,7 +126,7 @@ impl Groups {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
         let loaded: Vec<String> = all.iter().filter(|g| g.words.is_match(text)).map(|g| g.id.to_string()).collect();
-        let mut g = Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)?, loaded };
+        let mut g = Groups { all: all.into_iter().map(|g| (g.id.to_string(), g.what)).collect(), hide: family_hides(family)?, loaded, code: super::is_true(&env.cfg, "/sandboxCode") };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -157,7 +160,7 @@ impl Groups {
     }
     /// brain-prompting.js usable for a default home: a tool Bob has that isn't switched off.
     pub fn usable(&self, tool: &str) -> bool {
-        (CORE.contains(&tool) || self.all.iter().any(|g| group_tools(&g.0).contains(&tool))) && !OFF.contains(&tool)
+        (CORE.contains(&tool) || (self.code && tool == "run_code") || self.all.iter().any(|g| group_tools(&g.0).contains(&tool))) && !OFF.contains(&tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
     pub fn toolbox_prompt(&self) -> String {
@@ -170,6 +173,9 @@ impl Groups {
     /// frontDeskTools: the core (less what is off or hidden), then use_tools naming the groups not added yet.
     pub fn front_desk_tools(&self, env: &Env) -> Built<Vec<Value>> {
         let mut names: Vec<&str> = CORE.to_vec();
+        if self.code {
+            names.push("run_code");
+        }
         for g in &self.loaded {
             for t in group_tools(g) {
                 if !names.contains(t) {
@@ -211,7 +217,9 @@ pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
         .map(|n| {
             let Some(s) = schema(n) else { return unsupported(format!("the {n} tool's schema")) };
             let text = serde_json::to_string(s).expect("a schema serializes").replace("{{USER}}", &who).replace("{{HOME}}", home);
-            Ok(tidy_schema(&serde_json::from_str(&text).expect("a filled schema is still JSON")))
+            let filled: Value = serde_json::from_str(&text).expect("a filled schema is still JSON");
+            // run_code goes out word for word as the Models project's lesson contract writes it (ask A1), untidied.
+            Ok(if *n == "run_code" { filled } else { tidy_schema(&filled) })
         })
         .collect()
 }
