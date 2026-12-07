@@ -137,6 +137,10 @@ pub const DEFAULTS: &str = r#"[
   {"id":"decoys-empty","when":{"field":"decoys","below":1},"say":"Decoys empty","cooldown":60,"priority":3,"rearm":1},
   {"id":"gear-still-down","when":[{"field":"gear_down","is":true},{"field":"radar_altitude","above":40},{"field":"speed","above":30}],"say":["Gear still down","Landing gear is still down","Reminder, gear is down","You're airborne with the gear down"],"cooldown":10,"repeat":30,"priority":4,"rearm":20},
   {"id":"sink-rate","when":[{"field":"vertical_speed","below":-12},{"field":"radar_altitude","below":200}],"say":["Sink rate","Descending too fast","Slow your descent"],"cooldown":3,"repeat":5,"priority":8,"rearm":4},
+  {"id":"pull-up","when":[{"field":"vertical_speed","below":-40},{"field":"radar_altitude","below":250}],"say":["Pull up","Terrain, pull up"],"cooldown":2,"repeat":2,"priority":9,"rearm":10,"key":"terrain"},
+  {"id":"too-low-terrain","when":[{"field":"radar_altitude","below":40},{"field":"speed","above":120},{"field":"gear_down","is":false}],"say":["Too low, terrain","Terrain, terrain"],"cooldown":3,"repeat":4,"priority":8,"rearm":10,"key":"terrain"},
+  {"id":"too-low-gear","when":[{"field":"radar_altitude","below":30},{"field":"gear_down","is":false},{"field":"vertical_speed","below":-2},{"field":"speed","below":60}],"say":["Too low, gear","Gear, gear"],"cooldown":5,"repeat":6,"priority":7,"rearm":10},
+  {"id":"gear-overspeed","when":[{"field":"gear_down","is":true},{"field":"speed","above":100}],"say":["Retard","Too fast, gear down","Gear overspeed, slow down"],"cooldown":5,"repeat":10,"priority":6,"rearm":15},
   {"id":"armistice-in","when":{"field":"armistice","is":true},"say":["Entering armistice zone","Armistice zone, combat prohibited"],"cooldown":20,"priority":3},
   {"id":"armistice-out","when":{"field":"armistice","is":false},"say":["Leaving armistice zone","Out of the armistice zone"],"cooldown":20,"priority":3},
   {"id":"comms-in","when":{"field":"comms","is":true},"say":["Comms in range","Back in monitored space"],"cooldown":20,"priority":2},
@@ -397,7 +401,7 @@ mod tests {
     fn the_built_in_rules_load_and_number_about_twenty_five() {
         let (rules, settings, errors) = load(&Value::Null);
         assert!(errors.is_empty());
-        assert!((20..=30).contains(&rules.len()), "{}", rules.len());
+        assert!((25..=35).contains(&rules.len()), "{}", rules.len());
         assert_eq!(settings, Settings::default());
         assert!(rules.iter().any(|r| r.say == ["Shields front down"]));
     }
@@ -579,7 +583,8 @@ mod tests {
     fn conditions_with_several_tests_need_them_all() {
         let mut e = engine(json!({"callouts": [
             {"id": "fast-gear", "when": [{"field": "speed", "above": 100}, {"field": "gear_down", "is": true}], "say": "Gear down at {speed:m/s}", "rearm": 10},
-            {"id": "gear-down", "off": true}
+            {"id": "gear-down", "off": true},
+            {"id": "gear-overspeed", "off": true}
         ]}));
         let mut s = ship("Aurora");
         s.speed = Some(50.0);
@@ -651,5 +656,25 @@ mod tests {
         assert!(bad(json!({"id": "x", "when": {"field": "hull", "below": 5}, "say": ["ok", "{nope}"]})).len() == 1);
         assert!(bad(json!({"id": "x", "when": {"field": "hull", "below": 5}, "say": "Hull", "repeat": 0})).len() == 1);
         assert!(bad(json!({"id": "x", "when": {"field": "hull", "below": 5}, "say": ["Hull {hull}", "Hull low"], "repeat": 10})).is_empty());
+    }
+
+    #[test]
+    fn aviation_warnings_near_the_ground() {
+        let mut e = engine(Value::Null);
+        let mut s = ship("Gladius");
+        (s.radar_altitude, s.vertical_speed, s.speed) = (Some(2000.0), Some(0.0), Some(200.0));
+        let t = settled(&mut e, &s);
+        // Diving at the ground.
+        (s.radar_altitude, s.vertical_speed) = (Some(200.0), Some(-60.0));
+        assert_eq!(said(&e.step(t + 1_000, &s, true))[0], "Pull up");
+        // Low and fast, level.
+        (s.radar_altitude, s.vertical_speed) = (Some(20.0), Some(0.0));
+        assert_eq!(said(&e.step(t + 10_000, &s, true)), ["Too low, terrain"]);
+        // Gear out while still fast.
+        (s.radar_altitude, s.gear_down) = (Some(500.0), Some(true));
+        assert!(said(&e.step(t + 20_000, &s, true)).contains(&"Retard"));
+        // Settling onto the pad with the gear up.
+        (s.radar_altitude, s.gear_down, s.speed, s.vertical_speed) = (Some(15.0), Some(false), Some(10.0), Some(-4.0));
+        assert!(said(&e.step(t + 30_000, &s, true)).contains(&"Too low, gear"));
     }
 }

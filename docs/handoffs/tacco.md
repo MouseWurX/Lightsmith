@@ -33,6 +33,12 @@ Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged),
   thresholds, and the Game.log wording (from voidput/sc-telemetry's catalog, MIT, PTU 5.0).
 - Tested: `cargo test --release -p lightsmith-page-plugins` with a fake voice and a written Game.log.
 
+## Aviation alerts (2026-12-07, same PR as voice commands)
+
+Built-in rules in `callouts.rs` `DEFAULTS`: "Pull up" (descending faster than 40 m/s below 250 m), "Too low, terrain"
+(below 40 m faster than 120 m/s, gear up), "Too low, gear" (below 30 m, slow, descending, gear up), "Retard" or "Gear
+overspeed" (gear down faster than 100 m/s). Thresholds are first guesses; unproven in our lab, as we have yet to test.
+
 ## Voice commands (2026-12-07, open PR)
 
 - Voice commands switch (off by default, saved): hold the push-to-talk key (default `mouse5`), speak, let go. Speech
