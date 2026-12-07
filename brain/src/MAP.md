@@ -19,6 +19,9 @@ Changes to the Lab need the owner's review (AGENTS.md).
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
 | `lab_ladder.rs` | The Playground's size ladder |
 | `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only |
+| `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
+| `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file; run kind `heal` |
+| `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
 | `lab_usage.rs`, `lab_cut.rs` | The usage map's reads, cut recipes, and the Lab's own cutter |
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
@@ -50,3 +53,20 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `../../core/src/plugins.rs` | The manifest's `knowledge` key (included here as `knowledge::rules`) |
 
 Handoff: [docs/handoffs/knowledge-star-citizen.md](../../docs/handoffs/knowledge-star-citizen.md).
+
+## No data out (`no_data_out.rs`)
+
+The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usage data. Always on, no setting.
+
+| Where | What |
+|---|---|
+| `no_data_out.rs` `SWITCHES` | Every tool's off-switch environment key, from Bob's phone-home scan; `FILE_SWITCHES` and `NO_SWITCH` list the rest |
+| `runner.rs` `command` | Sets the switches on every program started through `Outside` (uv, Python, voice, painter, office) |
+| `lab_run.rs` `command`, `lab_challenge.rs` `run_tool_lines` | The same for the Lab's programs (Lab: owner's review) |
+| `lab_survey.rs` `office_job` | Writes LibreOffice's profile settings (update check, crash reports, usage collection off) first |
+| `hands.rs` `mcp_presets` | MCP presets without the third-party Blender add-on |
+| `../../app/src/host.rs` | Sets the switches on Bob's brain program and bob-core (shares `no_data_out.rs` by path) |
+
+Not touched: the engine launcher (Lamplight sends nothing). Tests: `no_data_out.rs` unit tests,
+`../tests/no_data_out.rs` (every started program gets the switches; `--ignored`: network recording with real tools).
+Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).

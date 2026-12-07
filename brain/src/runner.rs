@@ -59,6 +59,7 @@ pub fn tail(s: &str, n: usize) -> String {
 fn command(exe: &str, args: &[String], env: &BTreeMap<String, String>) -> Command {
     let mut c = Command::new(exe);
     c.args(args).env_clear().envs(env);
+    crate::no_data_out::apply(&mut c);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
