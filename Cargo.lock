@@ -1643,6 +1643,7 @@ dependencies = [
  "egui_software_backend",
  "lightsmith-page-chat",
  "lightsmith-page-files",
+ "lightsmith-page-help",
  "lightsmith-page-lab",
  "lightsmith-page-models",
  "lightsmith-page-plugins",
@@ -1697,6 +1698,16 @@ dependencies = [
  "rfd 0.18.0",
  "serde_json",
  "ureq",
+]
+
+[[package]]
+name = "lightsmith-page-help"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "serde_json",
 ]
 
 [[package]]

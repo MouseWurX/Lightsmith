@@ -8,7 +8,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 
 | File | What it holds |
 |---|---|
-| `src/lib.rs` | `PluginsPage` (the `Page` impl): installed list, catalog check, install/remove in the background, adds and removes rail pages. |
+| `src/lib.rs` | `PluginsPage` (the `Page` impl): installed list, catalog check, install/remove in the background, adds and removes rail pages; `words` for Find anything. |
 | `src/store.rs` | Where plugins live (`<home>/plugins/<id>`), catalog download, staged install checked by size and sha256, update with rollback, remove. |
 | `src/spec.rs` | `PageSpec`: one plugin page file (`id`, `title`, `icon`, `view`, `data`), checked and read. |
 | `../../core/src/plugins.rs` | Included as `rules`: the plugin.json manifest and catalog rules, shared with the front door. |
