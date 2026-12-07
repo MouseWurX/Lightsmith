@@ -1,0 +1,223 @@
+// Structured facts from the knowledge library: a big brain reads each passage of a pack and writes down the facts in
+// it as entries (thing, property, value, unit), each pointing back at its passage and source. Entries about the same
+// thing and property that disagree are kept side by side and flagged, never silently merged, so a lookup can show
+// both with their sources (NIST and a blog disagreeing is worth knowing).
+//
+// The facts become a pack of their own, `<pack id>-facts`, built like any pack (library.rs): each entry is one short
+// piece ("Speed of light in vacuum: value = 299792458 m/s"), so lookup finds it by keyword or meaning next to the
+// passages. Beside it, `<home>/knowledge/<pack id>-facts/facts.jsonl` keeps the entries as data and `conflicts.jsonl`
+// the disagreements.
+//
+// The brain is whatever `ask` is: a chat call that takes the prompt and gives back the reply. The Lab job wires it to
+// the brain the owner picks (a rented one or a cloud API); tests pass a fake. Nothing here decides to spend money.
+//
+// Facts reach a model only through lookup, never through training (the owner's rule).
+
+use crate::knowledge::Fact;
+use crate::library::Pack;
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// The instruction every passage gets. Fixed text first so a server's prompt cache can reuse it; the passage last.
+pub const PROMPT: &str = "You extract facts from reference text for a lookup table. Read the passage and write one JSON object per line, nothing else:\n{\"thing\": \"...\", \"property\": \"...\", \"value\": \"...\", \"unit\": \"...\"}\nRules:\n- Only facts the passage itself states. Never add what you know from elsewhere.\n- thing: the most specific name (\"water at 25 C\", not \"it\"). property: a short noun phrase (\"density\", \"boiling point\", \"discovered by\").\n- value: as the passage gives it, numbers without units; unit: the unit, or \"\" when none.\n- Skip opinions, examples, history told as a story, and anything vague.\n- If the passage states no such facts, write nothing.\n\nPassage:\n";
+
+/// Longest passage sent, in characters.
+const MAX_PASSAGE: usize = 6000;
+/// Most entries kept from one passage (a runaway reply can't flood the pack).
+const MAX_PER_PASSAGE: usize = 40;
+
+/// One fact.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub thing: String,
+    pub property: String,
+    pub value: String,
+    pub unit: String,
+    /// The passage it came from (pack id and piece id) and that passage's source line.
+    pub pack: String,
+    pub piece: String,
+    pub source: String,
+}
+
+impl Entry {
+    pub fn to_json(&self) -> Value {
+        json!({ "thing": self.thing, "property": self.property, "value": self.value, "unit": self.unit, "pack": self.pack, "piece": self.piece, "source": self.source })
+    }
+    /// The line lookup finds: "Thing: property = value unit".
+    pub fn line(&self) -> String {
+        let v = if self.unit.is_empty() { self.value.clone() } else { format!("{} {}", self.value, self.unit) };
+        format!("{}: {} = {}", self.thing, self.property, v)
+    }
+}
+
+/// The whole prompt for one passage.
+pub fn prompt_for(title: &str, text: &str) -> String {
+    format!("{PROMPT}{}\n{}", title, crate::js::slice(text, MAX_PASSAGE))
+}
+
+fn clean(s: &str, max: usize) -> String {
+    crate::js::slice(&s.split_whitespace().collect::<Vec<_>>().join(" "), max)
+}
+
+/// The entries in a reply: one JSON object a line (a code fence or chatter around them is ignored); an object with
+/// no thing, property or value is dropped.
+pub fn parse(reply: &str, pack: &str, piece: &str, source: &str) -> Vec<Entry> {
+    let mut out = Vec::new();
+    for line in reply.lines() {
+        let l = line.trim().trim_end_matches(',');
+        if !l.starts_with('{') {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
+        let g = |k: &str, max: usize| clean(&match &v[k] { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), _ => String::new() }, max);
+        let e = Entry { thing: g("thing", 160), property: g("property", 80), value: g("value", 200), unit: g("unit", 40), pack: pack.into(), piece: piece.into(), source: source.into() };
+        if e.thing.is_empty() || e.property.is_empty() || e.value.is_empty() {
+            continue;
+        }
+        out.push(e);
+        if out.len() >= MAX_PER_PASSAGE {
+            break;
+        }
+    }
+    out
+}
+
+/// The key two entries share when they are about the same thing and property (case and spacing ignored).
+pub fn key(e: &Entry) -> (String, String) {
+    (e.thing.to_lowercase(), e.property.to_lowercase())
+}
+
+/// A value as compared: numbers as numbers (so 9.81 and 9.810 agree), else lower-case text, with its unit.
+fn norm(e: &Entry) -> String {
+    let v = e.value.replace([',', ' '], "");
+    let v = v.parse::<f64>().map(|n| format!("{n}")).unwrap_or_else(|_| e.value.to_lowercase());
+    format!("{v} {}", e.unit.to_lowercase())
+}
+
+/// Entries that disagree: for each thing and property with more than one distinct value, all its entries.
+pub fn conflicts(all: &[Entry]) -> Vec<Vec<Entry>> {
+    let mut by: BTreeMap<(String, String), Vec<&Entry>> = BTreeMap::new();
+    for e in all {
+        by.entry(key(e)).or_default().push(e);
+    }
+    by.into_values()
+        .filter(|g| {
+            let mut vals: Vec<String> = g.iter().map(|e| norm(e)).collect();
+            vals.sort();
+            vals.dedup();
+            vals.len() > 1
+        })
+        .map(|g| g.into_iter().cloned().collect())
+        .collect()
+}
+
+/// What a run did.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Done {
+    pub passages: usize,
+    pub entries: usize,
+    pub conflicts: usize,
+    pub failed: usize,
+}
+
+/// Reads `pieces` of pack `src` with `ask`, then builds the facts pack `<src>-facts` in `lib` and writes its
+/// facts.jsonl and conflicts.jsonl. A passage whose ask fails is counted and skipped. `progress(done, of)` after each.
+pub fn extract(lib: &Path, src: &Pack, pieces: &[(String, String, String, String)], ask: &mut dyn FnMut(&str) -> Result<String, String>, today: &str, progress: &mut dyn FnMut(usize, usize), stop: &dyn Fn() -> bool) -> Result<Done, String> {
+    let mut all = Vec::new();
+    let mut d = Done::default();
+    for (i, (id, title, text, source)) in pieces.iter().enumerate() {
+        if stop() {
+            return Err("stopped".into());
+        }
+        match ask(&prompt_for(title, text)) {
+            Ok(r) => all.extend(parse(&r, &src.id, id, source)),
+            Err(_) => d.failed += 1,
+        }
+        d.passages += 1;
+        progress(i + 1, pieces.len());
+    }
+    let bad = conflicts(&all);
+    d.entries = all.len();
+    d.conflicts = bad.len();
+    let disputed: std::collections::HashSet<(String, String)> = bad.iter().filter_map(|g| g.first().map(key)).collect();
+    let meta = Pack { id: format!("{}-facts", src.id), name: format!("{}: facts", src.name), kind: src.kind.clone(), licence: src.licence.clone(), source: format!("Facts read from {} by a brain", src.name), facts: 0, built: String::new() };
+    let lines: Vec<String> = all
+        .iter()
+        .enumerate()
+        .map(|(n, e)| {
+            let note = if disputed.contains(&key(e)) { " (sources disagree on this; check the others)" } else { "" };
+            let f = Fact { plugin: meta.id.clone(), id: format!("f{n}"), topic: e.thing.clone(), title: e.thing.clone(), text: format!("{}{note}", e.line()), patch: String::new(), source: format!("{} ({}, {})", e.source, e.pack, e.piece), licence: src.licence.clone() };
+            f.to_json(0.0).to_string()
+        })
+        .collect();
+    crate::library::build(lib, &meta, lines.into_iter(), today)?;
+    let dir = lib.join(&meta.id);
+    let jl = |v: Vec<Value>| v.into_iter().map(|x| x.to_string() + "\n").collect::<String>();
+    std::fs::write(dir.join("facts.jsonl"), jl(all.iter().map(Entry::to_json).collect())).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("conflicts.jsonl"), jl(bad.iter().map(|g| json!(g.iter().map(Entry::to_json).collect::<Vec<_>>())).collect())).map_err(|e| e.to_string())?;
+    Ok(d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn e(thing: &str, prop: &str, value: &str, unit: &str, piece: &str) -> Entry {
+        Entry { thing: thing.into(), property: prop.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: piece.into(), source: "s".into() }
+    }
+
+    #[test]
+    fn a_reply_becomes_entries_and_chatter_is_ignored() {
+        let r = "Here you go:\n```json\n{\"thing\": \"Water at 25 C\", \"property\": \"density\", \"value\": 997, \"unit\": \"kg/m3\"},\n{\"thing\": \"\", \"property\": \"x\", \"value\": \"1\"}\nnot json\n{\"thing\": \"Iron\", \"property\": \"symbol\", \"value\": \"Fe\", \"unit\": \"\"}\n```";
+        let got = parse(r, "chem", "c1", "OpenStax");
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].line(), "Water at 25 C: density = 997 kg/m3");
+        assert_eq!(got[1].line(), "Iron: symbol = Fe");
+        assert_eq!((got[0].pack.as_str(), got[0].piece.as_str()), ("chem", "c1"));
+    }
+
+    #[test]
+    fn disagreements_are_kept_and_flagged_but_equal_numbers_agree() {
+        let all = vec![
+            e("RCC", "curing time", "28", "days", "a"),
+            e("rcc", "Curing time", "25", "days", "b"),
+            e("g", "value", "9.81", "m/s2", "c"),
+            e("g", "value", "9.810", "m/s2", "d"),
+        ];
+        let c = conflicts(&all);
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].len(), 2);
+        assert_eq!(c[0][0].thing, "RCC");
+    }
+
+    #[test]
+    fn a_pack_of_facts_is_built_and_searchable() {
+        let lib = std::env::temp_dir().join(format!("ls-facts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        let src = Pack { id: "civil".into(), name: "Civil".into(), kind: "yours".into(), licence: "yours".into(), source: "folder".into(), facts: 0, built: String::new() };
+        let pieces = vec![
+            ("a".to_string(), "Curing".to_string(), "RCC cures in 28 days.".to_string(), "site one".to_string()),
+            ("b".to_string(), "FAQ".to_string(), "RCC cure time is 25 days.".to_string(), "site two".to_string()),
+            ("c".to_string(), "Broken".to_string(), "x".to_string(), "x".to_string()),
+        ];
+        let mut ask = |p: &str| -> Result<String, String> {
+            assert!(p.starts_with(PROMPT), "the fixed instruction comes first");
+            if p.contains("28 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"28\",\"unit\":\"days\"}".into()) }
+            else if p.contains("25 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"25\",\"unit\":\"days\"}".into()) }
+            else { Err("the brain didn't answer".into()) }
+        };
+        let mut seen = 0;
+        let d = extract(&lib, &src, &pieces, &mut ask, "2026-12-07", &mut |n, _| seen = n, &|| false).unwrap();
+        assert_eq!(d, Done { passages: 3, entries: 2, conflicts: 1, failed: 1 });
+        assert_eq!(seen, 3);
+        let dir = lib.join("civil-facts");
+        assert_eq!(std::fs::read_to_string(dir.join("facts.jsonl")).unwrap().lines().count(), 2);
+        assert_eq!(std::fs::read_to_string(dir.join("conflicts.jsonl")).unwrap().lines().count(), 1);
+        let hits = crate::library::search(&lib, &json!({ "knowledgeLookup": true }), "RCC curing time", 5);
+        assert_eq!(hits.len(), 2);
+        assert!(hits.iter().all(|h| h.fact.text.contains("sources disagree")), "{:?}", hits.iter().map(|h| &h.fact.text).collect::<Vec<_>>());
+        assert!(hits.iter().any(|h| h.fact.source.contains("site one")));
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+}
