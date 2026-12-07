@@ -193,12 +193,21 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
 
 /// One recorded case, turn by turn. Returns how many requests matched, or what went wrong.
 fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), String> {
-    let case = read(file);
+    replay_case_as(file, default_clock, false)
+}
+
+/// One recorded case. With `qwen4`, each request is checked against Node's request of the same step with `qwen4_step`
+/// instead of byte for byte.
+fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usize, usize), String> {
+    let mut case = read(file);
+    if qwen4 {
+        case["settings"]["models"]["bob"] = Value::from("qwen4-35b-a3b");
+    }
     let name = case["case"].as_str().unwrap_or("?").to_string();
     if LIVE_ONLY.iter().any(|(c, _)| *c == name) {
         return Ok((0, 0));
     }
-    let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("ls-prompts-{}-{name}{}", std::process::id(), if qwen4 { "-qwen4" } else { "" }));
     let _ = std::fs::remove_dir_all(&root);
     let (cfg, home) = home_for(&case, &root);
     let env = Env {
@@ -238,6 +247,11 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                if qwen4 {
+                    qwen4_step(&case, turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
+                    matched += 1;
+                    continue;
+                }
                 if let Some(d) = deliberate(&case, turn, w, g) {
                     d.map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                     deliberate_count += 1;
@@ -282,6 +296,74 @@ fn requests_match_node_byte_for_byte() {
         let _ = std::fs::remove_dir_all(&dir); // a live recording, not the golden files
     }
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), files.len(), failed.join("\n\n"));
+}
+
+/// Owner's rule (Dec 7 2026): planning and reviewing may think, doing doesn't, and every Qwen 4 request names its
+/// reasoning_effort (one that names none thinks at Qwen 4's maximum). One step of Bob's Effort workflows as Lightsmith
+/// sends it with Qwen 4 as the main brain: where Bob's step thinks (planning, reviewing) ours says low or medium; where
+/// it doesn't (doing, and Max's steps and answer under the Dec 1 rule) off.
+fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<(), String> {
+    if let Some(problem) = lightsmith_brain::agent::request::qwen4_effort_problem(ours) {
+        return Err(problem);
+    }
+    if ours["model"] != "qwen4-35b-a3b" {
+        return Err(format!("sent to {} instead of Qwen 4", ours["model"]));
+    }
+    if ours.get("chat_template_kwargs").is_some() {
+        return Err("a Qwen 4 request with chat_template_kwargs".into());
+    }
+    let effort = ours["reasoning_effort"].as_str().unwrap_or("");
+    let off = effort == "off";
+    let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
+    let node_thinks = node.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
+    if node_thinks == off && !(solo_max && off) {
+        return Err(format!("Bob's step {} but Qwen 4 got reasoning_effort {effort}", if node_thinks { "thinks" } else { "doesn't think" }));
+    }
+    let strip = |v: &Value| {
+        let mut o = v.as_object().cloned().unwrap_or_default();
+        for k in ["model", "reasoning_effort", "chat_template_kwargs", "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty"] {
+            o.remove(k);
+        }
+        o
+    };
+    // Everything else (messages, tools, the reply limit) is the step Bob sent, the brain's name aside.
+    let mut n = strip(node);
+    let mut o = strip(ours);
+    for m in [&mut n, &mut o] {
+        if let Some(Value::Array(msgs)) = m.get_mut("messages") {
+            for x in msgs.iter_mut() {
+                if let Some(Value::String(c)) = x.get_mut("content") {
+                    *c = c.replace("qwen4-35b-a3b", "<brain>").replace("qwen3.6:27b", "<brain>");
+                }
+            }
+        }
+    }
+    if n != o {
+        return Err(format!("the step differs from Bob's beyond the brain and its thinking: {}", first_difference(&Value::Object(n), &Value::Object(o))));
+    }
+    Ok(())
+}
+
+/// Every recorded case (each Effort's workflow as Bob runs it: Low, Medium, High's moot, Max, and Effort on one brain
+/// at Medium, High and Max) played again with Qwen 4 as the main brain: each step carries reasoning_effort low or
+/// medium where Bob's step plans or reviews, off where it does, and is otherwise the step Bob sent.
+#[test]
+fn every_effort_step_on_qwen4_names_its_reasoning_effort() {
+    let dir = Path::new(HERE).join("tests/golden/prompts");
+    let cases = read(&Path::new(HERE).join("tests/prompts/cases.json"));
+    let clock = cases["clock"].as_str().expect("cases.json has a clock").to_string();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+    files.sort();
+    let (mut total, mut failed) = (0, Vec::new());
+    for f in &files {
+        match replay_case_as(f, &clock, true) {
+            Ok((n, _)) => total += n,
+            Err(e) => failed.push(e),
+        }
+    }
+    eprintln!("prompts: {total} steps checked for Qwen 4's reasoning_effort");
+    assert!(failed.is_empty(), "{} of {} cases send a step wrong:\n{}", failed.len(), files.len(), failed.join("\n\n"));
+    assert!(total > 100, "only {total} steps checked");
 }
 
 #[test]
@@ -394,5 +476,28 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     let mut sized = cfg.clone();
     sized["sessionCtx"] = serde_json::json!({ "normal": 65536 });
     assert_eq!(run(sized), serde_json::json!(65536));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A small memory where the system prompt and tools take most of it (8K, found on npc Dec 7): a trim keeps the
+/// recent exchanges that fit in what is left, never the whole history, and the request still fits.
+#[test]
+fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-small-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" }, "sessionCtx": { "normal": 8192 } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let words = "word ".repeat(60); // about 100 tokens a message
+    let history: Vec<Value> = (0..20).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}: {words}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}: {words}") })]).collect();
+    let mut script = Script { replies: &[], next: 0, results: Vec::new() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let (sent, _) = flow::replay(&env, history, "What did I ask last?", "low", &mut script, &mut clock).expect("the turn runs");
+    let msgs = sent[0]["messages"].as_array().cloned().unwrap_or_default();
+    let kept = msgs.iter().filter(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Question ") || c.starts_with("Answer "))).count();
+    assert!(kept >= 4, "kept {kept} old messages");
+    assert!(kept < 40, "some old messages left");
+    assert!(msgs.iter().any(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Answer 19:"))), "the latest exchange stays");
+    assert!(sent[0].to_string().len() / 3 < 8192 * 3 / 4, "the request fits");
     let _ = std::fs::remove_dir_all(&root);
 }

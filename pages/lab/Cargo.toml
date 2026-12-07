@@ -13,3 +13,6 @@ serde_json = "1"
 
 [dev-dependencies]
 lightsmith-shell = { path = "../../shell" }
+# Pictures of Make a brain's heal and WickTrim forms for review (tests/heal_wicktrim.rs, ignored unless asked for).
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
+resvg = { version = "0.48", default-features = false }

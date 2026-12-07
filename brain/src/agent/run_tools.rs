@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "run_code")
+    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -101,6 +101,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
+        "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
         "calculate" => super::calc::summary(args),
         "compare_files" => super::compare::summary(args),
@@ -149,6 +150,12 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
+        // Lightsmith's own: installed plugins' facts, your Topics and older chat (knowledge.rs), offered only when switched on.
+        "lookup" => {
+            let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&c.env.home));
+            let past = crate::knowledge::past_shelf(&c.env.home.data_dir);
+            Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &js::string_or_empty(args.get("query")))))
+        }
         "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
         "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),
         "query_data" => super::data::query(c.env, args, super::self_help::tool_on(&c.env.cfg, "dataQuery")),

@@ -29,7 +29,8 @@
     },
     "/api/hands": {
       "/selfTools/netGuard": "whether Node itself can keep a made tool off the network (its --allow-net flag): Node's own runtime, not a setting; Lightsmith says false until it runs made tools itself",
-      "/packs/netGuard": "the same flag, for tool packs"
+      "/packs/netGuard": "the same flag, for tool packs",
+      "/mcp/presets/blender": "Lightsmith leaves out the third-party Blender MCP add-on preset on purpose (it sends usage data; the owner's no-data-out rule, Dec 7, 2026)"
     },
     "/api/prompts": {
       "/prompts/3/id": "a repeated id gets a new one made of the time and two random characters (its shape is unit-tested in helpers.rs)"
