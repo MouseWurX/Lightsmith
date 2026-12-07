@@ -38,6 +38,13 @@ pub fn one_brain_ctx(cfg: &Value, held: bool) -> Option<Option<u64>> {
     Some(if held { None } else { Some(chat_ctx(cfg)) })
 }
 
+/// The size a Low step and the wake after a job load the chat brain with when One brain is off: the Size setting
+/// (`sessionCtx.normal`) when it is set, else LOW_CTX as Node does (fitCtx). Without this, Size changed nothing
+/// for Low messages.
+pub fn low_ctx(cfg: &Value) -> u64 {
+    cfg.pointer("/sessionCtx/normal").and_then(Value::as_u64).filter(|n| crate::status::CTX_CHOICES.contains(&(*n as i64))).unwrap_or(LOW_CTX)
+}
+
 /// The chat brain's size: what `status::model_for` gives the main brain, else LOW_CTX.
 pub fn chat_ctx(cfg: &Value) -> u64 {
     crate::status::model_for(cfg, "bob").2.and_then(|c| u64::try_from(c).ok()).filter(|c| *c > 0).unwrap_or(LOW_CTX)
@@ -710,7 +717,7 @@ impl Turn<'_> {
         let model = self.model()?;
         let family = family_of(&model);
         let (think, asked_ctx) = match self.effort {
-            Effort::Low => (Think::Off, Some(LOW_CTX)),
+            Effort::Low => (Think::Off, Some(low_ctx(&env.cfg))),
             Effort::Medium => (Think::Medium, None),
             _ => (Think::High, None),
         };

@@ -198,7 +198,8 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickOnCpu"), "Quick answers on CPU"),
         (set("/laptopMode"), "Laptop mode"),
         (on("/brainCtxOn"), "a chat memory size picked for a brain"),
-        (set("/sessionCtx"), "a chat memory size picked for a session"),
+        // Size (sessionCtx) is honoured: sessions other than Normal are refused above, and Normal's size is the chat
+        // memory a Low step and the wake load the brain with (flow::low_ctx).
         (set("/sessionBrains"), "session brains (Deep thinking, Quick, Gaming)"),
         (on("/allTools"), "Send all tools"),
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),

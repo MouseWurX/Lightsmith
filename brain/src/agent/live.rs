@@ -1532,7 +1532,7 @@ impl Desk {
         let (keep, ctx) = match flow::one_brain_ctx(cfg, held) {
             Some(None) => (true, None),
             Some(size) => (false, size),
-            None => (false, Some(flow::LOW_CTX)),
+            None => (false, Some(flow::low_ctx(cfg))),
         };
         if !keep && !link.loaded(&model, ctx) {
             self.set_state("waking", "Waking up...", Some(json!(model)), None);
