@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["talk", "quick", "term", "core", "brain", "ui", "shell", "app", "pages/chat", "pages/lab", "pages/plugins", "pages/settings", "pages/tools", "pages/files", "pages/models", "pages/help", "cloud/runpod-worker/health"]
+exclude = ["third_party"]
+members = ["talk", "quick", "term", "core", "brain", "ui", "shell", "app", "pages/chat", "pages/lab", "pages/plugins", "pages/settings", "pages/tools", "pages/files", "pages/models", "pages/help", "pages/data", "cloud/runpod-worker/health"]
 
 # Small programs: optimised for size, one unit, no unwinding.
 [profile.release]
@@ -9,3 +10,8 @@ lto = true
 codegen-units = 1
 strip = true
 panic = "abort"
+
+# The CPU renderer with Lightsmith's patches (third_party/egui_software_backend/PATCHES.md): the close button can keep
+# the program in the tray, and a hidden window keeps hearing events.
+[patch.crates-io]
+egui_software_backend = { path = "third_party/egui_software_backend" }

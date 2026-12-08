@@ -13,6 +13,7 @@
 pub mod model;
 mod view;
 pub mod voice;
+pub mod wake;
 
 use egui_commonmark::CommonMarkCache;
 use lightsmith_shell::{Brain, Ctx, Findable, Page, Reply, Slot};
@@ -48,8 +49,18 @@ pub struct ChatPage {
     pub editing: Option<(usize, String)>,
     /// A message waiting for "Delete" to be confirmed.
     pub confirm_delete: Option<usize>,
-    /// "Read replies aloud": each finished reply in this chat is read with the brain's voice. Off unless turned on.
+    /// "Read aloud" (Settings, Voice; the button beside Effort): each finished reply is read with the brain's voice.
+    /// Kept in prefs.json ("bob-speak"), so it holds in every chat and after a restart. Off unless turned on.
     pub read_replies: bool,
+    /// "Wake word" (Settings, Voice; "bob-wake"): listening for "Hey Lightsmith". Off unless turned on.
+    pub wake_on: bool,
+    /// The microphone is open for the wake word.
+    pub listening: bool,
+    /// "Hey Lightsmith" on its own: the next thing said is the request, until then.
+    pub armed_until: Option<std::time::Instant>,
+    listener: wake::Listener,
+    /// Stretches of speech being transcribed for the wake word.
+    wake_busy: usize,
     /// Push-to-talk is recording.
     pub dictating: bool,
     player: voice::Player,
@@ -69,7 +80,7 @@ impl ChatPage {
         ChatPage {
             conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
             solo: false, plain: false, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
-            editing: None, confirm_delete: None, read_replies: false, dictating: false, player: voice::Player::new(), recorder: voice::Recorder::new(),
+            editing: None, confirm_delete: None, read_replies: false, wake_on: false, listening: false, armed_until: None, listener: wake::Listener::default(), wake_busy: 0, dictating: false, player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
         }
     }
@@ -112,9 +123,54 @@ impl ChatPage {
     pub fn stop_reading(&mut self) { self.player.stop(); while self.audio.1.try_recv().is_ok() {} }
     pub fn reading(&self) -> bool { self.player.playing() }
 
+    /// Read aloud, from the button: kept for every chat (prefs.json, the same switch as Settings, Voice).
+    pub fn set_read_replies(&mut self, on: bool, cx: &mut Ctx) {
+        self.read_replies = on;
+        if !on { self.stop_reading(); }
+        if let Err(e) = cx.prefs.set("bob-speak", Value::Bool(on)) { self.say(format!("Read aloud is {} for now, but couldn't be saved: {}", if on { "on" } else { "off" }, e), true); }
+    }
+
+    /// The wake word, every frame: follows its switch, feeds the microphone to the listener, and sends each
+    /// stretch of speech to be transcribed. The microphone pauses while you dictate and while a reply is read aloud
+    /// (so it doesn't hear itself).
+    pub fn listen(&mut self, cx: &mut Ctx) {
+        let want = self.wake_on && !self.dictating && !self.reading() && self.connected;
+        if want && !self.listening {
+            match self.recorder.start() {
+                Ok(()) => { self.listening = true; self.listener.reset(); }
+                Err(e) => { self.wake_on = false; let _ = cx.prefs.set("bob-wake", Value::Bool(false)); self.say(format!("The wake word is off: {}", e), true); }
+            }
+        } else if !want && self.listening {
+            self.listening = false;
+            self.armed_until = None;
+            if !self.dictating { let _ = self.recorder.stop(); }
+            self.listener.reset();
+        }
+        if !self.listening { return; }
+        if !self.recorder.recording() { self.listening = false; let _ = self.recorder.stop(); return; } // the device went away; try again next frame
+        for audio in self.listener.feed(&self.recorder.take_samples()) {
+            if self.wake_busy >= 2 { continue; } // the brain is behind: drop rather than queue up
+            self.wake_busy += 1;
+            let wav = voice::wav::encode16(wake::RATE as u32, &audio);
+            cx.spawn(ID, "wake-heard", move |b| transcribe(b, &wav));
+        }
+        if self.armed_until.is_some_and(|t| std::time::Instant::now() >= t) { self.armed_until = None; self.note = None; }
+    }
+
+    /// A transcribed stretch from the wake word's listener: send the request, wait for one, or nothing.
+    pub fn wake_heard(&mut self, text: &str, cx: &mut Ctx) {
+        match wake::heard(text, self.armed_until, std::time::Instant::now()) {
+            wake::Heard::Arm => { self.armed_until = Some(std::time::Instant::now() + wake::ARMED_FOR); self.say("Listening. Say what you need.", false); }
+            wake::Heard::Send(words) => { self.armed_until = None; self.note = None; self.input = words; self.send(cx); }
+            wake::Heard::Nothing => {}
+        }
+    }
+
     /// Push-to-talk: the first press starts recording, the second stops it and sends what was said as a message.
     pub fn dictate(&mut self, cx: &mut Ctx) {
         if !self.dictating {
+            // The wake word's recording gives way (it starts again after).
+            if self.listening { self.listening = false; let _ = self.recorder.stop(); self.listener.reset(); }
             match self.recorder.start() { Ok(()) => { self.stop_reading(); self.dictating = true; self.say("Listening. Press Stop and send when you're done.", false); } Err(e) => self.say(e, true) }
             return;
         }
@@ -292,7 +348,7 @@ fn agent() -> ureq::Agent { ureq::Agent::config_builder().timeout_connect(Some(D
 
 /// POST /api/speak: the WAV, or the brain's reason there is none (no voice set up).
 fn speak(base: &str, body: &Value) -> Result<Vec<u8>, String> {
-    let mut r = agent().post(&format!("{}/api/speak", base)).header("x-bob", "1").send_json(body)
+    let mut r = lightsmith_shell::net::signed(agent().post(&format!("{}/api/speak", base)).header("x-bob", "1")).send_json(body)
         .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
     let ok = r.status().is_success();
     let bytes = r.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())?;
@@ -303,7 +359,7 @@ fn speak(base: &str, body: &Value) -> Result<Vec<u8>, String> {
 
 /// POST /api/transcribe: a 16 kHz mono WAV in, `{ text }` out.
 fn transcribe(b: &Brain, wav: &[u8]) -> Result<Value, String> {
-    let mut r = agent().post(&format!("{}/api/transcribe", b.base)).header("x-bob", "1").header("content-type", "audio/wav").send(wav)
+    let mut r = lightsmith_shell::net::signed(agent().post(&format!("{}/api/transcribe", b.base)).header("x-bob", "1").header("content-type", "audio/wav")).send(wav)
         .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
     let ok = r.status().is_success();
     let v: Value = serde_json::from_str(&r.body_mut().read_to_string().unwrap_or_default()).unwrap_or(Value::Null);
@@ -318,9 +374,9 @@ pub fn enc(s: &str) -> String {
 /// POST /api/refs?kind=chat&name=: the image's bytes, with Lightsmith's header. A time limit on connecting only.
 pub fn upload(b: &Brain, name: &str, bytes: &[u8]) -> Result<Value, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
-    let mut r = agent.post(&format!("{}/api/refs?kind=chat&name={}", b.base, enc(name)))
+    let mut r = lightsmith_shell::net::signed(agent.post(&format!("{}/api/refs?kind=chat&name={}", b.base, enc(name)))
         .header("x-bob", "1")
-        .header("content-type", "application/octet-stream")
+        .header("content-type", "application/octet-stream"))
         .send(bytes)
         .map_err(|_| "Can't reach the brain. Check that it is running.".to_string())?;
     let ok = r.status().is_success();
@@ -406,6 +462,11 @@ impl Page for ChatPage {
                 }
             }
             ("changed", Ok(_)) => { if !self.conv.busy() { self.load_history(cx); } }
+            ("wake-heard", res) => {
+                self.wake_busy = self.wake_busy.saturating_sub(1);
+                if let Ok(v) = res { let text = v.get("text").and_then(|t| t.as_str()).unwrap_or("").to_string(); self.wake_heard(&text, cx); }
+                // A failed transcription stays quiet: the listener tries again with the next thing said.
+            }
             ("heard", Ok(v)) => {
                 let text = v.get("text").and_then(|t| t.as_str()).unwrap_or("").trim().to_string();
                 if text.is_empty() { self.say("Nothing was heard. Try again, closer to the microphone.", true); }
@@ -434,6 +495,16 @@ impl Page for ChatPage {
             (_, Err(e)) => self.say(e, true),
             _ => {}
         }
+    }
+
+    fn tick(&mut self, ctx: &egui::Context, cx: &mut Ctx) {
+        // The switches may have changed in Settings.
+        let speak = cx.prefs.on("bob-speak", false);
+        if speak != self.read_replies { self.read_replies = speak; if !speak { self.stop_reading(); } }
+        self.wake_on = cx.prefs.on("bob-wake", false);
+        self.pump_voice(cx);
+        self.listen(cx);
+        if self.listening || self.dictating || self.reading() { ctx.request_repaint_after(Duration::from_millis(100)); }
     }
 
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) { view::show(self, ui, cx); }

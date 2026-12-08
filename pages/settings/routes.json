@@ -829,8 +829,8 @@
    "note": "When it stays off, the answer's 'why' says so; show it."
   },
   "autostart": {
-   "skip": "changes this computer's login items (setAutostart)",
-   "note": "GET /api/settings autostart; POST /api/settings {autostart}"
+   "local": true,
+   "note": "The window owns it (app/src/desktop/startup.rs): it adds or removes this user's own login item (the Run key in HKEY_CURRENT_USER on Windows, a LaunchAgent on macOS, an autostart file on Linux) and reads it back from the system at every start. Bob's brain answered 409 here unless it ran as Bob.exe."
   },
   "globalAsk.on": {
    "get": "/api/harness",
@@ -1734,6 +1734,24 @@
     "at": "$v"
    },
    "note": "HH:MM; anything else is saved as 09:00."
+  },
+  "action.tidy": {
+   "action": {
+    "goTo": "data"
+   },
+   "note": "Opens Data tools (pages/data)."
+  },
+  "action.passcode": {
+   "action": {
+    "goTo": "data"
+   },
+   "note": "Opens Data tools (pages/data)."
+  },
+  "action.people": {
+   "action": {
+    "goTo": "data"
+   },
+   "note": "Opens Data tools (pages/data)."
   }
  }
 }

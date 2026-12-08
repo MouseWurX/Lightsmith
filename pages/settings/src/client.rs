@@ -2,6 +2,7 @@
 //! whole request), plus the two things settings need: the HTTP status (428 asks for a privacy card) and the
 //! `x-bob-privacy-ok` header that confirms one.
 use serde_json::Value;
+use lightsmith_shell::net::{keep_lock_cookie, signed};
 use std::time::Duration;
 
 fn agent() -> ureq::Agent {
@@ -14,13 +15,14 @@ pub const UNREACHABLE: &str = "The brain is not reachable. Check that it is runn
 pub fn call(base: &str, method: &str, path: &str, body: Option<&Value>, privacy_ok: &str) -> Result<(u16, Value), String> {
     let url = format!("{}{}", base, path);
     let res = if method == "GET" {
-        agent().get(&url).call()
+        signed(agent().get(&url)).call()
     } else {
-        let mut r = agent().post(&url).header("x-bob", "1");
+        let mut r = signed(agent().post(&url).header("x-bob", "1"));
         if !privacy_ok.is_empty() { r = r.header("x-bob-privacy-ok", privacy_ok); }
         r.send_json(body.cloned().unwrap_or(Value::Object(Default::default())))
     };
     let mut r = res.map_err(|_| UNREACHABLE.to_string())?;
+    keep_lock_cookie(r.headers());
     let status = r.status().as_u16();
     Ok((status, r.body_mut().read_json::<Value>().unwrap_or(Value::Null)))
 }

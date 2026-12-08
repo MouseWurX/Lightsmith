@@ -73,3 +73,11 @@ which one it replaces. Format: date, decision, why.
 - **2026-12-08. Lamplight 49, and Qwen 4 MTP from it.** The pin moves to `lamplight-49b12359`, whose patch 0300 stops
   draft-mtp crashing on Qwen 4, so Qwen 4 uses its MTP head from Lamplight 49 on (`QWEN4_MTP_FROM_BUILD`). Older
   Lamplight still never gets asked for it.
+- **2026-12-06. The window carries out its own switches, with a patched renderer.** Notifications, read aloud, the
+  wake word, the tray, the global shortcut and launch at startup are done by the window (`app/src/desktop/`, the chat
+  page), not the brain, as Bob's Electron shell did. Lightsmith's preferences file is shared by the settings page and
+  the window (`shell/src/prefs.rs`). Keeping the program in the tray needs the close button to be the app's choice and
+  a hidden window to keep running, which egui_software_backend 0.0.3 can't do, so a copy with three small marked
+  changes lives in `third_party/egui_software_backend` (PATCHES.md) through `[patch.crates-io]`, to offer upstream.
+  Linux needs no GTK: the tray is StatusNotifierItem over D-Bus, and where the desktop shows no tray the close button
+  closes as before.
