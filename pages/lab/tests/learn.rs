@@ -198,6 +198,63 @@ fn steps_load_all_three_views_and_draw() {
 }
 
 #[test]
+fn steps_show_model_provenance_and_look_it_up() {
+    use lightsmith_page_lab::tools::steps::{compare_runs, provenance};
+    let model = json!({
+        "name": "coder-4b-q4_k_m.gguf", "found": true, "kind": "gguf", "repoGuess": "FineTuner/Coder-4B",
+        "file": { "author": "", "organization": "", "quantizedBy": "QuantFolk", "license": "apache-2.0", "licenseName": "", "sourceRepo": "FineTuner/Coder-4B", "sourceUrl": "",
+                  "bases": [ { "name": "Qwen3 4B", "organization": "Qwen", "repo": "Qwen/Qwen3-4B" } ], "datasets": [] },
+        "safety": { "template": "passed", "problem": "", "notes": [], "blocked": [] },
+        "hub": null, "usedBy": [ { "run": "b", "name": "LoRA" } ] });
+    let rows = provenance::file_rows(&model);
+    let row = |l: &str| rows.iter().find(|(x, _)| x == l).unwrap_or_else(|| panic!("row {l}")).1.clone();
+    assert_eq!(row("Made by"), "Unknown", "a maker nobody wrote down reads Unknown");
+    assert_eq!(row("Quantized by"), "QuantFolk");
+    assert_eq!(row("Converted from"), "FineTuner/Coder-4B");
+    assert_eq!(row("Base models"), "Qwen/Qwen3-4B");
+    assert_eq!(provenance::safety_line(&model), Some(("The chat template passes the safety check.".to_string(), false)));
+    assert_eq!(provenance::came_from_text(&model), "FineTuner/Coder-4B, from Qwen/Qwen3-4B");
+    assert_eq!(provenance::used_by_text(&model), "LoRA (b)");
+    assert!(provenance::hub_lines(&model).is_empty());
+
+    let mut looked = model.clone();
+    looked["hub"] = json!({ "at": "2026-12-08T06:30:00.000Z", "repo": "FineTuner/Coder-4B", "stopped": "", "chain": [
+        { "repo": "FineTuner/Coder-4B", "author": "FineTuner", "commit": "0123456789abcdef", "license": "apache-2.0", "bases": [ { "repo": "Qwen/Qwen3-4B", "relation": "finetune", "blocked": false }, { "repo": "mir2k/x", "relation": "merge", "blocked": true } ], "error": "" },
+        { "repo": "Qwen/Qwen3-4B", "author": "", "license": "", "bases": [], "error": "Not on Hugging Face (renamed, removed, or never there)." } ] });
+    let lines = provenance::hub_lines(&looked);
+    assert_eq!(lines[0].0, "FineTuner/Coder-4B: fine-tune of Qwen/Qwen3-4B, merge of mir2k/x; by FineTuner; licence apache-2.0; commit 0123456789");
+    assert!(lines[0].1, "a blocked base is flagged");
+    assert_eq!(lines[1].0, "Qwen/Qwen3-4B: Not on Hugging Face (renamed, removed, or never there).");
+    assert_eq!(provenance::came_from_text(&looked), "FineTuner/Coder-4B, from Qwen/Qwen3-4B");
+    let mut bad = model.clone();
+    bad["safety"] = json!({ "template": "refused", "problem": "a download command (curl)", "notes": [], "blocked": [] });
+    assert!(provenance::safety_line(&bad).unwrap().1);
+    assert_eq!(provenance::file_rows(&json!({ "found": false }))[0].1, "Not found on this computer, so its own record can't be read.");
+
+    let mut h = ToolHarness::new(Steps::default());
+    h.brain.on("GET", "/api/lab/steps", steps_view());
+    h.brain.on("GET", "/api/lab/pipelines", json!({ "pipelines": [] }));
+    h.brain.on("GET", "/api/lab/runs", json!({ "runs": [
+        { "id": "a", "name": "PII scrub", "state": "done", "started": "2026-12-01T10:00:00Z", "inputs": [], "outputs": [], "cost": null },
+        { "id": "b", "name": "LoRA", "state": "done", "started": "2026-12-02T10:00:00Z", "inputs": [], "outputs": [], "cost": null } ] }));
+    h.brain.on("GET", "/api/lab/lineage", json!({
+        "runs": { "a": { "parent": null, "lessons": [], "method": {}, "cost": null, "madeFrom": [] }, "b": { "parent": { "name": "coder-4b-q4_k_m.gguf", "id": null }, "lessons": [], "method": {}, "cost": null, "madeFrom": [] } },
+        "sets": [], "splitRule": "", "models": { "coder-4b-q4_k_m.gguf": model } }));
+    h.brain.on("POST", "/api/lab/provenance/lookup", json!({ "model": "coder-4b-q4_k_m.gguf", "hub": {} }));
+    h.load();
+    let r: Vec<&Value> = h.tool.runs.iter().collect();
+    let cmp = compare_runs(&r, &h.tool.lineage);
+    let came = cmp.iter().find(|(x, _, _)| x == "Came from").expect("a Came from row").1.clone();
+    assert_eq!(came, vec!["-".to_string(), "FineTuner/Coder-4B, from Qwen/Qwen3-4B".into()]);
+    h.frame();
+    assert_eq!(h.tool.repo_edit.get("coder-4b-q4_k_m.gguf").map(String::as_str), Some("FineTuner/Coder-4B"), "the box starts with the repo the file names");
+    h.with(|t, n| t.look_up(n, "coder-4b-q4_k_m.gguf", " FineTuner/Coder-4B "));
+    assert_eq!(body(&h.brain, "POST", "/api/lab/provenance/lookup"), json!({ "model": "coder-4b-q4_k_m.gguf", "repo": "FineTuner/Coder-4B" }));
+    assert_eq!(h.brain.calls("GET", "/api/lab/lineage").len(), 2, "the lineage is read again after a look-up");
+    h.frame();
+}
+
+#[test]
 fn steps_compare_shows_lineage_and_the_lesson_ledger() {
     use lightsmith_page_lab::tools::steps::{compare_runs, ledger_row};
     let mut h = ToolHarness::new(Steps::default());
