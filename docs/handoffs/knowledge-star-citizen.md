@@ -75,8 +75,9 @@ game: `python sc_install_rows.py [game folder]`, fetch the wiki to wiki.json, th
 
 - The lookup tool reaches the model whenever an installed plugin ships facts. No switch is needed for TACCO's ships.
 - The `knowledgeLookup` setting adds the knowledge library, Topics and older chat on top of plugin facts.
-- Quiz with lookup (Qwen4-35B-A3B, low effort): 99/100. Alone: 12/100. One miss: Hurricane crew (the fact said 2, the model answered 1).
-- Next: fix the install reader's shields, hull and length counting. The quiz grader counts "two-seat" as "two", so check close calls by hand.
+- Quiz with lookup (Qwen4-35B-A3B, low effort): 100/100. Alone: 12/100. The Hurricane answer ("one pilot") was first graded wrong, but it was right.
+- Crew numbers are the full crew, the count that fills every seat. In Star Citizen a single pilot can fly any ship (owner, Dec 8). Facts now say "Full crew: N. A single pilot can fly it."
+- Next: fix the install reader's shields, hull and length counting. The quiz grader can match a number word inside a phrase like "two-seat", so check close calls by hand.
 - Not yet checked in the app.
 
 ## Code map
