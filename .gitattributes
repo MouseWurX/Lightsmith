@@ -3,3 +3,6 @@
 brain/tests/** -text
 # Plugin catalog files are checked by size and SHA-256: never convert their line ends on checkout.
 pages/plugins/catalog/** -text
+# Chat templates are fed to the engine as written: keep Unix line ends on every system, so the prompt is the same
+# bytes on Windows (where checkout would otherwise turn them into CRLF).
+*.jinja text eol=lf
