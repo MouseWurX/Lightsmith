@@ -19,9 +19,11 @@ both change `engine/args.rs` and this uses GUPPI's `Built.notes`.
 - Speed on npc (Dec 6, lock held): no MTP numbers, because Lamplight up to 48 crashed on Qwen 4's MTP head (below).
 - Dec 8: Lamplight 49 carries the fix (patch 0300) and is Lightsmith's pinned engine (PR 77, merged). Qwen 4 uses
   MTP from Lamplight 49 on (`extras::QWEN4_MTP_FROM_BUILD = Some(49)`, Lamplight's own release number); on an older
-  Lamplight a note says to update the engine. This branch now carries #31 refreshed with main, and main's PR 77.
+  Lamplight a note says to update the engine. This branch now carries #31 refreshed with main (1cc576b), and main's PR 77; full verify passes.
 - Speed A/B on Lamplight 49 (uncensored IQ4_XS, the Q4_K_XL was removed): queued in the npc job queue, waiting for
-  the queue to resume. Results go in this file and the PR.
+  the queue to resume. Results go in this file and the PR. Dec 8: the first queue entry asked for 20 GB RAM, which
+  npc (about 18 GB available, 3 GB floor) never has, so it is being re-queued with at most 15 GB; the 3 GB free-RAM
+  guard still stops a run that spills further.
 - The engine Lightsmith and Bob install today (brain-engine-46b12359, build 12359) can't load Qwen 4 at all:
   "unknown pre-tokenizer type: 'qwen4'". next50 (build 12614) loads it.
 - Partial baseline on next50, no MTP, Bob's line: loaded in 22 s, 15.1 GB VRAM, about 46 tok/s on the first prompt;
