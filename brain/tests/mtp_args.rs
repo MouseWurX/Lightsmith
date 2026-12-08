@@ -93,8 +93,12 @@ fn qwen35(root: &Path) -> PathBuf {
 fn mtp_on(b: &Built) -> bool {
     b.args.windows(2).any(|w| w[0] == "--spec-type" && w[1].split(',').any(|t| t == "draft-mtp"))
 }
+/// The note saying why MTP is off (not the one saying Qwen 4's head guesses fewer words).
 fn mtp_note(b: &Built) -> Option<&String> {
-    b.notes.iter().find(|n| n.contains("MTP"))
+    b.notes.iter().find(|n| n.contains("MTP") && !n.contains("guesses 1 word"))
+}
+fn head_note(b: &Built) -> Option<&String> {
+    b.notes.iter().find(|n| n.contains("guesses 1 word"))
 }
 
 #[test]
@@ -216,10 +220,11 @@ fn qwen4_asks_for_its_mtp_head_only_from_lamplight_49() {
     assert!(mtp_on(&b), "{:?}", b.args);
 }
 
-/// Dec 8 2026 (owner's decision): Qwen 4 35B-A3B runs its MTP head guessing up to 3 words by default, with the
-/// Conductor, with GUPPI's dials on, and with neither.
+/// Dec 8 2026 (owner's decision): Qwen 4 35B-A3B runs its MTP head with the Conductor, with GUPPI's dials on, and
+/// with neither. It guesses 3 words with Qwen's new head (extras unit tests: the real fingerprints) and 1 with any
+/// other, and says so: these test files carry an all-zero head, so they guess 1 and get the note.
 #[test]
-fn qwen4_guesses_three_words_by_default_guppi_or_not() {
+fn qwen4_mtp_runs_guppi_or_not_and_an_unrecognised_head_guesses_one_with_a_note() {
     let t = temp("q4-three");
     lamplight(&t.0, "lamplight-50b12359");
     let g = qwen4(&t.0, true);
@@ -233,7 +238,12 @@ fn qwen4_guesses_three_words_by_default_guppi_or_not() {
         let b = start(&t.0, &g, extra.clone(), false);
         assert!(mtp_on(&b), "{extra}: {:?}", b.args);
         let n = b.args.windows(2).find(|w| w[0] == "--spec-draft-n-max" || w[0] == "--draft-max").map(|w| w[1].clone());
-        assert_eq!(n.as_deref(), Some("3"), "{extra}: {:?}", b.args);
+        assert_eq!(n.as_deref(), Some("1"), "{extra}: {:?}", b.args);
         assert!(mtp_note(&b).is_none(), "{extra}: {:?}", b.notes);
+        assert!(head_note(&b).is_some_and(|n| n.contains("not one Lightsmith recognises")), "{extra}: {:?}", b.notes);
     }
+    // A model without Qwen 4's head gets no head note.
+    let o = qwen35(&t.0);
+    let b = start(&t.0, &o, json!({ "engineTuning": { "mode": "conductor" } }), false);
+    assert!(mtp_on(&b) && head_note(&b).is_none(), "{:?} {:?}", b.args, b.notes);
 }

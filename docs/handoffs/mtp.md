@@ -66,15 +66,16 @@ For [MouseWurX/lamplight](https://github.com/MouseWurX/lamplight), under its own
    the different-words question.
 2. The owner reviews (launcher change) and checks it in the real app on npc.
 3. Show `Built.notes` in the chat (same open work as GUPPI's notes, docs/guppi.md).
-4. Dec 8: owner's decision, Qwen 4 guesses 3 words by default, GUPPI on or off (`extras::QWEN4_MTP_N_MAX`,
-   test `qwen4_guesses_three_words_by_default_guppi_or_not`). `table_guesses` is gone. On npc's spilled load 3 was
-   0.97x; raise with the owner if a spilled-load rule is wanted.
-5. Open: how to tell a file with Qwen's new MTP head (Unsloth, Dec 7 on) from an older one, so an old file gets a
-   note instead of a slower or broken head. Asked Lamplight via the coordinator.
+4. Done Dec 8: Qwen 4 guesses 3 words with Qwen's new MTP head, 1 with the old or an unknown head, plus a note
+   (`extras::qwen4_guesses`, `qwen4_head_note`; fingerprint `gguf::Info.mtp_head`, Lamplight's mtp-head-id method:
+   one sha256 over full tensor name then F32 bytes of nextn.enorm, nextn.hnorm, attn_q_norm, attn_k_norm on the head
+   layer; old c0bc38e9c8a1289b, new 80aa6346046b3bbc). npc check: both 35B files there (Uncensored IQ4_XS and the
+   tq2s split) have the OLD head, so the npc A/B measured the old head.
+5. Next: the owner downloads a Qwen 4 file with the new head (Unsloth, 7 Dec on) and re-runs the A/B on npc.
 
 ## Code map locations
 
 - `brain/src/engine/MAP.md`: `args.rs` (speculative decoding section), `extras.rs` (`mtp_args`, `mtp_note`, `mtp_engine_ready`, `QWEN4_MTP_FROM_BUILD`,
-  `everyday_turbo_args`, `table_guesses`), `gguf.rs` (`Info.mtp`, `mtp_in_header`).
+  `everyday_turbo_args`, `qwen4_guesses`, `qwen4_head_note`), `gguf.rs` (`Info.mtp`, `mtp_in_header`, `mtp_head`).
 - Tests: `brain/tests/mtp_args.rs`, `brain/tests/engine_args.rs`, `brain/tests/engine/cases.json`.
 - Docs: `docs/decisions.md` (2026-12-06 MTP entry), `docs/guppi.md` (MTP row).

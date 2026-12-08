@@ -257,9 +257,25 @@ pub fn spec_gate_env(env: &Env) -> Env {
     Env::from([("LLAMA_SPEC_GATE".into(), "0.3".into())])
 }
 /// Dec 8 2026 (owner's decision, from Lamplight's RTX 5090 runs: 196/147/167 tok/s against 86/119/118 plain): Qwen 4
-/// 35B-A3B's own MTP head guesses up to 3 words, GUPPI on or off. This replaces Bob's tableGuesses (1 when part of the
-/// model sits in RAM, 2 when all on the card). On npc (16 GB card, part in RAM) 3 measured 0.97x and 1 measured 1.05x.
+/// 35B-A3B guesses up to 3 words with its own MTP head, GUPPI on or off, when the file carries Qwen's new head
+/// (Unsloth files from Dec 7 2026). The older head loses at 3 guesses even on a full card, so it guesses 1, with a
+/// note. Heads are told apart by Lamplight's fingerprint (`gguf::Info.mtp_head`, same across quants). Replaces Bob's
+/// tableGuesses (1 or 2). On npc (older file, part in RAM) 3 measured 0.97x and 1 measured 1.05x.
 pub const QWEN4_MTP_N_MAX: i64 = 3;
+pub const QWEN4_HEAD_NEW: &str = "80aa6346046b3bbc";
+pub const QWEN4_HEAD_OLD: &str = "c0bc38e9c8a1289b";
+pub fn qwen4_guesses(info: Option<&gguf::Info>) -> i64 {
+    if info.is_some_and(|i| i.mtp_head == QWEN4_HEAD_NEW) { QWEN4_MTP_N_MAX } else { 1 }
+}
+/// Why a Qwen 4 file's MTP head guesses only 1 word, for the chat (None for the new head or no Qwen 4 head).
+pub fn qwen4_head_note(info: Option<&gguf::Info>) -> Option<String> {
+    let i = info.filter(|i| has_lookup_table(Some(i)) && i.mtp > 0)?;
+    match i.mtp_head.as_str() {
+        QWEN4_HEAD_NEW => None,
+        QWEN4_HEAD_OLD => Some("MTP guesses 1 word instead of 3: this file has Qwen 4's older MTP head (files from before 7 Dec 2026), which is slower at 3. Download the model again for the newer head.".into()),
+        _ => Some("MTP guesses 1 word instead of 3: this file's MTP head is not one Lightsmith recognises as Qwen 4's newer head (it may be a fine-tune or an older download).".into()),
+    }
+}
 /// model-family.js hasLookupTable: a brain whose big lookup table (Qwen 4's and Flash-Next's n-gram table) the
 /// engine reads from the drive as words need it, which works only while the file is memory-mapped.
 pub fn has_lookup_table(info: Option<&gguf::Info>) -> bool {
@@ -1073,6 +1089,13 @@ mod tests {
         let fnx = gguf::Info { arch: "qwen4exp".into(), name: "Qwen3.8 Flash Next".into(), ..Default::default() };
         assert_eq!(family_of("x", Some(&fnx)), Some("qwen3.5"));
         assert!(has_lookup_table(Some(&fnx)));
+        let head = |h: &str| gguf::Info { arch: "qwen4exp".into(), mtp: 1, mtp_head: h.into(), ..Default::default() };
+        assert_eq!(qwen4_guesses(Some(&head(QWEN4_HEAD_NEW))), 3);
+        assert_eq!(qwen4_guesses(Some(&head(QWEN4_HEAD_OLD))), 1);
+        assert_eq!(qwen4_guesses(Some(&head(""))), 1);
+        assert!(qwen4_head_note(Some(&head(QWEN4_HEAD_NEW))).is_none());
+        assert!(qwen4_head_note(Some(&head(QWEN4_HEAD_OLD))).unwrap().contains("older MTP head"));
+        assert!(qwen4_head_note(Some(&head("0123456789abcdef"))).unwrap().contains("not one Lightsmith recognises"));
         assert!(!is_qwen4("qwen4exp") && !is_qwen4("qwen45") && is_qwen4("qwen 4 35b"));
     }
 
