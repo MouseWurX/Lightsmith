@@ -29,6 +29,8 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
 | `lab_usage.rs`, `lab_cut.rs` | The usage map's reads, cut recipes, and the Lab's own cutter |
+| `lab_reap.rs` | REAP scoring for the cut: lessons read by Lamplight with the expert trace and its mass (0009), scores per expert, the keep list by REAP |
+| `lab_squeeze.rs` | More squeezes in Make a brain: the odd-shaped parts listed as Q2_0, and whether a llama-quantize knows a type or option |
 | `lab_gguf.rs` | The Lab's GGUF reader and writer |
 | `lab_steps.rs` | Free steps, the training protocol's steps and pipelines |
 | `lab_home.rs`, `lab_home_run.rs`, `lab_merge.rs` | The Forge's home ways: mix, stack, take out the refusal habit, Try it first |
