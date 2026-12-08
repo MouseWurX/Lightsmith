@@ -111,4 +111,10 @@ pub trait Page {
     fn on_reply(&mut self, _r: Reply, _cx: &mut Ctx) {}
     /// Draws the page into the content area.
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Ctx);
+    /// True when the page has a menu of its own (the Lab's tool list) that the window shows in the rail, in place of
+    /// the main pages, while the page is in front. The window puts "Back to menu" above it.
+    fn has_side_menu(&self) -> bool { false }
+    /// Draws that menu into the rail. Called before `show` in the same frame, only when `has_side_menu` is true and
+    /// the main menu is not showing; a page draws the menu inside its own content when this was not called.
+    fn side_menu(&mut self, _ui: &mut egui::Ui, _cx: &mut Ctx) {}
 }

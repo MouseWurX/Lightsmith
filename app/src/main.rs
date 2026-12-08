@@ -53,6 +53,12 @@ fn opts() -> Opts {
     o
 }
 
+/// Width of the navigation rail, and of the rail while a page's own menu (the Lab's tools) is in it: the main menu
+/// tucked into a strip of `STRIP`, then the page's menu.
+const RAIL: f32 = 208.0;
+const STRIP: f32 = 72.0;
+const RAIL_WITH_MENU: f32 = 308.0;
+
 struct App {
     pages: Vec<Box<dyn Page>>,
     front: usize,
@@ -73,6 +79,9 @@ struct App {
     events_tx: Sender<Value>,
     ctx: egui::Context,
     find: Find,
+    /// The tucked-away main menu was clicked: the rail shows the main pages even though the page in front has its own
+    /// menu. Cleared when a page is picked.
+    main_menu: bool,
 }
 
 impl App {
@@ -97,7 +106,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default() };
+            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default(), main_menu: false };
         if listen_now { app.listen(); }
         app
     }
@@ -191,6 +200,7 @@ impl App {
     fn open_item(&mut self, item: &Item) {
         let Some(i) = self.pages.iter().position(|p| p.id() == item.page) else { return };
         self.front = i;
+        self.main_menu = false;
         if !item.key.is_empty() { self.pages[i].open_found(&item.key, &mut self.cx); }
     }
 
@@ -243,20 +253,61 @@ impl App {
         // Footer group (Plugins, Settings) and the brain's status pinned to the bottom, the main pages from the top.
         let foot: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Footer).collect();
         let main: Vec<usize> = (0..self.pages.len()).filter(|&i| self.pages[i].slot() == Slot::Main).collect();
-        Panel::bottom("rail-foot").resizable(false).frame(Frame::new()).show_inside(ui, |ui| {
+        // A page with its own menu (the Lab) shows that menu here instead of the main pages. The main menu slides
+        // back to a strip at the left edge with the start of each name showing; a click anywhere on it brings the
+        // main menu back. The page in front stays as it is either way.
+        let own = self.pages[self.front].has_side_menu() && !self.main_menu;
+        Panel::bottom(if own { "rail-foot-menu" } else { "rail-foot" }).resizable(false).frame(Frame::new()).show_inside(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
-            for &i in &foot { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            if !own { for &i in &foot { entry(ui, i, self.pages[i].as_ref(), i == self.front); } }
             ui.add_space(SPACE[2]);
             let (word, s) = if self.online { ("Brain connected", Status::Ok) } else if self.host.owns_brain() && self.trouble.is_none() { ("Brain starting", Status::Busy) } else { ("Brain not connected", Status::Warn) };
             badge(ui, s, word);
             if let Some(why) = &self.trouble { ui.label(RichText::new(why).size(CAPTION).color(t.muted)); }
             if let Some(b) = &self.busy { ui.label(RichText::new(b).size(CAPTION).color(t.muted)); }
         });
+        let mut back = false;
+        if own {
+            Panel::left("rail-strip").resizable(false).exact_size(STRIP).frame(Frame::new()).show_inside(ui, |ui| {
+                let strip = ui.max_rect();
+                let r = ui.interact(strip, ui.id().with("strip"), Sense::click());
+                if r.hovered() { ui.painter().rect_filled(strip, CornerRadius::same(RADIUS_CONTROL), t.surface2.gamma_multiply(0.6)); }
+                let p = ui.painter_at(strip);
+                let row = ICON + 2.0 * SPACE[1];
+                // The main pages from the top and the footer pages from the bottom, where they sit in the full menu.
+                let foot_top = strip.bottom() - foot.len() as f32 * row;
+                let rows = main.iter().enumerate().map(|(n, &i)| (strip.top() + n as f32 * row, i))
+                    .chain(foot.iter().enumerate().map(|(n, &i)| (foot_top + n as f32 * row, i)));
+                for (top, i) in rows {
+                    let ic = egui::Rect::from_min_size(egui::pos2(strip.left() + SPACE[2], top + SPACE[1]), Vec2::splat(ICON));
+                    if let Some(img) = icon(ui.ctx(), self.pages[i].icon(), ICON, t.muted) { img.paint_at(ui, ic); }
+                    p.text(egui::pos2(ic.max.x + SPACE[2], top + row / 2.0), egui::Align2::LEFT_CENTER, self.pages[i].title(), egui::FontId::proportional(BODY), t.muted);
+                }
+                // The names fade out into the edge, so the strip reads as the menu tucked away, not cut off.
+                let fade = egui::Rect::from_min_max(egui::pos2(strip.right() - SPACE[4], strip.top()), strip.max);
+                let mut mesh = egui::Mesh::default();
+                let (clear, solid) = (t.surface.gamma_multiply(0.0), t.surface);
+                for (pos, c) in [(fade.left_top(), clear), (fade.right_top(), solid), (fade.right_bottom(), solid), (fade.left_bottom(), clear)] { mesh.colored_vertex(pos, c); }
+                mesh.add_triangle(0, 1, 2); mesh.add_triangle(0, 2, 3);
+                p.add(egui::Shape::mesh(mesh));
+                p.vline(strip.right() - 0.5, strip.y_range(), egui::Stroke::new(1.0_f32, t.border));
+                back = r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Main menu").clicked();
+            });
+        }
         CentralPanel::default().frame(Frame::new()).show_inside(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]);
-            for &i in &main { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            if own {
+                ui.add_space(SPACE[1]);
+                let front = self.front;
+                let r = ui.available_rect_before_wrap();
+                let r = egui::Rect::from_min_max(r.min + Vec2::new(SPACE[2], 0.0), r.max);
+                ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| self.pages[front].side_menu(ui, &mut self.cx));
+            } else {
+                for &i in &main { entry(ui, i, self.pages[i].as_ref(), i == self.front); }
+            }
         });
-        if let Some(i) = pick { self.front = i; }
+        if back { self.main_menu = true; }
+        if let Some(i) = pick { self.front = i; self.main_menu = false; }
     }
 }
 
@@ -296,7 +347,9 @@ impl egui_software_backend::App for App {
         // that claims it, which is brought to the front.
         if let Some(i) = self.pages.iter().position(|p| p.full_window()) { self.front = i; }
         let full = self.pages[self.front].full_window();
-        if !full { Panel::left("rail").resizable(false).exact_size(208.0)
+        let own_menu = self.pages[self.front].has_side_menu() && !self.main_menu;
+        // Each layout has its own panel ids, so neither inherits the other's remembered size.
+        if !full { Panel::left(if own_menu { "rail-menu" } else { "rail" }).resizable(false).exact_size(if own_menu { RAIL_WITH_MENU } else { RAIL })
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
             .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
@@ -305,7 +358,7 @@ impl egui_software_backend::App for App {
         if let Some(item) = self.find.show(ui.ctx()) { self.open_item(&item); }
         self.apply_rail_changes();
         if let Some(id) = self.cx.go_to.take() {
-            if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }
+            if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; self.main_menu = false; }
         }
     }
 }

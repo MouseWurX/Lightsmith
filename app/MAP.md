@@ -5,7 +5,8 @@ Lightsmith's main window (the `lightsmith` binary).
 | Where | What |
 |---|---|
 | `src/main.rs` `pages()` | Every core page, in rail order. Adding a page is one line here |
-| `src/main.rs` `App::rail` | The navigation rail: Find anything field, main pages, footer pages, connection status |
+| `src/main.rs` `App::rail` | The navigation rail: Find anything field, main pages, footer pages, connection status. A page with its own menu (`Page::has_side_menu`, the Lab) gets the rail: the main menu tucks into a strip (`STRIP`) showing the start of each name, and a click on the strip brings it back (`main_menu`). Widths: `RAIL`, `RAIL_WITH_MENU` |
+| `src/main.rs` `App::pages` (kept for the window's life) | Pages are built once and never rebuilt, so leaving a page and coming back keeps everything in it |
 | `src/main.rs` `App::keys`, `open_help`, `open_item` | Ctrl+K (Find anything) and F1 (Help), taken before pages see them |
 | `src/main.rs` `find_items` | Find anything's list: every page by title, then each page's `finds` |
 | `src/main.rs` `App::pump`, `question` | Brain events and replies routed to pages; the brain's questions as a modal |

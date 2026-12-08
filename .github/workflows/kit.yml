@@ -90,6 +90,41 @@ jobs:
             *.tar.xz) tar xJf "$f"; d="${f%.tar.xz}"; mkdir -p "$k/node/bin"; cp "$d/bin/node" "$k/node/bin/"; cp "$d/LICENSE" "$k/node/" ;;
           esac
           du -sh "$k"
+      # Windows: also an installer (Inno Setup, packaging/windows/lightsmith.iss) holding the same kit: per-user,
+      # no administrator prompt, Start menu entry and uninstaller. Uses the runner's Inno Setup if it has one,
+      # else installs it from Chocolatey (which checks the package's checksum).
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $find = { (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source ?? (Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName) }
+          $iscc = & $find
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't install Inno Setup" }
+            $iscc = & $find
+          }
+          Write-Host "Using $iscc"
+          $version = (cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json).packages | Where-Object name -eq 'lightsmith' | Select-Object -ExpandProperty version
+          & $iscc "/DVersion=$version" "/DKit=$PWD\dist\lightsmith" "/DOut=$PWD\dist\setup" packaging\windows\lightsmith.iss
+          if ($LASTEXITCODE -ne 0) { throw "The installer didn't build" }
+          # Install it silently into a scratch folder, check the program is there, then remove it again.
+          $dir = "$env:RUNNER_TEMP\ls-install"
+          $p = Start-Process dist\setup\lightsmith-setup-windows-x64.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer failed ($($p.ExitCode))" }
+          foreach ($f in 'lightsmith.exe', 'bob-core.exe', 'node\node.exe', 'brain\light\start-core.mjs') { if (-not (Test-Path "$dir\$f")) { throw "Installed copy has no $f" } }
+          $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The uninstaller failed ($($p.ExitCode))" }
+          Start-Sleep -Seconds 10
+          if (Test-Path "$dir\lightsmith.exe") { throw "Uninstall left lightsmith.exe behind" }
+          Get-Item dist\setup\lightsmith-setup-windows-x64.exe | Format-List Name, Length
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows'
+        with:
+          name: lightsmith-setup-windows-x64
+          path: dist/setup/lightsmith-setup-windows-x64.exe
+          retention-days: 14
       # Mac: one Lightsmith.app holding the whole kit (not signed yet, so the first open is right-click > Open).
       # Dictate asks for the microphone, which macOS allows only with NSMicrophoneUsageDescription.
       - name: Mac app bundle
@@ -139,7 +174,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          pattern: lightsmith-kit-*
+          pattern: lightsmith-*
           path: kits
       - name: Pre-release
         env:
@@ -150,13 +185,16 @@ jobs:
           sha=$(git rev-parse --short=7 HEAD)
           cd kits
           for d in lightsmith-kit-*; do (cd "$d" && zip -qr -9 "../$d.zip" .); done
-          sha256sum lightsmith-kit-*.zip > SHA256SUMS.txt
+          cp lightsmith-setup-windows-x64/lightsmith-setup-windows-x64.exe .
+          sha256sum lightsmith-kit-*.zip lightsmith-setup-windows-x64.exe > SHA256SUMS.txt
           cat > notes.md <<NOTES
           Preview build of Lightsmith from $sha, for testing. Not a finished release.
 
-          Unzip anywhere and open lightsmith (Windows: lightsmith\\lightsmith.exe; Mac: Lightsmith.app, right-click > Open the first time). It uses the same home folder, chats and settings as Bob. Close Bob fully first, or Lightsmith joins Bob's running brain. The programs are not signed yet.
+          Windows: run lightsmith-setup-windows-x64.exe. It installs for you only (no administrator prompt), adds Lightsmith to the Start menu and to Installed apps for removal, and keeps your chats and settings when you update or remove it. Windows SmartScreen may warn because the program is not signed yet: choose More info, then Run anyway.
+
+          Or unzip a kit anywhere and open lightsmith (Windows: lightsmith\\lightsmith.exe; Mac: Lightsmith.app, right-click > Open the first time). It uses the same home folder, chats and settings as Bob. Close Bob fully first, or Lightsmith joins Bob's running brain. The programs are not signed yet.
 
           Brain files from Bob ${{ inputs.bob_ref }}. Checksums in SHA256SUMS.txt.
           NOTES
           sed -i 's/^          //' notes.md
-          gh release create "preview-$sha" lightsmith-kit-*.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --prerelease --title "Lightsmith preview $sha" --notes-file notes.md
+          gh release create "preview-$sha" lightsmith-kit-*.zip lightsmith-setup-windows-x64.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --prerelease --title "Lightsmith preview $sha" --notes-file notes.md
