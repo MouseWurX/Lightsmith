@@ -86,6 +86,8 @@ pub mod lab_export;
 pub mod lab_filter;
 pub mod lab_ladder;
 pub mod lab_lineage;
+pub mod lab_dials;
+pub mod lab_dials_run;
 pub mod lab_heal;
 pub mod lab_spec;
 pub mod lab_wicktrim;
@@ -515,6 +517,16 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set", handle: lab_jobs::set_view },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set/remove", handle: lab_jobs::set_remove },
     // The lesson filter, hand review and never-train mark (lab_filter.rs): Lightsmith only, no Node counterpart.
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials", handle: lab_dials::view },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/estimate", handle: lab_dials::estimate },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/clear", handle: lab_dials::clear },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/name", handle: lab_dials::name },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/fill", handle: lab_dials_run::fill },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/drift", handle: lab_dials_run::drift },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/jobs", handle: lab_dials_run::jobs },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/save", handle: lab_dials_run::save },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/sweep/plan", handle: lab_dials_run::sweep_plan },
+    Route { group: "lab-dials", method: "POST", path: "/api/lab/dials/sweep", handle: lab_dials_run::sweep },
     Route { group: "lab-filter", method: "POST", path: "/api/lab/filter", handle: lab_filter::filter },
     Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/mark", handle: lab_filter::mark },
     Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/never-train", handle: lab_filter::never_train_route },
