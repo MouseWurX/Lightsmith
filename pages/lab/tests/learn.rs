@@ -188,11 +188,59 @@ fn steps_load_all_three_views_and_draw() {
     assert_eq!(h.tool.runs.len(), 2);
     let r: Vec<&Value> = h.tool.runs.iter().collect();
     assert_eq!(lightsmith_page_lab::tools::steps::minutes(r[0]), Some(31));
-    let cmp = lightsmith_page_lab::tools::steps::compare_runs(&r);
+    let cmp = lightsmith_page_lab::tools::steps::compare_runs(&r, &Value::Null);
+    assert!(!cmp.iter().any(|(l, _, _)| l == "Parent model"), "no lineage rows without the lineage route");
     assert!(cmp.iter().any(|(l, _, d)| l == "Setting: k" && *d));
     assert!(cmp.iter().any(|(l, v, _)| l == "Inputs" && v[0] == "set abcdef0123"));
     h.tool.picked = ["a".to_string(), "b".to_string()].into_iter().collect();
     h.tool.comparing = true;
+    h.frame();
+}
+
+#[test]
+fn steps_compare_shows_lineage_and_the_lesson_ledger() {
+    use lightsmith_page_lab::tools::steps::{compare_runs, ledger_row};
+    let mut h = ToolHarness::new(Steps::default());
+    h.brain.on("GET", "/api/lab/steps", steps_view());
+    h.brain.on("GET", "/api/lab/pipelines", json!({ "pipelines": [] }));
+    h.brain.on("GET", "/api/lab/runs", json!({ "runs": [
+        { "id": "a", "name": "PII scrub", "state": "done", "started": "2026-12-01T10:00:00Z", "inputs": [], "outputs": [], "cost": null },
+        { "id": "b", "name": "LoRA", "state": "done", "started": "2026-12-02T10:00:00Z", "inputs": [], "outputs": [], "cost": { "usd": 1.25, "card": "A100" } } ] }));
+    h.brain.on("GET", "/api/lab/lineage", json!({
+        "runs": {
+            "a": { "parent": null, "lessons": [ { "name": "Coding", "id": "sha256:1111111111aa", "changed": true } ], "method": { "name": "PII scrub", "stage": "baseline", "role": "", "how": "" }, "cost": { "free": true }, "madeFrom": [] },
+            "b": { "parent": { "name": "qwen3-4b-q8.gguf", "id": "sha256:2222222222bb" }, "lessons": [ { "name": "Coding, scrubbed", "id": "sha256:3333333333cc", "neverTrain": true } ],
+                   "method": { "name": "LoRA", "stage": "train", "role": "training", "how": "qlora" }, "cost": { "usd": 1.25, "card": "A100", "hours": 2 },
+                   "madeFrom": [ { "kind": "lessons", "id": "sha256:3333333333cc", "stepName": "PII scrub", "run": "a" } ] } },
+        "sets": [ { "id": "c", "name": "Coding, scrubbed", "count": 30, "hash": "sha256:3333333333cc", "split": { "training": 10, "healing": 20 }, "scored": true, "passed": 20, "failed": 4, "unscored": 6, "neverTrain": true, "runs": { "training": 1, "healing": 0, "other": 0 } },
+                  { "id": "d", "name": "Chat", "count": 5, "hash": null, "split": { "training": 2, "healing": 3 }, "scored": false, "passed": null, "failed": null, "neverTrain": false, "runs": { "training": 0, "healing": 0, "other": 0 } } ],
+        "splitRule": "About a third trains." }));
+    h.load();
+    assert_eq!(h.brain.calls("GET", "/api/lab/lineage").len(), 1);
+    let r: Vec<&Value> = h.tool.runs.iter().collect();
+    let cmp = compare_runs(&r, &h.tool.lineage);
+    let row = |l: &str| cmp.iter().find(|(x, _, _)| x == l).unwrap_or_else(|| panic!("row {l}")).clone();
+    assert_eq!(cmp[1].0, "Method", "lineage comes right after the step");
+    assert_eq!(row("Method").1, vec!["PII scrub".to_string(), "LoRA (qlora), trains".into()]);
+    assert_eq!(row("Parent model").1, vec!["-".to_string(), "qwen3-4b-q8.gguf 2222222222".into()]);
+    assert_eq!(row("Lesson sets").1, vec!["Coding 1111111111 (changed since)".to_string(), "Coding, scrubbed 3333333333 (never-train)".into()]);
+    assert_eq!(row("Made from").1[1], "lessons 3333333333 by PII scrub (a)");
+    assert_eq!(row("Cost").1, vec!["Free (this computer)".to_string(), "$1.25 (A100)".into()]);
+    assert!(row("Cost").2, "the costs differ");
+    let sets = h.tool.lineage["sets"].as_array().unwrap().clone();
+    assert_eq!(ledger_row(&sets[0]), vec!["Coding, scrubbed", "30", "3333333333", "10", "20", "20", "4 (6 not scored yet)", "1 training, 0 healing, 0 other"]);
+    assert_eq!(ledger_row(&sets[1])[2..7].to_vec(), vec!["-", "2", "3", "Not scored yet", "-"]);
+    h.tool.picked = ["a".to_string(), "b".to_string()].into_iter().collect();
+    h.tool.comparing = true;
+    h.frame();
+
+    // A brain without the route: the page still compares, with no lineage rows and no error.
+    let mut h = ToolHarness::new(Steps::default());
+    h.brain.on("GET", "/api/lab/steps", steps_view());
+    h.brain.fail("GET", "/api/lab/lineage", 404, "Not found.");
+    h.load();
+    assert!(h.tool.lineage.is_null());
+    assert!(h.tool.msg.is_empty(), "{}", h.tool.msg);
     h.frame();
 }
 

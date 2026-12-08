@@ -23,16 +23,18 @@ tokio = { version = "1.54", default-features = false, features = ["rt", "net", "
 h2 = "0.4"
 http = "1"
 bytes = "1"
+# TACCO speaks callouts with the player Chat uses for spoken replies (one audio path for the whole app).
+lightsmith-page-chat = { path = "../chat" }
 
 # Why libc: Everyday's today card shows times on this computer's clock (its local offset, read the same way as the
 # brain's, brain/src/config.rs). Already in the workspace's lock file.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# Alt Codes' type-by-code key: a low-level keyboard and mouse hook and SendInput (views/altcodes/win.rs). Win32_System_Time:
-# Everyday's local clock offset on Windows (SystemTimeToTzSpecificLocalTime).
+# Everyday's local clock offset on Windows (SystemTimeToTzSpecificLocalTime). Win32_UI_Input_KeyboardAndMouse: TACCO's
+# keypresses for the game (SendInput with scan codes) and its push-to-talk key (GetAsyncKeyState), views/copilot/keys.rs.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Time", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [[bin]]
 name = "lightsmith-make-catalog"

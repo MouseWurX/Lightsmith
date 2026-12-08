@@ -1513,6 +1513,16 @@
       "action": "Edit"
     },
     {
+      "key": "cloudBrains",
+      "section": "models",
+      "advanced": false,
+      "label": "Cloud brains",
+      "description": "Lets you pick a cloud model, such as DeepSeek, Qwen 4 Max or Gemini, as the chat brain in Models, Cloud. Your chats are then sent to that company.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
+    },
+    {
       "key": "rentals",
       "section": "models",
       "advanced": true,
@@ -1521,6 +1531,16 @@
       "type": "action",
       "default": {},
       "was": "Rented brains"
+    },
+    {
+      "key": "action.serverless",
+      "section": "models",
+      "advanced": false,
+      "label": "Serverless cloud GPUs",
+      "description": "Run a big open model on RunPod serverless with Lamplight, paying only while it answers. Shows each endpoint's price and this month's spending.",
+      "type": "action",
+      "default": null,
+      "was": "RunPod serverless endpoint Lamplight cloud GPU"
     },
     {
       "key": "painter",
@@ -2527,6 +2547,37 @@
       "was": "Work on repositories (details)"
     },
     {
+      "key": "knowledgeLookup",
+      "section": "tools",
+      "advanced": false,
+      "label": "Look up knowledge",
+      "description": "Lets the model search your knowledge library, plugin facts and older chats before it answers. Benchmark runs made with this on are knowledge system tests, not the model's own score.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
+    },
+    {
+      "key": "knowledgeEmbedModel",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search by meaning",
+      "description": "An embedding model (a GGUF model name or file) that lets lookup also find passages worded differently, such as velocity for speed. Blank leaves it off. It runs on the processor beside your brain. A pack needs its meaning index built once in the Knowledge library.",
+      "type": "text",
+      "default": "",
+      "was": "New in Lightsmith"
+    },
+    {
+      "key": "action.knowledgeLibrary",
+      "section": "tools",
+      "advanced": false,
+      "label": "Knowledge library",
+      "description": "Reference packs for lookup: Wikipedia science sets, textbooks, manuals, your own books, and benchmark sets.",
+      "type": "action",
+      "default": null,
+      "was": "New in Lightsmith",
+      "action": "Open"
+    },
+    {
       "key": "hands.enabled",
       "section": "tools",
       "advanced": false,
@@ -2674,12 +2725,22 @@
       "key": "hands.packs.on",
       "section": "tools",
       "advanced": false,
-      "label": "Skills",
+      "label": "Tool packs",
       "description": "Installs tool packs shared by other people.",
       "type": "switch",
       "default": false,
       "was": "Tool packs from other people",
       "parent": "hands.enabled"
+    },
+    {
+      "key": "skills",
+      "section": "tools",
+      "advanced": false,
+      "label": "Skills",
+      "description": "Gives the assistant short guides on how to do each kind of job, such as reviewing, research or Lean proofs. You can add your own in the skills folder of the data folder.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
     },
     {
       "key": "hands.today",
@@ -2758,7 +2819,7 @@
     {
       "key": "fileSearch",
       "section": "tools",
-      "advanced": false,
+      "advanced": true,
       "label": "Instant file search",
       "description": "Finds files and folders by name as you type, typos allowed, for you and the assistant. Keeps a private index of your folders on this computer.",
       "type": "switch",
@@ -3032,7 +3093,7 @@
       "section": "tools",
       "advanced": false,
       "label": "Code sandbox",
-      "description": "Runs code for math, dates and counting in a sandbox with no file or network access.",
+      "description": "Lets the assistant run short Python, JavaScript and Lean programs to work out exact answers and check code. Programs run in a scratch folder with the internet blocked. Needs Python, Node.js or Lean installed; their libraries install on first use.",
       "type": "switch",
       "default": false,
       "was": "Code sandbox"

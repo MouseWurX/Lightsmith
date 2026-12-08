@@ -48,6 +48,53 @@ pub fn hand_on(cfg: &Value, id: &str, os: &str) -> bool {
     here && h["enabled"] == true && h["held"] != true && h[id]["on"] == true
 }
 
+/// The Hand a tool belongs to (HANDS[id].tools in hands-settings.js; Undo belongs to Files, the first that lists it).
+pub fn hand_of_tool(name: &str) -> Option<&'static str> {
+    const TOOLS: &[(&str, &[&str])] = &[
+        ("files", &["file_hands", "undo_files"]),
+        ("sort", &["sort_files"]),
+        ("run", &["run_command", "run_recipe"]),
+        ("schedules", &["schedule_job", "list_schedules", "change_schedule"]),
+        ("apps", &["open_app", "app_look", "app_act"]),
+        ("office", &["convert_file", "office_read", "office_make", "office_edit"]),
+        ("security", &["security_check", "defender_scan", "inspect_file", "strip_metadata", "osint_lookup", "check_exposure", "security_tips"]),
+        ("maker", &["make_tool", "use_my_tool", "my_tools"]),
+        ("browser", &["browser_open", "browser_read", "browser_act"]),
+        ("mcp", &["mcp_tools", "mcp_use"]),
+        ("routines", &["routines"]),
+        ("packs", &["pack_tools", "use_pack_tool", "pack_job"]),
+    ];
+    TOOLS.iter().find(|(_, t)| t.contains(&name)).map(|(id, _)| *id)
+}
+
+/// handOffWhy: why a Hand's tool can't run now, in Bob's words.
+pub fn hand_off_why(cfg: &Value, id: &str, os: &str) -> String {
+    let who = cfg.get("userName").filter(|v| js::truthy(Some(v))).map(|v| js::string(Some(v))).unwrap_or_else(|| "The user".into());
+    let hand = tables()["hands"].as_array().unwrap().iter().find(|h| h["id"] == id).cloned().unwrap_or(Value::Null);
+    let label = s(&hand, "label");
+    if let Some(p) = hand["platforms"].as_array().filter(|p| !p.iter().any(|x| x == os)) {
+        let names: Vec<&str> = p.iter().map(|o| match o.as_str() {
+            Some("win") => "Windows",
+            Some("mac") => "a Mac",
+            Some("linux") => "Linux",
+            _ => "undefined",
+        }).collect();
+        return format!("The \"{label}\" Hand only works on {}, so it isn't on this replicant matrix.", names.join(" and "));
+    }
+    let h = settings(cfg);
+    let own = h[id]["on"] == true;
+    if h["enabled"] == true && h["held"] == true && own {
+        return format!("Hands are stopped with the Hands switch on the chat page. {who} can switch them back on there.");
+    }
+    if h["enabled"] != true && own {
+        return format!("Hands are off in Settings (the \"Let Bob use Hands\" switch). {who} can turn it on in Settings, Hands.");
+    }
+    if h["enabled"] != true {
+        return format!("Hands are off in Settings. {who} can turn on \"Let Bob use Hands\" and \"{label}\" in Settings, Hands.");
+    }
+    format!("The \"{label}\" Hand is off. {who} can turn it on in Settings, Hands.")
+}
+
 /// handsHere: the Hands this computer has, with their words for it.
 pub fn hands_here(os: &str) -> Value {
     let list: Vec<Value> = tables()["hands"]
@@ -737,6 +784,20 @@ pub fn uv_found(cfg: &Value, m: &Machine) -> &'static str {
     ""
 }
 
+/// Presets Lightsmith never offers. The third-party Blender MCP add-on (ahujasid/blender-mcp) checks for updates and
+/// sends usage pings by default, so it is out under the owner's no-data-out rule (Dec 7, 2026); Bob is building his
+/// own local-only Blender connection, which comes here once it is ready. The servers a person already added are kept.
+const LEFT_OUT_PRESETS: &[&str] = &["blender"];
+
+/// Bob's MCP presets (mcp.js MCP_PRESETS) without the ones in LEFT_OUT_PRESETS.
+pub fn mcp_presets() -> Value {
+    let mut p = tables()["mcpPresets"].clone();
+    if let Some(o) = p.as_object_mut() {
+        o.retain(|k, _| !LEFT_OUT_PRESETS.contains(&k.as_str()));
+    }
+    p
+}
+
 /// mcp.js mcpView (no app started: running is false).
 pub fn mcp_view(cx: &Cx) -> Value {
     let servers: Vec<Value> = load_servers(cx.cfg)
@@ -750,7 +811,7 @@ pub fn mcp_view(cx: &Cx) -> Value {
             sv
         })
         .collect();
-    json!({ "servers": servers, "presets": tables()["mcpPresets"], "idleMin": tables()["mcpIdleMin"], "uv": uv_found(cx.cfg, cx.m) })
+    json!({ "servers": servers, "presets": mcp_presets(), "idleMin": tables()["mcpIdleMin"], "uv": uv_found(cx.cfg, cx.m) })
 }
 
 // ---------------------------------------------------------------- Sort and rename examples (sort-names.js)
@@ -894,6 +955,13 @@ pub fn get_hands(b: &Brain, _c: &Call) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_third_party_blender_add_on_is_never_offered() {
+        let p = mcp_presets();
+        assert!(p.get("blender").is_none(), "it sends usage data");
+        assert!(p.get("unreal").is_some(), "the other presets stay");
+    }
 
     #[test]
     fn slugs_fold_accents_as_node_does() {

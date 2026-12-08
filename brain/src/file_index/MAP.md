@@ -18,7 +18,7 @@ Where it plugs in elsewhere:
 |---|---|
 | `../lib.rs` `ROUTES`, `ALWAYS` | The route, group `find-files`, always on |
 | `../../../core/src/main.rs` | `start_if_on` after the brain is made |
-| `../agent/tools.json`, `../agent/tools.rs` (`Groups::find`, `front_desk_tools`, `usable`) | The find_files schema; offered after list_folder while the setting is on |
+| `../agent/find_files.json`, `../agent/tools.rs` (`Groups::with_find_files`, `front_names`, `usable`, `raw_schema_on`), `../agent/flow.rs` (where the groups are made) | The find_files schema (Lightsmith's own, beside the generated toolbox.json); offered after list_folder while the setting is on |
 | `../agent/run_tools.rs` (`is_look`, `summary`, `run`) | find_files is a look; its chat line is "find <name>" |
 | `../core_config.rs` (`KEYS`, `check`) | `fileSearch`, `fileSearchFolders`, `fileSearchSkip` |
 | `../../../ui/settings-catalog.json`, `../../../pages/settings/routes.json` | The three settings rows and where they are saved |

@@ -72,6 +72,9 @@ pub struct Memory {
     pub cond_cap: BTreeMap<String, u64>,
     pub profile: Option<Profile>,
     pub speeds: Option<Speeds>,
+    /// The second server's threads (llamacpp.js besideThreads), set only on the engine beside the main one. It takes
+    /// the place of every other thread choice, as Node's role check comes first.
+    pub beside_threads: Option<usize>,
 }
 
 /// The Conductor's plan for this load.
@@ -179,7 +182,8 @@ pub fn build_no(cfg: &Value, exe: &Path) -> u64 {
 /// public/engine-name.js brainEngineBuild(tag).n: Lamplight's own build number from its release name (0: not Lamplight).
 pub fn be_number(tag: &str) -> u64 {
     let t = tag.trim();
-    let Some(rest) = t.strip_prefix("brain-engine-") else { return 0 };
+    // Lamplight's release names: "lamplight-<n>b<base>" since 48, "brain-engine-<n>b<base>" before.
+    let Some(rest) = t.strip_prefix("lamplight-").or_else(|| t.strip_prefix("brain-engine-")) else { return 0 };
     if let Some(v) = rest.strip_prefix('v') {
         return if !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) { v.parse().unwrap_or(0) } else { 0 };
     }
@@ -361,7 +365,9 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     }
     args.extend(x::mem_args(cfg, model, lc_args.as_deref(), f.caps));
     // threads
-    if let (true, Some((t, range))) = (cpu, x::cpu_plan(cfg, f.cpus, &f.cpu_model)) {
+    if let Some(t) = mem.beside_threads {
+        args.extend(["-t".into(), t.to_string()]);
+    } else if let (true, Some((t, range))) = (cpu, x::cpu_plan(cfg, f.cpus, &f.cpu_model)) {
         args.extend(["-t".into(), t.to_string()]);
         if let Some(r) = range {
             args.extend(["--cpu-range".into(), r]);
@@ -520,7 +526,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let tmax = || if truthy(&tb["max"]) { int(&tb["max"]) } else { Some(8) };
     if truthy(&tb["on"]) && !cpu && (truthy(&tb["mtp"]) || (truthy(&tb["draft"]) && tb["draft"] != model)) {
         let guess = if truthy(&tb["mtp"]) { x::mtp_args(&gguf_file) } else { vec![] };
-        if truthy(&tb["mtp"]) && guess.is_empty() {
+        if truthy(&tb["mtp"]) && (guess.is_empty() || !x::mtp_engine_ready(info.as_ref(), be)) {
             return done(args, env, cond);
         }
         if truthy(&tb["mtp"]) {
@@ -545,7 +551,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         args.extend(["-ngld".into(), if d["ngld"].is_null() { "99".into() } else { js_str(&d["ngld"]) }]);
     }
     {
-        let guesser = if cpu || cond.chat > 0 { vec![] } else { x::mtp_args(&gguf_file) };
+        // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
+        let guesser = if cpu || cond.chat > 0 || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
@@ -578,6 +585,15 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let kg = x::keep_guesses_args(cfg, &args, be);
     args.extend(kg);
     done(args, env, cond)
+}
+
+/// llamacpp.js besideThreads: half the processor's cores (half the logical ones on an AMD or Intel processor with two
+/// threads per core), at least two.
+pub fn beside_threads(cpus: usize, cpu_model: &str) -> usize {
+    let logical = if cpus == 0 { 2 } else { cpus };
+    let m = cpu_model.to_lowercase();
+    let pairs = (m.contains("amd") || m.contains("intel")) && logical % 2 == 0 && logical >= 4;
+    2usize.max((if pairs { logical / 2 } else { logical }) / 2)
 }
 
 impl Memory {
@@ -670,6 +686,8 @@ mod tests {
     #[test]
     fn lamplight_names_and_help_text() {
         assert_eq!(be_number("brain-engine-47b12359"), 47);
+        assert_eq!(be_number("lamplight-48b12359"), 48);
+        assert_eq!(be_number("lamplight-b12359"), 0);
         assert_eq!(be_number("brain-engine-v4"), 4);
         assert_eq!(be_number("brain-engine-b12282"), 0);
         assert_eq!(be_number("b12359"), 0);

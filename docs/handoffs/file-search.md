@@ -57,7 +57,7 @@ Three users of one index:
 
 | Place | What is there now | What changes |
 |---|---|---|
-| `brain/src/agent/tools.json`, `tools.rs` (`CORE`, groups) | `list_folder` (one folder), `search_files` (text inside files, walks folders, capped at 60 hits) | Add `find_files` to `tools.json` and to `CORE` when the setting is on. Read-only, so no approval card. Bob has no such tool, so it has no parity recording; it gets its own tests |
+| `brain/src/agent/tools.rs`, `toolbox.json` (groups) | `list_folder` (one folder), `search_files` (text inside files, walks folders, capped at 60 hits) | Add `find_files` (own schema file) after list_folder when the setting is on. Read-only, so no approval card. Bob has no such tool, so it has no parity recording; it gets its own tests |
 | `brain/src/agent/file_tools.rs` | Runs the file tools | Runs `find_files` against the index |
 | `brain/src/agent/guards.rs` (`look_first`, `LOOKS`) | Tells the model to `list_folder` Documents, Desktop, Downloads before saying a file can't be found | Point it at `find_files` first when it is on |
 | `brain/src/` (new module, e.g. `file_index/`) | Nothing | The index, its backends and `GET /api/find-files?q=&limit=` |

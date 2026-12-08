@@ -14,6 +14,8 @@
 //     "permissions": ["brain"],      what it may touch, from PERMISSIONS; none is fine, unknown or twice is not
 //     "pages": ["pages/games.json"], page files it adds to the rail, inside its folder (may be empty; PageSpec)
 //     "platforms": ["windows"],      optional: where it works, from PLATFORMS (missing = everywhere)
+//     "knowledge": ["knowledge/facts.jsonl"],  optional: fact files the brain's lookup reads (knowledge.rs), inside
+//                                    its folder, ending in .jsonl, at most 8
 //     "description": "...",          optional, up to 300 characters
 //     "credits": "..."               optional, up to 300 characters: whose work it builds on
 //   }
@@ -56,7 +58,7 @@ pub fn this_platform() -> &'static str {
 }
 
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
-const KEYS: &[&str] = &["id", "name", "version", "entry", "permissions", "pages", "platforms", "description", "credits"];
+const KEYS: &[&str] = &["id", "name", "version", "entry", "permissions", "pages", "platforms", "knowledge", "description", "credits"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
@@ -67,6 +69,8 @@ pub struct Manifest {
     pub permissions: Vec<String>,
     pub pages: Vec<String>,
     pub platforms: Vec<String>,
+    /// Fact files for the brain's lookup (knowledge.rs), one JSON fact per line.
+    pub knowledge: Vec<String>,
     pub description: String,
     pub credits: String,
 }
@@ -76,7 +80,7 @@ impl Manifest {
         json!({
             "id": self.id, "name": self.name, "version": self.version, "entry": self.entry,
             "permissions": self.permissions, "pages": self.pages, "platforms": self.platforms,
-            "description": self.description, "credits": self.credits, "installed": true, "running": false
+            "knowledge": self.knowledge, "description": self.description, "credits": self.credits, "installed": true, "running": false
         })
     }
 }
@@ -207,9 +211,22 @@ pub fn parse_manifest(raw: &str, folder: &str) -> Result<Manifest, String> {
             return Err(format!("platform \"{}\" is unknown or listed twice (known: {})", clip(p), PLATFORMS.join(", ")));
         }
     }
+    let knowledge = if m.contains_key("knowledge") { list(m, "knowledge")? } else { Vec::new() };
+    if knowledge.len() > 8 {
+        return Err("at most 8 knowledge files".into());
+    }
+    for (i, k) in knowledge.iter().enumerate() {
+        valid_inner_path("knowledge file", k)?;
+        if !k.ends_with(".jsonl") {
+            return Err(format!("knowledge file \"{}\" must end in .jsonl", clip(k)));
+        }
+        if knowledge[..i].contains(k) {
+            return Err(format!("knowledge file \"{}\" is listed twice", clip(k)));
+        }
+    }
     let description = short_text(m, "description")?;
     let credits = short_text(m, "credits")?;
-    Ok(Manifest { id, name, version, entry, permissions, pages, platforms, description, credits })
+    Ok(Manifest { id, name, version, entry, permissions, pages, platforms, knowledge, description, credits })
 }
 
 fn short_text(m: &Map<String, Value>, key: &str) -> Result<String, String> {
@@ -506,6 +523,19 @@ mod tests {
         }
         assert_eq!(check(&with("credits", json!("Ideas from ShipBit"))).unwrap().credits, "Ideas from ShipBit");
         assert!(check(&with("credits", json!("x".repeat(301)))).is_err());
+    }
+
+    #[test]
+    fn knowledge_files_are_optional_jsonl_inside_the_plugin() {
+        assert!(check(&good()).unwrap().knowledge.is_empty());
+        let m = check(&with("knowledge", json!(["knowledge/facts.jsonl"]))).unwrap();
+        assert_eq!(m.knowledge, vec!["knowledge/facts.jsonl"]);
+        assert_eq!(m.to_json()["knowledge"], json!(["knowledge/facts.jsonl"]));
+        for bad in [json!(["../facts.jsonl"]), json!(["facts.json"]), json!(["a.jsonl", "a.jsonl"]), json!("a.jsonl"), json!([1])] {
+            assert!(check(&with("knowledge", bad.clone())).is_err(), "{bad}");
+        }
+        let nine: Vec<String> = (0..9).map(|i| format!("k{i}.jsonl")).collect();
+        assert!(check(&with("knowledge", json!(nine))).unwrap_err().contains("at most 8"));
     }
 
     fn file(path: &str) -> Value {

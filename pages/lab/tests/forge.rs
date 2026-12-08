@@ -138,7 +138,7 @@ fn forge_bundles_parts_and_sources() {
     h.brain.on("POST", "/api/lab/forge/hf", json!({ "ok": true, "kind": "model", "repo": "Qwen/Qwen3.6-35B-A3B", "revision": "main", "license": "apache-2.0", "moe": true, "paramsB": 35, "url": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B" }));
     h.with(|t, n| t.look(n, None));
     assert_eq!(h.brain.calls("POST", "/api/lab/forge/hf")[0].body, json!({ "ref": "Qwen/Qwen3.6-35B-A3B", "kind": "model" }));
-    assert_eq!(h.tool.form.to_json()["brain"]["source"], json!({ "kind": "hf", "repo": "Qwen/Qwen3.6-35B-A3B", "revision": "main", "file": "", "license": "apache-2.0", "moe": true }));
+    assert_eq!(h.tool.form.to_json()["brain"]["source"], json!({ "kind": "hf", "repo": "Qwen/Qwen3.6-35B-A3B", "revision": "main", "file": "", "license": "apache-2.0", "moe": true, "paramsB": 35 }), "a looked-up model also sends its size, for training the whole model");
     // A dataset from a link.
     h.tool.form.lessons.push(lightsmith_page_lab::tools::forge::source::Source { kind: "link".into(), value: " https://x.org/a.jsonl ".into(), info: Value::Null, busy: false });
     h.tool.form.lessons.push(Default::default());
@@ -756,4 +756,48 @@ fn forge_links_open_its_sister_tools() {
     h.open("senses");
     h.open("console");
     h.open("protocol");
+}
+
+// ---------------------------------------------------------------- the Forge ways and the rental watchdog
+
+#[test]
+fn forge_ways_go_into_the_form_only_when_ticked() {
+    let mut h = forge();
+    h.with(|t, n| t.recheck(n));
+    let f = h.brain.calls("POST", "/api/lab/forge/plan").last().unwrap().body["form"].clone();
+    for k in ["blend", "stitch", "fewer"] { assert!(f.get(k).is_none(), "{k} is off until ticked"); }
+    assert!(f["rungs"][0].get("fold").is_none());
+
+    h.tool.form.rungs[0].fold = true;
+    let m = &mut h.tool.form.more;
+    m.blend = true; m.blend_with = "forge:24Bob".into(); m.blend_share = 0.3;
+    m.stitch = true; m.stitch_picked = vec!["forge:24Bob".into()]; m.stitch_more = "hf:o/a,\n hf:o/b ".into();
+    m.fewer = true; m.fewer_k = 2.0; m.fewer_check = "2, 4 8".into();
+    h.frame();
+    h.with(|t, n| t.recheck(n));
+    let f = h.brain.calls("POST", "/api/lab/forge/plan").last().unwrap().body["form"].clone();
+    assert_eq!(f["rungs"][0]["fold"], true);
+    assert_eq!(f["blend"], json!({ "with": "forge:24Bob", "share": 0.3 }));
+    assert_eq!(f["stitch"], json!({ "experts": ["forge:24Bob", "hf:o/a", "hf:o/b"] }));
+    assert_eq!(f["fewer"], json!({ "top_k": 2.0, "check_at": [2.0, 4.0, 8.0] }));
+}
+
+#[test]
+fn the_run_card_shows_the_watchdog() {
+    let mut h = forge();
+    let mut v = forge_view();
+    v["live"] = json!({ "plan": "run-a", "running": true, "hours": 6, "dollars": 40, "tail": ["Renting..."], "importing": false, "failed": "" });
+    h.brain.on("GET", "/api/lab/forge", v);
+    h.load();
+    assert!(!h.brain.calls("GET", "/api/lab/forge/watchdog").is_empty(), "the watchdog is read with the view");
+    assert!(h.tool.watch.is_null());
+    h.frame(); // no report: says the run is not watched yet
+
+    h.brain.on("GET", "/api/lab/forge/watchdog", json!({ "found": true, "watchdog": {
+        "since": "2026-12-06T10:00:00Z", "quietStopMinutes": 15, "downloadFloorMBs": 20, "capDollars": 40,
+        "lastRate": { "at": "2026-12-06T10:02:00Z", "mbs": 2, "line": "2 MB/s over 60 s" },
+        "stopped": { "at": "2026-12-06T10:04:00Z", "why": "DOWNLOAD TOO SLOW: 2 MB/s" }, "warnings": [] } }));
+    h.load();
+    assert_eq!(h.tool.watch["downloadFloorMBs"], 20);
+    h.frame();
 }

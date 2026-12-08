@@ -37,10 +37,12 @@ Why Lightsmith is built the way it is, and what must not break. For where code l
 
 ## Review-required areas
 
+The Lab (`brain/src/lab*.rs`, `brain/src/forge.rs`, `pages/lab/`) is not one of them: Lab changes merge when they work
+and a person can use them easily in the app (owner, 7 Dec 2026). Planned: golden tests that run the same recipe on a
+tiny test model and compare the output file's checksum.
+
 Changes here need the owner's review even when tests pass, because a confident mistake does quiet damage:
 
-- **The Lab** (`brain/src/lab*.rs`, `brain/src/forge.rs`, `pages/lab/`): making, cutting, merging and healing models.
-  Planned: golden tests that run the same recipe on a tiny test model and compare the output file's checksum.
 - **The engine launcher** (`brain/src/engine/`).
 - **Anything that spends money or rents machines** (`brain/src/rent.rs`).
 - **Release workflows** (`.github/workflows/`) and [RELEASES.md](RELEASES.md).
