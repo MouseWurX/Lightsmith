@@ -58,6 +58,12 @@ Make it by hand, only with the owner's go (it costs money):
   `/runpod-volume`). Optional: `CONTEXT`, `GPU_LAYERS`, `LAMPLIGHT_ARGS`.
 - Expose HTTP ports 8080 and 8081.
 - Model: RunPod's cached model (fastest) or a network volume holding the GGUF.
+  A cached model (also a private Hugging Face repo) is set in RunPod's console: the endpoint's Model field takes
+  the repo name, and RunPod keeps the Hugging Face token. Files land under
+  `/runpod-volume/huggingface-cache/hub/models--<org>--<repo>/snapshots/<hash>/`; RunPod fetches every file in the
+  repo, so a repo holding one quant keeps storage small. start.sh finds the GGUF there; with several, set
+  `MODEL_DIR` to the `models--...` folder or `MODEL_PATH` to the file. RunPod documents no API field for this, so
+  the app's "Make a new endpoint" can't set it yet.
 - Max workers 1, active workers 0 (pay only while it works), idle timeout to taste: it is billed.
 
 Then add it in Lightsmith: Settings, Models, Serverless cloud GPUs, Add an endpoint.
