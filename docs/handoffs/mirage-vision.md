@@ -62,6 +62,24 @@ Measured with Cactus's own Python package (cactus-compute 4.3.1, engine 4.2.2, i
   grid per axis. The full record for the HUD picture is in the benchmark notes on the desktop;
   copy it here once readable from the cloud.
 
+## Star Citizen screenshots (7 December 2026)
+
+Mirage on real public game screenshots, on the desktop's CPU (about 0.4 s a picture), each compared with what is
+really there. Pictures, marked-up copies and scoring stay on the desktop (not in the repo: other people's images).
+
+| Test | What it did | What it missed |
+|---|---|---|
+| Cockpit HUD, 12 shots (current HUD, Squadron 42, older) | Big clean text: captions, mission lines | Small HUD text: of 259 lines, 5 exact, 26 near, 228 missed. Never read speed, shields, ammo, missiles, target name or distance. 1 of 5 ships ahead boxed; no crosshair or target markers. Some cockpits called "street with cars" |
+| People, 16 shots (three armour sets seen 3 to 4 times, NPC groups, a crowd) | Standing people: 15 of 16, tight boxes | Groups and far people: 3 of 19, crowd 0. Can't tell armour sets apart (different sets get the same words); labels drift (cyclist, action figure) |
+| Ships in flight, 14 shots (7 types) | Near ships boxed 13 of 16 | Never named a type (car, insect, model train); tiny far ships 0 of 6 |
+
+Forms (yes/no, counts, short text) gave the same answer on every picture: don't use them.
+
+Verdict: not usable for the HUD, ship spotting or gang recognition on its own. Its one reliable game use is a person
+box for a standing person, which a separate picture-matching model could compare against reference pictures.
+Outside games it reads large clean screen text. Cactus's Python package also asks Hugging Face on every model load;
+Lightsmith's helper does not (it checks its own files and downloads only what is missing).
+
 ## Code map locations
 
 - [vision/MAP.md](../../vision/MAP.md): every part of the crate.
