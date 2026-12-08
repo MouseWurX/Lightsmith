@@ -146,6 +146,59 @@ pub fn extract(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, S
         d.passages += 1;
         progress(i + 1, pieces.len());
     }
+    finish(lib, src, all, d, today)
+}
+
+/// Reads passages `slots` at a time (a server started with that many slots answers them side by side); entries keep
+/// the passages' order, so the pack comes out the same as one at a time. `ask` must be callable from several threads.
+pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, String, String)], slots: usize, ask: &(dyn Fn(&str) -> Result<String, String> + Sync), today: &str, progress: &(dyn Fn(usize, usize) + Sync), stop: &(dyn Fn() -> bool + Sync)) -> Result<Done, String> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let next = AtomicUsize::new(0);
+    let done = AtomicUsize::new(0);
+    let failed = AtomicUsize::new(0);
+    let out: Vec<std::sync::Mutex<Vec<Entry>>> = pieces.iter().map(|_| std::sync::Mutex::new(Vec::new())).collect();
+    std::thread::scope(|s| {
+        for _ in 0..slots.clamp(1, MAX_SLOTS) {
+            s.spawn(|| loop {
+                if stop() {
+                    break;
+                }
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                let Some((id, title, text, source)) = pieces.get(i) else { break };
+                match ask(&prompt_for(rules, title, text)) {
+                    Ok(r) => *out[i].lock().unwrap_or_else(|e| e.into_inner()) = parse(&r, &src.id, id, source),
+                    Err(_) => {
+                        failed.fetch_add(1, Ordering::SeqCst);
+                    }
+                }
+                progress(done.fetch_add(1, Ordering::SeqCst) + 1, pieces.len());
+            });
+        }
+    });
+    if stop() {
+        return Err("stopped".into());
+    }
+    let d = Done { passages: done.into_inner(), failed: failed.into_inner(), ..Done::default() };
+    let all: Vec<Entry> = out.into_iter().flat_map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
+    finish(lib, src, all, d, today)
+}
+
+/// Where a passage came from, as its facts record it: the pack's source and the passage's title ("Wikipedia:
+/// Entropy", "folder: books/concrete: Curing"), which Lightwell turns into the fact's place in the topic tree.
+fn source_of(src: &Pack, title: &str) -> String {
+    if title.trim().is_empty() { src.source.clone() } else { format!("{}: {}", src.source, title.trim()) }
+}
+
+/// Most passages read at once on this computer.
+pub const MAX_SLOTS: usize = 8;
+/// Passages read at once by default: a 35B-A3B at about 4,000 tokens a slot fits a 32 GB card four times over the
+/// model; unproven in our lab, as we have yet to test (the npc trial measures it).
+pub const SLOTS: usize = 4;
+/// Context each slot gets: a passage (at most 6,000 characters, about 1,500 tokens), the rules and the reply.
+const SLOT_CTX: u64 = 4096;
+
+/// Writes the facts pack, its jsonl files and Lightwell's rows for it.
+fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, today: &str) -> Result<Done, String> {
     let bad = conflicts(&all);
     d.entries = all.len();
     d.conflicts = bad.len();
@@ -165,6 +218,8 @@ pub fn extract(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, S
     let jl = |v: Vec<Value>| v.into_iter().map(|x| x.to_string() + "\n").collect::<String>();
     std::fs::write(dir.join("facts.jsonl"), jl(all.iter().map(Entry::to_json).collect())).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("conflicts.jsonl"), jl(bad.iter().map(|g| json!(g.iter().map(Entry::to_json).collect::<Vec<_>>())).collect())).map_err(|e| e.to_string())?;
+    // Lightwell picks the new file up now rather than at the next question; a failure here only delays that.
+    let _ = crate::lightwell::sync(lib);
     Ok(d)
 }
 
@@ -206,8 +261,8 @@ pub fn ask_local(port: u16, prompt: &str, stop: &std::sync::atomic::AtomicBool) 
 }
 
 /// The local brain's model file for `here` runs: the chat brain (models.bob) when it is a model on this computer.
-fn local_gguf(cfg: &Value) -> Result<String, String> {
-    let model = cfg["models"]["bob"].as_str().unwrap_or("").trim().to_string();
+fn local_gguf(cfg: &Value, pick: Option<&str>) -> Result<String, String> {
+    let model = pick.map(str::to_string).unwrap_or_else(|| cfg["models"]["bob"].as_str().unwrap_or("").to_string()).trim().to_string();
     if model.is_empty() || crate::serverless::is_serverless(&model) || crate::cloud_brains::is_cloud(&model) {
         return Err("Pick a brain on this computer as your main brain first (Models).".into());
     }
@@ -218,7 +273,25 @@ fn local_gguf(cfg: &Value) -> Result<String, String> {
     Ok(f.gguf.to_string_lossy().into_owned())
 }
 
-/// POST /api/knowledge/packs/facts {id, all, here}: reads a pack's passages with the rented brain (the serverless
+/// The brains on this computer that can read passages ("Pull out facts here"): each catalogue or added brain whose
+/// model file is here, as {id, name}, the main brain first.
+pub fn brains_here(cfg: &Value, m: &crate::Machine) -> Vec<Value> {
+    let main = cfg["models"]["bob"].as_str().unwrap_or("").to_string();
+    let mut out: Vec<Value> = crate::models::list(cfg, m)["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| {
+            let id = x["id"].as_str()?.to_string();
+            local_gguf(cfg, Some(&id)).ok()?;
+            Some(json!({ "id": id, "name": x["name"].as_str().unwrap_or(&id) }))
+        })
+        .collect();
+    out.sort_by_key(|x| x["id"] != json!(main));
+    out
+}
+
+/// POST /api/knowledge/packs/facts {id, all, here, model, slots}: reads a pack's passages with the rented brain (the serverless
 /// endpoint in the Rented brain slot), or with `here: true` with your main brain on this computer (a Lab server of its
 /// own, like the Lab's tests; free, but it holds the card while it runs), and builds `<id>-facts`. A trial reads the first TRIAL passages; `all: true`
 /// reads every one. Using the endpoint bills, so the month's limit is checked first, and the time is added to the
@@ -231,6 +304,9 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let id = body.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     let all = body.get("all") == Some(&json!(true));
     let here = body.get("here") == Some(&json!(true));
+    // On this computer: which brain reads (blank: your main brain) and how many passages at once.
+    let model = body.get("model").and_then(Value::as_str).map(str::trim).filter(|m| !m.is_empty()).map(str::to_string);
+    let slots = body.get("slots").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(SLOTS).clamp(1, MAX_SLOTS);
     let lib = crate::library::dir(&b.home);
     if !crate::library::valid_id(&id) || !lib.join(&id).join("pack.json").is_file() {
         return crate::Reply::err(400, "no such pack");
@@ -240,7 +316,7 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     }
     let Some(src) = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id) else { return crate::Reply::err(400, "no such pack") };
     if here {
-        return facts_here(b, id, all, lib, src);
+        return facts_here(b, id, all, lib, src, model, slots);
     }
     let (t, remote) = match crate::serverless::job_target(b) {
         Ok(x) => x,
@@ -264,7 +340,7 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
             return;
         }
         let mut pieces: Vec<(String, String, String, String)> = match crate::library::pieces(&lib.join(&id)) {
-            Ok(p) => p.into_iter().map(|(a, b, c)| (a, b, c, src.source.clone())).collect(),
+            Ok(p) => p.into_iter().map(|(a, b, c)| (a, b.clone(), c, source_of(&src, &b))).collect(),
             Err(e) => {
                 crate::library_get::say(&id, "failed", &e);
                 return;
@@ -291,9 +367,9 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
 }
 
 /// Pull out facts with the main brain on this computer: a Lab server of its own for the run, stopped after.
-fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, src: Pack) -> crate::Reply {
+fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, src: Pack, model: Option<String>, slots: usize) -> crate::Reply {
     let cfg = b.cfg();
-    let gguf = match local_gguf(&cfg) {
+    let gguf = match local_gguf(&cfg, model.as_deref()) {
         Ok(g) => g,
         Err(why) => return crate::Reply::ok(json!({ "ok": false, "problems": [why] })),
     };
@@ -308,7 +384,7 @@ fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, 
     std::thread::spawn(move || {
         let stop = crate::lab_cut::Signal::default();
         let log = |_: &str| {};
-        let srv = match crate::lab_run::start_server(&exe, &gguf, crate::lab_run::Serve { ctx: Some(8192), args: vec!["-np".into(), "1".into()], ..Default::default() }, &env, &stop, &log) {
+        let srv = match crate::lab_run::start_server(&exe, &gguf, crate::lab_run::Serve { ctx: Some(SLOT_CTX * slots as u64), args: vec!["-np".into(), slots.to_string()], ..Default::default() }, &env, &stop, &log) {
             Ok(s) => s,
             Err(e) => {
                 crate::library_get::say(&id, "failed", &format!("Your brain didn't load: {e}"));
@@ -316,7 +392,7 @@ fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, 
             }
         };
         let mut pieces: Vec<(String, String, String, String)> = match crate::library::pieces(&lib.join(&id)) {
-            Ok(p) => p.into_iter().map(|(a, b, c)| (a, b, c, src.source.clone())).collect(),
+            Ok(p) => p.into_iter().map(|(a, b, c)| (a, b.clone(), c, source_of(&src, &b))).collect(),
             Err(e) => {
                 crate::library_get::say(&id, "failed", &e);
                 return;
@@ -328,9 +404,10 @@ fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, 
         let started = std::time::Instant::now();
         let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
         let port = srv.port;
-        let mut ask = |p: &str| ask_local(port, p, stop.flag());
+        let ask = |p: &str| ask_local(port, p, stop.flag());
         let job = id.clone();
-        let r = extract(&lib, &src, &rules, &pieces, &mut ask, &today, &mut |n, of| crate::library_get::say(&job, "busy", &format!("Pulling out facts on this computer: passage {n} of {of}.")), &|| false);
+        let progress = |n: usize, of: usize| crate::library_get::say(&job, "busy", &format!("Pulling out facts on this computer, {slots} at a time: passage {n} of {of}."));
+        let r = extract_parallel(&lib, &src, &rules, &pieces, slots, &ask, &today, &progress, &|| false);
         drop(srv);
         let mins = started.elapsed().as_secs_f64() / 60.0;
         match r {
@@ -353,10 +430,32 @@ mod tests {
     }
 
     #[test]
+    fn reading_several_at_once_gives_the_same_pack_as_one_at_a_time() {
+        let base = std::env::temp_dir().join(format!("facts-par-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let src = Pack { id: "p".into(), name: "P".into(), kind: "yours".into(), licence: "yours".into(), source: "folder".into(), facts: 0, built: String::new() };
+        let pieces: Vec<(String, String, String, String)> = (0..23).map(|i| (format!("p-{i}"), format!("Doc {i}"), format!("Item {i} weighs {i} kg."), format!("folder: Doc {i}"))).collect();
+        let reply = |p: &str| {
+            let n: String = p.rsplit("Item ").next().unwrap_or("").chars().take_while(char::is_ascii_digit).collect();
+            Ok::<_, String>(format!("{{\"thing\":\"Item {n}\",\"property\":\"mass\",\"value\":\"{n}\",\"unit\":\"kg\"}}"))
+        };
+        let one = base.join("one");
+        let mut serial = |p: &str| reply(p);
+        let a = extract(&one, &src, "", &pieces, &mut serial, "2026-12-08", &mut |_, _| {}, &|| false).unwrap();
+        let many = base.join("many");
+        let b = extract_parallel(&many, &src, "", &pieces, 4, &reply, "2026-12-08", &|_, _| {}, &|| false).unwrap();
+        assert_eq!((a.entries, a.passages, b.entries, b.passages), (23, 23, 23, 23));
+        let read = |d: &std::path::Path| std::fs::read_to_string(d.join("p-facts").join("facts.jsonl")).unwrap();
+        assert_eq!(read(&one), read(&many));
+        assert!(read(&many).contains("\"source\":\"folder: Doc 7\""));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn here_needs_a_brain_on_this_computer() {
         for m in ["", "serverless:abc", "cloud:deepseek-chat"] {
             let cfg = serde_json::json!({ "models": { "bob": m } });
-            assert!(super::local_gguf(&cfg).unwrap_err().contains("brain on this computer"), "{m}");
+            assert!(super::local_gguf(&cfg, None).unwrap_err().contains("brain on this computer"), "{m}");
         }
     }
 

@@ -960,6 +960,8 @@ pub struct Library {
     pub closed: bool,
     /// When the library was last asked (egui seconds), so a running job is followed every few seconds.
     pub last: f64,
+    /// The brain that reads passages for "Pull out facts here" (blank: your main brain).
+    pub reader: String,
 }
 
 impl Library {
@@ -1048,7 +1050,17 @@ impl Library {
                             if button(ui, Kind::Secondary, None, "Pull out facts here: try 200 passages").clicked() { facts = Some((pid.clone(), false, true)); }
                             if button(ui, Kind::Ghost, None, "All, here").clicked() { facts = Some((pid.clone(), true, true)); }
                         });
-                        ui.label(RichText::new("Uses your main brain on this computer. Free, but it holds the graphics card while it runs.").size(SMALL).color(t.muted));
+                        let brains = self.packs["brains"].as_array().cloned().unwrap_or_default();
+                        if brains.len() > 1 {
+                            let shown = brains.iter().find(|x| x["id"] == json!(self.reader)).or(brains.first()).map(|x| st(x, "name")).unwrap_or_default();
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Read with").size(SMALL).color(t.muted));
+                                egui::ComboBox::from_id_salt(format!("facts-brain-{pid}")).selected_text(shown).width(240.0).show_ui(ui, |ui| {
+                                    for x in &brains { ui.selectable_value(&mut self.reader, st(x, "id"), st(x, "name")); }
+                                });
+                            });
+                        }
+                        ui.label(RichText::new("Runs on this computer, 4 passages at a time. Free, but it holds the graphics card while it runs.").size(SMALL).color(t.muted));
                     }
                     if !rented.is_null() && job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
                         ui.horizontal(|ui| {
@@ -1070,7 +1082,7 @@ impl Library {
         }
         if let Some((id, on)) = toggle { self.out.push(post("switch", "/api/knowledge/packs/switch", json!({ "id": id, "on": on }))); }
         if let Some(id) = meaning { self.out.push(post("meaning", "/api/knowledge/packs/meaning", json!({ "id": id }))); }
-        if let Some((id, all, here)) = facts { self.out.push(post("facts", "/api/knowledge/packs/facts", json!({ "id": id, "all": all, "here": here }))); }
+        if let Some((id, all, here)) = facts { self.out.push(post("facts", "/api/knowledge/packs/facts", json!({ "id": id, "all": all, "here": here, "model": if here { self.reader.clone() } else { String::new() } }))); }
         if let Some(id) = remove { self.confirm_remove = None; self.out.push(post("remove", "/api/knowledge/packs/remove", json!({ "id": id }))); }
 
         divider(ui);

@@ -138,3 +138,20 @@ then the Wikipedia science sets.
 - On this computer (8 Dec, owner's pick: trial free on npc first): "Pull out facts here: try 200 passages" and "All, here" on each pack. POST {id, all, here: true}. It takes the main chat brain (models.bob; refuses serverless and cloud ids), starts its own Lab llama-server for the run (8192 context, one slot), sends each passage the same way (reasoning_effort "off") and stops the server after. It holds the graphics card while it runs, so on npc it goes through the job queue.
 - Tested with a fake brain (5 tests). Not checked in the app; no real run yet.
 - Next: a 200-passage trial on npc with the owner's Qwen 4 (packs on npc first), then the topic tree and name-based links, merging agreeing facts, shrinking packs to facts plus pointers, and a Lab item "Digest into knowledge". Working name for the knowledge base: Lightwell.
+
+## Lightwell database (8 Dec, owner's go)
+
+- Code map: `brain/src/lightwell.rs`, `brain/src/library_facts.rs` (brain/src/MAP.md); Library panel in `ui/src/panels.rs`.
+- SQLite file `<library>/lightwell.db`: table `facts` (pack, thing, property, value, unit, keys, tree path, source,
+  passage, disputed) and `packs` (stamp of each facts.jsonl). `sync` re-reads a facts.jsonl when its size or time
+  changes and drops packs that are gone; it runs before every lookup and after every facts job.
+- Lookup (`lightwell::search`, used by the lookup tool, GET /api/knowledge, Lab challenge and dials runs): exact
+  thing hits, then links 1 hop (`HOPS`, at most `MAX_HOPS` 2) that still match the question, at most 8; then
+  `library_embed::search`, minus passages that only repeat a given fact. Packs switched off are left out.
+- Facts job on this computer: `model` (any brain here, blank = main) and `slots` (default 4, at most 8). The Library
+  panel shows "Read with" when more than one brain is here.
+- Tested with fakes (lightwell 6 tests, library_facts parallel-equals-serial). Not checked in the app.
+- Next: the npc trial (35B, then the 4B on the same 200 passages; runner thread), then propose the owner's idea:
+  several 4Bs read each passage, agreed facts kept, the 35B judges only disagreements (two passes on one card).
+  Merging agreeing facts and normalising units, shrinking packs to facts plus pointers, the Lab item "Digest into
+  knowledge", and the public Lightwell page with sources and licences.

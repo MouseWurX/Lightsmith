@@ -37,6 +37,11 @@ lzma-rs = "0.3"
 # Why pdf-extract: "add a folder of your books" reads PDF books into the knowledge library on your computer. Pure Rust
 # (MIT, on lopdf), so no Poppler or other program has to be installed on Windows, Mac or Linux.
 pdf-extract = "0.12"
+# Why rusqlite: Lightwell (lightwell.rs), the knowledge database, keeps every pulled-out fact, where it sits in the
+# topic tree and what it names, in one SQLite file, so "thing + property" is an exact indexed lookup and links between
+# topics are a join, not a scan of every pack. SQLite is public domain, needs no server and any language reads the file.
+# "bundled" compiles SQLite's own C source with the crate (MIT), so nothing has to be installed on Windows, Mac or Linux.
+rusqlite = { version = "0.43", features = ["bundled"] }
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
 # memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
 [target.'cfg(unix)'.dependencies]

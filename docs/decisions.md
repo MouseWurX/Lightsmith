@@ -83,3 +83,16 @@ which one it replaces. Format: date, decision, why.
   starts on; `"knowledgeLookup": false` turns it off. Left at its default, the tool is offered only when a plugin's
   facts or a library pack are installed (then Topics and older chat are searched too), so a home with neither sends
   the same requests as before; switched on by hand, Topics and older chat alone are enough. Scores with lookup on stay labelled knowledge system tests, not the model's own.
+- **2026-12-08. Lightwell, the knowledge database, is SQLite beside the search index.** The owner's go: facts pulled
+  out of the packs go into one SQLite file (`<library>/lightwell.db`, rusqlite with SQLite bundled, so nothing is
+  installed), with each fact's place in a topic tree and links between topics by name. A link exists only while both
+  ends are in the database, so dropping a pack drops its links. tantivy stays for finding passages by words and
+  meaning, which SQLite's own text search ranks worse. Lookup order: exact table hits (a thing the question names)
+  first, then links one hop by default and two at most (six hops reach any topic, so further is noise), each hop's
+  fact still matching the question, about 8 fact lines at most; then word and meaning search. The `facts.jsonl`
+  files stay the plain record any program can read; the database is an index over them and is rebuilt from them. On
+  by default, as part of Look up knowledge.
+- **2026-12-08. Pulling out facts reads several passages at once.** On this computer the job starts its own server
+  with 4 slots (at most 8) and reads 4 passages side by side; the pack comes out in passage order, the same as one at
+  a time. The reading brain can be any brain on this computer, not only the main one, so a small and a large brain
+  can be compared on the same passages. Speed gain unproven in our lab, as we have yet to test (the npc trial).
