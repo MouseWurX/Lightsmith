@@ -14,6 +14,7 @@ pub mod catalog;
 pub mod chat_export;
 pub mod chat_writes;
 pub mod chats;
+pub mod cloud_brains;
 pub mod core_config;
 pub mod crypto;
 pub mod history;
@@ -22,6 +23,8 @@ pub mod days;
 pub mod everyday;
 pub mod files;
 pub mod forge;
+pub mod forge_ways;
+pub mod forge_run;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -31,22 +34,61 @@ pub mod helpers;
 pub mod refs;
 pub mod routines;
 pub mod rent;
+pub mod routine_run;
 pub mod rooms;
 pub mod safety;
 pub mod home;
 pub mod host;
 pub mod js;
+pub mod knowledge;
+pub mod library;
+pub mod skills;
+pub mod library_get;
+pub mod lab_bench_import;
+pub mod lab_harbor;
+pub mod library_embed;
 pub mod logbook;
+pub mod engine_keeper;
+pub mod loops;
 pub mod maestro;
 pub mod model_writes;
 pub mod lab;
+pub mod lab_cut;
 pub mod lab_gguf;
 pub mod lab_guard;
-pub mod lab_home;
-pub mod lab_jobs;
+pub mod lab_hf;
+pub mod lab_learn;
 pub mod lab_library;
+pub mod lab_library_add;
+pub mod lab_play;
+pub mod lab_context;
+pub mod lab_diffusion;
+pub mod lab_full;
+pub mod lab_senses;
+pub mod lab_train;
+pub mod lab_turbo;
+pub mod lab_home;
+pub mod lab_home_run;
+pub mod lab_survey;
+pub mod lab_queue;
+pub mod lab_merge;
+pub mod lab_jobs;
 pub mod lab_pages;
 pub mod lab_plans;
+pub mod lab_quality;
+pub mod lab_quiz;
+pub mod lab_packs;
+pub mod lab_peek;
+pub mod lab_steps;
+pub mod lab_challenge;
+pub mod lab_export;
+pub mod lab_filter;
+pub mod lab_ladder;
+pub mod lab_lineage;
+pub mod lab_heal;
+pub mod lab_spec;
+pub mod lab_wicktrim;
+pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
 pub mod lab_view;
@@ -70,12 +112,16 @@ pub mod voice;
 pub mod voice_run;
 pub mod painter_run;
 pub mod runner;
+pub mod no_data_out;
 pub mod wave;
 pub mod engine;
 pub mod engine_install;
+pub mod workshop;
+pub mod zip;
 pub mod status;
 pub mod zone;
 pub mod storybook;
+pub mod serverless;
 
 use serde_json::Value;
 
@@ -216,6 +262,15 @@ pub struct Brain {
     /// brain.lastActivity (milliseconds since 1970): when this brain started, then the last POST but quitting. The chat
     /// desk keeps its own for the end of a turn and the queue; GET /api/idle counts from the later of the two.
     pub last_activity: std::sync::Arc<std::sync::atomic::AtomicI64>,
+    /// The brain's background work (loops.rs): started by start_groups for the cut-over groups bob-core runs, ended by
+    /// stop.
+    pub loops: std::sync::Arc<loops::Loops>,
+    /// The routines runner (group "routines-run"), made on first use.
+    pub routines: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<routine_run::Runner>>>,
+    /// The engine keeper (group "engine-keeper"), made on first use.
+    pub engine_keeper: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<engine_keeper::Keeper>>>,
+    /// The Lab's run list and its one job (lab_run.rs), shared by every twin.
+    pub lab: lab_run::Lab,
 }
 
 fn now_ms() -> i64 {
@@ -225,13 +280,13 @@ fn now_ms() -> i64 {
 impl Brain {
     pub fn new(home: Home) -> Self {
         zone::use_system_zones();
-        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()) }
+        Brain { home, machine: Machine::this_computer(), engine: engine::Engines::default(), outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default() }
     }
 
     /// A brain on a given computer, for tests.
     pub fn with_machine(home: Home, machine: Machine) -> Self {
         let engine = engine::Engines::on(machine.platform.clone());
-        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()) }
+        Brain { home, machine, engine, outside: std::sync::Arc::new(outside::Real), agent: Default::default(), agent_engine: None, fetch: std::sync::Arc::new(outside::Curl), shop: Default::default(), keeper: Default::default(), box_cache: Default::default(), voices: Default::default(), last_activity: std::sync::Arc::new(now_ms().into()), loops: Default::default(), routines: Default::default(), engine_keeper: Default::default(), lab: Default::default() }
     }
 
     /// Bob's locked box as Node holds it: its key when the computer's key keeper hands it back.
@@ -289,8 +344,38 @@ impl Brain {
         }
     }
 
+    /// The routines runner (group "routines-run"), made on first use with the real steps.
+    pub fn routines(&self) -> std::sync::Arc<routine_run::Runner> {
+        self.routines.get_or_init(|| std::sync::Arc::new(routine_run::Runner::new(self, routine_run::real_deps()))).clone()
+    }
+
+    /// The engine keeper (group "engine-keeper"), made on first use with the real outside.
+    pub fn engine_keeper(&self) -> std::sync::Arc<engine_keeper::Keeper> {
+        self.engine_keeper.get_or_init(|| std::sync::Arc::new(engine_keeper::real(self))).clone()
+    }
+
+    /// Starts the background work of the groups bob-core runs (off by default: nothing starts unless its group is
+    /// named): the routines' minute look ("routines-run") and the engine keeper ("engine-keeper").
+    pub fn start_groups(&self, groups: &[String]) {
+        let on = |g: &str| groups.iter().any(|x| x == g);
+        if on("routines-run") {
+            routine_run::start(self);
+        }
+        if on("engine-keeper") {
+            engine_keeper::start(self);
+        }
+    }
+
+    /// Stops the brain's background work and waits for it to end, and lets go of the small brain's engine.
+    pub fn stop(&self) {
+        self.loops.stop();
+        if let Some(r) = self.routines.get() {
+            r.engines.beside.stop();
+        }
+    }
+
     pub fn twin(&self) -> Brain {
-        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone() }
+        Brain { home: self.home.clone(), machine: self.machine.clone(), engine: engine::Engines::on(self.machine.platform.clone()), outside: self.outside.clone(), agent: self.agent.clone(), agent_engine: self.agent_engine, fetch: self.fetch.clone(), shop: self.shop.clone(), keeper: self.keeper.clone(), box_cache: self.box_cache.clone(), voices: self.voices.clone(), last_activity: self.last_activity.clone(), loops: self.loops.clone(), routines: self.routines.clone(), engine_keeper: self.engine_keeper.clone(), lab: self.lab.clone() }
     }
 
     /// Bob's settings as Node holds them in memory (cfg): src/config.js loadConfig ported in config.rs, with
@@ -338,6 +423,15 @@ pub const ROUTES: &[Route] = &[
     Route { group: "chats", method: "GET", path: "/api/topics/forget-preview", handle: housekeeping::get_forget_preview },
     Route { group: "settings", method: "GET", path: "/api/settings", handle: settings::handle },
     Route { group: "status", method: "GET", path: "/api/status", handle: status::status },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge", handle: knowledge::get_knowledge },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/packs", handle: library::get_packs },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/import", handle: library::post_import },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/switch", handle: library::post_switch },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/remove", handle: library::post_remove },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/folder", handle: library_get::post_folder },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/meaning", handle: library_embed::post_meaning },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/sources", handle: library_get::get_sources },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/sources/get", handle: library_get::post_get },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
     Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
     Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
@@ -346,6 +440,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "models", method: "GET", path: "/api/idle", handle: models::get_idle },
     Route { group: "models", method: "GET", path: "/api/presets", handle: brains::presets },
     Route { group: "models", method: "GET", path: "/api/cloud", handle: brains::cloud },
+    Route { group: "models", method: "GET", path: "/api/cloud-brains", handle: cloud_brains::get_list },
     Route { group: "catalog", method: "GET", path: "/api/catalog/latest", handle: catalog::latest },
     Route { group: "setup", method: "GET", path: "/api/engines/check", handle: setup::engines_check },
     Route { group: "setup", method: "GET", path: "/api/capabilities", handle: setup::get_capabilities },
@@ -375,6 +470,9 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab", method: "GET", path: "/api/lab/measures", handle: lab::get_measures },
     Route { group: "lab", method: "GET", path: "/api/lab/brain-scores", handle: lab::get_brain_scores },
     Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
+    // Run lineage and the lesson ledger (lab_lineage.rs): Lightsmith only, no Node route; reads files only.
+    Route { group: "lab", method: "GET", path: "/api/lab/lineage", handle: lab_lineage::get_lineage },
+    Route { group: "lab", method: "GET", path: "/api/lab/specs", handle: lab_spec::get_specs },
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
     Route { group: "lab-live", method: "GET", path: "/api/lab/lessons", handle: lab::get_lessons },
@@ -403,26 +501,58 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/engine", handle: lab_jobs::engine },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/forge/allow", handle: lab_jobs::forge_allow },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/import", handle: lab_jobs::mypack_import },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/benchmarks/import", handle: lab_bench_import::post_import },
+    Route { group: "lab-writes", method: "GET", path: "/api/lab/benchmarks/sets", handle: lab_bench_import::get_sets },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/delete", handle: lab_jobs::mypack_delete },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/challenge/log", handle: lab_jobs::challenge_log },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set", handle: lab_jobs::set_view },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set/remove", handle: lab_jobs::set_remove },
+    // The lesson filter, hand review and never-train mark (lab_filter.rs): Lightsmith only, no Node counterpart.
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter", handle: lab_filter::filter },
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/mark", handle: lab_filter::mark },
+    Route { group: "lab-filter", method: "POST", path: "/api/lab/filter/never-train", handle: lab_filter::never_train_route },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/ladder/delete", handle: lab_jobs::ladder_delete },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/use", handle: lab_jobs::use_run },
     // Stopping the Lab's jobs (lab_jobs.rs), cut-over: the Lab's job and Peek inside's engine are Node's memory, and a
     // running step is a program Node started (stopping one answers 501 by name).
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/stop", handle: lab_jobs::stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_jobs::peek_stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_jobs::step_stop },
-    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_jobs::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/start", handle: lab_run::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/stop", handle: lab_run::stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/challenge", handle: lab_challenge::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder", handle: lab_ladder::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/heal", handle: lab_heal::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wicktrim", handle: lab_wicktrim::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/build/survey", handle: lab_survey::build_survey },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/queue", handle: lab_queue::queue_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/stop", handle: lab_peek::peek_stop },
+    // Peek inside's questions on a held Brain Engine, the expert switch in the brain file, and the usage map's job
+    // (lab_peek.rs).
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/ask", handle: lab_peek::peek_ask },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/peek/switch", handle: lab_peek::peek_switch },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/usage/start", handle: lab_peek::usage_start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/stop", handle: lab_steps::step_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/stop", handle: lab_steps::protocol_stop },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/step/run", handle: lab_steps::step_run_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/protocol/run", handle: lab_steps::protocol_run },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/pipeline/go", handle: lab_steps::pipeline_go_route },
     // The Forge tab (forge.rs): the ways to make a brain, the Forge's past runs and brains, the lesson library's parts,
     // and the purchase card, from files (can switch on now; a run started from the Lab whose process is on record
     // answers 501). Writing a plan and saving it are cut-over (its start switch is lab_jobs.rs). Starting and
     // stopping a run and looking up Hugging Face stay Node's.
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
+    // The rental watchdog's own files (forge_ways.rs): download floor, quiet stop, why a run stopped. New in Lightsmith.
+    Route { group: "forge", method: "GET", path: "/api/lab/forge/watchdog", handle: forge_ways::get_watchdog },
+    // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
+    Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
+    // Starting and stopping a run from Lightsmith's own Lab (forge_run.rs): the purchase card's press, and Stop.
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/start", handle: forge_run::post_start },
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/stop", handle: forge_run::post_stop },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
     // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
     // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the
@@ -439,6 +569,35 @@ pub const ROUTES: &[Route] = &[
     Route { group: "rent-writes", method: "POST", path: "/api/rent/check", handle: rent::post_check },
     Route { group: "rent-writes", method: "POST", path: "/api/rent/answer", handle: rent::post_answer },
     Route { group: "rent-writes", method: "POST", path: "/api/rent/forget", handle: rent::post_forget },
+    // Big open models on RunPod serverless with Lamplight (Lightsmith's own; off by default).
+    Route { group: "serverless", method: "GET", path: "/api/serverless", handle: serverless::get_view },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/wake", handle: serverless::post_wake },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/status", handle: serverless::post_status },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/create", handle: serverless::post_create },
+    Route { group: "serverless", method: "POST", path: "/api/serverless/use", handle: serverless::post_use },
+    // The Learn tab's experiments and Guard rails practice's sandbox turn on the brain Rust's own engine holds
+    // (lab_learn.rs), and the lesson library's Add a set (lab_library_add.rs).
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/learn/*", handle: lab_learn::learn },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/guard/chat", handle: lab_learn::guard_chat },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/library/add", handle: lab_library_add::library_add },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/match", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/check", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/attach", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/try", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/measure", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/noeyes", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/plan", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/save", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/lessons", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/senses/forget", handle: lab_senses::senses_route },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/turbo/*", handle: lab_play::pages_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/context/*", handle: lab_play::pages_post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/diffusion/try", handle: lab_diffusion::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/diffusion/stop", handle: lab_diffusion::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/look", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/get", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/stop", handle: lab_full::post },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/full/add", handle: lab_full::post },
     // The Lab's plans (lab_plans.rs): what a job would do and what stands in its way, from the brain files, the lesson
     // sets and the Forge. Cut-over (group "lab-plans"): the estimate reads the run list Node holds in memory, and the
     // plans go with the jobs they plan.
@@ -447,6 +606,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-plans", method: "POST", path: "/api/lab/write/plan", handle: lab_plans::write_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/build/plan", handle: lab_plans::build_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/ladder/plan", handle: lab_plans::ladder_plan },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/heal/plan", handle: lab_heal::plan_route },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/wicktrim/plan", handle: lab_wicktrim::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/step/check", handle: lab_plans::step_check },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },
     // The usage map's counts read back (lab_usage.rs): the lists, Peek inside's map and the cut recipes. Cut-over: Peek
@@ -515,6 +676,11 @@ pub const ROUTES: &[Route] = &[
     // The Routines Hand's editor and Settings row (routines.rs). Cut-over: GET reads the routine files but also deletes
     // run records past the newest 50, as Node does, and Node keeps the runs going in memory; the writes are Node's
     // until it leaves. Running a routine is not ported (501).
+    // Running routines (routine_run.rs), cut-over: Run now, Test, Stop, the runs going and the once-a-minute look at
+    // what starts each routine are held in memory by whichever side runs them. Listed first, so with this group on it
+    // answers /api/routines in place of the "routines" group (whose store and checks it uses).
+    Route { group: "routines-run", method: "GET", path: "/api/routines", handle: routine_run::get_routines },
+    Route { group: "routines-run", method: "POST", path: "/api/routines", handle: routine_run::post_routines },
     Route { group: "routines", method: "GET", path: "/api/routines", handle: routines::get_routines },
     Route { group: "routines", method: "POST", path: "/api/routines", handle: routines::post_routines },
     Route { group: "everyday", method: "GET", path: "/api/everyday/today", handle: everyday::get_today },
@@ -591,6 +757,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "model-writes", method: "POST", path: "/api/models/download", handle: model_writes::download },
     Route { group: "model-writes", method: "POST", path: "/api/models/role", handle: model_writes::pick },
     Route { group: "model-writes", method: "POST", path: "/api/models/use", handle: model_writes::pick },
+    Route { group: "model-writes", method: "POST", path: "/api/cloud-brains/use", handle: cloud_brains::use_brain },
     Route { group: "model-writes", method: "POST", path: "/api/models/cancel", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/pause", handle: model_writes::downloads },
     Route { group: "model-writes", method: "POST", path: "/api/models/resume", handle: model_writes::downloads },
@@ -608,8 +775,12 @@ pub const ROUTES: &[Route] = &[
 pub const ALWAYS: &[&str] = &["config"];
 
 /// The groups that exist, for checking --rust.
+/// Cut-over groups with no routes of their own: background work that starts only when bob-core runs the group
+/// (Brain::start_groups), or a change to how another group's routes behave.
+pub const BACKGROUND_GROUPS: &[&str] = &["engine-keeper"];
+
 pub fn groups() -> Vec<&'static str> {
-    let mut g: Vec<&str> = ROUTES.iter().map(|r| r.group).collect();
+    let mut g: Vec<&str> = ROUTES.iter().map(|r| r.group).chain(BACKGROUND_GROUPS.iter().copied()).collect();
     g.dedup();
     g.sort();
     g.dedup();

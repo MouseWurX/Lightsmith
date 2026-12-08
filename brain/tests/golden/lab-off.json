@@ -4081,5 +4081,75 @@
       "recordings": [],
       "live": null
     }
+  },
+  "POST /api/lab/context/plan {}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/context/use {\"brain\":\"x\"}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/diffusion/stop {}": {
+    "status": 403,
+    "body": {
+      "error": "The Computer Science Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/diffusion/try {}": {
+    "status": 403,
+    "body": {
+      "error": "The Computer Science Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/full/look {}": {
+    "status": 403,
+    "body": {
+      "error": "The Computer Science Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/full/stop {}": {
+    "status": 403,
+    "body": {
+      "error": "The Computer Science Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/guard/chat {\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/learn/tokens {\"text\":\"Hi\"}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/use {\"brain\":\"x\"}": {
+    "status": 403,
+    "body": {
+      "error": "The Lab is off."
+    },
+    "files": {}
   }
 }

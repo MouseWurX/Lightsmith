@@ -353,3 +353,22 @@ fn the_three_tools_open_in_the_lab_page() {
     assert_eq!(h.brain.calls("GET", "/api/lab/context").len(), 1);
     assert_eq!(h.brain.calls("GET", "/api/lab/turbo").len(), 1);
 }
+
+#[test]
+fn ladder_shows_kld_and_the_quality_bar() {
+    let l = json!({ "brain": { "name": "Gemma" }, "kldVs": "BF16", "bar": { "pass": 3, "check": 5 }, "rows": [
+        { "label": "Q8", "sizeGB": 1.1, "score": 71, "tps": 88.5, "ppl": 10.1, "rel": 1.0, "verdict": "same quality", "kld": 0.0012, "sameTop": 99.1, "step": 1.0, "bar": "passes" },
+        { "label": "Q4", "sizeGB": 0.6, "score": 66, "tps": 120, "ppl": 10.5, "rel": 1.04, "verdict": "a little worse", "kld": 0.031, "sameTop": 95.0, "step": 3.96, "bar": "jobs check" },
+        { "label": "Q2", "sizeGB": 0.4, "score": 40, "tps": 150, "ppl": 14.0, "rel": 1.39, "verdict": "falls apart", "kld": null, "sameTop": null, "step": 33.33, "bar": "fails" } ] });
+    let t = ladder::ladder_table(&l);
+    assert_eq!(&t.head[7..], ["KLD vs BF16", "Same top token", "PPL vs level above", "Quality bar"]);
+    assert_eq!(&t.rows[1][7..], ["0.0310", "95.0%", "+4.0%", "Needs a jobs check"]);
+    assert_eq!(&t.rows[2][7..], ["-", "-", "+33.3%", "Fails"]);
+    assert!(t.note.contains("at most 3% worse") && t.note.contains("up to 5%"), "{}", t.note);
+    assert_eq!(ladder::bar_line(t_rows(&l)), "Q4 needs a held-out jobs check before use: run Held-out jobs on it in Benchmarks. Quality bar: Q2 fails (too much worse than the level above).");
+    // An older ladder, with no KLD and no bar, keeps its seven columns.
+    let old = json!({ "brain": { "name": "Old" }, "rows": [{ "label": "Q8", "ppl": 10.1 }] });
+    assert_eq!(ladder::ladder_table(&old).head.len(), 7);
+}
+
+fn t_rows(l: &Value) -> &[Value] { l["rows"].as_array().unwrap() }

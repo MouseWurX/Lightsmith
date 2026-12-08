@@ -203,6 +203,19 @@ pub fn mtp_args(gguf_file: &Path) -> Vec<String> {
         None => vec![],
     }
 }
+/// Lamplight's first release that runs Qwen 4's (qwen4exp) MTP head (its own release number, be_no). Dec 6 2026 on
+/// npc, builds 12614 and 12617 (up to Lamplight 48) left during the fit step, and with --fit off crashed (access
+/// violation) once the model was in, every time `--spec-type draft-mtp` was given. Lamplight 49 carries the fix
+/// (patch 0300, cuda-arange-check, per its PATCHES-Lamplight.md). Speed gain unproven in our lab, as we have yet to test.
+pub const QWEN4_MTP_FROM_BUILD: Option<u64> = Some(49);
+/// The engine can run this model's MTP head (false only for Qwen 4 before the fixed Lamplight). `be` is Lamplight's
+/// own release number (be_no).
+pub fn mtp_engine_ready(info: Option<&gguf::Info>, be: u64) -> bool {
+    if !info.is_some_and(|i| i.arch.eq_ignore_ascii_case("qwen4exp")) {
+        return true;
+    }
+    matches!(QWEN4_MTP_FROM_BUILD, Some(n) if be >= n)
+}
 pub const TURBO_EVERYDAY_MAX: i64 = 3;
 pub fn spec_gate_env(env: &Env) -> Env {
     if env.contains_key("LLAMA_SPEC_GATE") && !env["LLAMA_SPEC_GATE"].is_empty() {

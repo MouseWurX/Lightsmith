@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 exclude = ["third_party"]
-members = ["talk", "quick", "term", "core", "brain", "ui", "shell", "app", "pages/chat", "pages/lab", "pages/plugins", "pages/settings", "pages/data"]
+members = ["talk", "quick", "term", "core", "brain", "ui", "shell", "app", "pages/chat", "pages/lab", "pages/plugins", "pages/settings", "pages/tools", "pages/files", "pages/models", "pages/help", "pages/data", "cloud/runpod-worker/health"]
 
 # Small programs: optimised for size, one unit, no unwinding.
 [profile.release]

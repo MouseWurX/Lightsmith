@@ -1,0 +1,24 @@
+# brain/tests: map
+
+The brain's integration tests. Most compare Lightsmith with Bob's Node brain on the same input (parity); the rest run
+against fakes on this computer, never the internet or the real machine.
+
+| File | What it checks |
+|---|---|
+| `parity.rs` | Every API answer equals Bob's Node brain on the same home folder (`homes/`, `golden/`). |
+| `prompts.rs` | Every request the agent sends to the model server, rebuilt from a recorded chat, byte for byte (`prompts/cases.json`, `golden/prompts/`). Also the chat memory tests: `a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk`, `a_turn_too_big_for_its_memory_sets_old_results_aside`. |
+| `live.rs` | The live chat loop (`agent::live`) against the same recordings: requests, events, saved chats, the older file, Undo records. Deliberate differences from Node: `deliberate` (thinking on Max), `CHUNK_TRIM` (chat trimmed in chunks). |
+| `checks.rs` | The loop's guards against Node's own answers (`golden/checks.json`). |
+| `engine_args.rs`, `engine_life.rs`, `engine_installs.rs` | The engine's command line, its start, wait and stop with a fake server, and installs against a fake GitHub (`engine/`). |
+| `mtp_args.rs` | MTP on the command line: Qwen 4's head is asked only of Lamplight 49 and later; older ones crash on it (`extras::QWEN4_MTP_FROM_BUILD`). |
+| `memory_ladder_live.rs` | The memory ladder against a real llama-server; skipped unless `LIGHTSMITH_TEST_SERVER` and `LIGHTSMITH_TEST_BRAIN` are set. |
+| `model_safety.rs` | Blocked uploaders and unsafe chat templates refused before the engine starts. |
+| `downloads.rs` | The model shop's downloads against a fake Hugging Face. |
+| `lab_gguf.rs` | The Lab's GGUF reader against Bob's (`lab/`). |
+| `lab_run.rs` | The Lab's jobs with fake engines (its own program copied in as each one). Heal and WickTrim: `heal_and_wicktrim_wait_for_their_recipes`, `a_heal_after_a_cut_and_a_wicktrim_job`, `a_heal_stopped_and_one_that_fails`, with the fake recipe program `lab-recipe`. |
+| `painter_args.rs`, `voice_args.rs` | Picture and voice programs and requests against Bob's (`painter/`, `voice/`). |
+| `routines.rs` | Routines where parity can't compare (random ids, not ported parts). |
+| `no_data_out.rs` | Every program the brain starts gets the no-data-out switches. With `--ignored`: network recording, real npm, Hugging Face and Gradio pointed at a recorder must try nothing. |
+
+Folders: `golden/` (Node's answers and recordings), `homes/` (test home folders), `prompts/` (the recorder and its
+cases), `support/` (shared helpers), and one folder of inputs per area (`engine/`, `lab/`, `painter/`, `voice/`).
