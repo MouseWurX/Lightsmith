@@ -92,7 +92,15 @@ def ask(url, model, prompt):
             "cut": choice.get("finish_reason") == "length", "seconds": round(time.time() - t0, 2)}
 
 
+NUMBER_WORDS = {"zero": 0, "no": 0, "one": 1, "single": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+                "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+
+
 def right(q, reply):
+    if q["number"] is not None and q["number"] <= 12:
+        for w in re.findall(r"[a-z]+", reply.lower()):
+            if NUMBER_WORDS.get(w) == q["number"] and w != "no":
+                return True
     if q["number"] is None:
         first = q["answer"].split()[0].lower()
         return first in reply.lower()

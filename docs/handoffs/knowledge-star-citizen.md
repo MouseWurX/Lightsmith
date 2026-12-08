@@ -33,7 +33,20 @@ week"), bringing back small pieces near the end of the prompt so the engine's ca
   (unp4k and unforge, scdatatools, the Star Citizen Wiki's scunpacked, scdatadumper), so facts always match the
   installed patch, with the sites for cross-checking. Licences unchecked, untested. Needs Squeak's go.
 
-## Weak-spot quiz (ready, not run yet)
+## Weak-spot quiz: first result (Dec 8, 2026, npc)
+
+Qwen4-35B-A3B Uncensored IQ4_XS on Lamplight, 16K context, effort low, no answer cap; 813 s for 200 answers, median
+1.4 s each. The lookup put the right fact in its top 5 for 100/100.
+
+| | Right |
+|---|---|
+| Alone | 6/100 (two answers thought past 2 minutes and filled the context without answering) |
+| With lookup | 99/100 (95 as first graded; 4 crew answers written in words, now accepted; one real miss: Hurricane crew) |
+
+So the model barely knows ship numbers on its own, and lookup fixes almost all of it. That is the gain the rules ask
+for before a feature may be on.
+
+## Weak-spot quiz (how to run)
 
 pages/plugins/tools/sc-quiz/: 100 questions (maker, cargo, SCM and top speed, minimum crew, quantum fuel; about 17
 each), seeded from ships.jsonl. The keyword lookup puts the right fact in its top 5 for all 100 (checked here). To
