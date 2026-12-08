@@ -851,9 +851,9 @@ impl ToolsPage {
                         ui.label(RichText::new(&self.mcp.preset_note).size(SMALL).color(t.muted));
                     }
                 }
-                field(ui, "Name", &mut self.mcp.name, "Blender");
+                field(ui, "Name", &mut self.mcp.name, "My app");
                 field(ui, "Program (stdio)", &mut self.mcp.program, "uvx");
-                field_multi(ui, "Arguments, one per line", &mut self.mcp.args, "blender-mcp", 2);
+                field_multi(ui, "Arguments, one per line", &mut self.mcp.args, "my-mcp-server", 2);
                 field(ui, "Or address (HTTP)", &mut self.mcp.url, "http://127.0.0.1:8000/mcp");
                 ui.add_space(SPACE[1]);
                 if button(ui, Kind::Primary, None, "Add server").clicked() {

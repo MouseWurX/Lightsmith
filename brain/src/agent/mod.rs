@@ -31,7 +31,9 @@ pub mod live;
 pub mod my_docs;
 pub mod calendar;
 pub mod prompt;
+pub mod remote;
 pub mod request;
+pub mod run_code;
 pub mod run_tools;
 pub mod self_help;
 pub mod setup_offer;
@@ -209,7 +211,8 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/quickOnCpu"), "Quick answers on CPU"),
         (set("/laptopMode"), "Laptop mode"),
         (on("/brainCtxOn"), "a chat memory size picked for a brain"),
-        (set("/sessionCtx"), "a chat memory size picked for a session"),
+        // Size (sessionCtx) is honoured: sessions other than Normal are refused above, and Normal's size is the chat
+        // memory a Low step and the wake load the brain with (flow::low_ctx).
         (set("/sessionBrains"), "session brains (Deep thinking, Quick, Gaming)"),
         (on("/allTools"), "Send all tools"),
         (on("/quickFollowUps"), "Quick follow-ups in long chats"),
@@ -233,7 +236,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/docTools") && on("/docMeaning"), "Semantic document search (doc-index.js)"),
         (on("/docTools") && on("/docPlaces"), "Cite page and line (doc-more.js)"),
         (set("/notesFolders"), "notes folders (Search notes apps, doc-more.js)"),
-        (on("/sandboxCode"), "Code sandbox"),
         (on("/parts3d"), "3D parts"),
         (on("/model3d"), "Pictures to 3D models"),
         (on("/howtos"), "Learn how-tos"),

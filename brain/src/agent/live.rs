@@ -72,10 +72,10 @@ pub struct EngineLink {
 
 impl Link for EngineLink {
     fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
-        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false })
+        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false, embed: false })
     }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
-        let o = crate::engine::Opts { ctx, cpu: false };
+        let o = crate::engine::Opts { ctx, cpu: false, embed: false };
         if self.engines.main.is_loaded(model, &o) {
             return Ok(());
         }
@@ -1536,7 +1536,7 @@ impl Desk {
         let (keep, ctx) = match flow::one_brain_ctx(cfg, held) {
             Some(None) => (true, None),
             Some(size) => (false, size),
-            None => (false, Some(flow::LOW_CTX)),
+            None => (false, Some(flow::low_ctx(cfg))),
         };
         if !keep && !link.loaded(&model, ctx) {
             self.set_state("waking", "Waking up...", Some(json!(model)), None);
@@ -1593,7 +1593,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, rows: Default::default(), quiet: false, free_searches: Default::default() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, rows: Default::default(), quiet: false, free_searches: Default::default(), cloud_said: false };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -2111,6 +2111,8 @@ struct Live<'a> {
     offers: &'a Mutex<Vec<Offer>>,
     /// The desk, for the status line and the job's line in Tasks.
     desk: &'a Desk,
+    /// The "this chat goes to ..." line was shown this turn (cloud_brains.rs).
+    cloud_said: bool,
     job: String,
     /// The copy wearing a hat now (the hat event names it).
     copy: String,
@@ -2504,9 +2506,11 @@ impl Driver for Live<'_> {
         }
         let model = body["model"].as_str().unwrap_or("").to_string();
         let ctx = body.get("max_tokens").and_then(Value::as_u64);
+        // A cloud brain (cloud_brains.rs): nothing loads here; the request goes to its service (remote.rs).
+        let cloud = if crate::cloud_brains::is_cloud(&model) || crate::serverless::is_serverless(&model) { Some(self.cloud_remote(&model, review)?) } else { None };
         if review {
             // brain-hats.js: a review brain that still has to load has its own load line and a quiet hat line.
-            if !self.link.loaded(&model, ctx) {
+            if cloud.is_none() && !self.link.loaded(&model, ctx) {
                 return unsupported("a reviewer copy whose brain has to load first (the moot's load line)");
             }
         } else {
@@ -2519,7 +2523,7 @@ impl Driver for Live<'_> {
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
             desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": if from.is_some() { "swap" } else { "load" }, "from": from.clone().unwrap_or_default() })));
         };
-        if self.link.ensure(&model, ctx, &mut said).is_err() {
+        if cloud.is_none() && self.link.ensure(&model, ctx, &mut said).is_err() {
             return unsupported("a brain that didn't load (Node's load retries and fallback brain)");
         }
         if !review {
@@ -2557,9 +2561,24 @@ impl Driver for Live<'_> {
             }
         };
         let text = serde_json::to_string(body).unwrap_or_default();
-        let got = stream::chat(self.link.port(), &text, &self.link.wait(), self.stop, &mut on);
+        let asked_at = std::time::Instant::now();
+        let got = match &cloud {
+            Some((r, fetch)) => super::remote::chat(fetch.as_ref(), r, body, self.stop, &mut on),
+            None => stream::chat(self.link.port(), &text, &self.link.wait(), self.stop, &mut on),
+        };
+        // A serverless endpoint bills while it works: each request's time goes in the ledger as an estimate.
+        if crate::serverless::is_serverless(&model) {
+            if let Some(env) = self.env.clone() {
+                let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+                if let Ok((_, t)) = crate::serverless::remote_for(&env.cfg, &model, &|k| key(k)) {
+                    crate::serverless::record_chat(&env.cfg, &t, asked_at.elapsed().as_millis() as f64, false);
+                }
+            }
+        }
         let got = match got {
             Ok(g) => g,
+            // A cloud brain's failure is something the person can act on (a key, the service's limits): said as it is.
+            Err(Fail::Lost(why) | Fail::Server(why)) if cloud.is_some() => return super::stop_plainly(format!("The cloud brain didn't answer: {why}")),
             Err(Fail::Stopped) => return unsupported("Stopped."),
             Err(Fail::Lost(why)) => return unsupported(format!("an engine that was lost mid-reply ({why}; Node loads it again and asks once more)")),
             Err(Fail::Server(why)) => return unsupported(format!("an error from the engine ({why})")),
@@ -2642,6 +2661,52 @@ impl Driver for Live<'_> {
 }
 
 impl Live<'_> {
+    /// Where a cloud brain answers and the way to the web to reach it, or why it can't be used (said plainly). The
+    /// first request of a turn on a cloud brain says where the chat is going (cloud_brains.rs where_line).
+    fn cloud_remote(&mut self, model: &str, review: bool) -> Built<(super::remote::Remote, Arc<dyn crate::outside::Fetch>)> {
+        let Some(env) = self.env.clone() else { return unsupported("a cloud brain without the settings") };
+        let Some((fetch, _)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported("a cloud brain without a way to the web") };
+        let key = self.desk.inner.web_keys.lock().unwrap().clone().unwrap_or_else(super::web::no_keys);
+        if crate::serverless::is_serverless(model) {
+            // A rented Lamplight endpoint (serverless.rs): woken before the first request of the turn, which can take
+            // minutes while a worker starts and loads the model.
+            let (r, t) = match crate::serverless::remote_for(&env.cfg, model, &|k| key(k)) {
+                Ok(x) => x,
+                Err(why) => return super::stop_plainly(why),
+            };
+            if !self.cloud_said {
+                self.cloud_said = true;
+                if !review {
+                    (self.emit)(json!({ "type": "announce", "text": crate::serverless::waking_line(&t) }));
+                }
+                let started = std::time::Instant::now();
+                let stop = self.stop;
+                let woke = crate::serverless::wake_with(
+                    &mut || if stop.load(std::sync::atomic::Ordering::SeqCst) { crate::serverless::Health::Refused("Stopped.".into()) } else { crate::serverless::ping_via(fetch.as_ref(), &t.base, &t.key) },
+                    crate::serverless::WAKE_LIMIT,
+                    &|d| std::thread::sleep(d),
+                    &mut |_, _| {},
+                );
+                crate::serverless::record_chat(&env.cfg, &t, started.elapsed().as_millis() as f64, true);
+                if let crate::serverless::Woke::NotReady { why, .. } = woke {
+                    return super::stop_plainly(format!("{} did not start: {why}", t.name));
+                }
+            }
+            return Ok((r, fetch));
+        }
+        let r = match crate::cloud_brains::remote(&env.cfg, model, &|k| key(k)) {
+            Ok(r) => r,
+            Err(why) => return super::stop_plainly(why),
+        };
+        if !self.cloud_said && !review {
+            self.cloud_said = true;
+            if let Some((b, s)) = crate::cloud_brains::find(model) {
+                (self.emit)(json!({ "type": "announce", "text": crate::cloud_brains::where_line(b, s) }));
+            }
+        }
+        Ok((r, fetch))
+    }
+
     /// fetch_page and web_search through the desk's way to the web, with Stop cutting a request under way.
     fn web(&self, env: &Env, name: &str, args: &Value) -> Built<Result<String, String>> {
         let Some((fetch, state)) = self.desk.inner.web.lock().unwrap().clone() else { return unsupported(format!("running the {name} tool without a way to the web")) };

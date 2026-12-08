@@ -73,17 +73,56 @@ pub fn steps(lab: &Value) -> Vec<(String, String)> { arr(lab, "ladderSteps").ite
 /// One ladder from the Lab view as a table (Bob's `table(l)`), for the page and for Save.
 pub fn ladder_table(l: &Value) -> Table {
     let name = l.get("brain").map(|x| s(x, "name")).unwrap_or("");
+    let rows = arr(l, "rows");
+    // KLD and same top word, on ladders that measured them; the quality bar, on ladders with a step to judge.
+    let kld = rows.iter().any(|r| r.get("kld").is_some());
+    let bar = rows.iter().any(|r| r.get("bar").is_some());
+    let vs = if s(l, "kldVs").is_empty() { "full size".to_string() } else { s(l, "kldVs").to_string() };
+    let mut head: Vec<String> = ["Type", "Size on disk", "Lab score", "Tokens/s", "Perplexity", "PPL vs Q8", "Verdict"].map(String::from).to_vec();
+    if kld { head.extend([format!("KLD vs {vs}"), "Same top token".into()]); }
+    if bar { head.extend(["PPL vs level above".into(), "Quality bar".into()]); }
+    let dash = |x: String| if x.is_empty() { "-".to_string() } else { x };
+    let mut note = "Perplexity is measured on held-out text the importance matrix never saw: lower is better. Lab score is out of 100, at temperature 0.".to_string();
+    if kld { note.push_str(&format!(" KLD is how far each type's next-token probabilities drift from the {vs} file's (lower is better); same top token is how often both pick the same most likely next token.")); }
+    if bar {
+        let pct = |k: &str| l.get("bar").and_then(|b| b.get(k)).and_then(Value::as_f64).map(|x| format!("{}%", common::plain(x))).unwrap_or_else(|| "-".into());
+        note.push_str(&format!(" Quality bar: each level may be at most {} worse in perplexity than the level above; up to {} passes only after a held-out jobs check and is never the default; more fails. Provisional until the Models project's rules arrive.", pct("pass"), pct("check")));
+    }
     Table {
         title: format!("Quantization ladder: {}", name),
-        head: ["Type", "Size on disk", "Lab score", "Tokens/s", "Perplexity", "PPL vs Q8", "Verdict"].map(String::from).to_vec(),
-        rows: arr(l, "rows").iter().map(|r| {
+        head,
+        rows: rows.iter().map(|r| {
             let rel = r.get("rel").and_then(Value::as_f64).map(|x| format!("{:.2}x", x)).unwrap_or_else(|| "-".into());
             let verdict = if s(r, "verdict").is_empty() { "-".to_string() } else { s(r, "verdict").to_string() };
-            vec![s(r, "label").to_string(), common::cell(r.get("sizeGB").unwrap_or(&Value::Null), " GB"), common::cell(r.get("score").unwrap_or(&Value::Null), ""),
-                 common::cell(r.get("tps").unwrap_or(&Value::Null), ""), common::cell(r.get("ppl").unwrap_or(&Value::Null), ""), rel, verdict]
+            let mut row = vec![s(r, "label").to_string(), common::cell(r.get("sizeGB").unwrap_or(&Value::Null), " GB"), common::cell(r.get("score").unwrap_or(&Value::Null), ""),
+                 common::cell(r.get("tps").unwrap_or(&Value::Null), ""), common::cell(r.get("ppl").unwrap_or(&Value::Null), ""), rel, verdict];
+            if kld {
+                row.push(dash(r.get("kld").and_then(Value::as_f64).map(|x| format!("{:.4}", x)).unwrap_or_default()));
+                row.push(dash(r.get("sameTop").and_then(Value::as_f64).map(|x| format!("{:.1}%", x)).unwrap_or_default()));
+            }
+            if bar {
+                row.push(dash(r.get("step").and_then(Value::as_f64).map(|x| format!("{}{:.1}%", if x >= 0.0 { "+" } else { "" }, x)).unwrap_or_default()));
+                row.push(dash(bar_word(s(r, "bar")).to_string()));
+            }
+            row
         }).collect(),
-        note: "Perplexity is measured on held-out text the importance matrix never saw: lower is better. Lab score is out of 100, at temperature 0.".into(),
+        note,
     }
+}
+
+/// The quality bar under the table: which types need a held-out jobs check and where the bar first fails.
+pub fn bar_line(rows: &[Value]) -> String {
+    let names = |v: &str| rows.iter().filter(|r| s(r, "bar") == v).map(|r| s(r, "label").to_string()).collect::<Vec<_>>();
+    let (check, fail) = (names("jobs check"), names("fails"));
+    let mut out = vec![];
+    if !check.is_empty() { out.push(format!("{} {} a held-out jobs check before use: run Held-out jobs on {} in Benchmarks.", check.join(", "), if check.len() == 1 { "needs" } else { "need" }, if check.len() == 1 { "it" } else { "them" })); }
+    if let Some(f) = fail.first() { out.push(format!("Quality bar: {} fails (too much worse than the level above).", f)); }
+    out.join(" ")
+}
+
+/// The quality bar's verdict in words.
+pub fn bar_word(bar: &str) -> &'static str {
+    match bar { "passes" => "Passes", "jobs check" => "Needs a jobs check", "fails" => "Fails", _ => "" }
 }
 
 fn find<'a>(lab: &'a Value, id: &str) -> Option<&'a Value> { arr(lab, "ladders").iter().find(|l| s(l, "id") == id) }
@@ -212,6 +251,8 @@ impl Ladder {
                 });
                 let saw = s(l, "saw");
                 if !saw.is_empty() { ui.label(RichText::new(format!("Summary: {}", saw)).size(BODY)); }
+                let bar = bar_line(rows);
+                if !bar.is_empty() { ui.label(RichText::new(bar).size(BODY)); }
             }
             for x in kit::strs(l, "notes") { kit::muted(ui, &x); }
             if !rows.is_empty() {

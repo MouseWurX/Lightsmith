@@ -91,7 +91,7 @@ pub(crate) fn session_brains(cfg: &Value) -> Map<String, Value> {
     out
 }
 
-const CTX_CHOICES: &[i64] = &[8192, 16384, 32768, 65536, 131072, 262144];
+pub const CTX_CHOICES: &[i64] = &[8192, 16384, 32768, 65536, 131072, 262144];
 
 fn session_ctx(cfg: &Value, id: &str, hat: &str) -> Option<i64> {
     if let Some(v) = cfg["sessionCtx"][id].as_i64().filter(|v| CTX_CHOICES.contains(v)) {

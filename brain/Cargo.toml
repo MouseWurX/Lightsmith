@@ -30,6 +30,18 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 # recorded turn hands-zip, where miniz_oxide's are a byte longer. Pure Rust, and already in the workspace's lock file
 # (the png crate's encoder uses it).
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+# Why tantivy: the knowledge library (library.rs) holds packs of gigabytes (textbooks, Wikipedia's science articles,
+# your own books), too big to keep in memory as knowledge.rs's plugin facts are. tantivy is a pure-Rust search
+# library (MIT) that keeps a BM25 index on disk and reads it through memory-mapped files, so a lookup over gigabytes
+# takes milliseconds and little memory. Only the on-disk index and LZ4; no zstd (C code), stop words or stemmers.
+tantivy = { version = "0.27", default-features = false, features = ["mmap", "lz4-compression"] }
+# Why ruzstd and lzma-rs: Wikipedia's science sets come as Kiwix ZIM files (library_get.rs reads them), whose
+# clusters are zstd (current files) or xz (older ones). Both are pure-Rust decoders (MIT), no C library.
+ruzstd = "0.9"
+lzma-rs = "0.3"
+# Why pdf-extract: "add a folder of your books" reads PDF books into the knowledge library on your computer. Pure Rust
+# (MIT, on lopdf), so no Poppler or other program has to be installed on Windows, Mac or Linux.
+pdf-extract = "0.12"
 # Why libc: GET /api/hardware says how much disk is free (Node: fs.statfsSync), which std can't ask; on a Mac, total
 # memory and free pages too (sysctl, what Node's os module reads there). Only statfs and sysctl are used, on Mac and Linux; it is already in the workspace's lock file.
 [target.'cfg(unix)'.dependencies]
@@ -37,9 +49,9 @@ libc = "0.2"
 
 # Why windows-sys: free and total memory (GlobalMemoryStatusEx, what Node's os module reads there), the clock's local
 # offset (SystemTimeToTzSpecificLocalTime, what Node's Date reads there), and test stand-in
-# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file.
+# model files, which are tens of gigabytes long but must take no space: on NTFS that needs the file marked sparse first (engine/gguf.rs, stretch). Already in the workspace's lock file. Whether a Forge run Lightsmith started is still going, and Stop (OpenProcess, GetExitCodeProcess, TerminateProcess: forge_run.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Time"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time"] }
 
 [dev-dependencies]
 

@@ -190,6 +190,19 @@ fn entry_bytes(f: &mut File, e: &Entry, words: impl Fn(&str) -> String) -> Resul
     Ok(data)
 }
 
+/// One entry's bytes, read straight from the zip without unpacking it anywhere (the knowledge library reads books and
+/// manuals this way). Links and folders have none.
+pub fn read_entry(zip: &Path, e: &Entry) -> Result<Vec<u8>, String> {
+    if e.dir || e.link {
+        return Ok(Vec::new());
+    }
+    if e.usize > MAX_FILE {
+        return Err(format!("{} is too big", e.name));
+    }
+    let mut f = File::open(zip).map_err(|x| x.to_string())?;
+    entry_bytes(&mut f, e, |why| format!("{} is {why}", e.name))
+}
+
 /// unzip: unpacks into `dest`, which must not be there yet (nothing is ever overwritten). It is put together in
 /// `<dest>.unpacking` and moved into place whole.
 pub fn unzip(zip: &Path, dest: &Path) -> Result<Unzipped, String> {
