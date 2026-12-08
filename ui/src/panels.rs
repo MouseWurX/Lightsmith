@@ -516,7 +516,7 @@ impl Phone {
 
 /// One endpoint being added: the fields the person types.
 #[derive(Default, Clone, Debug, PartialEq)]
-pub struct EndpointDraft { pub name: String, pub endpoint_id: String, pub model: String, pub card: String, pub per_hour: String, pub storage: String, pub image: String, pub model_path: String, pub volume: String }
+pub struct EndpointDraft { pub name: String, pub endpoint_id: String, pub model: String, pub card: String, pub per_hour: String, pub storage: String, pub image: String, pub model_path: String, pub volume: String, pub hf_model: String }
 
 /// The worker image Lightsmith publishes (.github/workflows/worker-image.yml), tagged by the Lamplight release it
 /// carries.
@@ -571,7 +571,10 @@ impl Serverless {
             if d.name.trim().is_empty() { return Some("Give the endpoint a name."); }
             if d.image.trim().is_empty() { return Some("Type the worker image as published."); }
             if d.model.trim().is_empty() { return Some("Type the model's name (for example its Hugging Face name)."); }
-            if !d.model_path.trim().is_empty() && !d.model_path.trim().starts_with('/') { return Some("The model file is a full path on the volume, such as /runpod-volume/model.gguf."); }
+            let hf = d.hf_model.trim();
+            if !hf.is_empty() && (hf.matches('/').count() != 1 || hf.contains(char::is_whitespace)) { return Some("Type the Hugging Face model as owner/name, as its page shows it."); }
+            let mp = d.model_path.trim();
+            if !mp.is_empty() && !mp.starts_with('/') && (hf.is_empty() || mp.contains('/') || !mp.ends_with(".gguf")) { return Some("The model file is its name in the Hugging Face model (such as model-IQ4_XS.gguf), or a full path on the volume."); }
             if d.per_hour.trim().parse::<f64>().map_or(true, |n| n <= 0.0) { return Some("Type RunPod's serverless price an hour for this card, so the cost can be shown."); }
             if !d.storage.trim().is_empty() && d.storage.trim().parse::<f64>().map_or(true, |n| n < 0.0) { return Some("Storage a month must be a number, or left empty."); }
             return None;
@@ -587,7 +590,7 @@ impl Serverless {
     /// The cost line shown above Create endpoint, before the press.
     pub fn make_cost(&self) -> String {
         match self.draft.per_hour.trim().parse::<f64>() {
-            Ok(h) if h > 0.0 => format!("Creating it costs nothing until a worker runs. Then about ${:.2} an hour while it works{}.", h, match self.draft.storage.trim().parse::<f64>() { Ok(s) if s > 0.0 => format!(", plus ${:.2} a month for storage", s), _ => String::new() }),
+            Ok(h) if h > 0.0 => format!("Creating it costs nothing until a worker runs. Then about ${:.2} an hour while it works{}.{}", h, match self.draft.storage.trim().parse::<f64>() { Ok(s) if s > 0.0 => format!(", plus ${:.2} a month for storage", s), _ => String::new() }, if self.draft.hf_model.trim().is_empty() { "" } else { " RunPod fetches the Hugging Face model and keeps it ready; your saved HF_TOKEN, if any, goes to RunPod so it can fetch a private one." }),
             _ => "Type the price an hour to see the cost.".into(),
         }
     }
@@ -596,6 +599,7 @@ impl Serverless {
         if let Some(p) = self.draft_problem() { self.note = (Status::Bad, p.into()); return; }
         let d = self.draft.clone();
         let mut body = json!({ "name": d.name.trim(), "image": d.image.trim(), "model": d.model.trim(), "modelPath": d.model_path.trim(), "volume": d.volume.trim(), "card": d.card, "perHour": d.per_hour.trim().parse::<f64>().unwrap_or(0.0) });
+        if !d.hf_model.trim().is_empty() { body["hfModel"] = json!(d.hf_model.trim()); }
         if let Ok(n) = d.storage.trim().parse::<f64>() { body["storagePerMonth"] = json!(n); }
         self.note = (Status::Busy, "Making the endpoint on RunPod.".into());
         self.out.push(post("make", "/api/serverless/create", body));
@@ -734,8 +738,9 @@ impl Serverless {
         field(ui, "Name", "How it shows in chat, for example Flash-Next.", &mut self.draft.name);
         if self.making {
             field(ui, "Worker image", "Lightsmith's Lamplight worker. Change it only for your own build.", &mut self.draft.image);
+            field(ui, "Hugging Face model", "RunPod fetches and keeps it, such as owner/name. Or use a network volume.", &mut self.draft.hf_model);
             field(ui, "Network volume ID", "The RunPod volume holding the model. Optional.", &mut self.draft.volume);
-            field(ui, "Model file", "Its path on the volume, such as /runpod-volume/model.gguf. Optional.", &mut self.draft.model_path);
+            field(ui, "Model file", "Its name in the Hugging Face model, or its path on the volume. Optional.", &mut self.draft.model_path);
         } else {
             field(ui, "Endpoint ID", "From RunPod's endpoint page.", &mut self.draft.endpoint_id);
         }
@@ -917,6 +922,20 @@ mod tests {
         p.draft.image.clear();
         p.add();
         assert!(p.out.is_empty());
+    }
+    #[test]
+    fn serverless_makes_an_endpoint_with_a_hugging_face_model() {
+        let mut p = Serverless::open();
+        p.out.clear();
+        p.making = true;
+        p.draft = EndpointDraft { name: "Qwen4".into(), image: WORKER_IMAGE.into(), model: "Qwen4-35B-A3B".into(), card: "48".into(), per_hour: "1.9".into(), hf_model: "MouseWurX/Qwen4-35B-A3B-GGUF".into(), model_path: "q-IQ4_XS.gguf".into(), ..Default::default() };
+        assert!(p.make_cost().contains("HF_TOKEN"), "the cost line says the key goes to RunPod");
+        p.add();
+        let r = p.out.remove(0);
+        assert_eq!(r.body["hfModel"], "MouseWurX/Qwen4-35B-A3B-GGUF");
+        assert_eq!(r.body["modelPath"], "q-IQ4_XS.gguf");
+        p.draft.hf_model.clear();
+        assert!(p.draft_problem().is_some(), "a bare file name needs a Hugging Face model");
     }
 }
 
