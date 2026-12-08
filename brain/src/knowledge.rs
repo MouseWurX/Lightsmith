@@ -360,9 +360,11 @@ pub fn plugins_dir(home: &crate::home::Home) -> PathBuf {
     home.agent_dir.join("plugins")
 }
 
-/// Whether the model's lookup tool is switched on (settings.json "knowledgeLookup": true). Off by default.
+/// Whether the model's lookup tool is switched on. On by default since 8 Dec 2026 (the Star Citizen quiz: 12 of 100
+/// alone, 100 of 100 with lookup, see docs/decisions.md); settings.json "knowledgeLookup": false turns it off. The tool
+/// is still only offered when there is something to search.
 pub fn tool_on(cfg: &Value) -> bool {
-    cfg.get(SWITCH) == Some(&Value::Bool(true))
+    cfg.get(SWITCH) != Some(&Value::Bool(false))
 }
 
 /// The lookup tool's answer: plugin facts first (with patch and source), then your past (topics and older chat), as
@@ -475,10 +477,10 @@ mod tests {
     }
 
     #[test]
-    fn the_tool_is_off_unless_switched_on() {
-        assert!(!tool_on(&json!({})));
-        assert!(!tool_on(&json!({ "knowledgeLookup": "yes" })));
+    fn the_tool_is_on_unless_switched_off() {
+        assert!(tool_on(&json!({})));
         assert!(tool_on(&json!({ "knowledgeLookup": true })));
+        assert!(!tool_on(&json!({ "knowledgeLookup": false })));
     }
 
     #[test]
@@ -510,7 +512,7 @@ mod tests {
     }
 
     #[test]
-    fn the_model_gets_the_tool_only_when_on_and_facts_are_installed() {
+    fn the_model_gets_the_tool_unless_off_and_only_with_facts_installed() {
         use crate::agent::{run_tools, tools, Can, Env, Os};
         let dir = std::env::temp_dir().join(format!("lightsmith-knowledge-tool-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -522,7 +524,8 @@ mod tests {
         std::fs::create_dir_all(sc.join("knowledge")).unwrap();
         std::fs::write(sc.join("plugin.json"), json!({ "id": "star-citizen", "name": "TACCO for Star Citizen", "version": "1.0.0", "permissions": [], "pages": [], "knowledge": ["knowledge/facts.jsonl"] }).to_string()).unwrap();
         std::fs::write(sc.join("knowledge/facts.jsonl"), r#"{"id":"c2","title":"Crusader C2 Hercules","text":"Heavy cargo ship. Cargo 696 SCU.","patch":"4.3"}"#).unwrap();
-        assert!(tools::lookup_tool(&env(json!({}))).is_none(), "installed, but off");
+        assert!(tools::lookup_tool(&env(json!({ "knowledgeLookup": false }))).is_none(), "installed, but off");
+        assert!(tools::lookup_tool(&env(json!({}))).is_some(), "on by default");
         let t = tools::lookup_tool(&env(on.clone())).expect("on and installed");
         assert_eq!(t["function"]["name"], "lookup");
         assert!(t["function"]["description"].as_str().unwrap().contains("TACCO for Star Citizen"));

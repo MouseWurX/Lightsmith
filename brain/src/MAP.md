@@ -52,7 +52,7 @@ Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
 Lightsmith's own, not part of Bob. Off by default twice over: the route group is off until switched on, and the model's
-tool needs `"knowledgeLookup": true` in settings.json.
+tool is on unless settings.json has `"knowledgeLookup": false` (on by default since 8 Dec 2026).
 
 | File | What it holds |
 |---|---|

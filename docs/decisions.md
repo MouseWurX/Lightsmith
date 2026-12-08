@@ -77,3 +77,9 @@ which one it replaces. Format: date, decision, why.
   checked against the release's `.sha256` files and by hashing the downloads). 50 is 49 plus `/health` answering 204
   while the model loads when `LAMPLIGHT_HEALTH_LOADING=204` is set. Lightsmith does not set that key yet, so the
   launcher behaves as on 49. The RunPod worker image stays on 49 until its own thread rebuilds it.
+- **2026-12-08. Look up knowledge is on by default.** The owner's Star Citizen ship quiz on npc (Qwen 4 35B-A3B,
+  low effort, 100 questions): 6 right alone, 100 right with lookup, median 1.4 s an answer, and lookup found the right
+  fact every time (an earlier run the same day: 12 and 100). That is the test that shows a gain, so the switch now
+  starts on; `"knowledgeLookup": false` turns it off. Left at its default, the tool is offered only when a plugin's
+  facts or a library pack are installed (then Topics and older chat are searched too), so a home with neither sends
+  the same requests as before; switched on by hand, Topics and older chat alone are enough. Scores with lookup on stay labelled knowledge system tests, not the model's own.
