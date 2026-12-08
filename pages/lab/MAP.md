@@ -46,7 +46,7 @@ Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift li
 | New Forge run form, Train the whole model first (`Train`, `train_ui`, `need_ui`) | src/tools/forge/form.rs | POST /api/lab/forge/plan, /save |
 | Where a model or dataset comes from; a looked-up model sends arch, modelType, paramsB | src/tools/forge/source.rs | POST /api/lab/forge/hf |
 
-Tests: tests/forge.rs (Forge and its neighbours), tests/train.rs (whole-model training and the family table; pictures
+Tests: tests/forge.rs (Forge and its neighbours), tests/ergo.rs (the Ergo card and its purchase line), tests/train.rs (whole-model training and the family table; pictures
 with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test train -- --ignored`).
 
 ## Dataset filter (`src/tools/filter.rs`)

@@ -9,6 +9,7 @@
     { "id": "qwen3", "name": "Qwen3", "moe": false, "match": ["qwen3"] },
     { "id": "qwen2-moe", "name": "Qwen2 (mixture of experts)", "moe": true, "match": ["qwen2moe", "qwen2_moe"] },
     { "id": "qwen2.5", "name": "Qwen 2 and 2.5", "moe": false, "match": ["qwen2"] },
+    { "id": "ergo", "name": "Amazon Ergo", "moe": true, "match": ["ergoforcausallm", "ergo"] },
     { "id": "gpt-oss", "name": "gpt-oss", "moe": true, "match": ["gptoss", "gpt_oss", "gpt-oss"] },
     { "id": "gemma4", "name": "Gemma 4", "moe": false, "match": ["gemma4", "gemma-4", "gemma 4"] },
     { "id": "gemma3", "name": "Gemma 3", "moe": false, "match": ["gemma3", "gemma-3", "gemma 3"] },

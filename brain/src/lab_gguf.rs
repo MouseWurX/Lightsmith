@@ -346,6 +346,8 @@ impl Gguf {
 }
 
 /// isExpertTensor: /^blk\.\d+\.(ffn_(gate|up|down|gate_up)_exps\.(weight|bias|scale)|ffn_gate_inp\.(weight|bias)|exp_probs_b\.bias)$/
+/// Lightsmith adds Ergo's per-expert norm scale, `ffn_post_exp_norm.weight` ([width, experts], llama.cpp's ergo arch),
+/// so a cut slices it with the experts instead of leaving it whole.
 pub fn is_expert_tensor(name: &str) -> bool {
     let Some(rest) = name.strip_prefix("blk.") else { return false };
     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
@@ -353,7 +355,7 @@ pub fn is_expert_tensor(name: &str) -> bool {
         return false;
     }
     let Some(tail) = rest[digits..].strip_prefix('.') else { return false };
-    if tail == "exp_probs_b.bias" || tail == "ffn_gate_inp.weight" || tail == "ffn_gate_inp.bias" {
+    if tail == "exp_probs_b.bias" || tail == "ffn_gate_inp.weight" || tail == "ffn_gate_inp.bias" || tail == "ffn_post_exp_norm.weight" {
         return true;
     }
     for part in ["gate", "up", "down", "gate_up"] {
@@ -676,7 +678,7 @@ mod tests {
 
     #[test]
     fn expert_tensor_names_follow_the_pattern() {
-        for yes in ["blk.0.ffn_gate_exps.weight", "blk.12.ffn_gate_up_exps.scale", "blk.3.ffn_gate_inp.bias", "blk.9.exp_probs_b.bias", "blk.1.ffn_down_exps.bias"] {
+        for yes in ["blk.0.ffn_gate_exps.weight", "blk.12.ffn_gate_up_exps.scale", "blk.3.ffn_gate_inp.bias", "blk.9.exp_probs_b.bias", "blk.1.ffn_down_exps.bias", "blk.5.ffn_post_exp_norm.weight"] {
             assert!(is_expert_tensor(yes), "{yes}");
         }
         for no in ["blk.x.ffn_gate_exps.weight", "blk..ffn_up_exps.weight", "blk.1.ffn_up_exps.weight.counts", "blk.1.ffn_up.weight", "x.blk.1.ffn_up_exps.weight", "blk.1.exp_probs_b.weight", "blk.١.ffn_up_exps.weight"] {

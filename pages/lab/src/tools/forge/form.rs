@@ -81,6 +81,8 @@ pub struct ForgeForm {
     pub ways: Ways,
     pub more: MoreWays,
     pub train: Train,
+    /// Ergo only: measure the experts (picks, REAP scores, output similarity) on the whole model and make nothing.
+    pub ergo_measure: bool,
 }
 
 impl Default for ForgeForm {
@@ -96,6 +98,7 @@ impl Default for ForgeForm {
             ways: Ways { pref: "off".into(), pairs: String::new(), onpolicy: 0.0, grpo: false, grpo_hours: 1.5, targets: vec![], surgery: String::new() },
             more: MoreWays::default(),
             train: Train::default(),
+            ergo_measure: false,
         }
     }
 }
@@ -131,6 +134,7 @@ impl ForgeForm {
             "base": self.base, "run": self.run,
             "rungs": self.rungs.iter().map(|r| { let mut o = json!({ "name": r.name, "nickname": r.nickname, "how": r.how, "keep": r.keep, "keepFile": r.keep_file }); if r.fold { o["fold"] = json!(true); } o }).collect::<Vec<_>>(),
             "strong": self.strong, "quants": self.quants,
+            "ergo": { "measure": self.ergo_measure },
             "train": { "on": self.train.on, "name": self.train.name, "nickname": self.train.nickname, "experts": self.train.experts, "epochs": self.train.epochs, "hours": self.train.hours },
             "heal": { "experts": self.heal.experts, "epochs": self.heal.epochs, "learn": self.heal.learn, "thinking_weight": self.heal.thinking_weight, "odds_cover": self.heal.odds_cover },
             "teach": num_map(&self.teach),
@@ -198,6 +202,7 @@ impl Forge {
         kit::card(ui, |ui| { changed |= self.thinking_ui(ui); });
         kit::card(ui, |ui| { changed |= self.ways_ui(ui, net); });
         kit::card(ui, |ui| { changed |= self.more_ways_ui(ui); });
+        if self.check.get("ergo").is_some_and(|v| v.is_object()) { kit::card(ui, |ui| { changed |= self.ergo_ui(ui); }); }
         kit::card(ui, |ui| { changed |= self.train_ui(ui); });
         kit::card(ui, |ui| {
             ui::legend(ui, "Healing fine-tune (teaching back)");
@@ -235,6 +240,16 @@ impl Forge {
             let t = s(&self.check, "text");
             ui::pre(ui, "forge-plan-text", if t.is_empty() { "Choose a Forge plan to start from first." } else { t }, 320.0);
         }
+    }
+
+    /// Ergo (shown only when the model to start from is Ergo): the cards it rents, how big a cut its heal fits, and the
+    /// measure-only run whose counts the cuts and merges are made from.
+    fn ergo_ui(&mut self, ui: &mut Ui) -> bool {
+        let e = self.check["ergo"].clone();
+        ui::legend(ui, "Amazon Ergo");
+        kit::muted(ui, &format!("Ergo runs on {} cards of {} GB on one machine, about ${} an hour. A BF16 heal fits cuts keeping up to {} experts a layer (edge layers included); wider cuts heal with the experts frozen in 4 bits.",
+            kit::num_text(&e["cards"]), s(&e, "card"), kit::num_text(&e["perHour"]), kit::num_text(&e["maxKeep"])));
+        ui::tick(ui, &mut self.form.ergo_measure, "Measure the experts only", "Counts every expert's picks, REAP scores and how alike their outputs are, on the whole model, and makes nothing. Cut and merge from those counts in the next run.")
     }
 
     /// "Train the whole model first": every weight of every expert, sized onto rented cards by the brain.

@@ -4,7 +4,9 @@ The Forge was written for Qwen3.5/3.6 MoE. GPT-OSS (OpenAI's 20B and 120B, and c
 is the second family. Everything family-specific the pod scripts need is here, so heal.py, teacher.py, count.py,
 rebuild.py and export.py stay one script each:
 
-  family(dir)          "qwen" or "gpt-oss", from config.json (model_type, then architectures). Unknown = "qwen" (as before).
+Ergo (Amazon's Ergo 1.1T-A55B, Lightsmith 7 Dec 2026) is the third: see ergo.py for its layout.
+
+  family(dir)          "qwen", "gpt-oss" or "ergo", from config.json (model_type, then architectures). Unknown = "qwen" (as before).
   load(dir, dev, ...)  the right model class. GPT-OSS ships its experts in MXFP4; MXFP4 cannot be trained, so a student is
                        always unpacked to BF16 (dequantize). A teacher keeps MXFP4 when the card's kernels allow it
                        (Hopper or newer, triton + kernels installed), else it is unpacked and spread over the card and RAM.
@@ -17,7 +19,7 @@ rebuild.py and export.py stay one script each:
 """
 import json, os
 
-QWEN, GPT_OSS = "qwen", "gpt-oss"
+QWEN, GPT_OSS, ERGO = "qwen", "gpt-oss", "ergo"
 
 
 def read_config(path):
@@ -30,6 +32,7 @@ def family(path_or_cfg):
     mt = str(cfg.get("model_type", "")).lower()
     arch = " ".join(cfg.get("architectures") or []).lower()
     if mt == "gpt_oss" or "gptoss" in arch: return GPT_OSS
+    if mt == "ergo" or "ergofor" in arch: return ERGO
     return QWEN
 
 
@@ -68,6 +71,12 @@ def load(path, dev="cuda", teacher=False, **kw):
         return Qwen3_5MoeForConditionalGeneration.from_pretrained(path, dtype=torch.bfloat16, device_map=dev, **kw)
     from transformers import AutoModelForCausalLM
     cfg = read_config(path)
+    if fam == ERGO:
+        # Ergo: transformers reads the BF16 release (Amazon-FMR/Ergo-bf16); its MXFP4 release is for serving engines.
+        # Too big for one card at 256 experts, so the callers pass dev="auto" with max_memory (spread_memory below).
+        if is_mxfp4(cfg): raise SystemExit("Ergo: this is the MXFP4 release, which transformers can't train or count on. "
+                                           "Use the BF16 release (Amazon-FMR/Ergo-bf16); cutting (prune.py) works on either.")
+        return AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16, device_map=dev, **kw)
     if not is_mxfp4(cfg):
         return AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16, device_map=dev, **kw)
     from transformers import Mxfp4Config
@@ -87,6 +96,28 @@ def load(path, dev="cuda", teacher=False, **kw):
             return AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16, device_map="auto", quantization_config=Mxfp4Config(dequantize=True), **kw)
     print("GPT-OSS: MXFP4 experts unpacked to BF16 for training", flush=True)
     return AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16, device_map=dev, quantization_config=Mxfp4Config(dequantize=True), **kw)
+
+
+def spread_memory(path, share=0.9, cpu_gb=0):
+    """max_memory for laying a model over every card on this machine (Lightsmith, 7 Dec 2026: Ergo needs 8 x H200).
+    Each card gets `share` of its memory for weights (the first a little less, for the words and the scores); what
+    doesn't fit goes to the processor's memory when cpu_gb > 0 (slow, but a counting pass still finishes), else it fails."""
+    import torch
+    n = torch.cuda.device_count()
+    mm = {i: f"{max(1, int(torch.cuda.get_device_properties(i).total_memory * share * (0.9 if i == 0 else 1.0) / 2**30))}GiB" for i in range(n)}
+    if cpu_gb > 0: mm["cpu"] = f"{int(cpu_gb)}GiB"
+    return mm
+
+
+def load_for(path, dev="cuda", spread=False, cpu_gb=0, teacher=False):
+    """(model, device for the words): spread over every card when asked and there is more than one, else as load()."""
+    import torch
+    if spread and str(dev) == "cuda" and torch.cuda.device_count() > 1:
+        mm = spread_memory(path, cpu_gb=cpu_gb)
+        print(f"spreading the model over {torch.cuda.device_count()} cards ({', '.join(f'{k}: {v}' for k, v in mm.items())})", flush=True)
+        m = load(path, "auto", teacher=teacher, max_memory=mm)
+        return m, next(m.parameters()).device
+    return load(path, dev, teacher=teacher), dev
 
 
 def base(model):

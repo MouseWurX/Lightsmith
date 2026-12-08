@@ -54,6 +54,7 @@ pub mod maestro;
 pub mod model_writes;
 pub mod lab;
 pub mod lab_cut;
+pub mod lab_ergo;
 pub mod lab_gguf;
 pub mod lab_guard;
 pub mod lab_hf;

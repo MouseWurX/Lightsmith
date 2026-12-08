@@ -1,18 +1,29 @@
 {
-  "about": "Which model families the Forge can train, and how. Read by Lightsmith's Lab (Forge > Train the whole model first); contract in Lightsmith docs/handoffs/lab-train-every-expert.md. Written by the Models project, 7 Dec 2026. A family is marked only when the Forge's code handles it; families not listed are not yet trainable.",
+  "about": "Which model families the Forge can train, and how. Read by Lightsmith's Lab (Forge > Train the whole model first); contract in docs/handoffs/lab-train-every-expert.md. A family is marked only when the Forge's code handles it; families not listed are not yet trainable. Models wrote the first marks on 7 Dec 2026; the Forge is Lightsmith's (owner, 7 Dec), so Lightsmith keeps this file.",
   "families": {
     "qwen3.5": {
       "lora": true,
       "frozen": true,
-      "full": false,
-      "note": "Mixture-of-experts Qwen 3.5 and 3.6 only (pod/family.py loads Qwen3_5MoeForConditionalGeneration); dense Qwen 3.5 is not yet trainable. Full needs several cards (35B x 6 bytes x 1.2 = 252 GB) and the Forge rents one today."
+      "full": true,
+      "note": "Mixture-of-experts Qwen 3.5 and 3.6 only (pod/family.py loads Qwen3_5MoeForConditionalGeneration); dense Qwen 3.5 is not yet trainable. Every weight: the Forge rents the cards the Lab sizes (35B x 6 bytes x 1.2 = 252 GB, 2 x H200) and heal.py --spread lays the model over them. Unproven in our lab, as we have yet to test."
     },
     "gpt-oss": {
       "lora": true,
       "frozen": true,
+      "full": true,
+      "note": "MXFP4 experts are unpacked to BF16 for training (pod/family.py). Every weight: the Forge rents the cards the Lab sizes (20B: 144 GB, 2 x 80 GB; 120B: 864 GB, more than one machine, refused) and heal.py --spread lays the model over them. Unproven in our lab, as we have yet to test."
+    },
+    "ergo": {
+      "lora": true,
+      "frozen": true,
       "full": false,
-      "note": "MXFP4 experts are unpacked to BF16 for training (pod/family.py). Full needs several cards (20B x 6 x 1.2 = 144 GB) and the Forge rents one today."
+      "note": "Lightsmith, 7 Dec 2026: Ergo (Amazon-FMR/Ergo-bf16) is counted, cut, merged and healed laid over 8 x 141 GB cards (pod/ergo.py, family.py, lora.py). Its heal keeps the routed experts frozen in 4 bits with a LoRA beside each (heal.py --experts4, Models' fallback, 8 Dec), so any cut fits; the whole model can't be trained before a cut. Tested only on a tiny stand-in (pod/selftest_ergo.py). Unproven in our lab, as we have yet to test."
     }
   },
-  "full": { "bytesPerParam": 6, "headroom": 1.2, "maxCards": 8, "multiCard": false }
+  "full": {
+    "bytesPerParam": 6,
+    "headroom": 1.2,
+    "maxCards": 8,
+    "multiCard": true
+  }
 }

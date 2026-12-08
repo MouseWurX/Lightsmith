@@ -665,7 +665,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     }
     // Lightsmith: a run that only trains the whole model (train_teacher) makes no cut models.
     let train_on = get(form, "train").and_then(|t| get(t, "on")) == Some(&json!(true));
-    if rungs.is_empty() && !train_on {
+    if rungs.is_empty() && !train_on && !crate::lab_ergo::measures(form) {
         problems.push("Add at least one brain to make.".into());
     }
     let lic = |x: Option<&Value>| js::slice(&js::string_or_empty(x).chars().filter(|c| js::word(*c) || matches!(c, '.' | '+' | '-')).collect::<String>(), 60);
@@ -1055,6 +1055,8 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     let rung_hours: f64 = rungs.iter().fold(0.0, |a, r| a + js::number(r.get("hours")));
     let hours = js::round(rung_hours + train_hours + 1.5 + grpo.map_or(0.0, |g| g * rungs.len() as f64));
     plan.insert("rungs".into(), Value::Array(rungs.into_iter().map(Value::Object).collect()));
+    // Lightsmith: an Ergo teacher rents 8 cards for every step and checks each heal fits them (lab_ergo.rs).
+    crate::lab_ergo::to_plan(form, &teacher, &mut plan, &mut problems, &mut notes);
     let hm = num_or(get(form, "hours_max"), 0.0, 72.0, 0.0);
     let dm = num_or(get(form, "dollars_max"), 0.0, 500.0, 0.0);
     plan.insert("hours_max".into(), js::num(hm));
@@ -1305,6 +1307,9 @@ pub fn post_plan(b: &Brain, c: &Call) -> Reply {
             if let Some(t) = crate::lab_train::check_view(&r.plan, &crate::lab_train::support(&forge_dir(&cfg, &b.machine))) {
                 o["train"] = t;
             }
+            if let Some(e) = crate::lab_ergo::check_view(&r.plan) {
+                o["ergo"] = e;
+            }
             Reply::ok(o)
         }
         Err(e) => Reply::err(400, &e),
@@ -1510,6 +1515,9 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
             }
         }
         o.insert("train".into(), Value::Object(tr));
+    }
+    if let Some(e) = crate::lab_ergo::check_view(&plan) {
+        o.insert("ergo".into(), e);
     }
     o.insert("problems".into(), json!(problems));
     Reply::ok(Value::Object(o))

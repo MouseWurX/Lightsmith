@@ -11,7 +11,11 @@ import torch
 from transformers import AutoTokenizer
 import data as D, family as FAM
 
-def load_model(path, dev):
+def load_model(path, dev, spread=False, cpu_gb=0):
+    if FAM.family(path) == FAM.ERGO:  # Lightsmith, 7 Dec 2026: 2.2 TB in BF16, laid over every card (and the processor's memory)
+        m, _ = FAM.load_for(path, dev, spread, cpu_gb, teacher=True)
+        print(f"Ergo teacher loaded ({'spread over the cards' if spread else dev})", flush=True)
+        return m
     if FAM.family(path) == FAM.GPT_OSS:  # MXFP4 kept when the card can (the 120B in about 65 GB), see family.py
         m = FAM.load(path, dev, teacher=True)
         print(f"GPT-OSS teacher loaded, {torch.cuda.memory_allocated() / 1e9 if dev == 'cuda' else 0:.1f} GB on the card", flush=True)
@@ -51,6 +55,7 @@ def main():
     ap.add_argument("--max-len", type=int, default=8192); ap.add_argument("--cache", default="lessons-tok.pt")
     ap.add_argument("--general", default=None); ap.add_argument("--general-tokens", type=int, default=0)
     ap.add_argument("--device", default="cuda"); ap.add_argument("--hours", type=float, default=2.0)
+    ap.add_argument("--spread", action="store_true", help="Ergo: lay the teacher over every card"); ap.add_argument("--cpu-gb", type=int, default=0)
     a = ap.parse_args()
     tok = AutoTokenizer.from_pretrained(a.model)
     data = D.build_all(tok, a.lessons, a.max_len, a.cache, a.general, a.general_tokens)
@@ -60,11 +65,11 @@ def main():
     done = torch.load(a.out) if os.path.exists(a.out) else {}
     todo = [r for r in rows if r["id"] not in done]
     print(f"teacher pass: {len(todo)} pieces to do, {len(done)} done, {sum(len(r['ids']) for r in todo) / 1e6:.1f}M tokens", flush=True)
-    model = load_model(a.model, a.device).eval()
+    model = load_model(a.model, a.device, a.spread, a.cpu_gb).eval()
     t0 = time.time(); n = 0; fails = 0; toks = 0; deadline = t0 + a.hours * 3600
     for r in todo:
         try:
-            res = score(model, r, a.top, a.device)
+            res = score(model, r, a.top, "auto" if a.spread else a.device)
         except torch.OutOfMemoryError:
             fails += 1; torch.cuda.empty_cache() if a.device == "cuda" else None; print(f"out of memory on {len(r['ids'])} tokens ({r['id']}), skipped", flush=True)
             if fails >= 20 and n == 0: sys.exit("the teacher cannot score anything: giving up")
