@@ -618,6 +618,30 @@ pub fn remote_for(cfg: &Value, id: &str, key: &dyn Fn(&str) -> String) -> Result
     Ok((remote, t))
 }
 
+/// The endpoint in the Rented brain slot for a job that isn't chat (the Library's Pull out facts): its target and
+/// the remote that talks to it, or the words that say what to fix. Checks the month's limit, since using it bills.
+pub fn job_target(b: &Brain) -> Result<(Target, crate::agent::remote::Remote), String> {
+    let cfg = b.cfg();
+    let st = rent::rentals_of_pub(&cfg).ok_or("The rented GPU settings could not be read.")?;
+    let cur = st["current"].as_str().unwrap_or("");
+    let r = endpoints(&st).into_iter().find(|r| !cur.is_empty() && r["id"] == cur).ok_or("Pick a serverless endpoint as your rented brain first (Settings, Models, Serverless cloud GPUs, Use in chat).")?;
+    let t = target(b, &cfg, &st, &r)?;
+    month_room(rent::month_spent_pub(b, &cfg), &st["caps"])?;
+    let remote = crate::agent::remote::Remote { name: t.name.clone(), base: t.chat_base.clone(), key: t.key.clone(), model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
+    Ok((t, remote))
+}
+
+/// The rented endpoint a Library job would use, for the panel: its name and price an hour, never the key.
+pub fn job_view(b: &Brain) -> Value {
+    let cfg = b.cfg();
+    let Some(st) = rent::rentals_of_pub(&cfg) else { return Value::Null };
+    let cur = st["current"].as_str().unwrap_or("");
+    match endpoints(&st).into_iter().find(|r| !cur.is_empty() && r["id"] == cur) {
+        Some(r) => json!({ "name": js::string(get(&r, "name")), "model": js::string(get(&r, "model")), "perHour": per_hour(&r) }),
+        None => Value::Null,
+    }
+}
+
 /// The line the chat shows while it wakes an endpoint.
 pub fn waking_line(t: &Target) -> String {
     let price = t.per_hour.map(|h| format!(" It bills about {} an hour while a worker is up.", rent::money_text(h))).unwrap_or_default();
