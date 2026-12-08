@@ -14,6 +14,12 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
   complete endpoint, privacy card before turning on, one wake at a time). All with fakes; nothing reaches RunPod. Full verify command on Linux, 7 Dec: 1050 passed, 0 failed.
 - **Make a new endpoint (third part):** POST /api/serverless/create makes it on RunPod (API v2) only on the press,
   with the cost shown first; 5 more tests. Worker start.sh has an optional grow-load path (Lamplight PR 69).
+- **Hugging Face model in Make a new endpoint (Dec 8):** the form's "Hugging Face model" field (owner/name) makes
+  RunPod cache it for the endpoint: REST v2 create, then GraphQL `saveEndpoint` with `modelReferences` (the
+  config read back and written whole, as runpodctl's UpdateEndpointModels does), then a REST read to check the
+  type stayed LOAD_BALANCER. Private models: the saved HF_TOKEN goes to RunPod in the endpoint's env. The worker
+  takes `MODEL_DIR` (the cache folder) and `MODEL_FILE` (the file's name). Asked by the knowledge thread for
+  the owner's Qwen 4 35B-A3B on a 48 GB card. Untested against RunPod (the cloud sandbox can't reach it).
 - **Chat on an endpoint (done):** `serverless:<id>` brain ids in `agent/live.rs` (`cloud_remote`, the request
   call site): wake on the turn's first request with a starting line, then `remote::chat` with `Style::Lamplight`,
   each request's time in the ledger. "Use in chat" is POST /api/serverless/use. 1 more test.
