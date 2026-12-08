@@ -84,6 +84,42 @@ const REFUSED: &[(&str, &str)] = &[];
 /// Here Rust's saved chat must end with Node's and hold no more than historyKeep plus a quarter; its requests must equal
 /// Node's but for the older messages Rust still holds, right after the system prompt; the older file holds no more
 /// than Node's.
+/// Instant file search is on by default and Node has no such tool: check find_files sits right after list_folder in the
+/// request's tool list, then cut it out of the raw body (bytes elsewhere untouched) so the rest compares with Node's.
+fn without_find_files(body: &str) -> Result<String, String> {
+    let key = r#",{"type":"function","function":{"name":"find_files""#;
+    let Some(start) = body.find(key) else { return Ok(body.to_string()) };
+    let before = &body[..start];
+    let prev = before.rfind(r#"{"type":"function","function":{"name":""#).map(|at| &before[at..]).unwrap_or("");
+    if body.contains(r#""name":"list_folder""#) && !prev.starts_with(r#"{"type":"function","function":{"name":"list_folder""#) {
+        return Err("find_files is not right after list_folder".into());
+    }
+    let (mut depth, mut in_str, mut esc) = (0i32, false, false);
+    for (k, c) in body[start + 1..].char_indices() {
+        if in_str {
+            match (esc, c) {
+                (true, _) => esc = false,
+                (false, '\\') => esc = true,
+                (false, '"') => in_str = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => in_str = true,
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok(format!("{}{}", before, &body[start + 1 + k + 1..]));
+                }
+            }
+            _ => {}
+        }
+    }
+    Err("find_files tool is cut short".into())
+}
+
 const CHUNK_TRIM: &[&str] = &["history-trim"];
 
 /// `got` is `want` with older messages of the chat still in, right after the system prompt (CHUNK_TRIM).
@@ -905,7 +941,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             continue;
         }
         // the requests
-        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| rands(&scrub_text(b, &root_s), &mut got_rands)).collect();
+        let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| without_find_files(b).map(|b| rands(&scrub_text(&b, &root_s), &mut got_rands))).collect::<Result<_, _>>().map_err(|e| format!("{name} turn {i}: {e}"))?;
         let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| rands(&serde_json::to_string(&r["body"]).unwrap(), &mut want_rands)).collect();
         let same = |k: usize| match (want.get(k), sent.get(k)) {
             (Some(w), Some(g)) => w == g || deliberate(case, turn, w, g) || (CHUNK_TRIM.contains(&name) && chunk_trimmed(w, g)),

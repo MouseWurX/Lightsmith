@@ -25,7 +25,7 @@ Where it plugs in elsewhere:
 | `../../../ui/help.md` (`#file-search`) | The Help topic |
 | `../../../ui/src/find.rs`, `../../../app/src/main.rs` | Ctrl+K file results (the route, `limit=6`) |
 | `../../../pages/files/` (`find_tick`, `computer` view) | Files page, "This computer" tab (the route, `limit=100`) |
-| `../../../brain/tests/prompts.rs` (`without_find_files`) | The Node parity test checks find_files sits right after list_folder, then takes it out (Node has no such tool) |
+| `../../../brain/tests/prompts.rs`, `../../../brain/tests/live.rs` (`without_find_files`) | The Node parity tests check find_files sits right after list_folder, then takes it out (Node has no such tool) |
 
 Tests: in each file (`cargo test -p lightsmith-brain --lib file_index`), on made-up trees; `a_million_names_answer_quickly`
 prints search times on a made-up index of one million names (`-- --nocapture`).
