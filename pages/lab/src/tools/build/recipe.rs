@@ -99,12 +99,13 @@ impl Recipe {
 
 pub struct Job { pub id: &'static str, pub title: &'static str, pub what: &'static str, pub steps: &'static [&'static str], pub parts: &'static [&'static str], pub forge: bool }
 
-pub const JOBS: [Job; 6] = [
+pub const JOBS: [Job; 7] = [
     Job { id: "smaller", title: "Quantization", what: "Converts a full-precision model (F16 or BF16) into quantized GGUF files, Q8_0 to Q3_K_M, then evaluates them.", steps: &["brain", "smaller", "test"], parts: &["files"], forge: false },
     Job { id: "cut", title: "MoE expert pruning", what: "Keeps the experts your workload routes to, removes the rest, then evaluates the result.", steps: &["brain", "lessons", "smaller", "where", "test"], parts: &["cut"], forge: false },
     Job { id: "senses", title: "Multimodal projector removal", what: "Drops the vision or audio encoder (mmproj), then evaluates the model.", steps: &["brain", "smaller", "test"], parts: &["senses"], forge: false },
     Job { id: "test", title: "Evaluation", what: "Runs the Lab test on a model as it is, optionally beside its parent.", steps: &["brain", "test"], parts: &[], forge: false },
     Job { id: "full", title: "Full pipeline", what: "All five steps, in order.", steps: &["brain", "lessons", "smaller", "where", "test"], parts: &["senses", "cut", "files", "later"], forge: false },
+    Job { id: "wicktrim", title: "WickTrim", what: "Spends one size budget on expert cuts and bits per part, where drift costs least, and writes WQH files.", steps: &[], parts: &[], forge: false },
     Job { id: "refusals", title: "Abliteration", what: "Removes the reflexive refusal direction and keeps the refusals you choose. Runs in Forge.", steps: &[], parts: &[], forge: true },
 ];
 

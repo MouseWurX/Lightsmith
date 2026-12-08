@@ -575,7 +575,8 @@ impl Turn<'_> {
 
     /// Keeps what a request sends within the chat memory (`memory` tokens), leaving room for the reply. `fixed` is
     /// what every request carries besides the chat (system prompt, turn note, tool list). Over the limit, the oldest
-    /// exchanges before this turn are left out in one chunk, back to two thirds of the limit (chats::cut_point), so the
+    /// exchanges before this turn are left out in one chunk, back to two thirds of the room the limit leaves for the
+    /// chat (chats::cut_point), so the
     /// start of the prompt stays the same for many steps and turns and the engine's prompt cache holds. A turn too big
     /// on its own sets its oldest tool results aside, oldest first. If even the turn's own words don't fit, the turn
     /// stops and says how to go on.
@@ -586,7 +587,10 @@ impl Turn<'_> {
         if size(&self.msgs[self.view_from..]) <= limit {
             return Ok(());
         }
-        let low = (limit * 2 / 3).saturating_sub(fixed);
+        // Room for the chat is what the limit leaves after the fixed part; a trim cuts the chat back to two thirds of
+        // that room. (Two thirds of the whole limit, less the fixed part, left no room at all once the system prompt
+        // and tools took a third of a small memory: every turn then dropped the whole history. Found on npc, Dec 7.)
+        let low = limit.saturating_sub(fixed) * 2 / 3;
         let turn_start = turn_start.max(self.view_from);
         // The earliest exchange from which the chat, this turn included, fits `low`; else this turn's own ask.
         let from = chats::cut_point(&self.msgs, self.view_from, usize::MAX, low).min(turn_start);
@@ -643,6 +647,11 @@ impl Turn<'_> {
             }
             self.driver.asked(&mut user);
             self.msgs.push(user);
+            // Skills (Lightsmith's own, off by default): "/name" at the start of the message loads that skill for the
+            // chat, as a hidden note after the message that stays in the saved chat.
+            if let Some(note) = crate::skills::forced_note(&self.env.cfg, &self.env.home, &self.text) {
+                self.msgs.push(hidden(&note));
+            }
         }
         let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
         if turn_no % 20 == 7 {
@@ -722,10 +731,16 @@ impl Turn<'_> {
             _ => (Think::High, None),
         };
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
-        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?);
+        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env));
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
-        let base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
+        let mut base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);
+        // Skills (Lightsmith's own, off by default): the chat's own skill rides in the turn note, which sits just before
+        // the latest message and changes every turn anyway, so the start of the prompt stays the same.
+        let skill = crate::skills::job_note(&env.cfg, &env.home, "bob");
+        if !skill.is_empty() {
+            base_note = format!("{base_note}\n\n{skill}");
+        }
         let max_steps = left.map(|l| l.max(2));
         let plan_step = self.solo && phase == Phase::Plan;
         let mut step: isize = 0;
@@ -1424,7 +1439,10 @@ impl Turn<'_> {
         let now = self.clock.text()?;
         let sys = prompt::with_limits(env, prompt::system_prompt(env, Some(prompt::Hat::Reviewer), &now, Some(&copy)), None, Some(prompt::Hat::Reviewer))?;
         let packet = hats::handoff(env, &self.msgs, &self.text)?;
-        let mut messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("{packet}## The job\n{task}") })];
+        // Skills (Lightsmith's own, off by default): the reviewer's skill goes at the end of its job.
+        let skill = crate::skills::job_note(&env.cfg, &env.home, "reviewer");
+        let job = if skill.is_empty() { task.to_string() } else { format!("{task}\n\n{skill}") };
+        let mut messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("{packet}## The job\n{job}") })];
         let tools = if no_tools { Vec::new() } else { tools::reviewer_tools(env, self.solo)? };
         // Its first step (hatView): the last-step note when that is the only step (Max's plan check); "where we are"
         // needs two rounds of tool calls, so not yet. A review that calls tools stops the replay below: the results

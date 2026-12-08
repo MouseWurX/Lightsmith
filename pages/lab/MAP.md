@@ -1,14 +1,69 @@
-# pages/lab: code map (partial)
+# pages/lab: code map
 
-The Lab page: a list of tools on the left (`src/lib.rs` `LabPage::show`), the front tool on the right. Only the parts
-changed since this map was started are listed; add rows as you touch the Lab.
+The Lab page (`lightsmith-page-lab`): one tool per sub-item, listed in `src/tools/mod.rs`. Shared kit (calls, cards,
+picks, badges): `src/kit.rs`. Lab changes merge when they work and a person can use them easily (AGENTS.md). This map covers the parts that
+have been mapped so far; add your part when you change it.
 
-| Where | What |
+## The page (`src/lib.rs`)
+
+| What | Where |
 |---|---|
-| `src/lib.rs` `LabPage::side_menu`, `in_rail` | The tool list, drawn in the window's rail while the Lab is in front |
-| `src/lib.rs` `LabPage::show` | The front tool; the tool list beside it only when the rail didn't draw it this frame (main menu showing) |
-| `src/tools/build.rs` `Build::jobs`, `job_columns` | Model builder's "What do you want to do?" job cards: one to three columns by width, text wrapped, cards in a row share a height |
-| `src/tools/build/recipe.rs` `JOBS` | The job cards' titles, descriptions and the steps each shows |
-| `tests/make.rs` `job_cards_stay_inside_the_page_at_1280_and_1024_px` | Guard: job cards never run past the page at 1280 or 1024 px windows |
-| `tests/page.rs` `leaving_the_lab_and_coming_back_...` | Guard: the open tool stays and job updates arrive while another page is in front |
-| `tests/shots.rs` | Pictures of the Model builder at 1280 and 1024 px for review (ignored unless `SHOTS=dir`) |
+| The tool list, drawn in the window's rail while the Lab is in front (main menu tucked into a strip) | src/lib.rs `LabPage::side_menu`, `in_rail` |
+| The front tool; the tool list beside it only when the rail didn't draw it this frame (main menu showing) | src/lib.rs `LabPage::show` |
+
+Tests: tests/page.rs `leaving_the_lab_and_coming_back_keeps_the_open_tool_and_follows_jobs_meanwhile`; pictures at 1280
+and 1024 px with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test shots -- --ignored`.
+
+## Make a brain (Model builder, `src/tools/build.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Job cards, the five-step wizard, plan, estimate, Start, build jobs list, Compare | src/tools/build.rs `Build` | /api/lab/plan, /estimate, /start, /stop, /use, /compare, /save |
+| Job cards' layout: one to three columns by width, text wrapped, a shared height per row | src/tools/build.rs `Build::jobs`, `job_columns` | |
+| Job list and steps, templates, the recipe's shape | src/tools/build/recipe.rs | |
+| Heal after a cut: "Heal this model" on a finished build job opens the form under it | src/tools/build/heal.rs `Heal` | POST /api/lab/heal/plan, /api/lab/heal |
+| WickTrim job card's own form (budget, drift reference, expert cuts, lesson set) | src/tools/build/wicktrim.rs `Wick` | POST /api/lab/wicktrim/plan, /api/lab/wicktrim |
+| Forms drawn from a Models recipe spec: recipe state, settings, plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
+| Save result panel | src/tools/build/save.rs | /api/lab/save |
+
+Tests: tests/make.rs (wizard; `job_cards_stay_inside_the_page_at_1280_and_1024_px`), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
+`SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
+
+## Steps and pipelines (`src/tools/steps.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Step cards, run forms, pipelines | src/tools/steps.rs `Steps` | /api/lab/steps, /step/{check,run,stop}, /pipelines, /pipeline/{save,go,skip} |
+| Runs and Compare, with lineage rows (Method, Parent model, Lesson sets, Made from, Cost) | src/tools/steps.rs `compare_runs` | /api/lab/runs, /api/lab/lineage |
+| Lesson ledger (training/heal split, passed/failed, use in runs, never-train) | src/tools/steps.rs `ledger_row` | /api/lab/lineage |
+
+Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger`).
+
+## Measure (quality checks)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Quantization ladder table: perplexity, KLD, same top token, the quality bar, `bar_line` | src/tools/ladder.rs | /api/lab/ladder, /api/lab (ladders) |
+| Benchmarks: Held-out jobs (3 rounds, `swing_line`), packs, your own packs, scoreboard | src/tools/evals.rs, src/tools/evals/board.rs | /api/lab/challenge, /api/lab (heldOut) |
+| A made model's drift from its parent (build run card, My Lab) | src/kit.rs `drift_line`; src/tools/build.rs; src/tools/overview.rs | |
+
+Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift lines).
+
+## Forge (`src/tools/forge.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Forge tab: methods, Forge runs, the family table (`families_table`), Start a run and the purchase card | src/tools/forge.rs | GET /api/lab/forge, /api/lab/protocol, /api/lab/train-families; POST /api/lab/forge/{card, allow, start, stop} |
+| New Forge run form, Train the whole model first (`Train`, `train_ui`, `need_ui`) | src/tools/forge/form.rs | POST /api/lab/forge/plan, /save |
+| Where a model or dataset comes from; a looked-up model sends arch, modelType, paramsB | src/tools/forge/source.rs | POST /api/lab/forge/hf |
+
+Tests: tests/forge.rs (Forge and its neighbours), tests/train.rs (whole-model training and the family table; pictures
+with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test train -- --ignored`).
+
+## Dataset filter (`src/tools/filter.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Set pick, pass/fail/not-scored counts, checks and their rule state, never-train switch, hand review queue (Right, Wrong, Clear) | src/tools/filter.rs `Filter` | POST /api/lab/filter, /api/lab/filter/mark, /api/lab/filter/never-train |
+
+Tests: tests/filter.rs. Brain side: brain/src/lab_filter.rs (see brain/src/MAP.md).

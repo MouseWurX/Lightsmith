@@ -1,0 +1,37 @@
+{
+  "_": "Every model family Lightsmith names, for the Lab's training screens. Lightsmith owns this list; which family the Forge can train comes only from the Forge's own forge/train-support.json, written by the Models project. A model that matches none of these still shows, under its own architecture name. match: lowercase pieces looked for in the model's architecture, model type and name, first family wins. moe: whether the family is a mixture of experts.",
+  "families": [
+    { "id": "qwen4", "name": "Qwen 4", "moe": true, "match": ["qwen4", "qwen-4", "qwen 4", "qwen_4"] },
+    { "id": "qwen3-coder", "name": "Qwen3 Coder", "moe": true, "match": ["qwen3-coder", "qwen3_coder", "qwen3 coder", "qwen3moe coder"] },
+    { "id": "qwen3-next", "name": "Qwen3 Next", "moe": true, "match": ["qwen3next", "qwen3_next", "qwen3-next"] },
+    { "id": "qwen3.5", "name": "Qwen 3.5 and 3.6", "moe": true, "match": ["qwen35", "qwen3_5", "qwen3.5", "qwen3-5", "qwen36", "qwen3_6", "qwen3.6", "qwen3-6"] },
+    { "id": "qwen3-moe", "name": "Qwen3 (mixture of experts)", "moe": true, "match": ["qwen3moe", "qwen3_moe", "qwen3-30b-a3b", "qwen3-235b-a22b"] },
+    { "id": "qwen3", "name": "Qwen3", "moe": false, "match": ["qwen3"] },
+    { "id": "qwen2-moe", "name": "Qwen2 (mixture of experts)", "moe": true, "match": ["qwen2moe", "qwen2_moe"] },
+    { "id": "qwen2.5", "name": "Qwen 2 and 2.5", "moe": false, "match": ["qwen2"] },
+    { "id": "gpt-oss", "name": "gpt-oss", "moe": true, "match": ["gptoss", "gpt_oss", "gpt-oss"] },
+    { "id": "gemma4", "name": "Gemma 4", "moe": false, "match": ["gemma4", "gemma-4", "gemma 4"] },
+    { "id": "gemma3", "name": "Gemma 3", "moe": false, "match": ["gemma3", "gemma-3", "gemma 3"] },
+    { "id": "llama4", "name": "Llama 4", "moe": true, "match": ["llama4", "llama-4", "llama 4"] },
+    { "id": "deepseek", "name": "DeepSeek V2 and V3 (and Kimi K2)", "moe": true, "match": ["deepseek", "kimi"] },
+    { "id": "glm-moe", "name": "GLM 4.5 and later", "moe": true, "match": ["glm4moe", "glm4_moe", "glm-4.5", "glm-4.6", "glm-4.7"] },
+    { "id": "mixtral", "name": "Mixtral", "moe": true, "match": ["mixtral"] },
+    { "id": "minimax", "name": "MiniMax M2", "moe": true, "match": ["minimax"] },
+    { "id": "ernie-moe", "name": "ERNIE 4.5 (mixture of experts)", "moe": true, "match": ["ernie4_5_moe", "ernie4_5-moe", "ernie-4.5"] },
+    { "id": "hunyuan-moe", "name": "Hunyuan (mixture of experts)", "moe": true, "match": ["hunyuan"] },
+    { "id": "olmoe", "name": "OLMoE", "moe": true, "match": ["olmoe"] },
+    { "id": "granite-moe", "name": "Granite (mixture of experts)", "moe": true, "match": ["granitemoe", "granite_moe"] },
+    { "id": "phi-moe", "name": "Phi (mixture of experts)", "moe": true, "match": ["phimoe", "phi_moe", "phi-3.5-moe"] },
+    { "id": "phi", "name": "Phi", "moe": false, "match": ["phi3", "phi4", "phi-3", "phi-4"] },
+    { "id": "mistral", "name": "Mistral", "moe": false, "match": ["mistral", "ministral", "magistral", "devstral"] },
+    { "id": "granite", "name": "Granite", "moe": false, "match": ["granite"] },
+    { "id": "llama", "name": "Llama", "moe": false, "match": ["llama"] }
+  ],
+  "full": {
+    "_": "Lightsmith's starting numbers for sizing cards when every weight of every expert is trained, until the Forge's train-support.json gives its own. 6 bytes a weight is bf16 weights and gradients with 8-bit AdamW (the Forge's README for its full heal); headroom covers activations. Unproven in our lab, as we have yet to test.",
+    "bytesPerParam": 6,
+    "headroom": 1.2,
+    "maxCards": 8,
+    "cards": ["80", "141"]
+  }
+}

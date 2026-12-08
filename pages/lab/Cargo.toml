@@ -13,6 +13,6 @@ serde_json = "1"
 
 [dev-dependencies]
 lightsmith-shell = { path = "../../shell" }
-# Pictures of the Lab for review (tests/shots.rs, ignored unless asked for): the CPU renderer lightsmith-shot uses.
+# Pictures for review, ignored unless asked for: the Lab at 1280 and 1024 px (tests/shots.rs), Make a brain's heal and WickTrim forms (tests/heal_wicktrim.rs) and the Forge's training form (tests/train.rs).
 egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
 resvg = { version = "0.48", default-features = false }

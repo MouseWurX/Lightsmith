@@ -27,7 +27,9 @@ pub mod house;
 pub mod jsre;
 pub mod live;
 pub mod prompt;
+pub mod remote;
 pub mod request;
+pub mod run_code;
 pub mod run_tools;
 pub mod self_help;
 pub mod setup_offer;
@@ -221,7 +223,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/receipts"), "Receipt tracker"),
         (on("/discord/enabled"), "Discord"),
         (on("/docTools"), "Find in my documents"),
-        (on("/sandboxCode"), "Code sandbox"),
         (on("/parts3d"), "3D parts"),
         (on("/model3d"), "Pictures to 3D models"),
         (on("/howtos"), "Learn how-tos"),

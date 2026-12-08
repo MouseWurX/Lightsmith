@@ -478,3 +478,83 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     assert_eq!(run(sized), serde_json::json!(65536));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A small memory where the system prompt and tools take most of it (8K, found on npc Dec 7): a trim keeps the
+/// recent exchanges that fit in what is left, never the whole history, and the request still fits.
+#[test]
+fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-small-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" }, "sessionCtx": { "normal": 8192 } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let words = "word ".repeat(60); // about 100 tokens a message
+    let history: Vec<Value> = (0..20).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}: {words}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}: {words}") })]).collect();
+    let mut script = Script { replies: &[], next: 0, results: Vec::new() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let (sent, _) = flow::replay(&env, history, "What did I ask last?", "low", &mut script, &mut clock).expect("the turn runs");
+    let msgs = sent[0]["messages"].as_array().cloned().unwrap_or_default();
+    let kept = msgs.iter().filter(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Question ") || c.starts_with("Answer "))).count();
+    assert!(kept >= 4, "kept {kept} old messages");
+    assert!(kept < 40, "some old messages left");
+    assert!(msgs.iter().any(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Answer 19:"))), "the latest exchange stays");
+    assert!(sent[0].to_string().len() / 3 < 8192 * 3 / 4, "the request fits");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Skills (Lightsmith's own, off by default). With them on: the system prompt is the same as with them off (the start
+/// of the prompt and the engine's cache hold), the chat's own skill rides in the turn note, use_skill is the last tool
+/// and its answer comes back as a tool result, and "/name" adds the skill as a hidden note after the message. The
+/// reviewer's skill goes at the end of its job. Off, nothing changes (every recorded case above runs with them off).
+#[test]
+fn skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_system_prompt() {
+    use lightsmith_brain::skills;
+    let root = std::env::temp_dir().join(format!("ls-prompts-skills-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = |cfg: Value| Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    let mut on = cfg.clone();
+    on["skills"] = Value::Bool(true);
+    let answer = skills::tool_answer(&home, "physics").unwrap();
+    let run = |cfg: &Value, text: &str, effort: &str, replies: &[Value], results: Vec<Value>| {
+        let mut script = Script { replies, next: 0, results };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        flow::replay(&env(cfg.clone()), Vec::new(), text, effort, &mut script, &mut clock).expect("the turn runs").0
+    };
+    let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_skill", "name": "use_skill", "arguments": { "name": "physics" } }] }), serde_json::json!({ "content": "About 9.8 m/s^2." })];
+    let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_skill", "tool_name": "use_skill", "content": answer })];
+    let sent = run(&on, "How fast does a dropped ball speed up?", "low", &replies, results);
+    let off = run(&cfg, "How fast does a dropped ball speed up?", "low", &[serde_json::json!({ "content": "About 9.8 m/s^2." })], Vec::new());
+    assert_eq!(sent.len(), 2);
+    let msgs = |b: &Value| b["messages"].as_array().unwrap().clone();
+    assert_eq!(msgs(&sent[0])[0], msgs(&off[0])[0], "the system prompt is the same with skills on");
+    assert_eq!(msgs(&sent[0])[0], msgs(&sent[1])[0]);
+    let note = msgs(&sent[0])[1]["content"].as_str().unwrap().to_string();
+    assert!(note.starts_with("Current date and time for Sam:") && note.contains("\n\nHow to work on this job (skill: Chat):\n- Do the job"), "{note}");
+    let tools = sent[0]["tools"].as_array().unwrap();
+    assert_eq!(tools.last().unwrap()["function"]["name"], "use_skill");
+    assert!(!off[0]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "use_skill"), "no use_skill while off");
+    assert_eq!(sent[0]["tools"], sent[1]["tools"], "the tool list stays the same from step to step");
+    let last = msgs(&sent[1]).last().unwrap().clone();
+    assert_eq!(last["role"], "tool");
+    assert!(last["content"].as_str().unwrap().starts_with("Skill \"Physics\" loaded."), "{last}");
+
+    // "/math": the skill as a hidden note right after the message.
+    let sent = run(&on, "/math prove there are infinitely many primes", "low", &[serde_json::json!({ "content": "Suppose there are finitely many." })], Vec::new());
+    let m = msgs(&sent[0]);
+    let at = m.iter().rposition(|x| x["role"] == "user").unwrap();
+    assert_eq!(m[at]["content"], "/math prove there are infinitely many primes");
+    assert!(m[at + 1]["role"] == "system" && m[at + 1]["content"].as_str().unwrap().starts_with("The user typed /math, which loads the skill \"Math and Lean proofs\""), "{}", m[at + 1]);
+    let sent = run(&cfg, "/math prove there are infinitely many primes", "low", &[serde_json::json!({ "content": "Suppose there are finitely many." })], Vec::new());
+    assert_eq!(msgs(&sent[0]).last().unwrap()["role"], "user", "off: no note");
+
+    // High: the reviewer copy's job ends with its skill.
+    let draft = "Here is the plan. ".repeat(15);
+    let replies = [serde_json::json!({ "content": draft }), serde_json::json!({ "content": "Looks right." })];
+    let sent = run(&on, "Plan my week of study", "high", &replies, Vec::new());
+    assert_eq!(sent.len(), 2, "the draft, then the review");
+    let job = sent[1]["messages"][1]["content"].as_str().unwrap();
+    assert!(job.contains("## The job\n") && job.ends_with(&skills::job_note(&on, &home, "reviewer")), "{job}");
+    let _ = std::fs::remove_dir_all(&root);
+}
