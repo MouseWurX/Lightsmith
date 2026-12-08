@@ -472,7 +472,13 @@ pub mod tests {
     }
 
     fn wait_for(f: impl Fn() -> bool) {
-        let until = Instant::now() + Duration::from_secs(10);
+        wait_for_secs(10, f)
+    }
+
+    /// For jobs that really take seconds: a full target cycle is 2 kinds x MAX_PRESSES x (TAP_MS + SETTLE_MS) of real
+    /// time, about 7 s, which a busy CI machine stretched past 10 s (Mac runner, 8 Dec 2026).
+    fn wait_for_secs(secs: u64, f: impl Fn() -> bool) {
+        let until = Instant::now() + Duration::from_secs(secs);
         while !f() { assert!(Instant::now() < until, "timed out"); std::thread::sleep(Duration::from_millis(10)); }
     }
 
@@ -622,7 +628,7 @@ pub mod tests {
         let screen = FakeScreen { log: fake.log.clone(), ships: vec![] };
         let h = Hands::start_with(fake.clone(), screen, || None, Box::new(move |t| s.lock().unwrap().push(t.to_string())), || {}, Limiter::default());
         h.send(Job::Target("aurora".into()));
-        wait_for(|| !said.lock().unwrap().is_empty());
+        wait_for_secs(60, || !said.lock().unwrap().is_empty());
         assert_eq!(said.lock().unwrap()[0], "No aurora on the scope");
     }
 }
