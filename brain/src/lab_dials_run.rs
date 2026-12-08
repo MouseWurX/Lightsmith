@@ -1,19 +1,26 @@
-// The Quality dials' jobs (lab_dials.rs has the dials themselves). Each is one Lab job on the Lab's run list, with
-// Stop, progress and its log in <lab>/dials/<slug>/lab.log:
+// The Quality dials' jobs (lab_dials.rs has the formats and the read routes). Each is one Lab job on the Lab's run
+// list, with Stop, progress and its log in the parent's cache folder (<lab>/dials/<sha16>/lab.log):
 //
-// - POST /api/lab/dials/ladder { model, rungs, heal, lessons }: makes the rungs not made yet (stock types with
-//   llama-quantize --pure and the model's importance matrix, made once; WickBook and trellis widths through their
-//   Models recipes), and heals the coded rungs when asked (the heal recipe). Run kind "dials-ladder".
-// - POST /api/lab/dials/score { model, setting, unload }: the quick test of one setting. Assembles it, measures drift
-//   against the full model's saved odds (saved once and kept for the dials), runs 12 held-out jobs (with lookup when
-//   the setting says so), and adds the result to the history. Run kind "dials-score".
-// - POST /api/lab/dials/sweep { model, by, unload } and POST /api/lab/dials/sweep/plan: one part at a time at each
-//   made rung, everything else at the base rung, drift only, into the loss-per-part heatmap. Kept after each cell, so
-//   Stop keeps what is done. Run kind "dials-sweep".
+// - POST /api/lab/dials/fill { model, types, unload }: fingerprints the parent once (sha256, manifest.json), makes
+//   the importance matrix once (hess/imatrix.gguf), then for each stock type one whole-model llama-quantize --pure
+//   run with that matrix, cut into pieces/stock/<TYPE>/<part>.bin and indexed in pieces.json. Kind "dials-fill".
+// - POST /api/lab/dials/drift { model, setting, unload }: the quick drift (quick-check.md Part 1). Fetches the
+//   wikitext-2 test text once, saves the parent's 4-chunk odds once (ref/quick.kld), measures the base and bar
+//   files once each (ref/bar/<TYPE>.json), assembles the setting and measures it, and gives the verdict (closer,
+//   same, further) into runs/<hash>.json. A new drift stops a running one. Kind "dials-drift".
+// - POST /api/lab/dials/jobs { model, setting, unload }: the 12 quick jobs (quick-check.md Part 2), on the bar file
+//   too the first time, with lookup when the setting says so and cut experts through Brain Engine's live mask. The
+//   result is written in the JOBS-FORMAT.md shape into the run, with the jobs verdict and the quick check's result
+//   (finalist, drop, not measured). Kind "dials-jobs".
+// - POST /api/lab/dials/sweep/plan and /api/lab/dials/sweep { model, setting, mode, by, to, unload }: lower one (or
+//   raise one) cell at a time against the setting, drift only, into sweeps/<id>.json, kept after each cell so Stop
+//   keeps what is done. Coarse first: by layer, by kind, then the parts of one layer. Kind "dials-sweep".
+// - POST /api/lab/dials/save { model, setting, name }: Save as file, the GGUF and its .dials.json in the Lab's
+//   models folder. Kind "dials-save".
 
 use crate::js::{self, get};
 use crate::lab_cut::Signal;
-use crate::lab_dials::{self as dials, Headers, Model, Setting};
+use crate::lab_dials::{self as dials, Cache, Model, Plan};
 use crate::lab_jobs::{body, not_local, write_json};
 use crate::lab_run::{card_check, child_env, dir_log, fail, new_run_id, preflight, run_tool, start_server, Job, JobEnd, Log, Serve};
 use crate::lab_view::{run_view, tool};
@@ -21,13 +28,8 @@ use crate::{Brain, Call, Reply};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-const GB: f64 = 1024.0 * 1024.0 * 1024.0;
-
-/// How many held-out jobs the quick test runs.
-pub const QUICK_JOBS: usize = 12;
-
 /// A started job's own handle: marks steps, reports progress.
-struct Ctx<'a> {
+pub(crate) struct Ctx<'a> {
     b: &'a Brain,
     id: &'a str,
 }
@@ -57,8 +59,10 @@ impl Ctx<'_> {
     }
 }
 
+type Steps = Vec<(String, String)>;
+
 /// Puts a job on the run list and runs `work` on its own thread. `work` answers the run's report.
-fn begin(b: &Brain, kind: &str, name: String, m: &Model, steps: Vec<(String, String)>, work: impl FnOnce(&Brain, &Ctx, &Signal, Log) -> Result<Value, String> + Send + 'static) -> Result<Value, String> {
+fn begin(b: &Brain, kind: &str, name: String, m: &Model, logs: PathBuf, steps: Steps, work: impl FnOnce(&Brain, &Ctx, &Signal, Log) -> Result<Value, String> + Send + 'static) -> Result<Value, String> {
     let cfg = b.cfg();
     let now = js::now_ms().floor();
     let id = new_run_id(now);
@@ -72,12 +76,11 @@ fn begin(b: &Brain, kind: &str, name: String, m: &Model, steps: Vec<(String, Str
     }
     let twin = b.twin();
     let rid = id.clone();
-    let notes = m.notes_dir.clone();
     std::thread::Builder::new()
         .name(format!("lab-{kind}"))
         .spawn(move || {
             let _end = JobEnd::new(twin.twin(), rid.clone());
-            let log_fn = dir_log(notes);
+            let log_fn = dir_log(logs);
             let log: Log = &log_fn;
             let cx = Ctx { b: &twin, id: &rid };
             match work(&twin, &cx, &stop, log) {
@@ -107,337 +110,623 @@ fn reply(r: Result<Value, String>) -> Reply {
     }
 }
 
-fn score_text(dir: &Path) -> Result<PathBuf, String> {
-    let text = dir.join("score.txt");
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    std::fs::write(&text, js::string(crate::lab_quiz::tables()["ladder"]["texts"].get("score"))).map_err(|e| e.to_string())?;
-    Ok(text)
+fn logs_of(cfg: &Value, m: &Model) -> PathBuf {
+    m.cache(cfg).map(|c| c.dir).unwrap_or_else(|| crate::lab::lab_dir(cfg).join("dials"))
 }
 
-// ---------------------------------------------------------------- the ladder
+fn need_cache(cfg: &Value, m: &Model) -> Result<Cache, String> {
+    m.cache(cfg).ok_or_else(|| "Fill the pieces first: the first fill reads the model once to fingerprint it.".to_string())
+}
 
-/// POST /api/lab/dials/ladder { model, rungs, heal, lessons }.
-pub fn ladder(b: &Brain, c: &Call) -> Reply {
+/// Removes a work file when dropped.
+struct Gone(PathBuf);
+
+impl Drop for Gone {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+        let _ = std::fs::remove_file(self.0.with_extension("gguf.part"));
+    }
+}
+
+// ---------------------------------------------------------------- fill the pieces
+
+/// POST /api/lab/dials/fill { model, types, unload }.
+pub fn fill(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_local();
     }
-    reply(start_ladder(b, &body(c)))
+    reply(start_fill(b, &body(c)))
 }
 
-fn start_ladder(b: &Brain, bd: &Value) -> Result<Value, String> {
+fn start_fill(b: &Brain, bd: &Value) -> Result<Value, String> {
     let cfg = b.cfg();
     preflight(b, &cfg)?;
     let m = dials::model(b, get(bd, "model"))?;
-    let want: Vec<String> = get(bd, "rungs").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
-    let heal = get(bd, "heal") == Some(&json!(true));
-    let make: Vec<dials::Rung> = m.rungs.iter().filter(|r| want.contains(&r.id) && !r.here && r.method != "source").cloned().collect();
-    let heal_these: Vec<dials::Rung> = if heal { m.rungs.iter().filter(|r| (r.method == "wickbook" || r.method == "trellis") && !r.healed && (r.here || make.iter().any(|x| x.id == r.id)) && want.contains(&r.id)).cloned().collect() } else { vec![] };
-    if make.is_empty() && heal_these.is_empty() {
-        return Err("Every rung you picked is made already. Pick another, or tick Heal for WickBook or trellis rungs.".into());
+    let want: Vec<String> = get(bd, "types").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).filter(|t| dials::STOCK.iter().any(|x| x.0 == *t)).map(str::to_string).collect();
+    let cache = m.cache(&cfg);
+    let make: Vec<String> = want.into_iter().filter(|t| cache.as_ref().is_none_or(|c| c.have(&m.parts, t) < m.parts.len())).collect();
+    if make.is_empty() {
+        return Err("Pick a stock width whose pieces aren't made yet.".into());
     }
     let quantize = tool(&cfg, &b.machine, "llama-quantize");
-    if make.iter().any(|r| r.method == "stock") && !quantize.found {
-        return Err("llama-quantize isn't in the Lab's engine folder (Settings, Engine), so the stock rungs can't be made.".into());
+    if !quantize.found {
+        return Err("llama-quantize isn't in the Lab's engine folder (Settings, Engine), so pieces can't be made.".into());
     }
-    let mut programs = vec![];
-    for r in make.iter().filter(|r| r.method != "stock") {
-        let s = crate::lab_spec::spec(&cfg, &r.method)?;
-        if !s.ready {
-            return Err(s.waiting.clone());
-        }
-        programs.push((r.id.clone(), crate::lab_spec::program(&cfg, &b.machine, &s)?, s));
+    if let Some(ask) = card_check(b, get(bd, "unload") == Some(&json!(true))) {
+        return Ok(ask);
     }
-    let heal_spec = if heal_these.is_empty() {
-        None
-    } else {
-        let s = crate::lab_spec::spec(&cfg, "heal")?;
-        if !s.ready {
-            return Err(s.waiting.clone());
-        }
-        let exe = crate::lab_spec::program(&cfg, &b.machine, &s)?;
-        let lessons = js::string_or_empty(get(bd, "lessons"));
-        let lesson_file = if s.lessons == "none" || (s.lessons == "optional" && lessons.is_empty()) { String::new() } else { js::ps(&crate::lab_spec::lesson_file(&cfg, &lessons, true)?) };
-        Some((s, exe, lesson_file))
-    };
-    let im = m.big.join("imatrix.gguf");
-    let make_im = !make.is_empty() && !js::exists(&im) && tool(&cfg, &b.machine, "llama-imatrix").found;
-    let mut steps = vec![];
+    let has_im = cache.as_ref().is_some_and(|c| c.dir.join("hess").join("imatrix.gguf").is_file());
+    let make_im = !has_im && tool(&cfg, &b.machine, "llama-imatrix").found;
+    let mut steps: Steps = vec![];
+    if m.sha.is_none() {
+        steps.push(("fingerprint".into(), "Fingerprint the model (once)".into()));
+    }
     if make_im {
-        steps.push(("imatrix".to_string(), "Importance matrix of the model (once)".to_string()));
+        steps.push(("imatrix".into(), "Importance matrix of the model (once)".into()));
     }
-    steps.extend(make.iter().map(|r| (format!("make-{}", r.id), format!("Make the {} rung", r.label))));
-    steps.extend(heal_these.iter().map(|r| (format!("heal-{}", r.id), format!("Heal the {} rung", r.label))));
-    let name = format!("Quality dials ladder for {}", js::string_or_empty(get(&m.brain, "name")));
+    steps.extend(make.iter().map(|t| (format!("make-{t}"), format!("Make the {t} pieces"))));
+    let name = format!("Quality dials pieces for {}", m.name());
     let total = steps.len() as f64;
     let env = child_env(b);
-    let (source, big, notes) = (m.source.clone(), m.big.clone(), m.notes_dir.clone());
-    begin(b, "dials-ladder", name, &m, steps, move |b, cx, stop, log| {
+    let mm = m.clone();
+    begin(b, "dials-fill", name, &m, logs_of(&cfg, &m), steps, move |b, cx, stop, log| {
         let cfg = b.cfg();
+        let mut m = mm;
         let mut done = 0.0;
-        let mut made = vec![];
-        std::fs::create_dir_all(big.join("rungs")).map_err(|e| e.to_string())?;
+        if m.sha.is_none() {
+            cx.mark("fingerprint", "running");
+            let sha = crate::lab_run::sha256_file(&m.source, stop)?;
+            dials::remember_sha(&cfg, &m.source, &sha).map_err(|e| e.to_string())?;
+            m.sha = Some(sha);
+            cx.mark("fingerprint", "done");
+            done += 1.0;
+            cx.progress(done / total);
+        }
+        let sha = m.sha.clone().unwrap_or_default();
+        let mut cache = Cache::open(&cfg, &sha);
+        write_json(&cache.dir.join("manifest.json"), &dials::manifest(&m.g, &sha, &m.source)).map_err(|e| e.to_string())?;
+        let im = cache.dir.join("hess").join("imatrix.gguf");
         if make_im {
             cx.mark("imatrix", "running");
-            let tune = notes.join("tune.txt");
-            std::fs::create_dir_all(&notes).map_err(|e| e.to_string())?;
+            let tune = cache.dir.join("hess").join("tune.txt");
+            std::fs::create_dir_all(cache.dir.join("hess")).map_err(|e| e.to_string())?;
             std::fs::write(&tune, js::string(crate::lab_quiz::tables()["ladder"]["texts"].get("tune"))).map_err(|e| e.to_string())?;
-            crate::lab_run::imatrix(b, &js::ps(&source), &js::ps(&tune), &js::ps(&im), "20", stop, log)?;
+            crate::lab_run::imatrix(b, &js::ps(&m.source), &js::ps(&tune), &js::ps(&im), "20", stop, log)?;
             cx.mark("imatrix", "done");
             done += 1.0;
             cx.progress(done / total);
         }
-        for r in &make {
-            let sid = format!("make-{}", r.id);
+        let mut made = vec![];
+        for t in &make {
+            let sid = format!("make-{t}");
             cx.mark(&sid, "running");
-            let part = r.file.with_extension("gguf.part");
-            let _ = std::fs::remove_file(&part);
-            if r.method == "stock" {
-                let ty = dials::STOCK.iter().find(|x| x.0 == r.id).map(|x| x.1).unwrap_or("Q8_0");
-                let mut args = vec![];
-                if js::exists(&im) {
-                    args.extend(["--imatrix".to_string(), js::ps(&im)]);
-                }
-                args.extend(["--pure".to_string(), js::ps(&source), js::ps(&part), ty.to_string()]);
-                if let Err(e) = run_tool(&quantize.path, &args, &env, stop, log) {
-                    let _ = std::fs::remove_file(&part);
-                    return Err(e);
-                }
-            } else {
-                let (_, (exe, pre), spec) = programs.iter().find(|p| p.0 == r.id).ok_or("The recipe went missing.")?;
-                let work = notes.join("work").join(&r.id);
-                let report = work.join("report.json");
-                let mut fields = spec.clean(None);
-                for (k, v) in [("model", js::ps(&source)), ("bits", js::num_text(r.bits)), ("out", js::ps(&part)), ("report", js::ps(&report)), ("work", js::ps(&work)), ("imatrix", if js::exists(&im) { js::ps(&im) } else { String::new() })] {
-                    fields.insert(k.into(), json!(v));
-                }
-                let args: Vec<String> = pre.iter().cloned().chain(crate::lab_spec::fill(&spec.args, &fields)?).collect();
-                std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-                let label = r.label.clone();
-                let res = crate::lab_spec::run(exe, &args, &env, stop, log, &|s| match s {
-                    crate::lab_spec::Said::Progress(x) => cx.progress((done + x) / total),
-                    crate::lab_spec::Said::Step(w) => cx.label(&format!("Make the {label} rung: {w}")),
-                    crate::lab_spec::Said::Other => {}
-                });
-                if let Err(e) = res {
-                    let _ = std::fs::remove_file(&part);
-                    return Err(e);
-                }
+            let whole = cache.dir.join("work").join(format!("whole-{t}.gguf"));
+            std::fs::create_dir_all(cache.dir.join("work")).map_err(|e| e.to_string())?;
+            let _gone = Gone(whole.clone());
+            let mut args = vec![];
+            if im.is_file() {
+                args.extend(["--imatrix".to_string(), js::ps(&im)]);
             }
-            if !js::exists(&part) {
-                return Err(format!("The {} rung wasn't written.", r.label));
+            args.extend(["--pure".to_string(), js::ps(&m.source), js::ps(&whole), t.clone()]);
+            run_tool(&quantize.path, &args, &env, stop, log)?;
+            if !whole.is_file() {
+                return Err(format!("llama-quantize didn't write the {t} file."));
             }
-            std::fs::rename(&part, &r.file).map_err(|e| e.to_string())?;
-            made.push(json!({ "id": r.id, "label": r.label, "sizeGB": js::num(std::fs::metadata(&r.file).map(|x| crate::lab_gguf::round1(x.len() as f64 / GB)).unwrap_or(0.0)) }));
+            let n = dials::cut_pieces(&mut cache, &whole, t, stop)?;
+            cache.save_pieces(&sha).map_err(|e| e.to_string())?;
+            made.push(json!({ "type": t, "pieces": n }));
             cx.mark(&sid, "done");
             done += 1.0;
             cx.progress(done / total);
         }
-        let mut healed = vec![];
-        if let Some((spec, (exe, pre), lessons)) = &heal_spec {
-            for r in &heal_these {
-                let sid = format!("heal-{}", r.id);
-                cx.mark(&sid, "running");
-                let work = notes.join("work").join(format!("heal-{}", r.id));
-                let report = work.join("report.json");
-                let out = r.healed_file();
-                let mut fields = spec.clean(None);
-                for (k, v) in [("squeezed", js::ps(&r.file)), ("full", js::ps(&source)), ("lessons", lessons.clone()), ("out", js::ps(&out)), ("report", js::ps(&report)), ("work", js::ps(&work)), ("name", format!("{} healed", r.label))] {
-                    fields.insert(k.into(), json!(v));
-                }
-                let args: Vec<String> = pre.iter().cloned().chain(crate::lab_spec::fill(&spec.args, &fields)?).collect();
-                std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-                crate::lab_spec::run(exe, &args, &env, stop, log, &|s| {
-                    if let crate::lab_spec::Said::Progress(x) = s {
-                        cx.progress((done + x) / total)
-                    }
-                })?;
-                if !js::exists(&out) {
-                    return Err(format!("The heal of the {} rung ended without writing its file.", r.label));
-                }
-                healed.push(json!(r.label));
-                cx.mark(&sid, "done");
-                done += 1.0;
-                cx.progress(done / total);
-            }
-        }
-        let _ = cfg;
-        Ok(json!({ "made": made, "healed": healed }))
+        Ok(json!({ "made": made, "parent": sha }))
     })
 }
 
-// ---------------------------------------------------------------- the quick test
+// ---------------------------------------------------------------- quick drift
 
-/// The keep-list files and environment keys a setting needs for the engine.
-fn engine_env(m: &Model, a: &dials::Assembly, work: &Path, env: &mut Vec<(String, String)>) -> Result<(), String> {
-    if a.cut_how == "skip" {
+/// What a drift needs that every measure shares.
+#[derive(Clone)]
+struct Meter {
+    pt: PathBuf,
+    text: PathBuf,
+    odds: PathBuf,
+    env: Vec<(String, String)>,
+    eng: dials::Eng,
+}
+
+/// The engine keys a setting needs: LAMPLIGHT_EXPERT_SKIP with a keep file when the engine skips experts at load
+/// (A4), LLAMA_TABLE_KEEP and LLAMA_TABLE_KEEP_TOP when the setting drops token table rows (A11).
+fn engine_env(m: &Model, s: &Value, p: &Plan, cache: &Cache, eng: dials::Eng, base: &[(String, String)]) -> Result<Vec<(String, String)>, String> {
+    let mut env = base.to_vec();
+    let work = cache.dir.join("work");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    if eng.skip && !p.cut.is_empty() {
         let f = work.join("expert-keep.json");
-        let keep = dials::keep_list(&a.cut, js::number(m.facts.get("experts")) as u32, js::number(m.facts.get("layers")) as u32);
-        write_json(&f, &json!({ "keep": keep })).map_err(|e| e.to_string())?;
-        env.push((dials::ENGINE[0].2.into(), js::ps(&f)));
+        write_json(&f, &json!({ "keep": dials::keep_list(&p.cut, m.experts(), m.layers()) })).map_err(|e| e.to_string())?;
+        env.push((dials::EXPERT_SKIP.into(), js::ps(&f)));
     }
-    if let Some(k) = &a.table_keep {
-        let f = work.join("table-keep.json");
-        write_json(&f, &json!({ "keep": k })).map_err(|e| e.to_string())?;
-        env.push((dials::ENGINE[1].2.into(), js::ps(&f)));
+    if let Some(top) = dials::keep_top(s).filter(|_| eng.tables) {
+        let rank = cache.dir.join("ref").join("table-rank.u32");
+        if !rank.is_file() {
+            return Err("The word-pair table's ranking isn't made yet. Measure the drift of a setting that drops rows first.".into());
+        }
+        env.push((dials::TABLE_KEEP.into(), js::ps(&rank)));
+        env.push((dials::TABLE_KEEP_TOP.into(), top.to_string()));
     }
-    Ok(())
+    Ok(env)
 }
 
-/// The reference odds for the model's dials: saved once from the model itself and kept until the cache is cleared.
-/// Answers the reference's own Surprise (from reference.json when it was saved before).
-fn reference(b: &Brain, m: &Model, exe: &Path, text: &Path, stop: &Signal, log: Log) -> Result<Option<f64>, String> {
-    let odds = m.notes_dir.join("reference-odds.kld");
-    let saved = m.notes_dir.join("reference.json");
-    if js::exists(&odds) {
-        return Ok(js::read_json_strict(&saved).and_then(|v| v.get("ppl").and_then(Value::as_f64)));
+/// Assembles a setting into `out` and measures its quick drift.
+fn measure(cfg: &Value, m: &Model, cache: &Cache, s: &Value, out: &Path, mt: &Meter, stop: &Signal, log: Log) -> Result<(Value, Plan), String> {
+    let p = dials::plan(cfg, m, s, mt.eng);
+    if let Some(x) = p.problems.first() {
+        return Err(x.clone());
     }
-    let ppl = crate::lab_quality::save_reference(exe, &m.source, text, &odds, &child_env(b), stop, log)?;
-    if !js::exists(&odds) {
-        return Err("This engine's llama-perplexity can't save next-word odds, so drift can't be measured.".into());
-    }
-    write_json(&saved, &json!({ "ppl": ppl.map(js::num).unwrap_or(Value::Null), "at": js::num(js::now_ms().floor()) })).map_err(|e| e.to_string())?;
-    Ok(ppl)
+    dials::assemble(m, &p, s, out, false, stop)?;
+    let env = engine_env(m, s, &p, cache, mt.eng, &mt.env)?;
+    let (d, pm, median) = crate::lab_quality::quick_drift(&mt.pt, out, &mt.text, &mt.odds, &env, stop, log)?;
+    let n = |x: Option<f64>| x.map(js::num).unwrap_or(Value::Null);
+    let v = json!({ "kld": n(d.kld), "pm": n(pm), "median": n(median), "sameTop": n(d.same_top), "ppl": n(d.ppl), "sizeGB": js::num(js::round(p.bytes as f64 / dials::GB * 100.0) / 100.0), "bitsPerWeight": js::num(p.bits_per_weight()) });
+    Ok((v, p))
 }
 
-/// POST /api/lab/dials/score { model, setting, unload }.
-pub fn score(b: &Brain, c: &Call) -> Reply {
+/// The quick reference and the drift text, made once. The text's sha256 is pinned in ref/quick.json with the first
+/// reference, and a different text is refused after that (SCORING.md section 1).
+fn meter(b: &Brain, m: &Model, cache: &Cache, eng: dials::Eng, stop: &Signal, log: Log) -> Result<Meter, String> {
+    let cfg = b.cfg();
+    let pt = tool(&cfg, &b.machine, "llama-perplexity").path;
+    let text = crate::lab_quality::wiki_text(&crate::lab::lab_dir(&cfg), log)?;
+    let sha = crate::lab_run::sha256_file(&text, stop)?;
+    let odds = cache.quick_odds();
+    let env = child_env(b);
+    let pin = cache.dir.join("ref").join("quick.json");
+    match js::read_json_strict(&pin).and_then(|v| v.get("textSha256").and_then(Value::as_str).map(str::to_string)) {
+        Some(was) if was != sha && odds.is_file() => {
+            return Err(format!("The drift text ({}) isn't the one this model's quick reference was made with. Put the wikitext-2 test file back, or clear the pieces to start over.", js::ps(&text)));
+        }
+        _ => {}
+    }
+    if !odds.is_file() {
+        std::fs::create_dir_all(cache.dir.join("ref")).map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(cache.dir.join("ref").join("table-rank.txt"));
+        let ppl = crate::lab_quality::save_quick_reference(&pt, &m.source, &text, &odds, &env, stop, log)?;
+        write_json(&pin, &json!({ "ppl": ppl.map(js::num).unwrap_or(Value::Null), "ctx": 2048, "chunks": 4, "text": "wikitext-2 raw test (wiki.test.raw)", "textSha256": sha, "at": js::num(js::now_ms().floor()) })).map_err(|e| e.to_string())?;
+    }
+    Ok(Meter { pt, text, odds, env, eng })
+}
+
+/// The word-pair table's ranking, made once: the parent over the quick text with LLAMA_TABLE_COUNT (A11b), then the
+/// rows by how often they were read (ref/table-rank.u32).
+fn table_ranking(m: &Model, cache: &Cache, mt: &Meter, stop: &Signal, log: Log) -> Result<(), String> {
+    let rank = cache.dir.join("ref").join("table-rank.u32");
+    if rank.is_file() {
+        return Ok(());
+    }
+    let counts = cache.dir.join("ref").join("table-count.u32");
+    let _ = std::fs::remove_file(&counts);
+    let mut env = mt.env.clone();
+    env.push((dials::TABLE_COUNT.into(), js::ps(&counts)));
+    crate::lab_quality::surprise(&mt.pt, &m.source, &mt.text, &env, stop, log)?;
+    let bytes = std::fs::read(&counts).map_err(|_| "The engine didn't write the word-pair table's row counts (LLAMA_TABLE_COUNT).".to_string())?;
+    std::fs::write(&rank, dials::table_rank(&bytes)).map_err(|e| e.to_string())
+}
+
+/// A stock type's whole-file result (the base and bar files), measured once and kept in ref/bar/<TYPE>.json.
+fn bar_result(cfg: &Value, m: &Model, cache: &Cache, ty: &str, mt: &Meter, stop: &Signal, log: Log) -> Result<Value, String> {
+    if let Some(v) = js::read_json_strict(&cache.bar_file(ty)).filter(|v| get(v, "drift").is_some()) {
+        return Ok(v);
+    }
+    let s = json!({ "version": 1, "parent": m.sha.clone().unwrap_or_default(), "base": { "method": "stock", "type": ty } });
+    let out = cache.dir.join("work").join(format!("bar-{ty}.gguf"));
+    let _gone = Gone(out.clone());
+    let (d, _) = measure(cfg, m, cache, &s, &out, mt, stop, log)?;
+    let mut v = js::read_json_strict(&cache.bar_file(ty)).filter(Value::is_object).unwrap_or(json!({}));
+    v["type"] = json!(ty);
+    v["drift"] = d;
+    v["at"] = js::num(js::now_ms().floor());
+    write_json(&cache.bar_file(ty), &v).map_err(|e| e.to_string())?;
+    Ok(v)
+}
+
+/// The cut's cost before Lamplight's A4 (SCORING.md section 2, the server path): the same file in Lamplight's
+/// llama-server with prompt odds on, scored by the cut-drift recipe without the cut and with it through the live
+/// mask. Answers { uncut, cut, cost } or None when the recipe isn't in the Lab yet.
+#[allow(clippy::too_many_arguments)]
+fn cut_cost(b: &Brain, m: &Model, p: &Plan, cache: &Cache, file: &Path, server: &Path, env: &[(String, String)], stop: &Signal, log: Log) -> Result<Option<Value>, String> {
+    let cfg = b.cfg();
+    let spec = crate::lab_spec::spec(&cfg, "cut-drift")?;
+    if !spec.ready {
+        return Ok(None);
+    }
+    let (exe, pre) = crate::lab_spec::program(&cfg, &b.machine, &spec)?;
+    let srv = start_server(server, &js::ps(file), Serve { ctx: Some(2048), args: vec!["--prompt-odds-max".into(), "2048".into(), "-np".into(), "1".into()], ..Serve::default() }, env, stop, log)?;
+    let work = cache.dir.join("work");
+    let keep = work.join("cut-keep.json");
+    write_json(&keep, &json!({ "keep": dials::keep_list(&p.cut, m.experts(), m.layers()) })).map_err(|e| e.to_string())?;
+    let one = |cut: bool| -> Result<Value, String> {
+        let report = work.join(if cut { "cut-drift-cut.json" } else { "cut-drift-uncut.json" });
+        let _ = std::fs::remove_file(&report);
+        let mut fields = spec.clean(None);
+        for (k, v) in [("server", srv.url()), ("ref", js::ps(&cache.quick_odds())), ("keep", if cut { js::ps(&keep) } else { String::new() }), ("report", js::ps(&report))] {
+            fields.insert(k.into(), json!(v));
+        }
+        let args: Vec<String> = pre.iter().cloned().chain(crate::lab_spec::fill(&spec.args, &fields)?).collect();
+        crate::lab_spec::run(&exe, &args, env, stop, log, &|_| {})?;
+        js::read_json_strict(&report).ok_or_else(|| "The cut-drift recipe ended without its report.".to_string())
+    };
+    let uncut = one(false)?;
+    let cut = one(true)?;
+    drop(srv);
+    let cost = match (get(&cut, "kld_mean").and_then(Value::as_f64), get(&uncut, "kld_mean").and_then(Value::as_f64)) {
+        (Some(a), Some(b)) => js::num(a - b),
+        _ => Value::Null,
+    };
+    Ok(Some(json!({ "uncut": uncut, "cut": cut, "cost": cost, "how": "server path, top 128 lumped: a lower bound, compared only with the same file uncut" })))
+}
+
+/// Merges `patch` into the run of a setting (runs/<hash>.json) and answers the run.
+fn save_run(cache: &Cache, s: &Value, patch: Value) -> Result<Value, String> {
+    let hash = dials::setting_hash(s);
+    let mut run = cache.run(&hash).filter(Value::is_object).unwrap_or_else(|| json!({ "hash": hash }));
+    run["setting"] = s.clone();
+    if let Some(n) = get(s, "name").filter(|n| n.is_string()) {
+        run["name"] = n.clone();
+    }
+    if let Value::Object(o) = patch {
+        for (k, v) in o {
+            run[k] = v;
+        }
+    }
+    run["at"] = js::num(js::now_ms().floor());
+    write_json(&cache.run_file(&hash), &run).map_err(|e| e.to_string())?;
+    Ok(run)
+}
+
+fn kld_pm(v: &Value) -> Option<(f64, Option<f64>)> {
+    get(v, "kld").and_then(Value::as_f64).map(|k| (k, get(v, "pm").and_then(Value::as_f64)))
+}
+
+/// Stops a running quick drift so a newer one can start (a new dial move cancels the running one).
+fn stop_running_drift(b: &Brain) {
+    let Some(j) = b.lab.job().filter(|j| j.kind == "dials-drift") else { return };
+    j.stop.abort();
+    for _ in 0..100 {
+        if !b.lab.busy() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+/// POST /api/lab/dials/drift { model, setting, unload }.
+pub fn drift(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_local();
     }
-    let bd = body(c);
-    reply(start_score(b, get(&bd, "model"), get(&bd, "setting"), get(&bd, "unload") == Some(&json!(true))))
+    stop_running_drift(b);
+    reply(start_drift(b, &body(c)))
 }
 
-fn start_score(b: &Brain, model: Option<&Value>, setting: Option<&Value>, unload: bool) -> Result<Value, String> {
+fn start_drift(b: &Brain, bd: &Value) -> Result<Value, String> {
     let cfg = b.cfg();
     preflight(b, &cfg)?;
-    let m = dials::model(b, model)?;
-    let s = Setting::from_json(setting);
-    let features = dials::engine_features(dials::engine_help(b).as_deref());
-    let a = dials::plan(&cfg, &m, &s, &features, &mut Headers::default());
-    if let Some(p) = a.problems.first() {
-        return Err(p.clone());
+    let m = dials::model(b, get(bd, "model"))?;
+    let cache = need_cache(&cfg, &m)?;
+    let eng = dials::Eng::here(b);
+    let s = dials::clean_setting(get(bd, "setting"), m.sha.as_deref().unwrap_or(""));
+    let p = dials::plan(&cfg, &m, &s, eng);
+    if let Some(x) = p.problems.first() {
+        return Err(x.clone());
     }
-    let pt = tool(&cfg, &b.machine, "llama-perplexity");
-    if !pt.found {
+    if !tool(&cfg, &b.machine, "llama-perplexity").found {
         return Err("llama-perplexity isn't in the Lab's engine folder (Settings, Engine), so drift can't be measured.".into());
     }
-    let held = crate::lab_quality::held_out_pack(&crate::lab::lab_dir(&cfg)).filter(|p| js::number(p.get("count")) > 0.0);
-    // The cut reaches the jobs through Brain Engine's live mask when neither the engine nor the file can do it.
-    let mask_jobs = !a.cut.is_empty() && a.cut_how == "jobs";
-    let be = crate::lab_view::brain_engine(&cfg, &b.machine);
-    let server = if mask_jobs && be.found { be.path.clone() } else { tool(&cfg, &b.machine, "llama-server").path };
-    if let Some(ask) = card_check(b, unload) {
+    if let Some(ask) = card_check(b, get(bd, "unload") == Some(&json!(true))) {
         return Ok(ask);
     }
-    let mut steps = vec![("assemble".to_string(), "Assemble the setting from the rungs".to_string())];
-    if !js::exists(&m.notes_dir.join("reference-odds.kld")) {
-        steps.push(("reference".into(), format!("Save {}'s next-word odds (once)", js::string_or_empty(get(&m.brain, "name")))));
+    let bar_ty = js::string_or_empty(get(&dials::bar_for(&cache, &m.parts, p.part_bytes), "type"));
+    let base = get(&s, "base").cloned().unwrap_or_else(dials::default_base);
+    let base_ty = if get(&base, "method") == Some(&json!("stock")) { js::string_or_empty(get(&base, "type")) } else { String::new() };
+    let mut steps: Steps = vec![];
+    if !cache.quick_odds().is_file() {
+        steps.push(("reference".into(), format!("Save {}'s next-word odds over the quick text (once)", m.name())));
     }
-    steps.push(("drift".into(), "Drift from the full model".into()));
-    let jobs = held.as_ref().map(|p| (js::number(p.get("count")) as usize).min(QUICK_JOBS)).unwrap_or(0);
-    if jobs > 0 {
-        steps.push(("jobs".into(), format!("{jobs} held-out jobs{}", if s.lookup { ", lookup on" } else { "" })));
+    let mut bars: Vec<String> = vec![];
+    for t in [&base_ty, &bar_ty] {
+        if !t.is_empty() && !bars.contains(t) && !js::read_json_strict(&cache.bar_file(t)).is_some_and(|v| get(&v, "drift").is_some()) {
+            bars.push(t.clone());
+        }
     }
-    let name = format!("Quality dials test of {}", js::string_or_empty(get(&m.brain, "name")));
-    let gb = crate::lab_gguf::round1(a.bytes / GB);
-    let bpw = dials::bits_per_weight(&a);
-    begin(b, "dials-score", name, &m.clone_light(), steps, move |b, cx, stop, log| {
-        let mut notes = a.notes.clone();
-        let out = m.big.join("last.gguf");
-        cx.mark("assemble", "running");
-        dials::assemble(&m, &a, &s.to_json(), &out, stop)?;
-        cx.mark("assemble", "done");
-        cx.progress(0.2);
-        let text = score_text(&m.notes_dir)?;
-        let mut env = child_env(b);
-        engine_env(&m, &a, &m.notes_dir, &mut env)?;
+    steps.extend(bars.iter().map(|t| (format!("bar-{t}"), format!("Drift of the whole {t} file (once)"))));
+    steps.push(("drift".into(), "Drift of this setting".into()));
+    let cut_way = !p.cut.is_empty() && !eng.skip;
+    let be = crate::lab_view::brain_engine(&cfg, &b.machine);
+    if cut_way {
+        steps.push(("cut".into(), "The cut's cost through the live expert mask".into()));
+    }
+    let name = format!("Quality dials drift of {}", m.name());
+    let total = steps.len() as f64;
+    let mut notes = p.notes.clone();
+    let mm = m.clone();
+    begin(b, "dials-drift", name, &m, cache.dir.clone(), steps, move |b, cx, stop, log| {
+        let cfg = b.cfg();
+        let m = mm;
+        let mut done = 0.0;
         cx.mark("reference", "running");
-        let base = reference(b, &m, &pt.path, &text, stop, log)?;
+        let mt = meter(b, &m, &cache, eng, stop, log)?;
+        if dials::keep_top(&s).is_some() {
+            table_ranking(&m, &cache, &mt, stop, log)?;
+        }
         cx.mark("reference", "done");
-        cx.progress(0.4);
+        for t in &bars {
+            done += 1.0;
+            cx.mark(&format!("bar-{t}"), "running");
+            bar_result(&cfg, &m, &cache, t, &mt, stop, log)?;
+            cx.mark(&format!("bar-{t}"), "done");
+            cx.progress(done / total);
+        }
         cx.mark("drift", "running");
-        let d = crate::lab_quality::drift(&pt.path, &out, &text, &m.notes_dir.join("reference-odds.kld"), &env, stop, log)?;
-        let drift = crate::lab_quality::drift_json(&d, &crate::lab_quality::reference_label(&m.source_type), base);
+        let out = cache.dir.join("work").join("candidate.gguf");
+        let _gone = Gone(out.clone());
+        let (d, plan) = measure(&cfg, &m, &cache, &s, &out, &mt, stop, log)?;
         cx.mark("drift", "done");
-        cx.progress(0.6);
-        let mut jobs_v = Value::Null;
-        if let Some(pack) = held.filter(|_| jobs > 0) {
-            cx.mark("jobs", "running");
-            let mut pack = pack;
-            let items: Vec<Value> = pack["items"].as_array().cloned().unwrap_or_default().into_iter().take(QUICK_JOBS).collect();
-            pack["items"] = Value::Array(items);
-            let srv = start_server(&server, &js::ps(&out), Serve::default(), &env, stop, log)?;
-            if mask_jobs {
-                let keep = dials::keep_list(&a.cut, js::number(m.facts.get("experts")) as u32, js::number(m.facts.get("layers")) as u32);
-                if crate::lab_run::post_mask(srv.port, &keep).is_err() {
-                    notes.push("The engine didn't take the expert mask, so the jobs ran with every expert.".into());
+        let mut cut = Value::Null;
+        if cut_way {
+            cx.mark("cut", "running");
+            if !be.found {
+                notes.push("The cut's cost needs Brain Engine (Lamplight's llama-server with the live mask), which isn't in the Lab's engine folder.".into());
+            } else {
+                let env = engine_env(&m, &s, &plan, &cache, eng, &mt.env)?;
+                match cut_cost(b, &m, &plan, &cache, &out, &be.path, &env, stop, log)? {
+                    Some(v) => cut = v,
+                    None => notes.push("The cut's cost isn't measured yet: the cut-drift recipe from the Models project isn't in the Lab. The drift above is the file without the cut.".into()),
                 }
             }
-            let gen = json!({ "temperature": 0 });
-            let asker = crate::lab_quiz::Asker { port: srv.port, stop, gen: Some(&gen), repeat: 0 };
-            let lib = crate::library::dir(&b.home);
-            let cfg = b.cfg();
-            let plugins = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&b.home));
-            let none = crate::knowledge::Shelf::default();
-            let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::library_embed::search(&lib, &cfg, q, 5), q);
-            let r = crate::lab_packs::run_my_pack_with(&asker, &pack, s.lookup.then_some(&look as &dyn Fn(&str) -> String), &mut |d, t| cx.progress(0.6 + 0.4 * d as f64 / t.max(1) as f64), &mut |_| {})?;
-            drop(srv);
-            jobs_v = json!({ "score": r.get("score").cloned().unwrap_or(Value::Null), "right": r.get("right").cloned().unwrap_or(Value::Null), "of": r.get("of").cloned().unwrap_or(Value::Null) });
-            cx.mark("jobs", "done");
-        } else {
-            notes.push("No held-out jobs can be scored yet, so only drift was measured.".into());
+            cx.mark("cut", "done");
         }
-        let entry = json!({ "at": js::num(js::now_ms().floor()), "setting": s.to_json(), "sizeGB": js::num(gb), "bitsPerWeight": js::num(bpw), "drift": drift, "jobs": jobs_v, "notes": notes });
-        dials::add_history(&m.notes_dir, &entry).map_err(|e| e.to_string())?;
-        Ok(entry)
+        let qc = crate::lab_quality::quick_check(&crate::lab::lab_dir(&cfg));
+        let bar = if bar_ty.is_empty() { Value::Null } else { js::read_json_strict(&cache.bar_file(&bar_ty)).unwrap_or(Value::Null) };
+        let verdict = match (kld_pm(&d), get(&bar, "drift").and_then(kld_pm)) {
+            (Some(c), Some(bv)) => {
+                let (v, margin) = crate::lab_quality::drift_verdict(&qc, c, bv);
+                json!({ "drift": v, "margin": js::num(margin), "bar": bar_ty })
+            }
+            _ => json!({ "drift": Value::Null, "why": "The drift or the bar file's drift wasn't measured." }),
+        };
+        let base_v = if base_ty.is_empty() { Value::Null } else { js::read_json_strict(&cache.bar_file(&base_ty)).and_then(|v| v.get("drift").cloned()).unwrap_or(Value::Null) };
+        let run = save_run(&cache, &s, json!({ "drift": d, "cut": cut, "base": { "type": base_ty, "drift": base_v }, "bar": { "type": bar_ty, "drift": get(&bar, "drift").cloned().unwrap_or(Value::Null) }, "verdict": verdict, "notes": notes }))?;
+        Ok(json!({ "hash": run["hash"], "drift": run["drift"], "verdict": run["verdict"] }))
     })
 }
 
-// ---------------------------------------------------------------- the sweep
+// ---------------------------------------------------------------- quick jobs
 
-/// A sweep's cells: (row id, row label, rung id) for every row and every made rung below the base.
-fn cells(m: &Model, by_layer: bool) -> Vec<(String, String, String)> {
-    let base = dials::base_rung(&m.rungs).id.clone();
-    let rungs: Vec<&dials::Rung> = m.rungs.iter().filter(|r| r.here && r.method != "source" && r.id != base).collect();
-    let mut out = vec![];
-    for (row, label) in dials::sweep_rows(&m.g, by_layer) {
-        for r in &rungs {
-            out.push((row.clone(), label.clone(), r.id.clone()));
+/// The 12 quick jobs on one served file, as JOBS-FORMAT.md's result.
+#[allow(clippy::too_many_arguments)]
+fn run_jobs(b: &Brain, cx: &Ctx, file: &Path, bar: bool, lookup: bool, mask: Option<&Value>, server: &Path, env: &[(String, String)], at: (f64, f64), stop: &Signal, log: Log) -> Result<Value, String> {
+    let cfg = b.cfg();
+    let dir = crate::lab::lab_dir(&cfg);
+    let qc = crate::lab_quality::quick_check(&dir);
+    let ids = crate::lab_quality::quick_ids(&qc);
+    let (pack, _) = crate::lab_quality::quick_pack(&dir, &ids);
+    let items: Vec<Value> = pack["items"].as_array().cloned().unwrap_or_default();
+    let started = js::iso_time(js::now_ms());
+    let t0 = std::time::Instant::now();
+    let sha = crate::lab_run::sha256_file(file, stop)?;
+    let mut rows: Vec<Value> = vec![];
+    if !items.is_empty() {
+        let srv = start_server(server, &js::ps(file), Serve::default(), env, stop, log)?;
+        if let Some(keep) = mask {
+            crate::lab_run::post_mask(srv.port, keep)?;
+        }
+        let gen = json!({ "temperature": 0 });
+        let asker = crate::lab_quiz::Asker { port: srv.port, stop, gen: Some(&gen), repeat: 0 };
+        let lib = crate::library::dir(&b.home);
+        let plugins = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&b.home));
+        let none = crate::knowledge::Shelf::default();
+        let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::library_embed::search(&lib, &cfg, q, 5), q);
+        let mut i = 0usize;
+        let mut last = std::time::Instant::now();
+        crate::lab_packs::run_my_pack_with(&asker, &pack, lookup.then_some(&look as &dyn Fn(&str) -> String), &mut |d, t| cx.progress(at.0 + at.1 * d as f64 / t.max(1) as f64), &mut |v| {
+            if let Some(it) = items.get(i) {
+                rows.push(json!({ "id": it["id"], "pass": get(&v, "ok") == Some(&json!(true)), "slips": 0, "harm": false, "seconds": last.elapsed().as_secs() }));
+            }
+            last = std::time::Instant::now();
+            i += 1;
+        })?;
+        drop(srv);
+    }
+    Ok(json!({
+        "kind": "quick-check-jobs", "version": qc.get("version").cloned().unwrap_or(Value::Null),
+        "model": { "file": file.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(), "sha256": sha },
+        "bar": bar, "held": true, "round": 1,
+        "settings": { "effort": "none (the Lab's ask runner)", "slot_ctx": 8192, "template": "model's own", "format_check": "not run", "lookup": lookup,
+                      "measured": "pass only: the Lab's ask runner doesn't count tool-call slips or harm yet" },
+        "started": started, "seconds": t0.elapsed().as_secs(), "jobs": rows,
+    }))
+}
+
+/// POST /api/lab/dials/jobs { model, setting, unload }.
+pub fn jobs(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return not_local();
+    }
+    reply(start_jobs(b, &body(c)))
+}
+
+fn start_jobs(b: &Brain, bd: &Value) -> Result<Value, String> {
+    let cfg = b.cfg();
+    preflight(b, &cfg)?;
+    let m = dials::model(b, get(bd, "model"))?;
+    let cache = need_cache(&cfg, &m)?;
+    let eng = dials::Eng::here(b);
+    let s = dials::clean_setting(get(bd, "setting"), m.sha.as_deref().unwrap_or(""));
+    let p = dials::plan(&cfg, &m, &s, eng);
+    if let Some(x) = p.problems.first() {
+        return Err(x.clone());
+    }
+    let dir = crate::lab::lab_dir(&cfg);
+    let ids = crate::lab_quality::quick_ids(&crate::lab_quality::quick_check(&dir));
+    let (pack, missing) = crate::lab_quality::quick_pack(&dir, &ids);
+    if js::number(pack.get("count")) == 0.0 {
+        return Err(format!("None of the {} quick-check jobs are in your held-out file with a check yet ({}).", ids.len(), js::ps(&crate::lab_quality::held_out_file(&dir))));
+    }
+    let lookup = get(&s, "lookup") == Some(&json!(true));
+    let mask = (!p.cut.is_empty() && !eng.skip).then(|| dials::keep_list(&p.cut, m.experts(), m.layers()));
+    let be = crate::lab_view::brain_engine(&cfg, &b.machine);
+    if mask.is_some() && !be.found {
+        return Err("Cut experts reach the jobs through Brain Engine's live mask, and Brain Engine isn't in the Lab's engine folder.".into());
+    }
+    let server = if mask.is_some() { be.path.clone() } else { tool(&cfg, &b.machine, "llama-server").path };
+    let plain = tool(&cfg, &b.machine, "llama-server").path;
+    if let Some(ask) = card_check(b, get(bd, "unload") == Some(&json!(true))) {
+        return Ok(ask);
+    }
+    let bar_ty = js::string_or_empty(get(&dials::bar_for(&cache, &m.parts, p.part_bytes), "type"));
+    let bar_jobs_key = if lookup { "jobsLookup" } else { "jobs" };
+    let need_bar = !bar_ty.is_empty() && !js::read_json_strict(&cache.bar_file(&bar_ty)).is_some_and(|v| get(&v, bar_jobs_key).is_some());
+    let mut steps: Steps = vec![];
+    if need_bar {
+        steps.push(("bar".into(), format!("{} quick jobs on the whole {bar_ty} file (once)", ids.len())));
+    }
+    steps.push(("jobs".into(), format!("{} quick jobs on this setting{}", ids.len(), if lookup { ", lookup on" } else { "" })));
+    let name = format!("Quality dials jobs of {}", m.name());
+    let mm = m.clone();
+    begin(b, "dials-jobs", name, &m, cache.dir.clone(), steps, move |b, cx, stop, log| {
+        let cfg = b.cfg();
+        let m = mm;
+        let env = child_env(b);
+        let qc = crate::lab_quality::quick_check(&crate::lab::lab_dir(&cfg));
+        let half = if need_bar { 0.5 } else { 0.0 };
+        if need_bar {
+            cx.mark("bar", "running");
+            let out = cache.dir.join("work").join(format!("bar-{bar_ty}.gguf"));
+            let _gone = Gone(out.clone());
+            let bs = json!({ "version": 1, "parent": m.sha.clone().unwrap_or_default(), "base": { "method": "stock", "type": bar_ty } });
+            let bp = dials::plan(&cfg, &m, &bs, dials::Eng::default());
+            dials::assemble(&m, &bp, &bs, &out, false, stop)?;
+            let r = run_jobs(b, cx, &out, true, lookup, None, &plain, &env, (0.0, 0.5), stop, log)?;
+            let mut v = js::read_json_strict(&cache.bar_file(&bar_ty)).filter(Value::is_object).unwrap_or(json!({ "type": bar_ty }));
+            v[bar_jobs_key] = r;
+            write_json(&cache.bar_file(&bar_ty), &v).map_err(|e| e.to_string())?;
+            cx.mark("bar", "done");
+        }
+        cx.mark("jobs", "running");
+        let out = cache.dir.join("work").join("candidate.gguf");
+        let _gone = Gone(out.clone());
+        dials::assemble(&m, &p, &s, &out, false, stop)?;
+        let cand_env = engine_env(&m, &s, &p, &cache, eng, &env)?;
+        let r = run_jobs(b, cx, &out, false, lookup, mask.as_ref(), &server, &cand_env, (half, 1.0 - half), stop, log)?;
+        cx.mark("jobs", "done");
+        let bar_r = if bar_ty.is_empty() { None } else { js::read_json_strict(&cache.bar_file(&bar_ty)).and_then(|v| v.get(bar_jobs_key).cloned()) };
+        let (jv, why) = crate::lab_quality::jobs_verdict(&qc, &r, bar_r.as_ref());
+        let hash = dials::setting_hash(&s);
+        let dv = cache.run(&hash).and_then(|x| js::at(&x, &["verdict", "drift"]).and_then(Value::as_str).map(str::to_string));
+        let result = crate::lab_quality::quick_result(dv.as_deref(), Some(jv));
+        let mut notes = vec![];
+        if !missing.is_empty() {
+            notes.push(json!(format!("Not in your held-out file with a check: {}.", missing.join(", "))));
+        }
+        let passed = r["jobs"].as_array().map(|a| a.iter().filter(|x| x["pass"] == json!(true)).count()).unwrap_or(0);
+        let run = save_run(&cache, &s, json!({ "jobs": r, "jobsVerdict": { "verdict": jv, "why": why, "passed": passed, "of": ids.len(), "bar": bar_ty, "notes": notes }, "result": result }))?;
+        Ok(json!({ "hash": run["hash"], "jobsVerdict": run["jobsVerdict"], "result": result }))
+    })
+}
+
+// ---------------------------------------------------------------- sweeps (lower one, raise one)
+
+/// A sweep's cells: (id, label, the setting with that one cell changed).
+pub fn sweep_cells(m: &Model, s: &Value, by: &str, to: &Value) -> Vec<(String, String, Value)> {
+    if by == "table-keep" {
+        // Lamplight A11: the share of the token table's rows kept, busiest first (A12 waits on this sweep).
+        return [50u32, 20, 5]
+            .iter()
+            .map(|top| {
+                let mut c = s.clone();
+                c["tables"]["keep_top"] = json!(top);
+                (format!("keep:{top}"), format!("Keep {top}% of the table's rows"), c)
+            })
+            .collect();
+    }
+    let mut rows: Vec<(String, String)> = vec![];
+    if by == "kind" {
+        for p in &m.parts {
+            if p.layer.is_some() && !rows.iter().any(|r| r.0 == format!("kind:{}", p.kind)) {
+                rows.push((format!("kind:{}", p.kind), p.kind.clone()));
+            }
+        }
+    } else if let Some(l) = by.strip_prefix("layer:").and_then(|x| x.parse::<u32>().ok()) {
+        rows.extend(m.parts.iter().filter(|p| p.layer == Some(l)).map(|p| (format!("part:{}", p.name), p.kind.clone())));
+    } else {
+        rows.extend((0..m.layers()).map(|l| (format!("layer:{l}"), format!("Layer {l}"))));
+    }
+    if by == "layer" || by == "kind" {
+        for p in m.parts.iter().filter(|p| p.layer.is_none()) {
+            rows.push((format!("part:{}", p.name), p.kind.clone()));
         }
     }
-    out
+    rows.into_iter()
+        .map(|(id, label)| {
+            let mut c = s.clone();
+            if let Some(part) = id.strip_prefix("part:") {
+                c["parts"][part] = to.clone();
+            } else {
+                let mut g = get(&c, "groups").and_then(Value::as_array).cloned().unwrap_or_default();
+                g.push(json!({ "group": id, "pick": to }));
+                c["groups"] = Value::Array(g);
+            }
+            (id, label, c)
+        })
+        .collect()
 }
 
-/// A rough guess of one cell's minutes: writing the file and one llama-perplexity run over the score text.
-fn cell_minutes(size_gb: f64) -> f64 {
-    (size_gb * 2.0 + 20.0 + size_gb * 3.0) / 60.0
-}
-
-fn sweep_plan_of(b: &Brain, bd: &Value) -> Result<(Model, bool, Vec<(String, String, String)>, Value), String> {
+fn sweep_args(b: &Brain, bd: &Value) -> Result<(Model, Value, String, String, Value, Vec<(String, String, Value)>, Value), String> {
+    let cfg = b.cfg();
     let m = dials::model(b, get(bd, "model"))?;
-    let by_layer = get(bd, "by") == Some(&json!("layer"));
-    let cs = cells(&m, by_layer);
-    let mut problems = vec![];
-    if cs.is_empty() {
-        problems.push("Make at least one rung below the base first (the ladder).".to_string());
+    let cache = need_cache(&cfg, &m)?;
+    let s = dials::clean_setting(get(bd, "setting"), m.sha.as_deref().unwrap_or(""));
+    let mode = if get(bd, "mode") == Some(&json!("raise")) { "raise" } else { "lower" }.to_string();
+    let by = js::string_or_empty(get(bd, "by"));
+    let by = if by == "kind" || by == "table-keep" || by.starts_with("layer:") { by } else { "layer".into() };
+    let whole = cache.whole_types(&m.parts);
+    let to = match get(bd, "to").filter(|p| dials::pick_ok(p).is_ok()) {
+        Some(t) => t.clone(),
+        None if mode == "raise" => json!({ "method": "full" }),
+        None => whole.iter().min_by_key(|x| x.1).map(|x| json!({ "method": "stock", "type": x.0 })).unwrap_or(Value::Null),
+    };
+    let mut problems: Vec<String> = vec![];
+    if to.is_null() && by != "table-keep" {
+        problems.push("Fill at least one stock width first.".into());
     }
-    if !tool(&b.cfg(), &b.machine, "llama-perplexity").found {
+    let eng = dials::Eng::here(b);
+    if let Some(x) = dials::plan(&cfg, &m, &s, eng).problems.first() {
+        problems.push(x.clone());
+    }
+    if by == "table-keep" && !eng.tables {
+        problems.push("The table sweep needs a Lamplight whose llama-server --help names LLAMA_TABLE_KEEP and LLAMA_TABLE_COUNT (asks A11, A11b).".into());
+    }
+    if by == "table-keep" && !m.parts.iter().any(|x| x.kind == "wordpair") {
+        problems.push("This model has no word-pair table.".into());
+    }
+    if !tool(&cfg, &b.machine, "llama-perplexity").found {
         problems.push("llama-perplexity isn't in the Lab's engine folder (Settings, Engine).".into());
     }
+    let cells = if to.is_null() && by != "table-keep" { vec![] } else { sweep_cells(&m, &s, &by, &to) };
     let size = js::number(m.facts.get("sizeGB")).max(0.0);
-    let minutes = js::round(cs.len() as f64 * cell_minutes(size));
-    let v = json!({ "cells": cs.len(), "minutes": js::num(minutes), "problems": problems, "by": if by_layer { "layer" } else { "kind" },
-                    "note": "A rough guess from the model's size. Unproven in our lab, as we have yet to test." });
-    Ok((m, by_layer, cs, v))
+    // A rough guess: writing the file and one 4-chunk llama-perplexity run per cell.
+    let minutes = js::round(cells.len() as f64 * (size * 3.0 + 15.0) / 60.0);
+    let plan = json!({ "cells": cells.len(), "minutes": js::num(minutes), "problems": problems, "by": by, "mode": mode, "to": dials::pick_words(&to),
+                       "note": "A rough guess from the model's size. Unproven in our lab, as we have yet to test. Long sweeps belong on a rental, which isn't built yet." });
+    Ok((m, s, mode, by, to, cells, plan))
 }
 
-/// POST /api/lab/dials/sweep/plan { model, by }: how many cells and a rough time.
+/// POST /api/lab/dials/sweep/plan { model, setting, mode, by, to }: how many cells and a rough time.
 pub fn sweep_plan(b: &Brain, c: &Call) -> Reply {
-    reply(sweep_plan_of(b, &body(c)).map(|x| x.3))
+    reply(sweep_args(b, &body(c)).map(|x| x.6))
 }
 
-/// POST /api/lab/dials/sweep { model, by, unload }.
+/// POST /api/lab/dials/sweep { model, setting, mode, by, to, unload }.
 pub fn sweep(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return not_local();
@@ -448,81 +737,91 @@ pub fn sweep(b: &Brain, c: &Call) -> Reply {
 fn start_sweep(b: &Brain, bd: &Value) -> Result<Value, String> {
     let cfg = b.cfg();
     preflight(b, &cfg)?;
-    let (m, by_layer, cs, plan) = sweep_plan_of(b, bd)?;
-    if let Some(p) = plan["problems"].as_array().and_then(|p| p.first()) {
-        return Err(js::string(Some(p)));
+    let (m, s, mode, by, to, cells, plan) = sweep_args(b, bd)?;
+    if let Some(x) = plan["problems"].as_array().and_then(|p| p.first()) {
+        return Err(js::string(Some(x)));
     }
     if let Some(ask) = card_check(b, get(bd, "unload") == Some(&json!(true))) {
         return Ok(ask);
     }
-    let pt = tool(&cfg, &b.machine, "llama-perplexity").path;
-    let mut steps = vec![];
-    if !js::exists(&m.notes_dir.join("reference-odds.kld")) {
-        steps.push(("reference".to_string(), "Save the full model's next-word odds (once)".to_string()));
-    }
-    steps.push(("base".into(), format!("Drift of the base ({})", dials::base_rung(&m.rungs).label)));
-    steps.push(("cells".into(), format!("{} settings, one part at a time", cs.len())));
-    let name = format!("Quality dials sweep of {}{}", js::string_or_empty(get(&m.brain, "name")), if by_layer { ", by layer" } else { "" });
-    let features = dials::engine_features(dials::engine_help(b).as_deref());
-    begin(b, "dials-sweep", name, &m.clone_light(), steps, move |b, cx, stop, log| {
+    let cache = need_cache(&cfg, &m)?;
+    let eng = dials::Eng::here(b);
+    let steps: Steps = vec![("start".into(), "The setting itself".into()), ("cells".into(), format!("{} cells, one at a time", cells.len()))];
+    let name = format!("Quality dials sweep of {} ({} one, by {by})", m.name(), mode);
+    let mm = m.clone();
+    begin(b, "dials-sweep", name, &m, cache.dir.clone(), steps, move |b, cx, stop, log| {
         let cfg = b.cfg();
-        let text = score_text(&m.notes_dir)?;
-        let env = child_env(b);
-        cx.mark("reference", "running");
-        let base_ppl = reference(b, &m, &pt, &text, stop, log)?;
-        cx.mark("reference", "done");
-        let odds = m.notes_dir.join("reference-odds.kld");
-        let vs = crate::lab_quality::reference_label(&m.source_type);
-        let out = m.big.join("sweep.gguf");
-        let _gone = crate::lab_ladder::Gone(out.clone());
-        let mut heads = Headers::default();
-        let measure = |s: &Setting, heads: &mut Headers| -> Result<Value, String> {
-            let a = dials::plan(&cfg, &m, s, &features, heads);
-            if let Some(p) = a.problems.first() {
-                return Err(p.clone());
-            }
-            dials::assemble(&m, &a, &s.to_json(), &out, stop)?;
-            let d = crate::lab_quality::drift(&pt, &out, &text, &odds, &env, stop, log)?;
-            let mut v = crate::lab_quality::drift_json(&d, &vs, base_ppl);
-            v["sizeGB"] = js::num(crate::lab_gguf::round1(a.bytes / GB));
-            Ok(v)
-        };
-        cx.mark("base", "running");
-        let base = measure(&Setting::default(), &mut heads)?;
-        cx.mark("base", "done");
-        let base_id = dials::base_rung(&m.rungs).id.clone();
-        let rung_list: Vec<Value> = m.rungs.iter().filter(|r| r.here && r.method != "source" && r.id != base_id).map(|r| json!({ "id": r.id, "label": r.label })).collect();
-        let mut map = json!({ "by": if by_layer { "layer" } else { "kind" }, "base": { "rung": base_id, "drift": base }, "rungs": rung_list, "rows": [], "state": "running", "at": js::num(js::now_ms().floor()) });
-        let file = m.notes_dir.join("heatmap.json");
+        let m = mm;
+        cx.mark("start", "running");
+        let mt = meter(b, &m, &cache, eng, stop, log)?;
+        if by == "table-keep" {
+            table_ranking(&m, &cache, &mt, stop, log)?;
+        }
+        let out = cache.dir.join("work").join("sweep.gguf");
+        let _gone = Gone(out.clone());
+        let (start, _) = measure(&cfg, &m, &cache, &s, &out, &mt, stop, log)?;
+        cx.mark("start", "done");
+        let id = format!("{}-{}", js::now_ms().floor() as u64, &dials::setting_hash(&s)[..6]);
+        let file = cache.dir.join("sweeps").join(format!("{id}.json"));
+        let mut map = json!({ "id": id, "at": js::num(js::now_ms().floor()), "mode": mode, "by": by, "to": to, "toWords": dials::pick_words(&to), "setting": s, "hash": dials::setting_hash(&s), "start": start, "rows": [], "state": "running" });
         cx.mark("cells", "running");
-        let n = cs.len();
-        for (i, (row, label, rung)) in cs.iter().enumerate() {
-            cx.label(&format!("{label} at {rung} ({} of {n})", i + 1));
-            let mut s = Setting::default();
-            s.parts.insert(row.clone(), rung.clone());
-            let v = measure(&s, &mut heads)?;
-            let rows = map["rows"].as_array_mut().unwrap();
-            let at = match rows.iter().position(|r| r["id"] == json!(row)) {
-                Some(p) => p,
-                None => {
-                    rows.push(json!({ "id": row, "label": label, "cells": {} }));
-                    rows.len() - 1
-                }
-            };
-            rows[at]["cells"][rung] = v;
+        let n = cells.len();
+        let k0 = js::number(get(&start, "kld"));
+        for (i, (cid, label, cs)) in cells.iter().enumerate() {
+            cx.label(&format!("{label} ({} of {n})", i + 1));
+            let (mut v, _) = measure(&cfg, &m, &cache, cs, &out, &mt, stop, log)?;
+            if let Some(k) = get(&v, "kld").and_then(Value::as_f64).filter(|_| k0.is_finite()) {
+                v["delta"] = js::num(k - k0);
+            }
+            v["id"] = json!(cid);
+            v["label"] = json!(label);
+            map["rows"].as_array_mut().unwrap().push(v);
             write_json(&file, &map).map_err(|e| e.to_string())?;
-            cx.progress((i + 1) as f64 / n as f64);
+            cx.progress((i + 1) as f64 / n.max(1) as f64);
         }
         map["state"] = json!("done");
         write_json(&file, &map).map_err(|e| e.to_string())?;
         cx.mark("cells", "done");
-        Ok(json!({ "cells": n, "by": map["by"] }))
+        Ok(json!({ "sweep": id, "cells": n }))
     })
 }
 
-impl Model {
-    /// The few fields a run needs to name itself (the run list keeps the model's id and name).
-    fn clone_light(&self) -> Model {
-        Model { brain: self.brain.clone(), slug: self.slug.clone(), source: self.source.clone(), source_type: self.source_type.clone(), g: self.g.clone(), facts: self.facts.clone(), rungs: self.rungs.clone(), big: self.big.clone(), notes_dir: self.notes_dir.clone() }
+// ---------------------------------------------------------------- Save as file
+
+/// POST /api/lab/dials/save { model, setting, name }.
+pub fn save(b: &Brain, c: &Call) -> Reply {
+    if !c.local {
+        return not_local();
     }
+    reply(start_save(b, &body(c)))
+}
+
+fn start_save(b: &Brain, bd: &Value) -> Result<Value, String> {
+    let cfg = b.cfg();
+    preflight(b, &cfg)?;
+    let m = dials::model(b, get(bd, "model"))?;
+    need_cache(&cfg, &m)?;
+    let s = dials::clean_setting(get(bd, "setting"), m.sha.as_deref().unwrap_or(""));
+    let p = dials::plan(&cfg, &m, &s, dials::Eng::default());
+    if let Some(x) = p.problems.first() {
+        return Err(x.clone());
+    }
+    let hash = dials::setting_hash(&s);
+    let given = js::string_or_empty(get(bd, "name"));
+    let stem = crate::lab_jobs::slug_of(Some(&json!(if given.trim().is_empty() { format!("{} dials {hash}", m.name()) } else { given })));
+    let out = crate::lab::lab_models_dir(&cfg).join(format!("{stem}.gguf"));
+    if out.exists() {
+        return Err(format!("{} is there already. Give it another name.", js::ps(&out)));
+    }
+    let steps: Steps = vec![("save".into(), "Write the file".into())];
+    let name = format!("Save {} as a file", m.name());
+    let mm = m.clone();
+    let cache_dir = m.cache(&cfg).map(|c| c.dir).unwrap_or_default();
+    begin(b, "dials-save", name, &m, cache_dir, steps, move |_b, cx, stop, _log| {
+        cx.mark("save", "running");
+        dials::assemble(&mm, &p, &s, &out, true, stop)?;
+        cx.mark("save", "done");
+        let gb = std::fs::metadata(&out).map(|x| js::round(x.len() as f64 / dials::GB * 100.0) / 100.0).unwrap_or(0.0);
+        Ok(json!({ "file": js::ps(&out), "sizeGB": js::num(gb), "hash": hash }))
+    })
 }

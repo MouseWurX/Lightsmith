@@ -1,207 +1,399 @@
-// Quality dials (Lightsmith only, group "lab-dials", off by default): flip every cut and squeeze choice for one
-// model and see where quality drops.
+// Quality dials (Lightsmith only, group "lab-dials", off by default): see where a model loses quality, part by part.
 //
-// The trick (from the Models project): every part of the model is coded at every width once, as a ladder of whole
-// files ("rungs": the stock types made with llama-quantize --pure, and WickBook and trellis widths from the Models
-// programs through lab_spec.rs). Any setting of the dials is then assembled from those cached pieces, tensor by
-// tensor, into one GGUF in seconds, and scored with the quick test (drift against the full model's saved odds, plus
-// 12 held-out jobs). A sweep moves one part at a time and fills a loss-per-part heatmap. Every score is kept in a
-// history.
-//
-// The dials: a width per part (attention, dense FFN with the shared expert, experts, word embeddings and output, the
-// word-pair table), per layer from the heatmap; experts cut per layer (0 bits: the least-used experts from the usage
-// map, masked); word-pair table row tiers kept or dropped; heal on or off (healed copies of the coded rungs); knowledge
-// lookup on or off for the jobs.
-//
-// Some dials need engine features that Lamplight does not have yet (MouseWurX/lamplight). They are optional: the Lab
-// looks for each feature's key in the engine's --help and greys the dial with the reason until it is there (ENGINE).
-//
-// Files: rungs and the last assembled file in <Lab models>/dials/<slug>/ (big); history.jsonl, heatmap.json,
-// the reference odds and the log in <lab>/dials/<slug>/. "Free the disk" removes the rungs, the assembled file and
-// the reference odds; the history and heatmap stay. The jobs are in
+// The Models project's spec: Bob app/model-lab/specs/quality-dials/ (README.md, setting.schema.json,
+// example-pieces.json, LAMPLIGHT.md; Bob PR 477) and the quick check (specs/quick-check.md, quick-check.json,
+// quick-check/JOBS-FORMAT.md; Bob PR 472). Every part (one weight matrix) is coded once at each width and kept as a
+// piece; any setting of the dials is a choice of pieces, put together into one GGUF by copying, then scored with the
+// quick drift (wikitext-2 test, first 4 chunks at -c 2048, against the parent's saved odds). Sweeps lower or raise
+// one cell at a time and draw the quality map. This file has the formats (the setting and its hash, the cache, the
+// manifest, the pieces), resolving a setting to pieces, assembling, and the read routes; the jobs are in
 // lab_dials_run.rs.
+//
+// Built (the spec's build step 1, plus switches): stock pieces from whole-model llama-quantize runs, per-part and
+// group dials, assemble, quick drift with the bar file and its verdict, the 12 quick jobs on a button, lower-one and
+// raise-one maps, cut experts through Brain Engine's live mask (0001), heal and lookup switches, Save as file, named
+// runs. Waiting: WickBook and trellis pieces (the dials-cache program from Models), per-expert bits (Lamplight A2,
+// A3), merged experts, word-pair table tiers (A5), the predicted map (the WickBook ladder), load-time expert skip
+// (A4, used when the engine names LAMPLIGHT_EXPERT_SKIP in its --help).
+//
+// The cache, as the spec lays it out: <lab>/dials/<parent sha256, first 16>/ with manifest.json, pieces.json,
+// pieces/stock/<TYPE>/<part>.bin, ref/quick.kld, ref/bar/<TYPE>.json, runs/<setting hash>.json,
+// sweeps/<id>.json. <lab>/dials/parents.json remembers each parent file's sha256 by path, size and time, so a big
+// file is read through once.
 
 use crate::js::{self, get};
-use crate::lab::{lab_dir, lab_models_dir};
+use crate::lab::lab_dir;
 use crate::lab_cut::Signal;
 use crate::lab_gguf::{read_gguf, Gguf, Tensor};
-use crate::lab_jobs::{body, slug_of};
+use crate::lab_jobs::{body, write_json};
 use crate::{Brain, Call, Reply};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-const GB: f64 = 1024.0 * 1024.0 * 1024.0;
+pub const GB: f64 = 1024.0 * 1024.0 * 1024.0;
 
-/// The stock rungs: (id, llama-quantize type, bits a weight, for estimates before the rung is made).
-pub const STOCK: [(&str, &str, f64); 6] = [("q8_0", "Q8_0", 8.5), ("q6_k", "Q6_K", 6.56), ("q5_k", "Q5_K", 5.5), ("q4_k", "Q4_K", 4.5), ("q3_k", "Q3_K", 3.44), ("q2_k", "Q2_K", 2.63)];
+/// The stock widths the Lab makes pieces of (the spec's "common" set), with bits a weight for the list.
+pub const STOCK: [(&str, f64); 6] = [("Q8_0", 8.5), ("Q6_K", 6.56), ("Q4_K", 4.5), ("Q3_K", 3.44), ("Q2_K", 2.63), ("IQ2_XXS", 2.06)];
 
-/// The coded rungs from the Models project: (spec id, rung id prefix, label, widths in bits).
-pub const CODED: [(&str, &str, &str, &[u32]); 2] = [("wickbook", "wb", "WickBook", &[2, 3, 4]), ("trellis", "trl", "Trellis", &[2, 3, 4])];
+/// The trellis widths the spec names, shown waiting until their pieces exist.
+pub const TRELLIS: [&str; 3] = ["TRL2", "TRL3", "TRL4"];
 
-/// The parts a dial moves: (id, label).
-pub const KINDS: [(&str, &str); 5] = [("attn", "Attention"), ("ffn", "Dense FFN and shared expert"), ("exps", "Experts"), ("embed", "Word embeddings and output"), ("table", "Word-pair table")];
+/// The engine key for load-time expert skip (Lamplight ask A4). The Lab uses it when the engine's --help names it.
+pub const EXPERT_SKIP: &str = "LAMPLIGHT_EXPERT_SKIP";
 
-/// The word-pair table's row tiers by use, busiest first: (id, label, share of rows).
-pub const TIERS: [(&str, &str, f64); 4] = [("busy", "Busiest 5% of rows", 0.05), ("warm", "Next 15%", 0.15), ("cool", "Next 30%", 0.30), ("rare", "Rarest 50%", 0.50)];
+/// The engine keys for the word-pair table's row mask (Lamplight A11, PR 83 patch 0305): a ranked row list, and the
+/// share of it kept (busiest first). Used when the engine's --help names LLAMA_TABLE_KEEP and LLAMA_TABLE_COUNT.
+pub const TABLE_KEEP: &str = "LLAMA_TABLE_KEEP";
+pub const TABLE_KEEP_TOP: &str = "LLAMA_TABLE_KEEP_TOP";
+/// Per-row read counts of the word-pair table, written at a clean exit (Lamplight A11b): the ranking's source.
+pub const TABLE_COUNT: &str = "LLAMA_TABLE_COUNT";
 
-/// Engine features the dials can use when the engine has them: (id, what it unlocks, the key the Lab looks for in
-/// the engine's --help, the ask on Lamplight's side). The keys are this Lab's proposal until Lamplight names them;
-/// changing one here is all it takes.
-pub const ENGINE: [(&str, &str, &str, &str); 2] = [
-    ("expertSkip", "Cut experts in the drift check, and count them as 0 bytes", "LLAMA_EXPERT_KEEP", "Load-time expert skip: an environment key naming a keep list ({\"keep\": [[ids per layer]]}); experts not on it are never loaded or picked, in llama-server and llama-perplexity alike."),
-    ("tableKeep", "Drop word-pair table row tiers", "LLAMA_TABLE_KEEP", "A live row mask for the word-pair table (between-projects A11): an environment key naming a keep list ({\"keep\": [row ids]}); other rows read as zeros."),
+/// What the engine can do for the dials, read from llama-server --help.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Eng {
+    /// Load-time expert skip (A4).
+    pub skip: bool,
+    /// The word-pair table's row mask (A11) and its row counts (A11b), both needed.
+    pub tables: bool,
+}
+
+impl Eng {
+    pub fn of(help: Option<&str>) -> Eng {
+        Eng { skip: help.is_some_and(|h| h.contains(EXPERT_SKIP)), tables: help.is_some_and(|h| h.contains(TABLE_KEEP) && h.contains(TABLE_COUNT)) }
+    }
+    pub fn here(b: &Brain) -> Eng {
+        Eng::of(engine_help(b).as_deref())
+    }
+}
+
+/// The share of the word-pair table's rows a setting keeps (tables.keep_top, 1 to 99), or None for every row.
+pub fn keep_top(s: &Value) -> Option<u32> {
+    js::at(s, &["tables", "keep_top"]).and_then(Value::as_f64).filter(|p| *p >= 1.0 && *p < 100.0).map(|p| p.round() as u32)
+}
+
+/// The Lamplight asks the dials wait on: (ask, what the screen gets from it).
+pub const ASKS: [(&str, &str); 6] = [
+    ("A1", "A file mixing stock, trellis and WickBook parts, checked against its F32 twin"),
+    ("A2", "WickBook experts: bits per expert for WickBook"),
+    ("A3", "Expert groups (up to 8 types): bits per expert for stock and trellis"),
+    ("A4", "Load-time expert skip: cut experts save memory and count in the drift"),
+    ("A5", "Row tiers for the word-pair and token tables"),
+    ("A11", "Word-pair table row mask, ranked by the engine's own row counts (A11b): drop the rows seldom read"),
 ];
 
-/// Which part a tensor belongs to, and its layer. None for tensors no dial moves (norms, biases, the router): they
-/// always come from the base rung.
-pub fn part_of(t: &Tensor) -> Option<(&'static str, Option<u32>)> {
-    let n = t.name.as_str();
-    if t.dims.len() < 2 {
-        return None;
-    }
-    if n.starts_with("per_layer_token_embd") {
-        return Some(("table", None));
-    }
-    if n == "token_embd.weight" || n == "output.weight" {
-        return Some(("embed", None));
-    }
-    let rest = n.strip_prefix("blk.")?;
-    let (layer, name) = rest.split_once('.')?;
-    let layer: u32 = layer.parse().ok()?;
-    if name.starts_with("ffn_gate_inp") || name.starts_with("exp_probs") {
-        return None;
-    }
-    if name.starts_with("attn_") {
-        return Some(("attn", Some(layer)));
-    }
-    if name.contains("_exps.") {
-        return Some(("exps", Some(layer)));
-    }
-    if name.starts_with("ffn_") {
-        return Some(("ffn", Some(layer)));
-    }
-    None
+// ---------------------------------------------------------------- ggml type names
+
+const TYPES: [(u32, &str); 30] = [
+    (0, "F32"), (1, "F16"), (2, "Q4_0"), (3, "Q4_1"), (6, "Q5_0"), (7, "Q5_1"), (8, "Q8_0"), (9, "Q8_1"), (10, "Q2_K"), (11, "Q3_K"),
+    (12, "Q4_K"), (13, "Q5_K"), (14, "Q6_K"), (15, "Q8_K"), (16, "IQ2_XXS"), (17, "IQ2_XS"), (18, "IQ3_XXS"), (19, "IQ1_S"), (20, "IQ4_NL"),
+    (21, "IQ3_S"), (22, "IQ2_S"), (23, "IQ4_XS"), (24, "I8"), (25, "I16"), (26, "I32"), (27, "I64"), (28, "F64"), (29, "IQ1_M"), (30, "BF16"), (39, "MXFP4"),
+];
+
+pub fn type_name(kind: u32) -> String {
+    TYPES.iter().find(|t| t.0 == kind).map(|t| t.1.to_string()).unwrap_or_else(|| format!("type {kind}"))
 }
 
-fn kind_label(k: &str) -> &'static str {
-    KINDS.iter().find(|x| x.0 == k).map(|x| x.1).unwrap_or("Other")
-}
+// ---------------------------------------------------------------- parts (the manifest)
 
-/// One rung of the ladder.
+/// One coded part: a weight matrix of the parent.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Rung {
-    pub id: String,
-    pub label: String,
-    /// "source", "stock", "wickbook" or "trellis".
-    pub method: String,
-    pub bits: f64,
-    pub file: PathBuf,
-    pub here: bool,
-    /// A healed copy is here (coded rungs only).
-    pub healed: bool,
+pub struct Part {
+    /// As the spec names parts: the tensor name without ".weight" (blk.12.ffn_down, token_embd).
+    pub name: String,
+    pub tensor: String,
+    /// blk.N.<kind> gives the kind (attn_q, ffn_down, ffn_down_exps); the tables are token, output, wordpair.
+    pub kind: String,
+    pub layer: Option<u32>,
+    pub shape: Vec<u64>,
+    /// Experts in it (a stacked expert tensor), else 0.
+    pub experts: u64,
 }
 
-impl Rung {
-    pub fn healed_file(&self) -> PathBuf {
-        self.file.with_file_name(format!("{}-healed.gguf", self.id))
+/// The part a tensor is, or None for what is copied from the parent as it is (norms, biases, routers).
+pub fn part_of(t: &Tensor) -> Option<Part> {
+    if t.dims.len() < 2 || !t.name.ends_with(".weight") {
+        return None;
+    }
+    let name = t.name.trim_end_matches(".weight").to_string();
+    let (kind, layer) = match name.as_str() {
+        "token_embd" => ("token".to_string(), None),
+        "output" => ("output".to_string(), None),
+        n if n.starts_with("per_layer_token_embd") => ("wordpair".to_string(), None),
+        n => {
+            let rest = n.strip_prefix("blk.")?;
+            let (l, k) = rest.split_once('.')?;
+            if k.starts_with("ffn_gate_inp") || k.starts_with("exp_probs") {
+                return None;
+            }
+            (k.to_string(), Some(l.parse::<u32>().ok()?))
+        }
+    };
+    let experts = if kind.ends_with("_exps") { t.dims.get(2).copied().unwrap_or(0) } else { 0 };
+    Some(Part { name, tensor: t.name.clone(), kind, layer, shape: t.dims.clone(), experts })
+}
+
+pub fn parts(g: &Gguf) -> Vec<Part> {
+    g.tensors.iter().filter_map(part_of).collect()
+}
+
+/// The groups a part is in: attn, linattn, ffn, experts, layer:N, kind:<kind>.
+pub fn groups_of(p: &Part) -> Vec<String> {
+    let mut out = vec![];
+    let k = p.kind.as_str();
+    if k.starts_with("attn_") {
+        out.push("attn".into());
+    } else if k.starts_with("ssm_") || k.starts_with("linattn") {
+        out.push("linattn".into());
+    } else if k.ends_with("_exps") {
+        out.push("experts".into());
+    } else if k.starts_with("ffn_") {
+        out.push("ffn".into());
+    }
+    if let Some(l) = p.layer {
+        out.push(format!("layer:{l}"));
+    }
+    out.push(format!("kind:{k}"));
+    out
+}
+
+// ---------------------------------------------------------------- the setting (setting.schema.json)
+
+/// A pick: { method, type } or { method: "wickbook", bits }.
+pub fn pick_ok(p: &Value) -> Result<(), String> {
+    let m = js::string_or_empty(get(p, "method"));
+    match m.as_str() {
+        "full" => Ok(()),
+        "stock" | "trellis" | "wickbook" if !js::string_or_empty(get(p, "type")).is_empty() => Ok(()),
+        "wickbook" if get(p, "bits").and_then(Value::as_f64).is_some_and(|b| (1.5..=6.0).contains(&b)) => Ok(()),
+        "" => Err("A pick has no method.".into()),
+        "stock" | "trellis" | "wickbook" => Err(format!("A {m} pick needs a type.")),
+        _ => Err(format!("A pick's method is {m}; it must be stock, trellis, wickbook or full.")),
     }
 }
 
-/// The Lab's folders for one model's dials: (big files, notes).
-pub fn dirs(cfg: &Value, slug: &str) -> (PathBuf, PathBuf) {
-    (lab_models_dir(cfg).join("dials").join(slug), lab_dir(cfg).join("dials").join(slug))
+/// Short words for a pick ("Q4_K", "TRL3", "WickBook d4b8", "WickBook 2 bits", "Full").
+pub fn pick_words(p: &Value) -> String {
+    let t = js::string_or_empty(get(p, "type"));
+    match js::string_or_empty(get(p, "method")).as_str() {
+        "full" => "Full".into(),
+        "wickbook" if t.is_empty() => format!("WickBook {} bits", js::num_text(get(p, "bits").and_then(Value::as_f64).unwrap_or(0.0))),
+        "wickbook" => format!("WickBook {t}"),
+        _ => t,
+    }
 }
 
-/// Every rung this Lab knows for a model, the source first, highest width first.
-pub fn rungs(source: &Path, source_type: &str, big: &Path) -> Vec<Rung> {
-    let mut out = vec![Rung { id: "src".into(), label: format!("The model itself ({source_type})"), method: "source".into(), bits: if source_type == "F32" { 32.0 } else { 16.0 }, file: source.to_path_buf(), here: js::exists(source), healed: false }];
-    for (id, ty, bits) in STOCK {
-        let file = big.join("rungs").join(format!("{id}.gguf"));
-        out.push(Rung { id: id.into(), label: ty.into(), method: "stock".into(), bits, here: js::exists(&file), file, healed: false });
+/// JSON with its keys sorted at every level and no spaces.
+pub fn canonical(v: &Value) -> String {
+    match v {
+        Value::Object(m) => {
+            let mut keys: Vec<&String> = m.keys().collect();
+            keys.sort();
+            let inner: Vec<String> = keys.iter().map(|k| format!("{}:{}", Value::String((*k).clone()), canonical(&m[*k]))).collect();
+            format!("{{{}}}", inner.join(","))
+        }
+        Value::Array(a) => format!("[{}]", a.iter().map(canonical).collect::<Vec<_>>().join(",")),
+        o => o.to_string(),
     }
-    for (spec, pre, label, widths) in CODED {
-        for w in widths {
-            let id = format!("{pre}{w}");
-            let file = big.join("rungs").join(format!("{id}.gguf"));
-            let r = Rung { id: id.clone(), label: format!("{label} {w}-bit"), method: spec.into(), bits: *w as f64, here: js::exists(&file), file, healed: false };
-            let healed = js::exists(&r.healed_file());
-            out.push(Rung { healed, ..r });
+}
+
+/// The setting's hash: sha256 of the canonical JSON without name and note, first 16 hex.
+pub fn setting_hash(s: &Value) -> String {
+    let mut c = s.clone();
+    if let Some(o) = c.as_object_mut() {
+        o.remove("name");
+        o.remove("note");
+    }
+    crate::hash::sha256_hex(canonical(&c).as_bytes())[..16].to_string()
+}
+
+pub fn default_base() -> Value {
+    json!({ "method": "stock", "type": "Q8_0" })
+}
+
+/// The setting cleaned to the schema's shape (unknown keys dropped, version 1, the parent filled in).
+pub fn clean_setting(v: Option<&Value>, parent: &str) -> Value {
+    let v = v.cloned().unwrap_or(json!({}));
+    let mut o = Map::new();
+    o.insert("version".into(), json!(1));
+    for k in ["name", "note"] {
+        if let Some(t) = get(&v, k).and_then(Value::as_str).filter(|t| !t.is_empty()) {
+            o.insert(k.into(), json!(t));
+        }
+    }
+    o.insert("parent".into(), json!(parent));
+    o.insert("base".into(), get(&v, "base").cloned().filter(|p| pick_ok(p).is_ok()).unwrap_or_else(default_base));
+    if let Some(a) = get(&v, "groups").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+        o.insert("groups".into(), json!(a));
+    }
+    for k in ["parts", "experts", "tables"] {
+        if let Some(m) = get(&v, k).and_then(Value::as_object).filter(|m| !m.is_empty()) {
+            o.insert(k.into(), Value::Object(m.clone()));
+        }
+    }
+    for k in ["heal", "lookup"] {
+        if get(&v, k) == Some(&json!(true)) {
+            o.insert(k.into(), json!(true));
+        }
+    }
+    Value::Object(o)
+}
+
+/// The cut experts of a setting, per layer.
+pub fn cuts(s: &Value) -> BTreeMap<u32, Vec<u32>> {
+    let mut out: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for c in js::at(s, &["experts", "cut"]).and_then(Value::as_array).into_iter().flatten() {
+        let (Some(l), Some(e)) = (get(c, "layer").and_then(Value::as_u64), get(c, "expert").and_then(Value::as_u64)) else { continue };
+        let row = out.entry(l as u32).or_default();
+        if !row.contains(&(e as u32)) {
+            row.push(e as u32);
         }
     }
     out
 }
 
-/// The rung everything not set comes from: Q8_0 when it is made, else the model itself.
-pub fn base_rung(rs: &[Rung]) -> &Rung {
-    rs.iter().find(|r| r.id == "q8_0" && r.here).unwrap_or(&rs[0])
+/// Brain Engine's /expert-mask keep list (and the A4 keep file): every expert not cut, per layer.
+pub fn keep_list(cut: &BTreeMap<u32, Vec<u32>>, experts: u64, layers: u32) -> Value {
+    Value::Array((0..layers).map(|l| Value::Array((0..experts as u32).filter(|e| !cut.get(&l).is_some_and(|c| c.contains(e))).map(|e| json!(e)).collect())).collect())
 }
 
-/// One setting of the dials.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Setting {
-    /// Rung id by part: "<kind>" or "<kind>.<layer>" (the layer wins).
-    pub parts: BTreeMap<String, String>,
-    /// Experts cut (masked) in every layer, the least used first.
-    pub cut: u32,
-    /// Word-pair table tiers dropped.
-    pub drop: Vec<String>,
-    pub heal: bool,
-    pub lookup: bool,
+/// The word-pair table's rows ranked busiest first from LLAMA_TABLE_COUNT's file (one little-endian u32 read count
+/// a row), as LLAMA_TABLE_KEEP's .u32 list: rows read at least once by count (ties by row), then the unread rows in
+/// order, so LLAMA_TABLE_KEEP_TOP's share is a share of the whole table.
+pub fn table_rank(counts: &[u8]) -> Vec<u8> {
+    let c: Vec<u32> = counts.chunks_exact(4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]])).collect();
+    let mut read: Vec<u32> = (0..c.len() as u32).filter(|i| c[*i as usize] > 0).collect();
+    read.sort_by(|a, b| c[*b as usize].cmp(&c[*a as usize]).then(a.cmp(b)));
+    let unread = (0..c.len() as u32).filter(|i| c[*i as usize] == 0);
+    read.into_iter().chain(unread).flat_map(|i| i.to_le_bytes()).collect()
 }
 
-impl Setting {
-    pub fn from_json(v: Option<&Value>) -> Setting {
-        let v = v.cloned().unwrap_or(json!({}));
-        let mut parts = BTreeMap::new();
-        for (k, r) in v.get("parts").and_then(Value::as_object).into_iter().flatten() {
-            let kind = k.split('.').next().unwrap_or("");
-            let layer_ok = k.split('.').nth(1).is_none_or(|l| l.parse::<u32>().is_ok());
-            if KINDS.iter().any(|x| x.0 == kind) && layer_ok && k.split('.').count() <= 2 {
-                if let Some(r) = r.as_str().filter(|r| !r.is_empty()) {
-                    parts.insert(k.clone(), r.to_string());
-                }
-            }
-        }
-        let drop: Vec<String> = v.get("drop").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).filter(|t| TIERS.iter().any(|x| x.0 == *t)).map(str::to_string).collect();
-        Setting {
-            parts,
-            cut: v.get("cut").and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.0).map(|x| x.floor() as u32).unwrap_or(0),
-            drop,
-            heal: v.get("heal") == Some(&json!(true)),
-            lookup: v.get("lookup") == Some(&json!(true)),
-        }
+/// The setting with only the base (what the bar and base drifts are measured on).
+pub fn only_base(s: &Value) -> Value {
+    json!({ "version": 1, "parent": get(s, "parent").cloned().unwrap_or(json!("")), "base": get(s, "base").cloned().unwrap_or_else(default_base) })
+}
+
+// ---------------------------------------------------------------- the cache
+
+/// The cache of one parent: its folder and its index of pieces.
+pub struct Cache {
+    pub dir: PathBuf,
+    /// pieces.json's list.
+    pub pieces: Vec<Value>,
+}
+
+impl Cache {
+    pub fn open(cfg: &Value, sha: &str) -> Cache {
+        let dir = lab_dir(cfg).join("dials").join(&sha[..16.min(sha.len())]);
+        let pieces = js::read_json_strict(&dir.join("pieces.json")).and_then(|v| v.get("pieces").and_then(Value::as_array).cloned()).unwrap_or_default();
+        Cache { dir, pieces }
     }
-    pub fn to_json(&self) -> Value {
-        json!({ "parts": self.parts, "cut": self.cut, "drop": self.drop, "heal": self.heal, "lookup": self.lookup })
+    /// The piece of `part` for a stock, trellis or WickBook pick.
+    pub fn piece(&self, part: &str, pick: &Value) -> Option<&Value> {
+        let m = js::string_or_empty(get(pick, "method"));
+        let t = js::string_or_empty(get(pick, "type"));
+        self.pieces.iter().find(|p| get(p, "part") == Some(&json!(part)) && get(p, "method") == Some(&json!(m)) && get(p, "type") == Some(&json!(t)) && get(p, "expert").is_none())
     }
-    /// The rung id a tensor's part is set to, or None for the base rung.
-    pub fn rung_for(&self, part: Option<(&str, Option<u32>)>) -> Option<&str> {
-        let (kind, layer) = part?;
-        if let Some(l) = layer {
-            if let Some(r) = self.parts.get(&format!("{kind}.{l}")) {
-                return Some(r);
-            }
-        }
-        self.parts.get(kind).map(String::as_str)
+    /// How many parts have a stock piece of this type.
+    pub fn have(&self, parts: &[Part], ty: &str) -> usize {
+        let pick = json!({ "method": "stock", "type": ty });
+        parts.iter().filter(|p| self.piece(&p.name, &pick).is_some()).count()
+    }
+    /// The stock types every part has a piece of, with their parts' bytes.
+    pub fn whole_types(&self, parts: &[Part]) -> Vec<(String, u64)> {
+        STOCK
+            .iter()
+            .filter(|x| !parts.is_empty() && self.have(parts, x.0) == parts.len())
+            .map(|x| {
+                let pick = json!({ "method": "stock", "type": x.0 });
+                (x.0.to_string(), parts.iter().filter_map(|p| self.piece(&p.name, &pick)).filter_map(|x| get(x, "bytes").and_then(Value::as_u64)).sum())
+            })
+            .collect()
+    }
+    pub fn save_pieces(&self, parent: &str) -> std::io::Result<()> {
+        write_json(&self.dir.join("pieces.json"), &json!({ "version": 1, "parent": parent, "pieces": self.pieces }))
+    }
+    fn list(&self, sub: &str) -> Vec<Value> {
+        let mut v: Vec<Value> = std::fs::read_dir(self.dir.join(sub)).into_iter().flatten().flatten().filter_map(|e| js::read_json_strict(&e.path())).collect();
+        v.sort_by(|a, b| js::number(get(a, "at")).partial_cmp(&js::number(get(b, "at"))).unwrap_or(std::cmp::Ordering::Equal));
+        v
+    }
+    pub fn runs(&self) -> Vec<Value> {
+        self.list("runs")
+    }
+    pub fn run(&self, hash: &str) -> Option<Value> {
+        js::read_json_strict(&self.run_file(hash))
+    }
+    pub fn run_file(&self, hash: &str) -> PathBuf {
+        self.dir.join("runs").join(format!("{hash}.json"))
+    }
+    pub fn sweeps(&self) -> Vec<Value> {
+        self.list("sweeps")
+    }
+    pub fn bar_file(&self, ty: &str) -> PathBuf {
+        self.dir.join("ref").join("bar").join(format!("{ty}.json"))
+    }
+    pub fn quick_odds(&self) -> PathBuf {
+        self.dir.join("ref").join("quick.kld")
     }
 }
 
-/// A model the dials can work on, read once per call.
+/// The parent's sha256 when this file (same size and time) was fingerprinted before.
+pub fn known_sha(cfg: &Value, file: &Path) -> Option<String> {
+    let m = std::fs::metadata(file).ok()?;
+    let at = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as f64;
+    let v = js::read_json_strict(&lab_dir(cfg).join("dials").join("parents.json"))?;
+    let e = v.get(js::ps(file))?;
+    (js::number(get(e, "size")) == m.len() as f64 && js::number(get(e, "at")) == at).then(|| js::string_or_empty(get(e, "sha256"))).filter(|s| s.len() == 64)
+}
+
+pub fn remember_sha(cfg: &Value, file: &Path, sha: &str) -> std::io::Result<()> {
+    let m = std::fs::metadata(file)?;
+    let at = m.modified()?.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0);
+    let f = lab_dir(cfg).join("dials").join("parents.json");
+    let mut v = js::read_json_strict(&f).filter(Value::is_object).unwrap_or(json!({}));
+    v[js::ps(file)] = json!({ "size": m.len(), "at": js::num(at), "sha256": sha });
+    write_json(&f, &v)
+}
+
+pub fn manifest(g: &Gguf, sha: &str, file: &Path) -> Value {
+    json!({
+        "version": 1, "parent": sha, "file": js::ps(file), "architecture": g.meta.get("general.architecture").cloned().unwrap_or(Value::Null),
+        "parts": parts(g).iter().map(|p| json!({ "name": p.name, "shape": p.shape, "kind": p.kind, "layer": p.layer, "experts": p.experts })).collect::<Vec<_>>(),
+    })
+}
+
+// ---------------------------------------------------------------- the model and resolving a setting
+
+/// A model the dials work on.
+#[derive(Clone)]
 pub struct Model {
     pub brain: Value,
-    pub slug: String,
     pub source: PathBuf,
     pub source_type: String,
     pub g: Gguf,
     pub facts: Map<String, Value>,
-    pub rungs: Vec<Rung>,
-    pub big: PathBuf,
-    pub notes_dir: PathBuf,
+    pub parts: Vec<Part>,
+    /// The parent's sha256, once fingerprinted.
+    pub sha: Option<String>,
 }
 
-/// Reads model `id` for the dials. Err says why it can't be used.
+impl Model {
+    pub fn cache(&self, cfg: &Value) -> Option<Cache> {
+        self.sha.as_ref().map(|s| Cache::open(cfg, s))
+    }
+    pub fn layers(&self) -> u32 {
+        js::number(self.facts.get("layers")).max(0.0) as u32
+    }
+    pub fn experts(&self) -> u64 {
+        js::number(self.facts.get("experts")).max(0.0) as u64
+    }
+    pub fn name(&self) -> String {
+        js::string_or_empty(get(&self.brain, "name"))
+    }
+}
+
 pub fn model(b: &Brain, id: Option<&Value>) -> Result<Model, String> {
     let cfg = b.cfg();
     let brain = crate::lab_plans::brain_by_id(&cfg, &b.machine, id.filter(|v| v.is_string())).ok_or("Choose a model.")?;
@@ -209,267 +401,189 @@ pub fn model(b: &Brain, id: Option<&Value>) -> Result<Model, String> {
     let g = read_gguf(&source)?;
     let facts = crate::lab_gguf::brain_facts(&g);
     let source_type = js::string_or_empty(facts.get("fileType")).to_uppercase();
-    if !(facts.get("fullSize") == Some(&json!(true)) || source_type == "Q8_0") {
-        return Err(format!("The dials start from the full-size file (BF16, F16 or F32) or a Q8_0; this one is {}.", if source_type.is_empty() { "of an unknown type".into() } else { source_type }));
+    if facts.get("fullSize") != Some(&json!(true)) {
+        return Err(format!("The dials start from the full-size file (BF16, F16 or F32), the parent every piece is coded from; this one is {}.", if source_type.is_empty() { "of an unknown type".into() } else { source_type }));
     }
-    let slug = slug_of(get(&brain, "id"));
-    let (big, notes_dir) = dirs(&cfg, &slug);
-    let rungs = rungs(&source, &source_type, &big);
-    Ok(Model { brain, slug, source, source_type, g, facts, rungs, big, notes_dir })
+    let sha = known_sha(&cfg, &source);
+    let parts = parts(&g);
+    Ok(Model { brain, source, source_type, g, facts, parts, sha })
 }
 
-/// What each part holds in the source: (kind, layers, weights, bytes).
-pub fn parts_of(g: &Gguf) -> Vec<(&'static str, Vec<u32>, f64, f64)> {
-    let mut out: Vec<(&'static str, Vec<u32>, f64, f64)> = vec![];
-    for t in &g.tensors {
-        let Some((kind, layer)) = part_of(t) else { continue };
-        let n: f64 = t.dims.iter().map(|d| *d as f64).product();
-        let row = match out.iter_mut().find(|x| x.0 == kind) {
-            Some(r) => r,
-            None => {
-                out.push((kind, vec![], 0.0, 0.0));
-                out.last_mut().unwrap()
-            }
-        };
-        if let Some(l) = layer {
-            if !row.1.contains(&l) {
-                row.1.push(l);
-            }
-        }
-        row.2 += n;
-        row.3 += t.bytes;
-    }
-    out.sort_by_key(|x| KINDS.iter().position(|k| k.0 == x.0));
-    for r in &mut out {
-        r.1.sort();
-    }
-    out
+/// Where one tensor's bytes come from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    pub file: PathBuf,
+    /// Where its bytes start in that file.
+    pub start: u64,
+    pub bytes: u64,
+    pub kind: u32,
 }
 
-// ---------------------------------------------------------------- experts to cut, table rows to drop
-
-/// The least-used `cut` experts of each layer, from the usage map's counts (<lab>/usage/<brain>/peek-counts.json,
-/// "total"). Err when there are no counts.
-pub fn experts_to_cut(cfg: &Value, brain: &Value, cut: u32) -> Result<BTreeMap<u32, Vec<u32>>, String> {
-    let peek = crate::lab_usage::read_peek(cfg, brain).ok_or("Cutting experts needs the usage map's counts. Run the usage map (Interpretability, Expert usage) first.")?;
-    let total = peek.get("total").and_then(Value::as_array).ok_or("The usage map's counts have no totals.")?;
-    let mut out = BTreeMap::new();
-    for (l, row) in total.iter().enumerate() {
-        let Some(row) = row.as_array() else { continue };
-        let mut order: Vec<(f64, u32)> = row.iter().enumerate().map(|(i, v)| (v.as_f64().unwrap_or(0.0), i as u32)).collect();
-        order.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)));
-        out.insert(l as u32, order.into_iter().take(cut as usize).map(|x| x.1).collect());
-    }
-    Ok(out)
-}
-
-/// The keep list for Brain Engine's /expert-mask and LLAMA_EXPERT_KEEP: every expert not cut, per layer.
-pub fn keep_list(cut: &BTreeMap<u32, Vec<u32>>, experts: u32, layers: u32) -> Value {
-    Value::Array((0..layers).map(|l| Value::Array((0..experts).filter(|e| !cut.get(&l).is_some_and(|c| c.contains(e))).map(|e| json!(e)).collect())).collect())
-}
-
-/// The word-pair table rows to keep when `drop` tiers are dropped, from a row-use count file (<lab>/dials/<slug>/
-/// table-rows.json, { "uses": [count per row] }, from the Models project's row-use counts). Err when it isn't there.
-pub fn table_keep(notes_dir: &Path, drop: &[String]) -> Result<Vec<u32>, String> {
-    let f = notes_dir.join("table-rows.json");
-    let v = js::read_json_strict(&f).ok_or_else(|| format!("Dropping table rows needs the row-use counts ({}). They come from the Models project.", js::ps(&f)))?;
-    let uses: Vec<f64> = v.get("uses").and_then(Value::as_array).ok_or("The row-use file has no \"uses\" list.")?.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
-    let mut order: Vec<usize> = (0..uses.len()).collect();
-    order.sort_by(|a, b| uses[*b].partial_cmp(&uses[*a]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(b)));
-    let n = uses.len() as f64;
-    let mut keep = vec![];
-    let mut from = 0.0;
-    for (id, _, share) in TIERS {
-        let to = if id == "rare" { n } else { (from + share * n).round().min(n) };
-        if !drop.iter().any(|d| d == id) {
-            keep.extend(order[from as usize..to as usize].iter().map(|r| *r as u32));
-        }
-        from = to;
-    }
-    keep.sort();
-    Ok(keep)
-}
-
-// ---------------------------------------------------------------- the engine's features
-
-/// Which ENGINE features the engine's --help names.
-pub fn engine_features(help: Option<&str>) -> Vec<(String, bool)> {
-    ENGINE.iter().map(|(id, _, key, _)| (id.to_string(), help.is_some_and(|h| h.contains(key)))).collect()
-}
-
-pub fn has(features: &[(String, bool)], id: &str) -> bool {
-    features.iter().any(|(f, on)| f == id && *on)
-}
-
-/// The engine's --help (llama-server in the Lab's engine folder), or None.
-pub fn engine_help(b: &Brain) -> Option<String> {
-    let t = crate::lab_view::tool(&b.cfg(), &b.machine, "llama-server");
-    if !t.found {
-        return None;
-    }
-    crate::engine::help_text(&t.path)
-}
-
-// ---------------------------------------------------------------- the plan of one setting
-
-/// A setting, worked out against the model: what each tensor comes from, its size, and what stands in the way.
-pub struct Assembly {
-    /// Per tensor of the source, in order: the file it is copied from.
-    pub from: Vec<PathBuf>,
-    pub bytes: f64,
+/// A setting worked out against the model and its cache.
+#[derive(Clone, Debug)]
+pub struct Plan {
+    /// Per tensor of the parent, in order.
+    pub sources: Vec<Source>,
+    /// The pick each part resolved to, by part name.
+    pub picks: BTreeMap<String, Value>,
+    /// The coded parts' bytes and the whole file's tensor bytes (cut experts left out when the engine skips them).
+    pub part_bytes: u64,
+    pub bytes: u64,
     pub weights: f64,
     pub problems: Vec<String>,
     pub notes: Vec<String>,
-    /// Experts cut, per layer.
     pub cut: BTreeMap<u32, Vec<u32>>,
-    /// How the cut is applied: "skip" (the engine skips them), "bias" (written into the router's bias), "jobs" (only
-    /// the jobs see it, through Brain Engine's /expert-mask), or "" for no cut.
-    pub cut_how: String,
-    /// Word-pair table rows to keep, when tiers are dropped.
-    pub table_keep: Option<Vec<u32>>,
+    /// Pick words that have no piece yet.
+    pub missing: Vec<String>,
 }
 
-/// Reads each rung's header once.
-#[derive(Default)]
-pub struct Headers(BTreeMap<PathBuf, Option<Gguf>>);
-
-impl Headers {
-    pub fn get(&mut self, f: &Path) -> Option<&Gguf> {
-        self.0.entry(f.to_path_buf()).or_insert_with(|| read_gguf(f).ok()).as_ref()
+impl Plan {
+    pub fn bits_per_weight(&self) -> f64 {
+        if self.weights > 0.0 { js::round(self.bytes as f64 * 8.0 / self.weights * 100.0) / 100.0 } else { 0.0 }
     }
 }
 
-fn router_has_bias(g: &Gguf) -> bool {
-    g.tensors.iter().any(|t| t.name.ends_with(".ffn_gate_inp.bias"))
+fn parent_source(m: &Model, t: &Tensor) -> Source {
+    let bytes = crate::lab_gguf::tensor_bytes(t.kind, &t.dims).unwrap_or(t.room) as u64;
+    Source { file: m.source.clone(), start: m.g.data_start as u64 + t.offset, bytes, kind: t.kind }
 }
 
-/// Works out setting `s` for model `m`. Never fails: what's wrong is in `problems`.
-pub fn plan(cfg: &Value, m: &Model, s: &Setting, features: &[(String, bool)], heads: &mut Headers) -> Assembly {
-    let mut a = Assembly { from: vec![], bytes: 0.0, weights: 0.0, problems: vec![], notes: vec![], cut: BTreeMap::new(), cut_how: String::new(), table_keep: None };
-    let base = base_rung(&m.rungs).clone();
-    let mut missing: Vec<String> = vec![];
-    let mut unhealed: Vec<String> = vec![];
-    let mut healed_used = false;
-    for (key, id) in &s.parts {
-        if !m.rungs.iter().any(|r| &r.id == id) {
-            a.problems.push(format!("{} is set to a width the Lab doesn't know ({id}).", key));
+/// Resolves every part to one piece: the base, then groups (later ones win), then the tables, then parts.
+pub fn plan(cfg: &Value, m: &Model, s: &Value, eng: Eng) -> Plan {
+    let skip = eng.skip;
+    let mut p = Plan { sources: vec![], picks: BTreeMap::new(), part_bytes: 0, bytes: 0, weights: 0.0, problems: vec![], notes: vec![], cut: cuts(s), missing: vec![] };
+    let cache = m.cache(cfg);
+    if cache.is_none() {
+        p.problems.push("Fill the pieces first: the first fill reads the model once to fingerprint it.".into());
+    }
+    let base = get(s, "base").cloned().unwrap_or_else(default_base);
+    if let Err(e) = pick_ok(&base) {
+        p.problems.push(format!("The base: {e}"));
+    }
+    let groups: Vec<(String, Value)> = get(s, "groups").and_then(Value::as_array).into_iter().flatten().map(|g| (js::string_or_empty(get(g, "group")), get(g, "pick").cloned().unwrap_or(Value::Null))).collect();
+    for (g, pk) in &groups {
+        if let Err(e) = pick_ok(pk) {
+            p.problems.push(format!("Group {g}: {e}"));
         }
     }
-    let experts = js::number(m.facts.get("experts")).max(0.0) as u32;
-    let used = js::number(m.facts.get("used")).max(0.0) as u32;
-    if s.cut > 0 {
-        if experts == 0 {
-            a.problems.push("This model has no experts to cut.".into());
-        } else if s.cut + used.max(1) > experts {
-            a.problems.push(format!("Cutting {} of {experts} experts would leave fewer than the {used} each word uses.", s.cut));
-        } else {
-            match experts_to_cut(cfg, &m.brain, s.cut) {
-                Ok(c) => a.cut = c,
-                Err(e) => a.problems.push(e),
+    let part_picks = get(s, "parts").and_then(Value::as_object).cloned().unwrap_or_default();
+    for (name, pk) in &part_picks {
+        if !m.parts.iter().any(|x| &x.name == name) {
+            p.problems.push(format!("{name} isn't a part of this model."));
+        } else if let Err(e) = pick_ok(pk) {
+            p.problems.push(format!("{name}: {e}"));
+        }
+    }
+    let tables = get(s, "tables").cloned().unwrap_or(Value::Null);
+    if js::at(&tables, &["wordpair"]).and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        p.problems.push("Word-pair table tiers need Lamplight's row tiers (ask A5). Until then, set the table like any other part.".into());
+    }
+    if keep_top(s).is_some() && !m.parts.iter().any(|x| x.kind == "wordpair") {
+        p.problems.push("This model has no word-pair table.".into());
+    } else if keep_top(s).is_some() && !eng.tables {
+        p.problems.push("Dropping word-pair table rows needs a Lamplight whose llama-server --help names LLAMA_TABLE_KEEP and LLAMA_TABLE_COUNT (asks A11, A11b; Lamplight PR 83). Until a release has them, keep every row.".into());
+    }
+    let experts = get(s, "experts").cloned().unwrap_or(Value::Null);
+    if js::at(&experts, &["bits"]).and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        p.problems.push("Bits per expert need Lamplight's expert groups or WickBook experts (asks A2, A3).".into());
+    }
+    if js::at(&experts, &["merge"]).and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        p.problems.push("Merged experts are coded by the dials-cache program from the Models project, which isn't in the Lab yet.".into());
+    }
+    if !p.cut.is_empty() {
+        let used = js::number(m.facts.get("used")).max(1.0) as usize;
+        for (l, c) in &p.cut {
+            if (m.experts() as usize).saturating_sub(c.len()) < used {
+                p.problems.push(format!("Layer {l} would keep fewer experts than the {used} each word uses."));
             }
-            a.cut_how = if has(features, "expertSkip") {
-                "skip".into()
-            } else if router_has_bias(&m.g) {
-                a.notes.push("The cut experts are masked in the router's bias. They are still in the file, so the size counts them.".into());
-                "bias".into()
-            } else {
-                a.notes.push("This engine can't skip experts in the drift check yet (a Lamplight ask), and the model's router has no bias to mask. The jobs see the cut through Brain Engine; the drift does not.".into());
-                "jobs".into()
-            };
-        }
-    }
-    if !s.drop.is_empty() {
-        if !m.g.tensors.iter().any(|t| t.name.starts_with("per_layer_token_embd")) {
-            a.problems.push("This model has no word-pair table.".into());
-        } else if !has(features, "tableKeep") {
-            a.problems.push("Dropping table rows needs the engine's row mask (Lamplight ask A11). Until it is in, keep every tier.".into());
-        } else {
-            match table_keep(&m.notes_dir, &s.drop) {
-                Ok(k) => a.table_keep = Some(k),
-                Err(e) => a.problems.push(e),
+            if c.iter().any(|e| *e as u64 >= m.experts()) || *l >= m.layers() {
+                p.problems.push(format!("Layer {l} cuts an expert this model doesn't have."));
             }
         }
+        p.notes.push(if skip {
+            "Cut experts are skipped at load (LAMPLIGHT_EXPERT_SKIP), so the drift and the size count the cut.".into()
+        } else {
+            "Cut experts reach the jobs through Brain Engine's live mask. The drift is measured without the cut until Lamplight's load-time skip (ask A4), and the size still holds their bytes.".into()
+        });
     }
-    let skip = a.cut_how == "skip" && experts > 0;
+    if get(s, "heal") == Some(&json!(true)) {
+        p.problems.push("No healed copy of this setting exists yet. Heal applies to trellis and WickBook parts and waits on their pieces and the Models heal recipe.".into());
+    }
     for t in &m.g.tensors {
-        let part = part_of(t);
-        let id = s.rung_for(part).unwrap_or(&base.id);
-        let r = m.rungs.iter().find(|r| r.id == id).unwrap_or(&base);
         let n: f64 = t.dims.iter().map(|d| *d as f64).product();
-        a.weights += n;
-        let mut file = r.file.clone();
-        if s.heal && r.method != "source" && r.method != "stock" {
-            if r.healed {
-                file = r.healed_file();
-                healed_used = true;
-            } else if !unhealed.contains(&r.label) {
-                unhealed.push(r.label.clone());
-            }
-        }
-        let mut bytes = if r.here {
-            heads.get(&file).and_then(|g| g.tensors.iter().find(|x| x.name == t.name)).map(|x| x.bytes).unwrap_or(f64::NAN)
-        } else {
-            if !missing.contains(&r.label) {
-                missing.push(r.label.clone());
-            }
-            if part.is_some() { n * r.bits / 8.0 } else { t.bytes }
+        p.weights += n;
+        let Some(part) = part_of(t) else {
+            let src = parent_source(m, t);
+            p.bytes += src.bytes;
+            p.sources.push(src);
+            continue;
         };
-        if bytes.is_nan() {
-            a.problems.push(format!("{} has no {} in it; make that rung again.", r.label, t.name));
-            bytes = 0.0;
+        let groups_in = groups_of(&part);
+        let mut pick = base.clone();
+        for (g, pk) in &groups {
+            if groups_in.contains(g) {
+                pick = pk.clone();
+            }
         }
-        if skip && part.is_some_and(|p| p.0 == "exps") {
-            let layer = part.and_then(|p| p.1).unwrap_or(0);
-            let gone = a.cut.get(&layer).map(Vec::len).unwrap_or(0) as f64;
-            bytes *= 1.0 - gone / experts as f64;
+        let table = match part.kind.as_str() {
+            "token" => get(&tables, "token"),
+            "output" => get(&tables, "output"),
+            _ => None,
+        };
+        if let Some(tp) = table.filter(|x| pick_ok(x).is_ok()) {
+            pick = tp.clone();
         }
-        a.bytes += bytes;
-        a.from.push(file);
+        if let Some(pk) = part_picks.get(&part.name) {
+            pick = pk.clone();
+        }
+        let src = if get(&pick, "method") == Some(&json!("full")) {
+            Some(parent_source(m, t))
+        } else {
+            cache.as_ref().and_then(|c| c.piece(&part.name, &pick).map(|x| (c, x))).map(|(c, x)| Source {
+                file: c.dir.join(js::string_or_empty(get(x, "path"))),
+                start: 0,
+                bytes: get(x, "bytes").and_then(Value::as_u64).unwrap_or(0),
+                kind: get(x, "ggml_id").and_then(Value::as_u64).unwrap_or(0) as u32,
+            })
+        };
+        let src = match src {
+            Some(x) => x,
+            None => {
+                let w = pick_words(&pick);
+                if !p.missing.contains(&w) {
+                    p.missing.push(w);
+                }
+                parent_source(m, t)
+            }
+        };
+        let mut bytes = src.bytes;
+        if skip && part.experts > 0 {
+            let gone = part.layer.and_then(|l| p.cut.get(&l)).map(Vec::len).unwrap_or(0) as u64;
+            bytes = bytes / part.experts * (part.experts - gone.min(part.experts));
+        }
+        p.part_bytes += bytes;
+        p.bytes += bytes;
+        p.picks.insert(part.name.clone(), pick);
+        p.sources.push(src);
     }
-    if let Some(k) = &a.table_keep {
-        let rows = m.g.tensors.iter().filter(|t| t.name.starts_with("per_layer_token_embd")).map(|t| t.dims.get(1).copied().unwrap_or(0)).max().unwrap_or(0) as f64;
-        if rows > 0.0 {
-            a.notes.push(format!("{} of the table's rows kept. The file still holds them all until the table is stored in bands (Lamplight ask A12).", (k.len() as f64 / rows * 100.0).round()));
-        }
+    if !p.missing.is_empty() && cache.is_some() {
+        p.problems.push(format!("Fill these pieces first: {}.", p.missing.join(", ")));
     }
-    if !missing.is_empty() {
-        a.problems.push(format!("Make these rungs first: {}.", missing.join(", ")));
-    }
-    if s.heal {
-        if !unhealed.is_empty() {
-            a.notes.push(format!("No healed copy yet of {}; the plain one is used.", unhealed.join(", ")));
-        }
-        if !healed_used {
-            a.problems.push("Heal is on, but no part uses a healed WickBook or trellis rung. Heal those rungs on the ladder first, or switch Heal off.".into());
-        }
-    }
-    a
+    p
 }
 
-pub fn bits_per_weight(a: &Assembly) -> f64 {
-    if a.weights > 0.0 {
-        js::round(a.bytes * 8.0 / a.weights * 100.0) / 100.0
-    } else {
-        0.0
-    }
-}
-
-// ---------------------------------------------------------------- assembling a file from the rungs
-
-const OFF_F32: f32 = -1e30;
-const OFF_F16: u16 = 0xfbff;
+// ---------------------------------------------------------------- assembling a file from the pieces
 
 fn put_str(b: &mut Vec<u8>, s: &str) {
     b.extend((s.len() as u64).to_le_bytes());
     b.extend(s.as_bytes());
 }
 
-/// Writes the assembled file: the source's header settings (its file type left out, the setting added as
-/// lightsmith.dials), each tensor copied from the rung its part is set to, and the cut experts' router bias set to
-/// "never" when the cut is written into the file. Stop leaves no half file.
-pub fn assemble(m: &Model, a: &Assembly, setting: &Value, out: &Path, stop: &Signal) -> Result<(), String> {
+/// Writes the assembled GGUF: the parent's keys (its file type left out, the setting's hash written as
+/// lightsmith.dials) and every tensor copied from its source. With `with_setting`, writes <out>.dials.json beside it
+/// (Save as file). Stop leaves no half file.
+pub fn assemble(m: &Model, p: &Plan, setting: &Value, out: &Path, with_setting: bool, stop: &Signal) -> Result<(), String> {
     let src = &m.g;
-    let mut heads = Headers::default();
     let mut f = std::fs::File::open(&m.source).map_err(|e| e.to_string())?;
     let mut head = Vec::with_capacity(1 << 20);
     head.extend(b"GGUF");
@@ -484,31 +598,20 @@ pub fn assemble(m: &Model, a: &Assembly, setting: &Value, out: &Path, stop: &Sig
     }
     put_str(&mut head, "lightsmith.dials");
     head.extend(crate::lab_gguf::ty::STRING.to_le_bytes());
-    put_str(&mut head, &setting.to_string());
-    let align = src.alignment as u64;
-    // Each tensor's type and size from the file it comes from.
-    let mut picked: Vec<Tensor> = vec![];
-    for (t, file) in src.tensors.iter().zip(&a.from) {
-        let g = heads.get(file).ok_or_else(|| format!("{} can't be read.", js::ps(file)))?;
-        let x = g.tensors.iter().find(|x| x.name == t.name).ok_or_else(|| format!("{} has no {}.", js::ps(file), t.name))?;
-        if x.dims != t.dims {
-            return Err(format!("{} in {} has another shape than the model's; make that rung again.", t.name, js::ps(file)));
-        }
-        picked.push(x.clone());
-    }
+    put_str(&mut head, &setting_hash(setting));
+    let align = (src.alignment as u64).max(1);
     let mut off = 0u64;
     let mut places = vec![];
-    for t in &picked {
+    for (t, s) in src.tensors.iter().zip(&p.sources) {
         put_str(&mut head, &t.name);
         head.extend((t.dims.len() as u32).to_le_bytes());
         for d in &t.dims {
             head.extend(d.to_le_bytes());
         }
-        head.extend(t.kind.to_le_bytes());
+        head.extend(s.kind.to_le_bytes());
         head.extend(off.to_le_bytes());
         places.push(off);
-        let len = crate::lab_gguf::tensor_bytes(t.kind, &t.dims).unwrap_or(t.room) as u64;
-        off = (off + len).div_ceil(align) * align;
+        off = (off + s.bytes).div_ceil(align) * align;
     }
     head.resize((head.len() as u64).div_ceil(align) as usize * align as usize, 0);
     if let Some(d) = out.parent() {
@@ -520,7 +623,7 @@ pub fn assemble(m: &Model, a: &Assembly, setting: &Value, out: &Path, stop: &Sig
         w.write_all(&head).map_err(|e| e.to_string())?;
         let mut at = 0u64;
         let mut buf = vec![0u8; 8 << 20];
-        for ((t, file), place) in picked.iter().zip(&a.from).zip(&places) {
+        for (s, place) in p.sources.iter().zip(&places) {
             if stop.aborted() {
                 return Err(crate::lab_cut::STOPPED.into());
             }
@@ -528,40 +631,28 @@ pub fn assemble(m: &Model, a: &Assembly, setting: &Value, out: &Path, stop: &Sig
                 w.write_all(&vec![0u8; (*place - at) as usize]).map_err(|e| e.to_string())?;
                 at = *place;
             }
-            let g = heads.get(file).ok_or("A rung went missing.")?;
-            let start = g.data_start as u64 + t.offset;
-            let len = crate::lab_gguf::tensor_bytes(t.kind, &t.dims).unwrap_or(t.room) as u64;
-            let mut r = std::fs::File::open(file).map_err(|e| e.to_string())?;
-            r.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
-            let bias_layer = (a.cut_how == "bias").then(|| t.name.strip_prefix("blk.").and_then(|x| x.strip_suffix(".ffn_gate_inp.bias")).and_then(|l| l.parse::<u32>().ok())).flatten();
-            if let Some(l) = bias_layer.filter(|_| t.kind == 0 || t.kind == 1) {
-                let mut row = vec![0u8; len as usize];
-                r.read_exact(&mut row).map_err(|e| e.to_string())?;
-                for e in a.cut.get(&l).into_iter().flatten() {
-                    let i = *e as usize;
-                    if t.kind == 0 && (i + 1) * 4 <= row.len() {
-                        row[i * 4..i * 4 + 4].copy_from_slice(&OFF_F32.to_le_bytes());
-                    } else if t.kind == 1 && (i + 1) * 2 <= row.len() {
-                        row[i * 2..i * 2 + 2].copy_from_slice(&OFF_F16.to_le_bytes());
-                    }
-                }
-                w.write_all(&row).map_err(|e| e.to_string())?;
-            } else {
-                let mut left = len;
-                while left > 0 {
-                    let n = left.min(buf.len() as u64) as usize;
-                    r.read_exact(&mut buf[..n]).map_err(|e| e.to_string())?;
-                    w.write_all(&buf[..n]).map_err(|e| e.to_string())?;
-                    left -= n as u64;
-                }
+            let mut r = std::fs::File::open(&s.file).map_err(|e| format!("{}: {e}", js::ps(&s.file)))?;
+            r.seek(SeekFrom::Start(s.start)).map_err(|e| e.to_string())?;
+            let mut left = s.bytes;
+            while left > 0 {
+                let n = left.min(buf.len() as u64) as usize;
+                r.read_exact(&mut buf[..n]).map_err(|e| format!("{}: {e}", js::ps(&s.file)))?;
+                w.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+                left -= n as u64;
             }
-            at += len;
+            at += s.bytes;
         }
         w.flush().map_err(|e| e.to_string())?;
         Ok(())
     })();
     match res {
-        Ok(()) => std::fs::rename(&part, out).map_err(|e| e.to_string()),
+        Ok(()) => {
+            std::fs::rename(&part, out).map_err(|e| e.to_string())?;
+            if with_setting {
+                write_json(&PathBuf::from(format!("{}.dials.json", js::ps(out))), &json!({ "hash": setting_hash(setting), "setting": setting })).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
         Err(e) => {
             let _ = std::fs::remove_file(&part);
             Err(e)
@@ -569,44 +660,63 @@ pub fn assemble(m: &Model, a: &Assembly, setting: &Value, out: &Path, stop: &Sig
     }
 }
 
-// ---------------------------------------------------------------- history and heatmap
-
-pub fn history(notes_dir: &Path) -> Vec<Value> {
-    std::fs::read_to_string(notes_dir.join("history.jsonl")).unwrap_or_default().lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
-}
-
-pub fn add_history(notes_dir: &Path, entry: &Value) -> std::io::Result<()> {
-    std::fs::create_dir_all(notes_dir)?;
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(notes_dir.join("history.jsonl"))?;
-    writeln!(f, "{entry}")
-}
-
-pub fn heatmap(notes_dir: &Path) -> Value {
-    js::read_json_strict(&notes_dir.join("heatmap.json")).unwrap_or(Value::Null)
-}
-
-/// The sweep's rows: one per kind, or one per kind and layer.
-pub fn sweep_rows(g: &Gguf, by_layer: bool) -> Vec<(String, String)> {
-    let mut out = vec![];
-    for (kind, layers, _, _) in parts_of(g) {
-        if by_layer && !layers.is_empty() {
-            for l in layers {
-                out.push((format!("{kind}.{l}"), format!("{}, layer {l}", kind_label(kind))));
-            }
-        } else {
-            out.push((kind.to_string(), kind_label(kind).to_string()));
+/// Cuts every part's tensor out of a whole-model file (one llama-quantize run) into pieces/stock/<TYPE>/<part>.bin
+/// and adds them to the index. Answers how many pieces were added.
+pub fn cut_pieces(cache: &mut Cache, whole: &Path, ty: &str, stop: &Signal) -> Result<usize, String> {
+    let g = read_gguf(whole)?;
+    let mut f = std::fs::File::open(whole).map_err(|e| e.to_string())?;
+    let mut n = 0;
+    for t in &g.tensors {
+        if stop.aborted() {
+            return Err(crate::lab_cut::STOPPED.into());
         }
+        let Some(part) = part_of(t) else { continue };
+        let rel = format!("pieces/stock/{ty}/{}.bin", part.name);
+        let bytes = crate::lab_gguf::tensor_bytes(t.kind, &t.dims).unwrap_or(t.room) as u64;
+        let mut data = vec![0u8; bytes as usize];
+        f.seek(SeekFrom::Start(g.data_start as u64 + t.offset)).and_then(|_| f.read_exact(&mut data)).map_err(|e| e.to_string())?;
+        let file = cache.dir.join(&rel);
+        if let Some(d) = file.parent() {
+            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&file, &data).map_err(|e| e.to_string())?;
+        cache.pieces.retain(|x| !(get(x, "part") == Some(&json!(part.name)) && get(x, "method") == Some(&json!("stock")) && get(x, "type") == Some(&json!(ty))));
+        cache.pieces.push(json!({ "part": part.name, "method": "stock", "type": ty, "path": rel, "ggml_type": type_name(t.kind), "ggml_id": t.kind, "shape": t.dims, "bytes": bytes, "sha256": crate::hash::sha256_hex(&data) }));
+        n += 1;
     }
-    out
+    Ok(n)
+}
+
+// ---------------------------------------------------------------- the engine
+
+/// Whether the engine's --help names the load-time expert skip key.
+pub fn engine_skips(help: Option<&str>) -> bool {
+    help.is_some_and(|h| h.contains(EXPERT_SKIP))
+}
+
+pub fn engine_help(b: &Brain) -> Option<String> {
+    let t = crate::lab_view::tool(&b.cfg(), &b.machine, "llama-server");
+    if !t.found {
+        return None;
+    }
+    crate::engine::help_text(&t.path)
+}
+
+// ---------------------------------------------------------------- the bar file
+
+/// The bar file for a size (quick-check.md): the stock type with every piece made whose parts are nearest in size
+/// at or above the candidate's, else the biggest, with its quick result when it was measured.
+pub fn bar_for(c: &Cache, parts: &[Part], part_bytes: u64) -> Value {
+    let mut types = c.whole_types(parts);
+    types.sort_by_key(|x| x.1);
+    let pick = types.iter().find(|x| x.1 >= part_bytes).or(types.last());
+    match pick {
+        Some((t, sum)) => json!({ "type": t, "partBytes": sum, "result": js::read_json_strict(&c.bar_file(t)).unwrap_or(Value::Null) }),
+        None => Value::Null,
+    }
 }
 
 // ---------------------------------------------------------------- the routes
-
-fn rung_view(r: &Rung, heads: &mut Headers) -> Value {
-    let size = if r.here { std::fs::metadata(&r.file).map(|x| crate::lab_gguf::round1(x.len() as f64 / GB)).ok() } else { None };
-    let _ = heads;
-    json!({ "id": r.id, "label": r.label, "method": r.method, "bits": js::num(r.bits), "here": r.here, "healed": r.healed, "sizeGB": size.map(js::num).unwrap_or(Value::Null) })
-}
 
 fn spec_state(cfg: &Value, id: &str) -> Value {
     match crate::lab_spec::spec(cfg, id) {
@@ -615,7 +725,24 @@ fn spec_state(cfg: &Value, id: &str) -> Value {
     }
 }
 
-/// POST /api/lab/dials { model, setting }: the dials for one model (or the models to choose from).
+pub fn plan_view(p: &Plan) -> Value {
+    json!({
+        "bytes": p.bytes, "partBytes": p.part_bytes, "sizeGB": js::num(js::round(p.bytes as f64 / GB * 100.0) / 100.0), "bitsPerWeight": js::num(p.bits_per_weight()),
+        "problems": p.problems, "notes": p.notes, "missing": p.missing,
+        "picks": p.picks.iter().map(|(k, v)| (k.clone(), json!(pick_words(v)))).collect::<Map<String, Value>>(),
+    })
+}
+
+/// What the quick jobs can run: the listed ids found in the held-out file with a check.
+pub fn quick_jobs_view(cfg: &Value) -> Value {
+    let dir = lab_dir(cfg);
+    let qc = crate::lab_quality::quick_check(&dir);
+    let ids = crate::lab_quality::quick_ids(&qc);
+    let (_, missing) = crate::lab_quality::quick_pack(&dir, &ids);
+    json!({ "ids": ids, "missing": missing, "version": qc.get("version").cloned().unwrap_or(Value::Null) })
+}
+
+/// POST /api/lab/dials { model, setting }: the models to choose from, or one model's dials.
 pub fn view(b: &Brain, c: &Call) -> Reply {
     let cfg = b.cfg();
     let bd = body(c);
@@ -623,8 +750,7 @@ pub fn view(b: &Brain, c: &Call) -> Reply {
         .into_iter()
         .filter_map(|x| {
             let f = crate::lab_view::inspect(&x).ok().flatten()?;
-            let ty = js::string_or_empty(f.get("fileType")).to_uppercase();
-            (f.get("fullSize") == Some(&json!(true)) || ty == "Q8_0").then(|| json!({ "id": x["id"], "name": x["name"], "fileType": ty, "sizeGB": f.get("sizeGB").cloned().unwrap_or(Value::Null) }))
+            (f.get("fullSize") == Some(&json!(true))).then(|| json!({ "id": x["id"], "name": x["name"], "fileType": f.get("fileType").cloned().unwrap_or(Value::Null), "sizeGB": f.get("sizeGB").cloned().unwrap_or(Value::Null) }))
         })
         .collect();
     if get(&bd, "model").is_none_or(|v| !v.is_string() || v == "") {
@@ -634,61 +760,91 @@ pub fn view(b: &Brain, c: &Call) -> Reply {
         Ok(m) => m,
         Err(e) => return Reply::ok(json!({ "models": choices, "problem": e })),
     };
-    let help = engine_help(b);
-    let features = engine_features(help.as_deref());
-    let setting = Setting::from_json(get(&bd, "setting"));
-    let mut heads = Headers::default();
-    let a = plan(&cfg, &m, &setting, &features, &mut heads);
-    let parts: Vec<Value> = parts_of(&m.g)
-        .into_iter()
-        .map(|(k, layers, n, bytes)| json!({ "id": k, "label": kind_label(k), "layers": layers, "paramsB": js::num(js::round(n / 1e8) / 10.0), "sourceGB": js::num(crate::lab_gguf::round1(bytes / GB)) }))
+    let eng = Eng::here(b);
+    let sha = m.sha.clone().unwrap_or_default();
+    let setting = clean_setting(get(&bd, "setting"), &sha);
+    let p = plan(&cfg, &m, &setting, eng);
+    let cache = m.cache(&cfg);
+    let hash = setting_hash(&setting);
+    let pieces: Vec<Value> = STOCK
+        .iter()
+        .map(|(t, bits)| json!({ "method": "stock", "type": t, "bits": bits, "have": cache.as_ref().map(|c| c.have(&m.parts, t)).unwrap_or(0), "of": m.parts.len() }))
+        .chain(TRELLIS.iter().map(|t| json!({ "method": "trellis", "type": t, "have": 0, "of": m.parts.len() })))
         .collect();
-    let held = crate::lab_quality::held_out_view(&lab_dir(&cfg));
-    let lib_packs = crate::library::dir(&b.home).is_dir();
+    let usage = crate::lab_usage::read_peek(&cfg, &m.brain).and_then(|v| v.get("total").cloned());
     let tools = |n: &str| crate::lab_view::tool(&cfg, &b.machine, n).found;
     Reply::ok(json!({
         "models": choices,
         "model": { "id": m.brain["id"], "name": m.brain["name"], "fileType": m.source_type, "sizeGB": m.facts.get("sizeGB").cloned().unwrap_or(Value::Null),
-                   "experts": m.facts.get("experts").cloned().unwrap_or(json!(0)), "used": m.facts.get("used").cloned().unwrap_or(json!(0)), "arch": m.facts.get("arch").cloned().unwrap_or(Value::Null) },
-        "parts": parts,
-        "rungs": m.rungs.iter().map(|r| rung_view(r, &mut heads)).collect::<Vec<_>>(),
-        "base": base_rung(&m.rungs).id,
-        "specs": { "wickbook": spec_state(&cfg, "wickbook"), "trellis": spec_state(&cfg, "trellis"), "heal": spec_state(&cfg, "heal") },
-        "engine": ENGINE.iter().map(|(id, what, key, ask)| json!({ "id": id, "what": what, "key": key, "ask": ask, "here": has(&features, id) })).collect::<Vec<_>>(),
-        "routerBias": router_has_bias(&m.g),
-        "usageMap": crate::lab_usage::read_peek(&cfg, &m.brain).is_some(),
-        "tableRows": js::exists(&m.notes_dir.join("table-rows.json")),
-        "tiers": TIERS.iter().map(|(id, label, _)| json!({ "id": id, "label": label })).collect::<Vec<_>>(),
-        "heldOut": held,
-        "lookup": lib_packs,
+                   "experts": m.experts(), "used": m.facts.get("used").cloned().unwrap_or(json!(0)), "layers": m.layers(), "arch": m.facts.get("arch").cloned().unwrap_or(Value::Null),
+                   "parent": if sha.is_empty() { Value::Null } else { json!(sha) } },
+        "parts": m.parts.iter().map(|p| json!({ "name": p.name, "kind": p.kind, "layer": p.layer, "experts": p.experts })).collect::<Vec<_>>(),
+        "pieces": pieces,
+        "specs": { "cache": spec_state(&cfg, "dials-cache"), "heal": spec_state(&cfg, "heal") },
+        "asks": ASKS.iter().map(|(id, what)| json!({ "id": id, "what": what, "here": (*id == "A4" && eng.skip) || (*id == "A11" && eng.tables) })).collect::<Vec<_>>(),
+        "usage": usage.unwrap_or(Value::Null),
         "tools": { "quantize": tools("llama-quantize"), "perplexity": tools("llama-perplexity"), "imatrix": tools("llama-imatrix"), "server": tools("llama-server") },
-        "reference": js::exists(&m.notes_dir.join("reference-odds.kld")),
-        "setting": setting.to_json(),
-        "estimate": estimate_view(&a),
-        "history": history(&m.notes_dir),
-        "heatmap": heatmap(&m.notes_dir),
+        "quickJobs": quick_jobs_view(&cfg),
+        "setting": setting, "hash": hash,
+        "plan": plan_view(&p),
+        "run": cache.as_ref().and_then(|c| c.run(&hash)).unwrap_or(Value::Null),
+        "runs": cache.as_ref().map(|c| c.runs()).unwrap_or_default(),
+        "sweeps": cache.as_ref().map(|c| c.sweeps()).unwrap_or_default(),
+        "bar": cache.as_ref().map(|c| bar_for(c, &m.parts, p.part_bytes)).unwrap_or(Value::Null),
         "busy": b.lab.busy(),
     }))
 }
 
-fn estimate_view(a: &Assembly) -> Value {
-    json!({ "sizeGB": js::num(crate::lab_gguf::round1(a.bytes / GB)), "bitsPerWeight": js::num(bits_per_weight(a)), "problems": a.problems, "notes": a.notes, "cutHow": a.cut_how })
-}
-
-/// POST /api/lab/dials/estimate { model, setting }: size, bits a weight and what stands in the way, from the headers
-/// alone (fast enough to call on every turn of a dial).
+/// POST /api/lab/dials/estimate { model, setting }: size, bits a weight, problems, the bar file, and the saved run
+/// of this setting if it was measured. From the headers and the index alone: fast enough for every dial move.
 pub fn estimate(b: &Brain, c: &Call) -> Reply {
     let bd = body(c);
+    let cfg = b.cfg();
     let m = match model(b, get(&bd, "model")) {
         Ok(m) => m,
         Err(e) => return Reply::err(400, &e),
     };
-    let features = engine_features(engine_help(b).as_deref());
-    let a = plan(&b.cfg(), &m, &Setting::from_json(get(&bd, "setting")), &features, &mut Headers::default());
-    Reply::ok(estimate_view(&a))
+    let setting = clean_setting(get(&bd, "setting"), m.sha.as_deref().unwrap_or(""));
+    let p = plan(&cfg, &m, &setting, Eng::here(b));
+    let hash = setting_hash(&setting);
+    let cache = m.cache(&cfg);
+    let mut v = plan_view(&p);
+    v["hash"] = json!(hash);
+    v["run"] = cache.as_ref().and_then(|c| c.run(&hash)).unwrap_or(Value::Null);
+    v["bar"] = cache.as_ref().map(|c| bar_for(c, &m.parts, p.part_bytes)).unwrap_or(Value::Null);
+    Reply::ok(v)
 }
 
-/// POST /api/lab/dials/clear { model }: frees the disk: the model's rungs, last assembled file and reference odds.
+/// POST /api/lab/dials/name { model, hash, name }: names a measured setting (or clears its name).
+pub fn name(b: &Brain, c: &Call) -> Reply {
+    let bd = body(c);
+    let cfg = b.cfg();
+    let m = match model(b, get(&bd, "model")) {
+        Ok(m) => m,
+        Err(e) => return Reply::err(400, &e),
+    };
+    let Some(cache) = m.cache(&cfg) else { return Reply::err(400, "Nothing has been measured for this model yet.") };
+    let hash = js::string_or_empty(get(&bd, "hash"));
+    if hash.len() != 16 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Reply::err(400, "That isn't a setting's hash.");
+    }
+    let Some(mut run) = cache.run(&hash) else { return Reply::err(400, "That setting hasn't been measured.") };
+    let n = js::slice(js::trim(&js::string_or_empty(get(&bd, "name"))), 80);
+    if n.is_empty() {
+        if let Some(o) = run.as_object_mut() {
+            o.remove("name");
+        }
+    } else {
+        run["name"] = json!(n);
+    }
+    match write_json(&cache.run_file(&hash), &run) {
+        Ok(()) => Reply::ok(run),
+        Err(e) => Reply::err(500, &e.to_string()),
+    }
+}
+
+/// POST /api/lab/dials/clear { model }: frees the disk: the pieces and the quick reference odds. The runs, the bar
+/// results, the sweeps and the manifest stay.
 pub fn clear(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return crate::lab_jobs::not_local();
@@ -697,14 +853,17 @@ pub fn clear(b: &Brain, c: &Call) -> Reply {
         return Reply::err(400, "A dials job is running. Stop it first.");
     }
     let bd = body(c);
+    let cfg = b.cfg();
     let m = match model(b, get(&bd, "model")) {
         Ok(m) => m,
         Err(e) => return Reply::err(400, &e),
     };
-    // The big files and the reference odds go; the history and heatmap stay.
-    let _ = std::fs::remove_dir_all(&m.big);
-    let _ = std::fs::remove_file(m.notes_dir.join("reference-odds.kld"));
-    let _ = std::fs::remove_file(m.notes_dir.join("reference.json"));
+    let Some(mut cache) = m.cache(&cfg) else { return Reply::ok(json!({ "cleared": true })) };
+    let _ = std::fs::remove_dir_all(cache.dir.join("pieces"));
+    let _ = std::fs::remove_dir_all(cache.dir.join("work"));
+    let _ = std::fs::remove_file(cache.quick_odds());
+    cache.pieces.clear();
+    let _ = cache.save_pieces(m.sha.as_deref().unwrap_or(""));
     Reply::ok(json!({ "cleared": true }))
 }
 
@@ -717,46 +876,48 @@ mod tests {
     }
 
     #[test]
-    fn parts_by_name() {
-        assert_eq!(part_of(&t("blk.3.attn_q.weight", &[8, 8])), Some(("attn", Some(3))));
-        assert_eq!(part_of(&t("blk.3.ffn_up_exps.weight", &[8, 4, 4])), Some(("exps", Some(3))));
-        assert_eq!(part_of(&t("blk.3.ffn_down_shexp.weight", &[8, 4])), Some(("ffn", Some(3))));
-        assert_eq!(part_of(&t("blk.3.ffn_gate_inp.weight", &[8, 4])), None);
-        assert_eq!(part_of(&t("blk.3.attn_norm.weight", &[8])), None);
-        assert_eq!(part_of(&t("token_embd.weight", &[8, 16])), Some(("embed", None)));
-        assert_eq!(part_of(&t("per_layer_token_embd.weight", &[128, 1000])), Some(("table", None)));
+    fn parts_kinds_and_groups() {
+        let p = part_of(&t("blk.3.attn_q.weight", &[8, 8])).unwrap();
+        assert_eq!((p.name.as_str(), p.kind.as_str(), p.layer), ("blk.3.attn_q", "attn_q", Some(3)));
+        assert_eq!(groups_of(&p), ["attn", "layer:3", "kind:attn_q"]);
+        let e = part_of(&t("blk.3.ffn_up_exps.weight", &[8, 4, 16])).unwrap();
+        assert_eq!((e.experts, groups_of(&e)[0].as_str()), (16, "experts"));
+        assert_eq!(groups_of(&part_of(&t("blk.1.ffn_down_shexp.weight", &[8, 4])).unwrap())[0], "ffn");
+        assert_eq!(groups_of(&part_of(&t("blk.1.ssm_out.weight", &[8, 4])).unwrap())[0], "linattn");
+        assert!(part_of(&t("blk.3.ffn_gate_inp.weight", &[8, 4])).is_none());
+        assert!(part_of(&t("blk.3.attn_norm.weight", &[8])).is_none());
+        assert_eq!(part_of(&t("token_embd.weight", &[8, 16])).unwrap().kind, "token");
+        assert_eq!(part_of(&t("per_layer_token_embd.weight", &[128, 1000])).unwrap().kind, "wordpair");
     }
 
     #[test]
-    fn a_setting_is_cleaned_and_the_layer_wins() {
-        let s = Setting::from_json(Some(&json!({ "parts": { "attn": "q4_k", "attn.2": "q8_0", "bogus": "q2_k", "exps.x": "q2_k", "ffn": "" }, "cut": 2.7, "drop": ["rare", "nope"], "heal": true })));
-        assert_eq!(s.parts.len(), 2);
-        assert_eq!(s.cut, 2);
-        assert_eq!(s.drop, vec!["rare"]);
-        assert!(s.heal && !s.lookup);
-        assert_eq!(s.rung_for(Some(("attn", Some(2)))), Some("q8_0"));
-        assert_eq!(s.rung_for(Some(("attn", Some(1)))), Some("q4_k"));
-        assert_eq!(s.rung_for(Some(("ffn", Some(1)))), None);
-        assert_eq!(s.rung_for(None), None);
+    fn the_hash_ignores_key_order_name_and_note() {
+        let a = json!({ "version": 1, "parent": "p", "base": { "method": "stock", "type": "Q8_0" }, "name": "mine", "lookup": true });
+        let b = json!({ "lookup": true, "base": { "type": "Q8_0", "method": "stock" }, "parent": "p", "version": 1, "note": "x" });
+        assert_eq!(setting_hash(&a), setting_hash(&b));
+        assert_eq!(setting_hash(&a).len(), 16);
+        assert_ne!(setting_hash(&a), setting_hash(&json!({ "version": 1, "parent": "p", "base": { "method": "stock", "type": "Q6_K" } })));
+        assert_eq!(canonical(&json!({ "b": [1, { "d": 1, "c": "x" }], "a": null })), r#"{"a":null,"b":[1,{"c":"x","d":1}]}"#);
     }
 
     #[test]
-    fn tiers_and_keep_lists() {
-        let dir = std::env::temp_dir().join(format!("ls-dials-tiers-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(table_keep(&dir, &["rare".into()]).is_err());
-        std::fs::create_dir_all(&dir).unwrap();
-        let uses: Vec<u32> = (0..20).collect();
-        std::fs::write(dir.join("table-rows.json"), json!({ "uses": uses }).to_string()).unwrap();
-        // 20 rows: busy 1, warm 3, cool 6, rare 10, busiest first (row 19 is busiest).
-        assert_eq!(table_keep(&dir, &[]).unwrap().len(), 20);
-        assert_eq!(table_keep(&dir, &["rare".into()]).unwrap(), (10..20).collect::<Vec<u32>>());
-        assert_eq!(table_keep(&dir, &["rare".into(), "cool".into(), "warm".into()]).unwrap(), vec![19]);
-        let _ = std::fs::remove_dir_all(&dir);
-        let mut cut = BTreeMap::new();
-        cut.insert(0, vec![1, 3]);
-        assert_eq!(keep_list(&cut, 4, 2), json!([[0, 2], [0, 1, 2, 3]]));
-        assert_eq!(engine_features(Some("... LLAMA_TABLE_KEEP=<file> ...")), vec![("expertSkip".to_string(), false), ("tableKeep".to_string(), true)]);
-        assert!(engine_features(None).iter().all(|x| !x.1));
+    fn picks_and_cleaning() {
+        assert!(pick_ok(&json!({ "method": "full" })).is_ok());
+        assert!(pick_ok(&json!({ "method": "wickbook", "bits": 2.0 })).is_ok());
+        assert!(pick_ok(&json!({ "method": "wickbook", "bits": 9 })).is_err());
+        assert!(pick_ok(&json!({ "method": "stock" })).is_err());
+        assert_eq!(pick_words(&json!({ "method": "trellis", "type": "TRL3" })), "TRL3");
+        let s = clean_setting(Some(&json!({ "base": { "method": "nope" }, "groups": [], "parts": { "blk.0.attn_q": { "method": "stock", "type": "Q4_K" } }, "heal": false, "lookup": true, "junk": 1 })), "abc");
+        assert_eq!(s, json!({ "version": 1, "parent": "abc", "base": { "method": "stock", "type": "Q8_0" }, "parts": { "blk.0.attn_q": { "method": "stock", "type": "Q4_K" } }, "lookup": true }));
+        assert_eq!(only_base(&s), json!({ "version": 1, "parent": "abc", "base": { "method": "stock", "type": "Q8_0" } }));
+        let c = cuts(&json!({ "experts": { "cut": [{ "layer": 1, "expert": 3 }, { "layer": 1, "expert": 3 }, { "layer": 0, "expert": 0 }] } }));
+        assert_eq!(keep_list(&c, 4, 2), json!([[1, 2, 3], [0, 1, 2]]));
+        assert!(engine_skips(Some("env LAMPLIGHT_EXPERT_SKIP=<keep.json>")) && !engine_skips(None));
+        assert_eq!(Eng::of(Some("--table-keep FILE (env: LLAMA_TABLE_KEEP)")), Eng { skip: false, tables: false }, "the counts are needed too");
+        assert_eq!(Eng::of(Some("LLAMA_TABLE_KEEP LLAMA_TABLE_COUNT")), Eng { skip: false, tables: true });
+        assert_eq!((keep_top(&json!({ "tables": { "keep_top": 20 } })), keep_top(&json!({ "tables": { "keep_top": 100 } }))), (Some(20), None));
+        let counts: Vec<u8> = [0u32, 7, 2, 0, 7].iter().flat_map(|x| x.to_le_bytes()).collect();
+        let rank: Vec<u32> = table_rank(&counts).chunks_exact(4).map(|x| u32::from_le_bytes(x.try_into().unwrap())).collect();
+        assert_eq!(rank, [1, 4, 2, 0, 3]);
     }
 }

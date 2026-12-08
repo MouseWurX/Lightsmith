@@ -23,11 +23,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// The specs compiled in, by id.
-const BUILT_IN: [(&str, &str); 4] = [
+const BUILT_IN: [(&str, &str); 6] = [
     ("heal", include_str!("../specs/heal.json")),
     ("wicktrim", include_str!("../specs/wicktrim.json")),
     ("wickbook", include_str!("../specs/wickbook.json")),
     ("trellis", include_str!("../specs/trellis.json")),
+    ("dials-cache", include_str!("../specs/dials-cache.json")),
+    ("cut-drift", include_str!("../specs/cut-drift.json")),
 ];
 
 /// One setting a spec shows on its form.
