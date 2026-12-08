@@ -45,12 +45,26 @@ Parity with Bob's Dec 6-7 2026 changes (feature parity, not Bob's look or wordin
 - With Bob's Node brain behind Lightsmith, reasoning reaches the chat only from a Bob build that sends think events to
   the chat (Bob's Dec 6 change); the Rust brain sends them always.
 
-## Left (not started; ask the owner first)
+## Second part (the owner's go, Dec 7 evening)
 
-Bob's other Dec 6 menu fixes are specific screens: a pasted API key counts at once, adding a coding agent turns them
-on, chat heads show once ticked, "Add a brain from a file" with no main brain, and typed text surviving a redraw of
-the Add boxes. Each needs a check of Lightsmith's matching screen.
+Bob's screen-specific menu fixes, checked against Lightsmith's screens:
+
+- A pasted key counts at once (Bob `25032b4`): Lightsmith's Models page read the cloud brains, keys and settings only
+  when first opened, so a key pasted in Settings showed only after a restart. Models now reads again when it comes
+  back to the front and on `settings-changed`; Settings reads again when it comes back (changes made on Models or
+  Chat). Code: `pages/models/src/lib.rs` and `pages/settings/src/lib.rs` `on_front`.
+- Adding a coding agent turns them on; Sign in without an account name (Bob `4b35661`): brain-side. POST
+  /api/coding-agents is still answered by Bob's Node brain (the Rust brain has only the read, `brain/src/rooms.rs`),
+  so Lightsmith gets Bob's fix there. The Rust port of that route must keep it.
+- Add a model file with no main model (Bob `263bf54`, `4b35661`): Lightsmith's "Add a model file" button is always
+  shown (`pages/models/src/lib.rs`), so this bug was never here.
+- Chat heads (Bob `d3e9b06`, `263bf54`): Lightsmith has no chat heads.
+- Typed text surviving a redraw (Bob `263bf54`): Lightsmith's forms keep edits (`Form::dirty` blocks a rebuild).
+
+## Left
+
+Nothing from Bob's Dec 6-7 thinking and menu changes. The real-app checks above are the owner's.
 
 ## Code map
 
-`pages/chat/MAP.md`, `pages/settings/MAP.md`, `brain/src/agent/MAP.md`, `shell/MAP.md`, `app/MAP.md`.
+`pages/chat/MAP.md`, `pages/settings/MAP.md`, `pages/models/MAP.md`, `brain/src/agent/MAP.md`, `shell/MAP.md`, `app/MAP.md`.

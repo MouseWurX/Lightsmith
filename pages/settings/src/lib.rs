@@ -597,6 +597,10 @@ impl Page for SettingsPage {
 
     fn start(&mut self, cx: &mut Ctx) { let c = self.w.start(); self.run(c, cx); }
 
+    /// Back from another page (Models changes which model does what, Chat changes Size): read everything again.
+    /// Reads are numbered, so a switch whose save is still under way keeps what you set.
+    fn on_front(&mut self, cx: &mut Ctx) { if self.setup.is_none() && self.pending == 0 { let c = self.w.start(); self.run(c, cx); } }
+
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // The brain came (Lightsmith started it) or came back (a restart): read everything again.
         if ev["type"] == "quick-connected" && self.pending == 0 { let c = self.w.start(); self.run(c, cx); }
