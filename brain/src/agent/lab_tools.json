@@ -1,0 +1,114 @@
+{
+  "lab_status": {
+    "type": "function",
+    "function": {
+      "name": "lab_status",
+      "description": "Show the Lab: the job running now and its progress, the queue, recent runs, the models the Lab can start from and the lesson sets. Call it before filling a Lab form, and again to watch a job.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  "lab_form": {
+    "type": "function",
+    "function": {
+      "name": "lab_form",
+      "description": "Check a filled Lab form without starting anything: what the job would do, what stands in its way, and how long it would take here. Fix every problem it names before lab_start.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "make: make a model smaller (cut experts, drop vision or audio, quantize, test). mix: blend two models. stack: stack layers. refusals: fewer refusals. challenge: score a model.",
+            "enum": ["make", "mix", "stack", "refusals", "challenge"]
+          },
+          "form": {
+            "type": "object",
+            "description": "The form's fields, as the Lab screen fills them. make: name, from (a model id from lab_status), lessons, smaller, test. mix: name, a, b, how (even, slerp or ties), parent, lean. stack: name, a, b, ranges. refusals: name, from. challenge: from, packs, repeats, seed."
+          }
+        },
+        "required": ["kind", "form"]
+      }
+    }
+  },
+  "lab_start": {
+    "type": "function",
+    "function": {
+      "name": "lab_start",
+      "description": "Put a Lab job in the Lab's queue. It starts on this computer once this reply is finished and the Lab is free; the chat model is unloaded while it runs. Free jobs only: nothing here rents a machine or spends money. Check the form with lab_form first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Same as lab_form.",
+            "enum": ["make", "mix", "stack", "refusals", "challenge"]
+          },
+          "form": {
+            "type": "object",
+            "description": "The same form lab_form accepted."
+          },
+          "label": {
+            "type": "string",
+            "description": "Optional. A short name for the queue."
+          }
+        },
+        "required": ["kind", "form"]
+      }
+    }
+  },
+  "lab_stop": {
+    "type": "function",
+    "function": {
+      "name": "lab_stop",
+      "description": "Stop the Lab job running now, or take a waiting job out of the queue.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "string",
+            "description": "Optional. The id of a waiting queue entry (from lab_status) to take out. Leave out to stop the running job."
+          }
+        }
+      }
+    }
+  },
+  "lab_report": {
+    "type": "function",
+    "function": {
+      "name": "lab_report",
+      "description": "Read one Lab run's report: its steps, scores, notes and any error.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string",
+            "description": "The run's id, from lab_status. Leave out for the newest run."
+          }
+        }
+      }
+    }
+  },
+  "forge_plan": {
+    "type": "function",
+    "function": {
+      "name": "forge_plan",
+      "description": "Write a Forge plan (training or healing on a rented machine) and check it. With save, it is saved for the owner to review in the Lab's Forge tab. The plan is always written with its time and spending caps at 0: only the owner can set the caps and press Start, so nothing rents from here.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "object",
+            "description": "The Forge card's fields: run (a name), base (a Forge plan id), rungs, lessonSets, lessonParts, quants, strong, heal, ways, thinking, note."
+          },
+          "save": {
+            "type": "boolean",
+            "description": "Optional. true saves the plan once it has no problems."
+          }
+        },
+        "required": ["form"]
+      }
+    }
+  }
+}
