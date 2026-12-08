@@ -11,7 +11,7 @@ use crate::js::{self, get, truthy};
 use crate::lab::lab_dir;
 use crate::lab_cut::{Signal, STOPPED};
 use crate::lab_jobs::{body, not_local, slug_of, write_json};
-use crate::lab_packs::{own_refusal_asks, read_my_packs, run_my_pack, run_pack, PackOpts};
+use crate::lab_packs::{own_refusal_asks, read_my_packs, run_my_pack_with, run_pack, PackOpts};
 use crate::lab_quiz::{clean_gen, tables, Asker};
 use crate::lab_run::{card_check, child_env, dir_log, engine_name, fail, new_run_id, preflight, sha256_file, start_server, Job, Log, Serve};
 use crate::lab_view::{run_view, tool};
@@ -430,6 +430,25 @@ fn start_challenge(b: &Brain, c: &Value, unload: bool) -> Result<Value, String> 
     if packs.is_empty() {
         return Err("Tick at least one challenge.".into());
     }
+    // Run with and without lookup (Lightsmith's own, library.rs): each of your own packs runs a second time with the
+    // lookup tool, as "<id>+lookup". That pass is a knowledge system test, never the model's own score.
+    let lookup_both = c.get("lookup") == Some(&json!("both"));
+    if lookup_both {
+        let mut with = Vec::new();
+        for p in &packs {
+            with.push(p.clone());
+            if let Some(my) = mine.iter().find(|m| m["id"] == json!(p)).cloned() {
+                let twin = format!("{p}+lookup");
+                let mut t = my;
+                t["id"] = json!(twin);
+                t["title"] = json!(format!("{} (knowledge system test: lookup on)", js::string(t.get("title"))));
+                t["lookup"] = json!(true);
+                mine.push(t);
+                with.push(twin);
+            }
+        }
+        packs = with;
+    }
     let mut gen = clean_gen(if truthy(c.get("gen")) { &c["gen"] } else { &Value::Null });
     let wobble = c.get("wobble") == Some(&json!(true));
     if wobble {
@@ -469,6 +488,9 @@ fn start_challenge(b: &Brain, c: &Value, unload: bool) -> Result<Value, String> 
     });
     if wobble {
         run["wobble"] = json!(true);
+    }
+    if lookup_both {
+        run["lookup"] = json!("both");
     }
     run["state"] = json!("running");
     run["at"] = js::num(now);
@@ -578,8 +600,13 @@ fn go(b: &Brain, id: &str, name: &str, brain: Value, packs: Vec<String>, gen: Va
                     }
                 };
                 let a = Asker { port, stop, gen: Some(if pid == held { &held_gen } else { &gen }), repeat: rep as u64 };
+                let lib = crate::library::dir(&b.home);
+                let plugins = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&b.home));
+                let none = crate::knowledge::Shelf::default();
+                // The library's packs that are ticked on, and plugin facts; never your chats.
+                let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::library_embed::search(&lib, &cfg, q, 5), q);
                 let res = match mine.iter().find(|m| m["id"] == json!(pid)) {
-                    Some(my) => run_my_pack(&a, my, &mut on_step, &mut item_log)?,
+                    Some(my) => run_my_pack_with(&a, my, (my["lookup"] == json!(true)).then_some(&look as &dyn Fn(&str) -> String), &mut on_step, &mut item_log)?,
                     None => run_pack(&a, pid, PackOpts { on_step: &mut on_step, log: &mut item_log, hold_asks: &hold_asks })?,
                 };
                 match runs.iter_mut().find(|x| x.0 == *pid) {

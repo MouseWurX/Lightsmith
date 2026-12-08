@@ -72,10 +72,10 @@ pub struct EngineLink {
 
 impl Link for EngineLink {
     fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
-        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false })
+        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false, embed: false })
     }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
-        let o = crate::engine::Opts { ctx, cpu: false };
+        let o = crate::engine::Opts { ctx, cpu: false, embed: false };
         if self.engines.main.is_loaded(model, &o) {
             return Ok(());
         }
@@ -713,6 +713,8 @@ struct Inner {
     web: Mutex<Option<WebWay>>,
     /// The keys the backup search services use (secret-box.js keyValue); none until the brain hands them over.
     web_keys: Mutex<Option<super::web::KeyFn>>,
+    /// The way to the Lab for the Lab tools (lab_tools.rs), where the app gives one.
+    lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -724,7 +726,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -806,6 +808,11 @@ impl Desk {
     /// The keys for the backup search services.
     pub fn set_web_keys(&self, key: super::web::KeyFn) {
         *self.inner.web_keys.lock().unwrap() = Some(key);
+    }
+
+    /// The Lab the Lab tools reach (the brain's own Lab routes in the app; a fake in tests).
+    pub fn set_lab(&self, door: Arc<dyn super::lab_tools::LabDoor>) {
+        *self.inner.lab.lock().unwrap() = Some(door);
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -1589,7 +1596,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -1661,6 +1668,17 @@ impl Desk {
                 self.save(&file, &mut msgs, &fit, 0, &job.session);
             }
             emit(json!({ "type": "chat-fill", "used": used, "ctx": ctx }));
+        }
+        // The reply's speed (speed.rs): saved with the answer, shown in the chat, and in the Speed history when on.
+        if let Some(sp) = super::speed::turn(&live.speeds) {
+            if let Some(i) = last_answer(&msgs) {
+                msgs[i]["speed"] = sp.clone();
+                self.save(&file, &mut msgs, &fit, 0, &job.session);
+            }
+            if let Some(env) = &live.env {
+                keep_speed_history(&env.cfg, &live.speeds, (s.now)());
+            }
+            emit(json!({ "type": "reply-speed", "speed": sp }));
         }
         emit(json!({ "type": "done" }));
         // startTurn's finally: idle once no turn runs, then the job's end on the Tasks list.
@@ -2107,6 +2125,8 @@ struct Live<'a> {
     desk: &'a Desk,
     /// The "this chat goes to ..." line was shown this turn (cloud_brains.rs).
     cloud_said: bool,
+    /// Each request to a brain this turn: what it read, wrote and how fast (speed.rs), for the reply's speed.
+    speeds: Vec<super::speed::Request>,
     job: String,
     /// The copy wearing a hat now (the hat event names it).
     copy: String,
@@ -2500,7 +2520,12 @@ impl Driver for Live<'_> {
                 (self.emit)(ev)
             }
         };
+        // When the first words arrived, for a reply's speed when the engine gives no times (speed.rs).
+        let first_seen: std::cell::Cell<Option<std::time::Instant>> = std::cell::Cell::new(None);
         let mut on = |d: &str| {
+            if first_seen.get().is_none() {
+                first_seen.set(Some(std::time::Instant::now()));
+            }
             content.push_str(d);
             if !tools_on {
                 emit(json!({ "type": "token", "text": d }));
@@ -2527,6 +2552,7 @@ impl Driver for Live<'_> {
             Some((r, fetch)) => super::remote::chat(fetch.as_ref(), r, body, self.stop, &mut on),
             None => stream::chat(self.link.port(), &text, &self.link.wait(), self.stop, &mut on),
         };
+        let ended = std::time::Instant::now();
         // A serverless endpoint bills while it works: each request's time goes in the ledger as an estimate.
         if crate::serverless::is_serverless(&model) {
             if let Some(env) = self.env.clone() {
@@ -2553,6 +2579,9 @@ impl Driver for Live<'_> {
         if !got.done && got.finish.is_empty() {
             return unsupported("a reply that stopped before its end mark (Node loads the brain again and asks once more)");
         }
+        // The request's speed, from what the engine already sent and the two clocks above: costs nothing extra.
+        let seen_ms = first_seen.get().map(|f| f.duration_since(asked_at).as_secs_f64() * 1000.0);
+        self.speeds.push(super::speed::Request::read(&model, got.timings.as_ref(), ended.duration_since(asked_at).as_secs_f64() * 1000.0, seen_ms));
         if let Some(t) = &got.timings {
             let n = |k: &str| t.get(k).and_then(Value::as_u64).unwrap_or(0);
             let used = n("prompt_n") + n("cache_n") + n("predicted_n");
@@ -2799,6 +2828,16 @@ impl Live<'_> {
             "offer_setup" => self.offer_setup(&env, &args)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
+            // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
+            // refused, as the model may name a tool it saw in lessons.
+            n if super::lab_tools::is_lab_tool(n) => {
+                let door = self.desk.inner.lab.lock().unwrap().clone();
+                match door {
+                    _ if !super::is_true(&env.cfg, "/labChat") => Err("The Lab tools are off. The owner turns them on in Settings, Lab tools in chat.".to_string()),
+                    Some(d) => super::lab_tools::run(d.as_ref(), n, &args),
+                    None => Err("The Lab isn't reachable from this chat.".to_string()),
+                }
+            }
             _ => run_tools::run(&ctx, &name, &args)?,
         };
         for ev in caught.take() {
@@ -2853,6 +2892,30 @@ impl Live<'_> {
         }
         Ok(Ran { text, ok: Some(ok), hinted, whole: false, action: Some(action), seen })
     }
+}
+
+
+/// speed-log.js: one more reply in the Speed history (speed-log.json in the data folder), only when Speed history is
+/// on. Each local request that wrote at a measured speed counts once; cloud brains are left out (their speed is the
+/// service's, not this computer's).
+fn keep_speed_history(cfg: &Value, speeds: &[super::speed::Request], now_ms: i64) {
+    if cfg["speedLog"] != true {
+        return;
+    }
+    let Some(dir) = cfg["dataDir"].as_str().filter(|d| !d.is_empty()) else { return };
+    let path = std::path::Path::new(dir).join("speed-log.json");
+    let day = |ms: i64| crate::lab_play::day(ms as f64);
+    let (today, oldest) = (day(now_ms), day(now_ms - super::speed::KEEP_DAYS * 86_400_000));
+    let mut rows = match crate::js::read_json_strict(&path) {
+        Some(Value::Array(rows)) => rows,
+        _ => vec![],
+    };
+    for r in speeds.iter().filter(|r| r.reported() && !crate::cloud_brains::is_cloud(&r.model) && !crate::serverless::is_serverless(&r.model)) {
+        let mut t = super::speed::Total::default();
+        t.add(r);
+        rows = super::speed::log_row(rows, &today, &r.model, "", t.write_tps().unwrap_or(f64::NAN), &oldest);
+    }
+    let _ = std::fs::write(&path, serde_json::to_string(&rows).unwrap_or_default());
 }
 
 #[cfg(test)]

@@ -57,3 +57,23 @@ which one it replaces. Format: date, decision, why.
   works and a person can use it easily in the app; the Lab left ARCHITECTURE.md's review-required areas (spending
   money and renting machines stay there). Lab work, rentals and tests included, goes through the app's own Lab tools,
   not side scripts.
+- **2026-12-07. Search by meaning beside keyword search, with a swappable model.** The Models project's ask, which the
+  owner forwarded: lookups should find passages worded differently ("velocity" for "speed"). Each pack can carry a
+  vector for every piece (signed bytes, scaled to length 1, beside its tantivy index), and a lookup blends keyword and
+  meaning results by reciprocal rank fusion (k = 60), ties by pack and piece id so the prompt cache holds. The model
+  is whatever GGUF embedding model Settings > Tools > Search by meaning names (blank is off, the default); the Models
+  project picks it (Bob app/model-lab/specs/). It runs on its own Lamplight server through the engine launcher, always
+  on the processor, so it never takes the card from the brain. Vectors from one model are never compared with
+  another's. Brute force over the vectors, no approximate index, until a pack proves too slow.
+
+- **2026-12-07. Lightsmith pins Lamplight itself.** The engine comes from `MouseWurX/Lamplight` releases named
+  `lamplight-<n>b<base>`, starting with `lamplight-48b12359` (the first that loads Qwen 4), not from Bob's
+  `brain-engine-` releases. The generator (`brain/tools/engine-releases.mjs`) keeps the pin. Qwen 4's MTP stays off
+  until a Lamplight release with the draft-mtp fix (patch 0300).
+- **2026-12-08. Lamplight 49, and Qwen 4 MTP from it.** The pin moves to `lamplight-49b12359`, whose patch 0300 stops
+  draft-mtp crashing on Qwen 4, so Qwen 4 uses its MTP head from Lamplight 49 on (`QWEN4_MTP_FROM_BUILD`). Older
+  Lamplight still never gets asked for it.
+- **2026-12-08. Lamplight 50.** The pin moves to `lamplight-50b12359` (CUDA 13; Windows zip and Linux tar.gz, both
+  checked against the release's `.sha256` files and by hashing the downloads). 50 is 49 plus `/health` answering 204
+  while the model loads when `LAMPLIGHT_HEALTH_LOADING=204` is set. Lightsmith does not set that key yet, so the
+  launcher behaves as on 49. The RunPod worker image stays on 49 until its own thread rebuilds it.

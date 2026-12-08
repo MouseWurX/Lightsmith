@@ -151,6 +151,8 @@ async fn serve(opts: Options) -> std::io::Result<()> {
                 b.agent_engine = opts.agent_engine;
                 // The background work of the groups named in --rust (the routines' minute look, ...): none by default.
                 b.start_groups(&opts.rust);
+                // Instant file search keeps its index in the background while its setting is on.
+                lightsmith_brain::file_index::start_if_on(&b);
                 Some(b)
             }
             Err(e) if !opts.rust.is_empty() => return Err(std::io::Error::other(format!("--rust needs Bob's home: {e}"))),

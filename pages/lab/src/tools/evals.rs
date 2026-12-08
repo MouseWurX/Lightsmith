@@ -102,6 +102,8 @@ pub struct Evals {
     pub bench: bool,
     /// Run-to-run variance: three runs, ± beside the score.
     pub wobble: bool,
+    /// Run your own packs a second time with the lookup tool (a knowledge system test; brain library.rs).
+    pub lookup_both: bool,
     pub board: Board,
     /// Professional run settings; read from `lab.pro.gen` the first time the tool is drawn.
     pub gen: Option<Gen>,
@@ -133,7 +135,7 @@ impl Default for Evals {
     fn default() -> Self {
         Evals {
             from: String::new(), packs: ["quiz", "reasoning", "sums", "rules", "tools", "code"].iter().map(|x| x.to_string()).collect(),
-            bench: false, wobble: false, board: Board::default(), gen: None, ask_unload: None, msg: String::new(), note: String::new(),
+            bench: false, wobble: false, lookup_both: false, board: Board::default(), gen: None, ask_unload: None, msg: String::new(), note: String::new(),
             measures: vec![], picked: vec![], table: Value::Null, saved: String::new(), brain_scores: Value::Null, recheck: None,
             import_text: String::new(), import_path: String::new(), pack_msg: String::new(), ask_del: String::new(),
             logs: HashMap::new(), only_misses: HashMap::new(), log_msg: HashMap::new(), saves: HashMap::new(),
@@ -149,6 +151,7 @@ impl Evals {
         let mut c = json!({ "from": self.from, "packs": self.packs });
         if self.bench && b(lab, "benchHere") { c["bench"] = json!(true); }
         if self.wobble { c["wobble"] = json!(true); }
+        if self.lookup_both { c["lookup"] = json!("both"); }
         c["gen"] = self.gen_of(lab).json();
         c
     }
@@ -205,6 +208,12 @@ impl Evals {
         }
     }
     pub fn import_pack(&mut self, net: &mut Net) { self.pack_msg.clear(); net.post("import", "/api/lab/mypack/import", json!({ "text": self.import_text })); }
+    /// A public benchmark as your own pack: by name from Hugging Face (`set`), or a downloaded file (`path`).
+    pub fn import_benchmark(&mut self, net: &mut Net, set: Option<&str>) {
+        self.pack_msg = "Importing.".into();
+        let body = match set { Some(s) => json!({ "set": s }), None => json!({ "path": self.import_path.trim() }) };
+        net.post("import", "/api/lab/benchmarks/import", body);
+    }
     pub fn ask_delete(&mut self, id: &str) { self.ask_del = id.to_string(); }
     pub fn delete_pack(&mut self, net: &mut Net, id: &str) { self.ask_del.clear(); net.post("delete", "/api/lab/mypack/delete", json!({ "id": id })); }
 
@@ -312,7 +321,11 @@ impl Tool for Evals {
             "compare" => match settle(r) { Ok(v) => self.table = v.get("table").cloned().unwrap_or(Value::Null), Err(e) => { self.msg = e; self.table = Value::Null; } },
             "compare-save" => match settle(r) { Ok(v) => self.saved = s(&v, "file").to_string(), Err(e) => self.msg = e },
             "import" => match r {
-                Ok(v) if b(&v, "ok") => { self.pack_msg = format!("Imported, {} questions.", num_text(&v["count"])); self.import_text.clear(); net.reload_lab = true; }
+                Ok(v) if b(&v, "ok") => {
+                let left = v["left"].as_u64().unwrap_or(0);
+                self.pack_msg = format!("Imported, {} questions.{}", num_text(&v["count"]), if left > 0 { format!(" {} left out (pictures, or no answer).", left) } else { String::new() });
+                self.import_text.clear(); net.reload_lab = true;
+            }
                 Ok(v) if !kit::strs(&v, "problems").is_empty() => self.pack_msg = kit::strs(&v, "problems").join(" "),
                 other => self.pack_msg = match settle(other) { Ok(_) => "The brain did not accept the pack.".into(), Err(e) => e },
             },
@@ -535,6 +548,8 @@ impl Evals {
         self.settings(ui, lab);
 
         widgets::heading(ui, "Options");
+        ui.checkbox(&mut self.lookup_both, "Run with and without lookup");
+        kit::muted(ui, "Runs each of your own packs twice: once as the model alone, once with the knowledge library to look things up. The second score is a knowledge system test, not the model's own score. Tick packs off in Settings, Tools, Knowledge library to compare.");
         ui.checkbox(&mut self.wobble, "Run-to-run variance (three runs)");
         kit::muted(ui, "Takes three times as long. Runs each benchmark three times and shows ± beside the score, so a small win is not taken for a real one. These runs change only the scoreboard's ±, not its scores.");
         let here = b(lab, "benchHere");
@@ -617,12 +632,19 @@ impl Evals {
                 if act == 1 { self.delete_pack(net, &id); } else if act == 2 { self.ask_del.clear(); }
             }
         }
-        kit::muted(ui, "Paste a pack (JSON), or read one from a file.");
+        kit::muted(ui, "Public benchmarks, kept on this computer only. Gated ones need your HF_TOKEN and their terms accepted on Hugging Face.");
+        ui.horizontal_wrapped(|ui| {
+            for (id, title) in [("gpqa-diamond", "GPQA Diamond"), ("hle-text", "Humanity's Last Exam"), ("aime-2024", "AIME 2024"), ("math-500", "MATH-500")] {
+                if kit::act(ui, Kind::Secondary, title, net.busy("import")) { self.import_benchmark(net, Some(id)); }
+            }
+        });
+        kit::muted(ui, "Paste a pack (JSON), or read one from a file. A downloaded benchmark file (CSV or JSON lines) imports with Import benchmark file. So does a SWE-bench Verified or Terminal-Bench folder of tasks (from harbor download): each task then runs in its own Docker container, which needs Docker Desktop.");
         ui.add(egui::TextEdit::multiline(&mut self.import_text).desired_rows(4).desired_width(f32::INFINITY).code_editor());
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("Path to a .json pack file").desired_width(320.0));
+            ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("Path to a pack file, benchmark file or task folder").desired_width(320.0));
             if widgets::button(ui, Kind::Secondary, None, "Read file").clicked() { self.read_pack_file(); }
             if kit::act(ui, Kind::Primary, "Import", self.import_text.trim().is_empty() || net.busy("import")) { self.import_pack(net); }
+            if kit::act(ui, Kind::Secondary, "Import benchmark file", self.import_path.trim().is_empty() || net.busy("import")) { self.import_benchmark(net, None); }
         });
         let checks: Vec<String> = lab["pro"]["checks"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
         kit::muted(ui, &format!("A pack is a title and a list of items, each a question and how to mark it: {}. Help has an example. Your own benchmarks never go on the scoreboard, since everyone's differ.", checks.join(", ")));

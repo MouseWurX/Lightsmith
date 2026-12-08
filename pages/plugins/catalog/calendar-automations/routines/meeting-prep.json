@@ -1,0 +1,82 @@
+{
+  "bobRoutine": 1,
+  "id": "meeting-prep",
+  "name": "Prepare for today's meetings",
+  "what": "On work days, reads today's calendar and adds a to-do to your notice board for each meeting that needs something prepared.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.time",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "type": "weekly",
+        "days": "mon, tue, wed, thu, fri",
+        "at": "07:45"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "read_calendar",
+        "days": 1
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "brain",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "question": "This is today's calendar. For each meeting that needs something prepared, write one to-do line with the meeting's time and what to prepare. Leave out events that need nothing. If nothing needs preparing, answer only: Nothing to prepare.",
+        "input": "{{n2.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "if",
+      "x": 880,
+      "y": 80,
+      "f": {
+        "value": "{{n3.answer}}",
+        "test": "contains",
+        "with": "Nothing to prepare"
+      }
+    },
+    {
+      "id": "n5",
+      "kind": "out.notice",
+      "x": 1160,
+      "y": 120,
+      "f": {
+        "text": "{{n3.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "then",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "out": "no",
+      "to": "n5"
+    }
+  ]
+}

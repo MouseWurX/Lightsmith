@@ -2557,6 +2557,27 @@
       "was": "New in Lightsmith"
     },
     {
+      "key": "knowledgeEmbedModel",
+      "section": "tools",
+      "advanced": true,
+      "label": "Search by meaning",
+      "description": "An embedding model (a GGUF model name or file) that lets lookup also find passages worded differently, such as velocity for speed. Blank leaves it off. It runs on the processor beside your brain. A pack needs its meaning index built once in the Knowledge library.",
+      "type": "text",
+      "default": "",
+      "was": "New in Lightsmith"
+    },
+    {
+      "key": "action.knowledgeLibrary",
+      "section": "tools",
+      "advanced": false,
+      "label": "Knowledge library",
+      "description": "Reference packs for lookup: Wikipedia science sets, textbooks, manuals, your own books, and benchmark sets.",
+      "type": "action",
+      "default": null,
+      "was": "New in Lightsmith",
+      "action": "Open"
+    },
+    {
       "key": "hands.enabled",
       "section": "tools",
       "advanced": false,
@@ -2793,6 +2814,37 @@
       "type": "path",
       "default": [],
       "was": "readOnlyRoots (config)",
+      "multiple": true
+    },
+    {
+      "key": "fileSearch",
+      "section": "tools",
+      "advanced": true,
+      "label": "Instant file search",
+      "description": "Finds files and folders by name as you type, typos allowed, for you and the assistant. Keeps a private index of your folders on this computer.",
+      "type": "switch",
+      "default": false
+    },
+    {
+      "key": "fileSearchFolders",
+      "section": "tools",
+      "advanced": true,
+      "parent": "fileSearch",
+      "label": "Folders to index",
+      "description": "Folders Instant file search covers, with everything under them. Empty means your home folder. Readable folders are always included.",
+      "type": "path",
+      "default": [],
+      "multiple": true
+    },
+    {
+      "key": "fileSearchSkip",
+      "section": "tools",
+      "advanced": true,
+      "parent": "fileSearch",
+      "label": "Folders to leave out",
+      "description": "Folders Instant file search never indexes. Program caches, temporary files and hidden folders are left out already.",
+      "type": "path",
+      "default": [],
       "multiple": true
     },
     {
@@ -3045,6 +3097,15 @@
       "type": "switch",
       "default": false,
       "was": "Code sandbox"
+    },
+    {
+      "key": "labChat",
+      "section": "tools",
+      "advanced": true,
+      "label": "Lab tools in chat",
+      "description": "Lets the assistant use the Lab: show its jobs and reports, check a Lab form, queue free jobs on this computer, stop a job, and write Forge plans. Anything that rents a machine or costs money still needs your own press in the Lab.",
+      "type": "switch",
+      "default": false
     },
     {
       "key": "toolHelp",

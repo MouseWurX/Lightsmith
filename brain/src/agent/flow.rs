@@ -731,7 +731,7 @@ impl Turn<'_> {
             _ => (Think::High, None),
         };
         let asked_ctx = one_brain_ctx(&env.cfg, self.driver.holds(&model)).unwrap_or(asked_ctx);
-        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env));
+        ctx.groups = Some(Groups::start(env, &self.text, family, &self.driver.sticky())?.with_run_code(env).with_lab(env).with_find_files(env));
         let state = prompt::real_state(env, &model, "Normal", 0);
         let turn_time = self.clock.text()?;
         let mut base_note = prompt::turn_note(env, &turn_time, &state, self.effort, self.solo);

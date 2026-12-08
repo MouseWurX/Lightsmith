@@ -6,8 +6,8 @@
 //! This small program sits on the health port and translates: it asks Lamplight's `/health` on this machine and
 //! answers RunPod in RunPod's terms. It talks only to 127.0.0.1 and sends nothing anywhere else.
 //!
-//! Lamplight answering 204 itself while loading would make this unneeded (ask A8 in
-//! docs/handoffs/between-projects.md).
+//! Lamplight releases with patch 0303 answer 204 themselves when LAMPLIGHT_HEALTH_LOADING=204 is set; then RunPod
+//! can ask llama-server directly (HEALTH_CHECK_PATH=/health, PORT_HEALTH=PORT) and start.sh skips this program.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -42,7 +42,8 @@ impl State {
 pub fn state_of(first_line: &str) -> State {
     match first_line.split_whitespace().nth(1).and_then(|s| s.parse::<u16>().ok()) {
         Some(200) => State::Ready,
-        Some(503) => State::Loading,
+        // 503: Lamplight 49 and older while loading; 204: newer Lamplight with LAMPLIGHT_HEALTH_LOADING=204 (patch 0303).
+        Some(503) | Some(204) => State::Loading,
         _ => State::Broken,
     }
 }
@@ -128,6 +129,7 @@ mod tests {
     fn engine_answers_become_runpods() {
         assert_eq!(state_of("HTTP/1.1 200 OK"), State::Ready);
         assert_eq!(state_of("HTTP/1.1 503 Service Unavailable"), State::Loading);
+        assert_eq!(state_of("HTTP/1.1 204 No Content"), State::Loading);
         assert_eq!(state_of("HTTP/1.1 500 Internal Server Error"), State::Broken);
         assert_eq!(state_of("garbage"), State::Broken);
         assert_eq!((State::Ready.status(), State::Loading.status(), State::Broken.status()), (200, 204, 503));

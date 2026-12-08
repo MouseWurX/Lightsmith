@@ -1,0 +1,166 @@
+# Code map
+
+Where everything in Lightsmith lives, one line each. **Every pull request updates this file and the `MAP.md` beside
+what it adds, moves or removes** (see [AGENTS.md](AGENTS.md)). Each crate or folder keeps a `MAP.md` beside it with the
+detail; this file links them all.
+
+## Maps
+
+- [brain/PORT.md](brain/PORT.md): the brain, route group by route group.
+- [app/MAP.md](app/MAP.md)
+- [brain/skills/MAP.md](brain/skills/MAP.md): brain/skills: the built-in skills.
+- [brain/src/MAP.md](brain/src/MAP.md)
+- [brain/src/agent/MAP.md](brain/src/agent/MAP.md): The chat turn: Node map and Rust port.
+- [brain/tests/MAP.md](brain/tests/MAP.md)
+- [cloud/runpod-worker/MAP.md](cloud/runpod-worker/MAP.md)
+- [model-lab/MAP.md](model-lab/MAP.md)
+- [pages/activity/MAP.md](pages/activity/MAP.md)
+- [pages/chat/MAP.md](pages/chat/MAP.md)
+- [pages/files/MAP.md](pages/files/MAP.md): Files page.
+- [pages/help/MAP.md](pages/help/MAP.md)
+- [pages/lab/MAP.md](pages/lab/MAP.md)
+- [pages/models/MAP.md](pages/models/MAP.md): Models page.
+- [pages/plugins/MAP.md](pages/plugins/MAP.md): Plugins.
+- [pages/settings/MAP.md](pages/settings/MAP.md): Settings page.
+- [pages/tools/MAP.md](pages/tools/MAP.md)
+- [shell/MAP.md](shell/MAP.md)
+- [tools/npc-queue/MAP.md](tools/npc-queue/MAP.md)
+- [ui/src/MAP.md](ui/src/MAP.md): Lightsmith UI (design system).
+
+## Handoffs
+
+One per pull request in [docs/handoffs/](docs/handoffs/):
+
+- [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
+- [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
+- [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
+- [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
+- [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
+- [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
+- [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
+- [files-page.md](docs/handoffs/files-page.md): Files page.
+- [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
+- [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
+- [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
+- [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
+- [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.
+- [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
+- [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.
+- [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
+- [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
+- [models-page.md](docs/handoffs/models-page.md): Models page.
+- [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
+- [npc-queue.md](docs/handoffs/npc-queue.md): npc job queue and runner.
+- [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
+- [qwen4-reasoning-effort.md](docs/handoffs/qwen4-reasoning-effort.md): Qwen 4 never thinks at its maximum.
+- [run-code.md](docs/handoffs/run-code.md): run_code (Code sandbox).
+- [run-lineage.md](docs/handoffs/run-lineage.md): Lab run comparison with lineage, and the lesson ledger.
+- [serverless-runpod.md](docs/handoffs/serverless-runpod.md): Big open models on RunPod serverless.
+- [settings-forms.md](docs/handoffs/settings-forms.md): settings forms (Bob parity workstream 7, part 1).
+- [settings-panels.md](docs/handoffs/settings-panels.md): settings panels (Bob parity workstream 7, part 2).
+- [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
+- [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
+- [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
+- [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
+- [web-search.md](docs/handoffs/web-search.md): Web search in the Rust brain.
+
+## Where things live
+
+    window (app/ + pages/* + ui/ + shell/)  ->  front door (core/)  ->  brain (brain/ or Bob's Node brain)  ->  Lamplight
+
+## Window
+
+| Path | What it is |
+|---|---|
+| `app/src/main.rs` | The main window: the navigation rail, the brain connection and event stream, and the page list (`pages()`, one line per page). |
+| `app/src/host.rs` | Finds a running brain or starts Bob's brain program, and stops it on close. |
+| `shell/src/lib.rs` | The contract between the window and its pages: the `Page` trait, `Ctx` (`spawn` runs brain calls off the drawing thread, `go_to` switches pages). |
+| `ui/src/tokens.rs` | Design tokens: type scale, colour roles, spacing, radii. |
+| `ui/src/widgets.rs` | The only components pages use: button, switch, badge (dot plus word), setting row, connector row, heading, search, wizard card. |
+| `ui/src/icons.rs`, `ui/line-icons.js` | Line icons, drawn from one shared file. |
+| `ui/src/screens.rs`, `ui/settings-catalog.json` | The settings window and first-run setup screens; every Bob setting mapped to its section and new wording. |
+| `ui/src/bin/lightsmith-shot.rs` | Pictures of the screens with no window (`--features shot`). |
+
+## Pages (`pages/*`, one crate each)
+
+| Path | What it is |
+|---|---|
+| `pages/chat/src/lib.rs` | Chat: the page's calls to the brain (chats, history, send, approve, stop, redo, edit, delete, Undo, attachments). |
+| `pages/chat/src/model.rs` | Chat state with no drawing: turns, reasoning panels, approval cards, Effort. |
+| `pages/chat/src/view.rs` | Draws the chat: chat list, messages, cards, composer. |
+| `pages/chat/src/voice.rs` | Read aloud and push-to-talk on the brain's voice API. |
+| `pages/activity/src/lib.rs` | Activity: draws tasks, the model's state and downloads; sends each button's call. |
+| `pages/activity/src/model.rs` | Activity rules with no drawing: which buttons each task or download gets, their wording, and the call each sends. |
+| `pages/lab/src/lib.rs`, `kit.rs` | The Lab page and the tool contract its tools share (owner review area). |
+| `pages/lab/src/tools/*` | One module per Lab tool (Forge, builder, datasets, benchmarks, fine-tuning, quantization ladder, router tracing and more); `tools/mod.rs` lists them in order. |
+| `pages/help/`, `ui/help.md` | Help (F1) and Find anything (Ctrl+K); every page adds a `## Title {#page-id}` topic to `ui/help.md`. |
+| `pages/files/` | Files: what the assistant made, with preview and open-in-folder, and the References shelf; see its MAP.md. |
+| `pages/models/` | Models: the catalog with fit to this computer, downloads, models on this computer, roles; see its MAP.md. |
+| `pages/tools/` | Tools (Hands: folders, recipes, file jobs, made tools, connected apps, schedules) and Routines (list, runs, step editor, n8n import); see its MAP.md. |
+| `pages/plugins/src/lib.rs` | Plugins: catalog, install, update, remove; adds installed plugins' pages to the rail. |
+| `pages/plugins/src/store.rs`, `spec.rs` | Where plugins live and how they download (sha256-checked); a plugin's page file. |
+| `pages/plugins/src/views/*` | The views plugin pages can name: Adventure, Games, Journey, Star Citizen co-pilot. |
+| `pages/plugins/src/bin/make-catalog.rs` | Writes `pages/plugins/catalog/catalog.json` from the plugin folders. |
+| `pages/settings/src/lib.rs` | Settings page and first-run setup, wired to the brain. |
+| `pages/settings/src/routes.rs`, `routes.json` | Where each setting is read and written in the brain's API. |
+| `pages/settings/src/setup.rs` | First-run setup filled from the brain (hardware check, recommended models). |
+| `pages/settings/src/client.rs` | HTTP to the brain (connect time limit only). |
+
+## Small apps and shared clients
+
+| Path | What it is |
+|---|---|
+| `talk/src/net.rs`, `chat.rs` | Client for the brain's local API and the chat model, shared by quick view and the terminal. |
+| `quick/src/*` | Quick view: chat and ask box in a small native window; brain cube (`cube.rs`, off by default). |
+| `term/src/*` | The assistant in a terminal (`render.rs` is testable output). |
+
+## Front door (`core/`)
+
+| Path | What it is |
+|---|---|
+| `core/src/main.rs` | bob-core: the HTTP front door; `--rust <groups>` answers those groups from the Rust brain. |
+| `core/src/routes.rs` | The route table: what the front door answers itself. |
+| `core/src/proxy.rs` | Streams every other request to the brain and back. |
+| `core/src/plugins.rs` | Plugin manifest and catalog rules (shared with the plugins page). |
+
+## Brain (`brain/`)
+
+Bob's brain ported to Rust one route group at a time; status per group in [brain/PORT.md](brain/PORT.md).
+
+| Path | What it is |
+|---|---|
+| `brain/src/lib.rs`, `app.rs` | The `Brain`, the route dispatch, `may_answer`. |
+| `brain/src/home.rs`, `config.rs`, `settings*.rs` | Bob's home folder in place; config and settings, read and written. |
+| `brain/src/agent/` | The agent loop, tools, Effort workflows, the live queue (`live.rs`); see its MAP.md. |
+| `brain/src/engine/` | The only Lamplight launcher (review area): arguments, start, health, stop, memory ladder. |
+| `brain/src/chats*.rs`, `history.rs`, `chat_*.rs` | Chats, history, search, pins, export and chat writes. |
+| `brain/src/models.rs`, `brains.rs`, `catalog.rs`, `shop.rs`, `model_*.rs` | Models on this computer, roles, the catalogue, downloads, model safety. |
+| `brain/src/lab*.rs`, `forge.rs` | The Lab's routes (review area). |
+| `brain/src/voice*.rs`, `runner.rs` | Speech in and out. |
+| `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |
+| `brain/src/rent.rs` | Rented GPUs (review area: spends money). |
+| `brain/src/safety.rs`, `secret_box.rs`, `crypto.rs` | Lock, quarantine, sealed secrets. |
+| `brain/src/painter*.rs` | The picture engine's command lines and runs. |
+| `brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |
+| `brain/tests/` | Parity tests against Bob's brain (`parity.rs`, `golden/`, `homes/`) and the live loop tests. |
+
+## Other folders
+
+| Path | What it is |
+|---|---|
+| `brain/skills/` | The built-in skills (short how-to-work guides the harness loads); see its MAP.md. |
+| `cloud/runpod-worker/` | The RunPod serverless worker for big open models; see its MAP.md. |
+| `model-lab/` | The Forge: the runner for making models on rented GPUs; see its MAP.md. |
+| `tools/npc-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
+
+## Repository
+
+| Path | What it is |
+|---|---|
+| `AGENTS.md` | The rules for everyone (CLAUDE.md and GEMINI.md point here). |
+| `ARCHITECTURE.md`, `docs/decisions.md` | Intent, invariants, review areas; decisions (append-only). |
+| `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
+| `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
+| `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
+| `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |
+| `.github/workflows/build.yml`, `kit.yml` | Build and test on Windows, Mac and Linux for ready pull requests; the kit build. |

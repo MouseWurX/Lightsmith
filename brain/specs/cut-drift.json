@@ -1,0 +1,28 @@
+{
+  "id": "cut-drift",
+  "ready": false,
+  "version": "2026-12-08",
+  "waiting": "Cut experts are scored the server way (the Models project's cut_drift.py, a draft) until Lamplight reads LAMPLIGHT_EXPERT_SKIP at load. The program is not in the Lab yet, so a cut's cost isn't measured; the jobs still run with the cut.",
+  "stepLabel": "Score the cut through the live expert mask",
+  "lessons": "none",
+  "card": true,
+  "program": null,
+  "args": [
+    "--server",
+    "{server}",
+    "--ref",
+    "{ref}",
+    [
+      "--keep",
+      "{keep}"
+    ],
+    "--k",
+    "128",
+    "--out",
+    "{report}"
+  ],
+  "settings": [],
+  "notes": [
+    "The Lab starts Lamplight's llama-server on the assembled file with --prompt-odds-max 2048 (patch 0015) and -c 2048, then runs this twice: without --keep (uncut) and with the cut's keep list (0001's shape). The difference is the cut's cost (Bob specs/quality-dials/SCORING.md section 2)."
+  ]
+}

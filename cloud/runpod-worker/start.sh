@@ -6,7 +6,9 @@
 #   MODEL_PATH       the GGUF file, or its first part for a split model. When empty, the first .gguf found under
 #                    MODEL_DIR is used (a split model's -00001-of- part first).
 #   MODEL_DIR        where to look when MODEL_PATH is empty (default /runpod-volume, RunPod's network volume and
-#                    cached models).
+#                    cached models; Lightsmith sets the cached model's folder).
+#   MODEL_FILE       with MODEL_DIR: the file's name to look for there (for a model with several quants), or the
+#                    first part's name of a split model.
 #   CONTEXT          context length in tokens (default 32768).
 #   GPU_LAYERS       layers on the card (default 999: all).
 #   LAMPLIGHT_ARGS   any more llama-server arguments.
@@ -16,7 +18,10 @@
 #                    so the next start on a kept volume is a normal load. Off unless LOAD_GROW=1 and the Lamplight
 #                    release has llama-grow-get. HF_TOKEN, when set, goes to huggingface.co only.
 #   GROW_ARGS        more llama-server arguments for grow-load (for example --moe-cache-mib for all experts).
-#   PORT, PORT_HEALTH, HEALTH_CHECK_PATH: see the health answerer (defaults 8080, 8081, /ping).
+#   PORT, PORT_HEALTH, HEALTH_CHECK_PATH: the image sets 8080, 8080, /health (Lamplight 50 answers RunPod itself).
+#   LAMPLIGHT_HEALTH_LOADING=204 (set by default): Lamplight with patch 0303 answers its /health with 204 while
+#                    loading. With PORT_HEALTH equal to PORT and HEALTH_CHECK_PATH=/health, RunPod asks llama-server
+#                    directly and the health answerer is not started. Lamplight 49 and older lack 0303: set PORT_HEALTH=8081.
 set -eu
 
 PORT="${PORT:-8080}"
@@ -38,6 +43,12 @@ fi
 model="${model:-${MODEL_PATH:-}}"
 if [ -z "$model" ]; then
   dir="${MODEL_DIR:-/runpod-volume}"
+  if [ -n "${MODEL_FILE:-}" ]; then
+    model="$(find "$dir" -name "$MODEL_FILE" 2>/dev/null | sort | head -n 1)"
+    [ -n "$model" ] || { echo "No $MODEL_FILE under $dir." >&2; exit 1; }
+  fi
+fi
+if [ -z "$model" ]; then
   model="$(find "$dir" -name '*-00001-of-*.gguf' 2>/dev/null | sort | head -n 1)"
   [ -n "$model" ] || model="$(find "$dir" -name '*.gguf' ! -name 'mmproj*' 2>/dev/null | sort | head -n 1)"
 fi
@@ -46,7 +57,10 @@ if [ -z "$grow" ] && { [ -z "$model" ] || [ ! -f "$model" ]; }; then
   exit 1
 fi
 
-lightsmith-runpod-health &
+export LAMPLIGHT_HEALTH_LOADING="${LAMPLIGHT_HEALTH_LOADING:-204}"
+if [ "$PORT_HEALTH" != "$PORT" ]; then
+  lightsmith-runpod-health &
+fi
 
 # --no-mmap: read the file once into memory instead of paging it in over a network volume, the slowest way to load.
 # --no-webui: the worker serves the API only. Nothing sends usage data; only grow-load downloads (the model, from Hugging Face).
