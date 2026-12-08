@@ -1,5 +1,8 @@
 # Handoff: PR #30, brain port slice 6 (the Lab's job runner)
 
+**Status (8 Dec 2026): merged in #30.** The review and merge steps below are done; only the check in the app is left. The staged
+branch `claude/port-slice6` is retired in the repo cleanup (a git bundle copy is kept in the project's shared files).
+
 Branch `claude/project-thread-fmdjci`. Updated with each push.
 
 ## What it is

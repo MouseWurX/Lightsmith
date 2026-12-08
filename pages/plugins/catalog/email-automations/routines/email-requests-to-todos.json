@@ -1,0 +1,82 @@
+{
+  "bobRoutine": 1,
+  "id": "email-requests-to-todos",
+  "name": "Turn emailed requests into to-dos",
+  "what": "When a new email asks you to do something, adds it to your notice board as a short to-do, with the date if the email gives one.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.mail",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "from": "",
+        "subject": ""
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "brain",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "question": "Does this email ask the reader to do something (reply with information, send, sign, pay, attend, decide)?",
+        "input": "From: {{n1.from}}\nSubject: {{n1.subject}}\n\n{{n1.text}}",
+        "answer": "yesno"
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "if",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "value": "{{n2.yes}}",
+        "test": "yes",
+        "with": ""
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "brain",
+      "x": 880,
+      "y": 40,
+      "f": {
+        "question": "Write what is asked as one short to-do line that starts with a verb, with the deadline if the email gives one, and who asked.",
+        "input": "From: {{n1.from}}\nSubject: {{n1.subject}}\n\n{{n1.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n5",
+      "kind": "out.notice",
+      "x": 1160,
+      "y": 40,
+      "f": {
+        "text": "{{n4.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "yes",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "out": "then",
+      "to": "n5"
+    }
+  ]
+}

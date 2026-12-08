@@ -1,0 +1,35 @@
+{
+  "bobRoutine": 1,
+  "id": "price-watch",
+  "name": "Watch a price",
+  "what": "Checks a product page every few hours and pops up a note when the price (or whatever you pick) changes.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.page",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "url": "",
+        "find": "Price",
+        "hours": 6
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "out.tap",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "text": "{{n1.url}} changed.\nWas: {{n1.before}}\nNow: {{n1.now}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    }
+  ]
+}

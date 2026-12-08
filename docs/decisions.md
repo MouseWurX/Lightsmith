@@ -84,3 +84,12 @@ which one it replaces. Format: date, decision, why.
   every time `--spec-type draft-mtp` was given for Qwen 4 (exit in the fit step; access violation with fit off).
   So `extras::QWEN4_MTP_FROM_BUILD` holds MTP back for qwen4exp, with a note in the chat, until a fixed build. The
   bug goes to Lamplight (request in `docs/handoffs/mtp.md`), not worked around here.
+- **2026-12-08. Lamplight 50.** The pin moves to `lamplight-50b12359` (CUDA 13; Windows zip and Linux tar.gz, both
+  checked against the release's `.sha256` files and by hashing the downloads). 50 is 49 plus `/health` answering 204
+  while the model loads when `LAMPLIGHT_HEALTH_LOADING=204` is set. Lightsmith does not set that key yet, so the
+  launcher behaves as on 49. The RunPod worker image stays on 49 until its own thread rebuilds it.
+- **2026-12-08. Qwen 4 guesses 3 words with its MTP head.** Owner's decision (relayed from Lamplight, handoffs issue
+  28): Qwen 4 35B-A3B runs `draft-mtp` with `--spec-draft-n-max 3` by default, GUPPI on or off. Lamplight's RTX 5090
+  runs gave 196/147/167 tok/s against 86/119/118 plain; output repeats run to run but is not word-for-word plain
+  decoding, which the owner accepts. Replaces Bob's tableGuesses (1 or 2). On npc (16 GB card, model partly in RAM)
+  3 guesses measured 0.97x of plain and 1 guess 1.05x, so a spilled load may want fewer; not changed without the owner.

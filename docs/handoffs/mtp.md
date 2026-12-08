@@ -31,8 +31,7 @@ both change `engine/args.rs` and this uses GUPPI's `Built.notes`.
   | MTP, 2 guesses | 23.37 | 42.99 | 53.38 | 39.91 | 1.03x | 490/809 (61%) |
   | MTP, 3 guesses | 21.62 | 40.28 | 50.60 | 37.50 | 0.97x | 500/1182 (42%) |
 
-  One guess is best on this spilled load, and `table_guesses` already picks 1 when part of the model sits in RAM,
-  so no retune. Gain is small (5%) because the spilled experts, not the writing steps, set the pace. No errors, RAM
+  One guess is best on this spilled load. Gain is small (5%) because the spilled experts, not the writing steps, set the pace. No errors, RAM
   guard never tripped (lowest free RAM 3.3 GB), peak VRAM 15.6 GB. Open question: the words written differed from
   MTP off on all three prompts in every MTP setup; speculative decoding should give the same words when sampling
   is greedy, so either the test sampled with temperature or Lamplight's MTP path changes the output. Not yet
@@ -67,7 +66,11 @@ For [MouseWurX/lamplight](https://github.com/MouseWurX/lamplight), under its own
    the different-words question.
 2. The owner reviews (launcher change) and checks it in the real app on npc.
 3. Show `Built.notes` in the chat (same open work as GUPPI's notes, docs/guppi.md).
-4. Done: npc numbers agree with `table_guesses` (1 guess when the model spills to RAM).
+4. Dec 8: owner's decision, Qwen 4 guesses 3 words by default, GUPPI on or off (`extras::QWEN4_MTP_N_MAX`,
+   test `qwen4_guesses_three_words_by_default_guppi_or_not`). `table_guesses` is gone. On npc's spilled load 3 was
+   0.97x; raise with the owner if a spilled-load rule is wanted.
+5. Open: how to tell a file with Qwen's new MTP head (Unsloth, Dec 7 on) from an older one, so an old file gets a
+   note instead of a slower or broken head. Asked Lamplight via the coordinator.
 
 ## Code map locations
 

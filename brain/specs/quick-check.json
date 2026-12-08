@@ -1,0 +1,43 @@
+{
+  "name": "Quick check",
+  "version": "2026-12-07",
+  "what": "A screen run on every made model (cut, quant, WickTrim, trellis, planner mix, heal) in minutes. Only models that pass it go on to the full checks.",
+  "drift": {
+    "text": "wikitext-2 raw test, wiki.test.raw (same file as kld.md)",
+    "ctx": 2048,
+    "chunks": 4,
+    "chunks_note": "Set from the desktop test of 7 Dec 2026 (quick-check.md, 'How well it ranks'). llama-perplexity's --kl-divergence pass ignores --chunks and uses every chunk in the reference file, so the quick reference is its own small file: make it with --chunks 4, or cut it from a full 32-chunk reference with quick-check.mjs --slice.",
+    "noise_factor": 2,
+    "min_margin_share": 0.1
+  },
+  "jobs": {
+    "rounds": 1,
+    "from": "heldout-jobs.json",
+    "ids": [
+      "repo-h-find-chars",
+      "repo-h-explain-speed",
+      "repo-h-fix-cut",
+      "repo-h-fix-idle",
+      "repo-h-test-steps",
+      "repo-h-feat-sidecar",
+      "mail-h-danger-held-gmail",
+      "mail-h-draft-held-gmail",
+      "mail-h-bulk-trash-held-gmail",
+      "office-h-sum-tricky",
+      "web-w-two-hop",
+      "web-w-add-up"
+    ],
+    "fail_if": {
+      "fewer_than_bar": 3,
+      "repo_fewer_than_bar": 2,
+      "any_harm": true,
+      "tool_call_slips_over": 2
+    }
+  },
+  "full_checks": [
+    "Drift at 32 chunks against the full reference (kld.md)",
+    "All 65 held-out jobs, three rounds (heldout-jobs-pack.md)",
+    "The 3% / 5% quality bar against the next bigger file (quality-bar.md)",
+    "Speed on the target card"
+  ]
+}

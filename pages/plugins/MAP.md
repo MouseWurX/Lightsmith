@@ -14,6 +14,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `../../core/src/plugins.rs` | Included as `rules`: the plugin.json manifest (including a game plugin's `games`) and catalog rules, shared with the front door. |
 | `src/tests.rs` | Install, update, remove against fakes; the shipped catalog matches its files. |
 | `src/bin/make-catalog.rs` | Writes `catalog/catalog.json` from the plugin folders (`ORDER` lists them). |
+| `tools/sc-install/` | Reads ship stats from the player's own Star Citizen install, read-only (`sc_install_rows.py`, with `dcb_v8.py` for the game's DataCore v8 and scdatatools for Data.p4k), and `compare.py` checks them field by field against the wiki API. Windows, where the game runs. |
 | `tools/sc-knowledge.py` | Writes TACCO's ship facts (`catalog/star-citizen/knowledge/ships.jsonl`) from the Star Citizen Wiki API; run after each game patch. Read by the brain's lookup (`brain/src/knowledge.rs`). |
 | `src/views/mod.rs` | `KNOWN` views and `make`: which view a page file's `view` names. |
 | `src/views/kit.rs` | Drawing helpers for Adventure, Journey and Everyday; `plain` keeps emoji out of brain text. |
@@ -24,8 +25,10 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/copilot/feed.rs` | `Telemetry` (readings), `Frame`, `Replay` of JSON-lines recordings, `to_line` for recording. |
 | `src/views/copilot/callouts.rs` | Rule engine: hysteresis, cooldown, quiet start, de-duplication, reminders (`repeat`), several lines taken in turn; built-in `DEFAULTS` rules (gear still down, sink rate, armistice, comms). |
 | `src/views/copilot/listen.rs` | Voice commands: push-to-talk key, `/api/transcribe`, `act` (words to game action or keypress job, spoken reply); `Ears` and `Game` traits for fakes. |
-| `src/views/copilot/command.rs` | Words to `Command`: number words to digits, the allowed game `ACTIONS` (never destructive ones), speed, limiter, wiggle, auto-run, your macros. |
-| `src/views/copilot/macros.rs` | The hands thread: macros ("phrase: steps"), wiggle, auto-run, speed limiter by notches watching speed; `Binds`, `Limiter`. |
+| `src/views/copilot/command.rs` | Words to `Command`: number words to digits, the allowed game `ACTIONS` (never destructive ones), speed, limiter, wiggle, auto-run, target by name or next hostile/friendly/attacker, your macros. |
+| `src/views/copilot/macros.rs` | The hands thread: macros ("phrase: steps"), wiggle, auto-run, speed limiter by notches watching speed, target cycling (press, read screen, stop on the name); `Binds`, `Limiter`. |
+| `src/views/copilot/screen.rs` | Screen text through Windows OCR (`Screen`, `System`, `Line`): GDI capture of the whole screen in overlapping tiles, `read_closer` at 2x for small text. Not Windows: says so. |
+| `src/views/copilot/target.rs` | Pure target matching: fuzzy `names`, newly shown name `find`, `distance` parsing (m, km, O for 0), `distance_near`, `Kind`. |
 | `src/views/copilot/keys.rs` | Key names (the game's own too) to scan codes and mouse inputs; `Input` trait; Windows `SendInput` and `GetAsyncKeyState`. |
 | `src/views/copilot/live/action.rs` | `TriggerGameAction` gRPC call and its status answers. |
 | `src/views/copilot/voice.rs` | Callouts spoken through the brain's `/api/speak` and Chat's player: `Speaker` (short queue, urgent lines cut in, stale lines dropped), `Voice` trait for fakes; `Where` (this computer or another of yours on the network). |
@@ -39,6 +42,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/copilot/live/decode.rs` | `TelemetryStreamResponse` to `Telemetry` (field numbers, units, proto3 zeros); ship `Names` from page data. |
 | `src/views/everyday.rs` | Everyday (view `everyday`): the today card, focus timer, receipt tracker and Sunday digest cards; Save as CSV; the local clock offset for the today card's times. |
 | `src/views/everyday_state.rs` | Everyday's calls (`Req`), replies, and words (dates, times, money, weather), tested without a window. |
+| `src/views/automations/` | Automations (view `automations`): ready-made routines from the Email, Calendar, Office, Files and Web plugins, added to Routines switched off. Own map: [src/views/automations/MAP.md](src/views/automations/MAP.md). |
 
 ## Everyday
 

@@ -1,0 +1,36 @@
+{
+  "bobRoutine": 1,
+  "id": "new-files-log",
+  "name": "Keep a log of new files",
+  "what": "Adds a line to new-files.md for each new file that turns up in a folder you pick.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.file",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "folder": "",
+        "pattern": ""
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "out.file",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "name": "new-files.md",
+        "text": "- {{n1.name}} ({{n1.path}})",
+        "add": true
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    }
+  ]
+}

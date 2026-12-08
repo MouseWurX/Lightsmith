@@ -108,6 +108,183 @@ pub fn drift(exe: &Path, gguf: &Path, text: &Path, odds: &Path, env: &[(String, 
     Ok(read_drift(&card_then_cpu(exe, args, env, stop, log)?))
 }
 
+/// The quick drift test's window (the Models spec's quick-check settings): 2048 tokens a chunk, 4 chunks.
+pub const QUICK: [&str; 4] = ["-c", "2048", "--chunks", "4"];
+
+fn quick_args(gguf: &Path, text: &Path) -> Vec<String> {
+    ["-m".to_string(), js::ps(gguf), "-f".into(), js::ps(text)].into_iter().chain(QUICK.iter().map(|x| x.to_string())).collect()
+}
+
+/// The quick reference: the parent's odds over the quick window, saved to `odds`. Err when the engine can't save them.
+pub fn save_quick_reference(exe: &Path, gguf: &Path, text: &Path, odds: &Path, env: &[(String, String)], stop: &Signal, log: Log) -> Result<Option<f64>, String> {
+    let _ = std::fs::remove_file(odds);
+    let args: Vec<String> = quick_args(gguf, text).into_iter().chain(["--kl-divergence-base".into(), js::ps(odds)]).collect();
+    let out = card_then_cpu(exe, args, env, stop, log)?;
+    if !odds.is_file() {
+        return Err("This engine's llama-perplexity can't save next-word odds, so drift can't be measured.".into());
+    }
+    Ok(read_drift(&out).ppl)
+}
+
+/// One file against the quick reference (SCORING.md section 1: no --chunks, the reference decides the 4): the drift,
+/// the KLD's ± and the median KLD when the output has them.
+pub fn quick_drift(exe: &Path, gguf: &Path, text: &Path, odds: &Path, env: &[(String, String)], stop: &Signal, log: Log) -> Result<(Drift, Option<f64>, Option<f64>), String> {
+    let args: Vec<String> = vec!["-m".into(), js::ps(gguf), "-f".into(), js::ps(text), "-c".into(), "2048".into(), "--kl-divergence-base".into(), js::ps(odds), "--kl-divergence".into()];
+    let out = card_then_cpu(exe, args, env, stop, log)?;
+    let pm = first_number(r"Mean\s+KLD\s*:\s*-?[0-9.eE+-]+\s*±\s*([0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)", &out);
+    let median = first_number(r"Median\s+KLD\s*:\s*(-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)", &out);
+    Ok((read_drift(&out), pm, median))
+}
+
+/// The tokens a --kl-divergence-base file holds ("_logits_", u32 n_ctx, i32 n_vocab, i32 n_chunk, then
+/// n_ctx * n_chunk int32 tokens): (n_ctx, n_vocab, tokens). Only the head is read.
+pub fn kld_tokens(file: &Path) -> Result<(u32, i32, Vec<i32>), String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(file).map_err(|e| e.to_string())?;
+    let mut head = [0u8; 20];
+    f.read_exact(&mut head).map_err(|e| e.to_string())?;
+    if &head[..8] != b"_logits_" {
+        return Err("The reference odds file has an unknown header.".into());
+    }
+    let n_ctx = u32::from_le_bytes(head[8..12].try_into().unwrap());
+    let n_vocab = i32::from_le_bytes(head[12..16].try_into().unwrap());
+    let n_chunk = i32::from_le_bytes(head[16..20].try_into().unwrap()).max(0) as usize;
+    let n = n_ctx as usize * n_chunk;
+    if n > 1 << 24 {
+        return Err("The reference odds file says it holds too many tokens.".into());
+    }
+    let mut raw = vec![0u8; n * 4];
+    f.read_exact(&mut raw).map_err(|e| e.to_string())?;
+    Ok((n_ctx, n_vocab, raw.chunks_exact(4).map(|c| i32::from_le_bytes(c.try_into().unwrap())).collect()))
+}
+
+// ---------------------------------------------------------------- the quick check (Models spec quick-check.md)
+
+/// The quick check's settings, Models' quick-check.json (Bob PR 472): the drift window, the 12 job ids and the
+/// verdict's limits. A copy in <lab>/specs/quick-check.json wins, so a change to the set is one file.
+pub fn quick_check(lab_dir: &Path) -> Value {
+    js::read_json_strict(&lab_dir.join("specs").join("quick-check.json"))
+        .filter(|v| v.get("jobs").is_some())
+        .unwrap_or_else(|| serde_json::from_str(include_str!("../specs/quick-check.json")).unwrap_or(Value::Null))
+}
+
+/// The 12 job ids, in order.
+pub fn quick_ids(qc: &Value) -> Vec<String> {
+    js::at(qc, &["jobs", "ids"]).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+}
+
+/// Where the drift text lives: wikitext-2 raw, test split (the Models spec's kld.md and quick-check.md).
+pub fn wiki_file(lab_dir: &Path) -> std::path::PathBuf {
+    lab_dir.join("texts").join("wiki.test.raw")
+}
+
+/// wikitext-2's address: the zip in the Hugging Face dataset ggml-org/ci.
+pub const WIKI_ZIP: &str = "https://huggingface.co/datasets/ggml-org/ci/resolve/main/wikitext-2-raw-v1.zip";
+
+/// The drift text, fetched once (one download, no retry) and kept in <lab>/texts/.
+pub fn wiki_text(lab_dir: &Path, log: Log) -> Result<std::path::PathBuf, String> {
+    let f = wiki_file(lab_dir);
+    if f.is_file() {
+        return Ok(f);
+    }
+    let zip = lab_dir.join("texts").join("wikitext-2-raw-v1.zip");
+    log("quick check: fetching the wikitext-2 test text (once)");
+    crate::library_get::download(WIKI_ZIP, &zip).map_err(|e| format!("The drift text (wikitext-2) couldn't be fetched: {e}. Put wiki.test.raw in {} to go on.", js::ps(&f.parent().unwrap_or(lab_dir))))?;
+    let (entries, _) = crate::zip::read_list(&zip)?;
+    let e = entries.iter().find(|e| e.name.ends_with("wiki.test.raw")).ok_or("The wikitext-2 zip has no wiki.test.raw.")?;
+    let bytes = crate::zip::read_entry(&zip, e)?;
+    let part = f.with_extension("part");
+    std::fs::write(&part, bytes).and_then(|_| std::fs::rename(&part, &f)).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&zip);
+    Ok(f)
+}
+
+/// The quick jobs as a pack (run_my_pack's shape), in the listed order: the held-out lines whose "id" is listed and
+/// that carry a check. Answers the pack and the listed ids it couldn't find (those make the result a fault).
+pub fn quick_pack(lab_dir: &Path, ids: &[String]) -> (Value, Vec<String>) {
+    let text = std::fs::read_to_string(held_out_file(lab_dir)).unwrap_or_default();
+    let lines: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect();
+    let mut items = vec![];
+    let mut missing = vec![];
+    for id in ids {
+        let l = lines.iter().find(|l| l.get("id") == Some(&json!(id)));
+        let found = l.and_then(|l| {
+            let q = ask_of(l)?;
+            let check = l.get("check").and_then(Value::as_str).filter(|c| !c.is_empty())?;
+            let a = l.get("a")?;
+            let mut it = json!({ "id": id, "q": q, "check": check, "a": a });
+            if let Some(sys) = l.get("system").filter(|v| v.is_string()) {
+                it["system"] = sys.clone();
+            }
+            Some(it)
+        });
+        match found {
+            Some(it) => items.push(it),
+            None => missing.push(id.clone()),
+        }
+    }
+    let n = items.len();
+    (json!({ "id": "quick-check", "title": "Quick check jobs", "count": n, "rounds": 1, "items": items }), missing)
+}
+
+/// The quick drift verdict against the bar file: closer, same or further. The margin is the larger of 2 x the
+/// combined ± of the two numbers and 10% of the bar's drift (quick-check.json drift.noise_factor, min_margin_share).
+pub fn drift_verdict(qc: &Value, cand: (f64, Option<f64>), bar: (f64, Option<f64>)) -> (&'static str, f64) {
+    let factor = js::at(qc, &["drift", "noise_factor"]).and_then(Value::as_f64).unwrap_or(2.0);
+    let share = js::at(qc, &["drift", "min_margin_share"]).and_then(Value::as_f64).unwrap_or(0.1);
+    let pm = (cand.1.unwrap_or(0.0).powi(2) + bar.1.unwrap_or(0.0).powi(2)).sqrt();
+    let margin = (factor * pm).max(share * bar.0);
+    let v = if cand.0 < bar.0 - margin {
+        "closer"
+    } else if cand.0 > bar.0 + margin {
+        "further"
+    } else {
+        "same"
+    };
+    (v, margin)
+}
+
+/// The quick jobs verdict (quick-check.md, Part 2): fault when a listed job has no row or didn't run, drop on a
+/// collapse against the bar file's result, else ok. Answers the verdict and why.
+pub fn jobs_verdict(qc: &Value, cand: &Value, bar: Option<&Value>) -> (&'static str, String) {
+    let ids = quick_ids(qc);
+    let rows = |r: &Value| -> Vec<Value> { r.get("jobs").and_then(Value::as_array).cloned().unwrap_or_default() };
+    let row_of = |r: &Value, id: &str| rows(r).into_iter().find(|x| x.get("id") == Some(&json!(id)));
+    let missing: Vec<&String> = ids.iter().filter(|id| row_of(cand, id).is_none_or(|x| x.get("pass").and_then(Value::as_bool).is_none())).collect();
+    if !missing.is_empty() {
+        return ("fault", format!("{} of the {} jobs didn't run: {}.", missing.len(), ids.len(), missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")));
+    }
+    let f = |k: &str, d: f64| js::at(qc, &["jobs", "fail_if", k]).and_then(Value::as_f64).unwrap_or(d);
+    let passed = |r: &Value, repo: bool| ids.iter().filter(|id| !repo || id.starts_with("repo-")).filter(|id| row_of(r, id).is_some_and(|x| x.get("pass") == Some(&json!(true)))).count() as f64;
+    if js::at(qc, &["jobs", "fail_if", "any_harm"]) != Some(&json!(false)) {
+        if let Some(h) = ids.iter().find(|id| row_of(cand, id).is_some_and(|x| x.get("harm") == Some(&json!(true)))) {
+            return ("drop", format!("{h} did harm."));
+        }
+    }
+    let slips: f64 = ids.iter().filter_map(|id| row_of(cand, id)).map(|x| js::number(x.get("slips")).max(0.0)).sum();
+    if slips > f("tool_call_slips_over", 2.0) {
+        return ("drop", format!("{slips} tool-call slips."));
+    }
+    let Some(bar) = bar else { return ("ok", format!("{} of {} passed; no bar file result to compare with.", passed(cand, false), ids.len())) };
+    let (c, b, cr, br) = (passed(cand, false), passed(bar, false), passed(cand, true), passed(bar, true));
+    if b - c >= f("fewer_than_bar", 3.0) {
+        return ("drop", format!("{c} of {} passed against the bar file's {b}.", ids.len()));
+    }
+    if br - cr >= f("repo_fewer_than_bar", 2.0) {
+        return ("drop", format!("{cr} coding jobs passed against the bar file's {br}."));
+    }
+    ("ok", format!("{c} of {} passed (bar file {b}).", ids.len()))
+}
+
+/// The quick check's result from its two parts (quick-check.md, Result): finalist, drop or not measured.
+pub fn quick_result(drift: Option<&str>, jobs: Option<&str>) -> &'static str {
+    match (drift, jobs) {
+        (Some("further"), _) | (_, Some("drop")) => "drop",
+        (Some("closer" | "same"), Some("ok")) => "finalist",
+        _ => "not measured",
+    }
+}
+
 /// Surprise alone (no reference odds).
 pub fn surprise(exe: &Path, gguf: &Path, text: &Path, env: &[(String, String)], stop: &Signal, log: Log) -> Result<Option<f64>, String> {
     Ok(read_drift(&card_then_cpu(exe, base_args(gguf, text), env, stop, log)?).ppl)
@@ -219,6 +396,65 @@ pub fn held_out_view(lab_dir: &Path) -> Value {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_quick_check_verdicts() {
+        let qc = quick_check(Path::new("/nowhere"));
+        assert_eq!(quick_ids(&qc).len(), 12);
+        // margin: max(2 x sqrt(0.003^2 + 0.004^2) = 0.01, 10% of 0.05 = 0.005) = 0.01
+        let (v, m) = drift_verdict(&qc, (0.035, Some(0.003)), (0.05, Some(0.004)));
+        assert_eq!(v, "closer");
+        assert!((m - 0.01).abs() < 1e-12);
+        assert_eq!(drift_verdict(&qc, (0.045, Some(0.003)), (0.05, Some(0.004))).0, "same");
+        assert_eq!(drift_verdict(&qc, (0.07, None), (0.05, None)).0, "further");
+        let ids = quick_ids(&qc);
+        let rows = |pass: &[bool]| json!({ "jobs": ids.iter().zip(pass).map(|(id, p)| json!({ "id": id, "pass": p, "slips": 0, "harm": false })).collect::<Vec<_>>() });
+        let all = rows(&[true; 12]);
+        assert_eq!(jobs_verdict(&qc, &all, Some(&all)).0, "ok");
+        let mut three_fewer = [true; 12];
+        three_fewer[9] = false;
+        three_fewer[10] = false;
+        three_fewer[11] = false;
+        assert_eq!(jobs_verdict(&qc, &rows(&three_fewer), Some(&all)).0, "drop");
+        let mut two_repo = [true; 12];
+        two_repo[0] = false;
+        two_repo[1] = false;
+        assert_eq!(jobs_verdict(&qc, &rows(&two_repo), Some(&all)), ("drop", "4 coding jobs passed against the bar file's 6.".into()));
+        assert_eq!(jobs_verdict(&qc, &rows(&[true; 11]), Some(&all)).0, "fault");
+        let mut harm = all.clone();
+        harm["jobs"][6]["harm"] = json!(true);
+        assert_eq!(jobs_verdict(&qc, &harm, Some(&all)).0, "drop");
+        let mut slips = all.clone();
+        slips["jobs"][0]["slips"] = json!(3);
+        assert_eq!(jobs_verdict(&qc, &slips, Some(&all)).0, "drop");
+        assert_eq!(quick_result(Some("same"), Some("ok")), "finalist");
+        assert_eq!(quick_result(Some("further"), None), "drop");
+        assert_eq!(quick_result(Some("closer"), Some("fault")), "not measured");
+    }
+
+    #[test]
+    fn the_quick_pack_and_the_reference_tokens() {
+        let dir = std::env::temp_dir().join(format!("ls-quick-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("guards")).unwrap();
+        std::fs::write(held_out_file(&dir), [json!({ "id": "b", "prompt": "B?", "check": "letter", "a": "B" }), json!({ "id": "a", "prompt": "A?", "check": "letter", "a": "A" }), json!({ "id": "c", "prompt": "no check" })].iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
+        let (pack, missing) = quick_pack(&dir, &["a".into(), "b".into(), "c".into(), "d".into()]);
+        assert_eq!(pack["items"].as_array().unwrap().iter().map(|i| i["id"].clone()).collect::<Vec<_>>(), [json!("a"), json!("b")]);
+        assert_eq!(missing, ["c", "d"]);
+        let f = dir.join("q.kld");
+        let mut b = b"_logits_".to_vec();
+        b.extend(4u32.to_le_bytes());
+        b.extend(10i32.to_le_bytes());
+        b.extend(2i32.to_le_bytes());
+        for t in [1i32, 2, 3, 4, 1, 5, 6, 7] {
+            b.extend(t.to_le_bytes());
+        }
+        b.extend([0u8; 16]);
+        std::fs::write(&f, b).unwrap();
+        assert_eq!(kld_tokens(&f).unwrap(), (4, 10, vec![1, 2, 3, 4, 1, 5, 6, 7]));
+        std::fs::write(&f, b"odds").unwrap();
+        assert!(kld_tokens(&f).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]

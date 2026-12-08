@@ -10,8 +10,13 @@
 //! - The speed limiter is set with its own keys (the mouse wheel unless you bound others), one notch at a time,
 //!   watching the ship's speed until it is where you asked.
 //!
+//! - Target cycling presses the game's cycle key (hostiles, then friendlies) and reads the screen after each press
+//!   until the name you said shows up as the target (see `target.rs` and `screen.rs`).
+//!
 //! Every key we hold is let go when a job ends, is stopped, or the page goes away.
 use super::keys::{self, Input, Key};
+use super::screen::{self, Screen};
+use super::target::{self, Kind};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -106,12 +111,15 @@ pub struct Binds {
     pub sprint: Key,
     pub limiter_up: Key,
     pub limiter_down: Key,
+    pub cycle_hostile: Key,
+    pub cycle_friendly: Key,
+    pub cycle_attacker: Key,
 }
 
 impl Default for Binds {
     fn default() -> Self {
         let k = |n| keys::parse(n).expect("default bind");
-        Binds { forward: k("w"), back: k("s"), left: k("a"), right: k("d"), sprint: k("lshift"), limiter_up: k("mwheel_up"), limiter_down: k("mwheel_down") }
+        Binds { forward: k("w"), back: k("s"), left: k("a"), right: k("d"), sprint: k("lshift"), limiter_up: k("mwheel_up"), limiter_down: k("mwheel_down"), cycle_hostile: k("5"), cycle_friendly: k("6"), cycle_attacker: k("4") }
     }
 }
 
@@ -127,9 +135,16 @@ pub enum Job {
     /// Set the speed limiter to this share of its range, 0 to 1.
     Limiter(f64),
     Binds(Binds),
+    /// Cycle targets until this name is the target, and say its distance.
+    Target(String),
+    /// Press a cycle key once.
+    NextTarget(Kind),
     /// Stop whatever is running and let go of every key.
     Stop,
 }
+
+/// Time for the game to draw the new target after a cycle press (unproven in our lab, as we have yet to test).
+pub const SETTLE_MS: u64 = 250;
 
 /// What the hands say back, to be spoken and shown.
 pub type Say = Box<dyn Fn(&str) + Send>;
@@ -168,11 +183,16 @@ pub struct HandsState {
 impl Hands {
     /// `speed` reads the ship's speed now (meters per second), None when not in a ship.
     pub fn start(input: impl Input, speed: impl Fn() -> Option<f64> + Send + 'static, say: Say, wake: impl Fn() + Send + 'static, limiter: Limiter) -> Hands {
+        Hands::start_with(input, screen::System::default(), speed, say, wake, limiter)
+    }
+
+    /// As [`Hands::start`], reading the screen through `screen` (tests pass a fake).
+    pub fn start_with(input: impl Input, screen: impl Screen, speed: impl Fn() -> Option<f64> + Send + 'static, say: Say, wake: impl Fn() + Send + 'static, limiter: Limiter) -> Hands {
         let (tx, rx) = channel();
         let state = Arc::new(Mutex::new(HandsState::default()));
         let st = state.clone();
         std::thread::spawn(move || {
-            let mut w = Worker { input, rx, binds: Binds::default(), held: Vec::new(), state: st, say, wake: Box::new(wake), speed: Box::new(speed), limiter, wiggle_next: None, running: None, stop: false };
+            let mut w = Worker { input, screen: Box::new(screen), rx, binds: Binds::default(), held: Vec::new(), state: st, say, wake: Box::new(wake), speed: Box::new(speed), limiter, wiggle_next: None, running: None, stop: false };
             w.run();
         });
         Hands { tx: Some(tx), state }
@@ -199,6 +219,7 @@ pub const WIGGLE_EVERY: Duration = Duration::from_secs(50);
 
 struct Worker<I: Input> {
     input: I,
+    screen: Box<dyn Screen>,
     rx: Receiver<Job>,
     binds: Binds,
     /// Keys we are holding now.
@@ -291,6 +312,11 @@ impl<I: Input> Worker<I> {
             Job::Run(steps) => self.busy("Running a macro", |w| w.steps(&steps)),
             Job::Speed(v) => self.busy("Setting speed", |w| w.speed_to(v)),
             Job::Limiter(f) => self.busy("Setting the speed limiter", |w| w.limiter_to(f)),
+            Job::Target(name) => self.busy("Cycling targets", |w| w.target(&name)),
+            Job::NextTarget(kind) => {
+                let k = self.cycle_key(kind);
+                self.tap(k);
+            }
         }
     }
 
@@ -383,6 +409,39 @@ impl<I: Input> Worker<I> {
         (self.say)(&format!("Speed {}", super::speak::int(target.round() as i64)));
     }
 
+    fn cycle_key(&self, kind: Kind) -> Key {
+        match kind { Kind::Hostile => self.binds.cycle_hostile, Kind::Friendly => self.binds.cycle_friendly, Kind::Attacker => self.binds.cycle_attacker }
+    }
+
+    fn target(&mut self, name: &str) {
+        let mut before = match self.screen.read() {
+            Ok(l) => l,
+            Err(e) => { (self.say)(&e); return; }
+        };
+        for kind in [Kind::Hostile, Kind::Friendly] {
+            let key = self.cycle_key(kind);
+            for _ in 0..target::MAX_PRESSES {
+                if !self.tap(key) || !self.wait(SETTLE_MS) { return; }
+                let after = match self.screen.read() {
+                    Ok(l) => l,
+                    Err(e) => { (self.say)(&e); return; }
+                };
+                if let Some(hit) = target::find(name, &before, &after).cloned() {
+                    let mut d = target::distance_near(&hit, &after);
+                    if d.is_none() {
+                        let (x, y, w, h) = target::around(&hit);
+                        if let Ok(close) = self.screen.read_closer(x, y, w, h) { d = target::distance_near(&hit, &close); }
+                    }
+                    let range = d.map(target::say_distance).unwrap_or_else(|| "range unknown".into());
+                    (self.say)(&format!("Target {name}, {range}"));
+                    return;
+                }
+                before = after;
+            }
+        }
+        (self.say)(&format!("No {name} on the scope"));
+    }
+
     fn limiter_to(&mut self, share: f64) {
         let n = self.limiter.notches.max(1);
         let (down, up) = (self.binds.limiter_down, self.binds.limiter_up);
@@ -413,7 +472,9 @@ pub mod tests {
     }
 
     fn wait_for(f: impl Fn() -> bool) {
-        let until = Instant::now() + Duration::from_secs(10);
+        // 30 s: a full target cycle with no match is 24 presses with a settle wait each, about 7.5 s on a Linux
+        // runner and past 10 s on a busy Mac one. Only a failing test ever waits this long.
+        let until = Instant::now() + Duration::from_secs(30);
         while !f() { assert!(Instant::now() < until, "timed out"); std::thread::sleep(Duration::from_millis(10)); }
     }
 
@@ -516,5 +577,54 @@ pub mod tests {
         assert_eq!(log.iter().filter(|e| e.as_str() == "down Wheel(false)").count(), 6, "4 notches and 2 more to be sure");
         assert_eq!(log.iter().filter(|e| e.as_str() == "down Wheel(true)").count(), 1);
         assert_eq!(said.lock().unwrap()[0], "Limiter twenty five percent");
+    }
+
+    /// A pretend HUD: the target box shows the ship for the number of cycle presses so far.
+    struct FakeScreen { log: Arc<Mutex<Vec<String>>>, ships: Vec<(&'static str, Kind)> }
+
+    impl Screen for FakeScreen {
+        fn read(&mut self) -> Result<Vec<screen::Line>, String> {
+            let b = Binds::default();
+            let log = self.log.lock().unwrap();
+            let count = |k: Key| log.iter().filter(|e| **e == format!("down {k:?}")).count();
+            let (h, f) = (count(b.cycle_hostile), count(b.cycle_friendly));
+            let mut lines = vec![screen::Line { text: "Drake Cutlass Black".into(), x: 900.0, y: 400.0, w: 140.0, h: 14.0 }];
+            let shown = if f > 0 { self.ships.iter().filter(|s| s.1 == Kind::Friendly).nth(f - 1) } else if h > 0 { self.ships.iter().filter(|s| s.1 == Kind::Hostile).nth(h - 1) } else { None };
+            if let Some((name, _)) = shown {
+                lines.push(screen::Line { text: name.to_string(), x: 1700.0, y: 1480.0, w: 140.0, h: 14.0 });
+            }
+            Ok(lines)
+        }
+        fn read_closer(&mut self, _x: f32, _y: f32, _w: f32, _h: f32) -> Result<Vec<screen::Line>, String> {
+            Ok(vec![screen::Line { text: "(0.14KM)".into(), x: 1710.0, y: 1500.0, w: 60.0, h: 10.0 }])
+        }
+    }
+
+    #[test]
+    fn target_cycles_hostiles_then_friendlies_until_the_name_shows() {
+        let fake = Fake::default();
+        let said = Arc::new(Mutex::new(Vec::new()));
+        let s = said.clone();
+        let screen = FakeScreen { log: fake.log.clone(), ships: vec![("ARGO MOLE", Kind::Hostile), ("AEGS GLADIUS", Kind::Hostile), ("ANVL C8 PISCES", Kind::Friendly), ("DRAKE CUTLASS BLACK", Kind::Friendly)] };
+        let h = Hands::start_with(fake.clone(), screen, || None, Box::new(move |t| s.lock().unwrap().push(t.to_string())), || {}, Limiter::default());
+        h.send(Job::Target("cutlass".into()));
+        wait_for(|| !said.lock().unwrap().is_empty());
+        assert_eq!(said.lock().unwrap()[0], "Target cutlass, one hundred forty meters", "the cutlass already on screen didn't stop it; the small distance was read up close");
+        let b = Binds::default();
+        let log = fake.log.lock().unwrap().clone();
+        assert_eq!(log.iter().filter(|e| **e == format!("down {:?}", b.cycle_hostile)).count(), target::MAX_PRESSES as usize);
+        assert_eq!(log.iter().filter(|e| **e == format!("down {:?}", b.cycle_friendly)).count(), 2);
+    }
+
+    #[test]
+    fn target_says_when_the_name_never_shows() {
+        let fake = Fake::default();
+        let said = Arc::new(Mutex::new(Vec::new()));
+        let s = said.clone();
+        let screen = FakeScreen { log: fake.log.clone(), ships: vec![] };
+        let h = Hands::start_with(fake.clone(), screen, || None, Box::new(move |t| s.lock().unwrap().push(t.to_string())), || {}, Limiter::default());
+        h.send(Job::Target("aurora".into()));
+        wait_for(|| !said.lock().unwrap().is_empty());
+        assert_eq!(said.lock().unwrap()[0], "No aurora on the scope");
     }
 }

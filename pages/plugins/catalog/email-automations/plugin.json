@@ -1,0 +1,12 @@
+{
+  "id": "email-automations",
+  "name": "Email automations",
+  "version": "1.0.0",
+  "permissions": [
+    "brain"
+  ],
+  "pages": [
+    "pages/email-automations.json"
+  ],
+  "description": "Ready-made routines for email: a morning inbox brief, alerts for people who matter, a bills and receipts log, and requests turned into to-dos. Read-only; nothing is ever sent."
+}

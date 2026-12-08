@@ -41,6 +41,7 @@ const BUILT_IN: &[&str] = &[
     include_str!("../skills/biology.md"),
     include_str!("../skills/engineering.md"),
     include_str!("../skills/model-work.md"),
+    include_str!("../skills/extract-facts.md"),
 ];
 
 /// A file bigger than this in the skills folder is skipped.
@@ -99,6 +100,11 @@ fn read_folder(dir: &Path) -> Vec<Skill> {
     let mut files: Vec<PathBuf> = list.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("md"))).collect();
     files.sort();
     files.iter().filter(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= MAX_FILE)).filter_map(|p| std::fs::read_to_string(p).ok()).filter_map(|t| parse(&t)).collect()
+}
+
+/// The built-in skills only (what ships, whatever is in your skills folder).
+pub fn all_built_in() -> Vec<Skill> {
+    BUILT_IN.iter().map(|t| parse(t).expect("a built-in skill parses")).collect()
 }
 
 /// Every skill: the built-in ones, each replaced by your own of the same name, then your new ones; by name.
@@ -220,7 +226,7 @@ mod tests {
         for job in ["bob", "tinker", "scout", "reviewer", "ledger", "painter", "housekeeping", "eyes", "routine"] {
             assert!(for_job(&ON(), &h, job).is_some(), "{job}");
             // The jobs named here are real (models.rs JOBS), apart from a routine's brain step.
-            assert!(job == "routine" || crate::models::JOBS.iter().any(|j| j.0 == job), "{job}");
+            assert!(job == "routine" || job == crate::library_facts::JOB || crate::models::JOBS.iter().any(|j| j.0 == job), "{job}");
         }
         let all = all(&h);
         for t in ["math", "physics", "chemistry", "biology", "engineering", "model-work"] {
