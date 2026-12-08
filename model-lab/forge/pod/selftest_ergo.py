@@ -220,6 +220,15 @@ def main():
     want_w = logits(masked_copy(src, {li: [e for e in range(E) if e not in uneven[li]] for li in (1, 3)}), ids)
     check("prune --whole-layers: layer 2 keeps all 16, the cut answers as the uncut model with the rest masked",
           ok and wm.config.num_experts == E and torch.allclose(logits(wm, ids), want_w, atol=1e-5) and bool((wm.model.layers[2].mlp.gate.e_score_correction_bias > ERGO.MASK / 2).all()))
+    # Models, 8 Dec: the edge layers keep the plan's highest count, their own list plus the best others by score
+    ok, out = run("prune.py", "--src", src, "--dst", os.path.join(root, "edge"), "--keep-file", uf, "--name", "edge", "--mask", "--whole-layers", "3", "--edge-keep", "8", "--counts", counts_file)
+    em = ErgoForCausalLM.from_pretrained(os.path.join(root, "edge")).eval() if ok else None
+    ek = json.load(open(os.path.join(root, "edge", "bob-keep.json")))["layers"] if ok else []
+    best = sorted(range(E), key=lambda e: (-counts[3][e], e))
+    extra = [e for e in best if e not in uneven[3]][:4]
+    check("prune --edge-keep: an edge layer keeps its own 4 plus the 4 most picked others, 8 slots in all",
+          ok and sorted(ek[3]) == sorted(uneven[3] + extra) and em.config.num_experts == 8 and ek[2] == uneven[2])
+    check("prune --edge-keep: needs --counts", not run("prune.py", "--src", src, "--dst", os.path.join(root, "ebad"), "--keep-file", uf, "--name", "x", "--mask", "--whole-layers", "3", "--edge-keep", "8")[0])
     check("prune --whole-layers: refused without --mask", not run("prune.py", "--src", src, "--dst", os.path.join(root, "wbad"), "--keep-file", uf, "--name", "x", "--whole-layers", "2")[0])
 
     # count.py chunked counting text: lessons and neutral text packed into equal chunks, in the asked share

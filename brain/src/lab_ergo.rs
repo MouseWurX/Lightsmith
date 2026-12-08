@@ -35,8 +35,9 @@ pub const SIMILAR_WORDS: u32 = 2048;
 pub const CHUNKS: u32 = 1024;
 pub const CHUNK_WORDS: u32 = 2048;
 pub const GENERAL_SHARE: f64 = 0.4;
-/// Layers that keep every expert (the edge layers; Models' merge rule). Their spare-slot padding makes every layer of a
-/// cut hold all 256 slots on disk, so a BF16 heal of such a cut never fits; the 4-bit frozen experts heal it.
+/// Layers that keep more than the rest (the edge layers; Models' merge rule): the plan's highest keep count (Models,
+/// 8 Dec, changed from "all 256" because spare-slot padding then made every layer hold all 256 slots on disk and no BF16
+/// heal could fit). A cut file holds that many slots in every layer, so it decides whether the BF16 heal fits.
 pub const WHOLE_LAYERS: [u32; 4] = [1, 2, 62, 63];
 /// Merge rule: fold a dropped expert only into a kept one at least this alike, at most this many into one kept expert,
 /// blended by REAP mass.
@@ -102,12 +103,19 @@ pub fn to_plan(form: &Value, teacher: &Teacher, plan: &mut Map<String, Value>, p
     }
     let measure = get(form, "ergo").and_then(|e| get(e, "measure")) == Some(&json!(true));
     let rungs: Vec<Value> = plan.get("rungs").and_then(Value::as_array).cloned().unwrap_or_default();
+    // the edge layers keep the plan's highest keep count (a rung's keep, or a coverage rung's cap); none: every expert
+    let edge = rungs
+        .iter()
+        .flat_map(|r| [js::number(get(r, "keep")), js::number(get(r, "max"))])
+        .filter(|n| n.is_finite() && *n > 0.0)
+        .fold(0.0_f64, f64::max);
     let mut o = Map::new();
     o.insert("similar_words".into(), json!(SIMILAR_WORDS));
     o.insert("chunks".into(), json!(CHUNKS));
     o.insert("chunk_words".into(), json!(CHUNK_WORDS));
     o.insert("general_share".into(), json!(GENERAL_SHARE));
     o.insert("whole_layers".into(), json!(WHOLE_LAYERS));
+    o.insert("edge_keep".into(), json!(edge as u32));
     o.insert("min_similar".into(), json!(MIN_SIMILAR));
     o.insert("max_folds".into(), json!(MAX_FOLDS));
     o.insert("weigh".into(), json!("mass"));
@@ -137,9 +145,11 @@ pub fn to_plan(form: &Value, teacher: &Teacher, plan: &mut Map<String, Value>, p
             params_b(EXPERTS) * 2.0
         ));
     }
-    // Heal: with the edge layers kept whole every cut holds all 256 slots a layer on disk, so the BF16 heal never fits
-    // and each rung heals with its experts frozen in 4 bits. Models' default above about 105 experts, the scale heal on
-    // the squeezed file, needs Ergo files Lamplight can read (Ergo's GGUF export), which the Forge can't make yet.
+    // Heal: every cut file holds the edge layers' count in every layer (spare slots masked), so that count decides the
+    // fit. In BF16 when it fits; otherwise with the experts frozen in 4 bits. Models' default for those, the scale heal
+    // on the squeezed file, needs Ergo files Lamplight can read (Ergo's GGUF export), which the Forge can't make yet.
+    let slots = if edge > 0.0 { edge } else { EXPERTS };
+    let bf16 = heal_gb(slots) <= room_gb();
     let mut new_rungs = Vec::with_capacity(rungs.len());
     let mut four = 0;
     for r in &rungs {
@@ -155,8 +165,12 @@ pub fn to_plan(form: &Value, teacher: &Teacher, plan: &mut Map<String, Value>, p
             ));
         }
         if let Some(o) = r.as_object_mut() {
-            o.insert("experts4".into(), json!(true));
-            four += 1;
+            if bf16 {
+                o.shift_remove("experts4");
+            } else {
+                o.insert("experts4".into(), json!(true));
+                four += 1;
+            }
         }
         new_rungs.push(r);
     }
@@ -165,8 +179,10 @@ pub fn to_plan(form: &Value, teacher: &Teacher, plan: &mut Map<String, Value>, p
     }
     if four > 0 {
         notes.push(format!(
-            "Ergo heal: every expert trains through a LoRA beside it while the experts themselves stay frozen in 4 bits (layers {} keep all 256 experts, so no cut fits in BF16). The model is saved as its BF16 experts plus the LoRA. The scale heal on the squeezed file comes when Lamplight can read Ergo files.",
-            WHOLE_LAYERS.iter().map(|l| l.to_string()).collect::<Vec<_>>().join(", ")
+            "Ergo heal: layers {} keep {} experts, which is more than a BF16 heal fits (about {}), so every expert trains through a LoRA beside it while the experts themselves stay frozen in 4 bits. The model is saved as its BF16 experts plus the LoRA. The scale heal on the squeezed file comes when Lamplight can read Ergo files.",
+            WHOLE_LAYERS.iter().map(|l| l.to_string()).collect::<Vec<_>>().join(", "),
+            js::num_text(slots),
+            heal_max_keep()
         ));
     }
     notes.push(format!(
@@ -192,7 +208,7 @@ pub fn measures(form: &Value) -> bool {
 pub fn check_view(plan: &Value) -> Option<Value> {
     let e = get(plan, "ergo").filter(|e| e.is_object())?;
     Some(json!({
-        "cards": CARDS, "card": CARD, "perHour": js::num(per_hour()), "maxKeep": heal_max_keep(), "experts4": true,
+        "cards": CARDS, "card": CARD, "perHour": js::num(per_hour()), "maxKeep": heal_max_keep(),
         "measure": get(e, "stats") == Some(&json!(true)),
     }))
 }
@@ -246,10 +262,18 @@ mod tests {
         assert_eq!(e["heal"], json!({ "r": 16, "r_shared": 32, "r_experts": 8, "lr": 1e-4, "warmup": 30, "lr_floor": 0 }));
         assert_eq!(plan["score"], json!("mass"));
         assert!(e.get("stats").is_none());
-        // both heal with 4-bit frozen experts (edge layers whole: no cut fits in BF16), and both fit that way
+        // the edge layers keep the plan's highest count (160), more than a BF16 heal fits: both heal with 4-bit experts
+        assert_eq!(e["edge_keep"], json!(160));
         assert!(p.is_empty(), "{p:?}");
         assert!(plan["rungs"].as_array().unwrap().iter().all(|r| r["experts4"] == json!(true)));
         assert!(n.iter().any(|x| x.contains("frozen in 4 bits")), "{n:?}");
+        // narrower cuts: the edge layers keep 96, a BF16 heal fits, no 4-bit
+        let mut plan = Map::new();
+        plan.insert("rungs".into(), json!([{ "name": "A", "keep": 64 }, { "name": "B", "keep": 96 }]));
+        let (mut p, mut n) = (vec![], vec![]);
+        to_plan(&json!({}), &ergo(), &mut plan, &mut p, &mut n);
+        assert_eq!(plan["ergo"]["edge_keep"], json!(96));
+        assert!(p.is_empty() && plan["rungs"].as_array().unwrap().iter().all(|r| r.get("experts4").is_none()), "{p:?} {plan:?}");
         assert!(n.iter().any(|x| x.contains("$40 an hour")), "{n:?}");
         assert_eq!(check_view(&Value::Object(plan)).unwrap()["cards"], json!(8));
     }

@@ -538,7 +538,9 @@ if [ "$TFAM" = "ergo" ]; then
   # keep lists may keep different numbers per layer: spare slots are masked in the router (0-bit cut); Models' rule
   # (8 Dec 2026) keeps the edge layers whole (plan.ergo.whole_layers, 1,2,62,63)
   WHOLE="$(python3 -c "import json; print(','.join(str(x) for x in json.load(open('$IN/plan.json')).get('ergo',{}).get('whole_layers',[])))")"
-  MASKCUT="--mask${WHOLE:+ --whole-layers $WHOLE}"
+  # Models (8 Dec, Bob PR 474): the edge layers keep the plan's highest keep count, not all 256, so a BF16 heal can fit
+  EDGE="$(python3 -c "import json; p=json.load(open('$IN/plan.json')); print(p.get('ergo',{}).get('edge_keep',0))")"
+  MASKCUT="--mask${WHOLE:+ --whole-layers $WHOLE --edge-keep $EDGE}"
   # Models' Ergo heal numbers: attention rank 16, shared expert 32, experts 8, alpha twice the rank, 1e-4 with 30 warm-up
   # steps and a cosine down to nothing (plan.ergo.heal overrides any of them)
   ERGOHEAL="$(python3 -c "import json; h=json.load(open('$IN/plan.json')).get('ergo',{}).get('heal',{}); print(f\"--r {h.get('r',16)} --r-shared {h.get('r_shared',32)} --r-experts {h.get('r_experts',8)} --lr {h.get('lr',1e-4)} --warmup {h.get('warmup',30)} --lr-floor {h.get('lr_floor',0)}\")")"
@@ -982,7 +984,7 @@ PY
       KEEP=$(python3 -c "import json; print(json.load(open('$W/keep-$NAME.json'))['experts'])"); KF=keep-$NAME.json; cp $W/keep-$NAME.json $IN/keep-$NAME.json
       status cut "$NAME: coverage cut keeps $KEEP of the experts (see coverage.md)"
     fi
-    if [ -n "$KF" ]; then echo "cutting with the keep list $KF"; python3 prune.py --src $SRC --dst $W/cut-$NAME --keep-file $IN/$KF --name $NAME $MASKCUT || die "$NAME cut"
+    if [ -n "$KF" ]; then echo "cutting with the keep list $KF"; python3 prune.py --src $SRC --dst $W/cut-$NAME --keep-file $IN/$KF --name $NAME $MASKCUT ${MASKCUT:+${COUNTS:+--counts $COUNTS --by $(cutby $COUNTS)}} || die "$NAME cut"
     else python3 prune.py --src $SRC --dst $W/cut-$NAME --counts $COUNTS --keep $KEEP --by $(cutby $COUNTS) --name $NAME $MASKCUT || die "$NAME cut"; fi
     # Fold instead of drop (rung or plan "fold": true): blend each dropped expert into the kept expert most like it, in
     # place in the cut model, before the heal. Weighed by the skill counts of a coverage cut, else by the rung's counts.

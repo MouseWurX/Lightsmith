@@ -94,20 +94,29 @@ def keep_lists(args, n_layers, n_experts):
         kl = kf.get("layers") if isinstance(kf.get("layers"), list) else kf.get("keep")
         if not isinstance(kl, list): sys.exit(f"{args.keep_file}: no keep list (need \"layers\" or \"keep\": one list of expert ids per layer)")
         return [sorted(int(e) for e in row) if row else None for row in kl]
+    rows = score_rows(args, n_experts)
+    out = []
+    for li in range(n_layers):
+        out.append(sorted(ranked(rows, li, n_experts)[: args.keep]))
+    return out
+
+
+def score_rows(args, n_experts):
+    """Each layer's per-expert score from --counts, judged --by counts, reap or mass (None for a layer with none)."""
     c = json.load(open(args.counts))
     assert c["experts"] == n_experts, f"counts are for {c['experts']} experts, model has {n_experts}"
     rows = c["layers"]
     if args.by != "counts":  # judge by the REAP score (mass per pick) or by mass; see reap.py and keep.py
         assert c.get("mass"), f"{args.counts} has no REAP scores; count it again with --reap, or cut --by counts"
         rows = [None if not m else (m if args.by == "mass" else [(x / n if n else 0.0) for x, n in zip(m, r)]) for m, r in zip(c["mass"], rows)]
+    return rows
+
+
+def ranked(rows, li, n_experts):
+    """Layer li's experts, best first (a layer with no score uses the average over the layers)."""
     have = [r for r in rows if r]
-    avg = [sum(r[e] for r in have) / len(have) for e in range(n_experts)] if have else [0.0] * n_experts
-    out = []
-    for li in range(n_layers):
-        row = rows[li] if li < len(rows) and rows[li] else avg
-        order = sorted(range(n_experts), key=lambda e: (-row[e], e))
-        out.append(sorted(order[: args.keep]))
-    return out
+    row = rows[li] if li < len(rows) and rows[li] else ([sum(r[e] for r in have) / len(have) for e in range(n_experts)] if have else [0.0] * n_experts)
+    return sorted(range(n_experts), key=lambda e: (-row[e], e))
 
 def main():
     ap = argparse.ArgumentParser()
@@ -116,7 +125,8 @@ def main():
     ap.add_argument("--name", default="Bob")
     ap.add_argument("--mask", action="store_true", help="Ergo: layers may keep different numbers; spare slots are zero and masked in the router")
     ap.add_argument("--mask-only", action="store_true", help="Ergo: cut nothing, only mask the cut experts in the router")
-    ap.add_argument("--whole-layers", default="", help="layers that keep every expert, e.g. 1,2,62,63 (Models' Ergo rule: the edge layers are the most sensitive); needs --mask")
+    ap.add_argument("--whole-layers", default="", help="layers that keep more, e.g. 1,2,62,63 (Models' Ergo rule: the edge layers are the most sensitive); needs --mask")
+    ap.add_argument("--edge-keep", type=int, default=0, help="with --whole-layers: those layers keep this many (Models, 8 Dec: the plan's highest keep count; their own list plus the best others by --counts). 0: every expert")
     args = ap.parse_args()
     if not args.keep_file and not (args.counts and args.keep): sys.exit("need --counts and --keep, or --keep-file")
     cfg = json.load(open(os.path.join(args.src, "config.json")))
@@ -131,8 +141,16 @@ def main():
     keep = list(keep) + [None] * (n_layers - len(keep))
     whole = [int(x) for x in args.whole_layers.split(",") if x.strip()]
     if whole and not (args.mask or args.mask_only): sys.exit("--whole-layers keeps different numbers per layer: cut with --mask")
+    if whole and args.edge_keep and not args.counts: sys.exit("--edge-keep picks the extra experts by score: give --counts")
+    edge_rows = score_rows(args, n_experts) if whole and args.edge_keep else None
     for li in whole:
-        if li in moe: keep[li] = list(range(n_experts))
+        if li not in moe: continue
+        if not args.edge_keep or args.edge_keep >= n_experts: keep[li] = list(range(n_experts)); continue
+        have = list(keep[li] or [])
+        for e in ranked(edge_rows, li, n_experts):
+            if len(have) >= args.edge_keep: break
+            if e not in have: have.append(e)
+        keep[li] = sorted(have)
     for li in moe:
         k = keep[li] if li < len(keep) else None
         assert k and len(set(k)) == len(k) and 0 <= min(k) and max(k) < n_experts, f"bad keep list for layer {li}"
