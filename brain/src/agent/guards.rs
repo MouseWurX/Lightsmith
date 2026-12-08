@@ -295,7 +295,7 @@ pub fn fix_offer(tools: &[String]) -> String {
     }
     let names = if list.len() == 1 { list[0].clone() } else { format!("{} and {}", list[..list.len() - 1].join(", "), list[list.len() - 1]) };
     let it = if list.len() == 1 { "it" } else { "them" };
-    format!("🔧 {names} kept failing on this job, so I set {it} aside. I kept a record of each miss. Want me to look at {it} harder and try to fix {it}?")
+    format!("{names} kept failing on this job, so I set {it} aside. I kept a record of each miss. Want me to look at {it} harder and try to fix {it}?")
 }
 /// retry.js badAddress.
 pub fn bad_address(text: &str) -> bool {

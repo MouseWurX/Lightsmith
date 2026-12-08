@@ -1642,7 +1642,7 @@ impl Desk {
                 let text = e.to_string();
                 emit(json!({ "type": "error", "text": text }));
                 if !msgs.last().is_some_and(|m| m["role"] == "assistant" && js::truthy(m.get("failed"))) {
-                    msgs.push(json!({ "role": "assistant", "content": "", "correction": format!("⚠ {}", js::slice(&text, 400)), "failed": true, "at": (s.now)() }));
+                    msgs.push(json!({ "role": "assistant", "content": "", "correction": js::slice(&text, 400), "failed": true, "at": (s.now)() }));
                 }
             }
         }

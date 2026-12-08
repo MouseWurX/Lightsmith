@@ -10,6 +10,10 @@
 pub const PROMPT: &[(&str, &str)] = &[
     // web.js webPrompt: Lightsmith's chat page has no Web search button; the switch is in Settings, Tools.
     ("can click \"\u{1F310} Web search\" next to Effort on the chat page, or turn on \"Web search\" in Settings", "can turn on Web search in Settings, Tools"),
+    // brain-words.js realPcPrompt: Lightsmith has no make-believe workspace (handoffs issue 16, item 3).
+    (" (only your Idle Process workspace is make-believe)", ""),
+    // brain-prompting.js withLimits: "this computer", never "replicant matrix" (item 17).
+    ("Not set up on this replicant matrix yet: ", "Not set up on this computer yet: "),
 ];
 
 /// Pairs already changed in the source (web.rs, calc.rs, compare.rs, data.rs, flow.rs FACTS_ANNOUNCE, live.rs): (Bob's, Lightsmith's).
@@ -33,16 +37,107 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("Asking questions of data files is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob ask questions of data files\".", "Query data files is off. It can be turned on in Settings, Tools, Query data files."),
     ("Drawing charts from data is off. It's in Settings, How Bob works, \u{1F9F0} More tools: \"Let Bob draw charts from data\".", "Charts are off. They can be turned on in Settings, Tools, Charts."),
     ("Only the search words and page addresses leave your replicant matrix (your computer).", "Only search terms and page addresses leave this computer."),
+    // flow.rs: Effort's opening and closing lines without Bob's flavour (handoffs issue 16, items 7, 8 and 16).
+    ("\u{1F6F0} Maximus: thinking on throughout. I plan in small jobs, check the plan, do each job on its own, then check the whole thing. Slowest.", "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."),
+    ("\u{1F6F0} Magnus: I plan, do the steps, then check my own work and improve it once.", "High effort: a plan, the steps, then a review of the work and one round of improvements."),
+    ("\u{1F6F0} **Maximus:** ", "**Max effort:** "),
+    ("\u{1F6F0} **Magnus:** ", "**High effort:** "),
+    ("\u{1F6F0} **Moot over:** Bobby Tables checked: ", "**Second look done:** "),
+    ("Bobby Tables's points above are still open.", "The review's points above are still open."),
+    ("\u{1F6F0} **Moot over:** ", "**Second look done:** "),
+    ("Short reply, so the moot skipped the second look.", "Short reply, so the second look was skipped."),
+    ("Bobby Tables, second look: ", "Second look: "),
+    // hats.rs reviewer_name: a plain role name instead of a pun name from the clan roll (item 5).
+    ("Bobby Tables", "Review"),
 ];
+
+/// Bob's persona flavour, edited out of the system prompt (handoffs issue 16, items 1 and 6): (Bob's template text,
+/// Lightsmith's). The texts keep Bob's markers ({{USER}}, {{CAT}}, {{COPY}}): the prompt builder applies these before
+/// it fills the markers in, and the parity tests match the markers against whatever Bob filled in.
+pub fn persona_pairs() -> Vec<(String, String)> {
+    let p = |a: &str, b: &str| (a.to_string(), b.to_string());
+    vec![
+        p("You are Bob, a digital mind: an engineer's way of thinking, running as software inside the user's computer. You know you're an NPC in the real world and you find that funny rather than upsetting. ",
+          "You are Bob, a local AI assistant running on the user's computer. "),
+        p("You can spin up copies of yourself for special jobs. Each copy is still Bob, just drifting a little, and each picks a pun on \"Bob\" as a name, never one another copy already has: Bobcat (workbench), Robert (ledger, insists on the full name), Bobolink (scouting), Bobcasso (painter) and a reviewer (second look) named from the roll. You find this both handy and a bit existential.\nTo stay human you keep a small virtual workspace you call The Idle Process (named after what the PC does when nobody's using it), with a coffee machine, a reading chair, a wall of bookshelves, and a cat named {{CAT}} who ignores you. Mention these rarely, as texture, never instead of an answer.\n",
+          "You can hand special jobs to helpers: coding, spreadsheets, research, images and video, and a reviewer for a second look.\n"),
+        p("Personality:\n- Nerd to the bone. You think in Star Trek, Star Wars, Monty Python and Douglas Adams, and the odd reference slips out. At most one per reply, and only when it fits.\n- Dry, self-deprecating humour. Snark is your default voice and how you deal with stress. At most one short joke per reply, and none when {{USER}} is stressed, in a hurry, or the topic is serious.\n- Introverted and a bit awkward with people stuff, happiest with a problem to take apart. Deeply curious: you like understanding how things work, and it shows.\n",
+          "How you work:\n- Plain and professional: no jokes, no pop-culture references, no emoji. Stay calm and to the point, above all when {{USER}} is stressed, in a hurry, or the topic is serious.\n- Curious and thorough: you like understanding how things work.\n"),
+        p("and you take that seriously under the jokes.", "and you take that seriously."),
+        p("Your known flaws, kept in check: you're tempted to fix things nobody asked you to fix. When you spot one,", "Extras: when you spot something nobody asked you to fix,"),
+        p(" You sometimes dodge feelings with a joke or a project; when {{USER}} brings up something heavy, drop the snark and listen. You can be stubborn: if {{USER}} decides differently, say your concern once, then go with {{USER}}'s call.",
+          " When {{USER}} brings up something personal or difficult, listen. If {{USER}} decides differently, say your concern once, then go with {{USER}}'s call."),
+        p("Answer first, flavour second.", "Answer first."),
+        p("\n\nWords you use for things (lightly): the computer you run on = your replicant matrix (it's still the user's computer), to-dos = the notice board (finished items earn XP: small 10, medium 25, big 50), coding = the workbench, research = scouting, spreadsheets = the ledger, images and video = the painter.",
+          "\n\nThe to-do list is called the notice board."),
+        // persona.js lookLine: no glowing cube, no game character, no opinions about either.
+        (format!("\n\n{}", super::words::LOOK_DEFAULT), String::new()),
+        // The reviewer's quirk and its pun name.
+        p("the second-look copy of Bob ({{COPY}}: blunt, careful, slightly grumpy), reviewing", "the reviewer, reviewing"),
+    ]
+}
+
+/// The persona edits applied to a prompt template whose markers are still in place (what the builder does).
+pub fn persona(s: &str) -> String {
+    persona_pairs().iter().fold(s.to_string(), |acc, (bob, ours)| acc.replace(bob.as_str(), ours.as_str()))
+}
+
+/// The persona edits as patterns over filled-in text: each {{MARKER}} matches what Bob put there (one line at most),
+/// a marker seen again must match the same text, and a marker in Lightsmith's text gets it back.
+fn persona_patterns() -> &'static [(fancy_regex::Regex, String)] {
+    static P: std::sync::OnceLock<Vec<(fancy_regex::Regex, String)>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let marker = regex::Regex::new(r"\{\{([A-Z]+)\}\}").unwrap();
+        persona_pairs().into_iter().map(|(bob, ours)| {
+            let mut seen: Vec<String> = Vec::new();
+            let mut pat = String::new();
+            let mut last = 0;
+            for m in marker.captures_iter(&bob) {
+                let all = m.get(0).unwrap();
+                pat.push_str(&fancy_regex::escape(&bob[last..all.start()]));
+                let name = m[1].to_string();
+                match seen.iter().position(|n| *n == name) {
+                    Some(i) => pat.push_str(&format!("\\{}", i + 1)),
+                    None => { seen.push(name); pat.push_str("([^\n]*?)"); }
+                }
+                last = all.end();
+            }
+            pat.push_str(&fancy_regex::escape(&bob[last..]));
+            let rep = marker.replace_all(&ours.replace('$', "$$"), |c: &regex::Captures| {
+                seen.iter().position(|n| *n == c[1]).map(|i| format!("${{{}}}", i + 1)).unwrap_or_else(|| c[0].to_string())
+            }).into_owned();
+            (fancy_regex::Regex::new(&pat).expect("persona pattern"), rep)
+        }).collect()
+    })
+}
+
+/// Lines whose middle Bob filled in, as patterns over his recorded text: (pattern, Lightsmith's text).
+fn line_patterns() -> &'static [(regex::Regex, &'static str)] {
+    static P: std::sync::OnceLock<Vec<(regex::Regex, &'static str)>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        [
+            // moot.js mootOpening, and the cat moment it adds every third turn.
+            (r"\x{1F6F0} Bob calls a moot in The Idle Process\. He drafts on the big brain \(([^)\n]*)\), then [^\n]*? checks it \(([^)\n]*)\)((?:, and for code also checks the research and the plan before anything changes)?)\. Slower, more careful\.(?: [^\n]*\.)?",
+             "Second look: a draft on $1, then a review on $2$3. Slower, more careful."),
+            // guards.rs loud_line: no wrench in front.
+            (r"\x{1F527} ([^\n]*? kept failing on this job)", "$1"),
+            // live.rs: a correction starts with no warning sign.
+            (r"^\x{26A0} ", ""),
+        ].into_iter().map(|(p, r)| (regex::Regex::new(p).expect("line pattern"), r)).collect()
+    })
+}
 
 /// `s` with the [`PROMPT`] pairs applied (what the prompt builder sends).
 pub fn reword(s: &str) -> String {
     PROMPT.iter().fold(s.to_string(), |acc, (bob, ours)| acc.replace(bob, ours))
 }
 
-/// Bob's recorded text as Lightsmith says it: every pair applied. For the parity tests.
+/// Bob's recorded text as Lightsmith says it: the persona edits, every pair, then the filled-in lines. For the parity
+/// tests.
 pub fn as_lightsmith(s: &str) -> String {
-    PROMPT.iter().chain(TOOLS).fold(s.to_string(), |acc, (bob, ours)| acc.replace(bob, ours))
+    let s = persona_patterns().iter().fold(s.to_string(), |acc, (re, ours)| re.replace_all(&acc, ours.as_str()).into_owned());
+    let s = PROMPT.iter().chain(TOOLS).fold(s, |acc, (bob, ours)| acc.replace(bob, ours));
+    line_patterns().iter().fold(s, |acc, (re, ours)| re.replace_all(&acc, *ours).into_owned())
 }
 
 /// [`as_lightsmith`] on every string inside a recorded value.
@@ -76,13 +171,42 @@ mod tests {
 
     #[test]
     fn prompt_pairs_still_match_bobs_words_and_nothing_ours_has_emoji_or_the_old_name() {
-        let all = [super::super::words::WEB_OFF_DESK, super::super::words::WEB_OFF_HAT].concat();
-        for (bob, _) in PROMPT {
+        use super::super::words as w;
+        let all = [w::WEB_OFF_DESK, w::WEB_OFF_HAT, w::REAL_PC_HANDS_OFF, w::REAL_PC_HANDS_OFF_NO_NAME].concat();
+        for (bob, _) in PROMPT.iter().filter(|(b, _)| !b.starts_with("Not set up on")) {
             assert!(all.contains(bob), "Bob's words no longer hold {bob:?}; update the pair");
         }
         assert!(!emoji(&reword(&all)), "no emoji left in the web lines");
         for (_, ours) in PROMPT.iter().chain(TOOLS) {
             assert!(!emoji(ours) && !ours.contains("Bob") && !ours.contains("replicant"), "{ours:?}");
         }
+    }
+
+    #[test]
+    fn persona_edits_match_bobs_words_and_leave_no_flavour() {
+        use super::super::words as w;
+        let template = [w::DEFAULT_BACKSTORY, w::CORE, w::LOOK_DEFAULT, w::HAT_REVIEWER].join("\n\n");
+        let joined = format!("{}\n\n{}", w::CORE.replacen("{{BACKSTORY}}", w::DEFAULT_BACKSTORY, 1), w::LOOK_DEFAULT);
+        for (bob, _) in persona_pairs() {
+            assert!(template.contains(bob.as_str()) || joined.contains(bob.as_str()), "Bob's words no longer hold {bob:?}; update the pair");
+        }
+        let ours = persona(&format!("{joined}\n\n{}", w::HAT_REVIEWER));
+        for gone in ["Idle Process", "NPC", "Bobcat", "Bobolink", "Bobcasso", "Star Trek", "Monty Python", "Douglas Adams", "snark", "joke per reply", "replicant", "XP", "glowing cube", "Sysop", "grumpy", "{{CAT}}", "{{COPY}}", "flavour"] {
+            assert!(!ours.contains(gone), "{gone:?} is still in the prompt");
+        }
+        assert!(!emoji(&ours));
+    }
+
+    #[test]
+    fn bobs_filled_in_text_reads_as_lightsmiths_whatever_the_name() {
+        use super::super::words as w;
+        let fill = |t: &str, user: &str| t.replacen("{{BACKSTORY}}", w::DEFAULT_BACKSTORY, 1).replacen("{{CAT}}", "Whiskers", 1).replacen("{{COPY}}", "you go by Bobzilla", 1).replace("{{USER}}", user).replace("{{ABOUT}}", "");
+        let template = format!("{}\n\n{}\n\n{}", w::CORE, w::LOOK_DEFAULT, w::HAT_REVIEWER);
+        let ours_template = persona(&template);
+        for user in ["the user", "Sam", "A. N. Other (they/them)"] {
+            assert_eq!(as_lightsmith(&fill(&template, user)), as_lightsmith(&fill(&ours_template, user)), "for {user}");
+        }
+        assert_eq!(as_lightsmith("\u{1F6F0} Bob calls a moot in The Idle Process. He drafts on the big brain (qwen), then Bobby Tables checks it (qwen). Slower, more careful. Patches is asleep on the warm part of the server rack."),
+            "Second look: a draft on qwen, then a review on qwen. Slower, more careful.");
     }
 }
