@@ -59,6 +59,15 @@ test = false
 bench = false
 doc = false
 
+# How long the engine spends reading prompts in a real chat, steady prompt off and on (docs/handoffs/prompt-speed.md).
+# Run by hand or as an npc queue job; not part of the app.
+[[bin]]
+name = "prompt-bench"
+path = "src/bin/prompt_bench.rs"
+test = false
+bench = false
+doc = false
+
 # The engine's life test is its own fake llama-server (see the test), so it runs without libtest.
 [[test]]
 name = "engine_life"

@@ -56,6 +56,10 @@ pub struct Streamed {
     pub timings: Option<Value>,
     /// The odds of each word written, as the chunks carried them (`choices[0].logprobs.content`), when asked for.
     pub logprobs: Vec<Value>,
+    /// The model's reasoning, as the engine split it out of the reply (`delta.reasoning_content`). Never shown as
+    /// content. Sent back with the reply when the prompt is kept steady (flow.rs `steady_on`), so the engine's cache
+    /// still matches what it wrote.
+    pub reasoning: String,
 }
 
 /// Sends `body` and reads the reply, handing each piece of content to `on_content` as it comes.
@@ -173,6 +177,9 @@ pub(crate) fn sse_line(line: &str, out: &mut Streamed, calls: &mut Vec<(Option<S
         out.logprobs.extend(l.iter().cloned());
     }
     let d = ev.pointer("/choices/0/delta").cloned().unwrap_or(Value::Null);
+    if let Some(r) = d.get("reasoning_content").and_then(Value::as_str) {
+        out.reasoning.push_str(r);
+    }
     if let Some(c) = d.get("content").and_then(Value::as_str).filter(|c| !c.is_empty()) {
         out.content.push_str(c);
         on_content(c);

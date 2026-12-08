@@ -300,7 +300,7 @@ fn requests_match_node_byte_for_byte() {
 
 /// Owner's rule (Dec 7 2026): planning and reviewing may think, doing doesn't, and every Qwen 4 request names its
 /// reasoning_effort (one that names none thinks at Qwen 4's maximum). One step of Bob's Effort workflows as Lightsmith
-/// sends it with Qwen 4 as the main brain: where Bob's step thinks (planning, reviewing) ours says low or medium; where
+/// sends it with Qwen 4 as the main brain: where Bob's step thinks (planning, reviewing) ours says low; where
 /// it doesn't (doing, and Max's steps and answer under the Dec 1 rule) off.
 fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<(), String> {
     if let Some(problem) = lightsmith_brain::agent::request::qwen4_effort_problem(ours) {
@@ -309,10 +309,10 @@ fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<
     if ours["model"] != "qwen4-35b-a3b" {
         return Err(format!("sent to {} instead of Qwen 4", ours["model"]));
     }
-    if ours.get("chat_template_kwargs").is_some() {
-        return Err("a Qwen 4 request with chat_template_kwargs".into());
-    }
     let effort = ours["reasoning_effort"].as_str().unwrap_or("");
+    if ours.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": effort != "off", "reasoning_effort": effort })) {
+        return Err(format!("a Qwen 4 request whose chat_template_kwargs don't match reasoning_effort {effort}"));
+    }
     let off = effort == "off";
     let solo_max = case.pointer("/settings/soloEffort") == Some(&Value::Bool(true)) && turn["effort"] == "extreme";
     let node_thinks = node.get("chat_template_kwargs") != Some(&serde_json::json!({ "enable_thinking": false }));
@@ -345,8 +345,8 @@ fn qwen4_step(case: &Value, turn: &Value, node: &Value, ours: &Value) -> Result<
 }
 
 /// Every recorded case (each Effort's workflow as Bob runs it: Low, Medium, High's moot, Max, and Effort on one brain
-/// at Medium, High and Max) played again with Qwen 4 as the main brain: each step carries reasoning_effort low or
-/// medium where Bob's step plans or reviews, off where it does, and is otherwise the step Bob sent.
+/// at Medium, High and Max) played again with Qwen 4 as the main brain: each step carries reasoning_effort low
+/// where Bob's step plans or reviews, off where it does, and is otherwise the step Bob sent.
 #[test]
 fn every_effort_step_on_qwen4_names_its_reasoning_effort() {
     let dir = Path::new(HERE).join("tests/golden/prompts");

@@ -2561,6 +2561,10 @@ impl Driver for Live<'_> {
             }
         }
         let mut msg = json!({ "role": "assistant", "content": got.content });
+        // The model's reasoning stays with its reply; the steady prompt sends it back (flow.rs steady_on).
+        if !got.reasoning.is_empty() {
+            msg["reasoning_content"] = json!(got.reasoning);
+        }
         if !got.calls.is_empty() {
             let mut calls = Vec::new();
             for (id, name, raw) in &got.calls {

@@ -707,6 +707,7 @@ impl Turn<'_> {
         let env = self.env;
         let who = who(&env.cfg);
         let turn_start = self.msgs.iter().rposition(|m| m["role"] == "user").unwrap_or(0);
+        let steady = steady_on(&env.cfg);
         if !again && !note.is_empty() {
             self.msgs.push(hidden(note));
         }
@@ -740,6 +741,17 @@ impl Turn<'_> {
         let skill = crate::skills::job_note(&env.cfg, &env.home, "bob");
         if !skill.is_empty() {
             base_note = format!("{base_note}\n\n{skill}");
+        }
+        // The steady prompt (off by default): the turn note is written into the chat once, after the message (a saved
+        // chat starts with a message, chats::trim), and stays there in later steps and turns, so each request only
+        // adds to the last one.
+        let mut said_pending: Vec<String> = Vec::new();
+        if steady && !self.msgs[turn_start..].iter().any(|m| m.get("turnNote") == Some(&Value::Bool(true))) {
+            let pending = self.driver.pending();
+            said_pending = tools::switches_off(env).into_iter().filter(|s| pending.contains(&s.key)).map(|s| s.name).collect();
+            let mut n = hidden(&turn_note_text(&base_note, &said_pending, &env.recalled));
+            n["turnNote"] = json!(true);
+            self.msgs.push(n);
         }
         let max_steps = left.map(|l| l.max(2));
         let plan_step = self.solo && phase == Phase::Plan;
@@ -778,31 +790,38 @@ impl Turn<'_> {
             }
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
-            let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
+            let steady_prompt = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
             // Bob stopped with "more than this brain can hold" once a chat outgrew the memory; Lightsmith leaves the
             // oldest exchanges out instead, in one chunk (fit_memory).
             let memory = loaded_ctx.unwrap_or_else(|| chat_ctx(&env.cfg)) as usize;
-            let fixed = (js_len(&steady) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
+            let fixed = (js_len(&steady_prompt) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
             self.fit_memory(turn_start, memory, fixed)?;
-            let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
             let track = if ctx.last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who) };
-            if !track.is_empty() {
-                view.push(json!({ "role": "system", "content": track }));
-            }
-            let mut messages = vec![json!({ "role": "system", "content": steady })];
             // 1.5.207: one short line while a switch offered on a card waits for its press (said-done.js pendingLine).
-            let mut note_text = base_note.clone();
             let pending = self.driver.pending();
             let names: Vec<String> = tools::switches_off(env).into_iter().filter(|s| pending.contains(&s.key)).map(|s| s.name).collect();
-            if !names.is_empty() {
-                note_text = format!("{note_text}\n{}: offered, not on yet (waiting for a press on the card).", names.join("; "));
+            if steady {
+                // The steady prompt: what changes during the turn goes at the end, and stays in the chat.
+                if names != said_pending && !names.is_empty() {
+                    self.msgs.push(hidden(&pending_line(&names)));
+                }
+                said_pending = names.clone();
+                if !track.is_empty() {
+                    self.msgs.push(hidden(&track));
+                }
             }
-            if !env.recalled.is_empty() {
-                note_text = format!("{note_text}\n\n{}", env.recalled);
+            let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
+            if !steady && !track.is_empty() {
+                view.push(json!({ "role": "system", "content": track }));
             }
-            messages.extend(meanwhile_near(view, &note_text));
+            let mut messages = vec![json!({ "role": "system", "content": steady_prompt })];
+            if steady {
+                messages.extend(view);
+            } else {
+                messages.extend(meanwhile_near(view, &turn_note_text(&base_note, &names, &env.recalled)));
+            }
             self.driver.quiet(ctx.quiet);
-            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false }, false);
+            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, keep_reasoning: steady }, false);
             self.driver.quiet(false);
             let mut reply = reply?;
             // Facts first: the quiet step's words are what he remembers. They go in a hidden note, never the chat, and the
@@ -1454,7 +1473,7 @@ impl Turn<'_> {
         // turn refuses that load, see live.rs.)
         self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
         self.driver.hat_start(task);
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false }, true);
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false, keep_reasoning: steady_on(&self.env.cfg) }, true);
         self.driver.hat_end(reply.is_ok());
         let reply = reply?;
         if calls_of(&reply).is_some() {
@@ -1799,6 +1818,38 @@ fn solo_opening(max: bool) -> &'static str {
 /// m.text ?? m.content
 fn hats_text(m: &Value) -> String {
     m.get("text").filter(|v| !v.is_null()).or_else(|| m.get("content")).and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+/// The steady prompt (Lightsmith's own, Dec 8 2026; `steadyPrompt` in settings, off by default): every request only
+/// adds to the one before, so the engine reads only what is new. Hybrid brains such as Qwen 4 can reuse their cache
+/// only then; on the others it saves reading the last turn again. Three things change when it is on:
+/// - the turn note (time, Right now, Effort line, recalled memories) is written into the chat once, just after the
+///   message, and stays there, instead of moving to the newest message each turn;
+/// - the per-step "where we are" note, and a switch offered during the turn, go at the end and stay;
+/// - each reply's reasoning goes back with it (request.rs `to_openai_keeping`), as templates that keep past
+///   reasoning (Qwen 4) expect.
+/// tests/live.rs `steady_prompt_only_adds_to_the_last_request` checks it on scripted chats.
+pub const STEADY: &str = "steadyPrompt";
+
+pub fn steady_on(cfg: &Value) -> bool {
+    is_true(cfg, "/steadyPrompt")
+}
+
+/// The turn note as it is sent: Bob's note, the switches offered and waiting for a press, the memories recalled.
+fn turn_note_text(base: &str, pending: &[String], recalled: &str) -> String {
+    let mut t = base.to_string();
+    if !pending.is_empty() {
+        t = format!("{t}\n{}", pending_line(pending));
+    }
+    if !recalled.is_empty() {
+        t = format!("{t}\n\n{recalled}");
+    }
+    t
+}
+
+/// said-done.js pendingLine.
+fn pending_line(names: &[String]) -> String {
+    format!("{}: offered, not on yet (waiting for a press on the card).", names.join("; "))
 }
 
 /// brain-words.js meanwhileNear: a note just before the latest user message.

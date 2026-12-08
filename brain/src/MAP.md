@@ -128,3 +128,20 @@ The owner's rule (Dec 7, 2026): nothing Lightsmith ships or starts may send usag
 Not touched: the engine launcher (Lamplight sends nothing). Tests: `no_data_out.rs` unit tests,
 `../tests/no_data_out.rs` (every started program gets the switches; `--ignored`: network recording with real tools).
 Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
+
+## Prompt speed: the steady prompt (`agent/flow.rs`, `engine/extras.rs`, `bin/prompt_bench.rs`)
+
+Every step only adds to the prompt, so the engine reads only what is new (Dec 8, 2026; `steadyPrompt`, off by default).
+
+| Where | What |
+|---|---|
+| `agent/flow.rs` `steady_on`, `run_steps` | The turn note written once after the message, per-step notes kept at the end |
+| `agent/stream.rs` `Streamed.reasoning`, `agent/live.rs` `reply` | The model's reasoning kept with its reply |
+| `agent/request.rs` `to_openai_keeping`, `think_top`, `think_kwargs` | Reasoning sent back; Qwen 4's effort (off or low) at the top and in `chat_template_kwargs` |
+| `engine/extras.rs` `steady_template`, `engine/qwen4-steady.jinja` | Lightsmith's Qwen 4 template: Qwen's, with the effort line fixed at low |
+| `bin/prompt_bench.rs` (`prompt-bench`) | A real three-turn chat on a real engine, steady off and on: tokens read and reused, seconds |
+| `../../tools/prompt-check/render_check.py` | Renders saved requests through a chat template: characters read again per request |
+
+Tests: `../tests/live.rs` `steady_prompt_only_adds_to_the_last_request`, `engine/extras.rs`
+`the_steady_qwen4_template_is_qwens_with_a_fixed_effort_line`. Handoff:
+[docs/handoffs/prompt-speed.md](../../docs/handoffs/prompt-speed.md).

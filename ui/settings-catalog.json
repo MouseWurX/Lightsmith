@@ -1380,6 +1380,16 @@
       "was": "One brain"
     },
     {
+      "key": "steadyPrompt",
+      "section": "models",
+      "advanced": true,
+      "label": "Keep prompt cache",
+      "description": "Each step only adds to the prompt, so the engine reads only what is new instead of the whole chat. Keeps notes and the model's reasoning in the chat, and uses Lightsmith's own Qwen 4 template. Faster on long chats, most of all with Qwen 4.",
+      "type": "switch",
+      "default": false,
+      "was": "New in Lightsmith"
+    },
+    {
       "key": "autoSession",
       "section": "models",
       "advanced": true,
