@@ -15,7 +15,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_plans.rs` | What a job would do and what stands in its way (plan, estimate, checks) |
 | `lab_writes.rs`, `lab_jobs.rs` | File-only POST jobs: recipes, Compare, the engine pick, the Forge start switch |
 | `lab_run.rs` | The job runner: one Lab job at a time (POST /api/lab/start, /stop), its run in the run list, progress events, starting and stopping helper programs and servers, Peek inside's held engine |
-| `lab_queue.rs` | The job queue and the check after engine updates |
+| `lab_queue.rs` | The job queue and the check after engine updates; takes `make` and `home` jobs too (Lightsmith's, for the assistant's lab_start) |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
 | `lab_bench_import.rs` | Public benchmarks (GPQA Diamond, HLE text, AIME 2024, MATH-500) or a downloaded file or task folder as your own pack; POST /api/lab/benchmarks/import, GET .../sets |
 | `lab_harbor.rs` | Agent benchmarks in Docker (SWE-bench Verified, Terminal-Bench 2.0 as Harbor task folders): run_task, run_harbor_pack, pack_of; Docker behind a trait |
@@ -62,6 +62,7 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `library_get.rs` | Filling the library: readers (text, Markdown, reStructuredText, HTML, CNXML, EPUB, PDF, course zips with their PDFs, Kiwix ZIM, CODATA, PubChem elements, benchmark CSV/JSON rows), the sources the app can get (`../data/knowledge-sources.json`: subject packs, MIT OCW for Engineering), downloads with curl, background jobs; GET /api/knowledge/sources, POST .../sources/get, POST /api/knowledge/packs/folder |
 | `zip.rs` `read_entry` | One file's bytes straight from a zip (EPUB pages, docs in source zips) |
 | `library_embed.rs` | Search by meaning: an `Embedder` trait (Lamplight's /v1/embeddings in the app, started by `engine::Engines::start_embed` on the processor), a pack's vectors in `<pack>/meaning/` (signed bytes, length 1), nearest pieces, reciprocal rank fusion with keyword search (`search`, what every lookup calls), `knowledgeEmbedModel` (blank is off); POST /api/knowledge/packs/meaning |
+| `library_facts.rs` | Structured facts from a pack: a brain (the `ask` closure) reads each passage and writes thing, property, value, unit entries with their source; disagreements are kept and flagged; output is the `<pack>-facts` pack plus `facts.jsonl` and `conflicts.jsonl`. POST /api/knowledge/packs/facts runs it on the rented serverless endpoint (`serverless::job_target`), thinking off, a 200-passage trial or all |
 | `library.rs` | The knowledge library: packs in `<home>/knowledge/<id>/` (pack.json plus a tantivy index on disk), built from fact files with a swap-in, searched across the packs that are on; `knowledgePacks` ticks one off; GET /api/knowledge/packs, POST .../import, .../switch, .../remove |
 
 The switch is Settings > Tools, Look up knowledge (`knowledgeLookup`, `knowledge::SWITCH`), kept in `config.rs`
@@ -76,7 +77,7 @@ its privacy card and key. Nothing here creates or rents anything on RunPod.
 
 | File | What it holds |
 |---|---|
-| `serverless.rs` | The endpoint's address from the rental's `endpointId`; health (`/ping`: ready, loading, starting, refused); `wake` (asks until ready or the time limit); the month's limit check; the cost line and estimate; ledger rows (`rentals-ledger.json`, marked as estimates); `current` (the endpoint in the Rented brain slot, for the chat path); making an endpoint on RunPod (`plan_of`, `pool_for`, `create_body`, `made`, API v2 through `Fetch::send_web`); GET /api/serverless, POST /api/serverless/wake, /status, /create |
+| `serverless.rs` | The endpoint's address from the rental's `endpointId`; health (`/ping`: ready, loading, starting, refused); `wake` (asks until ready or the time limit); the month's limit check; the cost line and estimate; ledger rows (`rentals-ledger.json`, marked as estimates); `current` (the endpoint in the Rented brain slot, for the chat path); making an endpoint on RunPod (`plan_of`, `pool_for`, `create_body`, `made`, API v2 through `Fetch::send_web`); a cached Hugging Face model (`hf_repo`, `model_reference`, `cached_dir`, `save_input`, `attach_model`, RunPod GraphQL `saveEndpoint`); GET /api/serverless, POST /api/serverless/wake, /status, /create |
 | `rent.rs` | The rental list it reads (service `runpod-serverless`); keeps `storagePerMonth`, `idleSeconds` and RunPod's own `address` when set; `add_made`, `*_pub` helpers for serverless.rs |
 
 Doc: [docs/serverless-runpod.md](../../docs/serverless-runpod.md). Handoff:

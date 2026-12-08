@@ -9,7 +9,7 @@ use crate::{home, Brain, Call, Reply};
 use serde_json::{json, Map, Value};
 
 /// The keys, flat: a dot means a key inside an object ("llamacpp.port" is config.llamacpp.port).
-pub const KEYS: &[&str] = &["host", "port", "llamacpp.port", "gpuVramGB", "comfy", "maestro", "readRoots", "readOnlyRoots", "remote.bindAddress", "projects", "fileSearch", "fileSearchFolders", "fileSearchSkip"];
+pub const KEYS: &[&str] = &["host", "port", "llamacpp.port", "gpuVramGB", "comfy", "maestro", "readRoots", "readOnlyRoots", "remote.bindAddress", "projects", "labChat", "fileSearch", "fileSearchFolders", "fileSearchSkip"];
 
 fn get_path<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     key.split('.').try_fold(v, |v, k| v.get(k))
@@ -80,6 +80,11 @@ pub fn check(key: &str, v: &Value) -> Result<Value, String> {
             }
             Ok(v.clone())
         }
+        // Lab tools in chat (agent/lab_tools.rs): Lightsmith's own, read fresh at every chat turn, so it applies at once.
+        "labChat" => match v {
+            Value::Bool(_) | Value::Null => Ok(v.clone()),
+            _ => bad("must be true or false"),
+        },
         // Instant file search (file_index.rs): Lightsmith's own, read fresh on every call, so it applies at once.
         "fileSearch" => match v {
             Value::Bool(_) | Value::Null => Ok(v.clone()),

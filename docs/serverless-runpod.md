@@ -38,6 +38,15 @@ default):
   the network volume holding the model. The cost line shows before the press; making it costs nothing until a
   worker runs. Unproven in our lab, as we have yet to test: the v2 field names come from RunPod's published spec
   (read 7 Dec 2026), and the GPU catalog's shape is read defensively.
+- **Hugging Face model** (in the same form): instead of a network volume, type the model as `owner/name` and,
+  when it holds several quants, the file's name under Model file. After the create, the app attaches it as RunPod's
+  cached model (GraphQL `saveEndpoint` with `modelReferences`, the call RunPod's console and runpodctl use; REST
+  v2 has no field for it), then checks the endpoint is still a load balancer. RunPod fetches the model onto its
+  hosts (`/runpod-volume/huggingface-cache/hub/models--owner--name/...`); the worker finds the file there through
+  `MODEL_DIR` and `MODEL_FILE`. A private model needs the saved `HF_TOKEN`: it goes to RunPod as the endpoint's
+  `HF_TOKEN` setting, and the cost line says so before the press. If the attach fails, the endpoint stays made and
+  the message says what to do. Unproven in our lab, as we have yet to test: the GraphQL round trip on a load
+  balancing endpoint, and how RunPod bills a cached model's storage.
 
 Wake asks the endpoint's `/ping` until a worker answers, RunPod refuses (wrong key, no such endpoint), or the time
 limit runs out (Online services' minutes limit, or 20 minutes). It refuses to start when this month's limit is

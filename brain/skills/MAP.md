@@ -26,6 +26,7 @@ name adds one. Files over 64 KB are skipped; a guide is cut at 6000 characters.
 | `review.md` | review | reviewer | yes: at the end of the reviewer's job (High, Max) |
 | `housekeeping.md` | housekeeping | housekeeping | yes: after the note-taker line |
 | `routine.md` | routine | a routine's "Ask the brain" step | yes: after the step's own line |
+| `extract-facts.md` | extract-facts | the Library's Pull out facts (`library_facts.rs`) | yes: the rules in every passage's prompt (built-in one when skills are off) |
 | `coding.md` | coding | tinker | not yet: that job's own brain isn't ported |
 | `research.md` | research | scout | not yet |
 | `spreadsheets.md` | spreadsheets | ledger | not yet |
