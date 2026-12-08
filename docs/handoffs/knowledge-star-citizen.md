@@ -71,6 +71,14 @@ game: `python sc_install_rows.py [game folder]`, fetch the wiki to wiki.json, th
   topics, locked files).
 - Not yet checked in the app.
 
+## On by default with the plugin (Dec 8, 2026)
+
+- The lookup tool reaches the model whenever an installed plugin ships facts. No switch is needed for TACCO's ships.
+- The `knowledgeLookup` setting adds the knowledge library, Topics and older chat on top of plugin facts.
+- Quiz with lookup (Qwen4-35B-A3B, low effort): 99/100. Alone: 12/100. One miss: Hurricane crew (the fact said 2, the model answered 1).
+- Next: fix the install reader's shields, hull and length counting. The quiz grader counts "two-seat" as "two", so check close calls by hand.
+- Not yet checked in the app.
+
 ## Code map
 
 - [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup"
