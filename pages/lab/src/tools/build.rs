@@ -6,6 +6,7 @@
 pub mod heal;
 pub mod recipe;
 pub mod save;
+pub mod squeeze;
 pub mod spec_form;
 pub mod wicktrim;
 
@@ -61,6 +62,10 @@ pub struct Build {
     copied: bool,
     /// The recipe a Run again copied from (shows what changed until Done comparing).
     pub again_was: Value,
+    /// Target hardware: a rented GPU through the Forge instead of this computer.
+    pub rented: bool,
+    /// Cutting in steps, as typed.
+    steps_text: String,
     /// Heal after a cut: the form under a finished build job.
     pub heal: heal::Heal,
     /// The WickTrim job's own form.
@@ -74,6 +79,7 @@ impl Default for Build {
             show_recipe: false, msg: String::new(), note: String::new(), ask_unload: vec![], recipes: vec![], device: "here".into(), recipe_id: String::new(),
             applying: String::new(), applied: Value::Null, measures: vec![], picked: vec![], table: Value::Null, saved: String::new(), engine: Value::Null,
             saves: HashMap::new(), save_tables: HashMap::new(), view: Value::Null, edited: None, copied: false, again_was: Value::Null,
+            rented: false, steps_text: String::new(),
             heal: heal::Heal::default(), wick: wicktrim::Wick::default(),
         }
     }
@@ -458,7 +464,8 @@ impl Build {
                     changed = true;
                 }
             }
-            if !self.r.smaller.files.is_empty() {
+            changed |= self.squeeze_options(ui, full, size);
+            if !self.r.smaller.files.is_empty() || self.r.smaller.fit > 0.0 {
                 changed |= tick(ui, &mut self.r.smaller.measure, "Importance matrix (imatrix), recommended", "Measures which weights matter most on your calibration data, so the quantized files lose less. Adds a few minutes.", if self.r.lessons.kind == "none" { "Needs calibration data: choose a source in step 2." } else { "" });
             }
         }
@@ -495,6 +502,7 @@ impl Build {
                 });
             }
             if opt(ui, how == "busiest", "Top-k by activation", "Keeps the most-activated experts across all your calibration data.", "") { new_how = Some("busiest"); }
+            if opt(ui, how == "reap", "REAP scoring", "Keeps the experts that change the answer most: the router's weight times how much each expert writes, averaged per pick (REAP, arXiv 2510.13999). Lamplight reads your calibration data to measure it.", if engine { "" } else { "Needs Brain Engine (Lamplight) for its expert mass. Install it in Settings, Engines." }) { new_how = Some("reap"); }
             if opt(ui, how == "file", "Keep list from a file", "A keep list saved from an earlier prune (a *-keep.json).", "") { new_how = Some("file"); }
             if how == "file" {
                 ui.horizontal(|ui| { ui.label("Keep list file"); if ui.add(egui::TextEdit::singleline(&mut cut.file).desired_width(360.0)).lost_focus() { cut.file = cut.file.trim().trim_matches('"').to_string(); changed = true; } });
@@ -518,6 +526,27 @@ impl Build {
                     if ui.add(egui::DragValue::new(&mut k).range(used..=experts.saturating_sub(1).max(used))).changed() { cut.keep = k; changed = true; }
                 });
             });
+            let stepwise = cut.how == "busiest" || cut.how == "reap";
+            let mut in_steps = !cut.steps.is_empty();
+            if tick(ui, &mut in_steps, "Prune in steps", "Prunes a few experts at a time and ranks them again on the model left after each step, so every step judges the model as it is by then. Takes longer; each step's file is removed once the next is made.", if !stepwise { "Works with Top-k by activation or REAP scoring." } else if try_first { "Not with runtime expert masking first, which tests one keep list on the full model." } else { "" }) {
+                cut.steps = if in_steps { squeeze::first_step(experts, cut.keep) } else { vec![] };
+                self.steps_text = squeeze::steps_text(&cut.steps);
+                changed = true;
+            }
+            if !cut.steps.is_empty() {
+                if self.steps_text.is_empty() { self.steps_text = squeeze::steps_text(&cut.steps); }
+                ui.indent("steps", |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Experts per layer at each step before the last");
+                        if ui.add(egui::TextEdit::singleline(&mut self.steps_text).desired_width(140.0)).lost_focus() {
+                            let v = squeeze::parse_steps(&self.steps_text);
+                            if v != cut.steps { cut.steps = v; changed = true; }
+                            self.steps_text = squeeze::steps_text(&cut.steps);
+                        }
+                    });
+                    kit::muted(ui, &format!("Largest first, for example {}; the last step keeps {}.", squeeze::steps_text(&squeeze::first_step(experts, cut.keep.max(used))), cut.keep));
+                });
+            }
             let mut fold = cut.fold;
             if tick(ui, &mut fold, "Expert merging instead of dropping", "Merges each removed expert into the most similar kept expert, so some of what it knew stays. Slower than pruning; still needs a healing fine-tune.", if full == Some(false) { "Needs the full-precision file (F16 or BF16); this one is quantized." } else { "" }) { cut.fold = fold; changed = true; }
             if tick(ui, &mut try_first, "Runtime expert masking first", &format!("Evaluates {} with only the kept experts enabled, so you see the score before anything is pruned.", bname), if engine { "" } else { "Needs Brain Engine, which can disable experts at runtime. Install it in Settings, Engines." }) { try_stop = try_first; changed = true; }
@@ -529,10 +558,47 @@ impl Build {
         changed
     }
 
-    fn where_step(&mut self, ui: &mut Ui) {
+    /// More ways to squeeze at the same size (build/squeeze.rs). Returns true when the recipe changed.
+    fn squeeze_options(&mut self, ui: &mut Ui, full: bool, size: f64) -> bool {
+        let mut changed = false;
+        let dis = if full { "" } else { "Needs the full-precision file." };
+        let mut q2 = self.r.smaller.files.iter().any(|t| t == "Q2_K");
+        let hint = if size > 0.0 { format!("About {} GB from this model. For models of 35B and up, after a quality check; smaller models stay at Q4.", gb(size * recipe::type_share("Q2_K"))) } else { "For models of 35B and up, after a quality check; smaller models stay at Q4.".into() };
+        if tick(ui, &mut q2, "Q2_K", &hint, dis) {
+            self.r.smaller.files.retain(|x| x != "Q2_K");
+            if q2 { self.r.smaller.files.push("Q2_K".into()); } else { self.r.smaller.odd_q2 = false; }
+            changed = true;
+        }
+        changed |= tick(ui, &mut self.r.smaller.odd_q2, "Q2_0 for odd-shaped parts", "2-bit types pack rows of 256 numbers, so parts of another width (such as 640-wide experts) fall back to about 4.5 bits. Q2_0 packs rows of 64 and keeps them at 2 bits.", if !full { dis } else if !q2 { "Applies to the Q2_K file: tick Q2_K first." } else { "" });
+        let mut fit = self.r.smaller.fit > 0.0;
+        if tick(ui, &mut fit, "Bits by part: fit a size", "Makes one more file that lands on the size you set: every part is tried at each type and the mix that loses least is kept (llama-quantize --target-size, in Lamplight 48 and newer).", dis) {
+            self.r.smaller.fit = if fit { squeeze::fit_default(size) } else { 0.0 };
+            changed = true;
+        }
+        if self.r.smaller.fit > 0.0 {
+            ui.indent("fit", |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Size in GB");
+                    let mut g = self.r.smaller.fit;
+                    if ui.add(egui::DragValue::new(&mut g).range(0.5..=1000.0).speed(0.1).max_decimals(1)).changed() { self.r.smaller.fit = g; self.touch(); }
+                });
+            });
+        }
+        for (label, hint) in squeeze::NOT_YET { later(ui, label, hint); }
+        changed
+    }
+
+    fn where_step(&mut self, ui: &mut Ui, net: &mut Net) {
         widgets::heading(ui, "Target hardware");
-        opt(ui, true, "This computer", "Free. Uses this GPU and disk. You are asked before the chat model is unloaded, and jobs wait while Gaming mode is on.", "");
-        later(ui, "Rented GPUs", "One GPU, several in sequence, or several in parallel, with spending limits you set. Shown when hiring is on in Online services.");
+        if opt(ui, !self.rented, "This computer", "Free. Uses this GPU and disk. You are asked before the chat model is unloaded, and jobs wait while Gaming mode is on.", "") { self.rented = false; }
+        let hand = squeeze::forge_handoff(&self.r);
+        if opt(ui, self.rented, "A rented GPU (Forge)", "The cut, its healing fine-tune and the running files are made on one rented GPU, with the spending limits you set in the Forge.", if hand.is_none() { "Pick MoE expert pruning in step 3 first: the Forge makes cut models." } else { "" }) { self.rented = true; }
+        if let (true, Some(h)) = (self.rented, hand) {
+            ui.indent("rented", |ui| {
+                kit::muted(ui, &squeeze::forge_words(&h));
+                if kit::act(ui, Kind::Primary, "Open in the Forge", false) { net.hand("forge", h.clone()); }
+            });
+        }
     }
 
     fn test_step(&mut self, ui: &mut Ui, net: &mut Net) {
@@ -606,7 +672,7 @@ impl Build {
             if i + 1 < st.len() {
                 if kit::act(ui, Kind::Primary, "Next", self.r.from.is_empty()) { self.next(); }
             } else {
-                let ready = self.plan.is_object() && kit::strs(&self.plan, "problems").is_empty() && !busy;
+                let ready = self.plan.is_object() && kit::strs(&self.plan, "problems").is_empty() && !busy && !(self.rented && self.has("cut"));
                 if kit::act(ui, Kind::Primary, if busy { "The Lab is busy" } else { "Start" }, !ready || net.busy("start")) { self.start(net, false); }
             }
             if kit::act(ui, Kind::Secondary, if self.show_recipe { "Hide the recipe" } else { "Show the recipe" }, false) { self.show_recipe = !self.show_recipe; self.copied = false; }
@@ -762,7 +828,7 @@ impl Tool for Build {
             "cut" => {
                 let c = &data["cut"];
                 self.set_from(net, kit::s(c, "brain"));
-                self.r.smaller = recipe::Smaller { cut: Some(Cut { how: "file".into(), keep: kit::n(c, "experts") as u32, cover: 0.95, strong: vec![], file: kit::s(c, "file").to_string(), fold: false }), try_stop: true, ..Default::default() };
+                self.r.smaller = recipe::Smaller { cut: Some(Cut { how: "file".into(), keep: kit::n(c, "experts") as u32, cover: 0.95, strong: vec![], file: kit::s(c, "file").to_string(), fold: false, steps: vec![] }), try_stop: true, ..Default::default() };
                 self.job = "cut".into();
                 self.step = "smaller".into();
                 self.replan(net);
@@ -889,7 +955,7 @@ impl Tool for Build {
                 "brain" => self.brain_step(ui, net, lab),
                 "lessons" => self.lessons_step(ui, net, lab),
                 "smaller" => self.smaller_step(ui, net, lab),
-                "where" => self.where_step(ui),
+                "where" => self.where_step(ui, net),
                 _ => self.test_step(ui, net),
             });
             self.plan_check(ui);

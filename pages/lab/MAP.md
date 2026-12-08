@@ -14,9 +14,15 @@ have been mapped so far; add your part when you change it.
 | WickTrim job card's own form (budget, drift reference, expert cuts, lesson set) | src/tools/build/wicktrim.rs `Wick` | POST /api/lab/wicktrim/plan, /api/lab/wicktrim |
 | Forms drawn from a Models recipe spec: recipe state, settings, plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
 | Save result panel | src/tools/build/save.rs | /api/lab/save |
+| Cutting in steps, REAP, Q2_K and Q2_0 for odd shapes, bits by part, methods not here yet (`NOT_YET`), the hand-off of a cut recipe to the Forge | src/tools/build/squeeze.rs | (in the recipe) |
 
 Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictures with
 `SHOTS=dir cargo test --release -p lightsmith-page-lab --test heal_wicktrim -- --ignored`).
+
+## Forge (`src/tools/forge.rs`, `src/tools/forge/*.rs`)
+
+The form that writes a Forge plan (`form.rs`, including `score` and each model's `from`) and `receive` for a cut
+recipe from the Model builder. Tests: tests/forge.rs. Handoff: [cut-and-squeeze.md](../../docs/handoffs/cut-and-squeeze.md).
 
 ## Steps and pipelines (`src/tools/steps.rs`)
 

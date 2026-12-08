@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cut {
-    /// "cover", "busiest" or "file".
+    /// "cover", "busiest", "reap" or "file".
     pub how: String,
     /// Experts kept per layer; 0 = automatic (coverage only).
     pub keep: u32,
@@ -12,10 +12,12 @@ pub struct Cut {
     pub strong: Vec<String>,
     pub file: String,
     pub fold: bool,
+    /// Cutting in steps: the experts kept at each step before the last (`keep`), largest first. Empty: one cut.
+    pub steps: Vec<u32>,
 }
 
 impl Cut {
-    pub fn cover() -> Self { Cut { how: "cover".into(), keep: 0, cover: 0.95, strong: vec![], file: String::new(), fold: false } }
+    pub fn cover() -> Self { Cut { how: "cover".into(), keep: 0, cover: 0.95, strong: vec![], file: String::new(), fold: false, steps: vec![] } }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +32,10 @@ pub struct Smaller {
     pub measure: bool,
     pub try_first: bool,
     pub try_stop: bool,
+    /// Bits by part: one more running file that fits this many GB (0: off).
+    pub fit: f64,
+    /// Q2_0 for the odd-shaped parts of 2-bit files.
+    pub odd_q2: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -61,14 +67,19 @@ impl Recipe {
                 let mut o = json!({ "how": c.how, "keep": c.keep, "file": c.file });
                 if c.how == "cover" { o["cover"] = json!(c.cover); o["strong"] = json!(c.strong); }
                 if c.fold { o["fold"] = json!(true); }
+                if !c.steps.is_empty() { o["steps"] = json!(c.steps); }
                 o
             }
         };
         let mut lessons = json!({ "kind": self.lessons.kind, "file": self.lessons.file, "chunks": self.lessons.chunks });
         if self.lessons.kind == "set" { lessons["set"] = json!(self.lessons.set); }
+        let mut smaller = json!({ "sight": self.smaller.sight, "hearing": self.smaller.hearing, "cut": cut, "files": self.smaller.files, "measure": self.smaller.measure, "try": self.smaller.try_first, "tryStop": self.smaller.try_stop });
+        // Lightsmith's own squeeze options go only when set, so a recipe without them keeps Bob's exact shape.
+        if self.smaller.fit > 0.0 { smaller["fit"] = json!(self.smaller.fit); }
+        if self.smaller.odd_q2 { smaller["oddQ2"] = json!(true); }
         json!({
             "template": self.template, "name": self.name, "from": self.from, "lessons": lessons,
-            "smaller": { "sight": self.smaller.sight, "hearing": self.smaller.hearing, "cut": cut, "files": self.smaller.files, "measure": self.smaller.measure, "try": self.smaller.try_first, "tryStop": self.smaller.try_stop },
+            "smaller": smaller,
             "test": { "compare": self.compare }
         })
     }
@@ -85,11 +96,12 @@ impl Recipe {
             strong: list(c, "strong"),
             file: st(c, "file"),
             fold: bo(c, "fold"),
+            steps: c.get("steps").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).filter(|x| *x > 0.0).map(|x| x as u32).collect()).unwrap_or_default(),
         });
         Recipe {
             template: st(v, "template"), name: st(v, "name"), from: st(v, "from"),
             lessons: Lessons { kind: { let k = st(&l, "kind"); if k.is_empty() { d.lessons.kind.clone() } else { k } }, file: st(&l, "file"), set: st(&l, "set"), chunks: l.get("chunks").and_then(Value::as_f64).map(|x| x as u32).unwrap_or(d.lessons.chunks) },
-            smaller: Smaller { sight: bo(&s, "sight"), hearing: bo(&s, "hearing"), cut, files: list(&s, "files"), measure: bo(&s, "measure"), try_first: bo(&s, "try"), try_stop: s.get("tryStop").and_then(Value::as_bool).unwrap_or(true) },
+            smaller: Smaller { sight: bo(&s, "sight"), hearing: bo(&s, "hearing"), cut, files: list(&s, "files"), measure: bo(&s, "measure"), try_first: bo(&s, "try"), try_stop: s.get("tryStop").and_then(Value::as_bool).unwrap_or(true), fit: s.get("fit").and_then(Value::as_f64).filter(|x| *x > 0.0).unwrap_or(0.0), odd_q2: bo(&s, "oddQ2") },
             compare: v.get("test").and_then(|t| t.get("compare")).and_then(Value::as_bool).unwrap_or(true),
         }
     }
@@ -124,7 +136,7 @@ pub fn has_part(job_id: &str, part: &str) -> bool { job(job_id).map(|j| j.parts.
 pub fn type_label(t: &str) -> String {
     match t { "Q4_K_M" => "Q4_K_M (recommended)".into(), "Q3_K_M" => "Q3_K_M (targets with 8 GB or less)".into(), o => o.to_string() }
 }
-pub fn type_share(t: &str) -> f64 { match t { "Q4_K_M" => 0.3, "Q5_K_M" => 0.36, "Q6_K" => 0.41, "Q8_0" => 0.53, "Q3_K_M" => 0.25, _ => 0.3 } }
+pub fn type_share(t: &str) -> f64 { match t { "Q4_K_M" => 0.3, "Q5_K_M" => 0.36, "Q6_K" => 0.41, "Q8_0" => 0.53, "Q3_K_M" => 0.25, "Q2_K" => 0.2, _ => 0.3 } }
 
 // ---- templates (public/lab-templates.js) ----
 
@@ -174,10 +186,10 @@ pub fn apply_template(r: &Recipe, t: &Template, keep_default: u32, full_size: bo
     out.lessons.kind = l.lessons.to_string();
     out.smaller = Smaller {
         sight: false, hearing: false,
-        cut: l.cut.map(|how| Cut { how: how.to_string(), keep: keep_default, cover: 0.95, strong: vec![], file: String::new(), fold: l.fold }),
+        cut: l.cut.map(|how| Cut { how: how.to_string(), keep: keep_default, cover: 0.95, strong: vec![], file: String::new(), fold: l.fold, steps: vec![] }),
         files: if full_size { l.files.iter().map(|x| x.to_string()).collect() } else { vec![] },
         measure: full_size && l.measure && !l.files.is_empty(),
-        try_first: false, try_stop: false,
+        try_first: false, try_stop: false, fit: 0.0, odd_q2: false,
     };
     out.compare = l.compare;
     if !brain_name.is_empty() { out.name = format!("{} {}", brain_name, t.title).chars().take(60).collect(); }
