@@ -1,0 +1,93 @@
+{
+  "id": "file-automations",
+  "title": "File automations",
+  "icon": "folder",
+  "view": "automations",
+  "data": {
+    "intro": "Routines for your folders. Tidying sorts files into subfolders by kind and can be undone; nothing is deleted.",
+    "routines": [
+      {
+        "file": "routines/tidy-downloads.json",
+        "needs": [
+          "files"
+        ],
+        "asks": [
+          {
+            "node": "n2",
+            "field": "folder",
+            "label": "Folder to tidy",
+            "kind": "folder",
+            "value": "",
+            "hint": "the whole path, like C:\\Users\\you\\Downloads"
+          },
+          {
+            "node": "n1",
+            "field": "days",
+            "label": "Day",
+            "kind": "days",
+            "value": "sat",
+            "hint": "like sat"
+          },
+          {
+            "node": "n1",
+            "field": "at",
+            "label": "Time",
+            "kind": "time",
+            "value": "10:00",
+            "hint": "24-hour clock, like 10:00"
+          }
+        ]
+      },
+      {
+        "file": "routines/new-files-log.json",
+        "needs": [
+          "files"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "folder",
+            "label": "Folder to watch",
+            "kind": "folder",
+            "value": "",
+            "hint": "the whole path of the folder"
+          },
+          {
+            "node": "n1",
+            "field": "pattern",
+            "label": "Only files like",
+            "kind": "text",
+            "value": "",
+            "hint": "like *.pdf; leave empty for every file",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "file": "routines/new-file-note.json",
+        "needs": [
+          "files"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "folder",
+            "label": "Folder to watch",
+            "kind": "folder",
+            "value": "",
+            "hint": "the whole path, like a shared Scans folder"
+          },
+          {
+            "node": "n1",
+            "field": "pattern",
+            "label": "Only files like",
+            "kind": "text",
+            "value": "",
+            "hint": "like *.pdf; leave empty for every file",
+            "optional": true
+          }
+        ]
+      }
+    ]
+  }
+}

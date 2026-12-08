@@ -1,0 +1,82 @@
+{
+  "bobRoutine": 1,
+  "id": "weekly-spreadsheet-report",
+  "name": "Weekly report from a spreadsheet",
+  "what": "Once a week, reads a spreadsheet you pick and saves a short report to spreadsheet-report.md: totals, what stands out, and anything that looks wrong.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.time",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "type": "weekly",
+        "days": "fri",
+        "at": "16:00"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "office_read",
+        "path": ""
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "brain",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "question": "This is a spreadsheet. Write a short report: what it tracks, the main totals, what stands out, and any cells that look wrong (blank where others have values, numbers far from the rest). Use a short list.",
+        "input": "{{n2.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "out.file",
+      "x": 880,
+      "y": 80,
+      "f": {
+        "name": "spreadsheet-report.md",
+        "text": "# Spreadsheet report ({{n1.at}})\n\n{{n3.answer}}",
+        "add": false
+      }
+    },
+    {
+      "id": "n5",
+      "kind": "out.chat",
+      "x": 1160,
+      "y": 80,
+      "f": {
+        "text": "This week's spreadsheet report is in spreadsheet-report.md.\n\n{{n3.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "then",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "out": "then",
+      "to": "n5"
+    }
+  ]
+}

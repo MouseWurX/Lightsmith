@@ -141,3 +141,13 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 | `engine_install.rs` | `install_overlay`: Lamplight's files on top of llama.cpp's tested build (b12359). |
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
+
+## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
+
+Lightsmith's own (Bob had none), off by default (config.json `fileSearch`). Details: [file_index/MAP.md](file_index/MAP.md).
+
+| File | What it holds |
+|---|---|
+| `file_index/mod.rs` | The settings (`plan`), the background thread (`Service`, `shared`, `start_if_on`), the route (`get_route`) and the find_files tool (`tool`, `tool_on`) |
+| `file_index/index.rs`, `fuzzy.rs` | The index and its search: fuzzy match, typos, ranking |
+| `file_index/walk.rs`, `store.rs` | Walking the folders (only changed ones after the first walk) and the copy kept on disk |

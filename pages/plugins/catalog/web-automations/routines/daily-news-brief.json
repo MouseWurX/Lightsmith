@@ -1,0 +1,65 @@
+{
+  "bobRoutine": 1,
+  "id": "daily-news-brief",
+  "name": "Daily news brief",
+  "what": "Every morning, searches the web for the topics you pick and posts a short brief with links in the Routines chat.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.time",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "type": "daily",
+        "at": "08:00"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "web_search",
+        "query": ""
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "brain",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "question": "These are web search results. Write a short news brief: up to five items, each one sentence with its link. Leave out results that are not news or are older than a few days. Say so if there is nothing new.",
+        "input": "{{n2.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "out.chat",
+      "x": 880,
+      "y": 80,
+      "f": {
+        "text": "News brief\n\n{{n3.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "then",
+      "to": "n4"
+    }
+  ]
+}

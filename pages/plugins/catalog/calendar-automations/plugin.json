@@ -1,0 +1,12 @@
+{
+  "id": "calendar-automations",
+  "name": "Calendar automations",
+  "version": "1.0.0",
+  "permissions": [
+    "brain"
+  ],
+  "pages": [
+    "pages/calendar-automations.json"
+  ],
+  "description": "Ready-made routines for your calendar: today's agenda each morning, a look at the week ahead, and what to prepare for today's meetings. Read-only."
+}

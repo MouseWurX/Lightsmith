@@ -1,0 +1,12 @@
+{
+  "id": "file-automations",
+  "name": "File automations",
+  "version": "1.0.0",
+  "permissions": [
+    "brain"
+  ],
+  "pages": [
+    "pages/file-automations.json"
+  ],
+  "description": "Ready-made routines for folders: tidy Downloads into subfolders each week, keep a log of new files, and a note when something lands in a folder you care about."
+}

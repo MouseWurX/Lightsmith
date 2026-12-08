@@ -35,6 +35,14 @@ libc = "0.2"
 # keypresses for the game (SendInput with scan codes) and its push-to-talk key (GetAsyncKeyState), views/copilot/keys.rs.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Time", "Win32_UI_Input_KeyboardAndMouse"] }
+# Windows' own text reader (Windows.Media.Ocr) and screen capture, for TACCO's target cycling.
+windows = { version = "=0.62.2", features = ["Media_Ocr", "Graphics_Imaging", "Security_Cryptography", "Storage_Streams", "Foundation", "Foundation_Collections", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+# Pictures of the automation pages for review (tests/shots.rs, ignored unless asked for): the CPU renderer
+# lightsmith-shot uses.
+egui_software_backend = { version = "=0.0.3", default-features = false, features = ["std"] }
+resvg = { version = "0.48", default-features = false }
 
 [[bin]]
 name = "lightsmith-make-catalog"

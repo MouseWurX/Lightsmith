@@ -1,0 +1,34 @@
+{
+  "bobRoutine": 1,
+  "id": "new-file-note",
+  "name": "Tell me when a file arrives",
+  "what": "Pops up a note when a new file turns up in a folder you pick, such as a scans or shared folder.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.file",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "folder": "",
+        "pattern": ""
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "out.tap",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "text": "New file: {{n1.name}}\n{{n1.path}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    }
+  ]
+}

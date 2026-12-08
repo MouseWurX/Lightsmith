@@ -156,6 +156,16 @@ See also: #chat
 
 # Pages
 
+## Activity {#activity}
+words: tasks queue jobs running now downloads pause resume stop retry reorder clear progress
+Activity lists every task, what the model is doing now, and downloads.
+
+- **Tasks**: every message you send in Chat becomes a task, and tasks run one at a time from the top. Open, Completed, Stopped or failed and All filter the list. Move up and Move down change what runs next; Pause holds a task, Resume continues it, Stop ends it, Try again starts a failed one over and Continue picks up an interrupted one. Remove takes a task off the list. Open Chat appears when a task waits for your approval.
+- **Downloads**: models and engines you download, with progress, speed and time left. The top one downloads first. Pause keeps what has downloaded; Cancel deletes the partly downloaded file. How many download at once is in Settings, Models.
+
+The badge at the top shows the model's state: Ready, Loading model or Working.
+See also: #chat, #models
+
 ## Files {#files}
 words: made files references shelf pictures characters scenes styles images documents audio preview show in folder
 Files has two tabs.
@@ -165,6 +175,18 @@ Files has two tabs.
 
 Mention a reference's name in chat to generate images or video from it. Each reference has notes for the details to keep, such as clothing or colours.
 See also: #chat
+
+## Instant file search {#file-search}
+words: find files by name everything locate index search fuzzy typo where is a file lost
+Instant file search lets the assistant find files and folders by name in milliseconds, even with typos or letters left out. Switch it on in Settings, Tools. It is off by default.
+
+- **What it covers**: your home folder, or the folders you pick in Folders to index, plus every readable folder. Hidden folders, program caches and temporary files are left out, and you can add more in Folders to leave out.
+- **What the assistant sees**: only files in its readable folders, never files that hold keys or passwords.
+- **How it stays current**: the first index takes from seconds to a few minutes, depending on the number of files. After that, only folders that changed are read again, every two minutes, and the index is kept on disk so a restart doesn't start over.
+- **Privacy**: the index stays on this computer. Switching the setting off deletes it.
+
+It finds names, not text inside files.
+See also: #tools, #privacy
 
 ## Models {#models}
 words: download catalog fit gguf default model roles role sets hugging face token add a model file this computer memory
