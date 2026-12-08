@@ -84,7 +84,7 @@ def fact(row, patch):
     if v["career"]:
         lines.append(f"Career: {v['career']}.")
     lo, hi = sorted(x for x in [v["crew_min"] or 1, v["crew_max"] or v["crew_min"] or 1])
-    lines.append(f"Crew: {lo}." if lo == hi else f"Crew: {lo} to {hi}.")
+    lines.append(f"Minimum crew: {lo}." if lo == hi else f"Minimum crew: {lo}. Maximum crew: {hi}.")
     lines.append(f"Cargo: {num(v['cargo'])} SCU." if v["cargo"] else "No cargo grid.")
     if v["scm"]:
         lines.append(f"Speed: {num(v['scm'])} m/s in SCM, {num(v['max'])} m/s at most.")
