@@ -41,6 +41,13 @@ Lamplight PR 76 (patch 0303, on lamplight-next, not in Lamplight 48): `LAMPLIGHT
 RunPod's check on the health answerer (8081, /ping). When the image moves to a release with 0303: set
 `serverless::LAMPLIGHT_DIRECT_HEALTH` to true (RunPod then asks 8080 /health; start.sh skips the answerer).
 
+## Worker image build (Dec 7)
+
+The first `worker-image.yml` run failed: `ghcr.io/ggml-org/llama.cpp:server-cuda-b12359` does not exist. Since v1.0.0
+llama.cpp tags its images `server-cuda13-v1.0.0-b12359-b1b770d` (also `cuda12`). Lamplight 48's `libggml-cuda.so`
+links CUDA 13 (`libcudart.so.13`), so the base is the `cuda13` one. CUDA 13 needs an NVIDIA driver 580 or newer on
+the RunPod host; unproven in our lab, as we have yet to test. The Lamplight release downloads without a sign-in.
+
 ## What failed or is unknown
 
 - The estimate counts the time Lightsmith saw the worker up plus the idle timeout (5 seconds unless the endpoint's

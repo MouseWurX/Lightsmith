@@ -8,7 +8,7 @@
 # answerer. See README.md beside this file.
 
 # Lamplight's llama.cpp base build (Lamplight 48: b12359). Declared before the first FROM so the second can use it.
-ARG LLAMACPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda-b12359
+ARG LLAMACPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda13-v1.0.0-b12359-b1b770d
 
 FROM rust:1-slim-bookworm AS health
 WORKDIR /src

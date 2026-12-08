@@ -7,7 +7,7 @@ A RunPod serverless worker that runs a big open model with Lamplight, for Lights
 What is in the image:
 
 - A **Lamplight release as published** (default Lamplight 48, `lamplight-48b12359-linux-x64.tar.gz`), put over
-  llama.cpp's own CUDA server image of the same base build (`server-cuda-b12359`), as Lamplight installs over the
+  llama.cpp's own CUDA server image of the same base build (`server-cuda13-v1.0.0-b12359-b1b770d`; Lamplight 48's CUDA library needs CUDA 13), as Lamplight installs over the
   official build. Checked against its SHA-256. Nothing from the engine is patched, rebuilt or copied into this
   repository. Lamplight 48 has no grow-load and no draft-MTP fix: keep `--spec-type draft-mtp` off on Qwen 4.
 - **lightsmith-runpod-health** (`health/`): answers RunPod's health check on `PORT_HEALTH`. RunPod wants 204 while a
@@ -41,7 +41,8 @@ From the repository root:
     docker build -f cloud/runpod-worker/Dockerfile -t lightsmith-lamplight-worker .
 
 Another release: `--build-arg LAMPLIGHT_TAG=lamplight-<N>b<base>` with `--build-arg
-LLAMACPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda-b<base>`; pin with `--build-arg LAMPLIGHT_SHA256=...`. The
+LLAMACPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda13-v1.0.0-b<base>-<commit>`
+(llama.cpp's tag names since v1.0.0; pick `cuda13` or `cuda12` to match what the release's `libggml-cuda.so` links); pin with `--build-arg LAMPLIGHT_SHA256=...`. The
 Lamplight release must be downloadable without a sign-in for the build to fetch it.
 
 RunPod can also build it straight from this repository (endpoint, Deploy from GitHub, Dockerfile path
