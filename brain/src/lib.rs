@@ -23,6 +23,8 @@ pub mod days;
 pub mod everyday;
 pub mod files;
 pub mod forge;
+pub mod forge_ways;
+pub mod forge_run;
 pub mod games;
 pub mod hands;
 pub mod hash;
@@ -41,6 +43,10 @@ pub mod js;
 pub mod knowledge;
 pub mod library;
 pub mod skills;
+pub mod library_get;
+pub mod lab_bench_import;
+pub mod lab_harbor;
+pub mod library_embed;
 pub mod logbook;
 pub mod engine_keeper;
 pub mod loops;
@@ -427,6 +433,10 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/import", handle: library::post_import },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/switch", handle: library::post_switch },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/remove", handle: library::post_remove },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/folder", handle: library_get::post_folder },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/meaning", handle: library_embed::post_meaning },
+    Route { group: "knowledge", method: "GET", path: "/api/knowledge/sources", handle: library_get::get_sources },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/sources/get", handle: library_get::post_get },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },
     Route { group: "models", method: "GET", path: "/api/models", handle: models::get_models },
     Route { group: "models", method: "GET", path: "/api/roles", handle: models::get_roles },
@@ -496,6 +506,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-writes", method: "POST", path: "/api/lab/engine", handle: lab_jobs::engine },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/forge/allow", handle: lab_jobs::forge_allow },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/import", handle: lab_jobs::mypack_import },
+    Route { group: "lab-writes", method: "POST", path: "/api/lab/benchmarks/import", handle: lab_bench_import::post_import },
+    Route { group: "lab-writes", method: "GET", path: "/api/lab/benchmarks/sets", handle: lab_bench_import::get_sets },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/mypack/delete", handle: lab_jobs::mypack_delete },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/challenge/log", handle: lab_jobs::challenge_log },
     Route { group: "lab-writes", method: "POST", path: "/api/lab/set", handle: lab_jobs::set_view },
@@ -537,10 +549,15 @@ pub const ROUTES: &[Route] = &[
     // stopping a run and looking up Hugging Face stay Node's.
     Route { group: "forge", method: "GET", path: "/api/lab/forge", handle: forge::get_forge },
     Route { group: "forge", method: "POST", path: "/api/lab/forge/card", handle: forge::post_card },
+    // The rental watchdog's own files (forge_ways.rs): download floor, quiet stop, why a run stopped. New in Lightsmith.
+    Route { group: "forge", method: "GET", path: "/api/lab/forge/watchdog", handle: forge_ways::get_watchdog },
     // Lightsmith-only: every model family and which ways the Forge can train it (lab_train.rs).
     Route { group: "forge", method: "GET", path: "/api/lab/train-families", handle: lab_train::get_families },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/plan", handle: forge::post_plan },
     Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/save", handle: forge::post_save },
+    // Starting and stopping a run from Lightsmith's own Lab (forge_run.rs): the purchase card's press, and Stop.
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/start", handle: forge_run::post_start },
+    Route { group: "forge-writes", method: "POST", path: "/api/lab/forge/stop", handle: forge_run::post_stop },
     // Rented brains (rent.rs): Settings' Online services page and the Rented brain slot. Cut-over: the machines
     // running, the leftovers found at start, the Hire it cards and approval and the ledger are Node's memory (Rust gives
     // a Node that has hired nothing since it started). Nothing here starts or stops a machine; Find it and Check the

@@ -228,14 +228,14 @@ fn not_ported(why: &str) -> Reply {
 pub fn forge_live(cfg: &Value) -> Result<Value, Reply> {
     let lr = lab_dir(cfg);
     let Some(rec) = js::read_json_strict(&lr.join("forge-live.json")).filter(|r| truthy(Some(r))) else { return Ok(Value::Null) };
-    if js::number(get(&rec, "pid")) > 0.0 {
-        return Err(not_ported("a Forge run started from the Lab is on record with its process (whether it still runs is this computer's to say, and Node keeps its record)"));
-    }
+    let pid = js::number(get(&rec, "pid"));
+    // Lightsmith starts the Forge itself (forge_run.rs): a run is going while its process is.
+    let running = pid > 0.0 && pid < u32::MAX as f64 && crate::forge_run::alive(pid as u32);
     let tail: Vec<String> = match get(&rec, "log") {
         Some(Value::String(l)) => text(Path::new(l)).map(|t| nonblank_lines(&t)).map(|a| a[a.len().saturating_sub(12)..].iter().map(|x| scrub(x)).collect()).unwrap_or_default(),
         _ => vec![],
     };
-    if let Some(Value::String(run)) = get(&rec, "run").filter(|v| truthy(Some(v))) {
+    if let Some(Value::String(run)) = get(&rec, "run").filter(|v| truthy(Some(v)) && !running) {
         let state = js::read_json_strict(&lr.join("runs").join(run).join("run.json")).and_then(|r| r.get("state").cloned());
         if state == Some(json!("running")) {
             return Err(not_ported("a Forge run that ended is still marked running in its run record (Node writes its end and cost while answering)"));
@@ -247,7 +247,7 @@ pub fn forge_live(cfg: &Value) -> Result<Value, Reply> {
             o.insert(k.into(), v.clone());
         }
     }
-    o.insert("running".into(), json!(false));
+    o.insert("running".into(), json!(running));
     for k in ["hours", "dollars"] {
         if let Some(v) = get(&rec, k) {
             o.insert(k.into(), v.clone());
@@ -314,7 +314,7 @@ fn forge_view(b: &Brain, cfg: &Value) -> Result<Value, Reply> {
     let t = &tables()["forge"];
     Ok(json!({
         "live": live, "allowed": cfg.get("labForgeStart") == Some(&json!(true)), "hasKey": has_key(b, cfg),
-        "methods": t["methods"], "leftOut": t["leftOut"], "found": !dir.is_empty(),
+        "methods": crate::forge_ways::methods(&t["methods"], &dir), "leftOut": t["leftOut"], "found": !dir.is_empty(),
         "looked": if dir.is_empty() { forge_candidates(cfg, &b.machine) } else { vec![] },
         "runs": forge_runs(&dir), "brains": brains, "plans": plans, "saved": saved, "keepFiles": keep, "lessonSets": sets, "skills": skills,
     }))
@@ -616,6 +616,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     plan.insert("run".into(), json!(if run.is_empty() { "lab-plan".to_string() } else { run }));
     let rung_in: Vec<Value> = get(form, "rungs").and_then(Value::as_array).map(|a| a.iter().take(4).cloned().collect()).unwrap_or_default();
     let mut rungs: Vec<Map<String, Value>> = vec![];
+    let mut folded = false;
     for (i, r) in rung_in.iter().enumerate() {
         if r.is_null() {
             return Err(type_error_null("name"));
@@ -659,6 +660,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
                 }
             },
         }
+        folded |= crate::forge_ways::fold_rung(r, &mut out);
         rungs.push(out);
     }
     // Lightsmith: a run that only trains the whole model (train_teacher) makes no cut models.
@@ -1048,6 +1050,7 @@ pub fn make_forge_plan(form: &Value, base: &Value, keep: &[Value], sets: &[Set],
     let ways_v = form.get("ways");
     let ways = if truthy(ways_v) { ways_v.unwrap().clone() } else { json!({}) };
     ways_to_plan(&ways, &mut plan, &mut problems, &mut notes, pairs, &rungs);
+    crate::forge_ways::ways_to_plan(form, folded, &js::string_or_empty(pick.as_ref()), &mut plan, &mut problems, &mut notes);
     let grpo = plan.get("grpo").and_then(|g| g.get("hours")).map(|h| js::number(Some(h)));
     let rung_hours: f64 = rungs.iter().fold(0.0, |a, r| a + js::number(r.get("hours")));
     let hours = js::round(rung_hours + train_hours + 1.5 + grpo.map_or(0.0, |g| g * rungs.len() as f64));
@@ -1352,7 +1355,7 @@ pub fn post_allow(b: &Brain, c: &Call) -> Reply {
 }
 
 /// lab-forge.js onDrive: what the Forge says is on its drive.
-fn on_drive(dir: &str) -> Vec<String> {
+pub fn on_drive(dir: &str) -> Vec<String> {
     js::read_json_strict(&Path::new(dir).join("out").join("forge").join("drive.json")).and_then(|j| get(&j, "models").and_then(Value::as_array).map(|a| a.iter().map(|x| js::string(Some(x))).collect())).unwrap_or_default()
 }
 
@@ -1451,7 +1454,10 @@ pub fn post_card(b: &Brain, c: &Call) -> Reply {
         found && Path::new(&dir).join("forge").join("senses.mjs").exists(),
         &crate::lab_train::support(&dir),
     ) {
-        Ok(p) => p,
+        Ok(mut p) => {
+            p.extend(crate::forge_ways::waiting_problems(&plan, &dir, found));
+            p
+        }
         Err(e) => return Reply::err(400, &e),
     };
     let brains = match get(&plan, "rungs") {

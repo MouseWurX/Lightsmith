@@ -72,10 +72,10 @@ pub struct EngineLink {
 
 impl Link for EngineLink {
     fn loaded(&self, model: &str, ctx: Option<u64>) -> bool {
-        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false })
+        self.engines.main.is_loaded(model, &crate::engine::Opts { ctx, cpu: false, embed: false })
     }
     fn ensure(&self, model: &str, ctx: Option<u64>, loading: &mut dyn FnMut(u64, Option<String>)) -> Result<(), String> {
-        let o = crate::engine::Opts { ctx, cpu: false };
+        let o = crate::engine::Opts { ctx, cpu: false, embed: false };
         if self.engines.main.is_loaded(model, &o) {
             return Ok(());
         }

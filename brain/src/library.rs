@@ -265,6 +265,7 @@ fn opened() -> &'static Mutex<HashMap<PathBuf, Arc<Open>>> {
 }
 
 fn forget(pack_dir: &Path) {
+    crate::library_embed::forget(&pack_dir.join("meaning"));
     opened().lock().unwrap_or_else(|e| e.into_inner()).remove(pack_dir);
 }
 
@@ -343,6 +344,46 @@ pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     hits
 }
 
+/// Every piece of the pack at `pack_dir` as (id, title, text), in index order: what meaning search embeds.
+pub fn pieces(pack_dir: &Path) -> Result<Vec<(String, String, String)>, String> {
+    let o = open(pack_dir)?;
+    let f = fields_of(&o.index.schema()).ok_or("the pack's index is from another version")?;
+    let searcher = o.reader.searcher();
+    let mut out = Vec::new();
+    for seg in searcher.segment_readers() {
+        let store = seg.get_store_reader(64).map_err(|e| e.to_string())?;
+        for doc in seg.doc_ids_alive() {
+            let Ok(d) = store.get::<TantivyDocument>(doc) else { continue };
+            let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            out.push((g(f.id), g(f.title), g(f.text)));
+        }
+    }
+    Ok(out)
+}
+
+/// The pieces of one pack with these ids, in the order given, each scored as given (meaning search's results).
+pub fn hits_by_id(lib: &Path, p: &Pack, ids: &[(String, f32)]) -> Vec<Hit> {
+    let Ok(o) = open(&lib.join(&p.id)) else { return Vec::new() };
+    let Some(f) = fields_of(&o.index.schema()) else { return Vec::new() };
+    let searcher = o.reader.searcher();
+    let mut out = Vec::new();
+    for (id, score) in ids {
+        let q = tantivy::query::TermQuery::new(tantivy::Term::from_field_text(f.id, id), tantivy::schema::IndexRecordOption::Basic);
+        let Ok(top) = searcher.search(&q, &TopDocs::with_limit(1).order_by_score()) else { continue };
+        let Some((_, addr)) = top.into_iter().next() else { continue };
+        let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
+        let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        out.push(Hit {
+            fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), licence: g(f.licence) },
+            pack: p.id.clone(),
+            pack_name: p.name.clone(),
+            kind: p.kind.clone(),
+            score: *score,
+        });
+    }
+    out
+}
+
 /// Whether any pack is installed and on (the lookup tool is offered for the library only then).
 pub fn any_on(lib: &Path, cfg: &Value) -> bool {
     packs(lib).0.iter().any(|p| pack_on(cfg, &p.id))
@@ -364,8 +405,19 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
     let cfg = b.cfg();
     let lib = dir(&b.home);
     let (list, problems) = packs(&lib);
-    let rows: Vec<Value> = list.iter().map(|p| { let mut v = p.to_json(); v["on"] = json!(pack_on(&cfg, &p.id)); v }).collect();
-    crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "folder": lib.to_string_lossy(), "problems": problems }))
+    let jobs = crate::library_get::jobs().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let rows: Vec<Value> = list
+        .iter()
+        .map(|p| {
+            let mut v = p.to_json();
+            v["on"] = json!(pack_on(&cfg, &p.id));
+            v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
+            v["job"] = jobs.get(&p.id).cloned().unwrap_or(Value::Null);
+            v
+        })
+        .collect();
+    let model = crate::library_embed::model_of(&cfg);
+    crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "folder": lib.to_string_lossy(), "problems": problems }))
 }
 
 /// POST /api/knowledge/packs/import {id, name, kind, licence, source, file}: builds a pack from a fact file (JSON

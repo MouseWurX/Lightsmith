@@ -274,6 +274,10 @@ pub fn after_use(b: &Brain, cfg: &Value, t: &Target, busy_ms: f64) {
 /// RunPod's API (REST v2). v1 (rest.runpod.io) was retired on 15 Nov 2026.
 pub const API: &str = "https://api.runpod.io/v2";
 
+/// Whether the worker's Lamplight answers RunPod's health check itself (patch 0303, not in Lamplight 48 or 49, the
+/// worker image's default). Off until the image moves to a release that has it.
+pub const LAMPLIGHT_DIRECT_HEALTH: bool = false;
+
 /// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, the health answerer on 8081.
 pub const WORKER_PORTS: [&str; 2] = ["8080/http", "8081/http"];
 
@@ -359,7 +363,11 @@ pub fn card_names(card: &str) -> Vec<String> {
 /// The body of POST /v2/endpoints: a load balancing endpoint that runs the worker image, no workers until asked
 /// (pay only while it works), at most one.
 pub fn create_body(p: &Plan, pool: &str) -> Value {
-    let mut env = json!({ "PORT": "8080", "PORT_HEALTH": "8081", "HEALTH_CHECK_PATH": "/ping", "CONTEXT": p.context.to_string() });
+    // Lamplight 48 and 49 answer 503 while loading, so RunPod asks the worker's health answerer on 8081. A Lamplight release
+    // with patch 0303 answers 204 itself (LAMPLIGHT_HEALTH_LOADING=204): then set LAMPLIGHT_DIRECT_HEALTH to true and
+    // RunPod asks llama-server's /health on 8080 directly.
+    let (health_port, health_path) = if LAMPLIGHT_DIRECT_HEALTH { ("8080", "/health") } else { ("8081", "/ping") };
+    let mut env = json!({ "PORT": "8080", "PORT_HEALTH": health_port, "HEALTH_CHECK_PATH": health_path, "LAMPLIGHT_HEALTH_LOADING": "204", "CONTEXT": p.context.to_string() });
     if !p.model_path.is_empty() {
         env["MODEL_PATH"] = json!(p.model_path);
     }
@@ -803,6 +811,8 @@ mod tests {
         assert_eq!(b["gpu"], json!({ "pools": ["HOPPER_141"], "count": 1 }));
         assert_eq!(b["env"]["MODEL_PATH"], "/runpod-volume/flash.gguf");
         assert_eq!(b["env"]["PORT_HEALTH"], "8081");
+        assert_eq!(b["env"]["HEALTH_CHECK_PATH"], "/ping");
+        assert_eq!(b["env"]["LAMPLIGHT_HEALTH_LOADING"], "204");
         assert_eq!(b["networkVolumes"], json!(["vol_xyz"]));
         assert_eq!(b["name"], "lightsmith-flash-next");
         assert!(b.get("env").unwrap().as_object().unwrap().keys().all(|k| !k.contains("KEY")), "no key goes to the endpoint");

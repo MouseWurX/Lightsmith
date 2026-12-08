@@ -951,7 +951,7 @@ fn install_overlay(job: &Job, e: &Value) -> Res<(String, String)> {
     let (base_rel, base_asset) = releases::find_release(job.outside, job.m, &b, job.nvidia)?;
     let (own_rel, own_asset) = releases::find_release(job.outside, job.m, e, job.nvidia)?;
     let own_tag = js::string(get(&own_rel, "tag_name"));
-    if !truthy(get(&own_rel, "prerelease")) && !own_tag.starts_with("brain-engine-") {
+    if !truthy(get(&own_rel, "prerelease")) && !own_tag.starts_with("brain-engine-") && !own_tag.starts_with("lamplight-") {
         return Err(format!("{name}'s release isn't the one I expect. Stopped."));
     }
     let base_name = js::string(get(&base_asset, "name"));
