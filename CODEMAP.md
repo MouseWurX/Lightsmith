@@ -38,6 +38,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
+- [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).
 - [files-page.md](docs/handoffs/files-page.md): Files page.
 - [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.

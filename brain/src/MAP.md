@@ -143,7 +143,7 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 
-Lightsmith's own (Bob had none), off by default (config.json `fileSearch`). Details: [file_index/MAP.md](file_index/MAP.md).
+Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false switches it off). Details: [file_index/MAP.md](file_index/MAP.md).
 
 | File | What it holds |
 |---|---|

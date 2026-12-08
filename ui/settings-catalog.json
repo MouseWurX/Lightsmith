@@ -2823,7 +2823,7 @@
       "label": "Instant file search",
       "description": "Finds files and folders by name as you type, typos allowed, for you and the assistant. Keeps a private index of your folders on this computer.",
       "type": "switch",
-      "default": false
+      "default": true
     },
     {
       "key": "fileSearchFolders",

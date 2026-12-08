@@ -445,7 +445,7 @@ pub struct Groups {
     lab: bool,
     /// Lightsmith's run_code is offered at the front desk (Code sandbox on, `with_run_code`).
     run_code: bool,
-    /// Lightsmith's find_files is offered after list_folder (Instant file search on, `with_find_files`).
+    /// Lightsmith's find_files is offered after list_folder (Instant file search on, the default; `with_find_files`).
     find_files: bool,
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
@@ -490,10 +490,11 @@ impl Groups {
         }
         self
     }
-    /// Lightsmith's own: with Instant file search (fileSearch) on, find_files is offered right after list_folder. With
-    /// it off, nothing changes. Kept apart from `start` for the same reason as `with_run_code`.
+    /// Lightsmith's own: with Instant file search on (the default; `fileSearch: false` turns it off), find_files is
+    /// offered right after list_folder. With it off, nothing changes. Kept apart from `start` for the same reason as
+    /// `with_run_code`.
     pub fn with_find_files(mut self, env: &Env) -> Groups {
-        self.find_files = on(&env.cfg, "/fileSearch");
+        self.find_files = crate::file_index::is_on(&env.cfg);
         self
     }
     /// The groups this computer has, in Node's order.
@@ -867,7 +868,7 @@ mod tests {
         env.cfg["fileSearch"] = json!(false);
         let off = names(&env);
         assert!(!off.iter().any(|n| n == "find_files"));
-        env.cfg["fileSearch"] = json!(true);
+        env.cfg.as_object_mut().unwrap().remove("fileSearch");
         let on = names(&env);
         let at = on.iter().position(|n| n == "list_folder").unwrap();
         assert_eq!(on[at + 1], "find_files");

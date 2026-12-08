@@ -242,6 +242,80 @@ pub fn clean_error(e: &str) -> String {
     e.to_string()
 }
 
+// ---------- This computer (Instant file search) ----------
+
+/// One file or folder the index found (`GET /api/core/find-files`), best match first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub path: String,
+    pub name: String,
+    pub folder: bool,
+    pub bytes: u64,
+    /// Last changed, ms since 1970.
+    pub changed: u64,
+}
+
+impl Found {
+    pub fn list(v: &Value) -> Vec<Found> {
+        v.get("results").and_then(Value::as_array).into_iter().flatten().filter_map(|r| {
+            let path = r.get("path")?.as_str()?.to_string();
+            let name = r.get("name").and_then(Value::as_str).unwrap_or(&path).to_string();
+            Some(Found { name, folder: r.get("folder").and_then(Value::as_bool).unwrap_or(false), bytes: r.get("size").and_then(Value::as_u64).unwrap_or(0), changed: r.get("changed").and_then(Value::as_u64).unwrap_or(0), path })
+        }).collect()
+    }
+    /// The folder it is in.
+    pub fn folder_of(&self) -> &str {
+        let cut = self.path.trim_end_matches(['/', '\\']).rfind(['/', '\\']).unwrap_or(0);
+        &self.path[..cut]
+    }
+    /// "Folder · 3 days ago" or "18.4 MB · Yesterday".
+    pub fn detail(&self, now_ms: u64) -> String {
+        let what = if self.folder { "Folder".to_string() } else { size(self.bytes) };
+        let when = ago(now_ms, self.changed);
+        if when.is_empty() { what } else { format!("{} · {}", what, when) }
+    }
+    /// Whether Open may start it with its app: folders, and files that only open to be viewed (documents, pictures,
+    /// audio, video, 3D, archives). Programs, scripts, shortcuts and anything else are only shown in their folder, so
+    /// nothing that runs is started from here.
+    pub fn can_open(&self) -> bool {
+        const VIEW: &[&str] = &["txt", "md", "csv", "tsv", "json", "log", "pdf", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub",
+            "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "heic", "svg", "psd", "kra", "xcf",
+            "mp3", "wav", "ogg", "flac", "m4a", "aac", "mp4", "webm", "mov", "mkv", "avi",
+            "glb", "gltf", "obj", "fbx", "stl", "blend", "zip", "7z", "rar"];
+        if self.folder { return true; }
+        let ext = self.name.rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
+        VIEW.contains(&ext.as_str())
+    }
+}
+
+/// Where the index stands, from the same answer.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct IndexState {
+    pub on: bool,
+    pub building: bool,
+    pub rows: u64,
+    pub built_at: Option<u64>,
+}
+
+impl IndexState {
+    pub fn from(v: &Value) -> IndexState {
+        let i = &v["index"];
+        IndexState { on: i["on"].as_bool().unwrap_or(false), building: i["building"].as_bool().unwrap_or(false), rows: i["rows"].as_u64().unwrap_or(0), built_at: i["builtAt"].as_u64() }
+    }
+    /// One line for under the search box.
+    pub fn line(&self, now_ms: u64) -> String {
+        let n = |x: u64| { let s = x.to_string(); let mut out = String::new(); for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { out.push(','); } out.push(c); } out };
+        match (self.on, self.built_at) {
+            (false, _) => "Instant file search is off. Switch it on in Settings, Tools.".into(),
+            (true, None) => format!("Building the file index: {} files and folders so far.", n(self.rows)),
+            (true, Some(t)) => {
+                let when = ago(now_ms, t);
+                format!("{} files and folders indexed, updated {}.", n(self.rows), if when == "Just now" { "just now".into() } else { when })
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,5 +401,25 @@ mod tests {
             let c = clean_error(e);
             assert!(!c.contains(" I ") && !c.starts_with("I ") && !c.contains("Bob"), "{c}");
         }
+    }
+
+    #[test]
+    fn found_files_read_from_the_index_answer() {
+        let v = serde_json::json!({ "index": { "on": true, "building": false, "rows": 123456, "builtAt": 1000 }, "results": [
+            { "path": "/home/me/Documents/budget.xlsx", "name": "budget.xlsx", "folder": false, "size": 2_000_000, "changed": 1000 },
+            { "path": "/home/me/Music", "name": "Music", "folder": true, "size": 0, "changed": 0 },
+            { "path": "/home/me/setup.exe", "name": "setup.exe", "folder": false, "size": 10, "changed": 0 }
+        ] });
+        let f = Found::list(&v);
+        assert_eq!(f.len(), 3);
+        assert_eq!(f[0].folder_of(), "/home/me/Documents");
+        assert_eq!(f[0].detail(1000 + 3 * 86_400_000), "2.0 MB · 3 days ago");
+        assert_eq!(f[1].detail(5), "Folder");
+        assert!(f[0].can_open() && f[1].can_open());
+        assert!(!f[2].can_open(), "programs are only shown in their folder");
+        let st = IndexState::from(&v);
+        assert_eq!(st.line(1000), "123,456 files and folders indexed, updated just now.");
+        assert_eq!(IndexState { on: true, rows: 42, ..Default::default() }.line(0), "Building the file index: 42 files and folders so far.");
+        assert_eq!(IndexState::default().line(0), "Instant file search is off. Switch it on in Settings, Tools.");
     }
 }
