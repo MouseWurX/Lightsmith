@@ -1,0 +1,304 @@
+{
+  "GET /api/lab/turbo": {
+    "status": 200,
+    "body": {
+      "brains": [
+        {
+          "id": "own-main",
+          "name": "Main",
+          "family": "Your own",
+          "mtp": false,
+          "perToken": 0,
+          "fileBytes": 4128,
+          "sizeGB": 0,
+          "drafts": [
+            {
+              "id": "own-draft",
+              "name": "Draft",
+              "sizeGB": 0,
+              "fits": true,
+              "needGB": 1.5
+            }
+          ],
+          "saved": null
+        },
+        {
+          "id": "own-draft",
+          "name": "Draft",
+          "family": "Your own",
+          "mtp": false,
+          "perToken": 0,
+          "fileBytes": 328,
+          "sizeGB": 0,
+          "drafts": [],
+          "saved": null
+        },
+        {
+          "id": "own-mtp",
+          "name": "Guesser",
+          "family": "Your own",
+          "mtp": true,
+          "perToken": 0,
+          "fileBytes": 4224,
+          "sizeGB": 0,
+          "drafts": [
+            {
+              "id": "own-draft",
+              "name": "Draft",
+              "sizeGB": 0,
+              "fits": true,
+              "needGB": 1.5
+            }
+          ],
+          "saved": null
+        }
+      ],
+      "cardBytes": 17179869184,
+      "ramBytes": 16868655104,
+      "guess": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "prompts": [
+        "code",
+        "prose"
+      ],
+      "runs": [],
+      "engine": "llama.cpp"
+    }
+  },
+  "GET /api/lab/turbo?after=1": {
+    "status": 200,
+    "body": {
+      "brains": [
+        {
+          "id": "own-main",
+          "name": "Main",
+          "family": "Your own",
+          "mtp": false,
+          "perToken": 0,
+          "fileBytes": 4128,
+          "sizeGB": 0,
+          "drafts": [
+            {
+              "id": "own-draft",
+              "name": "Draft",
+              "sizeGB": 0,
+              "fits": true,
+              "needGB": 1.5
+            }
+          ],
+          "saved": null
+        },
+        {
+          "id": "own-draft",
+          "name": "Draft",
+          "family": "Your own",
+          "mtp": false,
+          "perToken": 0,
+          "fileBytes": 328,
+          "sizeGB": 0,
+          "drafts": [],
+          "saved": null
+        },
+        {
+          "id": "own-mtp",
+          "name": "Guesser",
+          "family": "Your own",
+          "mtp": true,
+          "perToken": 0,
+          "fileBytes": 4224,
+          "sizeGB": 0,
+          "drafts": [
+            {
+              "id": "own-draft",
+              "name": "Draft",
+              "sizeGB": 0,
+              "fits": true,
+              "needGB": 1.5
+            }
+          ],
+          "saved": {
+            "on": true,
+            "draft": "",
+            "mtp": true,
+            "max": 8
+          }
+        }
+      ],
+      "cardBytes": 17179869184,
+      "ramBytes": 16868655104,
+      "guess": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "prompts": [
+        "code",
+        "prose"
+      ],
+      "runs": [],
+      "engine": "llama.cpp"
+    }
+  },
+  "POST /api/lab/turbo/nope {}": {
+    "status": 404,
+    "body": {
+      "error": "no"
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {\"brain\":\"own-draft\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "There's no smaller brain from Draft's family here to guess for it. Get one from Get models (the smallest of the same family is best), or use a brain that carries its own guesser.",
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "MTP helps most on code and plain writing, least on creative writing at a high temperature, and not at all if the draft doesn't fit next to the main brain."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {\"brain\":\"own-main\",\"draft\":\"own-draft\",\"guess\":\"x\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick at least one guess length.",
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "MTP helps most on code and plain writing, least on creative writing at a high temperature, and not at all if the draft doesn't fit next to the main brain."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {\"brain\":\"own-main\",\"draft\":\"own-draft\",\"guess\":[4,\"8\",3,4],\"prompt\":\"prose\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "MTP helps most on code and plain writing, least on creative writing at a high temperature, and not at all if the draft doesn't fit next to the main brain."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {\"brain\":\"own-main\",\"guesser\":\"own\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Main doesn't carry its own guesser. Pick a draft brain instead.",
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "Main guesses with its own multi-token head, so nothing else loads.",
+        "MTP helps most on code and plain writing, least on creative writing at a high temperature, and not at all if the draft doesn't fit next to the main brain."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {\"brain\":\"own-main\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick a draft brain.",
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "MTP helps most on code and plain writing, least on creative writing at a high temperature, and not at all if the draft doesn't fit next to the main brain."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {\"brain\":\"own-mtp\",\"guesser\":\"own\",\"guess\":2,\"prompt\":\"poem\"}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+      ],
+      "notes": [
+        "Guesser guesses with its own multi-token head, so nothing else loads.",
+        "MTP helps most on code and plain writing, least on creative writing at a high temperature, and not at all if the draft doesn't fit next to the main brain."
+      ]
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/plan {}": {
+    "status": 200,
+    "body": {
+      "problems": [
+        "Pick the main brain."
+      ],
+      "notes": []
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/start {\"brain\":\"own-main\",\"draft\":\"own-draft\"}": {
+    "status": 400,
+    "body": {
+      "error": "llama-server isn't in Bob's engine folder. Settings > Engines: the built-in engine has it."
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/start {}": {
+    "status": 400,
+    "body": {
+      "error": "Pick the main brain."
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/use {\"brain\":\"own-main\",\"draft\":\"own-draft\",\"guess\":\"16\"}": {
+    "status": 200,
+    "body": {
+      "line": "MTP is on for Main, with Draft guessing 16 words ahead. It starts the next time Main loads; Settings, Engines, MTP has the switch."
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"llamacpp\": {\n    \"turbo\": {\n      \"own-main\": {\n        \"on\": true,\n        \"draft\": \"own-draft\",\n        \"mtp\": false,\n        \"max\": 16\n      }\n    }\n  }\n}"
+    }
+  },
+  "POST /api/lab/turbo/use {\"brain\":\"own-main\",\"guesser\":\"own\"}": {
+    "status": 400,
+    "body": {
+      "error": "Main doesn't carry its own guesser."
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/use {\"brain\":\"own-main\",\"off\":true}": {
+    "status": 200,
+    "body": {
+      "line": "MTP is off for Main."
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"llamacpp\": {\n    \"turbo\": {\n      \"own-main\": null,\n      \"own-mtp\": {\n        \"on\": true,\n        \"draft\": \"\",\n        \"mtp\": true,\n        \"max\": 8\n      }\n    }\n  }\n}"
+    }
+  },
+  "POST /api/lab/turbo/use {\"brain\":\"own-main\"}": {
+    "status": 400,
+    "body": {
+      "error": "Pick a draft brain."
+    },
+    "files": {}
+  },
+  "POST /api/lab/turbo/use {\"brain\":\"own-mtp\",\"guesser\":\"own\",\"guess\":5}": {
+    "status": 200,
+    "body": {
+      "line": "MTP is on for Guesser, with its own guesser 8 words ahead. It starts the next time Guesser loads; Settings, Engines, MTP has the switch."
+    },
+    "files": {
+      "home/inn/bob/settings.json": "{\n  \"defaultsSeen\": [\n    \"tesseract-icon\",\n    \"scut-400\",\n    \"stock-qwen-brains\",\n    \"native-hearing\"\n  ],\n  \"stt\": {\n    \"provider\": \"whispercpp\"\n  },\n  \"style\": {\n    \"theme\": \"mercury\",\n    \"lampMoved\": true,\n    \"lamp\": \"mercury\"\n  },\n  \"llamacpp\": {\n    \"turbo\": {\n      \"own-main\": {\n        \"on\": true,\n        \"draft\": \"own-draft\",\n        \"mtp\": false,\n        \"max\": 16\n      },\n      \"own-mtp\": {\n        \"on\": true,\n        \"draft\": \"\",\n        \"mtp\": true,\n        \"max\": 8\n      }\n    }\n  }\n}"
+    }
+  },
+  "POST /api/lab/turbo/use {}": {
+    "status": 400,
+    "body": {
+      "error": "Pick the main brain."
+    },
+    "files": {}
+  }
+}

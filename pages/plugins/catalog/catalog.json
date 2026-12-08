@@ -70,27 +70,56 @@
       "version": "1.0.0"
     },
     {
-      "description": "Early preview. Spoken cockpit callouts from Star Citizen telemetry, tested against recorded sessions. Reading the live game is Windows only and not built yet.",
+      "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship facts for lookup. The game runs on Windows.",
       "files": [
         {
+          "path": "knowledge/ships.jsonl",
+          "sha256": "060f7e06b7191c96672787f8f4923e9d952d3ebdcb372040b8711d081c5d24a4",
+          "size": 123180,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/knowledge/ships.jsonl"
+        },
+        {
           "path": "pages/copilot.json",
-          "sha256": "91e39bd115ea9222c2e196d8af7514398e56909849e34922b3553dd9411c53f3",
-          "size": 90,
+          "sha256": "e98584179a43e66634f1553ab7fd0cb2a6dc319a2bd3cd89bf762c1fdf7afb71",
+          "size": 543,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/pages/copilot.json"
         },
         {
           "path": "plugin.json",
-          "sha256": "b645fc23abbb03f65027f1bb3878df4379d9340edee8dff8f6f7d4d17b5d7c79",
-          "size": 456,
+          "sha256": "130319766de28ef616118172d549d70d71b3723244642a4c6e5bd7fbf87fd84b",
+          "size": 671,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
       "id": "star-citizen",
-      "name": "Star Citizen co-pilot",
+      "name": "TACCO for Star Citizen",
       "permissions": [
         "files"
       ],
-      "version": "0.2.0"
+      "version": "0.4.1"
+    },
+    {
+      "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",
+      "files": [
+        {
+          "path": "pages/everyday.json",
+          "sha256": "8e1b5e9e4e3c974ff6083ea2618d8eb6754bf4b9dd5146e129b85ce095d14761",
+          "size": 128,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/everyday/pages/everyday.json"
+        },
+        {
+          "path": "plugin.json",
+          "sha256": "4f7e5bb2d848ce6383247f318e0961ec59617fa760e10a35f11bc694569c4273",
+          "size": 327,
+          "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/everyday/plugin.json"
+        }
+      ],
+      "id": "everyday",
+      "name": "Everyday",
+      "permissions": [
+        "brain"
+      ],
+      "version": "1.0.0"
     }
   ],
   "version": 1

@@ -1,0 +1,59 @@
+{
+  "run": "heal-gptoss-38b",
+  "note": "14 Nov 2026 (gates added 15 Nov), NOT APPROVED, NOT RENTED (needs the owner's typed go in the GPT-OSS forge thread). Heal the GPT-OSS 38B REAP cut (41 of 128 experts per layer, the v2 keep list keep-32-v2.json, the same cut as MouseWurX/gpt-oss-120b-REAP-38B-UNHEALED-GGUF) with a LoRA, by distilling from the full GPT-OSS 120B. Steps on the card: download openai/gpt-oss-120b (MXFP4, about 65 GB; its original/ and metal/ copies are skipped), the 120B scores every lesson and 10M words of general text (MXFP4 on the card, teacher_hours 3), cut the 38B from it with the keep list (MXFP4 bytes copied, no rounding), unpack the 38B to BF16 (about 76 GB, hence an H200), LoRA heal (attention + experts + router, 6 h cap), count its experts, export to GGUF MXFP4_MOE. Held-out lessons are scored before and after in heal-report.json. The adapter and keep list come back to the PC beside the GGUF. Nothing is uploaded. First minutes: the run log must show 'GPT-OSS teacher: MXFP4 on this card' and the teacher pass moving; if either fails, stop the pod and report. About 10-12 h on an H200, about $40-50; caps 13 h / $55. GATES BEFORE ANY GO (15 Nov): (1) the GPT-OSS tool shape is locked (TOOL_SHAPES bump, from the gptoss-tools check: Bob's names and wording, ask_specialist and mcp_tools hidden, Reasoning: low on tool steps); (2) out/lessons-gptoss-heal holds GPT-OSS-shaped lessons only (Harmony calls, one call per message, text between steps describes thinking and steps, never Qwen-shaped, never the old out/lessons), each one read and reviewed before training; seeded from the gptoss-tools coach misses (list_folder, files, web, pictures) and from Bob's other jobs; (3) lesson-ledger.mjs --check --never passes against every held-out and calib file (519 of 534 held-out questions were found word for word in older lesson files); (4) tool-step lessons are written at Reasoning: low, planning and review steps may think.",
+  "teacher": "openai/gpt-oss-120b",
+  "counts": "expert-counts-2026-11-04T23-23-19.json",
+  "lessons": "out/lessons-gptoss-heal-checked",
+  "ledger_check": {
+    "from": "out/lessons-gptoss-heal",
+    "never": [
+      "out/lesson-review-all/heldout-534/opus-read/heldout-fixed.jsonl",
+      "out/lesson-review-all/heldout-534/heldout-originals.jsonl",
+      "out/bench/gptoss-lessons-v5/riker/calib/questions/lessons.jsonl",
+      "out/bench/keep/hf-upload-folded/lessons/full-2026-11-13-folded-heldout.jsonl",
+      "out/bench/keep/hf-upload-folded/lessons/new-2026-11-13-folded-heldout.jsonl",
+      "../../hf-stage-1113/lessons-gptoss/full-heldout.jsonl",
+      "../../hf-stage-1113/lessons-gptoss/clean-heldout.jsonl"
+    ],
+    "ledger": "out/lesson-ledger.jsonl",
+    "note": "Every held-out and calib item: the 534 held-out items as Opus fixed them (heldout-fixed), the 87 originals that sit inside training files (heldout-originals: lines picked out of out/lessons and lessons-coding-2), and the held-out and calib files themselves (the 308 Riker calib questions the gptoss-tools check used, the folded held-out sets). The hf-stage-1113 GPT-OSS held-out files (beside the lab folder) are in too. The quiz items are always in. The pod gets out/lessons-gptoss-heal-checked."
+  },
+  "gpus": [
+    "NVIDIA H200",
+    "NVIDIA H200 NVL"
+  ],
+  "step_up": [
+    "NVIDIA B200"
+  ],
+  "step_up_note": "the unpacked 38B is about 76 GB before training memory, so an 80 GB card is too small; the list is cheapest first",
+  "max_len": 8192,
+  "top": 32,
+  "quants": "MXFP4_MOE",
+  "jobs": "bob,deep,tinker,reviewer,office,ledger,scout",
+  "disk_gb": 350,
+  "general_tokens": 10000000,
+  "teacher_hours": 3.0,
+  "heal": {
+    "experts": "lora",
+    "epochs": 1,
+    "hours": 6.0,
+    "router": "trainable",
+    "route_report": true,
+    "router_note": "16 Nov 2026, MoE handbook update: the router learns at its own low rate (2e-5) in float32. Reading the code suggested GPT-OSS's router was in the main 1e-4 group before; unproven in our lab, as we have yet to test. FIRST MINUTES: the heal log must show 'router group: 72 tensors at lr 2e-05 (expected 72)' (weight and bias in 36 layers); the heal stops with 86 if not. Also, and the heal records expert picks on 40 held-out lessons before and after (heal-report.json 'routing'). If routing.change.same_set falls far (under about 0.8, a starting guess, not measured) or MaxVio climbs, try router 'frozen' next."
+  },
+  "rungs": [
+    {
+      "name": "gpt-oss-120b-REAP-38B-HEALED",
+      "nickname": "GPT-OSS 38B (healed)",
+      "keep": 41,
+      "from": "teacher",
+      "keep_file": "out/bench/gptoss-38b-fix/gpt-oss-120b/v2/keep-32-v2.json",
+      "hours": 6.0
+    }
+  ],
+  "hours_max": 13,
+  "dollars_max": 55,
+  "rent_minutes": 120,
+  "volume_wait_minutes": 20,
+  "llama_tag": "b12282"
+}

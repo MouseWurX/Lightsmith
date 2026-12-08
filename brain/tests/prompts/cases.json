@@ -3913,6 +3913,504 @@
           "content": "Web search is off; the card under the chat turns it on."
         }
       ]
+    },
+    "use-tools": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Can you help me plan my week?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "use_tools",
+              "arguments": {
+                "group": "Diagrams"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "use_tools",
+              "arguments": {
+                "group": "files"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "use_tools",
+              "arguments": {
+                "group": "nothing"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Happy to. What does your week look like so far?"
+        }
+      ]
+    },
+    "more-tools": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "dataQuery": true,
+          "charts": true,
+          "compareFiles": true,
+          "passwords": true
+        }
+      },
+      "files": {
+        "Documents/sales.csv": "region,total\nNorth,12\nSouth,30\nEast,7\n",
+        "Documents/a.txt": "one\ntwo\nthree\n",
+        "Documents/b.txt": "one\n2\nthree\nfour\n"
+      },
+      "turns": [
+        {
+          "text": "Look at the csv in my Documents, then compare a.txt and b.txt there.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "query_data",
+              "arguments": {
+                "file": "<HOME>/home/Documents/sales.csv",
+                "action": "look"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "compare_files",
+              "arguments": {
+                "first": "<HOME>/home/Documents/a.txt",
+                "second": "<HOME>/home/Documents/b.txt"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "use_tools",
+              "arguments": {
+                "group": "calc"
+              }
+            }
+          ]
+        },
+        {
+          "content": "sales.csv has 3 rows; b.txt changed the second line and added a fourth."
+        }
+      ]
+    },
+    "make-chart": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "moreTools": {
+          "defaultsV": 1,
+          "charts": true
+        }
+      },
+      "turns": [
+        {
+          "text": "Draw a bar chart of these sales: North 12, South 30, East 7.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "make_chart",
+              "arguments": {
+                "kind": "bar",
+                "table": "region,total\nNorth,12\nSouth,30\nEast,7",
+                "title": "Sales by region"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Here is the bar chart of sales by region."
+        }
+      ]
+    },
+    "web-search": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true
+      },
+      "web": {
+        "https://html.duckduckgo.com/robots.txt": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "User-agent: *\nAllow: /\n"
+        },
+        "https://html.duckduckgo.com/html/?q=harbour%20lights%20festival%20dates": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>DuckDuckGo</title></head><body><div class=\"result\"><a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Flights.example%2Ffestival&amp;rut=abc\">Harbour Lights Festival</a><a class=\"result__snippet\" href=\"https://lights.example/festival\">Dates and the quay.</a></div>\n</body></html>"
+        },
+        "https://lights.example/festival": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour Lights Festival</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour Lights Festival</h1><p>The Harbour Lights Festival runs from 12 to 14 June on the old quay.</p><p>It was first held in 1987, when the harbour board lit forty lamps.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Search the web for the harbour lights festival dates and tell me when it is.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "web_search",
+              "arguments": {
+                "query": "harbour lights festival dates"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://lights.example/festival"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The Harbour Lights Festival runs from 12 to 14 June on the old quay (lights.example)."
+        }
+      ]
+    },
+    "web-link": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true
+      },
+      "web": {
+        "https://lights.example/guide": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour lamp guide</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour lamp guide</h1><p>Main tip: trim the wick before you light the lamp.</p><p>Oil: use clean lamp oil, never petrol.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Check out lights.example/guide and tell me the main tip.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://lights.example/guide"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The main tip is to trim the wick before you light the lamp."
+        }
+      ]
+    },
+    "web-link-earlier": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true
+      },
+      "web": {
+        "https://lights.example/guide": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour lamp guide</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour lamp guide</h1><p>Main tip: trim the wick before you light the lamp.</p><p>Oil: use clean lamp oil, never petrol.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Read https://lights.example/guide please.",
+          "effort": "low"
+        },
+        {
+          "text": "What does that page say about oil?",
+          "effort": "low"
+        },
+        {
+          "text": "Now give me the oil advice in French.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "It is a short guide to harbour lamps."
+        },
+        {
+          "content": "It says to use clean lamp oil, never petrol."
+        },
+        {
+          "content": "I can't open web pages, so I can't check it."
+        },
+        {
+          "content": "Utilisez de l'huile de lampe propre, jamais d'essence."
+        }
+      ]
+    },
+    "facts-first": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true,
+        "factsFirst": "all"
+      },
+      "web": {
+        "https://html.duckduckgo.com/robots.txt": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "User-agent: *\nAllow: /\n"
+        },
+        "https://html.duckduckgo.com/html/?q=harbour%20lights%20festival%20first%20held": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>DuckDuckGo</title></head><body><div class=\"result\"><a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Flights.example%2Ffestival&amp;rut=abc\">Harbour Lights Festival</a><a class=\"result__snippet\" href=\"https://lights.example/festival\">First held in 1987.</a></div>\n</body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "When was the harbour lights festival first held?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "From memory (not checked): some time in the 1990s, not sure."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "web_search",
+              "arguments": {
+                "query": "harbour lights festival first held"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It was first held in 1987, says lights.example. I remembered the 1990s, but the source says 1987."
+        }
+      ]
+    },
+    "facts-unchecked": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true,
+        "factsFirst": "all"
+      },
+      "web": {
+        "https://html.duckduckgo.com/robots.txt": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "User-agent: *\nAllow: /\n"
+        },
+        "https://html.duckduckgo.com/html/?q=lamp%20museum%20founder": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>DuckDuckGo</title></head><body><div class=\"no-results\">No results.</div></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Who founded the lamp museum?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "From memory (not checked): the harbour board, not sure."
+        },
+        {
+          "content": "It was founded by the harbour board."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "web_search",
+              "arguments": {
+                "query": "lamp museum founder"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It was the harbour board, I think."
+        }
+      ]
+    },
+    "web-high": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true
+      },
+      "web": {},
+      "turns": [
+        {
+          "text": "Explain how harbour lights guide ships at night.",
+          "effort": "high"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Harbour lights guide ships with fixed colours and patterns: a red light marks the left side of the channel coming in and a green one the right, while a lighthouse flashes its own rhythm so a crew can tell which one it is. Leading lights, one high and one low, line up when a ship is on the safe track."
+        },
+        {
+          "content": "Looks right. It explains the colours, the rhythms and leading lights."
+        }
+      ]
+    },
+    "web-link-again": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true
+      },
+      "web": {
+        "https://lights.example/guide": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour lamp guide</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour lamp guide</h1><p>Main tip: trim the wick before you light the lamp.</p><p>Oil: use clean lamp oil, never petrol.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Check out https://lights.example/guide and tell me the main tip.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://lights.example/guide/"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://lights.example/guide",
+                "part": 2
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://lights.example/guide",
+                "part": 2
+              }
+            }
+          ]
+        },
+        {
+          "content": "The main tip is to trim the wick before you light the lamp."
+        }
+      ]
     }
   }
 }

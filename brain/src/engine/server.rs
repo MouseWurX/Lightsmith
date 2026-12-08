@@ -58,6 +58,8 @@ pub struct Opts {
     pub card: Option<String>,
     /// Lock the brain's memory in RAM (--mlock) for this load: Gaming mode's small model (gaming.rs).
     pub lock: bool,
+    /// Serve vectors (llama-server --embedding) instead of chat: the knowledge library's meaning search.
+    pub embed: bool,
 }
 
 /// What the engine is doing, for status pages.
@@ -134,6 +136,9 @@ pub struct Engine {
     setup: Arc<Mutex<Setup>>,
     tail: Arc<Mutex<(String, String)>>,
     stop_load: Arc<AtomicBool>,
+    /// "-beside" for the second server beside the main one (llamacpp.js role BESIDE), "" for the main one. It names
+    /// the engine's own files and picks its port.
+    tag: &'static str,
 }
 
 fn now_ms() -> u128 {
@@ -313,7 +318,28 @@ fn stop_leftover(pid_file: &Path) {
 
 impl Engine {
     pub fn new(setup: Setup) -> Self {
-        Engine { st: Arc::new(Mutex::new(State::default())), setup: Arc::new(Mutex::new(setup)), tail: Arc::new(Mutex::new((String::new(), String::new()))), stop_load: Arc::new(AtomicBool::new(false)) }
+        Engine { st: Arc::new(Mutex::new(State::default())), setup: Arc::new(Mutex::new(setup)), tail: Arc::new(Mutex::new((String::new(), String::new()))), stop_load: Arc::new(AtomicBool::new(false)), tag: "" }
+    }
+
+    /// The second server beside the main one (llamacpp.js besideServer, 1.5.51): its own port (besidePort, else the
+    /// main port plus one), its own pid, arguments and load-times files, and half the processor's cores. It never
+    /// shares the main engine's files, so starting it leaves the main brain alone.
+    pub fn beside(setup: Setup) -> Self {
+        let mut e = Engine::new(setup);
+        e.tag = "-beside";
+        e
+    }
+
+    /// The embedding server for the knowledge library's meaning search: its own port (embedPort, else the main port
+    /// plus two) and files, beside the main brain, so loading it never unloads the brain.
+    pub fn embed(setup: Setup) -> Self {
+        let mut e = Engine::new(setup);
+        e.tag = "-embed";
+        e
+    }
+
+    pub fn is_beside(&self) -> bool {
+        !self.tag.is_empty()
     }
 
     pub fn set_setup(&self, s: Setup) {
@@ -436,8 +462,8 @@ impl Engine {
         }
     }
 
-    fn times_file(cfg: &Value) -> PathBuf {
-        super::extras::data_dir(cfg).join("load-times-llamacpp.json")
+    fn times_file(&self, cfg: &Value) -> PathBuf {
+        super::extras::data_dir(cfg).join(format!("load-times-llamacpp{}.json", self.tag))
     }
     fn read_times(&self, cfg: &Value) {
         let mut s = self.st.lock().unwrap();
@@ -445,7 +471,7 @@ impl Engine {
             return;
         }
         s.times_read = true;
-        if let Some(Value::Object(m)) = crate::home::read_json(&Self::times_file(cfg)) {
+        if let Some(Value::Object(m)) = crate::home::read_json(&self.times_file(cfg)) {
             s.load_times = m.into_iter().filter_map(|(k, v)| v.as_f64().map(|f| (k, f))).collect();
         }
     }
@@ -461,21 +487,33 @@ impl Engine {
             p if p.is_finite() && p > 0.0 && p < 65536.0 => p as u16,
             _ => 8091,
         };
-        let mem = self.memory();
+        let mut mem = self.memory();
+        if self.is_beside() {
+            mem.beside_threads = Some(args::beside_threads(setup.facts.cpus, &setup.facts.cpu_model));
+        }
         let mut built: Built = args::build_args(cfg, model, o.ctx, o.cpu, o.card.as_deref(), base, &exe, &setup.facts, &mem)?;
         if o.lock && !built.args.iter().any(|a| a == "--mlock") {
             built.args.push("--mlock".into());
         }
+        if o.embed && !built.args.iter().any(|a| a == "--embedding") {
+            built.args.push("--embedding".into());
+        }
         self.read_times(cfg);
         self.stop();
         let data = super::extras::data_dir(cfg);
-        let pid_file = data.join("llama-server.pid");
+        let pid_file = data.join(format!("llama-server{}.pid", self.tag));
         stop_leftover(&pid_file);
         let port_of = |k: &str, d: u16| match num(lc.get(k)) {
             p if p.is_finite() && p > 0.0 && p < 65536.0 => p as u16,
             _ => d,
         };
-        let avoid = [port_of("besidePort", base.saturating_add(1)), port_of("embedPort", base.saturating_add(2)), port_of("hearPort", base.saturating_add(3))];
+        // The second server starts from besidePort (else the main port plus one) and avoids nothing (Node's role check).
+        let base = match self.tag {
+            "-embed" => port_of("embedPort", base.saturating_add(2)),
+            "" => base,
+            _ => port_of("besidePort", base.saturating_add(1)),
+        };
+        let avoid: Vec<u16> = if self.is_beside() { vec![] } else { vec![port_of("besidePort", base.saturating_add(1)), port_of("embedPort", base.saturating_add(2)), port_of("hearPort", base.saturating_add(3))] };
         let port = pick_port(base, &avoid, &port_free).ok_or_else(|| format!("Something else is using port {base} and the spare ones after it, so my engine can't start. Restarting the PC frees them."))?;
         if let Some(i) = built.args.iter().position(|a| a == "--port") {
             if i + 1 < built.args.len() {
@@ -486,7 +524,7 @@ impl Engine {
         let env = args::start_env(cfg, model, ctx_used.or(o.ctx), &built, o.card.as_deref(), &setup.parent_env, &exe, &setup.facts);
         let line = std::iter::once(exe.to_string_lossy().into_owned()).chain(built.args.iter().cloned()).map(|a| if a.chars().any(char::is_whitespace) { format!("\"{a}\"") } else { a }).collect::<Vec<_>>().join(" ");
         let _ = std::fs::create_dir_all(&data);
-        let _ = std::fs::write(data.join("llama-server-args.txt"), format!("{line}\n"));
+        let _ = std::fs::write(data.join(format!("llama-server{}-args.txt", self.tag)), format!("{line}\n"));
         if let Some(i) = built.args.iter().position(|a| a == "--slot-save-path") {
             if let Some(d) = built.args.get(i + 1) {
                 let _ = std::fs::create_dir_all(d);
@@ -541,7 +579,7 @@ impl Engine {
                 let secs = t0.elapsed().as_secs_f64();
                 s.load_times.insert(model.to_string(), secs);
                 let times: serde_json::Map<String, Value> = s.load_times.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
-                let _ = std::fs::write(Self::times_file(cfg), serde_json::to_string_pretty(&Value::Object(times)).unwrap_or_default());
+                let _ = std::fs::write(self.times_file(cfg), serde_json::to_string_pretty(&Value::Object(times)).unwrap_or_default());
                 drop(s);
                 self.watch(gen);
                 if super::extras::memory_ladder_on(cfg) {
@@ -559,7 +597,7 @@ impl Engine {
                 }
                 let full = self.tail.lock().unwrap().1.clone();
                 let ts = now_ms();
-                let _ = std::fs::write(data.join("llama-server-load-failed.txt"), format!("{ts} {model}: {e}\n{line}\n\n{full}"));
+                let _ = std::fs::write(data.join(format!("llama-server{}-load-failed.txt", self.tag)), format!("{ts} {model}: {e}\n{line}\n\n{full}"));
                 Err(e)
             }
         }

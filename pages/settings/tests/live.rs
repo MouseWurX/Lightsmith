@@ -17,7 +17,11 @@ fn run(w: &mut Wiring, base: &str, calls: Vec<Call>) {
                 queue.extend(w.on_saved(&key, value, r));
                 if w.privacy.is_some() { queue.extend(w.privacy_done(true)); }
             }
-            Call::Post { tag, route, body } => { let r = client::call(base, "POST", &route, Some(&body), ""); queue.extend(w.on_action(tag.trim_start_matches("action:"), r)); }
+            Call::Post { tag, route, body } => {
+                let r = client::call(base, "POST", &route, Some(&body), "");
+                queue.extend(match tag.strip_prefix("form:") { Some(key) => w.on_form(key, r), None => w.on_action(tag.trim_start_matches("action:"), r) });
+            }
+            Call::Panel(p) => { let r = client::call(base, p.method, &p.route, if p.method == "GET" { None } else { Some(&p.body) }, ""); queue.extend(w.on_panel(&p.what, r)); }
         }
     }
 }

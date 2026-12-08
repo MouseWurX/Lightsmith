@@ -1,10 +1,19 @@
 {
   "id": "star-citizen",
-  "name": "Star Citizen co-pilot",
-  "version": "0.2.0",
-  "permissions": ["files"],
-  "pages": ["pages/copilot.json"],
-  "games": ["StarCitizen.exe"],
-  "description": "Early preview. Spoken cockpit callouts from Star Citizen telemetry, tested against recorded sessions. Reading the live game is Windows only and not built yet.",
-  "credits": "Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0)."
+  "name": "TACCO for Star Citizen",
+  "version": "0.4.1",
+  "permissions": [
+    "files"
+  ],
+  "pages": [
+    "pages/copilot.json"
+  ],
+  "games": [
+    "StarCitizen.exe"
+  ],
+    "knowledge": [
+    "knowledge/ships.jsonl"
+  ],
+  "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship facts for lookup. The game runs on Windows.",
+  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout from the sc-telemetry notes. Ship numbers from the Star Citizen Wiki API."
 }

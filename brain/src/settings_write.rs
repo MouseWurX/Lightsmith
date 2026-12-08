@@ -77,6 +77,9 @@ pub(crate) fn privacy_gate(b: &Value, cfg: &Value, ok_header: &str) -> Option<Re
             need.push("cloud-helpers");
         }
     }
+    if crate::cloud_brains::turning_on(b, cfg) {
+        need.push(crate::cloud_brains::PRIVACY_ID);
+    }
     privacy_stop(need, &ok)
 }
 
@@ -89,7 +92,11 @@ pub(crate) fn privacy_stop(mut need: Vec<&str>, ok: &[&str]) -> Option<Reply> {
     let cards: Vec<Value> = need.iter().map(|id| {
         let mut card = Map::new();
         card.insert("id".into(), json!(id));
-        card.extend(js::spread(js::at(config::tables(), &["privacyServices", id])));
+        if *id == crate::cloud_brains::PRIVACY_ID {
+            card.extend(js::spread(Some(&crate::cloud_brains::privacy_card())));
+        } else {
+            card.extend(js::spread(js::at(config::tables(), &["privacyServices", id])));
+        }
         Value::Object(card)
     }).collect();
     Some(Reply::json(428, json!({
@@ -160,6 +167,16 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
     if has(b, "wantsAsked") {
         s.save(&json!({ "wantsAsked": is_true(get(b, "wantsAsked")) }))?;
         put(&mut out, "wantsAsked", Out::View);
+    }
+    // Cloud brains (cloud_brains.rs): Lightsmith's own switch. Turned off while a cloud brain is the main brain, the
+    // chat says why at the next turn rather than switching brains for you.
+    switches!(&[crate::cloud_brains::SWITCH]);
+    // Look up knowledge (knowledge.rs, library.rs): Lightsmith's own switch, off by default.
+    switches!(&[crate::knowledge::SWITCH]);
+    // Search by meaning (library_embed.rs): the embedding model; blank turns it off.
+    if is_str(b, crate::library_embed::SETTING) {
+        s.save(&json!({ crate::library_embed::SETTING: b[crate::library_embed::SETTING] }))?;
+        put(&mut out, crate::library_embed::SETTING, Out::View);
     }
     if js_obj(b, "cloudHelpers") {
         s.save(&json!({ "cloudHelpers": b["cloudHelpers"] }))?;
@@ -365,6 +382,8 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
     // autoSession: Node arms its idle check again (auto-session.js); Lightsmith has no idle switch yet.
     switches!(&["autoSession"]);
     switches!(SWITCHES_C);
+    // Skills (skills.rs): Lightsmith's own switch.
+    switches!(&[crate::skills::SWITCH]);
     if let Some(Value::Bool(v)) = get(b, "hfGated") {
         s.save(&json!({ "hfGated": v }))?;
         put(&mut out, "hfGated", Out::View);
@@ -526,14 +545,11 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         put(&mut out, "model3d", Out::View);
         put(&mut out, "model3dHere", Out::View);
     }
-    // sandbox-code.js: only switched on where the sandbox holds. The sandbox is Node's own permission model, which
-    // Lightsmith doesn't have, so turning it on answers why it stays off.
+    // Code sandbox. Node's (sandbox-code.js) switched on only where its own permission model held; Lightsmith's is the
+    // run_code tool (agent/run_code.rs), which needs no check before it is on: a language that can't run there says
+    // why when it is called. A deliberate difference from Bob.
     if let Some(Value::Bool(v)) = get(b, "sandboxCode") {
-        if *v {
-            put(&mut out, "sandboxWhy", Out::Value(json!(format!("The sandbox doesn't hold on this replicant matrix ({SANDBOX_MISSING}), so this stays off."))));
-        } else {
-            s.save(&json!({ "sandboxCode": false }))?;
-        }
+        s.save(&json!({ "sandboxCode": *v }))?;
         put(&mut out, "sandboxCode", Out::View);
     }
     // "Work on repositories" (self-work.js): the switch, the Long memory size, the brain and the list.
@@ -627,11 +643,20 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
         s.save(&json!({ "updates": { "autoCheck": is_true(get(&b["updates"], "autoCheck")) } }))?;
         put(&mut out, "updates", Out::Value(get(&s.cfg, "updates").cloned().unwrap_or(Value::Null)));
     }
-    // engine-keeper.js: turned on, Node's keeper checks for newer engine builds at once (engineKeeper.tick); Lightsmith
-    // asks for a newer build from Settings, Engines (GET /api/engines/latest).
+    // engine-keeper.js: turned on, the keeper checks for newer engine builds at once (engineKeeper.tick), when it runs
+    // here (group "engine-keeper"); the answer is its view, given without waiting for that check.
     if js_obj(b, "engineUpdates") {
+        let was = crate::engine_keeper::keeper_on(&s.cfg);
         s.save(&json!({ "engineUpdates": { "auto": get(&b["engineUpdates"], "auto") != Some(&Value::Bool(false)) } }))?;
-        put(&mut out, "engineUpdates", Out::View);
+        match brain.engine_keeper.get() {
+            Some(k) => {
+                if !was && crate::engine_keeper::keeper_on(&s.cfg) {
+                    crate::engine_keeper::turned_on(brain);
+                }
+                put(&mut out, "engineUpdates", Out::Value(k.view()));
+            }
+            None => put(&mut out, "engineUpdates", Out::View),
+        }
     }
     // ModelShop.pumpDownloads: a second download may start now; Lightsmith's downloads read it as they go.
     if js_obj(b, "downloads") {
@@ -688,8 +713,6 @@ fn change(s: &mut Settings, b: &Value, brain: &Brain) -> std::io::Result<Map<Str
 
 /// brain-loading.js BRAIN_MODES.
 const BRAIN_MODES: &[&str] = &["always", "wake"];
-/// Why turning the sandbox on answers that it stays off (sandbox-code.js sandboxHolds asks Node's permission model).
-const SANDBOX_MISSING: &str = "Lightsmith has no sandbox for code yet";
 
 fn dir_of(cfg: &Value, k: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(js::string(get(cfg, k)))
@@ -912,6 +935,13 @@ mod tests {
         assert_eq!(r.body["privacy"][0]["id"], "cloud-helpers");
         assert!(r.body["privacy"][0]["sends"].is_string());
         assert!(privacy_gate(&json!({ "webSearch": true }), &json!({}), " web-search , x").is_none());
+        // Cloud brains (Lightsmith's own): its card comes from cloud_brains.rs, once, only when turning it on.
+        let r = privacy_gate(&json!({ "cloudBrains": true }), &json!({}), "").unwrap();
+        assert_eq!(r.body["privacy"][0]["id"], "cloud-brains");
+        assert_eq!(r.body["privacy"][0]["name"], "Cloud brains");
+        assert!(privacy_gate(&json!({ "cloudBrains": true }), &json!({}), "cloud-brains").is_none());
+        assert!(privacy_gate(&json!({ "cloudBrains": false }), &json!({}), "").is_none());
+        assert!(privacy_gate(&json!({ "cloudBrains": true }), &json!({ "cloudBrains": true }), "").is_none());
     }
 
     #[test]

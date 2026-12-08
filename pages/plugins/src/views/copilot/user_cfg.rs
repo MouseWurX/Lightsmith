@@ -2,26 +2,28 @@
 //!
 //! The changes are pure text functions, so they are tested without touching any file:
 //! - [`add`] puts our block of telemetry lines at the top of the file and turns off (comments out, with our marker)
-//!   any existing line for the same settings, so the file says one thing. Action-pressing stays off
-//!   (`server-game-telemetry-trigger-actions-enabled = 0`). The option that opens telemetry to the network is never
+//!   any existing line for the same settings, so the file says one thing. Game actions stay off
+//!   (`server.game.telemetry.trigger.actions.enabled = 0`) unless Voice commands is on ([`add_with`]). The option that opens telemetry to the network is never
 //!   added or changed.
 //! - [`undo`] takes out exactly what `add` did: the block goes, the commented lines come back as they were.
 //!
 //! `undo(add(x)) == x` for any file without our markers, line ends (CRLF or LF) included, and `add` run twice gives
 //! the same text as once.
 //!
-//! The setting names are not documented by the game; they are checked against a game build before this ships.
+//! The game doesn't document these settings. The names are the ones the sc-telemetry project found in the game and
+//! saw work on a PTU build on 2026-11-20 (https://github.com/greenygh0st/sc-telemetry); unproven in our lab, as we have
+//! yet to test. They are startup settings: the game reads them only when it starts.
 use std::path::{Path, PathBuf};
 
 /// The settings we write, in order. Telemetry on, game actions off.
-pub const LINES: &[(&str, &str)] = &[("server-game-telemetry-enabled", "1"), ("server-game-telemetry-trigger-actions-enabled", "0")];
+pub const LINES: &[(&str, &str)] = &[("server.game.telemetry.enabled", "1"), ("server.game.telemetry.trigger.actions.enabled", "0")];
 
 const BEGIN: &str = "; Lightsmith telemetry: begin (Lightsmith's Undo removes this block)";
 const END: &str = "; Lightsmith telemetry: end";
 /// Put in front of a line of yours that `add` turned off, so `undo` can bring it back.
 const OFF: &str = "; Lightsmith turned off: ";
 
-/// The setting a line sets, lowercase ("server-game-telemetry-enabled"), or None for comments and blank lines.
+/// The setting a line sets, lowercase ("server.game.telemetry.enabled"), or None for comments and blank lines.
 fn key_of(line: &str) -> Option<String> {
     let l = line.trim();
     if l.is_empty() || l.starts_with(';') || l.starts_with("--") || l.starts_with('#') || l.starts_with("//") {
@@ -36,14 +38,18 @@ fn ours(key: &str) -> bool { LINES.iter().any(|(k, _)| k.eq_ignore_ascii_case(ke
 /// Whether the text already has our block.
 pub fn is_on(text: &str) -> bool { text.lines().any(|l| l.trim_end_matches('\r') == BEGIN) }
 
-/// The file with telemetry turned on. Everything else is kept as it was.
-pub fn add(text: &str) -> String {
+/// The file with telemetry turned on and game actions off. Everything else is kept as it was.
+pub fn add(text: &str) -> String { add_with(text, false) }
+
+/// The file with telemetry turned on, and game actions on or off.
+pub fn add_with(text: &str, actions: bool) -> String {
     let base = undo(text);
     let nl = if base.contains("\r\n") || (base.is_empty() && cfg!(windows)) { "\r\n" } else { "\n" };
     let mut out = String::with_capacity(base.len() + 256);
     out.push_str(BEGIN);
     out.push_str(nl);
     for (k, v) in LINES {
+        let v = if k.contains("trigger.actions") && actions { "1" } else { v };
         out.push_str(&format!("{k} = {v}{nl}"));
     }
     out.push_str(END);
@@ -85,12 +91,20 @@ pub fn backup_path(cfg: &Path) -> PathBuf {
     cfg.with_file_name(name)
 }
 
+/// The user.cfg of every channel installed under the game folder (LIVE, PTU, ...): each channel reads its own.
+pub fn channel_files(game_dir: &Path) -> Vec<PathBuf> {
+    super::live::discover::CHANNELS.iter().map(|c| game_dir.join(c)).filter(|d| d.is_dir()).map(|d| d.join("user.cfg")).collect()
+}
+
 /// Turns telemetry on in the user.cfg at `cfg` (a missing file is created). Before the first change the file is
 /// copied to `user.cfg.lightsmith-backup`; an existing backup is kept, so it always holds your file from before
 /// Lightsmith touched it. Returns false if telemetry was already on.
-pub fn turn_on(cfg: &Path) -> Result<bool, String> {
+pub fn turn_on(cfg: &Path) -> Result<bool, String> { turn_on_with(cfg, false) }
+
+/// [`turn_on`], with game actions on or off.
+pub fn turn_on_with(cfg: &Path, actions: bool) -> Result<bool, String> {
     let old = read(cfg)?;
-    let new = add(&old);
+    let new = add_with(&old, actions);
     if new == old {
         return Ok(false);
     }
@@ -152,8 +166,8 @@ mod tests {
         let on = add(CRLF);
         assert!(is_on(&on));
         assert!(on.starts_with(BEGIN));
-        assert!(on.contains("server-game-telemetry-enabled = 1\r\n"));
-        assert!(on.contains("server-game-telemetry-trigger-actions-enabled = 0\r\n"));
+        assert!(on.contains("server.game.telemetry.enabled = 1\r\n"));
+        assert!(on.contains("server.game.telemetry.trigger.actions.enabled = 0\r\n"));
         assert!(!on.replace("\r\n", "").contains('\n'), "every line end stays CRLF");
         assert!(on.ends_with("pl_pit.forceSoftwareCursor = 1"), "no line end added at the end");
         assert_eq!(undo(&on), CRLF);
@@ -177,22 +191,26 @@ mod tests {
 
     #[test]
     fn existing_settings_of_ours_are_turned_off_and_brought_back() {
-        let x = "a = 1\r\nserver-game-telemetry-trigger-actions-enabled = 1\r\nSERVER-GAME-TELEMETRY-ENABLED 0\r\nb = 2\r\n";
+        let x = "a = 1\r\nserver.game.telemetry.trigger.actions.enabled = 1\r\nSERVER.GAME.TELEMETRY.ENABLED 0\r\nb = 2\r\n";
         let on = add(x);
-        assert!(on.contains(&format!("{OFF}server-game-telemetry-trigger-actions-enabled = 1\r\n")), "action-pressing never stays on");
-        assert!(on.contains(&format!("{OFF}SERVER-GAME-TELEMETRY-ENABLED 0\r\n")));
+        assert!(on.contains(&format!("{OFF}server.game.telemetry.trigger.actions.enabled = 1\r\n")), "action-pressing never stays on");
+        assert!(on.contains(&format!("{OFF}SERVER.GAME.TELEMETRY.ENABLED 0\r\n")));
         let live: Vec<&str> = on.lines().filter(|l| !l.starts_with(';')).collect();
-        assert_eq!(live.iter().filter(|l| l.contains("trigger-actions")).count(), 1);
-        assert!(live.contains(&"server-game-telemetry-trigger-actions-enabled = 0"));
+        assert_eq!(live.iter().filter(|l| l.contains("trigger.actions")).count(), 1);
+        assert!(live.contains(&"server.game.telemetry.trigger.actions.enabled = 0"));
         assert_eq!(undo(&on), x);
         assert_eq!(add(&on), on);
+        let acting = add_with(x, true);
+        assert!(acting.contains("server.game.telemetry.trigger.actions.enabled = 1\r\n"), "Voice commands turns game actions on");
+        assert_eq!(add(&acting), on, "and turning it off sets them back to 0");
+        assert_eq!(undo(&acting), undo(&on));
     }
 
     #[test]
     fn only_the_telemetry_lines_are_added_and_nothing_for_the_network() {
         let x = "sys_MaxFPS = 120\nsome-network-option = 1\n";
         let new = added(x, &add(x));
-        assert_eq!(new, [BEGIN, "server-game-telemetry-enabled = 1", "server-game-telemetry-trigger-actions-enabled = 0", END]);
+        assert_eq!(new, [BEGIN, "server.game.telemetry.enabled = 1", "server.game.telemetry.trigger.actions.enabled = 0", END]);
         assert!(add(x).contains("some-network-option = 1\n"), "lines that aren't ours are left exactly as they were");
         for l in &new {
             let l = l.to_ascii_lowercase();

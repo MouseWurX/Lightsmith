@@ -109,33 +109,30 @@ fn fade_words(minutes: f64) -> String {
     format!("{m} min")
 }
 
-/// more-tools.js moreToolsLine: the switches on (toolOn: the calculator on unless switched off since DEFAULTS_V, a
-/// switch some brains default on follows the brain until set).
-fn more_tools_line(cfg: &Value) -> String {
+/// more-tools.js toolOn: the calculator on unless switched off since DEFAULTS_V, a switch some brains default on
+/// follows the brain until set, every other switch off until set to true.
+pub fn tool_on(cfg: &Value, k: &str) -> bool {
     let t = &data()["moreTools"];
     let x = cfg.get("moreTools").filter(|v| v.is_object()).cloned().unwrap_or(Value::Null);
-    // !(Number(x.defaultsV) >= DEFAULTS_V): a missing or unreadable number counts as fresh.
-    let fresh = js::number(x.get("defaultsV")).partial_cmp(&js::number(t.get("defaultsV"))).is_none_or(|o| o == std::cmp::Ordering::Less);
-    let on: Vec<&str> = t["switches"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|sw| {
-            let k = s(sw, "key");
-            let v = cfg.pointer(&format!("/moreTools/{k}"));
-            if t["defaultOn"].as_array().is_some_and(|l| l.iter().any(|d| d == k)) {
-                return fresh || x.get(k) != Some(&Value::Bool(false));
-            }
-            if let Some(brains) = t["brainDefaultOn"].get(k).and_then(Value::as_array) {
-                if !v.is_some_and(Value::is_boolean) {
-                    let bob = cfg.pointer("/models/bob").map(|b| js::string_or_empty(Some(b))).unwrap_or_default();
-                    return brains.iter().any(|b| b == bob.as_str());
-                }
-            }
-            v == Some(&Value::Bool(true))
-        })
-        .map(|sw| s(sw, "label"))
-        .collect();
+    let v = cfg.pointer(&format!("/moreTools/{k}"));
+    if t["defaultOn"].as_array().is_some_and(|l| l.iter().any(|d| d == k)) {
+        // !(Number(x.defaultsV) >= DEFAULTS_V): a missing or unreadable number counts as fresh.
+        let fresh = js::number(x.get("defaultsV")).partial_cmp(&js::number(t.get("defaultsV"))).is_none_or(|o| o == std::cmp::Ordering::Less);
+        return fresh || x.get(k) != Some(&Value::Bool(false));
+    }
+    if let Some(brains) = t["brainDefaultOn"].get(k).and_then(Value::as_array) {
+        if !v.is_some_and(Value::is_boolean) {
+            let bob = cfg.pointer("/models/bob").map(|b| js::string_or_empty(Some(b))).unwrap_or_default();
+            return brains.iter().any(|b| b == bob.as_str());
+        }
+    }
+    v == Some(&Value::Bool(true))
+}
+
+/// more-tools.js moreToolsLine: the switches on.
+fn more_tools_line(cfg: &Value) -> String {
+    let t = &data()["moreTools"];
+    let on: Vec<&str> = t["switches"].as_array().into_iter().flatten().filter(|sw| tool_on(cfg, s(sw, "key"))).map(|sw| s(sw, "label")).collect();
     format!("🧰 More tools: {}", if on.is_empty() { "all off".to_string() } else { on.join("; ") })
 }
 

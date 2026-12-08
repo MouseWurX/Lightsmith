@@ -68,6 +68,76 @@ pub fn ago(now_ms: u64, then_ms: u64) -> String {
 /// A new chat's id, as Bob's page makes them ("chat-" and the time in ms).
 pub fn new_chat_id(now_ms: u64) -> String { format!("chat-{}", now_ms) }
 
+// ---------- Chat memory: the meter and Size ----------
+
+/// How full the chat memory was on the last reply: tokens the brain held, of the memory it was loaded with (the
+/// brain's chat-fill event, and `fill` on a saved answer).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fill { pub used: u64, pub ctx: u64 }
+
+impl Fill {
+    /// `{ used, ctx }`, when ctx is above 0.
+    pub fn from(v: &Value) -> Option<Fill> {
+        let ctx = v.get("ctx").and_then(|x| x.as_u64()).filter(|c| *c > 0)?;
+        Some(Fill { used: v.get("used").and_then(|x| x.as_u64()).unwrap_or(0).min(ctx), ctx })
+    }
+    /// 0 to 1.
+    pub fn share(self) -> f32 { self.used as f32 / self.ctx as f32 }
+    /// "Chat memory: 12K of 32K (38%)".
+    pub fn text(self) -> String { format!("Chat memory: {} of {} ({}%)", tokens_text(self.used), tokens_text(self.ctx), (self.share() * 100.0).round() as u64) }
+}
+
+/// The Size choices (sessionCtx.normal), in tokens: the ones the brain accepts.
+pub const SIZES: [u64; 6] = [8192, 16384, 32768, 65536, 131072, 262144];
+
+/// What a chat memory meter's tooltip says: what happens when it fills.
+pub const MEMORY_TIP: &str = "How much of the chat memory the last reply used. When it fills, the oldest messages leave the memory in one batch, so the chat carries on. Raise Size to keep more.";
+
+/// What the Size picker's tooltip says.
+pub const SIZE_TIP: &str = "How much of the chat the model can hold at once. Bigger sizes use more graphics memory and load more slowly. A change applies from the next message.";
+
+/// Tokens as people read them: "900", "12K", "256K", "1M".
+pub fn tokens_text(n: u64) -> String {
+    match n {
+        0..=999 => n.to_string(),
+        1000..=999_999 => format!("{}K", (n + 512) / 1024),
+        _ => format!("{}M", (n + 524_288) / 1_048_576),
+    }
+}
+
+/// The Size picker's own words, short enough for the composer row: "Size: 32K", or "Size: Auto".
+pub fn size_label(size: Option<u64>) -> String {
+    match size {
+        Some(n) => format!("Size: {}", tokens_text(n)),
+        None => "Size: Auto".into(),
+    }
+}
+
+/// The Size picker's tooltip: what Size is, and the size in use when Lightsmith picks it.
+pub fn size_tip(size: Option<u64>, fill: Option<Fill>) -> String {
+    match (size, fill) {
+        (None, Some(f)) => format!("{} Automatic: Lightsmith picks the size ({} now).", SIZE_TIP, tokens_text(f.ctx)),
+        (None, None) => format!("{} Automatic: Lightsmith picks the size.", SIZE_TIP),
+        _ => SIZE_TIP.to_string(),
+    }
+}
+
+/// POST /api/settings for a new Size: the whole sessionCtx (the brain keeps only what is sent), with the main
+/// chat's size changed. None goes back to Automatic.
+pub fn size_body(session_ctx: &Value, size: Option<u64>) -> Value {
+    let mut sc = session_ctx.as_object().cloned().unwrap_or_default();
+    match size {
+        Some(n) => { sc.insert("normal".into(), json!(n)); }
+        None => { sc.remove("normal"); }
+    }
+    json!({ "sessionCtx": sc })
+}
+
+/// The Size set for the main chat in /api/settings, when it is one of the choices.
+pub fn size_from(settings: &Value) -> Option<u64> {
+    settings.pointer("/sessionCtx/normal").and_then(|x| x.as_u64()).filter(|n| SIZES.contains(n))
+}
+
 // ---------- Effort ----------
 
 /// The four Effort levels. Higher Effort runs more workflow (planning, review), never more thinking.
@@ -425,6 +495,8 @@ pub struct Conversation {
     pub stuck: bool,
     /// Your messages whose turn changed files, notes or memory (Undo changes), by message id.
     pub undo_asks: HashSet<String>,
+    /// How full the chat memory was on the last reply in this chat.
+    pub fill: Option<Fill>,
     seen_cards: HashSet<String>,
 }
 
@@ -464,7 +536,7 @@ pub fn resend_body(session: &str, redo: &Value, effort: Effort) -> Value {
 impl Conversation {
     pub fn new(session: &str, think_on: bool) -> Self {
         Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None,
-                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), seen_cards: HashSet::new() }
+                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, seen_cards: HashSet::new() }
     }
 
     fn keep_meta(&mut self, m: &Value) {
@@ -522,6 +594,7 @@ impl Conversation {
         self.thinks.clear();
         self.pics.clear();
         self.meta.clear();
+        self.fill = None;
         self.reload = false;
         let mut turn = String::from("h0");
         let (mut asked, mut end) = (0u64, 0u64);
@@ -544,6 +617,7 @@ impl Conversation {
             }
             if s(m, "role") != "assistant" { continue; }
             end = end.max(at);
+            if let Some(f) = m.get("fill").and_then(Fill::from) { self.fill = Some(f); }
             let correction = s(m, "correction");
             if m.get("step").and_then(|x| x.as_bool()) == Some(true) {
                 if self.think_on {
@@ -625,6 +699,10 @@ impl Conversation {
             "rewound" | "msg-edited" | "edited" => { if self.mine(ev) { self.reload = true; return true; } return false; }
             "turn-changed" => { if !s(ev, "askId").is_empty() { self.undo_asks.insert(s(ev, "askId").to_string()); return true; } return false; }
             "stuck" => { if self.mine(ev) { self.stuck = true; return true; } return false; }
+            "chat-fill" => {
+                if let (true, Some(f)) = (self.mine(ev), Fill::from(ev)) { self.fill = Some(f); return true; }
+                return false;
+            }
             _ => {}
         }
         if self.mine(ev) {
@@ -745,6 +823,36 @@ mod tests {
     use super::*;
 
     fn ev(v: Value) -> Value { v }
+
+    #[test]
+    fn the_memory_meter_follows_chat_fill_and_the_saved_chat() {
+        let mut c = Conversation::new("main", true);
+        assert_eq!(c.fill, None);
+        c.load_history(&json!([{ "role": "user", "content": "hi" }, { "role": "assistant", "content": "hello", "fill": { "used": 12000, "ctx": 32768 } }]));
+        assert_eq!(c.fill, Some(Fill { used: 12000, ctx: 32768 }));
+        assert_eq!(c.fill.unwrap().text(), "Chat memory: 12K of 32K (37%)");
+        assert!(!c.on_event(&json!({ "type": "chat-fill", "sessionId": "other", "used": 1, "ctx": 2 })));
+        assert!(c.on_event(&json!({ "type": "chat-fill", "sessionId": "main", "used": 30000, "ctx": 32768 })));
+        assert_eq!(c.fill, Some(Fill { used: 30000, ctx: 32768 }));
+        assert_eq!(Fill::from(&json!({ "used": 5, "ctx": 0 })), None);
+        assert_eq!(Fill::from(&json!({ "used": 50, "ctx": 10 })), Some(Fill { used: 10, ctx: 10 }));
+    }
+
+    #[test]
+    fn size_reads_and_writes_only_the_main_chat() {
+        assert_eq!(tokens_text(900), "900");
+        assert_eq!(tokens_text(32768), "32K");
+        assert_eq!(tokens_text(262144), "256K");
+        assert_eq!(tokens_text(1048576), "1M");
+        let settings = json!({ "sessionCtx": { "normal": 65536, "office": 131072 } });
+        assert_eq!(size_from(&settings), Some(65536));
+        assert_eq!(size_from(&json!({ "sessionCtx": { "normal": 1000 } })), None);
+        assert_eq!(size_body(&settings["sessionCtx"], Some(16384)), json!({ "sessionCtx": { "normal": 16384, "office": 131072 } }));
+        assert_eq!(size_body(&settings["sessionCtx"], None), json!({ "sessionCtx": { "office": 131072 } }));
+        assert_eq!(size_label(Some(65536)), "Size: 64K");
+        assert_eq!(size_label(None), "Size: Auto");
+        assert!(size_tip(None, Some(Fill { used: 1, ctx: 32768 })).ends_with("Automatic: Lightsmith picks the size (32K now)."));
+    }
 
     #[test]
     fn the_chat_list_reads_sorts_and_filters() {

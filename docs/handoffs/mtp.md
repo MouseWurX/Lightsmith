@@ -16,9 +16,12 @@ both change `engine/args.rs` and this uses GUPPI's `Built.notes`.
 - npc model files (header check, Dec 6): every Qwen 4 35B-A3B file there (qwen4exp, 41 blocks, 256 experts) has
   `nextn_predict_layers = 1` and its MTP tensors in blk.40, so the head is built in; no separate MTP file is needed.
   The engine there (Lamplight build 12359) carries `qwen4exp` and `draft-mtp`. Not yet proven by a real load.
-- Speed on npc (Dec 6, 16:16 to 16:25 Edmonton, lock held): no MTP numbers, because Lamplight crashes on Qwen 4's
-  MTP head (below). So Qwen 4 keeps MTP off, with a note, until a fixed build (`extras::QWEN4_MTP_FROM_BUILD`,
-  `mtp_engine_ready`). Other models with an MTP head use it with the Conductor as planned.
+- Speed on npc (Dec 6, lock held): no MTP numbers, because Lamplight up to 48 crashed on Qwen 4's MTP head (below).
+- Dec 8: Lamplight 49 carries the fix (patch 0300) and is Lightsmith's pinned engine (PR 77, merged). Qwen 4 uses
+  MTP from Lamplight 49 on (`extras::QWEN4_MTP_FROM_BUILD = Some(49)`, Lamplight's own release number); on an older
+  Lamplight a note says to update the engine. This branch now carries #31 refreshed with main, and main's PR 77.
+- Speed A/B on Lamplight 49 (uncensored IQ4_XS, the Q4_K_XL was removed): queued in the npc job queue, waiting for
+  the queue to resume. Results go in this file and the PR.
 - The engine Lightsmith and Bob install today (brain-engine-46b12359, build 12359) can't load Qwen 4 at all:
   "unknown pre-tokenizer type: 'qwen4'". next50 (build 12614) loads it.
 - Partial baseline on next50, no MTP, Bob's line: loaded in 22 s, 15.1 GB VRAM, about 46 tok/s on the first prompt;
@@ -45,9 +48,8 @@ For [MouseWurX/lamplight](https://github.com/MouseWurX/lamplight), under its own
 
 ## Next
 
-1. File the Lamplight request above (Lamplight repo, its rules). When a fixed build ships, set
-   `QWEN4_MTP_FROM_BUILD`, then run the A/B on npc (no MTP, then 1, 2, 3 guesses, Bob's later Qwen 4 settings,
-   3 GB free-RAM guard with mmap on, as the owner approved).
+1. Done: the Lamplight request was handed over and 49 shipped the fix. Next is the A/B on npc (no MTP, then 1, 2, 3
+   guesses, 3 GB free-RAM guard with mmap on, as the owner approved).
 2. The owner reviews (launcher change) and checks it in the real app on npc.
 3. Show `Built.notes` in the chat (same open work as GUPPI's notes, docs/guppi.md).
 4. If npc numbers show 1 vs 2 guesses differ from `table_guesses`, retune it there.

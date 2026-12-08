@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Things pressed this frame, done once drawing is over.
-enum Act { Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
+enum Act { Size(Option<u64>), Dictate, ReadToggle, StopReading, Open(String), New, Send, Stop, Answer(String, String), Attach, Drop(usize), Toggle(String), Menu(usize, MenuAct), EditSave(usize), EditCancel, DeleteYes(usize), DeleteNo }
 
 pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     let t = theme(ui);
@@ -32,7 +32,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
         .show_inside(ui, |ui| composer(p, ui, &mut acts));
 
     egui::CentralPanel::default().frame(Frame::new().fill(t.background)).show_inside(ui, |ui| {
-        header(p, ui);
+        header(p, ui, &mut acts);
         for (sid, _, text) in p.conv.elsewhere.clone() {
             Frame::new().fill(t.surface).stroke(Stroke::new(1.0_f32, t.border)).corner_radius(CornerRadius::same(RADIUS_PANEL))
                 .inner_margin(Margin::symmetric(SPACE[3] as i8, SPACE[2] as i8)).show(ui, |ui| {
@@ -57,6 +57,7 @@ pub fn show(p: &mut ChatPage, ui: &mut Ui, cx: &mut Ctx) {
     if p.dictating || p.reading() { ui.ctx().request_repaint_after(Duration::from_millis(100)); }
     for a in acts {
         match a {
+            Act::Size(n) => p.set_size(n, cx),
             Act::Dictate => p.dictate(cx),
             Act::ReadToggle => { p.read_replies = !p.read_replies; if !p.read_replies { p.stop_reading(); } }
             Act::StopReading => p.stop_reading(),
@@ -144,7 +145,7 @@ fn row(ui: &mut Ui, title: &str, detail: &str, on: bool, pinned: bool) -> egui::
     r.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-fn header(p: &ChatPage, ui: &mut Ui) {
+fn header(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     let t = theme(ui);
     let title = p.chats.iter().find(|c| c.id == p.conv.session()).map(|c| c.title.clone()).unwrap_or_else(|| "New chat".into());
     let (s, w) = if !p.connected { (Status::Warn, "Not connected".to_string()) }
@@ -152,12 +153,17 @@ fn header(p: &ChatPage, ui: &mut Ui) {
         else if p.status.is_empty() { (Status::Ok, "Ready".to_string()) } else { (Status::Ok, p.status.clone()) };
     // The badge fills the room it is given: give it just its own width, at the right.
     let bw = ui.painter().layout_no_wrap(w.clone(), egui::FontId::proportional(CAPTION), t.text).size().x + 40.0;
+    // The chat memory meter and Size sit left of the badge.
+    let mw = MEMORY_WIDTH + SPACE[2];
     ui.horizontal(|ui| {
-        ui.allocate_ui(Vec2::new((ui.available_width() - bw - SPACE[2]).max(80.0), 32.0), |ui| {
+        ui.allocate_ui(Vec2::new((ui.available_width() - bw - mw - SPACE[2]).max(80.0), 32.0), |ui| {
             ui.add(egui::Label::new(strong(&title, TITLE).color(t.text)).truncate());
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.allocate_ui(Vec2::new(bw, 24.0), |ui| { badge(ui, s, &w); });
+            ui.add_space(SPACE[2]);
+            size_picker(p, ui, acts);
+            memory_meter(p, ui);
         });
     });
     ui.add_space(SPACE[1]);
@@ -573,6 +579,41 @@ fn composer(p: &mut ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
                 });
             });
         });
+}
+
+/// Room the meter and the Size picker take in the header.
+const MEMORY_WIDTH: f32 = 220.0;
+
+/// Size: the chat memory for this chat's model, next to the meter that shows how full it is.
+fn size_picker(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
+    let mut pick = p.size;
+    let r = egui::ComboBox::from_id_salt("size").width(96.0)
+        .selected_text(RichText::new(model::size_label(p.size)).size(SMALL))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut pick, None, RichText::new("Automatic").size(SMALL)).on_hover_text("Lightsmith picks the size.");
+            for n in model::SIZES {
+                ui.selectable_value(&mut pick, Some(n), RichText::new(model::tokens_text(n)).size(SMALL));
+            }
+        });
+    r.response.on_hover_text(model::size_tip(p.size, p.conv.fill));
+    if pick != p.size { acts.push(Act::Size(pick)); }
+}
+
+/// How full the chat memory was on the last reply: a thin bar and its share, the full words on hover.
+fn memory_meter(p: &ChatPage, ui: &mut Ui) {
+    let Some(f) = p.conv.fill else { return };
+    let t = theme(ui);
+    let share = f.share().clamp(0.0, 1.0);
+    let colour = if share >= 0.9 { t.danger } else { t.accent };
+    let tip = format!("{}. {}", f.text(), model::MEMORY_TIP);
+    // Drawn right to left (the header's layout): the share, then the bar to its left.
+    ui.label(RichText::new(format!("Memory {}%", (share * 100.0).round() as u64)).size(CAPTION).color(t.muted)).on_hover_text(tip.clone());
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(48.0, 6.0), Sense::hover());
+    ui.painter().rect_filled(r, CornerRadius::same(3), t.surface2);
+    let mut lit = r;
+    lit.set_width(r.width() * share);
+    ui.painter().rect_filled(lit, CornerRadius::same(3), colour);
+    resp.on_hover_text(tip);
 }
 
 fn effort_picker(p: &mut ChatPage, ui: &mut Ui) {

@@ -203,24 +203,27 @@ pub fn mtp_args(gguf_file: &Path) -> Vec<String> {
         None => vec![],
     }
 }
-/// Lamplight's first build that runs Qwen 4's (qwen4exp) MTP head. None: no build does yet. Dec 6 2026 on npc,
-/// builds 12614 and 12617 left during the fit step, and with --fit off crashed (access violation) once the model was
-/// in, every time `--spec-type draft-mtp` was given; without it they ran. Engine bug, reported in
-/// docs/handoffs/mtp.md. Set this to the fixed build once Lamplight ships it.
-pub const QWEN4_MTP_FROM_BUILD: Option<u64> = None;
-/// The engine can run this model's MTP head (false only for Qwen 4 on a build before the fix).
-pub fn mtp_engine_ready(info: Option<&gguf::Info>, build: u64) -> bool {
+/// Lamplight's first release that runs Qwen 4's (qwen4exp) MTP head (its own release number, be_no). Dec 6 2026 on
+/// npc, builds 12614 and 12617 (up to Lamplight 48) left during the fit step, and with --fit off crashed (access
+/// violation) once the model was in, every time `--spec-type draft-mtp` was given. Lamplight 49 carries the fix
+/// (patch 0300, cuda-arange-check, per its PATCHES-Lamplight.md). Speed gain unproven in our lab, as we have yet to test.
+pub const QWEN4_MTP_FROM_BUILD: Option<u64> = Some(49);
+/// The engine can run this model's MTP head (false only for Qwen 4 before the fixed Lamplight). `be` is Lamplight's
+/// own release number (be_no).
+pub fn mtp_engine_ready(info: Option<&gguf::Info>, be: u64) -> bool {
     if !info.is_some_and(|i| i.arch.eq_ignore_ascii_case("qwen4exp")) {
         return true;
     }
-    matches!(QWEN4_MTP_FROM_BUILD, Some(n) if build >= n)
+    matches!(QWEN4_MTP_FROM_BUILD, Some(n) if be >= n)
 }
 /// The note when MTP was picked for a model in the Lab but its file has no MTP layers.
 pub const MTP_PICKED_NONE: &str = "MTP is picked for this model, but its file has no MTP layers, so it runs without MTP.";
 /// Why a model with its own MTP head runs without it this load, as one line for the chat; None when MTP is in use
 /// or the model has none. MTP must never go missing without a word (the owner, Dec 6 2026).
 /// `has_guesser`: mtp_args found a head in the file or an MTP file beside it.
-pub fn mtp_note(cfg: &Value, build: u64, args: &[String], cpu: bool, info: Option<&gguf::Info>, has_guesser: bool) -> Option<String> {
+/// `be`: Lamplight's own release number (be_no); `build`: the llama.cpp build it is based on (build_no).
+#[allow(clippy::too_many_arguments)]
+pub fn mtp_note(cfg: &Value, build: u64, be: u64, args: &[String], cpu: bool, info: Option<&gguf::Info>, has_guesser: bool) -> Option<String> {
     if spec_types(args).iter().any(|t| t == "draft-mtp") {
         return None;
     }
@@ -231,8 +234,8 @@ pub fn mtp_note(cfg: &Value, build: u64, args: &[String], cpu: bool, info: Optio
     }
     let why = if cpu {
         "it runs on the CPU"
-    } else if !mtp_engine_ready(info, build) {
-        "this Lamplight build crashes when it sets up Qwen 4's MTP head; it turns on by itself once a fixed build is installed"
+    } else if !mtp_engine_ready(info, be) {
+        "Lamplight before 49 crashes when it sets up Qwen 4's MTP head; update the engine in Settings, Engines and it turns on by itself"
     } else if cfg["turboEveryday"] == Value::Bool(false) {
         "\"MTP for everyday models\" is off in Settings, Performance"
     } else if !new_spec_flags(build) {

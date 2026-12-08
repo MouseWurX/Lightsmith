@@ -13,7 +13,12 @@ use std::path::{Path, PathBuf};
 
 /// GET /api/settings.
 pub fn handle(brain: &Brain, _call: &Call) -> Reply {
-    Reply::ok(view(&brain.cfg(), &brain.machine))
+    let mut v = view(&brain.cfg(), &brain.machine);
+    // With the engine keeper running here, its own view (the updates waiting, its last check as it holds it).
+    if let Some(k) = brain.engine_keeper.get() {
+        v["engineUpdates"] = k.view();
+    }
+    Reply::ok(v)
 }
 
 fn b(v: bool) -> Value {
@@ -110,6 +115,10 @@ pub fn view(cfg: &Value, m: &Machine) -> Value {
     for k in config::extra_switches() {
         put(&k, on(&k));
     }
+    put(crate::cloud_brains::SWITCH, on(crate::cloud_brains::SWITCH));
+    put(crate::knowledge::SWITCH, on(crate::knowledge::SWITCH));
+    put(crate::skills::SWITCH, on(crate::skills::SWITCH));
+    put(crate::library_embed::SETTING, or_v(cfg, crate::library_embed::SETTING, s("")));
     let pick = reading_pick(cfg);
     put("readingSpeed", s(pick));
     put("readingSteps", json!(reading_steps(cfg, pick)));
@@ -604,10 +613,23 @@ fn engine_note(cfg: &Value) -> String {
     }
     format!("Moves to {v}, the llama.cpp build this Bob was tested with: its fixes and speed-ups, nothing for you to change.")
 }
+/// engine-extras.js plainEngineNotes(id, { to }) with no release notes: what an engine update means, in plain words.
+pub(crate) fn plain_engine_note(id: &str, to: &str) -> String {
+    if id == "brainengine" {
+        let n = brain_engine_number(to);
+        return tables()["brainEngineNotes"].get(n.to_string()).and_then(Value::as_str).unwrap_or("").to_string();
+    }
+    if id == "llamacpp" && !to.is_empty() {
+        return format!("Moves to {to}, the llama.cpp build this Bob was tested with: its fixes and speed-ups, nothing for you to change.");
+    }
+    String::new()
+}
+
 /// public/engine-name.js brainEngineBuild(tag).n.
 fn brain_engine_number(tag: &str) -> u64 {
     let s = js::trim(tag);
-    let Some(rest) = s.strip_prefix("brain-engine-") else { return 0 };
+    // Lamplight's release names: "lamplight-<n>b<base>" since 48, "brain-engine-<n>b<base>" before.
+    let Some(rest) = s.strip_prefix("lamplight-").or_else(|| s.strip_prefix("brain-engine-")) else { return 0 };
     let digits = |x: &str| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit());
     if let Some((a, c)) = rest.split_once('b') {
         if digits(a) && digits(c) {
@@ -1277,6 +1299,7 @@ mod tests {
         assert_eq!(keep_time(&json!({ "ollamaKeepAlive": "-1" })), "5m");
         assert_eq!(brain_mode(&json!({ "ollamaKeepAlive": -1 })), "always");
         assert_eq!(brain_engine_number("brain-engine-5b12282"), 5);
+        assert_eq!(brain_engine_number("lamplight-48b12359"), 48);
         assert_eq!(brain_engine_number("brain-engine-v7"), 7);
         assert!(is_stock_qwen35("qwen3.6-35b-a3b-q3") && is_stock_qwen35("Qwen3.6-35B-A3B-UD-Q4_K_XL") && !is_stock_qwen35("qwen3.6-35b-a3b-opus-distilled"));
         assert_eq!(lab_room(Some(8 << 30))["ok"], false);

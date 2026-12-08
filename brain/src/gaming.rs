@@ -448,11 +448,15 @@ impl Host for Live {
     }
     fn free(&self) {
         self.brain.stop_engines();
+        // The routines' small model on the engine beside the main one goes too.
+        if let Some(r) = self.brain.routines.get() {
+            r.engines.beside.stop();
+        }
     }
     fn play(&self, _cfg: &Value, model: &str, place: Place) -> Result<(), String> {
         let o = match place {
-            Place::Card => crate::engine::Opts { ctx: Some(PLAY_CTX), cpu: true, card: Some("whole".into()), lock: false },
-            Place::Ram { lock } => crate::engine::Opts { ctx: Some(PLAY_CTX), cpu: true, card: Some("none".into()), lock },
+            Place::Card => crate::engine::Opts { ctx: Some(PLAY_CTX), cpu: true, card: Some("whole".into()), lock: false, embed: false },
+            Place::Ram { lock } => crate::engine::Opts { ctx: Some(PLAY_CTX), cpu: true, card: Some("none".into()), lock, embed: false },
         };
         let link = self.desk().link();
         link.set_play(Some((model.to_string(), o)));

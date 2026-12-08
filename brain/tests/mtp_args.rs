@@ -172,3 +172,46 @@ fn mtp_is_never_dropped_without_a_word() {
     }
     }
 }
+
+/// Writes the marker Lamplight's install leaves beside the engine (its release name).
+fn lamplight(root: &Path, version: &str) {
+    std::fs::write(root.join("home/brain-engine/bob-brainengine.json"), format!("{{\"version\":\"{version}\",\"base\":\"b12359\"}}")).unwrap();
+}
+
+/// Dec 7 2026: Lamplight up to 48 crashes setting up Qwen 4's MTP head, so it is never asked of those, whether the
+/// Conductor runs or not, and whether the Lab picked MTP for it or not. Lamplight 49 carries the fix.
+#[test]
+fn qwen4_asks_for_its_mtp_head_only_from_lamplight_49() {
+    let t = temp("q4");
+    let g = qwen4(&t.0, true);
+    for version in ["", "brain-engine-46b12359", "lamplight-48b12359"] {
+        if version.is_empty() {
+            let _ = std::fs::remove_file(t.0.join("home/brain-engine/bob-brainengine.json"));
+        } else {
+            lamplight(&t.0, version);
+        }
+        for extra in [
+            json!({ "engineTuning": { "mode": "conductor" } }),
+            json!({ "engineTuning": { "mode": "bob" } }),
+            json!({ "engineTuning": { "mode": "hand" } }),
+            json!({ "llamacpp": { "ubatch": 1024 } }),
+            json!({ "llamacpp": { "turbo": { "q": { "on": true, "mtp": true } } } }),
+        ] {
+            let b = start(&t.0, &g, extra.clone(), false);
+            assert!(!mtp_on(&b), "{version} {extra}: {:?}", b.args);
+        }
+    }
+    lamplight(&t.0, "lamplight-49b12359");
+    for mode in ["bob", "conductor"] {
+        let b = start(&t.0, &g, json!({ "engineTuning": { "mode": mode } }), false);
+        assert!(mtp_on(&b), "{mode}: {:?}", b.args);
+        assert!(mtp_note(&b).is_none(), "{:?}", b.notes);
+    }
+    let lab = start(&t.0, &g, json!({ "llamacpp": { "turbo": { "q": { "on": true, "mtp": true } } } }), false);
+    assert!(mtp_on(&lab), "{:?}", lab.args);
+    // Another model with an MTP head gets it on any Lamplight, where the launcher gives it (the Conductor off).
+    lamplight(&t.0, "brain-engine-46b12359");
+    let o = qwen35(&t.0);
+    let b = start(&t.0, &o, json!({ "engineTuning": { "mode": "bob" } }), false);
+    assert!(mtp_on(&b), "{:?}", b.args);
+}
