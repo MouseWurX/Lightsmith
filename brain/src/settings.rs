@@ -623,7 +623,8 @@ pub(crate) fn plain_engine_note(id: &str, to: &str) -> String {
 /// public/engine-name.js brainEngineBuild(tag).n.
 fn brain_engine_number(tag: &str) -> u64 {
     let s = js::trim(tag);
-    let Some(rest) = s.strip_prefix("brain-engine-") else { return 0 };
+    // Lamplight's release names: "lamplight-<n>b<base>" since 48, "brain-engine-<n>b<base>" before.
+    let Some(rest) = s.strip_prefix("lamplight-").or_else(|| s.strip_prefix("brain-engine-")) else { return 0 };
     let digits = |x: &str| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit());
     if let Some((a, c)) = rest.split_once('b') {
         if digits(a) && digits(c) {
@@ -1293,6 +1294,7 @@ mod tests {
         assert_eq!(keep_time(&json!({ "ollamaKeepAlive": "-1" })), "5m");
         assert_eq!(brain_mode(&json!({ "ollamaKeepAlive": -1 })), "always");
         assert_eq!(brain_engine_number("brain-engine-5b12282"), 5);
+        assert_eq!(brain_engine_number("lamplight-48b12359"), 48);
         assert_eq!(brain_engine_number("brain-engine-v7"), 7);
         assert!(is_stock_qwen35("qwen3.6-35b-a3b-q3") && is_stock_qwen35("Qwen3.6-35B-A3B-UD-Q4_K_XL") && !is_stock_qwen35("qwen3.6-35b-a3b-opus-distilled"));
         assert_eq!(lab_room(Some(8 << 30))["ok"], false);

@@ -345,7 +345,7 @@ fn brain_engine_goes_on_top_of_the_tested_llama_cpp() {
     {
         let mut p = h.gh.pages.lock().unwrap();
         p.insert(format!("{LLAMA}/tags/{TESTED}"), json!({ "tag_name": TESTED, "assets": [asset("ggml-org/llama.cpp", TESTED, &bn, &base, Some(format!("sha256:{}", sha256(&base))))] }));
-        p.insert(format!("https://api.github.com/repos/MouseWurX/Bob/releases/tags/{tag}"), json!({ "tag_name": tag, "prerelease": true, "assets": [asset("MouseWurX/Bob", &tag, &on, &own, Some(format!("sha256:{}", sha256(&own))))] }));
+        p.insert(format!("https://api.github.com/repos/MouseWurX/Lamplight/releases/tags/{tag}"), json!({ "tag_name": tag, "prerelease": true, "assets": [asset("MouseWurX/Lamplight", &tag, &on, &own, Some(format!("sha256:{}", sha256(&own))))] }));
     }
     assert_eq!(call(&h.brain, "/api/models/download", json!({ "id": "engine:brainengine" })).status, 200);
     let l = wait_for(&h.brain, "engine:brainengine", finished);
