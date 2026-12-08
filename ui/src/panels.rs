@@ -1043,10 +1043,17 @@ impl Library {
                     if job["state"] == "done" { say(ui, Status::Ok, &st(job, "says")); }
                     // Pull out facts: the rented brain reads the passages and writes the facts in them as a pack.
                     let pid = st(p, "id");
+                    if job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
+                        ui.horizontal(|ui| {
+                            if button(ui, Kind::Secondary, None, "Pull out facts here: try 200 passages").clicked() { facts = Some((pid.clone(), false, true)); }
+                            if button(ui, Kind::Ghost, None, "All, here").clicked() { facts = Some((pid.clone(), true, true)); }
+                        });
+                        ui.label(RichText::new("Uses your main brain on this computer. Free, but it holds the graphics card while it runs.").size(SMALL).color(t.muted));
+                    }
                     if !rented.is_null() && job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
                         ui.horizontal(|ui| {
-                            if button(ui, Kind::Secondary, None, "Pull out facts: try 200 passages").clicked() { facts = Some((pid.clone(), false)); }
-                            if button(ui, Kind::Ghost, None, "Pull out all facts").clicked() { facts = Some((pid.clone(), true)); }
+                            if button(ui, Kind::Secondary, None, "Pull out facts on RunPod: try 200 passages").clicked() { facts = Some((pid.clone(), false, false)); }
+                            if button(ui, Kind::Ghost, None, "All, on RunPod").clicked() { facts = Some((pid.clone(), true, false)); }
                         });
                         let price = rented["perHour"].as_f64().map(|h| format!(", about ${h:.2} an hour while it runs")).unwrap_or_default();
                         ui.label(RichText::new(format!("Uses {} on RunPod{price}. The passages are sent to that endpoint.", st(&rented, "name"))).size(SMALL).color(t.muted));
@@ -1063,7 +1070,7 @@ impl Library {
         }
         if let Some((id, on)) = toggle { self.out.push(post("switch", "/api/knowledge/packs/switch", json!({ "id": id, "on": on }))); }
         if let Some(id) = meaning { self.out.push(post("meaning", "/api/knowledge/packs/meaning", json!({ "id": id }))); }
-        if let Some((id, all)) = facts { self.out.push(post("facts", "/api/knowledge/packs/facts", json!({ "id": id, "all": all }))); }
+        if let Some((id, all, here)) = facts { self.out.push(post("facts", "/api/knowledge/packs/facts", json!({ "id": id, "all": all, "here": here }))); }
         if let Some(id) = remove { self.confirm_remove = None; self.out.push(post("remove", "/api/knowledge/packs/remove", json!({ "id": id }))); }
 
         divider(ui);

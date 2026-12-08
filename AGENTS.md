@@ -27,9 +27,10 @@ Lightsmith is **a nice, simple, but powerful agent harness**. Every change is ju
 
 | Name | What it is |
 |---|---|
-| Lightsmith | This app. Formerly Bob. |
+| Lightsmith | This app, the harness. Formerly Bob. |
 | Bob | The Electron app Lightsmith replaces ([MouseWurX/Bob](https://github.com/MouseWurX/Bob)). Crates named `bob-*` and keys named `BOB_*` are old names, kept until renamed. |
 | Lamplight | The engine: our llama.cpp-based `llama-server`, in its own repository. |
+| Lightwell | The knowledge database inside Lightsmith: the library of packs (`brain/src/library*.rs`, `knowledge.rs`) and the facts pulled from them, looked up at answer time, never trained in. |
 | brain | Old word for the model plus the program that runs it; `brain/` is the Rust port of Bob's brain program. |
 | the Lab | Where models are made, cut, merged and healed (`brain/src/lab*.rs`, `forge.rs`, `pages/lab/`). |
 | MouseWurX | The umbrella name and GitHub account. |
