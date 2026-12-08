@@ -45,6 +45,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
 - [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.
 - [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
+- [lab-provenance.md](docs/handoffs/lab-provenance.md): model provenance (pedigree) beside the run lineage.
 - [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.
 - [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
@@ -55,6 +56,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
 - [qwen4-reasoning-effort.md](docs/handoffs/qwen4-reasoning-effort.md): Qwen 4 never thinks at its maximum.
 - [run-code.md](docs/handoffs/run-code.md): run_code (Code sandbox).
+- [release-staging.md](docs/handoffs/release-staging.md): Release staging: version folders, model cards, pedigree inside files, split parts.
 - [run-lineage.md](docs/handoffs/run-lineage.md): Lab run comparison with lineage, and the lesson ledger.
 - [serverless-runpod.md](docs/handoffs/serverless-runpod.md): Big open models on RunPod serverless.
 - [settings-forms.md](docs/handoffs/settings-forms.md): settings forms (Bob parity workstream 7, part 1).
