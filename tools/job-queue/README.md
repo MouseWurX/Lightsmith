@@ -1,10 +1,10 @@
-# npc job queue
+# job queue
 
-One queue folder and one runner for long jobs on npc (the GPU desktop). The runner is the only thing that starts
+One queue folder and one runner for long jobs on the GPU desktop. The runner is the only thing that starts
 queued jobs. It picks the oldest job whose needs fit right now, takes the GPU lock itself, runs the job, stops it at
 its longest run time, kills every process the job started, frees the lock, and keeps a status file.
 
-Installed on npc at `C:\Unreal Projects\queue` (copy this folder there, then run `install.ps1` once).
+Installed on the GPU desktop in a `queue` folder beside the old lock file (copy this folder there, then run `install.ps1` once).
 
 ## Queue a job
 
@@ -18,7 +18,7 @@ first (such as `.json.part`) and rename it, or just write it: the runner ignores
   "thread": "Lab heal and WickTrim",
   "queued_by": "Claude, thread session",
   "command": "powershell -NoProfile -ExecutionPolicy Bypass -File run-heal.ps1",
-  "workdir": "C:\\Unreal Projects\\lab-kit-steps",
+  "workdir": "D:\\Work\\lab-kit-steps",
   "gpu": true,
   "ram_gb": 12,
   "disk_gb": 20,
@@ -52,7 +52,7 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 
 - Every 10 seconds: checks running jobs (finished, past `max_minutes`, or cancelled), then goes through waiting jobs
   bumped first, then oldest first, and starts each one that fits:
-  - GPU job: no other GPU job running, and `C:\Unreal Projects\bob-test-lock.txt` does not exist. It then creates
+  - GPU job: no other GPU job running, and the old lock file (`bob-test-lock.txt` beside the queue folder, or `lock_path`) does not exist. It then creates
     that file itself (`queue-runner (job ..., thread ...), step: ..., started ...`) and deletes it when the job ends.
     Anything outside the queue keeps using the lock file the old way, and the runner waits for it.
   - RAM: `ram_gb` fits in free RAM, and all running jobs' `ram_gb` together fit in total RAM, keeping 3 GB free (the floor). RAM means Available RAM, the Task Manager figure.
@@ -65,7 +65,7 @@ The job gets `NPC_QUEUE_JOB=<id>` in its environment.
 
 ## Panel
 
-`panel.ps1` serves a page at http://127.0.0.1:8791 on npc (this PC only; `panel_port` in `queue-config.json`). The
+`panel.ps1` serves a page at http://127.0.0.1:8791 on the desktop (this PC only; `panel_port` in `queue-config.json`). The
 runner starts it. It shows:
 
 - The queue state: running, paused (by whom, when) or runner not running. Pause stops new jobs from starting; running
@@ -94,13 +94,13 @@ Pause by hand: write `paused` in the queue folder as `{"by": "...", "at": "...",
 | `paused` | Present while the queue is paused: who, when, from where. |
 | `queue-config.json` | `lock_path`, `reserve_ram_gb`, `reserve_disk_gb`, `refuse_paths`, `keep_done`, `owner_name`, `panel_port`. |
 
-Times are npc's local time with their offset.
+Times are the desktop's local time with their offset.
 
 ## Install, remove, test
 
 - `Install job queue.cmd`: double-click to run install.ps1 (the owner runs this; agent safety checks refuse to create the task).
 - `install.ps1`: makes the folders, writes `queue-config.json` from the example if missing, and registers the
-  scheduled task "npc job queue runner" for the signed-in user (no admin). The task fires every 5 minutes and starts
+  scheduled task "Lightsmith job queue runner" for the signed-in user (no admin). The task fires every 5 minutes and starts
   the runner if it is not running (`start-hidden.vbs`, so no window flashes). It runs only while the user is signed in.
 - `uninstall.ps1`: removes the task and stops the runner. Keeps the folder and results.
 - `test.ps1`: runs the runner on a throwaway queue with a fake lock file and checks it (32 checks). Cleans up after.

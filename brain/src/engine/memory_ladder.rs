@@ -1,6 +1,6 @@
 // The conductor's memory ladder (Dec 2 2026, the owner: "the ram guard should just rework the system to free up space",
 // "protect the model so it can operate, make it work efficiently"). It replaces killing llama-server when free RAM runs
-// low: on npc three of the four Nov 24 35B "crashes" were a test watchdog stopping the engine under 500 MB free while
+// low: on the desktop three of the four Nov 24 35B "crashes" were a test watchdog stopping the engine under 500 MB free while
 // downloads ran and another program held 10 GB. The engine is never stopped here. Instead the conductor gives memory
 // back one rung at a time through POST /context, with the brain kept loaded, and climbs back up once memory is free.
 //

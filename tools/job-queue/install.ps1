@@ -1,7 +1,7 @@
-# Installs the npc job queue runner as a scheduled task for the signed-in user. No admin rights needed.
+# Installs the Lightsmith job queue runner as a scheduled task for the signed-in user. No admin rights needed.
 # Run from the queue folder (the folder holding runner.ps1). Safe to run again: it replaces the task.
 
-param([string]$TaskName = 'npc job queue runner')
+param([string]$TaskName = 'Lightsmith job queue runner')
 $ErrorActionPreference = 'Stop'
 $dir = $PSScriptRoot
 

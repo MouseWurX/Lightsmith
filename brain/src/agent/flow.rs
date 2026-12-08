@@ -589,7 +589,7 @@ impl Turn<'_> {
         }
         // Room for the chat is what the limit leaves after the fixed part; a trim cuts the chat back to two thirds of
         // that room. (Two thirds of the whole limit, less the fixed part, left no room at all once the system prompt
-        // and tools took a third of a small memory: every turn then dropped the whole history. Found on npc, Dec 7.)
+        // and tools took a third of a small memory: every turn then dropped the whole history. Found on the desktop, Dec 7.)
         let low = limit.saturating_sub(fixed) * 2 / 3;
         let turn_start = turn_start.max(self.view_from);
         // The earliest exchange from which the chat, this turn included, fits `low`; else this turn's own ask.

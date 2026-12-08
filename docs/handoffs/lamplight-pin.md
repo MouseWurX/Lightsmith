@@ -19,8 +19,8 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 
 ## Next
 
-1. Done: speed A/B on npc with Lamplight 49 (docs/handoffs/mtp.md, PR 43).
-2. The owner checks Qwen 4 in the real app on npc after the engine update (the Qwen 4 reasoning thread does this).
+1. Done: speed A/B on the desktop with Lamplight 49 (docs/handoffs/mtp.md, PR 43).
+2. The owner checks Qwen 4 in the real app on the desktop after the engine update (the Qwen 4 reasoning thread does this).
 3. Merge PR 43 with this (both touch `mtp_engine_ready`; this one's release-number gate wins).
 
 ## Code map locations

@@ -22,7 +22,7 @@ Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcD
    questions; picture questions only with a vision model), AIME (integer answers) and MATH-500 (tidied final answer).
    GPQA is gated and its makers ask that it is never reposted: the app never ships or uploads it.
 4. **Container harness** for SWE-bench Verified and Terminal-Bench: each task in Docker with Lightsmith's agent loop
-   on a Lamplight model. npc needs Docker Desktop.
+   on a Lamplight model. the desktop needs Docker Desktop.
 
 ## What part 1 built
 
@@ -102,13 +102,13 @@ the app downloads them on your computer for your own use and never redistributes
 
 - `brain/src/library_embed.rs`; setting `knowledgeEmbedModel` ("Search by meaning", Tools, advanced, blank = off).
 - Library panel: each pack shows "Build meaning index" once a model is named; progress runs as the pack's job.
-  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be an npc queue job (a curl to the
+  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be a job queue job (a curl to the
   app's local address).
 - Engine: `Engines.embed` (tag `-embed`, port `embedPort` else the main port plus two, files
   `llama-server-embed.*`), `Opts.embed` adds `--embedding`. Always on the processor for now: unproven in our lab, as
   we have yet to test, whether a small model on the card is worth the memory it takes from the brain.
 - Speed: brute-force dot products over signed bytes. About 400,000 pieces of 384 numbers is 150 MB in memory per
-  pack; fine on npc, but untested.
+  pack; fine on the desktop, but untested.
 - Not yet checked: any real embedding model on Lamplight, the lift on any benchmark (run Benchmarks with and without
   lookup, once with meaning search and once without).
 

@@ -1,4 +1,4 @@
-# npc job queue runner. The only thing that starts queued jobs.
+# Lightsmith job queue runner. The only thing that starts queued jobs.
 #
 # Reads job files from <QueueDir>\jobs, starts the oldest one whose needs fit right now (GPU lock, RAM, disk),
 # runs it with its whole process tree inside a Windows job object, stops it at its longest run time, cleans up its
@@ -22,7 +22,7 @@ Set-StrictMode -Version 2
 # ---------------------------------------------------------------------------------------------------- settings
 
 $cfg = @{
-    lock_path       = 'C:\Unreal Projects\bob-test-lock.txt'
+    lock_path       = (Join-Path (Split-Path -Parent $QueueDir) 'bob-test-lock.txt')   # the old shared lock file, beside the queue folder
     reserve_ram_gb  = 3      # Available RAM left free for Windows and the desktop (the floor)
     reserve_disk_gb = 10     # left free on every drive a job writes to
     refuse_paths    = @()    # jobs whose command or folder mention one of these are refused
@@ -392,7 +392,7 @@ function Write-Status {
     Move-Item -LiteralPath $tmp -Destination (Join-Path $QueueDir 'status.json') -Force
 
     $lines = New-Object System.Collections.ArrayList
-    [void]$lines.Add("npc job queue, $(Stamp $now)")
+    [void]$lines.Add("job queue, $(Stamp $now)")
     if ($st.paused) { [void]$lines.Add("PAUSED by $($st.paused.by) at $($st.paused.at) ($($st.paused.from)): no new jobs start until resumed; running jobs carry on") }
     $gl = Lock-Holder; if (-not $gl) { $gl = 'free' }
     [void]$lines.Add("GPU lock: $gl")
