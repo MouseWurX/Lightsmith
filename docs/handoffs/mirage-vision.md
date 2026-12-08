@@ -28,7 +28,12 @@ parameters, mostly 2-bit). Cactus reports 74 ms on a Galaxy S26 NPU and 107 ms o
   engine. The real engine has not been loaded by this code yet: Hugging Face is blocked from the cloud sandbox.
 - **Not yet checked in the app.**
 
-## Decision waiting on the owner
+## Owner's decision (8 December 2026)
+
+After the screenshot results the owner chose to keep PR 48 as a draft: nothing merges until a better Mirage release
+or another vision model is worth trying. Resume from "Next steps" below.
+
+## Earlier question (withdrawn)
 
 How Mirage runs: a small helper program (recommended: an engine crash can't take chat down), inside the brain, or
 asking Lamplight to port it. This branch builds the helper. When decided, add the entry to docs/decisions.md.
