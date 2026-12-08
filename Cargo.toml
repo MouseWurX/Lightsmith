@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["talk", "quick", "term", "core", "brain", "ui", "shell", "app", "pages/chat", "pages/lab", "pages/plugins", "pages/settings", "pages/tools", "pages/files", "pages/models", "pages/help", "cloud/runpod-worker/health"]
+members = ["talk", "quick", "term", "core", "brain", "ui", "shell", "app", "pages/chat", "pages/lab", "pages/plugins", "pages/settings", "pages/tools", "pages/files", "pages/models", "pages/help", "cloud/runpod-worker/health", "vision"]
 
 # Small programs: optimised for size, one unit, no unwinding.
 [profile.release]
