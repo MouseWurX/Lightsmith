@@ -960,8 +960,11 @@ pub struct Library {
     pub closed: bool,
     /// When the library was last asked (egui seconds), so a running job is followed every few seconds.
     pub last: f64,
-    /// The brain that reads passages for "Pull out facts here" (blank: your main brain).
+    /// The brain that reads passages for "Pull out facts here" and Digest (blank: your main brain).
     pub reader: String,
+    /// Digest into knowledge: the folder and the pack's name.
+    pub digest: String,
+    pub digest_name: String,
 }
 
 impl Library {
@@ -988,7 +991,9 @@ impl Library {
         match what {
             "packs" => self.packs = body,
             "sources" => self.sources = body,
-            "get" | "folder" | "meaning" | "facts" => { self.note = (Status::Busy, "Started. It runs in the background; you can close this.".into()); self.refresh(); }
+            _ if body["ok"] == json!(false) => { self.note = (Status::Bad, body["problems"].as_array().and_then(|a| a.first()).and_then(Value::as_str).unwrap_or("That did not work.").to_string()); self.refresh(); }
+            "stop" => { self.note = (Status::Busy, "Stopping after the passages being read.".into()); self.refresh(); }
+            "get" | "folder" | "meaning" | "facts" | "digest" => { self.note = (Status::Busy, "Started. It runs in the background; you can close this.".into()); self.refresh(); }
             "remove" => { self.note = (Status::Ok, "Removed.".into()); self.refresh(); }
             _ => { self.note = (Status::Off, String::new()); self.refresh(); }
         }
@@ -1016,6 +1021,7 @@ impl Library {
         let mut remove = None;
         let mut meaning = None;
         let mut facts = None;
+        let mut stop = None;
         let model = self.packs["embedModel"].as_str().unwrap_or("").to_string();
         let rented = self.packs["rented"].clone();
         for p in &packs {
@@ -1043,6 +1049,11 @@ impl Library {
                         }
                     }
                     if job["state"] == "done" { say(ui, Status::Ok, &st(job, "says")); }
+                    if job["state"] == "stopped" { say(ui, Status::Warn, &st(job, "says")); }
+                    // A run on this computer stops cleanly; a whole run resumes from where it stopped.
+                    let rid = st(p, "id");
+                    if job["state"] == "busy" && st(job, "says").starts_with("Pulling out facts on this computer") && button(ui, Kind::Ghost, None, "Stop").clicked() { stop = Some(rid.clone()); }
+                    if job["state"] == "stopped" && button(ui, Kind::Secondary, None, "Resume").clicked() { facts = Some((rid.clone(), true, true)); }
                     // Pull out facts: the rented brain reads the passages and writes the facts in them as a pack.
                     let pid = st(p, "id");
                     if job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
@@ -1081,6 +1092,7 @@ impl Library {
             });
         }
         if let Some((id, on)) = toggle { self.out.push(post("switch", "/api/knowledge/packs/switch", json!({ "id": id, "on": on }))); }
+        if let Some(id) = stop { self.out.push(post("stop", "/api/knowledge/packs/facts/stop", json!({ "id": id }))); }
         if let Some(id) = meaning { self.out.push(post("meaning", "/api/knowledge/packs/meaning", json!({ "id": id }))); }
         if let Some((id, all, here)) = facts { self.out.push(post("facts", "/api/knowledge/packs/facts", json!({ "id": id, "all": all, "here": here, "model": if here { self.reader.clone() } else { String::new() } }))); }
         if let Some(id) = remove { self.confirm_remove = None; self.out.push(post("remove", "/api/knowledge/packs/remove", json!({ "id": id }))); }
@@ -1117,6 +1129,27 @@ impl Library {
         for o in self.sources["other"].as_array().cloned().unwrap_or_default() {
             let says = st(&o["job"], "says");
             if !says.is_empty() { say(ui, if o["job"]["state"] == "failed" { Status::Bad } else { Status::Off }, &format!("{}: {}", st(&o, "id"), says)); }
+        }
+
+        divider(ui);
+        heading(ui, "Digest into knowledge");
+        muted(ui, "Pick a folder of files (PDF, EPUB, text, Markdown, HTML). A brain on this computer reads every passage and keeps the facts in Lightwell, 4 passages at a time. Stop any time; Start again carries on where it stopped. Free, but it holds the graphics card while it runs.");
+        row(ui, "Folder", "The full path, for example on an external drive.", |ui| { ui.add(TextEdit::singleline(&mut self.digest).hint_text("Folder path").desired_width(240.0)); });
+        row(ui, "Pack name", "Blank: the folder's name. The same name again resumes that pack.", |ui| { ui.add(TextEdit::singleline(&mut self.digest_name).hint_text("Folder's name").desired_width(240.0)); });
+        let brains = self.packs["brains"].as_array().cloned().unwrap_or_default();
+        if brains.is_empty() {
+            muted(ui, "No brain on this computer yet. Get one in Models first.");
+        } else {
+            let shown = brains.iter().find(|x| x["id"] == json!(self.reader)).or(brains.first()).map(|x| st(x, "name")).unwrap_or_default();
+            row(ui, "Read with", "Your main brain is first. A bigger brain finds more facts and makes fewer mistakes.", |ui| {
+                ComboBox::from_id_salt("digest-brain").selected_text(shown).width(240.0).show_ui(ui, |ui| {
+                    for x in &brains { ui.selectable_value(&mut self.reader, st(x, "id"), st(x, "name")); }
+                });
+            });
+        }
+        if button(ui, Kind::Primary, None, "Start digesting").clicked() {
+            if self.digest.trim().is_empty() { self.note = (Status::Bad, "Type the folder's path first.".into()); }
+            else { self.out.push(post("digest", "/api/knowledge/digest", json!({ "path": self.digest.trim(), "name": self.digest_name.trim(), "model": self.reader }))); }
         }
 
         divider(ui);

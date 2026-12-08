@@ -151,22 +151,42 @@ pub fn extract(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, S
 
 /// Reads passages `slots` at a time (a server started with that many slots answers them side by side); entries keep
 /// the passages' order, so the pack comes out the same as one at a time. `ask` must be callable from several threads.
-pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, String, String)], slots: usize, ask: &(dyn Fn(&str) -> Result<String, String> + Sync), today: &str, progress: &(dyn Fn(usize, usize) + Sync), stop: &(dyn Fn() -> bool + Sync)) -> Result<Done, String> {
+pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, String, String)], checkpoint: Option<&Path>, slots: usize, ask: &(dyn Fn(&str) -> Result<String, String> + Sync), today: &str, progress: &(dyn Fn(usize, usize) + Sync), stop: &(dyn Fn() -> bool + Sync)) -> Result<Done, String> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let failed = AtomicUsize::new(0);
     let out: Vec<std::sync::Mutex<Vec<Entry>>> = pieces.iter().map(|_| std::sync::Mutex::new(Vec::new())).collect();
+    // Resuming: passages a checkpoint already holds are not read again; each passage read now is added to it.
+    let before = checkpoint.map(read_checkpoint).unwrap_or_default();
+    let mut todo: Vec<usize> = Vec::new();
+    for (i, (id, ..)) in pieces.iter().enumerate() {
+        match before.get(id) {
+            Some(v) => *out[i].lock().unwrap_or_else(|e| e.into_inner()) = v.clone(),
+            None => todo.push(i),
+        }
+    }
+    let skipped = pieces.len() - todo.len();
+    done.store(skipped, Ordering::SeqCst);
+    let file = checkpoint.and_then(|c| std::fs::OpenOptions::new().create(true).append(true).open(c).ok()).map(std::sync::Mutex::new);
     std::thread::scope(|s| {
         for _ in 0..slots.clamp(1, MAX_SLOTS) {
             s.spawn(|| loop {
                 if stop() {
                     break;
                 }
-                let i = next.fetch_add(1, Ordering::SeqCst);
-                let Some((id, title, text, source)) = pieces.get(i) else { break };
+                let Some(&i) = todo.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
+                let (id, title, text, source) = &pieces[i];
                 match ask(&prompt_for(rules, title, text)) {
-                    Ok(r) => *out[i].lock().unwrap_or_else(|e| e.into_inner()) = parse(&r, &src.id, id, source),
+                    Ok(r) => {
+                        let got = parse(&r, &src.id, id, source);
+                        if let Some(f) = &file {
+                            use std::io::Write;
+                            let line = json!({ "piece": id, "entries": got.iter().map(Entry::to_json).collect::<Vec<_>>() }).to_string() + "\n";
+                            let _ = f.lock().unwrap_or_else(|e| e.into_inner()).write_all(line.as_bytes());
+                        }
+                        *out[i].lock().unwrap_or_else(|e| e.into_inner()) = got;
+                    }
                     Err(_) => {
                         failed.fetch_add(1, Ordering::SeqCst);
                     }
@@ -179,6 +199,7 @@ pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, 
         return Err("stopped".into());
     }
     let d = Done { passages: done.into_inner(), failed: failed.into_inner(), ..Done::default() };
+    drop(file);
     let all: Vec<Entry> = out.into_iter().flat_map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
     finish(lib, src, all, d, today)
 }
@@ -186,7 +207,35 @@ pub fn extract_parallel(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, 
 /// Where a passage came from, as its facts record it: the pack's source and the passage's title ("Wikipedia:
 /// Entropy", "folder: books/concrete: Curing"), which Lightwell turns into the fact's place in the topic tree.
 fn source_of(src: &Pack, title: &str) -> String {
-    if title.trim().is_empty() { src.source.clone() } else { format!("{}: {}", src.source, title.trim()) }
+    // Your own files carry a folder path as their source; the passage title is the useful part.
+    if title.trim().is_empty() {
+        src.source.clone()
+    } else if src.kind == "yours" {
+        title.trim().to_string()
+    } else {
+        format!("{}: {}", src.source, title.trim())
+    }
+}
+
+/// Passages already read in an earlier run: piece id to its entries. A torn last line is ignored and read again.
+pub fn read_checkpoint(path: &Path) -> std::collections::HashMap<String, Vec<Entry>> {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let mut out = std::collections::HashMap::new();
+    for v in text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+        let Some(id) = v["piece"].as_str() else { continue };
+        let entries = v["entries"].as_array().into_iter().flatten().filter_map(|e| {
+            let s = |k: &str| e[k].as_str().unwrap_or("").to_string();
+            Some(Entry { thing: s("thing"), property: s("property"), value: s("value"), unit: s("unit"), pack: s("pack"), piece: s("piece"), source: s("source") })
+        });
+        out.insert(id.to_string(), entries.collect());
+    }
+    out
+}
+
+/// The checkpoint of a whole-pack run: `<library>/<id>-facts.progress.jsonl`, one line a passage read, kept until
+/// the run finishes so a stopped run (closed app, restart, crash) carries on where it was.
+pub fn checkpoint_of(lib: &Path, id: &str) -> std::path::PathBuf {
+    lib.join(format!("{id}-facts.progress.jsonl"))
 }
 
 /// Most passages read at once on this computer.
@@ -367,56 +416,160 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
 }
 
 /// Pull out facts with the main brain on this computer: a Lab server of its own for the run, stopped after.
-fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, src: Pack, model: Option<String>, slots: usize) -> crate::Reply {
+/// What a run on this computer needs, gathered on the request's thread.
+struct Here {
+    gguf: String,
+    rules: String,
+    exe: std::path::PathBuf,
+    env: Vec<(String, String)>,
+}
+
+fn here_of(b: &crate::Brain, model: Option<&str>) -> Result<Here, String> {
     let cfg = b.cfg();
-    let gguf = match local_gguf(&cfg, model.as_deref()) {
-        Ok(g) => g,
+    let gguf = local_gguf(&cfg, model)?;
+    Ok(Here { gguf, rules: rules(&cfg, &b.home), exe: crate::lab_view::tool(&cfg, &b.machine, "llama-server").path, env: crate::lab_run::child_env(b) })
+}
+
+/// Stop flags of the runs on this computer, by pack id (Stop in the Library; a stopped whole run resumes).
+fn stops() -> &'static std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>> {
+    static S: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>>> = std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, src: Pack, model: Option<String>, slots: usize) -> crate::Reply {
+    let h = match here_of(b, model.as_deref()) {
+        Ok(h) => h,
         Err(why) => return crate::Reply::ok(json!({ "ok": false, "problems": [why] })),
     };
     if crate::library_get::busy(&id) {
         return crate::Reply::ok(json!({ "ok": true, "id": id, "already": true }));
     }
-    let rules = rules(&cfg, &b.home);
-    let exe = crate::lab_view::tool(&cfg, &b.machine, "llama-server").path;
-    let env = crate::lab_run::child_env(b);
     crate::library_get::say(&id, "busy", "Loading your brain on this computer");
     let answer = json!({ "ok": true, "id": id });
+    std::thread::spawn(move || run_here(&h, &id, all, &lib, &src, slots));
+    crate::Reply::ok(answer)
+}
+
+/// Reads a pack's passages with a brain on this computer, in a server of its own for the run; a whole run keeps a
+/// checkpoint and carries on from it. Reports through the pack's job line.
+fn run_here(h: &Here, id: &str, all: bool, lib: &Path, src: &Pack, slots: usize) {
+    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    stops().lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_string(), flag.clone());
+    let stopped = || flag.load(std::sync::atomic::Ordering::SeqCst);
+    let sig = crate::lab_cut::Signal::default();
+    let log = |_: &str| {};
+    let srv = match crate::lab_run::start_server(&h.exe, &h.gguf, crate::lab_run::Serve { ctx: Some(SLOT_CTX * slots as u64), args: vec!["-np".into(), slots.to_string()], ..Default::default() }, &h.env, &sig, &log) {
+        Ok(s) => s,
+        Err(e) => {
+            crate::library_get::say(id, "failed", &format!("Your brain didn't load: {e}"));
+            return;
+        }
+    };
+    let mut pieces: Vec<(String, String, String, String)> = match crate::library::pieces(&lib.join(id)) {
+        Ok(p) => p.into_iter().map(|(a, b, c)| (a, b.clone(), c, source_of(src, &b))).collect(),
+        Err(e) => {
+            crate::library_get::say(id, "failed", &e);
+            return;
+        }
+    };
+    if !all {
+        pieces.truncate(TRIAL);
+    }
+    let started = std::time::Instant::now();
+    let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
+    let port = srv.port;
+    let ask = |p: &str| ask_local(port, p, &flag);
+    let progress = |n: usize, of: usize| crate::library_get::say(id, "busy", &format!("Pulling out facts on this computer, {slots} at a time: passage {n} of {of}."));
+    let cp = checkpoint_of(lib, id);
+    let r = extract_parallel(lib, src, &h.rules, &pieces, all.then_some(cp.as_path()), slots, &ask, &today, &progress, &stopped);
+    drop(srv);
+    stops().lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    let mins = started.elapsed().as_secs_f64() / 60.0;
+    match r {
+        Ok(d) => {
+            let failed = if d.failed > 0 { format!(" {} passages got no answer; run it again to read just those.", d.failed) } else { String::new() };
+            // A whole run that read every passage needs its checkpoint no more.
+            if all && d.failed == 0 {
+                let _ = std::fs::remove_file(&cp);
+            }
+            crate::library_get::say(id, "done", &format!("{} facts from {} passages in {mins:.0} minutes, {} where sources disagree. They are in the pack {}: facts.{failed}", d.entries, d.passages, d.conflicts, src.name));
+        }
+        Err(e) if stopped() => {
+            let kept = read_checkpoint(&cp).len();
+            crate::library_get::say(id, "stopped", &format!("Stopped after {kept} of {} passages. Resume carries on from there.", pieces.len()));
+            let _ = e;
+        }
+        Err(e) => crate::library_get::say(id, "failed", &e),
+    }
+}
+
+/// POST /api/knowledge/packs/facts/stop {id}: stops a run on this computer; a whole run resumes from where it was.
+pub fn post_stop(_b: &crate::Brain, c: &crate::Call) -> crate::Reply {
+    let id = c.body.as_ref().and_then(|v| v.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+    match stops().lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+        Some(f) => {
+            f.store(true, std::sync::atomic::Ordering::SeqCst);
+            crate::library_get::say(&id, "busy", "Stopping after the passages being read");
+            crate::Reply::ok(json!({ "ok": true }))
+        }
+        None => crate::Reply::ok(json!({ "ok": false, "problems": ["Nothing is running for that pack."] })),
+    }
+}
+
+/// A pack id from a name: lower case letters, digits and dashes.
+pub fn id_from(name: &str) -> String {
+    let k = crate::lightwell::key_of(name).replace(' ', "-");
+    let k: String = k.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(56).collect();
+    if k.is_empty() { "digest".into() } else { k }
+}
+
+/// POST /api/knowledge/digest {path, name, model, slots}: Digest into knowledge. Reads a folder of your files into a
+/// pack (once; the pack is kept), then pulls the facts out of every passage with a brain on this computer, resuming
+/// where an earlier run stopped, into Lightwell. Stop with /api/knowledge/packs/facts/stop; Start again resumes.
+pub fn post_digest(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
+    if !c.local {
+        return crate::Reply::err(403, "Only this computer can add knowledge.");
+    }
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let s = |k: &str| body.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let dir = std::path::PathBuf::from(s("path"));
+    if !dir.is_dir() {
+        return crate::Reply::ok(json!({ "ok": false, "problems": ["That folder isn't there."] }));
+    }
+    let name = if s("name").is_empty() { dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Digested".into()) } else { s("name") };
+    let id = id_from(&name);
+    let model = Some(s("model")).filter(|m| !m.is_empty());
+    let slots = body.get("slots").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(SLOTS).clamp(1, MAX_SLOTS);
+    let h = match here_of(b, model.as_deref()) {
+        Ok(h) => h,
+        Err(why) => return crate::Reply::ok(json!({ "ok": false, "problems": [why] })),
+    };
+    if crate::library_get::busy(&id) {
+        return crate::Reply::ok(json!({ "ok": true, "id": id, "already": true }));
+    }
+    let lib = crate::library::dir(&b.home);
+    let licence = "Your own files; kept on this computer".to_string();
+    let meta = Pack { id: id.clone(), name: name.clone(), kind: "yours".into(), licence: licence.clone(), source: "your files".into(), facts: 0, built: String::new() };
+    let have = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id);
+    crate::library_get::say(&id, "busy", if have.is_some() { "Loading your brain on this computer" } else { "Reading the folder" });
+    let answer = json!({ "ok": true, "id": id });
     std::thread::spawn(move || {
-        let stop = crate::lab_cut::Signal::default();
-        let log = |_: &str| {};
-        let srv = match crate::lab_run::start_server(&exe, &gguf, crate::lab_run::Serve { ctx: Some(SLOT_CTX * slots as u64), args: vec!["-np".into(), slots.to_string()], ..Default::default() }, &env, &stop, &log) {
-            Ok(s) => s,
-            Err(e) => {
-                crate::library_get::say(&id, "failed", &format!("Your brain didn't load: {e}"));
-                return;
+        let src = match have {
+            Some(p) => p,
+            None => {
+                let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
+                let r = crate::library::build_from(&lib, &meta, &today, &mut |add: &mut dyn FnMut(crate::knowledge::Fact)| {
+                    crate::library_get::read_folder(&dir, false, &licence, add);
+                    Ok(())
+                });
+                if let Err(e) = r {
+                    crate::library_get::say(&id, "failed", &e);
+                    return;
+                }
+                meta
             }
         };
-        let mut pieces: Vec<(String, String, String, String)> = match crate::library::pieces(&lib.join(&id)) {
-            Ok(p) => p.into_iter().map(|(a, b, c)| (a, b.clone(), c, source_of(&src, &b))).collect(),
-            Err(e) => {
-                crate::library_get::say(&id, "failed", &e);
-                return;
-            }
-        };
-        if !all {
-            pieces.truncate(TRIAL);
-        }
-        let started = std::time::Instant::now();
-        let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
-        let port = srv.port;
-        let ask = |p: &str| ask_local(port, p, stop.flag());
-        let job = id.clone();
-        let progress = |n: usize, of: usize| crate::library_get::say(&job, "busy", &format!("Pulling out facts on this computer, {slots} at a time: passage {n} of {of}."));
-        let r = extract_parallel(&lib, &src, &rules, &pieces, slots, &ask, &today, &progress, &|| false);
-        drop(srv);
-        let mins = started.elapsed().as_secs_f64() / 60.0;
-        match r {
-            Ok(d) => {
-                let failed = if d.failed > 0 { format!(" {} passages got no answer.", d.failed) } else { String::new() };
-                crate::library_get::say(&id, "done", &format!("{} facts from {} passages in {mins:.0} minutes, {} where sources disagree. They are in the pack {}: facts.{failed}", d.entries, d.passages, d.conflicts, src.name));
-            }
-            Err(e) => crate::library_get::say(&id, "failed", &e),
-        }
+        run_here(&h, &id, true, &lib, &src, slots);
     });
     crate::Reply::ok(answer)
 }
@@ -443,12 +596,47 @@ mod tests {
         let mut serial = |p: &str| reply(p);
         let a = extract(&one, &src, "", &pieces, &mut serial, "2026-12-08", &mut |_, _| {}, &|| false).unwrap();
         let many = base.join("many");
-        let b = extract_parallel(&many, &src, "", &pieces, 4, &reply, "2026-12-08", &|_, _| {}, &|| false).unwrap();
+        let b = extract_parallel(&many, &src, "", &pieces, None, 4, &reply, "2026-12-08", &|_, _| {}, &|| false).unwrap();
         assert_eq!((a.entries, a.passages, b.entries, b.passages), (23, 23, 23, 23));
         let read = |d: &std::path::Path| std::fs::read_to_string(d.join("p-facts").join("facts.jsonl")).unwrap();
         assert_eq!(read(&one), read(&many));
         assert!(read(&many).contains("\"source\":\"folder: Doc 7\""));
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_stopped_run_carries_on_from_its_checkpoint() {
+        let lib = std::env::temp_dir().join(format!("facts-resume-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        std::fs::create_dir_all(&lib).unwrap();
+        let src = Pack { id: "p".into(), name: "P".into(), kind: "yours".into(), licence: "yours".into(), source: "folder".into(), facts: 0, built: String::new() };
+        let pieces: Vec<(String, String, String, String)> = (0..10).map(|i| (format!("p-{i}"), format!("Doc {i}"), format!("Item {i} weighs {i} kg."), "folder".to_string())).collect();
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let reply = |p: &str| {
+            asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let n: String = p.rsplit("Item ").next().unwrap_or("").chars().take_while(char::is_ascii_digit).collect();
+            Ok::<_, String>(format!("{{\"thing\":\"Item {n}\",\"property\":\"mass\",\"value\":\"{n}\",\"unit\":\"kg\"}}"))
+        };
+        let cp = checkpoint_of(&lib, "p");
+        // The first run stops after 4 passages (as a closed app would).
+        let first = extract_parallel(&lib, &src, "", &pieces, Some(&cp), 1, &reply, "2026-12-08", &|_, _| {}, &|| asked.load(std::sync::atomic::Ordering::SeqCst) >= 4);
+        assert!(first.is_err());
+        assert_eq!(read_checkpoint(&cp).len(), 4);
+        let d = extract_parallel(&lib, &src, "", &pieces, Some(&cp), 3, &reply, "2026-12-08", &|_, _| {}, &|| false).unwrap();
+        assert_eq!((d.passages, d.entries), (10, 10));
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 10, "no passage read twice");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn digest_names_become_pack_ids_and_own_files_keep_titles_only() {
+        assert_eq!(id_from("Techniques papers"), "techniques-papers");
+        assert_eq!(id_from("  MIT: 8.01 Mechanics!"), "mit-8-01-mechanics");
+        assert_eq!(id_from("???"), "digest");
+        let mine = Pack { id: "x".into(), name: "X".into(), kind: "yours".into(), licence: String::new(), source: "your files".into(), facts: 0, built: String::new() };
+        assert_eq!(source_of(&mine, "moe-cut/2510.13999: Method"), "moe-cut/2510.13999: Method");
+        let wp = Pack { kind: "reference".into(), source: "Wikipedia".into(), ..mine };
+        assert_eq!(source_of(&wp, "Entropy"), "Wikipedia: Entropy");
     }
 
     #[test]

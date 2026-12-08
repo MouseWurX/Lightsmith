@@ -441,6 +441,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/meaning", handle: library_embed::post_meaning },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts", handle: library_facts::post_facts },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge/lightwell", handle: lightwell::get_status },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/packs/facts/stop", handle: library_facts::post_stop },
+    Route { group: "knowledge", method: "POST", path: "/api/knowledge/digest", handle: library_facts::post_digest },
     Route { group: "knowledge", method: "GET", path: "/api/knowledge/sources", handle: library_get::get_sources },
     Route { group: "knowledge", method: "POST", path: "/api/knowledge/sources/get", handle: library_get::post_get },
     Route { group: "status", method: "GET", path: "/api/brain", handle: status::brain },

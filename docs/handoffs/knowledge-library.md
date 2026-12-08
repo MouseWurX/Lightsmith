@@ -155,3 +155,9 @@ then the Wikipedia science sets.
   several 4Bs read each passage, agreed facts kept, the 35B judges only disagreements (two passes on one card).
   Merging agreeing facts and normalising units, shrinking packs to facts plus pointers, the Lab item "Digest into
   knowledge", and the public Lightwell page with sources and licences.
+- Digest into knowledge (8 Dec, owner's ask: runs without Claude): Library section "Digest into knowledge" and POST
+  /api/knowledge/digest (folder, pack name, brain) read a folder into a pack once, then every passage, 4 at a time,
+  resumable from `<library>/<id>-facts.progress.jsonl`; Stop (POST /api/knowledge/packs/facts/stop) and Resume.
+  How-to for people and agents: [docs/lightwell-digest.md](../lightwell-digest.md). Tests: resume reads no passage
+  twice; ids from names. Not checked in the app.
+
