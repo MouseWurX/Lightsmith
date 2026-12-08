@@ -371,6 +371,15 @@ pub fn real(p: &Path) -> PathBuf {
     }
 }
 
+/// fs.readdirSync's order on Linux: libuv's scandir sorts the names byte by byte (strcmp).
+pub fn read_dir(p: &Path) -> std::io::Result<Vec<std::fs::DirEntry>> {
+    let mut list: Vec<std::fs::DirEntry> = std::fs::read_dir(p)?.flatten().collect();
+    // Byte order on every system, so a plan's rows come in the same order on Windows and Mac too, where the file
+    // system's own order differs (NTFS ignores case).
+    list.sort_by(|a, b| a.file_name().as_encoded_bytes().cmp(b.file_name().as_encoded_bytes()));
+    Ok(list)
+}
+
 /// fs.existsSync.
 pub fn exists(p: &Path) -> bool {
     p.exists()

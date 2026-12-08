@@ -2008,6 +2008,7 @@ name = "lightsmith-brain"
 version = "0.1.0"
 dependencies = [
  "fancy-regex",
+ "flate2",
  "libc",
  "lzma-rs",
  "miniz_oxide 0.8.9",

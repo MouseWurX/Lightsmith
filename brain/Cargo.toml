@@ -25,6 +25,11 @@ fancy-regex = "0.14"
 # zip.rs reads the zip itself as zip.js does and needs only raw inflate, with a cap on the size it gives. Pure Rust, and
 # already in the workspace's lock file (the shell's picture decoders use it).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# Why flate2 with zlib-rs: the Files Hand's zip action (zip.js writeZip) deflates with Node's zlib at level 6, and the
+# zip's size is on the card the chat shows (made.js). zlib-rs, a port of zlib, gives the same bytes as Node's on the
+# recorded turn hands-zip, where miniz_oxide's are a byte longer. Pure Rust, and already in the workspace's lock file
+# (the png crate's encoder uses it).
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 # Why tantivy: the knowledge library (library.rs) holds packs of gigabytes (textbooks, Wikipedia's science articles,
 # your own books), too big to keep in memory as knowledge.rs's plugin facts are. tantivy is a pure-Rust search
 # library (MIT) that keeps a BM25 index on disk and reads it through memory-mapped files, so a lookup over gigabytes

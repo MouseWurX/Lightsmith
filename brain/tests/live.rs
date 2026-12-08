@@ -400,13 +400,14 @@ fn scrub(v: &Value, root: &str) -> Value {
     serde_json::from_str(&scrub_text(&serde_json::to_string(v).unwrap(), root)).unwrap()
 }
 
-/// New reminders' ids, new topics' ids as the housekeeping brain is shown them ("<id>: <project> > <name>" in its
+/// A file job's undo id (hands-files.js applyFiles, the first 8 hex digits of a random id), a command's run id (the same),
+/// new reminders' ids, new topics' ids as the housekeeping brain is shown them ("<id>: <project> > <name>" in its
 /// list of topics) and a chart's file name ending (diagram.js saveDiagram's random 6 hex digits), random in Node and
 /// here, numbered by where each first appears on its side.
 fn rands(t: &str, seen: &mut Vec<String>) -> String {
-    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd").unwrap();
+    let re = regex::Regex::new(r#"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd|Undo id: ([0-9a-f]{8})|"runId":"([0-9a-f]{8})""#).unwrap();
     for c in re.captures_iter(t) {
-        let id = c.get(1).or(c.get(2)).or(c.get(3)).map(|m| m.as_str().to_string()).unwrap_or_default();
+        let id = c.get(1).or(c.get(2)).or(c.get(3)).or(c.get(4)).or(c.get(5)).map(|m| m.as_str().to_string()).unwrap_or_default();
         if !seen.contains(&id) {
             seen.push(id);
         }
@@ -505,8 +506,8 @@ fn read_changes(data_dir: &Path) -> Value {
 }
 
 /// The Undo records as compared: ids as the turn they came from, sorted by it. queue.json, made.json and reminders.json
-/// are kept by both, but what they hold isn't Node's byte for byte (the job's record, the times things were made, new
-/// reminders' random ids), so only whether their later state was noted is compared; every other file's hash must match.
+/// and hands-runs.json are kept by both, but what they hold isn't Node's byte for byte (the job's record, the times things were made or run, new
+/// reminders' and runs' random ids), so only whether their later state was noted is compared; every other file's hash must match.
 fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
     let mut out: Vec<Value> = list
         .as_array()
@@ -516,7 +517,7 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
             let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
                 let mut f = f.clone();
                 let name = f["file"].as_str().unwrap_or("");
-                if ["queue.json", "made.json", "reminders.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
@@ -604,12 +605,30 @@ fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, us
     result
 }
 
+/// A program that prints `out` and ends with `code`.
+fn program(f: &Path, out: &str, code: i64) {
+    if cfg!(windows) {
+        let mut b = std::fs::read(env!("CARGO_BIN_EXE_stand-in")).unwrap();
+        b.extend_from_slice(format!("\0stand-in\0{code}\n{out}").as_bytes());
+        std::fs::write(f, b).unwrap();
+        return;
+    }
+    std::fs::write(f, format!("#!/bin/sh\nprintf '%s' '{}'\nexit {code}\n", out.replace('\'', "'\\''"))).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
 fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     let root_s = root.display().to_string();
     // The home, as record.mjs makes it: config.example.json with the case's settings, a stand-in brain file in an
     // Ollama-style models folder, and the case's files.
     let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
-    for (k, v) in case.get("settings").and_then(Value::as_object).into_iter().flatten() {
+    // <HOME> in the settings (a folder ticked for Hands) is the temp folder, as record.mjs writes it.
+    let settings: Value = serde_json::from_str(&serde_json::to_string(case.get("settings").unwrap_or(&json!({}))).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap();
+    for (k, v) in settings.as_object().into_iter().flatten() {
         cfg[k.as_str()] = v.clone();
     }
     let models = root.join("models");
@@ -636,8 +655,18 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         };
         std::fs::write(&f, text).unwrap();
         // Dated at the recording's clock, as record.mjs dates them (list_folder shows each file's day).
-        let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)) as u64);
+        // filesAgeMs earlier when the case says, and a file named in filesAge that much earlier instead.
+        let age = case.get("filesAge").and_then(|a| a.get(rel)).or_else(|| case.get("filesAgeMs")).and_then(Value::as_i64).unwrap_or(0);
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis((parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)) - age) as u64);
         std::fs::File::options().write(true).open(&f).unwrap().set_modified(at).unwrap();
+    }
+    // The case's programs (run_command and run_recipe), as record.mjs writes them: a small shell script, or on Windows
+    // the stand-in program with what it prints and its code added to its end (tests/support/stand_in.rs).
+    for (rel, p) in case.get("programs").and_then(Value::as_object).into_iter().flatten() {
+        let f = home_dir.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        let (out, code) = (p["out"].as_str().unwrap_or(""), p["code"].as_i64().unwrap_or(0));
+        program(&f, out, code);
     }
     let config_file = root.join("config.json");
     std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
@@ -837,6 +866,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
                     if let Some(items) = turn.get("items").filter(|v| v.is_array()) {
                         body["items"] = items.clone();
                     }
+                    if let Some(rows) = turn.get("rows").filter(|v| v.is_array()) {
+                        body["rows"] = rows.clone();
+                    }
                     desk.approve(&body);
                 }
             }
@@ -895,8 +927,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
             n_saved += 1;
         }
-        // rustRefuses: the turn runs into something the Rust agent refuses by name (a Set it up card switched on Hands,
-        // which the agent doesn't run yet). Its answer, events and files are compared above; the job's requests are not.
+        // rustRefuses: the turn runs into something the Rust agent refuses by name (a Set it up card that switched on
+        // something the agent doesn't run yet). Its answer, events and files are compared above; the job's requests are not.
         if let Some(why) = turn.get("rustRefuses").and_then(Value::as_str) {
             let err = got.iter().find(|e| e["type"] == "error").and_then(|e| e["text"].as_str()).unwrap_or("");
             if !err.contains(why) {

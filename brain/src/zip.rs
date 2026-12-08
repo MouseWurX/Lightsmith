@@ -363,3 +363,196 @@ mod tests {
         rm(&d);
     }
 }
+
+/// One thing to put in a zip (zip.js collect): a file, or a folder with nothing in it, named from the base with /.
+#[derive(Debug, Clone)]
+pub struct Item {
+    pub abs: PathBuf,
+    pub name: String,
+    pub dir: bool,
+    pub size: u64,
+    /// mtime in milliseconds since 1970.
+    pub mtime: i64,
+}
+
+/// zip.js collect: every file under the given paths, in fs.readdirSync's order (js::read_dir); links are skipped,
+/// and so is anything `skip` says (Bob's secret files).
+pub fn collect(paths: &[PathBuf], base: &Path, skip: &dyn Fn(&Path) -> bool) -> std::io::Result<Vec<Item>> {
+    fn walk(abs: &Path, base: &Path, skip: &dyn Fn(&Path) -> bool, out: &mut Vec<Item>) -> std::io::Result<()> {
+        if skip(abs) {
+            return Ok(());
+        }
+        let st = std::fs::symlink_metadata(abs)?;
+        if st.file_type().is_symlink() {
+            return Ok(());
+        }
+        // path.relative(base, abs) with / between the parts.
+        let name = abs.strip_prefix(base).map(|r| r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")).unwrap_or_default();
+        let mtime = st.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+        if st.is_dir() {
+            let kids = crate::js::read_dir(abs)?;
+            if kids.is_empty() {
+                out.push(Item { abs: abs.to_path_buf(), name: format!("{name}/"), dir: true, size: 0, mtime });
+            }
+            for k in kids {
+                walk(&abs.join(k.file_name()), base, skip, out)?;
+            }
+        } else if st.is_file() {
+            out.push(Item { abs: abs.to_path_buf(), name, dir: false, size: st.len(), mtime });
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    for p in paths {
+        walk(&crate::js::resolve(p), base, skip, &mut out)?;
+    }
+    Ok(out)
+}
+
+/// zlib.deflateRawSync(raw, { level: 6 }), through zlib-rs (a port of zlib), so the bytes are Node's.
+fn deflate_raw(raw: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::new(6));
+    e.write_all(raw)?;
+    e.finish()
+}
+
+/// zip.js dosTime: the time and day as a zip keeps them, in the computer's own time (`offset` minutes ahead of UTC).
+fn dos_time(ms: i64, offset: fn(i64) -> i64) -> (u16, u16) {
+    let local = ms + offset(ms) * 60_000;
+    let (y, mo, d, h, mi) = crate::zone::civil(local);
+    let sec = local.rem_euclid(60_000) / 1000;
+    let t = (h << 11) | (mi << 5) | (sec / 2);
+    let day = ((y.max(1980) - 1980) << 9) | (mo << 5) | d;
+    (t as u16, day as u16)
+}
+
+/// zip.js writeZip: never overwrites; written to `<zip>.part` and moved into place whole. Files over 64 bytes are
+/// deflated when that makes them smaller (zlib's level 6, as Node's). The inner Err is Node's plain words; the outer
+/// one is the system's.
+pub fn write_zip(zip: &Path, items: &[Item], offset: fn(i64) -> i64) -> std::io::Result<Result<(usize, u64), String>> {
+    if zip.exists() {
+        return Ok(Err(format!("{} already exists.", crate::js::ps(zip))));
+    }
+    let total: u64 = items.iter().map(|e| e.size).sum();
+    if total > 2 * 1024 * 1024 * 1024 {
+        return Ok(Err("That is more than 2 GB, which is too big for Bob's zip maker.".into()));
+    }
+    if items.len() > MAX_ENTRIES {
+        return Ok(Err(format!("That is more than {MAX_ENTRIES} files.")));
+    }
+    let tmp = plus(zip, ".part");
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let run = |f: &mut File| -> std::io::Result<u64> {
+        let mut central: Vec<Vec<u8>> = Vec::new();
+        let mut offset_at: u64 = 0;
+        for e in items {
+            let name = e.name.as_bytes();
+            let raw = if e.dir { Vec::new() } else { std::fs::read(&e.abs)? };
+            let crc = if e.dir { 0 } else { crc32(&raw) };
+            let (mut data, mut method) = (raw.clone(), 0u16);
+            if !e.dir && raw.len() > 64 {
+                let z = deflate_raw(&raw)?;
+                if z.len() < raw.len() {
+                    data = z;
+                    method = 8;
+                }
+            }
+            let (t, day) = dos_time(e.mtime, offset);
+            let mut local = Vec::with_capacity(30);
+            local.extend_from_slice(&0x04034b50u32.to_le_bytes());
+            local.extend_from_slice(&20u16.to_le_bytes());
+            local.extend_from_slice(&0x0800u16.to_le_bytes());
+            local.extend_from_slice(&method.to_le_bytes());
+            local.extend_from_slice(&t.to_le_bytes());
+            local.extend_from_slice(&day.to_le_bytes());
+            local.extend_from_slice(&crc.to_le_bytes());
+            local.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            local.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+            local.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            local.extend_from_slice(&0u16.to_le_bytes());
+            let at = offset_at;
+            for b in [&local[..], name, &data[..]] {
+                f.write_all(b)?;
+                offset_at += b.len() as u64;
+            }
+            let mut c = Vec::with_capacity(46 + name.len());
+            c.extend_from_slice(&0x02014b50u32.to_le_bytes());
+            c.extend_from_slice(&20u16.to_le_bytes());
+            c.extend_from_slice(&20u16.to_le_bytes());
+            c.extend_from_slice(&0x0800u16.to_le_bytes());
+            c.extend_from_slice(&method.to_le_bytes());
+            c.extend_from_slice(&t.to_le_bytes());
+            c.extend_from_slice(&day.to_le_bytes());
+            c.extend_from_slice(&crc.to_le_bytes());
+            c.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            c.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+            c.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            // Extra and comment lengths, disk number, inner attributes.
+            c.extend_from_slice(&[0u8; 8]);
+            c.extend_from_slice(&(if e.dir { 0x10u32 } else { 0 }).to_le_bytes());
+            c.extend_from_slice(&(at as u32).to_le_bytes());
+            c.extend_from_slice(name);
+            central.push(c);
+        }
+        let cd_start = offset_at;
+        for c in &central {
+            f.write_all(c)?;
+            offset_at += c.len() as u64;
+        }
+        let mut end = Vec::with_capacity(22);
+        end.extend_from_slice(&0x06054b50u32.to_le_bytes());
+        end.extend_from_slice(&[0u8; 4]);
+        end.extend_from_slice(&(central.len() as u16).to_le_bytes());
+        end.extend_from_slice(&(central.len() as u16).to_le_bytes());
+        end.extend_from_slice(&((offset_at - cd_start) as u32).to_le_bytes());
+        end.extend_from_slice(&(cd_start as u32).to_le_bytes());
+        end.extend_from_slice(&0u16.to_le_bytes());
+        f.write_all(&end)?;
+        offset_at += end.len() as u64;
+        Ok(offset_at)
+    };
+    match run(&mut f) {
+        Ok(bytes) => {
+            drop(f);
+            if let Err(e) = std::fs::rename(&tmp, zip) {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e);
+            }
+            Ok(Ok((items.iter().filter(|e| !e.dir).count(), bytes)))
+        }
+        Err(e) => {
+            drop(f);
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
+#[cfg(test)]
+mod writer_tests {
+    use super::*;
+
+    #[test]
+    fn a_zip_written_here_unzips_to_the_same_files() {
+        let dir = std::env::temp_dir().join(format!("ls-zip-write-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let src = dir.join("box");
+        std::fs::create_dir_all(src.join("empty")).unwrap();
+        std::fs::write(src.join("long.txt"), "words ".repeat(50)).unwrap();
+        std::fs::write(src.join("short.txt"), "hi").unwrap();
+        let items = collect(std::slice::from_ref(&src), &dir, &|_| false).unwrap();
+        let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["box/empty/", "box/long.txt", "box/short.txt"]);
+        let zip = dir.join("box.zip");
+        assert_eq!(write_zip(&zip, &items, |_| 60).unwrap(), Ok((2, std::fs::metadata(&zip).map(|m| m.len()).unwrap_or(0))));
+        assert_eq!(write_zip(&zip, &items, |_| 0).unwrap(), Err(format!("{} already exists.", crate::js::ps(&zip))));
+        let (list, total) = read_list(&zip).unwrap();
+        assert_eq!(total, 302);
+        assert_eq!(list.iter().find(|e| e.name == "box/long.txt").map(|e| e.method), Some(8));
+        assert_eq!(list.iter().find(|e| e.name == "box/short.txt").map(|e| e.method), Some(0));
+        unzip(&zip, &dir.join("out")).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("out/box/long.txt")).unwrap(), "words ".repeat(50));
+        assert!(dir.join("out/box/empty").is_dir());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

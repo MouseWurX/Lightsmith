@@ -402,7 +402,7 @@ fn the_equip_plan_fills_the_slots_when_the_download_is_in() {
 }
 
 fn card(id: &str, plan: Value) -> lightsmith_brain::agent::live::Offer {
-    lightsmith_brain::agent::live::Offer { id: id.into(), sw: None, plan: Some(plan), job: None, at: lightsmith_brain::js::now_ms() as i64 }
+    lightsmith_brain::agent::live::Offer { id: id.into(), sw: None, plan: Some(plan), folder: None, job: None, at: lightsmith_brain::js::now_ms() as i64 }
 }
 
 /// brain-setup-offers.js answerSetup for the model shop's cards: Download it puts the downloads on the list with the

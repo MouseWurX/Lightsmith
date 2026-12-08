@@ -92,7 +92,7 @@ fn after_home(t: &str, json: bool) -> String {
             } else if rest.starts_with("%5C") || rest.starts_with("%5c") {
                 out.push_str("%2F");
                 rest = &rest[3..];
-            } else if let Some(c) = rest.chars().next().filter(|c| c.is_alphanumeric() || "._-/~%+ ".contains(*c)) {
+            } else if let Some(c) = rest.chars().next().filter(|c| c.is_alphanumeric() || "._-/~%+ ()".contains(*c)) {
                 out.push(c);
                 rest = &rest[c.len_utf8()..];
             } else {

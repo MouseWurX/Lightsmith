@@ -13,7 +13,7 @@
 use super::flow::{self, Clock, Driver, Ran};
 use super::guards;
 use super::run_tools::{self, KEEPS_FOR_LATER, OUTSIDE_CARD_NOTE};
-use super::{chats, file_tools, handoff, jsre, stop_words, together, tools, turn_changes};
+use super::{chats, file_tools, handoff, hands_files, hands_run, jsre, stop_words, together, tools, turn_changes};
 use super::stream::{self, Fail, Wait};
 use super::{unsupported, Built, Env};
 use crate::{js, Reply};
@@ -270,6 +270,8 @@ pub struct Offer {
     pub id: String,
     pub sw: Option<String>,
     pub plan: Option<Value>,
+    /// The folder an "Add it?" card offers to tick (folder-offer.js).
+    pub folder: Option<String>,
     pub job: Option<String>,
     pub at: i64,
 }
@@ -283,7 +285,8 @@ fn add_offer(list: &Mutex<Vec<Offer>>, o: Offer) {
 
 /// What came back from an OK card: the answer, the words typed, and the steps ticked on a combined card (`items`, at
 /// most 200; None when the card was answered whole).
-type Said = (Answer, String, Option<Vec<Value>>);
+/// An answer on a card: yes or no, the words typed, the steps ticked on a combined card, the rows ticked on a plan.
+type Said = (Answer, String, Option<Vec<Value>>, Option<Vec<String>>);
 
 /// An answer on an OK card (brain-asking.js answerApproval).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -713,6 +716,8 @@ struct Inner {
     web: Mutex<Option<WebWay>>,
     /// The keys the backup search services use (secret-box.js keyValue); none until the brain hands them over.
     web_keys: Mutex<Option<super::web::KeyFn>>,
+    /// Item 12, "Allow this here for today": one exact command in one folder, until the end of the day (brain.todayOk).
+    today_ok: Mutex<std::collections::HashMap<String, i64>>,
     /// The way to the Lab for the Lab tools (lab_tools.rs), where the app gives one.
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
 }
@@ -726,7 +731,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), today_ok: Mutex::new(std::collections::HashMap::new()), lab: Mutex::new(None) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1363,14 +1368,13 @@ impl Desk {
             a if js::truthy(a) => Answer::Yes,
             _ => Answer::No,
         };
-        if body.get("rows").is_some_and(|v| !v.is_null()) {
-            return Reply::err(501, "not ported yet: cards with rows to tick (plans)");
-        }
+        // A plan's rows ticked (the Files Hand): ids as text.
+        let rows = body.get("rows").and_then(Value::as_array).map(|a| a.iter().take(1000).map(|x| js::string(Some(x))).collect());
         // A card with every OK of a job on it (together.js): the steps ticked.
         let items = body.get("items").and_then(Value::as_array).map(|a| a.iter().take(200).cloned().collect());
         let note = body.get("note").and_then(Value::as_str).unwrap_or("").to_string();
         let tx = self.inner.st.lock().unwrap().approvals.remove(&id);
-        let ok = tx.is_some_and(|t| t.send((answer, note, items)).is_ok());
+        let ok = tx.is_some_and(|t| t.send((answer, note, items, rows)).is_ok());
         Reply::json(if ok { 200 } else { 404 }, json!({ "ok": true }))
     }
 
@@ -1596,7 +1600,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), cut: 0, rows: Default::default(), quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -2089,6 +2093,8 @@ struct Live<'a> {
     register: &'a dyn Fn(&str) -> Receiver<Said>,
     /// The steps ticked on the last combined card answered (None when it was answered whole).
     picks: std::cell::RefCell<Option<Vec<Value>>>,
+    /// The rows ticked on the last plan card (out.picked): None for all of them.
+    rows: std::cell::RefCell<Option<Vec<String>>>,
     /// Facts first's quiet step: its tokens are not shown.
     quiet: bool,
     /// web-search.js FREE_PER_ANSWER: the free-page searches of this run of the loop (ctx.freeSearches).
@@ -2155,8 +2161,9 @@ impl Live<'_> {
         let from = Instant::now();
         let allowed = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, _, picks)) => {
+                Ok((v, _, picks, rows)) => {
                     *self.picks.borrow_mut() = picks;
+                    *self.rows.borrow_mut() = rows;
                     break v;
                 }
                 Err(RecvTimeoutError::Disconnected) => break Answer::No,
@@ -2173,6 +2180,18 @@ impl Live<'_> {
             }
         };
         (self.forget)(&id);
+        // A plan's rows: only unblocked ones count; allowed with none ticked is a no.
+        if let Some(plan) = card["plan"].as_array() {
+            let ok: Vec<&str> = plan.iter().filter(|r| r["blocked"].as_str().is_none_or(str::is_empty)).filter_map(|r| r["id"].as_str()).collect();
+            let picked = self.rows.borrow_mut().take().map(|p| p.into_iter().filter(|x| ok.contains(&x.as_str())).collect::<Vec<_>>());
+            let none = allowed.allowed() && picked.as_ref().is_some_and(Vec::is_empty);
+            *self.rows.borrow_mut() = picked;
+            if none {
+                self.emit(json!({ "type": "approval-result", "id": id, "allowed": false }));
+                self.desk.set_state("thinking", "", None, None);
+                return Ok(Answer::No);
+            }
+        }
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
         self.desk.set_state("thinking", "", None, None);
         Ok(allowed)
@@ -2206,7 +2225,7 @@ impl Live<'_> {
         let from = Instant::now();
         let said = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, note, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
+                Ok((v, note, _, _)) => break if v.allowed() { js::slice(js::trim(&note), 500) } else { String::new() },
                 Err(RecvTimeoutError::Disconnected) => break String::new(),
                 Err(RecvTimeoutError::Timeout) => {
                     if self.stop.load(Ordering::SeqCst) || from.elapsed() > APPROVAL_TIMEOUT {
@@ -2328,10 +2347,30 @@ impl Live<'_> {
         let folders = hand == Some("files") && cfg.pointer("/hands/folders").and_then(Value::as_array).is_none_or(|a| a.is_empty());
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(what.clone());
-        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, folder: None, job: Some(self.job.clone()), at: (self.now)() });
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
+    }
+
+    /// brain-setup-offers.js offerFolder: the "Add it?" card for a folder a Hand refused, and the words for the brain.
+    /// "" when there is no folder to offer. (A guest's chat has no Hands, so the guest check never applies here.)
+    fn offer_folder(&mut self, env: &Env, m: &crate::Machine, args: &Value) -> String {
+        let who = super::who(&env.cfg);
+        let (roots, never) = hands_files::offer_roots(env, m);
+        let folder = hands_files::refused_folder(args, &roots, &never, &|p| Path::new(p).is_dir());
+        if folder.is_empty() {
+            return String::new();
+        }
+        let key = format!("folder:{}", folder.to_lowercase());
+        if self.offered.contains(&key) {
+            return format!(" The card to add {folder} is already under the chat. Don't try another way round.");
+        }
+        self.offered.push(key);
+        let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: None, folder: Some(folder.clone()), job: Some(self.job.clone()), at: (self.now)() });
+        self.emit(json!({ "type": "offer-setup", "id": id, "need": "folder", "kind": "folder", "folder": folder, "where": "Settings, Hands", "carryOn": true }));
+        format!(" A card under the chat now asks {who} to add {folder} to your folders. Tell {who} in one line that this folder isn't on your list yet and one press adds it, then you carry on. Don't call offer_setup, and don't try another way round.")
     }
 
     /// brain-setup-offers.js offerSetup for a capability (NEEDS): the model shop's plan (setup-offer.js planFor) on
@@ -2345,7 +2384,7 @@ impl Live<'_> {
         }
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(n.key.to_string());
-        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), folder: None, job: Some(self.job.clone()), at: (self.now)() });
         let or = |k: &str, d: Value| plan.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or(d);
         self.emit(json!({
             "type": "offer-setup", "id": id, "need": n.key, "kind": plan["kind"], "say": n.say, "what": n.what,
@@ -2747,9 +2786,125 @@ impl Live<'_> {
             }
             Ok(Ran { text: text.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() })
         };
-        // The tool's own card (its check), or the card anything that keeps something shows after outside text.
-        let checked = file_tools::has_check(&name);
         let after_outside = self.outside_read;
+        // The Files Hand (hands.js file_hands, undo_files): its own check (the plan with its rows, or the Undo card),
+        // then the job with the rows ticked.
+        let mut hand_plan: Option<hands_files::Plan> = None;
+        let mut made_copies: Vec<String> = Vec::new();
+        if hands_files::is_files_tool(&name) {
+            let Some(m) = env.machine.clone() else { return unsupported("the Files Hand without the computer's readings") };
+            // folder-offer.js: a folder that isn't ticked puts up an "Add it?" card, and the error says so.
+            macro_rules! refused {
+                ($why:expr) => {{
+                    let why: String = $why;
+                    let more = if jsre::test(hands_files::FOLDER_REFUSED, "", &why) { self.offer_folder(&env, &m, &args) } else { String::new() };
+                    return Ok(Ran { text: format!("Error: {why}{more}"), ok: Some(false), ..Default::default() });
+                }};
+            }
+            let mut need = if name == "file_hands" {
+                if let Some(why) = hands_files::files_off(&env) {
+                    refused!(why);
+                }
+                match hands_files::plan_files(&env, &m, &args, (self.now)())? {
+                    Err(why) => refused!(why),
+                    Ok(plan) if plan.rows.is_empty() => refused!("There is nothing to do there (no files match).".into()),
+                    Ok(plan) => {
+                        let c = plan.card();
+                        hand_plan = Some(plan);
+                        c
+                    }
+                }
+            } else if name == "sort_files" {
+                if let Some(why) = super::sort_files::sort_off(&env) {
+                    refused!(why);
+                }
+                match super::sort_files::check(&env, &m, &args, (self.now)())? {
+                    Err(why) => refused!(why),
+                    Ok((plan, c)) => {
+                        hand_plan = Some(plan);
+                        c
+                    }
+                }
+            } else {
+                match hands_files::undo_check(&env, &args)? {
+                    Err(why) => refused!(why),
+                    Ok(c) => c,
+                }
+            };
+            if after_outside {
+                need["text"] = json!(format!("{}{OUTSIDE_CARD_NOTE}", need["text"].as_str().unwrap_or("")));
+            }
+            *self.rows.borrow_mut() = None;
+            let all = self.answers.all.iter().any(|a| a == hands_files::GROUP) && !after_outside;
+            if !all {
+                if self.answers.any() {
+                    return unsupported("a Files Hand step after a combined card (together.js takeEarlier with its rows)");
+                }
+                let mut card = json!({ "text": need["text"] });
+                if let Some(d) = need.get("diff") {
+                    card["diff"] = d.clone();
+                }
+                card["allowAll"] = json!(true);
+                if let Some(p) = need.get("plan") {
+                    card["plan"] = p.clone();
+                    card["hand"] = json!(true);
+                }
+                let answer = self.card(card)?;
+                if !answer.allowed() {
+                    return declined(self, SAID_NO);
+                }
+                if answer == Answer::All {
+                    self.answers.all.push(hands_files::GROUP.to_string());
+                }
+            }
+        }
+        // The Run Hand (hands.js run_command, run_recipe): its card with the exact command line, Allow all for the
+        // same program in the same folder, and "Allow this here for today".
+        if hands_run::is_run_tool(&name) {
+            let Some(m) = env.machine.clone() else { return unsupported("the Run Hand without the computer's readings") };
+            let need = match hands_run::check(&env, &m, &name, &args) {
+                Err(why) => return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() }),
+                Ok(n) => n,
+            };
+            if let Some(mut need) = need {
+                if after_outside {
+                    need["text"] = json!(format!("{}{OUTSIDE_CARD_NOTE}", need["text"].as_str().unwrap_or("")));
+                }
+                if !after_outside && free_on(&env.cfg) {
+                    return unsupported("\"Work without asking\" (the auto-approved line instead of a card)");
+                }
+                let group = hands_run::approval_group(&name, &args);
+                let key = hands_run::today_key(need["command"].as_str().unwrap_or(""), need["cwd"].as_str().unwrap_or(""));
+                let today = hands_run::today_on(&env.cfg);
+                let until = self.desk.inner.today_ok.lock().unwrap().get(&key).copied().unwrap_or(0);
+                if !after_outside && today && until > (self.now)() {
+                    self.emit(json!({ "type": "allowed-earlier", "text": format!("{} (allowed here for today)", need["text"].as_str().unwrap_or("")) }));
+                } else if !(self.answers.all.contains(&group) && !after_outside) {
+                    if self.answers.any() {
+                        return unsupported("a Run Hand step after a combined card (together.js takeEarlier)");
+                    }
+                    let mut card = json!({ "text": need["text"], "allowAll": true, "command": need["command"], "cwd": need["cwd"] });
+                    if today {
+                        card["today"] = json!(true);
+                    }
+                    card["hand"] = json!(true);
+                    let answer = self.card(card)?;
+                    if !answer.allowed() {
+                        return declined(self, SAID_NO);
+                    }
+                    match answer {
+                        Answer::All => self.answers.all.push(group),
+                        Answer::Today => {
+                            let end = hands_run::end_of_day(&m, (self.now)());
+                            self.desk.inner.today_ok.lock().unwrap().insert(key, end);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        // The tool's own card (its check), or the card anything that keeps something shows after outside text.
+        let checked = file_tools::has_check(&name) && !hands_files::is_files_tool(&name) && !hands_run::is_run_tool(&name);
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
             let mut need = if checked {
                 match file_tools::check(&env, &name, &args)? {
@@ -2828,6 +2983,53 @@ impl Live<'_> {
             "offer_setup" => self.offer_setup(&env, &args)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
+            "file_hands" => match (hands_files::files_off(&env), hand_plan.take(), env.machine.as_ref()) {
+                (Some(why), _, _) => Err(why),
+                (None, Some(plan), Some(m)) => {
+                    let picked = self.rows.borrow_mut().take();
+                    let id = new_uuid()[..8].to_string();
+                    let done = hands_files::apply_files(&env, m, &plan, picked.as_deref(), &id, (self.now)())?;
+                    let (text, ev, made) = hands_files::run_result(&plan, &done);
+                    catch(ev);
+                    made_copies = made;
+                    Ok(text)
+                }
+                _ => return unsupported("file_hands with no plan"),
+            },
+            "sort_files" => match (super::sort_files::sort_off(&env), hand_plan.take(), env.machine.as_ref()) {
+                (Some(why), _, _) => Err(why),
+                (None, Some(plan), Some(m)) => {
+                    let picked = self.rows.borrow_mut().take();
+                    let id = new_uuid()[..8].to_string();
+                    let done = hands_files::apply_files(&env, m, &plan, picked.as_deref(), &id, (self.now)())?;
+                    let (text, ev) = super::sort_files::run_result(&plan, &done);
+                    catch(ev);
+                    Ok(text)
+                }
+                _ => return unsupported("sort_files with no plan"),
+            },
+            "run_command" | "run_recipe" => match env.machine.as_ref() {
+                None => return unsupported("the Run Hand without the computer's readings"),
+                Some(_) if hands_run::run_off(&env).is_some() => Err(hands_run::run_off(&env).unwrap_or_default()),
+                Some(_) if name == "run_recipe" && args.get("action") == Some(&json!("list")) => Ok(hands_run::recipe_list(&env)),
+                Some(m) => {
+                    // run_command checks the call again (runCheck), then runApproved checks the command once more.
+                    let again = if name == "run_command" { hands_run::run_check(&env, m, &args).err() } else { None };
+                    match (again, hands_run::command_of(&env, &name, &args)) {
+                        (Some(why), _) => Err(why),
+                        (None, None) => return unsupported("run_recipe for a recipe that went while its card waited"),
+                        (None, Some(a)) => {
+                            let id = new_uuid()[..8].to_string();
+                            let stop: &AtomicBool = self.stop;
+                            hands_run::run_approved(&env, m, &a, &id, (self.now)(), &mut |ev| self.emit(ev), &|| stop.load(Ordering::SeqCst))?
+                        }
+                    }
+                }
+            },
+            "undo_files" => match env.machine.as_ref() {
+                Some(m) => hands_files::undo_run(&env, m, &args, (self.now)())?,
+                None => return unsupported("the Files Hand without the computer's readings"),
+            },
             // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
             // refused, as the model may name a tool it saw in lessons.
             n if super::lab_tools::is_lab_tool(n) => {
@@ -2848,19 +3050,36 @@ impl Live<'_> {
             Err(m) => format!("Error: {m}"),
         };
         // verify.js afterTool: a saved file is read back.
-        let (ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;
+        let (mut ok_checked, replaced) = file_tools::after_tool(&name, &args, &text, before.as_ref())?;
+        if (name == "file_hands" || name == "sort_files") && !text.starts_with("Error:") {
+            ok_checked = hands_files::after(&text);
+        }
         if let Some(t) = replaced {
             text = t;
         }
+        let mut stopped_run = false;
+        let mut run_why: Option<String> = None;
+        if hands_run::is_run_tool(&name) && !text.starts_with("Error:") && !(name == "run_recipe" && args.get("action") == Some(&json!("list"))) {
+            let v = hands_run::after(&name, &args, &text);
+            ok_checked = v.ok;
+            stopped_run = v.stopped;
+            run_why = v.why;
+            if let Some(t) = v.text {
+                text = t;
+            }
+        }
         let ok = ok_checked && !text.starts_with("Error:");
-        let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
+        let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.") || stopped_run;
         // Items 186-188: the turn's results in full, for the answer's checks.
         let seen = (!text.starts_with("Error:")).then(|| js::slice(&text, 100_000));
         if run_tools::is_outside(&name) && !text.starts_with("Error:") {
             text = run_tools::mark_outside(&name, &text);
             self.outside_read = true;
         }
-        let action = guards::Action::new(&name, &args, ok || declined_now, &text);
+        let mut action = guards::Action::new(&name, &args, ok || declined_now, &text);
+        if run_why.is_some() {
+            action.why = run_why;
+        }
         self.ledger.action(&name, &args, ok || declined_now, &text, (self.now)());
         if changes_things {
             self.desk.save_queue_now();
@@ -2881,7 +3100,14 @@ impl Live<'_> {
         // Files the tool saved: on the Made by Bob list, and a card in the chat.
         if ok {
             let mut items = Vec::new();
-            for p in file_tools::made_paths(&name, &text) {
+            let mut paths: Vec<String> = Vec::new();
+            for p in made_copies.into_iter().chain(file_tools::made_paths(&name, &text)) {
+                if !paths.contains(&p) {
+                    paths.push(p);
+                }
+            }
+            paths.truncate(6);
+            for p in paths {
                 if let Some(it) = file_tools::made_add(&env, &p, &name, &self.session, (self.now)())? {
                     items.push(it);
                 }
