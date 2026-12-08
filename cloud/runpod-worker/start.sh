@@ -19,7 +19,7 @@
 #   PORT, PORT_HEALTH, HEALTH_CHECK_PATH: see the health answerer (defaults 8080, 8081, /ping).
 #   LAMPLIGHT_HEALTH_LOADING=204 (set by default): Lamplight with patch 0303 answers its /health with 204 while
 #                    loading. With PORT_HEALTH equal to PORT and HEALTH_CHECK_PATH=/health, RunPod asks llama-server
-#                    directly and the health answerer is not started. Lamplight 48 lacks 0303: keep the defaults.
+#                    directly and the health answerer is not started. Lamplight 48 and 49 lack 0303: keep the defaults.
 set -eu
 
 PORT="${PORT:-8080}"
