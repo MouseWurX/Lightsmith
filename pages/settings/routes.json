@@ -696,7 +696,8 @@
    "write": {
     "{key}": "$v"
    },
-   "note": "Lightsmith's brain (brain/src/core_config.rs, file_index). Read fresh on every call, so it applies at once."
+   "note": "Lightsmith's brain (brain/src/core_config.rs, file_index). On unless set to false (absent means on). Read fresh on every call, so it applies at once.",
+   "absent": true
   },
   "fileSearchFolders": {
    "get": "/api/core/config",

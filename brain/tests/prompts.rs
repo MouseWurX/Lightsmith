@@ -191,6 +191,22 @@ fn deliberate(case: &Value, turn: &Value, want: &Value, got: &Value) -> Option<R
     Some(if strip(want) == strip(got) { Ok(()) } else { Err(format!("a Max step without thinking differs from Node's beyond the thinking switch: {}", first_difference(want, got))) })
 }
 
+/// Lightsmith's own find_files (Instant file search, on by default) is offered right after list_folder; Node has no such
+/// tool. It is checked to sit there, then taken out, so the rest of the request is compared with Node's byte for byte.
+fn without_find_files(g: &Value) -> Result<Value, String> {
+    let Some(tools) = g.get("tools").and_then(Value::as_array) else { return Ok(g.clone()) };
+    let name = |t: &Value| t["function"]["name"].as_str().unwrap_or("").to_string();
+    let Some(at) = tools.iter().position(|t| name(t) == "find_files") else { return Ok(g.clone()) };
+    if let Some(lf) = tools.iter().position(|t| name(t) == "list_folder") {
+        if lf + 1 != at {
+            return Err(format!("find_files is tool {at}, not right after list_folder ({lf})"));
+        }
+    }
+    let mut out = g.clone();
+    out["tools"].as_array_mut().unwrap().remove(at);
+    Ok(out)
+}
+
 /// One recorded case, turn by turn. Returns how many requests matched, or what went wrong.
 fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), String> {
     replay_case_as(file, default_clock, false)
@@ -247,6 +263,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
             for (k, w) in want.iter().enumerate() {
                 let w = &lightsmith_brain::agent::house::value_as_lightsmith(w); // Lightsmith's wording (agent/house.rs)
                 let Some(g) = sent.get(k) else { return Err(format!("{name} turn {i}: Node sent {} requests, Rust {}", want.len(), sent.len())) };
+                let g = &without_find_files(g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                 if qwen4 {
                     qwen4_step(&case, turn, w, g).map_err(|e| format!("{name} turn {i}, request {k}: {e}"))?;
                     matched += 1;
