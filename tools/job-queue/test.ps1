@@ -5,7 +5,7 @@
 
 $ErrorActionPreference = 'Stop'
 $runner = Join-Path $PSScriptRoot 'runner.ps1'
-$q = Join-Path $env:TEMP ('npc-queue-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$q = Join-Path $env:TEMP ('job-queue-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $q | Out-Null
 $work = Join-Path $q 'work'; New-Item -ItemType Directory -Path $work | Out-Null
 $lock = Join-Path $q 'fake-lock.txt'

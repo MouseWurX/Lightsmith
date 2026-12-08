@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>npc job queue</title>
+<title>job queue</title>
 <style>
   :root { --bg:#14161a; --panel:#1c1f25; --line:#2c3038; --text:#e6e8eb; --dim:#9aa1ab; --ok:#3fb27f; --warn:#d9a33a; --bad:#e05a4f; --accent:#5b9cf0; }
   @media (prefers-color-scheme: light) { :root { --bg:#f5f6f8; --panel:#fff; --line:#dde1e6; --text:#1d2127; --dim:#5f6873; } }
@@ -43,7 +43,7 @@
 </head>
 <body>
 <header>
-  <h1>npc job queue</h1>
+  <h1>job queue</h1>
   <span class="state"><span id="dot" class="dot"></span><span id="stateWord">Loading</span></span>
   <span class="facts"><span id="gpu"></span><span id="ram"></span><span id="updated"></span></span>
   <span class="spacer"></span>
@@ -52,7 +52,7 @@
 <main>
   <div>
     <section><h2>This PC</h2><div id="pc"></div></section>
-    <section><h2>Using the GPU or the most RAM</h2><div class="note">Everything on npc, queued or not. Stop ends the process and everything it started.</div><div id="procs"></div></section>
+    <section><h2>Using the GPU or the most RAM</h2><div class="note">Everything on this PC, queued or not. Stop ends the process and everything it started.</div><div id="procs"></div></section>
     <section><h2>Queue: running</h2><div id="running"></div></section>
     <section><h2>Queue: next</h2><div id="next"></div></section>
     <section><h2>Queue: done</h2><div id="done"></div></section>

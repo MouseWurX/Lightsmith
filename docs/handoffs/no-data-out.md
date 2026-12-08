@@ -51,7 +51,7 @@ the whole computer instead. Not yet run on Windows or Mac.
 1. uv has no switch (it puts the computer's details in every download's User-Agent). Bob built a trimmed uv
    (Bob PR #469: `installer/quiet-uv`, its own release workflow). Once that release exists, point Lightsmith's uv
    download (`engine_install.rs`, `workshop.rs uv_exe`) at it. Not done here: it waits on Bob's release.
-2. Run the network recording on npc (Windows) and in the real app; then this is done.
+2. Run the network recording on the desktop (Windows) and in the real app; then this is done.
 3. When Bob's local-only Blender connection is ready, add it as a preset in place of the old one.
 4. Codex, Gemini CLI and Qwen Code keep their switches in settings files or flags (`FILE_SWITCHES`); Lightsmith's own
    code starts none of them. If it ever does, apply them where it starts them.

@@ -1,4 +1,4 @@
-# npc job queue panel: a small web page on this PC (http://127.0.0.1:8791 by default) to watch and steer the queue.
+# Job queue panel: a small web page on this PC (http://127.0.0.1:8791 by default) to watch and steer the queue.
 #
 # Pause and resume the queue, see each job's input (command, folder, needs, go) and its live output (the job's log),
 # cancel a job, move a waiting job to the front. It only reads the queue's files and writes the same control files a
@@ -93,7 +93,7 @@ function Api-Job([string]$id) {
 }
 
 # Everything using this PC, queued or not: the GPU lock, GPU users, the biggest RAM users.
-$lockPath = 'C:\Unreal Projects\bob-test-lock.txt'
+$lockPath = Join-Path (Split-Path -Parent $QueueDir) 'bob-test-lock.txt'
 $cfgFile2 = Join-Path $QueueDir 'queue-config.json'
 if (Test-Path -LiteralPath $cfgFile2) { $c2 = Get-Content -LiteralPath $cfgFile2 -Raw | ConvertFrom-Json; if ($c2.PSObject.Properties['lock_path'] -and $c2.lock_path) { $lockPath = [string]$c2.lock_path } }
 $smi = $null

@@ -4,7 +4,7 @@
   "thread": "Lab heal and WickTrim",
   "queued_by": "Claude, thread session",
   "command": "powershell -NoProfile -ExecutionPolicy Bypass -File run-heal.ps1",
-  "workdir": "C:\\Unreal Projects\\lab-kit-steps",
+  "workdir": "D:\\Work\\lab-kit-steps",
   "gpu": true,
   "ram_gb": 12,
   "disk_gb": 20,

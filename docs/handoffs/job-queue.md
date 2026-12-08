@@ -1,17 +1,17 @@
-# npc job queue and runner
+# job queue and runner
 
 Asked by the owner on Dec 7, 2026 ("Build it now" on the queue proposal). Branch `claude/project-thread-jr5qa6`.
 
 ## Why
 
-The old lock file (`C:\Unreal Projects\bob-test-lock.txt`) only says "busy": no order, no RAM or disk check, and
+The old lock file (`bob-test-lock.txt`, beside the queue folder) only says "busy": no order, no RAM or disk check, and
 every job polls on its own, so jobs got killed or stalled.
 
 ## What it is
 
-- Queue folder `C:\Unreal Projects\queue` on npc. One JSON file per job: name, thread, command, workdir, gpu, ram_gb,
-  disk_gb, max_minutes, and the owner's go stamp (`go.by`, `go.at`). Format: `tools/npc-queue/README.md`.
-- One runner (`runner.ps1`), started by the per-user scheduled task "npc job queue runner" (every 5 minutes if not
+- Queue folder `queue` on the desktop, beside the old lock file. One JSON file per job: name, thread, command, workdir, gpu, ram_gb,
+  disk_gb, max_minutes, and the owner's go stamp (`go.by`, `go.at`). Format: `tools/job-queue/README.md`.
+- One runner (`runner.ps1`), started by the per-user scheduled task "Lightsmith job queue runner" (every 5 minutes if not
   running, hidden through `start-hidden.vbs`, no admin). The only thing that starts queued jobs. Oldest job that fits
   first; one GPU job at a time; CPU jobs beside it when RAM fits.
 - The runner honours the old lock file: a GPU job waits while it exists, then the runner creates it (CreateNew, so no
@@ -27,11 +27,11 @@ every job polls on its own, so jobs got killed or stalled.
   first-come runner that takes the lock and cleans up, heartbeat, 3 GB floor, go once per ticket, status with cancel
   and bump, old lock still honoured, tested with dummy jobs.
 - The go stamp is checked once (present, a real time, not in the future). A re-queue copies it; no new go needed.
-- `refuse_paths` in npc's `queue-config.json` refuses jobs naming a path the owner keeps off limits (not in the repo).
+- `refuse_paths` in the desktop's `queue-config.json` refuses jobs naming a path the owner keeps off limits (not in the repo).
 
 ## Panel (asked Dec 7, 1:45 PM)
 
-The owner wants to see and control anything using npc directly. `panel.ps1` + `panel.html`: a page on
+The owner wants to see and control anything using the desktop directly. `panel.ps1` + `panel.html`: a page on
 127.0.0.1:8791 (this PC only), started by the runner. Pause/resume (the pause records who and when; resume removes the
 flag), every job's project, thread, time entered, input and live output, stop/cancel/move to front, and "This PC":
 GPU use, RAM, the lock holder (Release) and every process using the GPU or the most RAM, queued or not, with Stop.
@@ -39,26 +39,26 @@ Jobs must now name `project` and `thread`.
 
 ## Code map
 
-`tools/npc-queue/MAP.md` (runner.ps1 functions, install/uninstall, test.ps1).
+`tools/job-queue/MAP.md` (runner.ps1 functions, install/uninstall, test.ps1).
 
 ## How it was tested
 
-`tools/npc-queue/test.ps1` on npc: a throwaway queue in %TEMP% with a fake lock file, 22 checks (plain run and log,
+`tools/job-queue/test.ps1` on the desktop: a throwaway queue in %TEMP% with a fake lock file, 22 checks (plain run and log,
 refusals for no go / refused path / future go, exit code, time limit and no process left, a background child killed
 after its job ends, RAM wait with reason, GPU waits on a foreign lock and leaves it alone, oldest GPU job first, the
-runner holds then frees the lock, cancel, heartbeat stop and keep, bump, nothing left running). Then installed on npc and a tiny CPU job queued.
-Result on npc, Dec 7: all 22 checks pass (after adding heartbeat, bump and the 3 GB floor). Earlier runs found and fixed: a log write racing a killed job (took the runner down), the job's own redirects being overridden (now a batch file per job), and RAM read as bare "free" (near zero on a busy machine; now Available, like Task Manager).
+runner holds then frees the lock, cancel, heartbeat stop and keep, bump, nothing left running). Then installed on the desktop and a tiny CPU job queued.
+Result on the desktop, Dec 7: all 22 checks pass (after adding heartbeat, bump and the 3 GB floor). Earlier runs found and fixed: a log write racing a killed job (took the runner down), the job's own redirects being overridden (now a batch file per job), and RAM read as bare "free" (near zero on a busy machine; now Available, like Task Manager).
 
 ## Left to do
 
 - No starvation guard: a big job that never fits can be passed by smaller ones. Add one if it bites.
 - No VRAM check: GPU jobs are one at a time, which is the rule today.
-- The task runs only while the owner is signed in to npc (Interactive logon; "run whether signed in or not" needs a
+- The task runs only while the owner is signed in to the desktop (Interactive logon; "run whether signed in or not" needs a
   saved password).
 
 ## Handoff
 
-- Code tested on npc (22/22). Files are in `C:\Unreal Projects\queue` with npc's own `queue-config.json`.
+- Code tested on the desktop (22/22). Files are in the desktop's `queue` folder with the desktop's own `queue-config.json`.
 - Next: run `install.ps1` there (registers the per-user task, no admin). The agent-side safety check refused to
   register a lasting scheduled task without the owner's explicit go, so it waits for that.
 - Then queue a tiny CPU job and check `status.txt`.

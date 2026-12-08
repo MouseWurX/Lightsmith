@@ -1,6 +1,6 @@
 # Handoff: lookup and the Star Citizen knowledge base
 
-Squeak's ask (Dec 2026): one of Lightsmith's first knowledge bases, Star Citizen facts that ship only with the TACCO
+the owner's ask (Dec 2026): one of Lightsmith's first knowledge bases, Star Citizen facts that ship only with the TACCO
 plugin, as an add-on where our models are weak. Facts go through lookup, never training (training lives in the
 separate Models project). Later he added: the same lookup should search older chat history ("what did we decide last
 week"), bringing back small pieces near the end of the prompt so the engine's cache stays intact.
@@ -22,23 +22,23 @@ week"), bringing back small pieces near the end of the prompt so the engine's ca
 
 ## Sources and licences
 
-- Star Citizen Wiki API (api.star-citizen.wiki), read Dec 7, 2026 through the browser on Squeak's computer (the cloud
+- Star Citizen Wiki API (api.star-citizen.wiki), read Dec 7, 2026 through the browser on the owner's computer (the cloud
   can't reach it). Numbers come from the game's files; the text is ours. Credited in plugin.json and the script.
 - Not yet confirmed: the API's own terms of use. Check before the plugins-repo mirror.
-- erkul.games (Squeak's suggestion for per-patch speeds): closed site with no public API that we know of. Speeds per
+- erkul.games (the owner's suggestion for per-patch speeds): closed site with no public API that we know of. Speeds per
   patch already come from the wiki API. Not used.
-- Also suggested by Squeak, not used yet, terms unchecked: Cornerstone (cstone.space, item stats and shops), SC Crafter
+- Also suggested by the owner, not used yet, terms unchecked: Cornerstone (cstone.space, item stats and shops), SC Crafter
   (crafting and resources), SCMDB (scmdb.net, missions). All of them datamine the game files.
 - Proposed, not approved: read the same data from the player's own install (Data.p4k) with open-source extractors
   (unp4k and unforge, scdatatools, the Star Citizen Wiki's scunpacked, scdatadumper), so facts always match the
-  installed patch, with the sites for cross-checking. Licences unchecked, untested. Needs Squeak's go.
+  installed patch, with the sites for cross-checking. Licences unchecked, untested. Needs the owner's go.
 
 ## Not done yet (next steps)
 
 1. **Mirror to MouseWurX/lightsmith-plugins only after a release that reads `knowledge`.** Released apps refuse
    unknown manifest keys, so TACCO 0.4.0 would fail to install on them.
-2. **Weak-spot quiz** (approved): about 100 Star Citizen questions with answers from the fact file, asked of Squeak's
-   models with and without lookup, on npc through Lamplight (respect `C:\Unreal Projects\bob-test-lock.txt`). Its
+2. **Weak-spot quiz** (approved): about 100 Star Citizen questions with answers from the fact file, asked of the owner's
+   models with and without lookup, on the desktop through Lamplight (through the job queue). Its
    results decide what to add next (locations, commodities, mechanics) and whether lookup can be on by default.
 3. **Settings switch**: "Look up knowledge" in Settings for `knowledgeLookup`, once the quiz shows a gain.
 4. **TACCO wiring**: the TACCO thread calls GET /api/knowledge from its page (for example, the current ship's facts).
