@@ -18,7 +18,7 @@ permissions:
 env:
   IMAGE: ghcr.io/mousewurx/lightsmith-lamplight-worker
   # The Lamplight release the image carries (the Dockerfile's default); also the image's tag.
-  LAMPLIGHT_TAG: lamplight-49b12359
+  LAMPLIGHT_TAG: lamplight-50b12359
 
 jobs:
   publish:

@@ -417,7 +417,7 @@ pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
         })
         .collect();
     let model = crate::library_embed::model_of(&cfg);
-    crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "folder": lib.to_string_lossy(), "problems": problems }))
+    crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "rented": crate::serverless::job_view(b), "folder": lib.to_string_lossy(), "problems": problems }))
 }
 
 /// POST /api/knowledge/packs/import {id, name, kind, licence, source, file}: builds a pack from a fact file (JSON

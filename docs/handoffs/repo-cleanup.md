@@ -30,7 +30,7 @@ Branch `claude/project-thread-c63ms3`. The owner approved every group of the cle
 
 - [model-lab/MAP.md](../../model-lab/MAP.md): plans and the engine-patch note.
 - [tools/job-queue/MAP.md](../../tools/job-queue/MAP.md): the renamed queue.
-- Root `CODEMAP.md` is not on main yet (it is in PR #29); it must point at `tools/job-queue` when it lands.
+- [CODEMAP.md](../../CODEMAP.md): points at `tools/job-queue` and this handoff.
 
 ## Left
 

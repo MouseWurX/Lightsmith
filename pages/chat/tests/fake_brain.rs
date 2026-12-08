@@ -297,6 +297,8 @@ fn pictures_of_the_page() {
         w.page.input = "Also check the tests".into();
         // The chat memory meter beside Size, as a reply's chat-fill leaves it.
         w.page.conv.on_event(&serde_json::json!({ "type": "chat-fill", "sessionId": "main", "used": 21000, "ctx": 32768 }));
+        // The speed readout beside it, as a reply's reply-speed leaves it.
+        w.page.conv.on_event(&serde_json::json!({ "type": "reply-speed", "sessionId": "main", "speed": { "total": { "requests": 1, "reported": 1, "writeTps": 52.3, "readTps": 2140.0, "wallMs": 6100.0 }, "requests": [] } }));
         w.picture(egui::vec2(1180.0 - 208.0, 780.0), &std::path::Path::new(&dir).join(if light { "chat-light.png" } else { "chat-dark.png" }));
     }
 }
