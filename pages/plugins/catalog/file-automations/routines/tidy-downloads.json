@@ -1,0 +1,51 @@
+{
+  "bobRoutine": 1,
+  "id": "tidy-downloads",
+  "name": "Tidy Downloads every week",
+  "what": "Once a week, sorts the loose files in a folder (usually Downloads) into subfolders by kind: Documents, Pictures, Music, Videos, Archives, Installers and a few more. Files changed in the last two minutes stay put.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.time",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "type": "weekly",
+        "days": "sat",
+        "at": "10:00"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "file_hands",
+        "action": "tidy",
+        "folder": ""
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "out.chat",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "text": "Tidied the folder.\n{{n2.text}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    }
+  ]
+}

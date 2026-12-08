@@ -1,0 +1,84 @@
+{
+  "bobRoutine": 1,
+  "id": "bills-and-receipts-log",
+  "name": "Log bills and receipts from email",
+  "what": "For each new email that is a bill, invoice, receipt or payment confirmation, adds one line to bills-and-receipts.md: who, how much and when.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.mail",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "from": "",
+        "subject": ""
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "brain",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "question": "Is this email a bill, an invoice, a receipt or a payment confirmation?",
+        "input": "From: {{n1.from}}\nSubject: {{n1.subject}}\n\n{{n1.text}}",
+        "answer": "yesno"
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "if",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "value": "{{n2.yes}}",
+        "test": "yes",
+        "with": ""
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "brain",
+      "x": 880,
+      "y": 40,
+      "f": {
+        "question": "Give one line: who it is from, the amount with its currency, and the due date or the date paid. Write unknown for anything the email doesn't say.",
+        "input": "From: {{n1.from}}\nSubject: {{n1.subject}}\n\n{{n1.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n5",
+      "kind": "out.file",
+      "x": 1160,
+      "y": 40,
+      "f": {
+        "name": "bills-and-receipts.md",
+        "text": "- {{n4.answer}} (email: {{n1.subject}})",
+        "add": true
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "yes",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "out": "then",
+      "to": "n5"
+    }
+  ]
+}

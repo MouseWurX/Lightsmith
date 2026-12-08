@@ -38,6 +38,15 @@ default):
   the network volume holding the model. The cost line shows before the press; making it costs nothing until a
   worker runs. Unproven in our lab, as we have yet to test: the v2 field names come from RunPod's published spec
   (read 7 Dec 2026), and the GPU catalog's shape is read defensively.
+- **Hugging Face model** (in the same form): instead of a network volume, type the model as `owner/name` and,
+  when it holds several quants, the file's name under Model file. After the create, the app attaches it as RunPod's
+  cached model (GraphQL `saveEndpoint` with `modelReferences`, the call RunPod's console and runpodctl use; REST
+  v2 has no field for it), then checks the endpoint is still a load balancer. RunPod fetches the model onto its
+  hosts (`/runpod-volume/huggingface-cache/hub/models--owner--name/...`); the worker finds the file there through
+  `MODEL_DIR` and `MODEL_FILE`. A private model needs the saved `HF_TOKEN`: it goes to RunPod as the endpoint's
+  `HF_TOKEN` setting, and the cost line says so before the press. If the attach fails, the endpoint stays made and
+  the message says what to do. Unproven in our lab, as we have yet to test: the GraphQL round trip on a load
+  balancing endpoint, and how RunPod bills a cached model's storage.
 
 Wake asks the endpoint's `/ping` until a worker answers, RunPod refuses (wrong key, no such endpoint), or the time
 limit runs out (Online services' minutes limit, or 20 minutes). It refuses to start when this month's limit is
@@ -51,8 +60,8 @@ as an estimate; the wake adds the idle timeout once.
 ## The worker
 
 [cloud/runpod-worker/](../cloud/runpod-worker/README.md) (kept in this repository, the owner's pick, 7 Dec 2026): an
-image with a Lamplight release as published (default Lamplight 48 over llama.cpp's `server-cuda13-v1.0.0-b12359-b1b770d` image (CUDA 13)), Lightsmith's small health answerer (RunPod wants 204 while loading;
-`llama-server` answers 503, so the answerer translates), and a start script (`--no-mmap`, `--no-webui`, nothing
+image with a Lamplight release as published (default Lamplight 50 over llama.cpp's `server-cuda13-v1.0.0-b12359-b1b770d` image (CUDA 13)), Lightsmith's small health answerer (RunPod wants 204 while loading;
+Lamplight 49 and older answer 503, so the answerer translates; Lamplight 50 answers 204 itself and the answerer stays off), and a start script (`--no-mmap`, `--no-webui`, nothing
 reported). Optional grow-load (`LOAD_GROW=1`, `MODEL_URL`): Lamplight PR 69 streams the model and answers once the
 shared core is in; used only once a Lamplight release has it. Ask A8 to Lamplight stays open: a 204 from Lamplight itself would make the
 answerer unneeded.

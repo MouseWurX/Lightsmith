@@ -42,7 +42,7 @@ impl State {
 pub fn state_of(first_line: &str) -> State {
     match first_line.split_whitespace().nth(1).and_then(|s| s.parse::<u16>().ok()) {
         Some(200) => State::Ready,
-        // 503: Lamplight 48 and older while loading; 204: newer Lamplight with LAMPLIGHT_HEALTH_LOADING=204 (patch 0303).
+        // 503: Lamplight 49 and older while loading; 204: newer Lamplight with LAMPLIGHT_HEALTH_LOADING=204 (patch 0303).
         Some(503) | Some(204) => State::Loading,
         _ => State::Broken,
     }

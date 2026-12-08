@@ -282,6 +282,26 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    /// Dec 8 2026: Lamplight 50 (49, Qwen 4 support, plus /health 204 while loading) from its own repository, under its release names,
+    /// checked against the release's .sha256 files; its release number reads as 50, so every "from Lamplight N" gate holds.
+    #[test]
+    fn lamplight_50_is_the_pinned_engine() {
+        let mut m = Machine::test();
+        for (platform, file, print) in [
+            ("win32", "lamplight-50b12359-win-x64.zip", "sha256:fd00a3d21518705d83de937f80a4387ee5473bdd8dd3362582e363bcf81d1ab0"),
+            ("linux", "lamplight-50b12359-linux-x64.tar.gz", "sha256:2eb641284d4c5cf015a828b3efc22cdde8f5c3e9c375f16329e850e3f0aefaf6"),
+        ] {
+            m.platform = platform.into();
+            m.arch = "x64".into();
+            assert_eq!(brain_engine_pin(&m), Some(("lamplight-50b12359".to_string(), print.to_string())));
+            let e = engine_for(&m, "brainengine").unwrap();
+            assert_eq!((e["repo"].as_str(), e["tag"].as_str()), (Some("MouseWurX/Lamplight"), Some("lamplight-50b12359")));
+            let re = regex::Regex::new(e["other"][0].as_str().unwrap()).unwrap();
+            assert!(re.is_match(file) && !re.is_match(&format!("{file}.sha256")), "{platform}: {re}");
+        }
+        assert_eq!(crate::engine::args::be_number("lamplight-50b12359"), 50);
+    }
+
     struct Gh {
         pages: Vec<(String, u16, Value)>,
         asked: Mutex<Vec<String>>,
@@ -353,7 +373,7 @@ mod tests {
         let linux = machine("linux", None);
         let e = engine_for(&linux, "brainengine").unwrap();
         let tag = e["tag"].as_str().unwrap().to_string();
-        let url = format!("https://api.github.com/repos/MouseWurX/Bob/releases/tags/{tag}");
+        let url = format!("https://api.github.com/repos/MouseWurX/Lamplight/releases/tags/{tag}");
         let gh = Gh { pages: vec![(url.clone(), 200, json!({ "tag_name": tag, "assets": [{ "name": format!("{tag}-linux-x64.tar.gz"), "updated_at": "2020-01-01T00:00:00Z", "id": 1, "size": 2 }] }))], asked: Mutex::new(vec![]) };
         let v = latest_engine(&cfg, &linux, &gh, "brainengine", false).unwrap();
         // No marker but the program is there: its file time stands in, so only a file uploaded after it is newer.

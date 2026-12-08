@@ -274,12 +274,16 @@ pub fn after_use(b: &Brain, cfg: &Value, t: &Target, busy_ms: f64) {
 /// RunPod's API (REST v2). v1 (rest.runpod.io) was retired on 15 Nov 2026.
 pub const API: &str = "https://api.runpod.io/v2";
 
-/// Whether the worker's Lamplight answers RunPod's health check itself (patch 0303, not in Lamplight 48, the
-/// worker image's default). Off until the image moves to a release that has it.
-pub const LAMPLIGHT_DIRECT_HEALTH: bool = false;
+/// Whether the worker's Lamplight answers RunPod's health check itself (patch 0303, in Lamplight 50 and later, the
+/// worker image's default since 8 Dec 2026). Set it to false for an image with Lamplight 49 or older: RunPod then
+/// asks the worker's health answerer on 8081.
+pub const LAMPLIGHT_DIRECT_HEALTH: bool = true;
 
-/// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, the health answerer on 8081.
-pub const WORKER_PORTS: [&str; 2] = ["8080/http", "8081/http"];
+/// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, and the health answerer on 8081 only for a
+/// Lamplight without patch 0303.
+pub fn worker_ports() -> Vec<&'static str> {
+    if LAMPLIGHT_DIRECT_HEALTH { vec!["8080/http"] } else { vec!["8080/http", "8081/http"] }
+}
 
 /// What the person typed to make an endpoint.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -287,8 +291,11 @@ pub struct Plan {
     pub name: String,
     /// The worker image (cloud/runpod-worker), as published to a registry RunPod can pull from.
     pub image: String,
-    /// The GGUF file on the network volume (or empty: the worker uses the first one it finds).
+    /// The GGUF file: a full path on the volume, or (with `hf_model`) a file name in that model; empty: the worker uses
+    /// the first one it finds.
     pub model_path: String,
+    /// A Hugging Face model RunPod caches for the endpoint ("owner/name", optionally ":revision"), or empty.
+    pub hf_model: String,
     /// The model's name, as it shows in Settings.
     pub model: String,
     pub card: String,
@@ -310,6 +317,7 @@ pub fn plan_of(bd: &Value) -> Result<Plan, String> {
     let image = text(get(bd, "image"), 200);
     let model = text(get(bd, "model"), 160);
     let model_path = text(get(bd, "modelPath"), 300);
+    let hf_model = text(get(bd, "hfModel"), 160);
     let volume = text(get(bd, "volume"), 60);
     let card = text(get(bd, "card"), 8);
     let per_hour = get(bd, "perHour").and_then(Value::as_f64).unwrap_or(0.0);
@@ -322,8 +330,12 @@ pub fn plan_of(bd: &Value) -> Result<Plan, String> {
     if model.is_empty() {
         return Err("Type the model's name.".into());
     }
-    if !model_path.is_empty() && (!model_path.starts_with('/') || model_path.contains("..")) {
-        return Err("The model file must be a full path on the volume, such as /runpod-volume/model.gguf.".into());
+    if !hf_model.is_empty() && hf_repo(&hf_model).is_none() {
+        return Err("Type the Hugging Face model as owner/name, as its page shows it (for example MouseWurX/Qwen4-35B-A3B-GGUF).".into());
+    }
+    let bare_file = !hf_model.is_empty() && !model_path.contains('/') && model_path.ends_with(".gguf");
+    if !model_path.is_empty() && !bare_file && (!model_path.starts_with('/') || model_path.contains("..")) {
+        return Err(if hf_model.is_empty() { "The model file must be a full path on the volume, such as /runpod-volume/model.gguf." } else { "The model file is its name in the Hugging Face model (such as model-IQ4_XS.gguf), or a full path on the volume." }.into());
     }
     if !volume.is_empty() && !volume.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err("The network volume ID is letters, digits and dashes, as RunPod shows it.".into());
@@ -337,7 +349,7 @@ pub fn plan_of(bd: &Value) -> Result<Plan, String> {
     let storage_per_month = get(bd, "storagePerMonth").and_then(Value::as_f64).filter(|n| n.is_finite() && *n > 0.0);
     let idle_seconds = get(bd, "idleSeconds").and_then(Value::as_u64).unwrap_or(60).clamp(5, 3600);
     let context = get(bd, "context").and_then(Value::as_u64).unwrap_or(32768).clamp(2048, 1_048_576);
-    Ok(Plan { name, image, model_path, model, card, per_hour, storage_per_month, volume, idle_seconds, context })
+    Ok(Plan { name, image, model_path, hf_model, model, card, per_hour, storage_per_month, volume, idle_seconds, context })
 }
 
 /// The serverless pool for one of these cards from RunPod's catalog (GET /v2/catalog/gpus): the first entry whose
@@ -360,22 +372,49 @@ pub fn card_names(card: &str) -> Vec<String> {
     crate::forge::tables()["rent"]["cards"][card]["runpod"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
+/// "owner/name" or "owner/name:revision" -> (owner, name, revision; "main" when not given). None when malformed.
+pub fn hf_repo(s: &str) -> Option<(String, String, String)> {
+    let (repo, rev) = s.split_once(':').unwrap_or((s, "main"));
+    let (owner, name) = repo.split_once('/')?;
+    let ok = |t: &str| !t.is_empty() && t.len() <= 96 && !t.starts_with('.') && t.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
+    (ok(owner) && ok(name) && ok(rev) && !name.contains('/')).then(|| (owner.to_string(), name.to_string(), rev.to_string()))
+}
+
+/// RunPod's model reference for a cached Hugging Face model (runpodctl's --model-reference form).
+pub fn model_reference(hf: &str) -> Option<String> {
+    hf_repo(hf).map(|(o, n, r)| format!("https://huggingface.co/{o}/{n}:{r}"))
+}
+
+/// Where RunPod puts a cached model on the worker (Hugging Face's cache layout).
+pub fn cached_dir(hf: &str) -> Option<String> {
+    hf_repo(hf).map(|(o, n, _)| format!("/runpod-volume/huggingface-cache/hub/models--{o}--{n}"))
+}
+
 /// The body of POST /v2/endpoints: a load balancing endpoint that runs the worker image, no workers until asked
-/// (pay only while it works), at most one.
-pub fn create_body(p: &Plan, pool: &str) -> Value {
-    // Lamplight 48 answers 503 while loading, so RunPod asks the worker's health answerer on 8081. A Lamplight release
-    // with patch 0303 answers 204 itself (LAMPLIGHT_HEALTH_LOADING=204): then set LAMPLIGHT_DIRECT_HEALTH to true and
-    // RunPod asks llama-server's /health on 8080 directly.
+/// (pay only while it works), at most one. `hf_token` (the saved HF_TOKEN, or empty) goes along only with a Hugging Face model,
+/// so RunPod can fetch a private one.
+pub fn create_body(p: &Plan, pool: &str, hf_token: &str) -> Value {
+    // Lamplight 50 and later (patch 0303) answer 204 on /health while loading (LAMPLIGHT_HEALTH_LOADING=204), so RunPod
+    // asks llama-server's /health on 8080 directly. Lamplight 49 and older answer 503: with LAMPLIGHT_DIRECT_HEALTH off,
+    // RunPod asks the worker's health answerer on 8081 instead.
     let (health_port, health_path) = if LAMPLIGHT_DIRECT_HEALTH { ("8080", "/health") } else { ("8081", "/ping") };
     let mut env = json!({ "PORT": "8080", "PORT_HEALTH": health_port, "HEALTH_CHECK_PATH": health_path, "LAMPLIGHT_HEALTH_LOADING": "204", "CONTEXT": p.context.to_string() });
-    if !p.model_path.is_empty() {
+    if let Some(dir) = cached_dir(&p.hf_model) {
+        env["MODEL_DIR"] = json!(dir);
+        if !hf_token.is_empty() {
+            env["HF_TOKEN"] = json!(hf_token);
+        }
+    }
+    if p.model_path.starts_with('/') {
         env["MODEL_PATH"] = json!(p.model_path);
+    } else if !p.model_path.is_empty() {
+        env["MODEL_FILE"] = json!(p.model_path);
     }
     let mut body = json!({
         "name": format!("lightsmith-{}", p.name.to_ascii_lowercase().replace(' ', "-")),
         "type": "LOAD_BALANCER",
         "scaling": { "type": "REQUEST_COUNT", "requestCount": 1 },
-        "image": p.image, "ports": WORKER_PORTS, "env": env, "disk": 20,
+        "image": p.image, "ports": worker_ports(), "env": env, "disk": 20,
         "gpu": { "pools": [pool], "count": 1 },
         "workers": { "min": 0, "max": 1, "idleTimeout": p.idle_seconds },
         "flashboot": "OFF",
@@ -427,6 +466,70 @@ fn api(fetch: &dyn crate::outside::Fetch, method: &str, path: &str, key: &str, b
 
 /// POST /api/serverless/create: makes the endpoint on RunPod and adds it here. Making it costs nothing until a
 /// worker runs (no workers until asked); the panel shows the price before the press. Only on this computer.
+/// RunPod's GraphQL address. Cached models have no REST v2 field, so they go through `saveEndpoint`, as RunPod's own
+/// console and runpodctl do (runpodctl internal/api/endpoints.go, UpdateEndpointModels).
+pub const GRAPHQL: &str = "https://api.runpod.io/graphql";
+
+/// Reads an endpoint's saveEndpoint fields (saveEndpoint replaces the whole config, so they go back as read).
+pub const CONFIG_QUERY: &str = "query EndpointConfig($id: String!) { myself { endpoint(id: $id) { id name templateId gpuIds gpuCount instanceIds workersMin workersMax locations networkVolumeId networkVolumeIds { networkVolumeId } idleTimeout scalerType scalerValue executionTimeoutMs minCudaVersion flashBootType } } }";
+pub const SAVE_MUTATION: &str = "mutation SaveEndpoint($input: EndpointInput!) { saveEndpoint(input: $input) { id modelReferences } }";
+
+/// The saveEndpoint input: the endpoint's config as read, with the model reference set. Err when the read is not
+/// one Lightsmith understands (no GPU selection), so nothing is written that drops it.
+pub fn save_input(id: &str, cfg: &Value, reference: &str) -> Result<Value, String> {
+    let gpu_ids = cfg["gpuIds"].as_str().unwrap_or("");
+    if gpu_ids.is_empty() && cfg["instanceIds"].as_array().map_or(true, |a| a.is_empty()) {
+        return Err("RunPod's endpoint shows no card choice, so the model was not attached.".into());
+    }
+    let mut input = json!({ "id": id, "modelReferences": [reference] });
+    for k in ["name", "templateId", "gpuIds", "gpuCount", "instanceIds", "workersMin", "workersMax", "locations", "networkVolumeId", "idleTimeout", "scalerType", "scalerValue", "executionTimeoutMs", "minCudaVersion"] {
+        if let Some(v) = cfg.get(k).filter(|v| !v.is_null()) {
+            input[k] = v.clone();
+        }
+    }
+    let vols: Vec<Value> = cfg["networkVolumeIds"].as_array().map(|a| a.iter().filter_map(|v| v["networkVolumeId"].as_str()).map(|id| json!({ "networkVolumeId": id })).collect()).unwrap_or_default();
+    input["networkVolumeIds"] = json!(vols);
+    input["flashBootType"] = json!(cfg["flashBootType"].as_str().filter(|s| !s.is_empty()).unwrap_or("OFF"));
+    Ok(input)
+}
+
+/// One GraphQL call. GraphQL answers errors with 200 and an `errors` list: that comes back as Err.
+fn graphql(fetch: &dyn crate::outside::Fetch, key: &str, query: &str, vars: Value) -> Result<Value, String> {
+    let headers = vec![("Authorization".to_string(), format!("Bearer {key}")), ("Content-Type".to_string(), "application/json".to_string()), ("Accept".to_string(), "application/json".to_string())];
+    let body = json!({ "query": query, "variables": vars }).to_string().into_bytes();
+    let cut = std::sync::Arc::new(crate::outside::Cut::default());
+    let mut o = fetch.send_web("POST", GRAPHQL, &headers, &body, &cut).map_err(|_| "RunPod did not answer. Check the internet connection, then try again.".to_string())?;
+    let mut text = String::new();
+    let _ = std::io::Read::read_to_string(&mut o.body, &mut text);
+    if !(200..300).contains(&o.status) {
+        return Err(api_error(o.status, &text, key));
+    }
+    let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    if let Some(m) = v["errors"].get(0).and_then(|e| e["message"].as_str()) {
+        let m = if key.len() >= 8 { m.replace(key, "[key]") } else { m.to_string() };
+        return Err(format!("RunPod said: {}", m.chars().take(300).collect::<String>()));
+    }
+    Ok(v["data"].clone())
+}
+
+/// Attaches a cached Hugging Face model to a made endpoint, then checks the endpoint is still a load balancer.
+pub fn attach_model(fetch: &dyn crate::outside::Fetch, key: &str, id: &str, hf: &str) -> Result<(), String> {
+    let reference = model_reference(hf).ok_or("The Hugging Face model name is not one RunPod takes.")?;
+    let data = graphql(fetch, key, CONFIG_QUERY, json!({ "id": id }))?;
+    let cfg = &data["myself"]["endpoint"];
+    if !cfg.is_object() {
+        return Err("RunPod did not show the new endpoint's settings.".into());
+    }
+    let saved = graphql(fetch, key, SAVE_MUTATION, json!({ "input": save_input(id, cfg, &reference)? }))?;
+    if !saved["saveEndpoint"]["modelReferences"].as_array().map_or(false, |a| a.iter().any(|r| r.as_str() == Some(reference.as_str()))) {
+        return Err("RunPod did not keep the model on the endpoint.".into());
+    }
+    match api(fetch, "GET", &format!("/endpoints/{id}"), key, None) {
+        Ok((_, v)) if v["type"].as_str().map_or(false, |t| t != "LOAD_BALANCER") => Err(format!("RunPod changed the endpoint's type to {} when the model was attached.", v["type"].as_str().unwrap_or(""))),
+        _ => Ok(()),
+    }
+}
+
 pub fn post_create(b: &Brain, c: &Call) -> Reply {
     if !c.local {
         return Reply::err(403, "Rented GPUs can only be used from this computer itself.");
@@ -453,7 +556,8 @@ pub fn post_create(b: &Brain, c: &Call) -> Reply {
     let Some(pool) = pool_for(&catalog, &names) else {
         return no(format!("RunPod's serverless catalog has no pool for the {} right now ({}).", rent::card_name_pub(&p.card), names.join(", ")));
     };
-    let answer = match api(b.fetch.as_ref(), "POST", "/endpoints", &key, Some(&create_body(&p, &pool))) {
+    let hf_token = if p.hf_model.is_empty() { String::new() } else { crate::lab_hf::key_value(b, &cfg, "HF_TOKEN") };
+    let answer = match api(b.fetch.as_ref(), "POST", "/endpoints", &key, Some(&create_body(&p, &pool, &hf_token))) {
         Ok((_, v)) => v,
         Err(why) => return no(why),
     };
@@ -461,12 +565,18 @@ pub fn post_create(b: &Brain, c: &Call) -> Reply {
         Ok(x) => x,
         Err(why) => return no(why),
     };
+    let mut warn = String::new();
+    if !p.hf_model.is_empty() {
+        if let Err(why) = attach_model(b.fetch.as_ref(), &key, &endpoint, &p.hf_model) {
+            warn = format!(" The model was not attached: {why} Attach {} on RunPod's endpoint page (Model), or remove the endpoint.", p.hf_model);
+        }
+    }
     let mut raw = json!({ "service": SERVICE, "name": p.name, "model": p.model, "card": p.card, "perHour": p.per_hour, "endpointId": endpoint, "address": address, "idleSeconds": p.idle_seconds });
     if let Some(s) = p.storage_per_month {
         raw["storagePerMonth"] = json!(s);
     }
     match rent::add_made(b, &raw) {
-        Ok(id) => Reply::ok(json!({ "ok": true, "added": id, "endpointId": endpoint, "words": format!("Made {} on RunPod. No worker runs until you press Wake or chat.", p.name) })),
+        Ok(id) => Reply::ok(json!({ "ok": true, "added": id, "endpointId": endpoint, "words": format!("Made {} on RunPod. No worker runs until you press Wake or chat.{warn}", p.name), "attached": warn.is_empty() && !p.hf_model.is_empty() })),
         Err(why) => no(format!("RunPod made endpoint {endpoint}, but {why} Add it here by its ID.")),
     }
 }
@@ -510,6 +620,30 @@ pub fn remote_for(cfg: &Value, id: &str, key: &dyn Fn(&str) -> String) -> Result
     let t = Target { id: rid.to_string(), name: name.clone(), chat_base: chat_base.clone(), base, key: k.clone(), per_hour: per_hour(&r), idle_seconds: idle_seconds(&r) };
     let remote = crate::agent::remote::Remote { name, base: chat_base, key: k, model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
     Ok((remote, t))
+}
+
+/// The endpoint in the Rented brain slot for a job that isn't chat (the Library's Pull out facts): its target and
+/// the remote that talks to it, or the words that say what to fix. Checks the month's limit, since using it bills.
+pub fn job_target(b: &Brain) -> Result<(Target, crate::agent::remote::Remote), String> {
+    let cfg = b.cfg();
+    let st = rent::rentals_of_pub(&cfg).ok_or("The rented GPU settings could not be read.")?;
+    let cur = st["current"].as_str().unwrap_or("");
+    let r = endpoints(&st).into_iter().find(|r| !cur.is_empty() && r["id"] == cur).ok_or("Pick a serverless endpoint as your rented brain first (Settings, Models, Serverless cloud GPUs, Use in chat).")?;
+    let t = target(b, &cfg, &st, &r)?;
+    month_room(rent::month_spent_pub(b, &cfg), &st["caps"])?;
+    let remote = crate::agent::remote::Remote { name: t.name.clone(), base: t.chat_base.clone(), key: t.key.clone(), model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
+    Ok((t, remote))
+}
+
+/// The rented endpoint a Library job would use, for the panel: its name and price an hour, never the key.
+pub fn job_view(b: &Brain) -> Value {
+    let cfg = b.cfg();
+    let Some(st) = rent::rentals_of_pub(&cfg) else { return Value::Null };
+    let cur = st["current"].as_str().unwrap_or("");
+    match endpoints(&st).into_iter().find(|r| !cur.is_empty() && r["id"] == cur) {
+        Some(r) => json!({ "name": js::string(get(&r, "name")), "model": js::string(get(&r, "model")), "perHour": per_hour(&r) }),
+        None => Value::Null,
+    }
 }
 
 /// The line the chat shows while it wakes an endpoint.
@@ -804,18 +938,56 @@ mod tests {
     #[test]
     fn the_endpoint_runs_no_worker_until_asked() {
         let p = plan_of(&good_plan()).unwrap();
-        let b = create_body(&p, "HOPPER_141");
+        let b = create_body(&p, "HOPPER_141", "hf_made_up");
         assert_eq!(b["type"], "LOAD_BALANCER");
         assert_eq!(b["scaling"], json!({ "type": "REQUEST_COUNT", "requestCount": 1 }));
         assert_eq!(b["workers"], json!({ "min": 0, "max": 1, "idleTimeout": 60 }));
         assert_eq!(b["gpu"], json!({ "pools": ["HOPPER_141"], "count": 1 }));
         assert_eq!(b["env"]["MODEL_PATH"], "/runpod-volume/flash.gguf");
-        assert_eq!(b["env"]["PORT_HEALTH"], "8081");
-        assert_eq!(b["env"]["HEALTH_CHECK_PATH"], "/ping");
+        assert_eq!(b["env"]["PORT_HEALTH"], "8080", "Lamplight 50 answers RunPod itself");
+        assert_eq!(b["env"]["HEALTH_CHECK_PATH"], "/health");
+        assert_eq!(b["ports"], json!(["8080/http"]));
         assert_eq!(b["env"]["LAMPLIGHT_HEALTH_LOADING"], "204");
         assert_eq!(b["networkVolumes"], json!(["vol_xyz"]));
         assert_eq!(b["name"], "lightsmith-flash-next");
         assert!(b.get("env").unwrap().as_object().unwrap().keys().all(|k| !k.contains("KEY")), "no key goes to the endpoint");
+    }
+
+    #[test]
+    fn a_hugging_face_model_is_cached_by_runpod() {
+        let mut bd = good_plan();
+        bd["hfModel"] = json!("MouseWurX/Qwen4-35B-A3B-GGUF");
+        bd["modelPath"] = json!("Qwen4-35B-A3B-IQ4_XS.gguf");
+        bd["volume"] = json!("");
+        let p = plan_of(&bd).unwrap();
+        assert_eq!(model_reference(&p.hf_model).unwrap(), "https://huggingface.co/MouseWurX/Qwen4-35B-A3B-GGUF:main");
+        let b = create_body(&p, "ADA_48", "hf_made_up");
+        assert_eq!(b["env"]["MODEL_DIR"], "/runpod-volume/huggingface-cache/hub/models--MouseWurX--Qwen4-35B-A3B-GGUF");
+        assert_eq!(b["env"]["MODEL_FILE"], "Qwen4-35B-A3B-IQ4_XS.gguf");
+        assert_eq!(b["env"]["HF_TOKEN"], "hf_made_up");
+        assert!(b["env"].get("MODEL_PATH").is_none() && b.get("networkVolumes").is_none());
+        assert!(create_body(&p, "ADA_48", "")["env"].get("HF_TOKEN").is_none());
+        assert_eq!(model_reference("o/n:v2").unwrap(), "https://huggingface.co/o/n:v2");
+        for bad in ["noslash", "o/n/extra", "../x", "o/", "o/n:", "o n/x"] {
+            assert!(hf_repo(bad).is_none(), "{bad}");
+        }
+        bd["hfModel"] = json!("bad name");
+        assert!(plan_of(&bd).is_err());
+        bd["hfModel"] = json!("");
+        assert!(plan_of(&bd).is_err(), "a bare file name needs a Hugging Face model");
+    }
+
+    #[test]
+    fn attaching_the_model_keeps_the_endpoint_as_read() {
+        let cfg = json!({ "id": "ep1", "name": "lightsmith-q", "templateId": "t1", "gpuIds": "ADA_48", "gpuCount": 1, "instanceIds": null, "workersMin": 0, "workersMax": 1, "locations": null, "networkVolumeId": null, "networkVolumeIds": [], "idleTimeout": 60, "scalerType": "REQUEST_COUNT", "scalerValue": 1, "executionTimeoutMs": 600000, "minCudaVersion": null, "flashBootType": null });
+        let i = save_input("ep1", &cfg, "https://huggingface.co/o/n:main").unwrap();
+        assert_eq!(i["modelReferences"], json!(["https://huggingface.co/o/n:main"]));
+        assert_eq!(i["templateId"], "t1");
+        assert_eq!(i["gpuIds"], "ADA_48");
+        assert_eq!(i["workersMax"], 1);
+        assert_eq!(i["flashBootType"], "OFF");
+        assert!(i.get("locations").is_none());
+        assert!(save_input("ep1", &json!({ "gpuIds": "" }), "r").is_err(), "never writes a config without its card choice");
     }
 
     #[test]

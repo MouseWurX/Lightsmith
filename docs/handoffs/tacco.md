@@ -5,7 +5,7 @@ Branch `claude/project-thread-kl6ktq`. Pull requests: #34 (live reader, merged),
 ## Code map locations
 
 - [pages/plugins/MAP.md](../../pages/plugins/MAP.md), rows for `src/views/copilot.rs` and `src/views/copilot/` (feed,
-  callouts, voice, user_cfg, `live/` discover, gamelog, client, pb, decode).
+  callouts, voice, user_cfg, keys, command, macros, listen, screen, target, `live/` discover, gamelog, client, pb, decode).
 - Same map, "Data kept outside the plugin folder" (`<home>/plugin-data/<id>/`) and "Catalog".
 - [core/src/plugins.rs](../../core/src/plugins.rs) for the manifest rules (where the GUPPI `games` key lands).
 
@@ -84,13 +84,36 @@ signs devices in through Node's remote access, which TACCO doesn't do yet.
    can plan which models and features fit alongside the game.
 3. **Wait for the Mirage results** (owner's card) before gang recognition from reference armor photos (spoken
    confidence: 90 to 100 "I'm certain", 80 "I'm sure", 70 "I'm confident", 60 "I'm fairly confident", 50 "I think
-   so", under 50 "I'm guessing"; players and NPCs look alike, so never claim which from looks) and target cycling
-   (press the game's cycle-target key, read a target MFD region the player marks, stop on a match; telemetry has no
-   target fields and no target-select action).
+   so", under 50 "I'm guessing"; players and NPCs look alike, so never claim which from looks). Mirage results came
+   in (it can't tell armor apart or read small HUD text); the owner chose target cycling first, gang matching after,
+   with a separate picture-matching model.
 4. **Tag rules for the vision plan** (owner, 2026-12-07, plan only). In a hostile area, a person with no party tag over
    their name is hostile; a person with a tag is in your party. A red tag on a ship means hostile; a white tag means
    a neutral ship, called "possible hostile". Location from Game.log (zone, jurisdiction) narrows which gangs are
    likely before armor matching.
+
+## Target cycling (2026-12-08)
+
+Say "target the Cutlass Black" (or any ship name): TACCO presses Cycle hostiles (5) up to 12 times, then Cycle
+friendlies (6) up to 12 times, reads the whole screen with Windows OCR after each press, and stops when that name
+appears somewhere it wasn't before the press. It then says "Target cutlass black, one hundred forty meters". When the
+distance next to the name isn't read, it reads that area again at twice the size. "Next hostile", "next friendly",
+"next attacker" and "next target" press the key once. The three cycle keys are editable on the Voice commands card.
+Code: `screen.rs`, `target.rs`, `macros.rs` (`Job::Target`, `Job::NextTarget`), `command.rs`.
+
+Why Windows OCR: tested on the owner's HUD pictures (2026-12-08): Windows OCR read 4 of 4 target names and 4 of 5
+distances (5 of 5 allowing one wrong letter) in 0.14 s a picture; PaddleOCR read 5 of 5 but took 34 s a picture on
+the CPU. The one Windows OCR missed was the small "(0.14KM)" in the target box, hence the 2x second look. The whole
+screen is read, never a fixed box, because the MFDs move with head or eye tracking and camera shake. Nothing leaves
+the computer.
+
+Unproven in our lab, as we have yet to test: the 250 ms wait after each press (`SETTLE_MS`), reading at 4K (cut
+into overlapping tiles at Windows OCR's size limit), the game in exclusive fullscreen (GDI capture may come back black;
+borderless works), and whether a ship's own marker text can stop the search early. Tests use a pretend screen; the
+Windows code was type-checked for x86_64-pc-windows-gnu.
+
+Next: gang matching (person finder plus a picture-matching model against reference armor photos), and the owner's
+in-game check of target cycling.
 
 ## Possible follow-ups
 

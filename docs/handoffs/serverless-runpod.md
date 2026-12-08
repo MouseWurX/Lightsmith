@@ -14,6 +14,12 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
   complete endpoint, privacy card before turning on, one wake at a time). All with fakes; nothing reaches RunPod. Full verify command on Linux, 7 Dec: 1050 passed, 0 failed.
 - **Make a new endpoint (third part):** POST /api/serverless/create makes it on RunPod (API v2) only on the press,
   with the cost shown first; 5 more tests. Worker start.sh has an optional grow-load path (Lamplight PR 69).
+- **Hugging Face model in Make a new endpoint (Dec 8):** the form's "Hugging Face model" field (owner/name) makes
+  RunPod cache it for the endpoint: REST v2 create, then GraphQL `saveEndpoint` with `modelReferences` (the
+  config read back and written whole, as runpodctl's UpdateEndpointModels does), then a REST read to check the
+  type stayed LOAD_BALANCER. Private models: the saved HF_TOKEN goes to RunPod in the endpoint's env. The worker
+  takes `MODEL_DIR` (the cache folder) and `MODEL_FILE` (the file's name). Asked by the knowledge thread for
+  the owner's Qwen 4 35B-A3B on a 48 GB card. Untested against RunPod (the cloud sandbox can't reach it).
 - **Chat on an endpoint (done):** `serverless:<id>` brain ids in `agent/live.rs` (`cloud_remote`, the request
   call site): wake on the turn's first request with a starting line, then `remote::chat` with `Style::Lamplight`,
   each request's time in the ledger. "Use in chat" is POST /api/serverless/use. 1 more test.
@@ -36,17 +42,31 @@ Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and
 
 ## Health check (Dec 7)
 
-Lamplight PR 76 (patch 0303, on lamplight-next, not in Lamplight 48): `LAMPLIGHT_HEALTH_LOADING=204` makes
-`/health` answer 204 while loading. The worker always sets it. Lamplight 48 still answers 503, so endpoints keep
+Lamplight PR 76 (patch 0303, on lamplight-next, not in Lamplight 48 or 49): `LAMPLIGHT_HEALTH_LOADING=204` makes
+`/health` answer 204 while loading. The worker always sets it. Lamplight 48 and 49 still answer 503, so endpoints keep
 RunPod's check on the health answerer (8081, /ping). When the image moves to a release with 0303: set
 `serverless::LAMPLIGHT_DIRECT_HEALTH` to true (RunPod then asks 8080 /health; start.sh skips the answerer).
 
 ## Worker image build (Dec 7)
 
 The first `worker-image.yml` run failed: `ghcr.io/ggml-org/llama.cpp:server-cuda-b12359` does not exist. Since v1.0.0
-llama.cpp tags its images `server-cuda13-v1.0.0-b12359-b1b770d` (also `cuda12`). Lamplight 48's `libggml-cuda.so`
+llama.cpp tags its images `server-cuda13-v1.0.0-b12359-b1b770d` (also `cuda12`). Lamplight 48's and 49's `libggml-cuda.so`
 links CUDA 13 (`libcudart.so.13`), so the base is the `cuda13` one. CUDA 13 needs an NVIDIA driver 580 or newer on
 the RunPod host; unproven in our lab, as we have yet to test. The Lamplight release downloads without a sign-in.
+
+## Lamplight 49 (Dec 8)
+
+The worker image moved to Lamplight 49 (`lamplight-49b12359`), which loads Qwen 4 and has the draft-MTP fix (0300).
+It does not have 0303: its binaries hold no `LAMPLIGHT_HEALTH_LOADING`, and its PATCHES list has no 0303. So
+`LAMPLIGHT_DIRECT_HEALTH` stays false and RunPod keeps asking the health answerer on 8081. Same base image (CUDA 13).
+
+## Lamplight 50 (Dec 8)
+
+Lamplight 50 (`lamplight-50b12359`, 49 plus patch 0303) is the worker's default: its `libllama-server-impl.so` holds
+`LAMPLIGHT_HEALTH_LOADING`. `serverless::LAMPLIGHT_DIRECT_HEALTH` is now true: endpoints the app makes use
+`PORT_HEALTH=8080`, `HEALTH_CHECK_PATH=/health` and expose only 8080, and the image's own defaults match. Endpoints
+made earlier keep 8081 and /ping, which still works (start.sh starts the answerer when PORT_HEALTH differs from PORT).
+Unproven in our lab, as we have yet to test: Lamplight's 204 as RunPod reads it.
 
 ## What failed or is unknown
 

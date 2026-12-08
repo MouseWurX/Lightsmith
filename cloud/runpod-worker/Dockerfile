@@ -2,12 +2,12 @@
 #
 #   docker build -f cloud/runpod-worker/Dockerfile -t lightsmith-lamplight-worker .
 #
-# Defaults: Lamplight 48 (lamplight-48b12359) over llama.cpp's CUDA server image b12359. For another release pass
+# Defaults: Lamplight 50 (lamplight-50b12359) over llama.cpp's CUDA server image b12359. For another release pass
 # LAMPLIGHT_TAG and LLAMACPP_IMAGE (same llama.cpp base), and LAMPLIGHT_SHA256 to pin the archive.
 # The image holds a Lamplight release as published (nothing patched or rebuilt here) and Lightsmith's small health
 # answerer. See README.md beside this file.
 
-# Lamplight's llama.cpp base build (Lamplight 48: b12359). Declared before the first FROM so the second can use it.
+# Lamplight's llama.cpp base build (Lamplight 50: b12359). Declared before the first FROM so the second can use it.
 ARG LLAMACPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda13-v1.0.0-b12359-b1b770d
 
 FROM rust:1-slim-bookworm AS health
@@ -16,9 +16,9 @@ COPY . .
 RUN cargo build --release --locked -p lightsmith-runpod-health
 
 # Lamplight goes over the official llama.cpp build of the same base (the owner's install rule), here llama.cpp's own
-# CUDA server image at that build. Lamplight 48: base b12359.
+# CUDA server image at that build. Lamplight 50: base b12359.
 FROM ${LLAMACPP_IMAGE}
-ARG LAMPLIGHT_TAG=lamplight-48b12359
+ARG LAMPLIGHT_TAG=lamplight-50b12359
 ARG LAMPLIGHT_URL=https://github.com/MouseWurX/Lamplight/releases/download/${LAMPLIGHT_TAG}/${LAMPLIGHT_TAG}-linux-x64.tar.gz
 # Pin the archive by passing its SHA-256. Left empty, the release's own .sha256 file is used, which only guards
 # against a broken download.
@@ -41,7 +41,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=health /src/target/release/lightsmith-runpod-health /usr/local/bin/
 COPY cloud/runpod-worker/start.sh /usr/local/bin/start-worker
 # No data out: no Hugging Face downloads at run time, no usage reports.
-ENV HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 PORT=8080 PORT_HEALTH=8081 HEALTH_CHECK_PATH=/ping LAMPLIGHT_HEALTH_LOADING=204
+# Health: Lamplight 50 and later answer RunPod on /health themselves (204 while loading). For Lamplight 49 or older
+# set PORT_HEALTH=8081 and HEALTH_CHECK_PATH=/ping on the endpoint: start.sh then starts the health answerer.
+ENV HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 PORT=8080 PORT_HEALTH=8080 HEALTH_CHECK_PATH=/health LAMPLIGHT_HEALTH_LOADING=204
 EXPOSE 8080 8081
 ENTRYPOINT []
 CMD ["start-worker"]

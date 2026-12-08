@@ -348,6 +348,8 @@ fn fake(role: &str) {
                 std::process::exit(2);
             }
             let rest: Vec<&String> = if argv.first().map(String::as_str) == Some("--imatrix") { argv[2..].iter().collect() } else { argv.iter().collect() };
+            // --pure (the Quality dials' rungs) keeps every tensor at the one type.
+            let rest: Vec<&String> = rest.into_iter().filter(|a| *a != "--pure").collect();
             std::fs::copy(rest[0], rest[1]).unwrap();
             println!("quantize: done");
         }
@@ -1011,6 +1013,10 @@ fn steps_of(r: &Reply) -> Vec<String> {
     r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap().to_string()).collect()
 }
 
+fn steps_of_body(v: &Value) -> Vec<String> {
+    v["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap().to_string()).collect()
+}
+
 fn a_challenge_run() {
     let call = json!({ "name": "get_weather", "arguments": "{\"city\": \"Bergen\"}" });
     let lab = lab_home("chall", json!({ "reply": "B", "toolCall": call }), json!({}));
@@ -1200,6 +1206,193 @@ fn held_out_jobs_three_rounds() {
     // The held-out jobs never go on the scoreboard.
     let board = read(&lab.lab_dir().join("scores").join("test-experts.json"));
     assert!(board["packs"].get("heldout").is_none() && board["packs"].get("sums").is_some(), "{board}");
+    lab.all_stopped();
+}
+
+// ---------------------------------------------------------------- the Quality dials (lab_dials.rs, lab_dials_run.rs)
+
+/// Two of the 12 quick-check jobs in the held-out file (the other ten are missing, so the jobs part is a fault).
+fn held_out_quick(lab: &Lab) {
+    let guards = lab.lab_dir().join("guards");
+    std::fs::create_dir_all(&guards).unwrap();
+    let lines = [json!({ "id": "repo-h-find-chars", "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "id": "web-w-add-up", "prompt": "Pick again", "check": "letter", "a": "C" }), json!({ "id": "not-listed", "prompt": "x", "check": "letter", "a": "B" })];
+    std::fs::write(guards.join("held-out.jsonl"), lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
+}
+
+/// The drift text in place, so no test fetches it.
+fn wiki_text(lab: &Lab) {
+    let texts = lab.lab_dir().join("texts");
+    std::fs::create_dir_all(&texts).unwrap();
+    std::fs::write(texts.join("wiki.test.raw"), " = Valkyria Chronicles III = \n").unwrap();
+}
+
+fn dials_cache(lab: &Lab, model: &str) -> std::path::PathBuf {
+    let sha = lab.post("/api/lab/dials", json!({ "model": model })).body["model"]["parent"].as_str().unwrap().to_string();
+    lab.lab_dir().join("dials").join(&sha[..16])
+}
+
+fn fill(lab: &Lab, model: &str, types: Value) -> Value {
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/fill", json!({ "model": model, "types": types }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    r.body
+}
+
+fn quality_dials_fill_drift_jobs_sweep() {
+    let lab = lab_home("dials", json!({ "reply": "B" }), json!({}));
+    held_out_quick(&lab);
+    wiki_text(&lab);
+    let v = lab.post("/api/lab/dials", json!({})).body;
+    assert!(v["models"].as_array().unwrap().iter().any(|m| m["id"] == "own-moe"), "{v}");
+    let v = lab.post("/api/lab/dials", json!({ "model": "own-moe" })).body;
+    let parts: Vec<&str> = v["parts"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+    assert_eq!(parts, ["token_embd", "blk.0.ffn_gate_exps", "blk.0.ffn_up_exps", "blk.0.ffn_down_exps", "blk.1.ffn_gate_exps", "blk.1.ffn_up_exps", "blk.1.ffn_down_exps"]);
+    assert_eq!(v["model"]["parent"], Value::Null, "not fingerprinted yet");
+    assert_eq!(v["setting"]["base"], json!({ "method": "stock", "type": "Q8_0" }));
+    assert_eq!(v["specs"]["cache"]["ready"], false);
+    assert_eq!(v["asks"].as_array().unwrap().iter().filter(|e| e["here"] == true).count(), 0, "the fake engine names no dials keys");
+    assert_eq!(v["quickJobs"]["ids"].as_array().unwrap().len(), 12);
+    assert_eq!(v["quickJobs"]["missing"].as_array().unwrap().len(), 10);
+    assert_eq!(v["plan"]["problems"], json!(["Fill the pieces first: the first fill reads the model once to fingerprint it."]));
+
+    // Fill two stock widths: fingerprint, importance matrix, one whole-model run a width, cut into pieces.
+    let r = fill(&lab, "own-moe", json!(["Q8_0", "Q4_K", "Q9"]));
+    assert_eq!(steps_of_body(&r), ["fingerprint", "imatrix", "make-Q8_0", "make-Q4_K"]);
+    let quantized: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-quantize")).collect();
+    assert_eq!(quantized.len(), 2);
+    assert!(quantized[0].contains("\t--imatrix\t") && quantized[0].contains("\t--pure\t") && quantized[0].ends_with("\tQ8_0"), "{}", quantized[0]);
+    let cache = dials_cache(&lab, "own-moe");
+    let index = read(&cache.join("pieces.json"));
+    assert_eq!(index["pieces"].as_array().unwrap().len(), 14);
+    let p0 = &index["pieces"][0];
+    assert_eq!((p0["part"].clone(), p0["method"].clone(), p0["type"].clone(), p0["ggml_type"].clone()), (json!("token_embd"), json!("stock"), json!("Q8_0"), json!("F32")));
+    assert!(cache.join(p0["path"].as_str().unwrap()).is_file());
+    assert_eq!(read(&cache.join("manifest.json"))["parts"].as_array().unwrap().len(), 7);
+    assert!(!cache.join("work").join("whole-Q8_0.gguf").exists(), "the whole-model file goes once it is cut");
+    let r = lab.post("/api/lab/dials/fill", json!({ "model": "own-moe", "types": ["Q8_0"] }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("Pick a stock width whose pieces aren't made yet.")));
+
+    let est = |setting: Value| lab.post("/api/lab/dials/estimate", json!({ "model": "own-moe", "setting": setting })).body;
+    let e = est(json!({ "groups": [{ "group": "experts", "pick": { "method": "stock", "type": "Q4_K" } }] }));
+    assert_eq!(e["problems"], json!([]), "{e}");
+    assert_eq!(e["picks"]["blk.0.ffn_up_exps"], "Q4_K");
+    assert_eq!(e["picks"]["token_embd"], "Q8_0");
+    assert_eq!(est(json!({ "parts": { "blk.1.ffn_up_exps": { "method": "stock", "type": "Q6_K" } } }))["problems"], json!(["Fill these pieces first: Q6_K."]));
+    assert_eq!(est(json!({ "parts": { "blk.9.attn_q": { "method": "stock", "type": "Q4_K" } } }))["problems"], json!(["blk.9.attn_q isn't a part of this model."]));
+    assert_eq!(est(json!({ "experts": { "bits": [{ "layer": 0, "expert": 1, "pick": { "method": "stock", "type": "Q4_K" } }] } }))["problems"], json!(["Bits per expert need Lamplight's expert groups or WickBook experts (asks A2, A3)."]));
+    assert_eq!(est(json!({ "tables": { "keep_top": 20 } }))["problems"].as_array().unwrap().len(), 1, "A11 waits for an engine that names LLAMA_TABLE_KEEP");
+
+    // Quick drift: the quick reference once, the base (and bar) file once, then the setting, into runs/<hash>.json.
+    let setting = json!({ "groups": [{ "group": "experts", "pick": { "method": "stock", "type": "Q4_K" } }] });
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/drift", json!({ "model": "own-moe", "setting": setting }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["reference", "bar-Q8_0", "drift"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let quick: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-perplexity") && l.contains("wiki.test.raw")).collect();
+    assert!(quick[0].contains("\t-c\t2048\t--chunks\t4\t") && quick[0].contains("--kl-divergence-base"), "{}", quick[0]);
+    assert!(!quick[1].contains("--chunks") && quick[1].contains("\t--kl-divergence"), "the reference decides the 4 chunks: {}", quick[1]);
+    assert_eq!(read(&cache.join("ref").join("quick.json"))["textSha256"].as_str().unwrap().len(), 64, "the text is pinned");
+    let v = lab.post("/api/lab/dials", json!({ "model": "own-moe", "setting": setting })).body;
+    let run = &v["run"];
+    assert_eq!((run["drift"]["kld"].clone(), run["drift"]["pm"].clone()), (json!(0.05), json!(0.0001)), "{run}");
+    assert_eq!(run["bar"], json!({ "type": "Q8_0", "drift": run["base"]["drift"] }));
+    assert_eq!(run["base"]["drift"]["kld"], json!(0.0012));
+    assert_eq!(run["verdict"]["drift"], "further");
+    assert!(!cache.join("work").join("candidate.gguf").exists(), "the drift's file goes when it ends");
+    assert!(cache.join("ref").join("quick.kld").is_file() && cache.join("ref").join("bar").join("Q8_0.json").is_file());
+
+    // The quick jobs: on the bar file once, then the setting; the listed jobs not in the held-out file make a fault.
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/jobs", json!({ "model": "own-moe", "setting": setting }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["bar", "jobs"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let run = lab.post("/api/lab/dials", json!({ "model": "own-moe", "setting": setting })).body["run"].clone();
+    let j = &run["jobs"];
+    assert_eq!((j["kind"].clone(), j["held"].clone(), j["round"].clone(), j["bar"].clone()), (json!("quick-check-jobs"), json!(true), json!(1), json!(false)));
+    assert_eq!(j["jobs"].as_array().unwrap().iter().map(|r| (r["id"].clone(), r["pass"].clone())).collect::<Vec<_>>(), [(json!("repo-h-find-chars"), json!(true)), (json!("web-w-add-up"), json!(false))]);
+    assert_eq!(j["model"]["sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(run["jobsVerdict"]["verdict"], "fault");
+    assert_eq!(run["result"], "drop", "further than the bar file");
+    assert_eq!(read(&cache.join("ref").join("bar").join("Q8_0.json"))["jobs"]["bar"], true);
+    // Name it.
+    let hash = run["hash"].as_str().unwrap();
+    let r = lab.post("/api/lab/dials/name", json!({ "model": "own-moe", "hash": hash, "name": "Experts at Q4_K" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(lab.post("/api/lab/dials", json!({ "model": "own-moe" })).body["runs"][0]["name"], "Experts at Q4_K");
+
+    // Lower one at a time, by kind: the three expert kinds and the token table.
+    let p = lab.post("/api/lab/dials/sweep/plan", json!({ "model": "own-moe", "by": "kind" })).body;
+    assert_eq!((p["cells"].clone(), p["problems"].clone(), p["to"].clone()), (json!(4), json!([]), json!("Q8_0")), "{p}");
+    assert_eq!(lab.post("/api/lab/dials/sweep/plan", json!({ "model": "own-moe", "by": "layer" })).body["cells"], json!(3), "two layers and the token table");
+    assert_eq!(lab.post("/api/lab/dials/sweep/plan", json!({ "model": "own-moe", "by": "layer:1" })).body["cells"], json!(3), "one layer's parts");
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/sweep", json!({ "model": "own-moe", "by": "kind", "to": { "method": "stock", "type": "Q4_K" } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let sweeps = lab.post("/api/lab/dials", json!({ "model": "own-moe" })).body["sweeps"].clone();
+    let sw = &sweeps[0];
+    assert_eq!((sw["state"].clone(), sw["mode"].clone(), sw["toWords"].clone()), (json!("done"), json!("lower"), json!("Q4_K")));
+    assert_eq!(sw["rows"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap()).collect::<Vec<_>>(), ["kind:ffn_gate_exps", "kind:ffn_up_exps", "kind:ffn_down_exps", "part:token_embd"]);
+    assert!(!cache.join("work").join("sweep.gguf").exists());
+
+    // Save as file: the GGUF and its .dials.json in the Lab's models folder, every tensor's bytes from its piece.
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/save", json!({ "model": "own-moe", "setting": setting, "name": "Experts Q4" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let out = lab.root.join("home").join("models").join("bob").join("lab").join("experts-q4.gguf");
+    let made = lightsmith_brain::lab_gguf::read_gguf(&out).unwrap();
+    let src = lightsmith_brain::lab_gguf::read_gguf(&lab.root.join("home").join("own").join("moe-f16.gguf")).unwrap();
+    assert_eq!(made.tensors.iter().map(|t| (&t.name, &t.dims)).collect::<Vec<_>>(), src.tensors.iter().map(|t| (&t.name, &t.dims)).collect::<Vec<_>>());
+    assert!(made.meta.get("general.file_type").is_none());
+    assert_eq!(made.meta["lightsmith.dials"], json!(hash));
+    let (a, b) = (std::fs::read(&out).unwrap(), std::fs::read(lab.root.join("home").join("own").join("moe-f16.gguf")).unwrap());
+    assert_eq!(&a[made.data_start as usize..], &b[src.data_start as usize..], "the fake quantizer copies, so every piece is the parent's bytes");
+    assert_eq!(read(&std::path::PathBuf::from(format!("{}.dials.json", out.display())))["hash"], json!(hash));
+
+    // Free the disk: pieces and the quick reference go; runs, bar results and sweeps stay.
+    let r = lab.post("/api/lab/dials/clear", json!({ "model": "own-moe" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(!cache.join("pieces").exists() && !cache.join("ref").join("quick.kld").exists());
+    assert!(cache.join("runs").join(format!("{hash}.json")).is_file() && cache.join("ref").join("bar").join("Q8_0.json").is_file());
+    lab.all_stopped();
+}
+
+fn quality_dials_cut_and_checks() {
+    let lab = lab_home("dials-cut", json!({ "reply": "B" }), json!({}));
+    wiki_text(&lab);
+    fill(&lab, "own-bias", json!(["Q8_0"]));
+    let est = |setting: Value| lab.post("/api/lab/dials/estimate", json!({ "model": "own-bias", "setting": setting })).body;
+    let e = est(json!({ "experts": { "cut": [{ "layer": 0, "expert": 1 }] } }));
+    assert_eq!(e["problems"], json!([]), "{e}");
+    assert!(e["notes"][0].as_str().unwrap().contains("live mask"), "{e}");
+    let three: Vec<Value> = (0..3).map(|x| json!({ "layer": 1, "expert": x })).collect();
+    assert_eq!(est(json!({ "experts": { "cut": three } }))["problems"], json!(["Layer 1 would keep fewer experts than the 2 each word uses."]));
+    assert_eq!(est(json!({ "experts": { "cut": [{ "layer": 0, "expert": 7 }] } }))["problems"], json!(["Layer 0 cuts an expert this model doesn't have."]));
+    assert!(est(json!({ "heal": true }))["problems"][0].as_str().unwrap().starts_with("No healed copy"));
+    assert!(est(json!({ "tables": { "wordpair": [{ "tier": 1, "share": 0.5, "pick": { "method": "stock", "type": "Q4_K" } }] } }))["problems"][0].as_str().unwrap().contains("A5"));
+    assert_eq!(est(json!({ "base": { "method": "full" } }))["problems"], json!([]), "full keeps the parent's own bytes");
+    let r = lab.post("/api/lab/dials/jobs", json!({ "model": "own-bias", "setting": {} }));
+    assert_eq!(r.status, 400);
+    assert!(r.body["error"].as_str().unwrap().starts_with("None of the 12 quick-check jobs"), "{}", r.body);
+    // A cut before A4: the drift is the file without the cut, and the cut's cost waits on the cut-drift recipe.
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/drift", json!({ "model": "own-bias", "setting": { "experts": { "cut": [{ "layer": 0, "expert": 1 }] } } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["reference", "bar-Q8_0", "drift", "cut"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let run = lab.post("/api/lab/dials", json!({ "model": "own-bias", "setting": { "experts": { "cut": [{ "layer": 0, "expert": 1 }] } } })).body["run"].clone();
+    assert!(run["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("cut's cost")), "{run}");
+    assert_eq!(run["cut"], Value::Null);
     lab.all_stopped();
 }
 
@@ -2868,10 +3061,14 @@ fn main() {
         ("a heal after a cut, and a WickTrim job", a_heal_after_a_cut_and_a_wicktrim_job),
         ("a heal stopped, and one that fails", a_heal_stopped_and_one_that_fails),
     ];
+    let dials: [(&str, fn()); 2] = [
+        ("quality dials: fill, drift, jobs, sweep, save", quality_dials_fill_drift_jobs_sweep),
+        ("quality dials: cut experts and the checks", quality_dials_cut_and_checks),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()).chain(recipes.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()).chain(recipes.iter()).chain(dials.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }
