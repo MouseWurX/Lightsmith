@@ -1987,6 +1987,7 @@ dependencies = [
  "bob-talk",
  "egui",
  "egui_software_backend",
+ "lightsmith-page-activity",
  "lightsmith-page-chat",
  "lightsmith-page-files",
  "lightsmith-page-help",
@@ -2016,6 +2017,18 @@ dependencies = [
  "serde_json",
  "tantivy",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "lightsmith-page-activity"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "egui_software_backend",
+ "lightsmith-shell",
+ "lightsmith-ui",
+ "resvg",
+ "serde_json",
 ]
 
 [[package]]

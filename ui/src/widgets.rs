@@ -71,15 +71,22 @@ pub enum Status { Ok, Warn, Bad, #[default] Off, Busy }
 pub fn badge(ui: &mut Ui, s: Status, word: &str) -> Response {
     let t = theme(ui);
     let c = match s { Status::Ok => t.success, Status::Warn => t.warning, Status::Bad => t.danger, Status::Off => t.muted, Status::Busy => t.accent };
-    Frame::new().fill(t.surface2).corner_radius(CornerRadius::same(255)).inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| {
-        // Dot first, even inside a right-to-left row.
-        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = SPACE[0] + 2.0;
-            let (r, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-            ui.painter().circle_filled(r.center(), 3.5, c);
-            ui.label(RichText::new(word).size(CAPTION).color(t.text));
-        });
-    }).response
+    // Drawn by hand at the size of its words, so it never stretches across a row, and the dot comes first even inside
+    // a right-to-left row. Long words wrap within the space there is.
+    let (pad_x, pad_y, dot, gap) = (8.0, 2.0, 8.0, SPACE[0] + 2.0);
+    let room = (ui.available_width() - pad_x * 2.0 - dot - gap).max(40.0);
+    let galley = ui.painter().layout(word.to_string(), egui::FontId::proportional(CAPTION), t.text, room);
+    let size = Vec2::new(galley.size().x + pad_x * 2.0 + dot + gap, galley.size().y.max(dot) + pad_y * 2.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        p.rect_filled(rect, CornerRadius::same(255), t.surface2);
+        let first_line = rect.top() + pad_y + galley.rows.first().map(|r| r.rect().height()).unwrap_or(dot) / 2.0;
+        p.circle_filled(egui::pos2(rect.left() + pad_x + dot / 2.0, first_line), 3.5, c);
+        p.galley(egui::pos2(rect.left() + pad_x + dot + gap, rect.top() + pad_y), galley, t.text);
+    }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, word));
+    resp
 }
 
 /// A thin line between rows in a card.

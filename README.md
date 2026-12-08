@@ -116,7 +116,7 @@ Unproven in our lab, as we have yet to test.
 |---|---|---|
 | `app/` | lightsmith | The main window: navigation, brain connection, Find anything and Help keys. |
 | `shell/` | lightsmith-shell | The contract between the window and its pages (`Page`, `Ctx`). |
-| `pages/*` | lightsmith-page-* | One crate per page: chat, files, lab, models, tools, help, plugins, settings. |
+| `pages/*` | lightsmith-page-* | One crate per page: chat, activity, files, lab, models, tools, help, plugins, settings. |
 | `ui/` | lightsmith-ui | Design system: tokens, line icons, components, themes, settings catalog. |
 | `brain/` | lightsmith-brain | The Rust brain: routes, agent loop, engine launcher, the Lab. |
 | `core/` | bob-core | The front door: route table and plugin manifest reader. |
