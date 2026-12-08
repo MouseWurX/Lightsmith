@@ -24,7 +24,7 @@ detail; this file links them all.
 - [pages/settings/MAP.md](pages/settings/MAP.md): Settings page.
 - [pages/tools/MAP.md](pages/tools/MAP.md)
 - [shell/MAP.md](shell/MAP.md)
-- [tools/npc-queue/MAP.md](tools/npc-queue/MAP.md)
+- [tools/job-queue/MAP.md](tools/job-queue/MAP.md)
 - [ui/src/MAP.md](ui/src/MAP.md): Lightsmith UI (design system).
 
 ## Handoffs
@@ -38,6 +38,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
+- [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).
 - [files-page.md](docs/handoffs/files-page.md): Files page.
 - [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
@@ -50,7 +51,8 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
-- [npc-queue.md](docs/handoffs/npc-queue.md): npc job queue and runner.
+- [job-queue.md](docs/handoffs/job-queue.md): the job queue and runner.
+- [repo-cleanup.md](docs/handoffs/repo-cleanup.md): repository cleanup of 8 Dec 2026.
 - [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
 - [qwen4-reasoning-effort.md](docs/handoffs/qwen4-reasoning-effort.md): Qwen 4 never thinks at its maximum.
 - [run-code.md](docs/handoffs/run-code.md): run_code (Code sandbox).
@@ -61,6 +63,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
 - [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
 - [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
+- [text-size.md](docs/handoffs/text-size.md): text size (desktop density type scale).
 - [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
 - [web-search.md](docs/handoffs/web-search.md): Web search in the Rust brain.
 
@@ -75,7 +78,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 | `app/src/main.rs` | The main window: the navigation rail, the brain connection and event stream, and the page list (`pages()`, one line per page). |
 | `app/src/host.rs` | Finds a running brain or starts Bob's brain program, and stops it on close. |
 | `shell/src/lib.rs` | The contract between the window and its pages: the `Page` trait, `Ctx` (`spawn` runs brain calls off the drawing thread, `go_to` switches pages). |
-| `ui/src/tokens.rs` | Design tokens: type scale, colour roles, spacing, radii. |
+| `ui/src/tokens.rs` | Design tokens: type scale (13 pt body), colour roles, spacing, radii, icon and control sizes. |
 | `ui/src/widgets.rs` | The only components pages use: button, switch, badge (dot plus word), setting row, connector row, heading, search, wizard card. |
 | `ui/src/icons.rs`, `ui/line-icons.js` | Line icons, drawn from one shared file. |
 | `ui/src/screens.rs`, `ui/settings-catalog.json` | The settings window and first-run setup screens; every Bob setting mapped to its section and new wording. |
@@ -151,7 +154,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/skills/` | The built-in skills (short how-to-work guides the harness loads); see its MAP.md. |
 | `cloud/runpod-worker/` | The RunPod serverless worker for big open models; see its MAP.md. |
 | `model-lab/` | The Forge: the runner for making models on rented GPUs; see its MAP.md. |
-| `tools/npc-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
+| `tools/job-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
 
 ## Repository
 

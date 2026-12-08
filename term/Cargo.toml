@@ -2,7 +2,7 @@
 name = "bob-term"
 version = "0.1.0"
 edition = "2021"
-description = "Terminal Bob: Bob in a terminal, on the same brain and chats as his window (off by default; app/light/README.md)"
+description = "Terminal Bob: Bob in a terminal, on the same brain and chats as his window (off by default; README.md)"
 license = "GPL-3.0-only"
 
 [dependencies]

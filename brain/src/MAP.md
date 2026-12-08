@@ -19,7 +19,8 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
 | `lab_bench_import.rs` | Public benchmarks (GPQA Diamond, HLE text, AIME 2024, MATH-500) or a downloaded file or task folder as your own pack; POST /api/lab/benchmarks/import, GET .../sets |
 | `lab_harbor.rs` | Agent benchmarks in Docker (SWE-bench Verified, Terminal-Bench 2.0 as Harbor task folders): run_task, run_harbor_pack, pack_of; Docker behind a trait |
-| `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only |
+| `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only. Its `models` part comes from `lab_provenance.rs` |
+| `lab_provenance.rs` | Model provenance (pedigree) of each model the runs started from: GGUF general.* keys or the folder's model card, the model safety check, and a Hugging Face look-up of public cards back through base models when asked (POST /api/lab/provenance/lookup, saved in `<lab>/provenance/`) |
 | `lab_ladder.rs` | The Playground's size ladder (Surprise, KLD and same top word per size, against the full-size file's saved odds) |
 | `lab_quality.rs` | The Lab's quality checks: drift from a reference (llama-perplexity KLD runs), the quality bar (3% / 5%, provisional until the Models spec), the held-out jobs (`<lab>/guards/held-out.jsonl`) as a 3-round benchmark with its swing |
 | `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
@@ -53,8 +54,8 @@ Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
-Lightsmith's own, not part of Bob. Off by default twice over: the route group is off until switched on, and the model's
-tool needs `"knowledgeLookup": true` in settings.json.
+Lightsmith's own, not part of Bob. The model's `lookup` tool searches an installed plugin's facts with no switch (the Star Citizen quiz: 6/100 alone,
+99/100 with lookup); `"knowledgeLookup": true` adds the library, Topics and older chat.
 
 | File | What it holds |
 |---|---|
@@ -145,7 +146,7 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 
-Lightsmith's own (Bob had none), off by default (config.json `fileSearch`). Details: [file_index/MAP.md](file_index/MAP.md).
+Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false switches it off). Details: [file_index/MAP.md](file_index/MAP.md).
 
 | File | What it holds |
 |---|---|

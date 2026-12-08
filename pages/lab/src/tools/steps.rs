@@ -3,14 +3,17 @@
 //! comparison. GET /api/lab/steps, /api/lab/runs, /api/lab/pipelines; POST /api/lab/step/{check,run,stop} and
 //! /api/lab/pipeline/{save,go,skip}. Lightsmith adds each run's lineage to the comparison (parent model, lesson sets
 //! and their hashes, method, cost, the runs that made its inputs) and the lesson ledger (each set's training/heal split
-//! and the lesson filter's counts), both from GET /api/lab/lineage; a brain without that route shows neither.
+//! and the lesson filter's counts), both from GET /api/lab/lineage; a brain without that route shows neither. Model
+//! provenance (where each starting model came from before the Lab) is drawn from `steps/provenance.rs`.
+pub mod provenance;
+
 use crate::kit::{self, Group, Net, Tool};
 use crate::tools::overview::parts::table;
 use egui::Ui;
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{self, badge, button, heading, Kind, Status};
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn where_word(w: &str) -> &str { match w { "here" => "Local, free", "rented" => "Rented GPU", "both" => "Local or rented", o => o } }
 fn go_word(g: &str) -> String { match g { "rent" => "your approval to rent".into(), "upload" => "your typed approval to upload".into(), "bake" => "your approval to bake".into(), "delete" => "your approval to delete".into(), o => o.to_string() } }
@@ -93,6 +96,7 @@ pub fn compare_runs(list: &[&Value], lineage: &Value) -> Vec<(String, Vec<String
         let lineage_rows: Vec<(String, Vec<String>)> = vec![
             ("Method".into(), list.iter().zip(&lin).map(|(r, l)| method_text(r, l)).collect()),
             ("Parent model".into(), lin.iter().map(|l| { let p = &l["parent"]; if p.is_object() { format!("{}{}", kit::s(p, "name"), if kit::s(p, "id").is_empty() { String::new() } else { format!(" {}", short(kit::s(p, "id"))) }) } else { "-".into() } }).collect()),
+            ("Came from".into(), lin.iter().map(|l| provenance::came_from_text(&lineage["models"][kit::s(&l["parent"], "name")])).collect()),
             ("Lesson sets".into(), lin.iter().map(|l| lessons_text(l)).collect()),
             ("Made from".into(), lin.iter().map(|l| made_from_text(l)).collect()),
         ];
@@ -126,6 +130,9 @@ pub struct Steps {
     pub comparing: bool,
     /// GET /api/lab/lineage: each run's lineage and the lesson ledger (null until read, or when the brain has none).
     pub lineage: Value,
+    /// The Hugging Face repo typed for each model's look-up, by model name (prefilled from what its file names).
+    pub repo_edit: BTreeMap<String, String>,
+    pub prov_msg: String,
 }
 
 impl Steps {
@@ -361,6 +368,53 @@ impl Steps {
     }
 }
 
+impl Steps {
+    /// Model provenance: for each model the runs started from, what its own file says, the safety check, the Hugging
+    /// Face ancestry once looked up, and the Lab runs that used it.
+    fn provenance(&mut self, ui: &mut Ui, net: &mut Net) {
+        let Some(models) = self.lineage.get("models").and_then(Value::as_object).cloned() else { return };
+        heading(ui, "Model provenance");
+        kit::muted(ui, "Where each model your runs started from came from before the Lab: read from the model's own file, and from Hugging Face's public model cards when you look it up. The look-up sends only the repo name. Links nobody recorded show as Unknown.");
+        kit::error(ui, &self.prov_msg);
+        if models.is_empty() { kit::muted(ui, "No run has started from a model yet."); return; }
+        let mut look = None;
+        for (name, m) in &models {
+            kit::card(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(widgets::strong(name, BODY));
+                    let kind = match kit::s(m, "kind") { "gguf" => "GGUF file", "folder" => "Model folder", _ => "" };
+                    if !kind.is_empty() { badge(ui, Status::Off, kind); }
+                    if let Some((_, bad)) = provenance::safety_line(m) { if bad { badge(ui, Status::Bad, "Safety check failed"); } else { badge(ui, Status::Ok, "Safety check passed"); } }
+                });
+                egui::Grid::new(format!("prov-{name}")).num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+                    for (label, value) in provenance::file_rows(m) { ui.label(widgets::strong(&label, SMALL)); ui.label(value); ui.end_row(); }
+                    if let Some((line, _)) = provenance::safety_line(m) { ui.label(widgets::strong("Safety", SMALL)); ui.label(line); ui.end_row(); }
+                    ui.label(widgets::strong("Lab runs", SMALL)); ui.label(provenance::used_by_text(m)); ui.end_row();
+                });
+                let hub = provenance::hub_lines(m);
+                if hub.is_empty() {
+                    kit::muted(ui, "Ancestry on Hugging Face: not looked up yet.");
+                } else {
+                    kit::muted(ui, &format!("Ancestry on Hugging Face, nearest first (looked up {}):", when(kit::s(&m["hub"], "at"))));
+                    for (line, bad) in hub { ui.horizontal_wrapped(|ui| { if bad { badge(ui, Status::Bad, "Blocked uploader"); } ui.label(line); }); }
+                }
+                let repo = self.repo_edit.entry(name.clone()).or_insert_with(|| { let h = kit::s(&m["hub"], "repo"); if h.is_empty() { kit::s(m, "repoGuess").to_string() } else { h.to_string() } });
+                ui.horizontal(|ui| {
+                    ui.label("Hugging Face repo");
+                    ui.add(egui::TextEdit::singleline(repo).hint_text("owner/name").char_limit(200));
+                    if kit::act(ui, Kind::Secondary, "Look up on Hugging Face", net.busy("lookup")) { look = Some((name.clone(), repo.clone())); }
+                });
+            });
+        }
+        if let Some((name, repo)) = look { self.look_up(net, &name, &repo); }
+    }
+    /// Reads a model's ancestry from Hugging Face's public cards, from `repo` (empty: the repo its file names).
+    pub fn look_up(&mut self, net: &mut Net, model: &str, repo: &str) {
+        self.prov_msg.clear();
+        net.post("lookup", "/api/lab/provenance/lookup", json!({ "model": model, "repo": repo.trim() }));
+    }
+}
+
 /// One ledger row's cells, before its never-train mark: set, lessons, hash, training, healing, passed, failed, used.
 pub fn ledger_row(s: &Value) -> Vec<String> {
     let n = |v: &Value| if v.is_number() { kit::num_text(v) } else { "-".into() };
@@ -385,6 +439,7 @@ impl Tool for Steps {
             "runs" => match kit::settle(r) { Ok(v) => self.runs = kit::arr(&v, "runs").to_vec(), Err(e) => self.msg = e },
             // Lineage is Lightsmith's own: a brain without it (an older one) leaves the page as it was, with no error.
             "lineage" => self.lineage = kit::settle(r).unwrap_or(Value::Null),
+            "lookup" => { if let Err(e) = kit::settle(r) { self.prov_msg = e; } else { self.prov_msg.clear(); } net.get("lineage", "/api/lab/lineage"); }
             "pipes" => match kit::settle(r) { Ok(v) => self.pipes = v, Err(e) => self.msg = e },
             "check" => match kit::settle(r) { Ok(v) => self.check = v, Err(e) => self.msg = e },
             "run" => { match kit::settle(r) { Ok(_) => { self.open.clear(); self.check = Value::Null; } Err(e) => self.msg = e } self.refresh(net); net.reload_lab = true; }
@@ -431,6 +486,7 @@ impl Tool for Steps {
         self.pipelines(ui, net);
         self.records(ui);
         self.ledger(ui);
+        self.provenance(ui, net);
         if kit::act(ui, Kind::Ghost, "Refresh", net.any_busy()) { self.msg.clear(); self.refresh(net); }
     }
 }

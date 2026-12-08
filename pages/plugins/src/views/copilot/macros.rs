@@ -472,7 +472,9 @@ pub mod tests {
     }
 
     fn wait_for(f: impl Fn() -> bool) {
-        let until = Instant::now() + Duration::from_secs(10);
+        // 30 s: a full target cycle with no match is 24 presses with a settle wait each, about 7.5 s on a Linux
+        // runner and past 10 s on a busy Mac one. Only a failing test ever waits this long.
+        let until = Instant::now() + Duration::from_secs(30);
         while !f() { assert!(Instant::now() < until, "timed out"); std::thread::sleep(Duration::from_millis(10)); }
     }
 

@@ -42,8 +42,8 @@ pub fn set_theme(ctx: &Context, t: Theme) {
         (TextStyle::Monospace, FontId::monospace(SMALL)),
     ].into();
     style.spacing.item_spacing = egui::vec2(SPACE[1], SPACE[1]);
-    style.spacing.button_padding = egui::vec2(SPACE[2], SPACE[0] + 2.0);
-    style.spacing.interact_size.y = 32.0;
+    style.spacing.button_padding = egui::vec2(SPACE[2] - 2.0, SPACE[0]);
+    style.spacing.interact_size.y = CONTROL;
     let mut v = if t.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     v.panel_fill = t.background;
     v.window_fill = t.surface;

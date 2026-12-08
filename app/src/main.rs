@@ -56,6 +56,8 @@ fn opts() -> Opts {
 struct App {
     pages: Vec<Box<dyn Page>>,
     front: usize,
+    /// The page drawn last frame, by id: a page that comes to the front again is told (`Page::on_front`).
+    shown: Option<&'static str>,
     cx: Ctx,
     replies: Receiver<Reply>,
     events: Receiver<Value>,
@@ -96,7 +98,7 @@ impl App {
                 Err(e) => trouble = Some(e),
             }
         }
-        let app = App { pages: pages(), front: 0, cx, replies, events, online: false, started: false, cube, still: false,
+        let app = App { pages: pages(), front: 0, shown: None, cx, replies, events, online: false, started: false, cube, still: false,
             host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default() };
         if listen_now { app.listen(); }
         app
@@ -175,6 +177,11 @@ impl App {
             for p in self.pages.iter_mut() { p.on_event(&ev, &mut self.cx); }
         }
         while let Ok(r) = self.replies.try_recv() {
+            // Find anything's file results (Instant file search), for the query in the tag.
+            if r.page == "find" {
+                if let Ok(v) = &r.result { self.find.set_files(&r.tag, v); }
+                continue;
+            }
             if r.page == "app" {
                 // Animation off in the brain's look settings keeps the cube still.
                 if let Ok(v) = &r.result { self.still = v.get("still").and_then(|s| s.as_bool()).unwrap_or(false); }
@@ -189,6 +196,11 @@ impl App {
 
     /// Brings a page to the front and, for something inside it, hands the page its key.
     fn open_item(&mut self, item: &Item) {
+        // A file or folder from Instant file search opens on this computer; the page in front stays.
+        if lightsmith_ui::find::is_file(item) {
+            if let Err(e) = lightsmith_page_files::open_found_here(&item.key, item.kind == lightsmith_ui::find::FOLDER) { self.cx.status = Some(e); }
+            return;
+        }
         let Some(i) = self.pages.iter().position(|p| p.id() == item.page) else { return };
         self.front = i;
         if !item.key.is_empty() { self.pages[i].open_found(&item.key, &mut self.cx); }
@@ -299,10 +311,23 @@ impl egui_software_backend::App for App {
         if !full { Panel::left("rail").resizable(false).exact_size(208.0)
             .frame(Frame::new().fill(t.surface).inner_margin(Margin::same(SPACE[2] as i8)))
             .show_inside(ui, |ui| { ui.spacing_mut().item_spacing = Vec2::splat(SPACE[0]); self.rail(ui); }); }
+        let id = self.pages[self.front].id();
+        if self.shown != Some(id) {
+            if self.shown.is_some() { let front = self.front; self.pages[front].on_front(&mut self.cx); }
+            self.shown = Some(id);
+        }
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);
         if let Some(item) = self.find.show(ui.ctx()) { self.open_item(&item); }
+        // While Find anything is open: ask the file index once typing pauses.
+        if let Some(q) = self.find.wants_files(std::time::Instant::now()) {
+            self.find.asked = q.clone();
+            let path = format!("/api/core/find-files?limit={}&q={}", lightsmith_ui::find::FILES_MAX, lightsmith_page_files::pics::enc(&q));
+            self.cx.spawn("find", q, move |b| b.get(&path));
+        } else if self.find.pending() {
+            ui.ctx().request_repaint_after(lightsmith_ui::find::PAUSE);
+        }
         self.apply_rail_changes();
         if let Some(id) = self.cx.go_to.take() {
             if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }

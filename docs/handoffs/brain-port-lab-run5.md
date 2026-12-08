@@ -1,5 +1,8 @@
 # Handoff: brain port lab-run5 (more Lab jobs)
 
+**Status (8 Dec 2026): merged in #50.** The review and merge steps below are done; only the check in the app is left. The staged
+branch `claude/port-brain-lab-run5` is retired in the repo cleanup (a git bundle copy is kept in the project's shared files).
+
 Branch `claude/project-thread-fmdjci`. Updated with each push. Follows slice 6 (#30, merged).
 
 ## What it is

@@ -7,6 +7,9 @@
 //!   (`GET /api/refs`), with add (`POST /api/refs`, the picture's bytes), rename, change kind and notes
 //!   (`POST /api/refs/update`) and remove (`POST /api/refs/delete`).
 //!
+//! - This computer: Instant file search over the brain's index of your folders (`GET /api/core/find-files`), fuzzy
+//!   and as you type, with Open (folders and files that only open to be viewed), Show in folder and Copy path.
+//!
 //! The brain serves every route; this page is window work only. Pictures are fetched and decoded off the drawing
 //! thread (`pics`), and every page state the tests need is public.
 use lightsmith_shell::{Ctx, Page, Reply, Slot};
@@ -19,14 +22,14 @@ pub mod model;
 pub mod pics;
 mod view;
 
-use model::{Made, MadeKind, Ref};
+use model::{Found, IndexState, Made, MadeKind, Ref};
 
 /// The page's id in the window (replies come back addressed to it).
 pub const ID: &str = "files";
 
 /// The two halves of the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tab { Made, Refs }
+pub enum Tab { Made, Refs, Computer }
 
 /// A list's loading state.
 #[derive(Clone, Debug, PartialEq)]
@@ -102,7 +105,35 @@ pub struct FilesPage {
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
     last_frame: Option<Instant>,
     shell: Arc<dyn Shell>,
+    // This computer.
+    pub find_query: String,
+    /// The last query sent, and when the query last changed (asked after a short pause).
+    pub find_asked: Option<String>,
+    pub find_typed: Option<Instant>,
+    pub found: Vec<Found>,
+    pub found_load: Load,
+    pub found_sel: Option<String>,
+    pub index: Option<IndexState>,
 }
+
+/// The words when the index doesn't answer.
+pub const NO_INDEX: &str = "The file index isn't answering. It runs in Lightsmith's own brain, which may not be running yet.";
+
+/// How long typing must pause before the index is asked.
+pub const FIND_PAUSE: std::time::Duration = std::time::Duration::from_millis(150);
+
+/// Opens a file or folder Instant file search found: a folder, or a file that only opens to be viewed, with the
+/// system's app; anything else (programs, scripts, shortcuts) is shown in its folder instead, so nothing that runs is
+/// started from a search. Used by this page and by Find anything (Ctrl+K).
+pub fn open_found_path(shell: &dyn Shell, path: &str, folder: bool) -> Result<(), String> {
+    let f = Found { path: path.to_string(), name: Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), folder, bytes: 0, changed: 0 };
+    let p = Path::new(path);
+    if !p.exists() { return Err("It is no longer there. It may have been moved or deleted.".into()); }
+    if f.can_open() { shell.open(p) } else { shell.reveal(p) }
+}
+
+/// The same, on this computer's own system.
+pub fn open_found_here(path: &str, folder: bool) -> Result<(), String> { open_found_path(&System, path, folder) }
 
 impl Default for FilesPage { fn default() -> Self { Self::new() } }
 
@@ -115,6 +146,7 @@ impl FilesPage {
             refs: Vec::new(), refs_load: Load::Idle, ref_kind: None, ref_search: String::new(), edit: None, confirm_remove: None,
             to_add: Vec::new(), add_kind: "character", busy: 0, add_errors: Vec::new(), added: 0, notice: None,
             pics: None, wake: None, last_frame: None, shell,
+            find_query: String::new(), find_asked: None, find_typed: None, found: Vec::new(), found_load: Load::Idle, found_sel: None, index: None,
         }
     }
 
@@ -167,6 +199,34 @@ impl FilesPage {
         } else if !p.exists() {
             Err("The file is no longer there. It may have been moved or deleted.".to_string())
         } else if reveal { self.shell.reveal(p) } else { self.shell.open(p) };
+        self.notice = r.err().map(|text| Notice { ok: false, text });
+    }
+
+    // ---------- This computer ----------
+
+    /// Asks the index about what is typed, once typing has paused (and once with nothing typed, for its status line).
+    pub fn find_tick(&mut self, now: Instant, cx: &mut Ctx) {
+        let q = self.find_query.trim().to_string();
+        if self.find_asked.as_deref() == Some(q.as_str()) { return; }
+        if self.find_typed.is_some_and(|t| now.duration_since(t) < FIND_PAUSE) { return; }
+        self.find_asked = Some(q.clone());
+        self.found_load = Load::Loading;
+        let path = format!("/api/core/find-files?limit=100&q={}", pics::enc(&q));
+        cx.spawn(ID, format!("find:{}", q), move |b| b.get(&path));
+    }
+
+    /// Whether a query waits for typing to pause.
+    pub fn find_pending(&self) -> bool { self.find_asked.as_deref() != Some(self.find_query.trim()) }
+
+    pub fn selected_found(&self) -> Option<&Found> { self.found_sel.as_ref().and_then(|p| self.found.iter().find(|f| &f.path == p)) }
+
+    /// Open or Show in folder for the selected result.
+    pub fn open_found(&mut self, reveal: bool) {
+        let Some(f) = self.selected_found().cloned() else { return };
+        let r = if reveal {
+            let p = Path::new(&f.path);
+            if p.exists() { self.shell.reveal(p) } else { Err("It is no longer there. It may have been moved or deleted.".into()) }
+        } else { open_found_path(self.shell.as_ref(), &f.path, f.folder) };
         self.notice = r.err().map(|text| Notice { ok: false, text });
     }
 
@@ -286,7 +346,20 @@ impl Page for FilesPage {
                 }
             }
             _ => {
-                if let Some(path) = tag.strip_prefix("peek:") {
+                if let Some(q) = tag.strip_prefix("find:") {
+                    if self.find_query.trim() != q { return; }
+                    match r.result {
+                        Ok(v) => {
+                            self.found = Found::list(&v);
+                            self.index = Some(IndexState::from(&v));
+                            self.found_load = Load::Ready;
+                            if self.found_sel.as_ref().is_some_and(|p| !self.found.iter().any(|f| &f.path == p)) { self.found_sel = None; }
+                        }
+                        // The window can't tell a brain that is down from one with no index route (Node alone answers
+                        // 404), so the words cover both.
+                        Err(_) => { self.found.clear(); self.index = None; self.found_load = Load::Failed(NO_INDEX.into()); }
+                    }
+                } else if let Some(path) = tag.strip_prefix("peek:") {
                     if self.made_sel.as_deref() == Some(path) {
                         let p = r.result.and_then(|v| match v.get("text").and_then(Value::as_str) {
                             Some(t) => Ok(Peek { text: t.to_string(), cut: v.get("cut").and_then(Value::as_bool).unwrap_or(false) }),

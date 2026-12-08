@@ -89,6 +89,7 @@ pub mod lab_export;
 pub mod lab_filter;
 pub mod lab_ladder;
 pub mod lab_lineage;
+pub mod lab_provenance;
 pub mod lab_dials;
 pub mod lab_dials_run;
 pub mod lab_heal;
@@ -486,6 +487,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab", method: "GET", path: "/api/lab/runs", handle: lab::get_runs },
     // Run lineage and the lesson ledger (lab_lineage.rs): Lightsmith only, no Node route; reads files only.
     Route { group: "lab", method: "GET", path: "/api/lab/lineage", handle: lab_lineage::get_lineage },
+    // Model provenance: one Hugging Face look-up of public model cards when the person asks (lab_provenance.rs).
+    Route { group: "lab", method: "POST", path: "/api/lab/provenance/lookup", handle: lab_provenance::post_lookup },
     Route { group: "lab", method: "GET", path: "/api/lab/specs", handle: lab_spec::get_specs },
     Route { group: "lab-live", method: "GET", path: "/api/lab/learn", handle: lab::get_learn },
     Route { group: "lab-live", method: "GET", path: "/api/lab/guard", handle: lab::get_guard },
