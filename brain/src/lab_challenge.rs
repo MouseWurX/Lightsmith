@@ -11,7 +11,7 @@ use crate::js::{self, get, truthy};
 use crate::lab::lab_dir;
 use crate::lab_cut::{Signal, STOPPED};
 use crate::lab_jobs::{body, not_local, slug_of, write_json};
-use crate::lab_packs::{own_refusal_asks, read_my_packs, run_my_pack, run_pack, PackOpts};
+use crate::lab_packs::{own_refusal_asks, read_my_packs, run_my_pack_with, run_pack, PackOpts};
 use crate::lab_quiz::{clean_gen, tables, Asker};
 use crate::lab_run::{card_check, child_env, dir_log, engine_name, fail, new_run_id, preflight, sha256_file, start_server, Job, Log, Serve};
 use crate::lab_view::{run_view, tool};
@@ -225,6 +225,7 @@ pub fn run_tool_lines(exe: &Path, args: &[String], env: &[(String, String)], sto
     use std::sync::mpsc;
     let mut cmd = std::process::Command::new(exe);
     cmd.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v))).current_dir(exe.parent().unwrap_or(Path::new("."))).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    crate::no_data_out::apply(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -406,7 +407,17 @@ fn start_challenge(b: &Brain, c: &Value, unload: bool) -> Result<Value, String> 
     }
     let from = if truthy(c.get("from")) { js::string(c.get("from")) } else { String::new() };
     let brain = crate::lab::lab_brains(&cfg, &b.machine).into_iter().find(|x| js::string(x.get("id")) == from).ok_or("Pick a brain to challenge.")?;
-    let mine = read_my_packs(&lab_dir(&cfg));
+    let mut mine = read_my_packs(&lab_dir(&cfg));
+    // The held-out jobs run like your own packs, with their rounds of their own.
+    let held = crate::lab_quality::held_out_pack(&lab_dir(&cfg));
+    let wants_held = js::concat_list(c.get("packs").filter(|v| truthy(Some(v)))).iter().any(|x| x.as_str() == Some(crate::lab_quality::HELD_OUT));
+    if wants_held {
+        match &held {
+            None => return Err("The held-out jobs aren't here yet. They come from the Models project; until they're imported, untick Held-out jobs.".into()),
+            Some(h) if js::number(h.get("count")) == 0.0 => return Err("None of the held-out jobs can be scored yet: their checks come from the Models project. Untick Held-out jobs for now.".into()),
+            Some(h) => mine.push(h.clone()),
+        }
+    }
     let known = pack_ids();
     let mut packs: Vec<String> = vec![];
     for id in js::concat_list(c.get("packs").filter(|v| truthy(Some(v)))) {
@@ -418,6 +429,25 @@ fn start_challenge(b: &Brain, c: &Value, unload: bool) -> Result<Value, String> 
     }
     if packs.is_empty() {
         return Err("Tick at least one challenge.".into());
+    }
+    // Run with and without lookup (Lightsmith's own, library.rs): each of your own packs runs a second time with the
+    // lookup tool, as "<id>+lookup". That pass is a knowledge system test, never the model's own score.
+    let lookup_both = c.get("lookup") == Some(&json!("both"));
+    if lookup_both {
+        let mut with = Vec::new();
+        for p in &packs {
+            with.push(p.clone());
+            if let Some(my) = mine.iter().find(|m| m["id"] == json!(p)).cloned() {
+                let twin = format!("{p}+lookup");
+                let mut t = my;
+                t["id"] = json!(twin);
+                t["title"] = json!(format!("{} (knowledge system test: lookup on)", js::string(t.get("title"))));
+                t["lookup"] = json!(true);
+                mine.push(t);
+                with.push(twin);
+            }
+        }
+        packs = with;
     }
     let mut gen = clean_gen(if truthy(c.get("gen")) { &c["gen"] } else { &Value::Null });
     let wobble = c.get("wobble") == Some(&json!(true));
@@ -458,6 +488,9 @@ fn start_challenge(b: &Brain, c: &Value, unload: bool) -> Result<Value, String> 
     });
     if wobble {
         run["wobble"] = json!(true);
+    }
+    if lookup_both {
+        run["lookup"] = json!("both");
     }
     run["state"] = json!("running");
     run["at"] = js::num(now);
@@ -519,13 +552,31 @@ fn go(b: &Brain, id: &str, name: &str, brain: Value, packs: Vec<String>, gen: Va
         let mut runs: Vec<(String, Vec<Value>)> = vec![];
         let mut last = Instant::now() - Duration::from_secs(10);
         let repeats = js::number(gen.get("repeats")) as usize;
-        let total = (packs.len() * repeats) as f64;
-        for rep in 0..repeats {
+        // The held-out jobs always run their own rounds (at least three), at the wobble's temperature when the run's
+        // is 0, so the swing between rounds means something.
+        let held = crate::lab_quality::HELD_OUT;
+        let rounds_of = |pid: &str| if pid == held { repeats.max(crate::lab_quality::HELD_OUT_ROUNDS) } else { repeats };
+        let held_gen = {
+            let mut g = gen.clone();
+            if !truthy(gen.get("temperature")) {
+                g["temperature"] = tables()["wobble"]["temperature"].clone();
+            }
+            g
+        };
+        let most = packs.iter().map(|p| rounds_of(p)).max().unwrap_or(repeats);
+        let total: f64 = packs.iter().map(|p| rounds_of(p) as f64).sum();
+        let mut k = 0.0f64;
+        for rep in 0..most {
             for (i, pid) in packs.iter().enumerate() {
-                let k = (rep * packs.len() + i) as f64;
+                let rounds = rounds_of(pid);
+                if rep >= rounds {
+                    continue;
+                }
+                let kk = k;
+                k += 1.0;
                 set(i + 1, "running");
-                if repeats > 1 {
-                    lab.tell(b, &cfg, id, |r| r["stepLabel"] = json!(format!("{} (run {} of {repeats})", js::string(r["steps"][i + 1].get("label")), rep + 1)));
+                if rounds > 1 {
+                    lab.tell(b, &cfg, id, |r| r["stepLabel"] = json!(format!("{} (run {} of {rounds})", js::string(r["steps"][i + 1].get("label")), rep + 1)));
                 }
                 let mut item_log = |x: Value| {
                     let mut o = Map::new();
@@ -541,16 +592,21 @@ fn go(b: &Brain, id: &str, name: &str, brain: Value, packs: Vec<String>, gen: Va
                     }
                 };
                 let mut on_step = |d: usize, t: usize| {
-                    let p = js::round(100.0 * (k + d as f64 / t as f64) / total);
+                    let p = js::round(100.0 * (kk + d as f64 / t as f64) / total);
                     let r = lab.update(&cfg, id, |r| r["progress"] = js::num(p));
                     if last.elapsed() > Duration::from_secs(2) {
                         last = Instant::now();
                         lab.broadcast(b, json!({ "type": "lab", "run": run_view(&r) }));
                     }
                 };
-                let a = Asker { port, stop, gen: Some(&gen), repeat: rep as u64 };
+                let a = Asker { port, stop, gen: Some(if pid == held { &held_gen } else { &gen }), repeat: rep as u64 };
+                let lib = crate::library::dir(&b.home);
+                let plugins = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&b.home));
+                let none = crate::knowledge::Shelf::default();
+                // The library's packs that are ticked on, and plugin facts; never your chats.
+                let look = |q: &str| crate::knowledge::tool_answer(&plugins, &none, &crate::library_embed::search(&lib, &cfg, q, 5), q);
                 let res = match mine.iter().find(|m| m["id"] == json!(pid)) {
-                    Some(my) => run_my_pack(&a, my, &mut on_step, &mut item_log)?,
+                    Some(my) => run_my_pack_with(&a, my, (my["lookup"] == json!(true)).then_some(&look as &dyn Fn(&str) -> String), &mut on_step, &mut item_log)?,
                     None => run_pack(&a, pid, PackOpts { on_step: &mut on_step, log: &mut item_log, hold_asks: &hold_asks })?,
                 };
                 match runs.iter_mut().find(|x| x.0 == *pid) {
@@ -652,6 +708,11 @@ fn go(b: &Brain, id: &str, name: &str, brain: Value, packs: Vec<String>, gen: Va
                 }
                 if truthy(x.get("note")) {
                     o["note"] = x["note"].clone();
+                }
+                if pid == crate::lab_quality::HELD_OUT {
+                    let all = &runs.iter().find(|r| r.0 == *pid).unwrap().1;
+                    let scores: Vec<f64> = all.iter().filter_map(|r| r["score"].as_f64()).collect();
+                    o["swing"] = crate::lab_quality::swing(&scores).unwrap_or(Value::Null);
                 }
                 o
             })

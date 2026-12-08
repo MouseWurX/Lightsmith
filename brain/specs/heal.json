@@ -1,0 +1,18 @@
+{
+  "id": "heal",
+  "ready": false,
+  "version": "",
+  "waiting": "The heal recipe comes from the Models project and is not in the Lab yet. You can set up a heal now; Start opens once the recipe arrives.",
+  "stepLabel": "Heal scales and norms",
+  "lessons": "required",
+  "card": true,
+  "program": null,
+  "args": [],
+  "settings": [
+    { "id": "wikiShare", "label": "Neutral text share", "kind": "share", "min": 0, "max": 0.5, "step": 0.05, "default": 0.25,
+      "hint": "Plain encyclopedia text mixed in with the lessons, so the heal does not lean the model toward one kind of task." }
+  ],
+  "notes": [
+    "Tunes only the squeezed file's scales and norms toward the full model's next-word odds. The weights themselves stay as they are."
+  ]
+}

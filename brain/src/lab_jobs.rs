@@ -906,7 +906,7 @@ fn same(a: Option<&Value>, b: &Value) -> bool {
     }
 }
 
-fn find_set(cfg: &Value, id: &str) -> Option<Value> {
+pub(crate) fn find_set(cfg: &Value, id: &str) -> Option<Value> {
     let want = slug_of(Some(&json!(id)));
     crate::lab::lesson_sets(cfg).into_iter().find(|s| s["id"] == want.as_str())
 }
@@ -1135,6 +1135,7 @@ pub fn use_run(b: &Brain, c: &Call) -> Reply {
         }
         "mix" => format!(" A mix of {from_name}."),
         "stack" => " Stacked layers: expect rambling until it's taught back.".into(),
+        "heal" => " Healed after its cut (scales and norms tuned toward the full model).".into(),
         _ => String::new(),
     };
     let from_part = match get(t, "from").filter(|f| truthy(Some(f))) {

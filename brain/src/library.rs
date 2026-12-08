@@ -1,0 +1,579 @@
+// The knowledge library: big packs of reference text (textbooks, Wikipedia's science articles, constants and tables,
+// software manuals, your own books, and benchmark sets as a pack of their own) that the model's `lookup` tool searches
+// next to plugin facts (knowledge.rs). Facts reach a model only through this lookup, never through training.
+//
+// Where it lives: <home>/knowledge/<pack id>/, beside plugins and outside the app's own folder, so app updates never
+// touch it. Each pack folder holds
+//
+//   pack.json   {"id", "name", "kind": "reference" | "benchmark" | "yours", "licence", "source", "facts", "built"}
+//   index/      a tantivy index of the pack's pieces (title counted twice, topic, text; BM25)
+//
+// A piece is the same JSON line as a plugin fact (knowledge.rs parse_fact): id, title and text required; topic, patch,
+// source and licence kept. Packs are built from a fact file (`build`): into <id>.building first, then swapped in, so a
+// half-built pack is never searched and a rebuild never loses the old one until the new one is whole.
+//
+// The switch: everything here is searched only when settings.json has "knowledgeLookup": true (one setting, Look up
+// knowledge, in Settings > Tools). Each installed pack is on unless settings.json "knowledgePacks" says {"<id>": false},
+// so a benchmark pack can be ticked off to compare books-only with books-plus-answers. Results from a benchmark pack say
+// so, and a Benchmarks run made with lookup on is a knowledge system test, not the model's own score.
+//
+// Nothing here goes off the computer: packs are read and built from local files only.
+
+use crate::knowledge::{parse_fact, Fact};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::SystemTime;
+use tantivy::collector::TopDocs;
+use tantivy::query::QueryParser;
+use tantivy::schema::{Field, Schema, Value as _, STORED, STRING, TEXT};
+use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument};
+
+/// The kinds a pack can be.
+pub const KINDS: &[&str] = &["reference", "benchmark", "yours"];
+/// Memory the index writer may use while building (bytes).
+const WRITER_BYTES: usize = 128 * 1024 * 1024;
+
+/// The library folder: <home>/knowledge.
+pub fn dir(home: &crate::home::Home) -> PathBuf {
+    home.agent_dir.join("knowledge")
+}
+
+/// A pack id: 1 to 64 of a-z, 0-9 and '-', not starting with '-'.
+pub fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && !id.starts_with('-') && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// What pack.json says about a pack.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pack {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub licence: String,
+    pub source: String,
+    pub facts: u64,
+    pub built: String,
+}
+
+impl Pack {
+    fn from_json(v: &Value) -> Option<Pack> {
+        let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+        let id = s("id");
+        if !valid_id(&id) {
+            return None;
+        }
+        let kind = if KINDS.contains(&s("kind").as_str()) { s("kind") } else { "reference".into() };
+        Some(Pack { name: if s("name").is_empty() { id.clone() } else { s("name") }, id, kind, licence: s("licence"), source: s("source"), facts: v.get("facts").and_then(Value::as_u64).unwrap_or(0), built: s("built") })
+    }
+    pub fn to_json(&self) -> Value {
+        json!({ "id": self.id, "name": self.name, "kind": self.kind, "licence": self.licence, "source": self.source, "facts": self.facts, "built": self.built })
+    }
+}
+
+/// Whether the pack is ticked on (settings.json "knowledgePacks": {"<id>": false} turns one off; on by default).
+pub fn pack_on(cfg: &Value, id: &str) -> bool {
+    cfg.get("knowledgePacks").and_then(|m| m.get(id)) != Some(&Value::Bool(false))
+}
+
+/// Every installed pack (a folder with a readable pack.json and an index), sorted by id, and what could not be read.
+pub fn packs(lib: &Path) -> (Vec<Pack>, Vec<String>) {
+    let mut out = Vec::new();
+    let mut problems = Vec::new();
+    let Ok(rd) = std::fs::read_dir(lib) else { return (out, problems) };
+    let mut dirs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+    dirs.sort();
+    for d in dirs {
+        let name = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if name.ends_with(".building") || name.ends_with(".old") || name.starts_with('.') {
+            continue;
+        }
+        let meta = std::fs::read_to_string(d.join("pack.json")).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok());
+        match meta.as_ref().and_then(Pack::from_json) {
+            Some(p) if p.id == name && d.join("index").join("meta.json").is_file() => out.push(p),
+            Some(_) => problems.push(format!("{name}: pack.json's id doesn't match its folder, or the index is missing")),
+            None => problems.push(format!("{name}: no readable pack.json")),
+        }
+    }
+    (out, problems)
+}
+
+struct Fields {
+    id: Field,
+    topic: Field,
+    title: Field,
+    text: Field,
+    patch: Field,
+    source: Field,
+    licence: Field,
+}
+
+fn schema() -> (Schema, Fields) {
+    let mut b = Schema::builder();
+    let f = Fields {
+        id: b.add_text_field("id", STRING | STORED),
+        topic: b.add_text_field("topic", TEXT | STORED),
+        title: b.add_text_field("title", TEXT | STORED),
+        text: b.add_text_field("text", TEXT | STORED),
+        patch: b.add_text_field("patch", STORED),
+        source: b.add_text_field("source", STORED),
+        licence: b.add_text_field("licence", STORED),
+    };
+    (b.build(), f)
+}
+
+fn fields_of(s: &Schema) -> Option<Fields> {
+    let g = |n: &str| s.get_field(n).ok();
+    Some(Fields { id: g("id")?, topic: g("topic")?, title: g("title")?, text: g("text")?, patch: g("patch")?, source: g("source")?, licence: g("licence")? })
+}
+
+/// What a build did.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Built {
+    pub facts: u64,
+    /// Lines that were skipped, with why (the first 20 only; `skipped` counts them all).
+    pub problems: Vec<String>,
+    pub skipped: u64,
+}
+
+/// Builds (or rebuilds) pack `meta.id` in `lib` from fact lines. The new pack is written beside the old one and
+/// swapped in only when whole. `today` goes into pack.json's "built".
+pub fn build(lib: &Path, meta: &Pack, lines: impl Iterator<Item = String>, today: &str) -> Result<Built, String> {
+    let mut bad: Vec<(usize, String)> = Vec::new();
+    let mut lines = Some(lines);
+    let mut done = build_from(lib, meta, today, &mut |add: &mut dyn FnMut(Fact)| {
+        for (n, line) in lines.take().into_iter().flatten().enumerate() {
+            let line = line.trim().trim_start_matches('\u{feff}').to_string();
+            if line.is_empty() {
+                continue;
+            }
+            match parse_fact(&meta.id, &line) {
+                Ok(x) => add(x),
+                Err(why) => bad.push((n + 1, why)),
+            }
+        }
+        Ok(())
+    })?;
+    done.skipped = bad.len() as u64;
+    done.problems = bad.into_iter().take(20).map(|(n, why)| format!("line {n}: {why}")).collect();
+    Ok(done)
+}
+
+/// Builds pack `meta.id` from whatever `fill` hands to `add` (one piece at a time, so a pack of gigabytes never sits
+/// in memory). Swapped in only when whole; an error or no pieces at all leaves the old pack as it was.
+pub fn build_from(lib: &Path, meta: &Pack, today: &str, fill: &mut dyn FnMut(&mut dyn FnMut(Fact)) -> Result<(), String>) -> Result<Built, String> {
+    if !valid_id(&meta.id) {
+        return Err("a pack id is 1 to 64 lower-case letters, digits and dashes".into());
+    }
+    let work = lib.join(format!("{}.building", meta.id));
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(work.join("index")).map_err(|e| format!("can't make {}: {e}", work.display()))?;
+    let (schema, f) = schema();
+    let index = Index::create_in_dir(work.join("index"), schema).map_err(|e| e.to_string())?;
+    let mut w: IndexWriter = index.writer(WRITER_BYTES).map_err(|e| e.to_string())?;
+    let mut done = Built::default();
+    let mut failed: Option<String> = None;
+    let filled = fill(&mut |x: Fact| {
+        if failed.is_some() {
+            return;
+        }
+        let mut d = TantivyDocument::default();
+        d.add_text(f.id, &x.id);
+        d.add_text(f.topic, &x.topic);
+        d.add_text(f.title, &x.title);
+        d.add_text(f.text, &x.text);
+        d.add_text(f.patch, &x.patch);
+        d.add_text(f.source, &x.source);
+        d.add_text(f.licence, &x.licence);
+        match w.add_document(d) {
+            Ok(_) => done.facts += 1,
+            Err(e) => failed = Some(e.to_string()),
+        }
+    });
+    let fail = |w: IndexWriter, why: String| {
+        drop(w);
+        let _ = std::fs::remove_dir_all(&work);
+        Err(why)
+    };
+    if let Err(e) = filled {
+        return fail(w, e);
+    }
+    if let Some(e) = failed {
+        return fail(w, e);
+    }
+    if done.facts == 0 {
+        return fail(w, "no usable lines: each needs id, title and text".into());
+    }
+    w.commit().map_err(|e| e.to_string())?;
+    w.wait_merging_threads().map_err(|e| e.to_string())?;
+    let mut p = meta.clone();
+    p.facts = done.facts;
+    p.built = today.to_string();
+    std::fs::write(work.join("pack.json"), serde_json::to_string_pretty(&p.to_json()).unwrap_or_default()).map_err(|e| e.to_string())?;
+    let live = lib.join(&meta.id);
+    let old = lib.join(format!("{}.old", meta.id));
+    let _ = std::fs::remove_dir_all(&old);
+    if live.exists() {
+        // On Windows an open index holds its files: close ours first, and give a search still running a moment.
+        forget(&live);
+        rename_soon(&live, &old).map_err(|e| format!("can't move the old pack aside: {e}"))?;
+    }
+    rename_soon(&work, &live).map_err(|e| format!("can't put the new pack in place: {e}"))?;
+    let _ = std::fs::remove_dir_all(&old);
+    forget(&live);
+    Ok(done)
+}
+
+/// A rename, tried again for up to two seconds while something (a search finishing, a virus scanner) holds a file.
+fn rename_soon(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) if tries >= 10 => return Err(e),
+            Err(_) => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        }
+    }
+}
+
+/// Removes an installed pack (only a folder inside the library, named by a valid id).
+pub fn remove(lib: &Path, id: &str) -> Result<(), String> {
+    if !valid_id(id) {
+        return Err("no such pack".into());
+    }
+    let d = lib.join(id);
+    if !d.join("pack.json").is_file() {
+        return Err("no such pack".into());
+    }
+    forget(&d);
+    std::fs::remove_dir_all(&d).map_err(|e| e.to_string())
+}
+
+struct Open {
+    stamp: Option<SystemTime>,
+    index: Index,
+    reader: IndexReader,
+}
+
+fn opened() -> &'static Mutex<HashMap<PathBuf, Arc<Open>>> {
+    static O: OnceLock<Mutex<HashMap<PathBuf, Arc<Open>>>> = OnceLock::new();
+    O.get_or_init(Default::default)
+}
+
+fn forget(pack_dir: &Path) {
+    crate::library_embed::forget(&pack_dir.join("meaning"));
+    opened().lock().unwrap_or_else(|e| e.into_inner()).remove(pack_dir);
+}
+
+/// The pack's index, opened once and again only when pack.json changes (a rebuild).
+fn open(pack_dir: &Path) -> Result<Arc<Open>, String> {
+    let stamp = std::fs::metadata(pack_dir.join("pack.json")).ok().and_then(|m| m.modified().ok());
+    let mut o = opened().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(x) = o.get(pack_dir) {
+        if x.stamp == stamp {
+            return Ok(x.clone());
+        }
+    }
+    let index = Index::open_in_dir(pack_dir.join("index")).map_err(|e| e.to_string())?;
+    let reader = index.reader_builder().reload_policy(ReloadPolicy::Manual).try_into().map_err(|e: tantivy::TantivyError| e.to_string())?;
+    let x = Arc::new(Open { stamp, index, reader });
+    o.insert(pack_dir.to_path_buf(), x.clone());
+    Ok(x)
+}
+
+/// One piece found in a pack.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hit {
+    pub fact: Fact,
+    pub pack: String,
+    pub pack_name: String,
+    pub kind: String,
+    pub score: f32,
+}
+
+impl Hit {
+    pub fn to_json(&self) -> Value {
+        let mut v = self.fact.to_json(f64::from(self.score));
+        v["pack"] = json!(self.pack);
+        v["packName"] = json!(self.pack_name);
+        v["kind"] = json!(self.kind);
+        v
+    }
+}
+
+/// Query words only: everything but letters, digits and spaces becomes a space, so the query parser's own syntax
+/// (quotes, colons, +, -, brackets) never trips on what a model typed.
+fn plain_query(q: &str) -> String {
+    let t: String = q.chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
+    t.split_whitespace().take(32).collect::<Vec<_>>().join(" ")
+}
+
+/// The best `n` pieces for `query` across the packs that are on, best first.
+pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
+    let q = plain_query(query);
+    if q.is_empty() || n == 0 {
+        return Vec::new();
+    }
+    let mut hits = Vec::new();
+    for p in packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id)) {
+        let Ok(o) = open(&lib.join(&p.id)) else { continue };
+        let Some(f) = fields_of(&o.index.schema()) else { continue };
+        let mut qp = QueryParser::for_index(&o.index, vec![f.title, f.topic, f.text]);
+        qp.set_field_boost(f.title, 2.0);
+        let (query, _) = qp.parse_query_lenient(&q);
+        let searcher = o.reader.searcher();
+        let Ok(top) = searcher.search(&query, &TopDocs::with_limit(n).order_by_score()) else { continue };
+        for (score, addr) in top {
+            let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
+            let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            hits.push(Hit {
+                fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), licence: g(f.licence) },
+                pack: p.id.clone(),
+                pack_name: p.name.clone(),
+                kind: p.kind.clone(),
+                score,
+            });
+        }
+    }
+    hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.pack.cmp(&b.pack)).then(a.fact.id.cmp(&b.fact.id)));
+    hits.truncate(n);
+    hits
+}
+
+/// Every piece of the pack at `pack_dir` as (id, title, text), in index order: what meaning search embeds.
+pub fn pieces(pack_dir: &Path) -> Result<Vec<(String, String, String)>, String> {
+    let o = open(pack_dir)?;
+    let f = fields_of(&o.index.schema()).ok_or("the pack's index is from another version")?;
+    let searcher = o.reader.searcher();
+    let mut out = Vec::new();
+    for seg in searcher.segment_readers() {
+        let store = seg.get_store_reader(64).map_err(|e| e.to_string())?;
+        for doc in seg.doc_ids_alive() {
+            let Ok(d) = store.get::<TantivyDocument>(doc) else { continue };
+            let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            out.push((g(f.id), g(f.title), g(f.text)));
+        }
+    }
+    Ok(out)
+}
+
+/// The pieces of one pack with these ids, in the order given, each scored as given (meaning search's results).
+pub fn hits_by_id(lib: &Path, p: &Pack, ids: &[(String, f32)]) -> Vec<Hit> {
+    let Ok(o) = open(&lib.join(&p.id)) else { return Vec::new() };
+    let Some(f) = fields_of(&o.index.schema()) else { return Vec::new() };
+    let searcher = o.reader.searcher();
+    let mut out = Vec::new();
+    for (id, score) in ids {
+        let q = tantivy::query::TermQuery::new(tantivy::Term::from_field_text(f.id, id), tantivy::schema::IndexRecordOption::Basic);
+        let Ok(top) = searcher.search(&q, &TopDocs::with_limit(1).order_by_score()) else { continue };
+        let Some((_, addr)) = top.into_iter().next() else { continue };
+        let Ok(d) = searcher.doc::<TantivyDocument>(addr) else { continue };
+        let g = |x: Field| d.get_first(x).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        out.push(Hit {
+            fact: Fact { plugin: p.id.clone(), id: g(f.id), topic: g(f.topic), title: g(f.title), text: g(f.text), patch: g(f.patch), source: g(f.source), licence: g(f.licence) },
+            pack: p.id.clone(),
+            pack_name: p.name.clone(),
+            kind: p.kind.clone(),
+            score: *score,
+        });
+    }
+    out
+}
+
+/// Whether any pack is installed and on (the lookup tool is offered for the library only then).
+pub fn any_on(lib: &Path, cfg: &Value) -> bool {
+    packs(lib).0.iter().any(|p| pack_on(cfg, &p.id))
+}
+
+/// The names of the packs that are on, for the tool's description.
+pub fn names_on(lib: &Path, cfg: &Value) -> Vec<String> {
+    packs(lib).0.into_iter().filter(|p| pack_on(cfg, &p.id)).map(|p| p.name).collect()
+}
+
+// ---------------------------------------------------------------- routes (group "knowledge")
+
+fn today() -> String {
+    crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0))
+}
+
+/// GET /api/knowledge/packs: the installed packs, each with whether it is on, the switch, and what could not be read.
+pub fn get_packs(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
+    let cfg = b.cfg();
+    let lib = dir(&b.home);
+    let (list, problems) = packs(&lib);
+    let jobs = crate::library_get::jobs().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let rows: Vec<Value> = list
+        .iter()
+        .map(|p| {
+            let mut v = p.to_json();
+            v["on"] = json!(pack_on(&cfg, &p.id));
+            v["meaning"] = crate::library_embed::about(&lib.join(&p.id));
+            v["job"] = jobs.get(&p.id).cloned().unwrap_or(Value::Null);
+            v
+        })
+        .collect();
+    let model = crate::library_embed::model_of(&cfg);
+    crate::Reply::ok(json!({ "packs": rows, "lookup": crate::knowledge::tool_on(&cfg), "embedModel": model, "folder": lib.to_string_lossy(), "problems": problems }))
+}
+
+/// POST /api/knowledge/packs/import {id, name, kind, licence, source, file}: builds a pack from a fact file (JSON
+/// lines) on this computer. Local callers only.
+pub fn post_import(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
+    if !c.local {
+        return crate::Reply::err(403, "Only this computer can add knowledge packs.");
+    }
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let Some(meta) = Pack::from_json(&body) else { return crate::Reply::err(400, "a pack id is 1 to 64 lower-case letters, digits and dashes") };
+    let file = body.get("file").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let raw = match std::fs::File::open(&file) {
+        Ok(f) => f,
+        Err(e) => return crate::Reply::err(400, &format!("can't read the fact file: {e}")),
+    };
+    use std::io::BufRead;
+    let lines = std::io::BufReader::new(raw).lines().map_while(Result::ok);
+    match build(&dir(&b.home), &meta, lines, &today()) {
+        Ok(done) => crate::Reply::ok(json!({ "ok": true, "id": meta.id, "facts": done.facts, "skipped": done.skipped, "problems": done.problems })),
+        Err(e) => crate::Reply::err(400, &e),
+    }
+}
+
+/// POST /api/knowledge/packs/switch {id, on}: ticks one pack on or off (settings.json "knowledgePacks").
+pub fn post_switch(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let id = body.get("id").and_then(Value::as_str).unwrap_or("");
+    if !valid_id(id) {
+        return crate::Reply::err(400, "no such pack");
+    }
+    let on = body.get("on") == Some(&Value::Bool(true));
+    let mut map = b.cfg().get("knowledgePacks").and_then(Value::as_object).cloned().unwrap_or_default();
+    if on {
+        map.remove(id);
+    } else {
+        map.insert(id.into(), Value::Bool(false));
+    }
+    match crate::config::Settings::open(&b.home, &b.machine).replace(&json!({ "knowledgePacks": map })) {
+        Ok(()) => crate::Reply::ok(json!({ "ok": true, "id": id, "on": on })),
+        Err(e) => crate::Reply::err(500, &e.to_string()),
+    }
+}
+
+/// POST /api/knowledge/packs/remove {id}: deletes an installed pack from the library folder. Local callers only.
+pub fn post_remove(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
+    if !c.local {
+        return crate::Reply::err(403, "Only this computer can remove knowledge packs.");
+    }
+    let id = c.body.as_ref().and_then(|v| v.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+    match remove(&dir(&b.home), &id) {
+        Ok(()) => crate::Reply::ok(json!({ "ok": true, "id": id })),
+        Err(e) => crate::Reply::err(400, &e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("lightsmith-library-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn meta(id: &str, kind: &str) -> Pack {
+        Pack { id: id.into(), name: format!("{id} pack"), kind: kind.into(), licence: "CC BY 4.0".into(), source: "test".into(), facts: 0, built: String::new() }
+    }
+
+    fn line(id: &str, title: &str, text: &str) -> String {
+        json!({ "id": id, "title": title, "text": text, "topic": "physics" }).to_string()
+    }
+
+    #[test]
+    fn ids_are_plain() {
+        assert!(valid_id("openstax-physics"));
+        assert!(!valid_id(""));
+        assert!(!valid_id("-x"));
+        assert!(!valid_id("../x"));
+        assert!(!valid_id("Big"));
+        assert!(!valid_id(&"a".repeat(65)));
+    }
+
+    #[test]
+    fn a_pack_is_built_searched_switched_off_and_removed() {
+        let lib = tmp("build");
+        let lines = vec![
+            line("planck", "Planck constant", "The Planck constant h is exactly 6.62607015e-34 joule seconds."),
+            line("boltzmann", "Boltzmann constant", "The Boltzmann constant k is exactly 1.380649e-23 joules per kelvin."),
+            "not json".to_string(),
+            line("avogadro", "Avogadro constant", "The Avogadro constant is exactly 6.02214076e23 per mole."),
+        ];
+        let done = build(&lib, &meta("constants", "reference"), lines.into_iter(), "2026-12-07").unwrap();
+        assert_eq!((done.facts, done.skipped), (3, 1));
+        assert_eq!(done.problems[0], "line 3: not JSON (expected ident at line 1 column 2)");
+        let (list, problems) = packs(&lib);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(list.len(), 1);
+        assert_eq!((list[0].facts, list[0].built.as_str()), (3, "2026-12-07"));
+
+        let cfg = json!({});
+        let hits = search(&lib, &cfg, "what is Boltzmann's constant?", 5);
+        assert_eq!(hits[0].fact.id, "boltzmann");
+        assert_eq!(hits[0].kind, "reference");
+        assert_eq!(plain_query("\"Boltzmann (k): +-"), "Boltzmann k");
+        assert_eq!(search(&lib, &cfg, "\"Boltzmann (k): +-", 5)[0].fact.id, "boltzmann", "query syntax is never read as syntax");
+        assert!(search(&lib, &cfg, "", 5).is_empty());
+
+        let off = json!({ "knowledgePacks": { "constants": false } });
+        assert!(search(&lib, &off, "Boltzmann", 5).is_empty());
+        assert!(!any_on(&lib, &off));
+        assert!(any_on(&lib, &cfg));
+
+        remove(&lib, "constants").unwrap();
+        assert!(packs(&lib).0.is_empty());
+        assert!(remove(&lib, "constants").is_err());
+        assert!(remove(&lib, "../etc").is_err());
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_rebuild_replaces_the_pack_and_an_empty_file_keeps_the_old_one() {
+        let lib = tmp("rebuild");
+        build(&lib, &meta("p", "reference"), vec![line("a", "Old fact", "argon is a noble gas")].into_iter(), "d1").unwrap();
+        assert_eq!(search(&lib, &json!({}), "argon", 3).len(), 1);
+        assert!(build(&lib, &meta("p", "reference"), vec!["{}".to_string()].into_iter(), "d2").is_err());
+        assert_eq!(search(&lib, &json!({}), "argon", 3).len(), 1, "a failed build leaves the old pack");
+        build(&lib, &meta("p", "reference"), vec![line("b", "New fact", "xenon is a noble gas")].into_iter(), "d3").unwrap();
+        assert!(search(&lib, &json!({}), "argon", 3).is_empty());
+        assert_eq!(search(&lib, &json!({}), "xenon", 3)[0].fact.id, "b");
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn hits_from_several_packs_merge_and_say_their_kind() {
+        let lib = tmp("merge");
+        build(&lib, &meta("books", "reference"), vec![line("e", "Entropy", "Entropy of an isolated system never decreases.")].into_iter(), "d").unwrap();
+        build(&lib, &meta("bench", "benchmark"), vec![line("q1", "Question 1", "Entropy question. Answer: B")].into_iter(), "d").unwrap();
+        let hits = search(&lib, &json!({}), "entropy", 5);
+        assert_eq!(hits.len(), 2);
+        assert!(hits.iter().any(|h| h.kind == "benchmark" && h.pack == "bench"));
+        let books_only = search(&lib, &json!({ "knowledgePacks": { "bench": false } }), "entropy", 5);
+        assert_eq!(books_only.len(), 1);
+        assert_eq!(names_on(&lib, &json!({})), vec!["bench pack".to_string(), "books pack".to_string()]);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn a_folder_without_a_good_pack_json_is_reported_not_searched() {
+        let lib = tmp("bad");
+        std::fs::create_dir_all(lib.join("junk")).unwrap();
+        std::fs::create_dir_all(lib.join("half.building")).unwrap();
+        let (list, problems) = packs(&lib);
+        assert!(list.is_empty());
+        assert_eq!(problems, vec!["junk: no readable pack.json".to_string()]);
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+}

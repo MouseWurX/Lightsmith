@@ -58,6 +58,8 @@ pub struct Opts {
     pub card: Option<String>,
     /// Lock the brain's memory in RAM (--mlock) for this load: Gaming mode's small model (gaming.rs).
     pub lock: bool,
+    /// Serve vectors (llama-server --embedding) instead of chat: the knowledge library's meaning search.
+    pub embed: bool,
 }
 
 /// What the engine is doing, for status pages.
@@ -328,6 +330,14 @@ impl Engine {
         e
     }
 
+    /// The embedding server for the knowledge library's meaning search: its own port (embedPort, else the main port
+    /// plus two) and files, beside the main brain, so loading it never unloads the brain.
+    pub fn embed(setup: Setup) -> Self {
+        let mut e = Engine::new(setup);
+        e.tag = "-embed";
+        e
+    }
+
     pub fn is_beside(&self) -> bool {
         !self.tag.is_empty()
     }
@@ -485,6 +495,9 @@ impl Engine {
         if o.lock && !built.args.iter().any(|a| a == "--mlock") {
             built.args.push("--mlock".into());
         }
+        if o.embed && !built.args.iter().any(|a| a == "--embedding") {
+            built.args.push("--embedding".into());
+        }
         self.read_times(cfg);
         self.stop();
         let data = super::extras::data_dir(cfg);
@@ -495,7 +508,11 @@ impl Engine {
             _ => d,
         };
         // The second server starts from besidePort (else the main port plus one) and avoids nothing (Node's role check).
-        let base = if self.is_beside() { port_of("besidePort", base.saturating_add(1)) } else { base };
+        let base = match self.tag {
+            "-embed" => port_of("embedPort", base.saturating_add(2)),
+            "" => base,
+            _ => port_of("besidePort", base.saturating_add(1)),
+        };
         let avoid: Vec<u16> = if self.is_beside() { vec![] } else { vec![port_of("besidePort", base.saturating_add(1)), port_of("embedPort", base.saturating_add(2)), port_of("hearPort", base.saturating_add(3))] };
         let port = pick_port(base, &avoid, &port_free).ok_or_else(|| format!("Something else is using port {base} and the spare ones after it, so my engine can't start. Restarting the PC frees them."))?;
         if let Some(i) = built.args.iter().position(|a| a == "--port") {
