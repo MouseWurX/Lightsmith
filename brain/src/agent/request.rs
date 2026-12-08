@@ -82,45 +82,56 @@ pub fn sampling_for(model: &str, tools: bool, think: Think, coding: bool) -> Vec
     base.iter().map(|&(k, v)| (k, if tools && k == "temperature" { v.min(TOOL_TEMP) } else { v })).collect()
 }
 
-/// model-family.js thinkKwargs, the part at the top of the request: Qwen 4 reads reasoning_effort there (inside
-/// chat_template_kwargs alone the engine answers HTTP 500).
+/// model-family.js thinkKwargs, the part at the top of the request: Qwen 4's reasoning_effort, also sent inside
+/// chat_template_kwargs (`think_kwargs`), which is where llama-server hands it to the template.
 ///
 /// Owner's rule (Dec 7 2026): every Qwen 4 request names its effort, because one that names none thinks at Qwen 4's
-/// maximum. Planning and reviewing steps think at low or medium, doing steps (tool steps, drafts, fixes, the answer)
-/// have thinking off, never higher, at every Effort. A deliberate difference from Bob, whose thinkKwargs sends nothing
+/// default (high). Planning and reviewing steps think, doing steps (tool steps, drafts, fixes, the answer) have
+/// thinking off, never higher, at every Effort. A deliberate difference from Bob, whose thinkKwargs sends nothing
 /// for thinking on (and xhigh for High). `body` refuses a Qwen 4 request without one (`qwen4_effort_problem`).
+///
+/// Dec 8 2026: Qwen 4's template takes only off, low, high and xhigh; "medium" (sent for Medium and High before)
+/// makes it raise an error. A thinking step now says low: the lowest level that thinks, and under the owner's cap.
 pub fn think_top(family: Option<&str>, think: Think) -> Option<&'static str> {
     if family != Some("qwen4") {
         return None;
     }
     Some(match think {
         Think::Off => "off",
-        Think::Own | Think::On => "low",
-        Think::Medium | Think::High => "medium",
+        Think::Own | Think::On | Think::Medium | Think::High => "low",
     })
 }
 
-/// The reasoning_effort values a Qwen 4 request may carry (owner's rule, Dec 7 2026): never Qwen 4's maximum.
-pub const QWEN4_EFFORTS: [&str; 3] = ["off", "low", "medium"];
+/// The reasoning_effort values a Qwen 4 request may carry (owner's rule, Dec 7 2026, in Qwen 4's own words, Dec 8):
+/// never high or xhigh.
+pub const QWEN4_EFFORTS: [&str; 2] = ["off", "low"];
 
 /// What is wrong with a request body's thinking for Qwen 4, if anything: a Qwen 4 request with no reasoning_effort
-/// (Qwen 4 then thinks at its maximum) or one above medium. Nothing for other brains.
+/// (Qwen 4 then thinks at its default, high), one Qwen 4 doesn't take or above low, or one whose template keys
+/// (`chat_template_kwargs`) say otherwise. Nothing for other brains.
 pub fn qwen4_effort_problem(body: &Value) -> Option<String> {
     let model = body.get("model").and_then(Value::as_str).unwrap_or("");
     if family_of(model) != Some("qwen4") {
         return None;
     }
-    match body.get("reasoning_effort").and_then(Value::as_str) {
-        None => Some(format!("a Qwen 4 request ({model}) with no reasoning_effort, which would think at its maximum")),
-        Some(e) if !QWEN4_EFFORTS.contains(&e) => Some(format!("a Qwen 4 request ({model}) with reasoning_effort {e}; only off, low or medium are allowed")),
-        Some(_) => None,
-    }
+    let e = match body.get("reasoning_effort").and_then(Value::as_str) {
+        None => return Some(format!("a Qwen 4 request ({model}) with no reasoning_effort, which would think at its default (high)")),
+        Some(e) if !QWEN4_EFFORTS.contains(&e) => return Some(format!("a Qwen 4 request ({model}) with reasoning_effort {e}; only off or low are allowed")),
+        Some(e) => e,
+    };
+    let kw = body.get("chat_template_kwargs");
+    let want = json!({ "enable_thinking": e != "off", "reasoning_effort": e });
+    (kw != Some(&want)).then(|| format!("a Qwen 4 request ({model}) whose chat_template_kwargs aren't {want}"))
 }
 
 /// model-family.js thinkKwargs (the chat_template_kwargs part).
+///
+/// Qwen 4 (Dec 8 2026): both keys, so the engine's own default (enable_thinking true) can't clash with effort off,
+/// which the template answers with an error.
 pub fn think_kwargs(family: Option<&str>, think: Think) -> Option<Value> {
     if family == Some("qwen4") {
-        return None;
+        let e = think_top(family, think).unwrap_or("off");
+        return Some(json!({ "enable_thinking": e != "off", "reasoning_effort": e }));
     }
     if family == Some("gpt-oss") {
         return match think {
@@ -144,6 +155,13 @@ pub fn js_number(x: f64) -> Value {
 /// LlamaCpp.toOpenAI: Bob's messages (Ollama's shape, arguments as objects) in the OpenAI shape. Each call keeps its
 /// id; a result goes with the call whose id it names (or, for older chats, the first open call of its tool's name).
 pub fn to_openai(messages: &[Value]) -> Built<Vec<Value>> {
+    to_openai_keeping(messages, false)
+}
+
+/// `to_openai`, and with `reasoning` an assistant message's reasoning (`reasoning_content`, as the engine split it
+/// out of the reply) goes back with it. Templates that keep past reasoning (Qwen 4 keeps it by default) then write
+/// the prompt as the model wrote it, so the engine reuses its cache instead of reading the chat again.
+pub fn to_openai_keeping(messages: &[Value], reasoning: bool) -> Built<Vec<Value>> {
     let mut out = Vec::with_capacity(messages.len());
     let mut pending: Vec<(String, Value)> = Vec::new();
     let mut n = 0;
@@ -183,7 +201,9 @@ pub fn to_openai(messages: &[Value]) -> Built<Vec<Value>> {
                 call.insert("function".into(), Value::Object(f));
                 list.push(Value::Object(call));
             }
-            out.push(json!({ "role": "assistant", "content": content_or_empty(m), "tool_calls": list }));
+            let mut a = json!({ "role": "assistant", "content": content_or_empty(m), "tool_calls": list });
+            keep_reasoning(&mut a, m, reasoning);
+            out.push(a);
         } else if role == "tool" {
             let id_named = s(m.get("tool_call_id"));
             let mut i = id_named.as_ref().and_then(|id| pending.iter().position(|p| &p.0 == id));
@@ -209,10 +229,20 @@ pub fn to_openai(messages: &[Value]) -> Built<Vec<Value>> {
             if m.get("images").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
                 return unsupported("pictures sent to the brain");
             }
-            out.push(json!({ "role": role, "content": content_or_empty(m) }));
+            let mut o = json!({ "role": role, "content": content_or_empty(m) });
+            if role == "assistant" {
+                keep_reasoning(&mut o, m, reasoning);
+            }
+            out.push(o);
         }
     }
     Ok(out)
+}
+
+fn keep_reasoning(out: &mut Value, m: &Value, on: bool) {
+    if let Some(r) = m.get("reasoning_content").and_then(Value::as_str).filter(|r| on && !r.is_empty()) {
+        out["reasoning_content"] = json!(r);
+    }
 }
 
 /// `m.content || ''`.
@@ -233,13 +263,15 @@ pub struct Ask<'a> {
     pub think: Think,
     /// Qwen's coding preset (the Tinker copy).
     pub coding: bool,
+    /// Send each reply's reasoning back with it (the steady prompt, flow.rs `steady_on`).
+    pub keep_reasoning: bool,
 }
 
 /// llamacpp.js post: the body, key by key.
 pub fn body(ask: &Ask) -> Built<Value> {
     let mut b = Map::new();
     b.insert("model".into(), json!(ask.model));
-    b.insert("messages".into(), Value::Array(to_openai(ask.messages)?));
+    b.insert("messages".into(), Value::Array(to_openai_keeping(ask.messages, ask.keep_reasoning)?));
     if !ask.tools.is_empty() {
         b.insert("tools".into(), Value::Array(ask.tools.iter().map(super::tools::tidy_schema).collect()));
     }
@@ -273,10 +305,11 @@ mod qwen4_tests {
         assert!(on.contains(&("temperature", 1.0)) && on.contains(&("top_p", 0.95)) && on.contains(&("presence_penalty", 0.0)));
         let off = sampling_for("qwen4-35b-a3b", false, Think::Off, false);
         assert!(off.contains(&("temperature", 0.7)) && off.contains(&("top_p", 0.8)) && off.contains(&("presence_penalty", 1.5)));
-        assert_eq!(think_kwargs(Some("qwen4"), Think::Off), None);
+        assert_eq!(think_kwargs(Some("qwen4"), Think::Off), Some(json!({ "enable_thinking": false, "reasoning_effort": "off" })));
+        assert_eq!(think_kwargs(Some("qwen4"), Think::High), Some(json!({ "enable_thinking": true, "reasoning_effort": "low" })));
         assert_eq!(think_top(Some("qwen4"), Think::Off), Some("off"));
-        assert_eq!(think_top(Some("qwen4"), Think::High), Some("medium"));
-        assert_eq!(think_top(Some("qwen4"), Think::Medium), Some("medium"));
+        assert_eq!(think_top(Some("qwen4"), Think::High), Some("low"));
+        assert_eq!(think_top(Some("qwen4"), Think::Medium), Some("low"));
         assert_eq!(think_top(Some("qwen4"), Think::On), Some("low"));
         assert_eq!(think_top(Some("qwen4"), Think::Own), Some("low"));
         assert_eq!(think_top(Some("qwen3.5"), Think::Off), None);
@@ -289,7 +322,7 @@ mod qwen4_tests {
     fn every_qwen4_request_names_its_effort() {
         for model in ["qwen4-35b-a3b", "Qwen4 9B", "qwen_4:27b", "hf.co/x/Qwen-4-35B-A3B-GGUF:Q4_K_M"] {
             for think in [Think::Own, Think::Off, Think::On, Think::Medium, Think::High] {
-                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false }).expect("builds");
+                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false, keep_reasoning: false }).expect("builds");
                 let e = b["reasoning_effort"].as_str().unwrap_or_else(|| panic!("{model} {think:?}: no reasoning_effort"));
                 assert!(QWEN4_EFFORTS.contains(&e), "{model} {think:?}: {e}");
                 assert_eq!(e == "off", think == Think::Off, "{model} {think:?}: {e}");
@@ -298,6 +331,8 @@ mod qwen4_tests {
         assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b" })).is_some());
         assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "xhigh" })).is_some());
         assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "high" })).is_some());
+        assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "medium" })).is_some(), "Qwen 4's template refuses medium");
+        assert!(qwen4_effort_problem(&json!({ "model": "qwen4-35b-a3b", "reasoning_effort": "off" })).is_some(), "no template keys: the engine's enable_thinking true clashes with off");
         assert!(qwen4_effort_problem(&json!({ "model": "qwen3.6:27b" })).is_none());
     }
 }

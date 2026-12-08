@@ -65,4 +65,12 @@ which one it replaces. Format: date, decision, why.
   project picks it (Bob app/model-lab/specs/). It runs on its own Lamplight server through the engine launcher, always
   on the processor, so it never takes the card from the brain. Vectors from one model are never compared with
   another's. Brute force over the vectors, no approximate index, until a pack proves too slow.
-
+- **2026-12-08. Every step only adds to the prompt (the steady prompt), and Lightsmith ships its own Qwen 4 template.**
+  The owner wants the fastest prompt path, models we run first (Qwen 4 35B-A3B), then any family. Qwen 4 is a hybrid
+  model: its cache is reused only when a request extends the last one exactly, and its official template writes the
+  reasoning effort as the first line of the prompt, so switching between a planning step (thinks) and a doing step
+  (no thinking) re-read the whole chat. The owner chose (Dec 8, "switch AND only read the new parts") Lightsmith's own
+  copy of Qwen's template with that line fixed at low, thinking still closed at the end for doing steps. With it come
+  notes that stay where they were written and reasoning sent back with each reply. All behind one switch
+  (`steadyPrompt`, off by default) until the npc run shows the gain and answer quality holds. Qwen 4's effort is now
+  low for every thinking step, since its template takes no "medium". Handoff: `docs/handoffs/prompt-speed.md`.

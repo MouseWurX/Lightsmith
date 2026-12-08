@@ -971,6 +971,33 @@ pub fn re_like(hay: &str, pat: &str) -> bool {
     (0..=h.len()).any(|s| go(&toks, &h, s))
 }
 
+/// Lightsmith's own Qwen 4 template for the steady prompt (agent/flow.rs `steady_on`): Qwen's template with the effort
+/// line at the top fixed at "low", so a planning step (thinks) and a doing step (thinking off, closed at the end)
+/// share the whole prompt and the engine reads only what is new. See qwen4-steady.jinja.
+pub const QWEN4_STEADY: &str = include_str!("qwen4-steady.jinja");
+
+/// The template file to pass for the steady prompt: on a Qwen 4 brain with the steady prompt on and no template of
+/// the person's own for it, Lightsmith's (written to `<dataDir>/templates/qwen4-steady.jinja` when it isn't there
+/// as it should be). None otherwise, or when it can't be written.
+pub fn steady_template(cfg: &Value, model: &str, info: Option<&gguf::Info>) -> Option<PathBuf> {
+    if cfg.pointer("/steadyPrompt") != Some(&Value::Bool(true)) || family_of(model, info) != Some("qwen4") {
+        return None;
+    }
+    if !at(&cfg["llamacpp"], &["templates", model]).is_null() {
+        return None;
+    }
+    let dir = data_dir(cfg);
+    if dir.as_os_str().is_empty() {
+        return None;
+    }
+    let file = dir.join("templates").join("qwen4-steady.jinja");
+    if std::fs::read_to_string(&file).ok().as_deref() != Some(QWEN4_STEADY) {
+        std::fs::create_dir_all(file.parent()?).ok()?;
+        std::fs::write(&file, QWEN4_STEADY).ok()?;
+    }
+    Some(file)
+}
+
 /// templateFor: the --chat-template-file to pass, or None to let the file's own template stand.
 pub fn template_for(lc: &Value, model: &str, gguf_file: &Path, force: bool, template_dir: &Path) -> Option<PathBuf> {
     match at(lc, &["templates", model]) {
@@ -1002,6 +1029,28 @@ pub fn template_for(lc: &Value, model: &str, gguf_file: &Path, force: bool, temp
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_steady_qwen4_template_is_qwens_with_a_fixed_effort_line() {
+        assert!(QWEN4_STEADY.contains("{{- '<|im_start|>system\\n' + 'Reasoning effort is set to low.' -}}"));
+        assert!(!QWEN4_STEADY.contains("'Reasoning effort is set to ' + effort"), "the effort line no longer follows the request");
+        assert!(QWEN4_STEADY.contains("{%- if effort == 'off' -%}\n        {{- '</think>' -}}"), "a doing step still closes thinking at the end");
+        let dir = std::env::temp_dir().join(format!("ls-steady-tpl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cfg = |steady: bool, own: bool| {
+            let mut c = json!({ "dataDir": dir.display().to_string(), "steadyPrompt": steady, "llamacpp": {} });
+            if own {
+                c["llamacpp"]["templates"] = json!({ "qwen4-35b-a3b": "own" });
+            }
+            c
+        };
+        let got = steady_template(&cfg(true, false), "qwen4-35b-a3b", None).expect("written for Qwen 4 with the steady prompt on");
+        assert_eq!(std::fs::read_to_string(&got).unwrap(), QWEN4_STEADY);
+        assert!(steady_template(&cfg(false, false), "qwen4-35b-a3b", None).is_none(), "off by default");
+        assert!(steady_template(&cfg(true, true), "qwen4-35b-a3b", None).is_none(), "a template set by hand wins");
+        assert!(steady_template(&cfg(true, false), "qwen3.6:27b", None).is_none(), "Qwen 4 only");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn the_guess_dial_is_off_by_default_and_only_turns_on_with_the_conductor_and_a_guesser() {

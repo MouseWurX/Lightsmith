@@ -514,7 +514,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         args.extend(["--cache-ram".into(), x::ram_cache_mib(f.free_ram.min(f.container_free), brain_ram, keep).to_string()]);
     }
     if !has_any(&args, &["--chat-template", "--chat-template-file"]) {
-        if let Some(t) = x::template_for(lc, model, &gguf_file, mem.forced_templates.iter().any(|m| m == model), &f.template_dir) {
+        if let Some(t) = x::template_for(lc, model, &gguf_file, mem.forced_templates.iter().any(|m| m == model), &f.template_dir).or_else(|| x::steady_template(cfg, model, info.as_ref())) {
             args.extend(["--chat-template-file".into(), t.to_string_lossy().into_owned()]);
         }
     }

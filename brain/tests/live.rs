@@ -193,6 +193,10 @@ fn serve(mut s: TcpStream, log: &Mutex<Vec<String>>, next: &AtomicUsize, replies
         let _ = write!(s, "{:x}\r\n{line}\r\n", line.len());
         let _ = s.flush();
     };
+    // A reply's reasoning, as llama-server splits it out (delta.reasoning_content), before its words or calls.
+    if let Some(t) = r.get("reasoning").and_then(Value::as_str) {
+        send(&mut s, json!({ "choices": [{ "delta": { "reasoning_content": t } }] }));
+    }
     match r.get("tool_calls").and_then(Value::as_array) {
         Some(calls) => {
             for (index, c) in calls.iter().enumerate() {
@@ -1171,4 +1175,166 @@ fn one_brain_loads_the_brain_once() {
     assert_eq!(sent, vec![Some(32768); 3], "One brain: every request runs on the same chat memory size");
     let (loads, _) = run(false);
     assert!(loads >= 2, "One brain off: the brain loads again after the Medium job (Bob's way), got {loads}");
+}
+
+
+/// The steady prompt (flow.rs `steady_on`, off by default): with it on, every request on the main brain is the last
+/// request on that brain plus the reply it got (reasoning included) plus what is new, message by message, through
+/// tool steps, the "where we are" note, a Low turn after a Medium one, and the next turn. With it off (Bob's way),
+/// the same chat breaks that at least once per turn. Played on each Qwen family Lightsmith runs chat on.
+///
+/// Also prints how much of each request the engine would have to read again (characters from the first message that
+/// differs, or all of it when the top changed), steady and not: the measure the npc run turns into seconds.
+#[test]
+fn steady_prompt_only_adds_to_the_last_request() {
+    fn run(model: &str, steady: bool) -> Vec<Value> {
+        let root = short_temp().join(format!("ls-steady-{}-{}-{}", model.replace([':', '.'], "-"), steady, std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut cfg = read(&Path::new(HERE).join("tests/homes/fresh/config.json"));
+        cfg["userName"] = json!("Sam");
+        cfg["models"] = json!({ "bob": model });
+        cfg["oneBrain"] = json!(true);
+        cfg["steadyPrompt"] = json!(steady);
+        let home_dir = root.join("home");
+        std::fs::create_dir_all(home_dir.join("inn/garden/beds")).unwrap();
+        std::fs::write(home_dir.join("inn/garden/seeds.txt"), "tomato\nbean\n").unwrap();
+        std::fs::write(home_dir.join("inn/garden/plan.md"), "# Plan\nWater every morning.\n").unwrap();
+        let config_file = root.join("config.json");
+        std::fs::write(&config_file, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+        let home = Home::new(config_file, Some(home_dir.clone()), &cfg);
+        let machine = Machine { home_dir: home_dir.clone(), ..Machine::test() };
+        let clock = Arc::new(AtomicI64::new(parse_utc("2026-11-20T09:26:00Z")));
+        let look = |id: &str, only: Option<&str>| {
+            let mut a = json!({ "path": "~/inn/garden" });
+            if let Some(o) = only {
+                a["only"] = json!(o);
+            }
+            json!({ "tool_calls": [{ "id": id, "name": "list_folder", "arguments": a }] })
+        };
+        let mut first = look("call_a", None);
+        first["reasoning"] = json!("Sam wants the garden folder. I'll list it, then the text files.");
+        let replies = vec![
+            // Turn 1 (Medium): it plans while thinking, then three tool steps (the third gets the "where we are" note).
+            first,
+            look("call_b", Some("*.txt")),
+            look("call_c", Some("*.md")),
+            json!({ "content": "Your garden folder has a beds folder, plan.md and seeds.txt." }),
+            // Turn 2 (Low): a plain answer.
+            json!({ "content": "Tomatoes and beans." }),
+            // Turn 3 (Medium): thinks, one tool step, answers.
+            json!({ "reasoning": "Look at the beds folder.", "tool_calls": [{ "id": "call_d", "name": "list_folder", "arguments": { "path": "~/inn/garden/beds" } }] }),
+            json!({ "content": "The beds folder is empty." }),
+        ];
+        let m = mock(replies, clock.clone(), 60_000);
+        let link = Arc::new(FakeLink { port: m.port, secs: 5, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
+        let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
+        let c2 = clock.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: config::load(&h2, &m2), home: h2.clone(), os: Os::Linux, home_dir: hd.clone(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: Some(m2.clone()) })),
+            link,
+            now: Box::new(move || c2.load(Ordering::SeqCst)),
+            zone: "UTC".into(),
+            sessions: home.data_dir.join("sessions"),
+        });
+        let rx = desk.subscribe();
+        for (text, effort) in [("What is in my garden folder?", "medium"), ("What do I grow?", "low"), ("And the beds folder?", "medium")] {
+            let r = desk.chat(&json!({ "sessionId": "main", "text": text, "effort": effort }));
+            let id = r.body["turnId"].as_str().expect("a turn starts").to_string();
+            let until = Instant::now() + Duration::from_secs(60);
+            let mut done = false;
+            while !done && Instant::now() < until {
+                let Ok(ev) = rx.recv_timeout(Duration::from_millis(50)) else { continue };
+                if ev["type"] == "error" {
+                    panic!("{model}: the turn failed: {ev}");
+                }
+                done = ev["type"] == "done" && ev["turnId"] == json!(id);
+            }
+            assert!(done, "{model}: the {effort} turn ends");
+            let until = Instant::now() + Duration::from_secs(5);
+            while desk.busy() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        let sent: Vec<Value> = m.log.lock().unwrap().iter().filter_map(|b| serde_json::from_str::<Value>(b).ok()).filter(|b| b["stream"] != false).collect();
+        drop(desk);
+        drop(m);
+        let _ = std::fs::remove_dir_all(&root);
+        sent
+    }
+    // What decides the top of the prompt: the system message and the tool list (every Qwen template writes both
+    // first), and Qwen 4's effort line, which Lightsmith's own Qwen 4 template (engine/qwen4-steady.jinja, passed
+    // with the steady prompt on) keeps the same.
+    fn top(b: &Value, steady: bool) -> Value {
+        let effort = if steady { None } else { b.pointer("/chat_template_kwargs/reasoning_effort") };
+        json!([b["messages"][0], b["tools"], effort])
+    }
+    fn chars(list: &[Value]) -> usize {
+        list.iter().map(|m| m.to_string().len()).sum()
+    }
+    // Each request after the first: where it stops matching the last request plus its reply, and how many
+    // characters from there on the engine reads again.
+    fn breaks(sent: &[Value], replies: &[Value], steady: bool) -> (Vec<String>, usize, usize) {
+        let (mut out, mut again, mut all) = (Vec::new(), 0, 0);
+        for i in 1..sent.len() {
+            let (prev, next) = (&sent[i - 1], &sent[i]);
+            let msgs = next["messages"].as_array().unwrap();
+            all += chars(msgs);
+            if top(prev, steady) != top(next, steady) {
+                out.push(format!("request {i}: the top changed"));
+                again += chars(msgs);
+                continue;
+            }
+            let mut had: Vec<Value> = prev["messages"].as_array().unwrap().clone();
+            had.push(replies[i - 1].clone());
+            match had.iter().zip(msgs).position(|(a, b)| a != b) {
+                Some(at) => {
+                    out.push(format!("request {i}: message {at} differs"));
+                    again += chars(&msgs[at..]);
+                }
+                None if msgs.len() < had.len() => out.push(format!("request {i}: shorter than the last one")),
+                None => again += chars(&msgs[had.len()..]),
+            }
+        }
+        (out, again, all)
+    }
+    for model in ["qwen4-35b-a3b", "qwen3.6:27b", "qwen3:8b"] {
+        let mut seen = Vec::new();
+        for steady in [false, true] {
+            let sent = run(model, steady);
+            assert_eq!(sent.len(), 7, "{model}: one request per scripted reply");
+            // The reply each request got, as the next request should repeat it: the assistant message with its
+            // calls, and with the steady prompt its reasoning.
+            let replies: Vec<Value> = (1..sent.len())
+                .map(|i| {
+                    let msgs = sent[i]["messages"].as_array().unwrap();
+                    let prev = sent[i - 1]["messages"].as_array().unwrap().len();
+                    msgs.get(prev).cloned().unwrap_or(Value::Null)
+                })
+                .collect();
+            let (list, again, all) = breaks(&sent, &replies, steady);
+            // STEADY_SAVE=<folder>: the requests as sent, one JSON file per model and setting, for
+            // tools/prompt-check/render_check.py (renders them through a real chat template).
+            if let Ok(dir) = std::env::var("STEADY_SAVE") {
+                let _ = std::fs::create_dir_all(&dir);
+                std::fs::write(Path::new(&dir).join(format!("{}-steady-{steady}.json", model.replace([':', '.'], "-"))), serde_json::to_string_pretty(&sent).unwrap()).unwrap();
+            }
+            if std::env::var("STEADY_DUMP").is_ok() {
+                for (i, b) in sent.iter().enumerate() {
+                    eprintln!("--- {model} steady={steady} request {i}: {}", serde_json::to_string(&b["messages"].as_array().unwrap().iter().map(|m| json!([m["role"], m["content"].as_str().map(|c| c.chars().take(70).collect::<String>())])).collect::<Vec<_>>()).unwrap());
+                }
+            }
+            eprintln!("{model} steady={steady}: {} of {} requests break the prefix; {again} of {all} characters read again; {list:?}", list.len(), sent.len() - 1);
+            seen.push((list, again));
+            if steady {
+                let reasoned: Vec<&Value> = sent.iter().flat_map(|b| b["messages"].as_array().unwrap()).filter(|m| m.get("reasoning_content").is_some()).collect();
+                assert!(!reasoned.is_empty(), "{model}: the steady prompt sends each reply's reasoning back");
+            }
+        }
+        let (off, on) = (&seen[0], &seen[1]);
+        let message_breaks = |l: &Vec<String>| l.iter().filter(|b| b.contains("differs") || b.contains("shorter")).count();
+        assert!(message_breaks(&off.0) > 0, "{model}: without the steady prompt the chat should break somewhere (Bob's way): {:?}", off.0);
+        assert!(on.0.is_empty(), "{model}: with the steady prompt every request only adds: {:?}", on.0);
+        assert!(on.1 < off.1, "{model}: the steady prompt reads less again ({} vs {})", on.1, off.1);
+    }
 }

@@ -1293,7 +1293,7 @@ pub fn ask_brain(b: &Brain, engines: &crate::engine::Engines, question: &str, in
         sys = format!("{sys}\n\n{skill}");
     }
     let messages = vec![json!({ "role": "system", "content": sys }), json!({ "role": "user", "content": format!("QUESTION: {}\n\nTEXT:\n{}", js::slice(question, 2000), js::slice(input, 24000)) })];
-    let got = request::body(&Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: talk.ctx, think: Think::Off, coding: false }).map_err(|e| e.to_string()).and_then(|body| {
+    let got = request::body(&Ask { model: &model, messages: &messages, tools: &[], loaded_ctx: talk.ctx, think: Think::Off, coding: false, keep_reasoning: false }).map_err(|e| e.to_string()).and_then(|body| {
         let stop = halt.any_flag();
         match stream::chat(talk.port, &body.to_string(), &Wait::default(), &stop, &mut |_| {}) {
             Ok(r) => Ok(r.content),
