@@ -1,0 +1,66 @@
+{
+  "bobRoutine": 1,
+  "id": "morning-inbox-brief",
+  "name": "Morning inbox brief",
+  "what": "Every morning, reads the last day of email and posts a short brief in the Routines chat: who wrote, what about, and what needs a reply today.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.time",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "type": "daily",
+        "at": "07:30"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "read_email",
+        "action": "list",
+        "days": 1
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "brain",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "question": "These are the emails from the last day. Write a short brief: who wrote and what each is about, in a few words each. Then list the ones that need a reply today. No greeting.",
+        "input": "{{n2.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "out.chat",
+      "x": 880,
+      "y": 80,
+      "f": {
+        "text": "Inbox brief\n\n{{n3.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "then",
+      "to": "n4"
+    }
+  ]
+}

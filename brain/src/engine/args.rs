@@ -97,7 +97,8 @@ pub struct Built {
     pub gguf: PathBuf,
     /// The context size the engine starts with (-c).
     pub ctx: u64,
-    /// GUPPI's notes for the chat about this load (guppi.rs), when his dials are on.
+    /// Notes for the chat about this load: GUPPI's (guppi.rs), when his dials are on, and why a model with its own
+    /// MTP head runs without it (extras::mtp_note), always.
     pub notes: Vec<String>,
 }
 
@@ -553,15 +554,20 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
             args.extend(["--chat-template-file".into(), t.to_string_lossy().into_owned()]);
         }
     }
-    let done = |args: Vec<String>, env: Env, cond: Cond| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone(), ctx: c_u, notes: notes.clone() });
+    let done = |args: Vec<String>, env: Env, cond: Cond, notes: Vec<String>| Ok(Built { args, tune_env: env, cond, gguf: gguf_file.clone(), ctx: c_u, notes });
     // Speculative decoding: MTP or a draft brain picked for this brain (the Lab), then the one draft for every brain.
     let tb = &lc["turbo"][model];
     // tb.max || 8, then whole numbers only (draftNumArgs)
     let tmax = || if truthy(&tb["max"]) { int(&tb["max"]) } else { Some(8) };
     if truthy(&tb["on"]) && !cpu && (truthy(&tb["mtp"]) || (truthy(&tb["draft"]) && tb["draft"] != model)) {
         let guess = if truthy(&tb["mtp"]) { x::mtp_args(&gguf_file) } else { vec![] };
-        if truthy(&tb["mtp"]) && (guess.is_empty() || !x::mtp_engine_ready(info.as_ref(), be)) {
-            return done(args, env, cond);
+        if truthy(&tb["mtp"]) && guess.is_empty() {
+            notes.push(x::MTP_PICKED_NONE.to_string());
+            return done(args, env, cond, notes);
+        }
+        if truthy(&tb["mtp"]) && !x::mtp_engine_ready(info.as_ref(), be) {
+            notes.extend(x::mtp_note(cfg, build, be, &args, cpu, info.as_ref(), true));
+            return done(args, env, cond, notes);
         }
         if truthy(&tb["mtp"]) {
             args.extend(guess);
@@ -573,7 +579,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         }
         let kg = x::keep_guesses_args(cfg, &args, be);
         args.extend(kg);
-        return done(args, env, cond);
+        notes.extend(x::mtp_note(cfg, build, be, &args, cpu, info.as_ref(), !x::mtp_args(&gguf_file).is_empty()));
+        return done(args, env, cond, notes);
     }
     let d = &lc["draft"];
     if truthy(&d["model"]) && d["model"] != model && d["enabled"] != Value::Bool(false) && !cpu {
@@ -585,11 +592,17 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         args.extend(["-ngld".into(), if d["ngld"].is_null() { "99".into() } else { js_str(&d["ngld"]) }]);
     }
     {
-        // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
-        let guesser = if cpu || cond.chat > 0 || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
-        let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
+        // Dec 6 2026: the model's own MTP head runs with the Conductor too. Bob's llamacpp.js (ported as-is on Dec 2)
+        // left it out whenever the Conductor ran, which is the default on Lamplight 43 and later, so "MTP for everyday
+        // models" (on by default) never reached Qwen 4, with no word to the user. See docs/decisions.md.
+        // Qwen 4's head waits for Lamplight 49 (extras::QWEN4_MTP_FROM_BUILD); a note says so.
+        let guesser = if cpu || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
+        let max = x::has_lookup_table(info.as_ref()).then(|| x::qwen4_guesses(info.as_ref()));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
+        if any {
+            notes.extend(x::qwen4_head_note(info.as_ref()));
+        }
         args.extend(ev);
         if any && be > 0 {
             let g = x::spec_gate_env(&env);
@@ -618,7 +631,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     args.extend(cg);
     let kg = x::keep_guesses_args(cfg, &args, be);
     args.extend(kg);
-    done(args, env, cond)
+    notes.extend(x::mtp_note(cfg, build, be, &args, cpu, info.as_ref(), !x::mtp_args(&gguf_file).is_empty()));
+    done(args, env, cond, notes)
 }
 
 /// llamacpp.js besideThreads: half the processor's cores (half the logical ones on an AMD or Intel processor with two

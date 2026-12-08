@@ -87,7 +87,7 @@ fn resolved(cases: &Value, root: &str, port: u16) -> Value {
                     facts[k] = v.clone();
                 }
             }
-            json!({ "name": c["name"], "model": c["model"], "ctx": c["ctx"], "cpu": c["cpu"] == true, "cfg": sub(&cfg, root, port), "facts": facts })
+            json!({ "name": c["name"], "model": c["model"], "ctx": c["ctx"], "cpu": c["cpu"] == true, "cfg": sub(&cfg, root, port), "facts": facts, "unlikeBob": c["unlikeBob"] })
         })
         .collect();
     json!({ "starts": starts, "exes": sub(&cases["exes"], root, port) })
@@ -178,6 +178,29 @@ fn diff(a: &Value, b: &Value, at: &str) -> Option<String> {
     }
 }
 
+/// Where Lightsmith leaves Bob on purpose, a start case says so in `unlikeBob`: `why`, the `args` Lightsmith adds after
+/// Bob's, and the `env` keys it sets. Bob's answer plus those is what Rust must build. Each one is in docs/decisions.md.
+fn unlike_bob(bob: &Value, case: &Value, root: &str, templates: &str, port: u16) -> Value {
+    let u = &case["unlikeBob"];
+    if u.is_null() {
+        return bob.clone();
+    }
+    assert!(u["why"].as_str().is_some_and(|w| !w.is_empty()), "{}: unlikeBob needs a why", case["name"]);
+    let mut u = u.clone();
+    scrub(&mut u, root, templates, port);
+    let mut out = bob.clone();
+    if let Some(a) = u["args"].as_array() {
+        out["args"].as_array_mut().unwrap().extend(a.iter().cloned());
+    }
+    if let Some(e) = u["env"].as_object() {
+        let env = out["env"].as_object_mut().unwrap();
+        for (k, v) in e {
+            env.insert(k.clone(), v.clone());
+        }
+    }
+    out
+}
+
 #[test]
 fn the_command_line_is_the_one_node_builds() {
     let cases: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(HERE).join("tests/engine/cases.json")).unwrap()).unwrap();
@@ -256,6 +279,7 @@ fn the_command_line_is_the_one_node_builds() {
         let mut got = rust_side(c, &templates, &parent);
         scrub(&mut got, &root, &tstr, port);
         compared += 1;
+        let want = &unlike_bob(want, c, &root, &tstr, port);
         if let Some(d) = diff(want, &got, "") {
             failures.push(format!("{name}: {d}"));
         }

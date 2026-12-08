@@ -5,6 +5,7 @@
 //! Game actions are only ever from the list below. The game also offers destructive actions (self-destruct, eject);
 //! those are never sent.
 use super::macros::{Job, Macro};
+use super::target::Kind;
 
 /// One thing to do.
 #[derive(Clone, Debug, PartialEq)]
@@ -162,6 +163,25 @@ pub fn parse(said: &str, macros: &[Macro]) -> Option<Command> {
     if let Some(on) = on_off(&["auto walk", "autowalk", "auto walking"]) {
         return Some(Command::Hands(Job::AutoRun(on.then_some(false)), Some(if on { "Auto-walk on" } else { "Auto-walk off" }.into())));
     }
+    // "next hostile", "cycle friendlies", "next target", "target the cutlass black"
+    for (words_said, kind) in [(&["hostile", "hostiles", "enemy", "enemies"][..], Kind::Hostile), (&["friendly", "friendlies", "friend"][..], Kind::Friendly), (&["attacker", "attackers"][..], Kind::Attacker)] {
+        for w in words_said {
+            if has(&t, &format!("next {w}")) || has(&t, &format!("cycle {w}")) || has(&t, &format!("target next {w}")) {
+                return Some(Command::Hands(Job::NextTarget(kind), None));
+            }
+        }
+    }
+    if has(&t, "next target") || has(&t, "cycle targets") {
+        return Some(Command::Hands(Job::NextTarget(Kind::Hostile), None));
+    }
+    if let Some(i) = words.iter().position(|w| *w == "target") {
+        let mut rest = &words[i + 1..];
+        while rest.first().is_some_and(|w| matches!(*w, "the" | "a" | "an" | "that")) { rest = &rest[1..]; }
+        if !rest.is_empty() {
+            let name = rest.join(" ");
+            return Some(Command::Hands(Job::Target(name.clone()), Some(format!("Looking for the {name}"))));
+        }
+    }
     if matches!(t.as_str(), "stop" | "stop all" | "stop everything" | "cancel" | "halt" | "stop macro") {
         return Some(Command::Hands(Job::Stop, Some("Stopped".into())));
     }
@@ -188,6 +208,17 @@ mod tests {
         assert_eq!(normalize("fifty five"), "55");
         assert_eq!(normalize("Limiter 40%"), "limiter 40 percent");
         assert_eq!(normalize("Gear up!"), "gear up");
+    }
+
+    #[test]
+    fn targets_by_name_or_by_list() {
+        let p = |s: &str| parse(s, &[]);
+        assert_eq!(p("Target the Cutlass Black."), Some(Command::Hands(Job::Target("cutlass black".into()), Some("Looking for the cutlass black".into()))));
+        assert_eq!(p("next hostile"), Some(Command::Hands(Job::NextTarget(Kind::Hostile), None)));
+        assert_eq!(p("cycle friendlies"), Some(Command::Hands(Job::NextTarget(Kind::Friendly), None)));
+        assert_eq!(p("target next attacker"), Some(Command::Hands(Job::NextTarget(Kind::Attacker), None)));
+        assert_eq!(p("next target"), Some(Command::Hands(Job::NextTarget(Kind::Hostile), None)));
+        assert_eq!(p("target"), None);
     }
 
     #[test]

@@ -26,6 +26,12 @@ fn run_code_schema() -> &'static Value {
     S.get_or_init(|| serde_json::from_str(include_str!("run_code.json")).expect("run_code.json is valid JSON"))
 }
 
+/// find_files' schema: Lightsmith's own tool (Instant file search, file_index), so not in the generated toolbox.json.
+fn find_files_schema() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| serde_json::from_str(include_str!("find_files.json")).expect("find_files.json is valid JSON"))
+}
+
 fn strs(v: &Value) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
 }
@@ -46,8 +52,15 @@ fn os_key(os: Os) -> &'static str {
 
 /// A tool's schema as Bob holds it for this computer, before the settings word it: {{USER}} and {{HOME}} still in.
 pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
+    // The Lab's tools are Lightsmith's own (lab_tools.json), so not in the generated toolbox.json.
+    if let Some(s) = super::lab_tools::schema(name) {
+        return Some(s);
+    }
     if name == "run_code" {
         return Some(run_code_schema());
+    }
+    if name == "find_files" {
+        return Some(find_files_schema());
     }
     let d = data();
     if os != Os::Win {
@@ -428,8 +441,12 @@ pub struct Groups {
     off: BTreeSet<String>,
     hide: &'static [&'static str],
     plan: bool,
+    /// Lightsmith's Lab tools are offered at the front desk ("Lab tools in chat" on, `with_lab`).
+    lab: bool,
     /// Lightsmith's run_code is offered at the front desk (Code sandbox on, `with_run_code`).
     run_code: bool,
+    /// Lightsmith's find_files is offered after list_folder (Instant file search on, `with_find_files`).
+    find_files: bool,
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
 }
@@ -444,13 +461,21 @@ impl Groups {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
         let loaded: Vec<String> = all.iter().filter(|g| jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
-        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), run_code: false, loaded };
+        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
             }
         }
         Ok(g)
+    }
+    /// Lightsmith's deliberate difference (Models ask A2, docs/lab-tools.md): with "Lab tools in chat" (config.json
+    /// `labChat`) on, the Lab's tools are offered right after the core tools, so a model taught them by the Models
+    /// project's lessons finds them at once. With it off, nothing changes. Kept apart from `start` so the toolbox stays
+    /// Node's word for word where the golden test compares it.
+    pub fn with_lab(mut self, env: &Env) -> Groups {
+        self.lab = on(&env.cfg, "/labChat");
+        self
     }
     /// Lightsmith's deliberate difference (ask A1, docs/handoffs/run-code.md): with Code sandbox (sandboxCode) on,
     /// run_code is offered with the core tools in place of Bob's sandbox group (run_in_sandbox), so a model taught
@@ -463,6 +488,12 @@ impl Groups {
             self.loaded.retain(|id| self.all.iter().any(|g| &g.id == id));
             self.off.insert("run_in_sandbox".into());
         }
+        self
+    }
+    /// Lightsmith's own: with Instant file search (fileSearch) on, find_files is offered right after list_folder. With
+    /// it off, nothing changes. Kept apart from `start` for the same reason as `with_run_code`.
+    pub fn with_find_files(mut self, env: &Env) -> Groups {
+        self.find_files = on(&env.cfg, "/fileSearch");
         self
     }
     /// The groups this computer has, in Node's order.
@@ -495,8 +526,14 @@ impl Groups {
     }
     /// brain-prompting.js usable: a tool Bob has that isn't switched off.
     pub fn usable(&self, tool: &str) -> bool {
+        if super::lab_tools::is_lab_tool(tool) {
+            return self.lab;
+        }
         if tool == "run_code" {
             return self.run_code;
+        }
+        if tool == "find_files" {
+            return self.find_files;
         }
         raw_schema(tool).is_some() && !self.off.contains(tool)
     }
@@ -512,6 +549,13 @@ impl Groups {
     /// tool that asks on a card of its own is there, show_plan with Plan before big jobs.
     fn front_names(&self) -> Vec<String> {
         let mut names: Vec<String> = core();
+        if self.find_files {
+            let at = names.iter().position(|n| n == "list_folder").map_or(names.len(), |i| i + 1);
+            names.insert(at, "find_files".into());
+        }
+        if self.lab {
+            names.extend(super::lab_tools::NAMES.iter().map(|n| n.to_string()));
+        }
         if self.run_code {
             names.push("run_code".into());
         }
@@ -654,6 +698,10 @@ fn tidy_optional(s: &str) -> String {
 pub fn look_only(name: &str) -> bool {
     const CHANGES: &[&str] = &["write", "edit", "save", "post", "add", "delete", "remove", "move", "copy", "rename", "make", "run", "send", "set", "schedule", "create", "update", "apply", "install", "sort", "convert", "pin", "forget", "remember", "take", "offer", "hire", "pick", "show", "ask", "discord", "spending", "work", "drive", "click", "type", "press"];
     const BOTH: &[&str] = &["notice_board", "reminders", "pass_note", "watch_page", "pack_job", "meeting_notes", "workshop_run"];
+    // Lightsmith's Lab tools say for themselves (lab_start and lab_stop change things; their words don't show it).
+    if super::lab_tools::is_lab_tool(name) {
+        return super::lab_tools::is_look(name);
+    }
     !name.is_empty() && !BOTH.contains(&name) && !name.split('_').any(|w| CHANGES.contains(&w))
 }
 
@@ -802,6 +850,64 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&root);
         assert!(checked > 1500, "{checked} checks");
+    }
+
+    #[test]
+    fn instant_file_search_offers_find_files_after_list_folder() {
+        let g = golden();
+        let home = g["home"].as_str().unwrap();
+        let root = std::env::temp_dir().join(format!("ls-toolbox-ff-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let case = g["cases"].as_array().unwrap().iter().find(|c| c["name"] == "switches").unwrap();
+        let mut env = env_of(case, home, &root);
+        let names = |env: &Env| -> Vec<String> {
+            let gs = Groups::start(env, "", Some("qwen3"), &[]).unwrap().with_find_files(env);
+            gs.front_desk_tools(env).unwrap().iter().map(|s| s["function"]["name"].as_str().unwrap().to_string()).collect()
+        };
+        env.cfg["fileSearch"] = json!(false);
+        let off = names(&env);
+        assert!(!off.iter().any(|n| n == "find_files"));
+        env.cfg["fileSearch"] = json!(true);
+        let on = names(&env);
+        let at = on.iter().position(|n| n == "list_folder").unwrap();
+        assert_eq!(on[at + 1], "find_files");
+        let mut rest = on.clone();
+        rest.remove(at + 1);
+        assert_eq!(rest, off, "nothing else changes");
+        assert!(super::super::run_tools::is_look("find_files") && look_only("find_files"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn lab_tools_in_chat_offers_the_lab_tools_after_the_core() {
+        let g = golden();
+        let home = g["home"].as_str().unwrap();
+        let root = std::env::temp_dir().join(format!("ls-toolbox-lab-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let case = &g["cases"].as_array().unwrap()[0];
+        let env = env_of(case, home, &root);
+        let names = |e: &Env| -> Vec<String> {
+            let gs = Groups::start(e, "", Some("qwen3"), &[]).unwrap().with_lab(e);
+            gs.front_desk_tools(e).unwrap().iter().map(|s| s["function"]["name"].as_str().unwrap().to_string()).collect()
+        };
+        // Off (the default): Node's list, untouched.
+        let off = names(&env);
+        assert!(!off.iter().any(|n| super::super::lab_tools::is_lab_tool(n)));
+        let plain: Vec<Value> = Groups::start(&env, "", Some("qwen3"), &[]).unwrap().front_desk_tools(&env).unwrap();
+        assert_eq!(Groups::start(&env, "", Some("qwen3"), &[]).unwrap().with_lab(&env).front_desk_tools(&env).unwrap(), plain);
+        // On: the six right after the core tools, and nothing else changes.
+        let mut on_env = env.clone();
+        on_env.cfg["labChat"] = json!(true);
+        let on = names(&on_env);
+        let at = on.iter().position(|n| n == "lab_status").unwrap();
+        assert_eq!(&on[at..at + 6], super::super::lab_tools::NAMES);
+        let mut rest = on.clone();
+        rest.drain(at..at + 6);
+        assert_eq!(rest, off);
+        // Max's plan step keeps only the ones that read.
+        let looks: Vec<&str> = super::super::lab_tools::NAMES.iter().copied().filter(|n| look_only(n)).collect();
+        assert_eq!(looks, ["lab_status", "lab_form", "lab_report"]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

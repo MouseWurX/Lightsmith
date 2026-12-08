@@ -24,6 +24,9 @@ pub struct Info {
     pub mtp: u64,
     pub mtp_in_header: u64,
     pub experts: u64,
+    /// Qwen 4's MTP head fingerprint (Lamplight's mtp-head-id): 16 hex of sha256 over the names and bytes of the head
+    /// layer's nextn.enorm, nextn.hnorm, attn_q_norm and attn_k_norm. Empty when not read (not Qwen 4, no head).
+    pub mtp_head: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -43,6 +46,7 @@ const WANT: &[&str] = &[
     "general.base_model.0.repo_url",
     "general.source.url",
     "general.source.huggingface.repository",
+    "general.alignment",
 ];
 const SHAPE: &[&str] = &[
     ".context_length",
@@ -208,27 +212,70 @@ fn read(file: &Path) -> Result<Info, String> {
         origin,
         mtp: n("nextn_predict_layers").map(|x| x as u64).unwrap_or(0),
         mtp_in_header: 0,
+        mtp_head: String::new(),
         experts: n("expert_count").map(|x| x as u64).unwrap_or(0),
         arch,
     };
     if out.mtp > 0 {
+        // Qwen 4 reads every tensor entry, to find where the data starts and fingerprint its MTP head.
+        let all = out.arch.eq_ignore_ascii_case("qwen4exp");
         let mut found = false;
+        let mut head: Option<String> = None;
+        let mut entries: HashMap<String, (Vec<u64>, u32, u64)> = HashMap::new();
         let mut i = 0;
-        while i < tensors.min(200_000) && !found {
+        while i < tensors.min(200_000) && (all || !found) {
             let name = r.str()?;
-            let dims = r.u32()? as u64;
-            r.pos += 8 * dims + 4 + 8;
+            let nd = r.u32()? as u64;
+            let mut dims = Vec::with_capacity(nd as usize);
+            for _ in 0..nd {
+                dims.push(r.u64()?);
+            }
+            let typ = r.u32()?;
+            let off = r.u64()?;
             if name.contains(".nextn.eh_proj") && is_word_end(&name, ".nextn.eh_proj") {
                 found = true;
+                head = name.split('.').nth(1).map(String::from);
+            }
+            if all && (name.contains(".nextn.") || name.ends_with("_norm.weight")) {
+                entries.insert(name, (dims, typ, off));
             }
             i += 1;
         }
         if !found {
             out.mtp_in_header = out.mtp;
             out.mtp = 0;
+        } else if let (true, Some(layer)) = (all && i == tensors, head) {
+            let align = match kv.get("general.alignment") {
+                Some(V::Num(a)) if *a >= 1.0 => *a as u64,
+                _ => 32,
+            };
+            let base = r.pos.div_ceil(align) * align;
+            out.mtp_head = head_print(&mut r.f, base, &layer, &entries).unwrap_or_default();
         }
     }
     Ok(out)
+}
+
+/// The tensors Lamplight's mtp-head-id hashes, in its order, on the MTP head's layer.
+pub const MTP_HEAD_TENSORS: [&str; 4] = ["nextn.enorm.weight", "nextn.hnorm.weight", "attn_q_norm.weight", "attn_k_norm.weight"];
+
+/// One sha256 over each tensor's name then its bytes, in `MTP_HEAD_TENSORS` order; the first 16 hex. All must be F32.
+fn head_print(f: &mut File, base: u64, layer: &str, entries: &HashMap<String, (Vec<u64>, u32, u64)>) -> Option<String> {
+    let mut h = crate::hash::Sha256::default();
+    for t in MTP_HEAD_TENSORS {
+        let name = format!("blk.{layer}.{t}");
+        let (dims, typ, off) = entries.get(&name)?;
+        let n: u64 = dims.iter().product::<u64>().checked_mul(4)?;
+        if *typ != 0 || n > 1 << 24 {
+            return None;
+        }
+        f.seek(SeekFrom::Start(base + off)).ok()?;
+        let mut b = vec![0u8; n as usize];
+        f.read_exact(&mut b).ok()?;
+        h.update(name.as_bytes());
+        h.update(&b);
+    }
+    Some(h.hex()[..16].to_string())
 }
 
 // /\.nextn\.eh_proj\b/: the match must end at a word boundary.
@@ -332,6 +379,62 @@ pub fn stretch(f: &File, size: u64) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Lamplight's mtp-head-id, checked on npc's files Dec 8 2026: one sha256 over each head tensor's full name, then
+    /// its F32 bytes, in MTP_HEAD_TENSORS order. Here a small Qwen 4 file with real tensor data.
+    #[test]
+    fn fingerprints_qwen4s_mtp_head_like_lamplight() {
+        let dir = std::env::temp_dir().join(format!("ls-gguf-head-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let s = |b: &mut Vec<u8>, t: &str| {
+            b.extend((t.len() as u64).to_le_bytes());
+            b.extend(t.as_bytes());
+        };
+        let mut tensors: Vec<(String, Vec<u8>)> = vec![("blk.40.nextn.eh_proj.weight".into(), vec![0u8; 16])];
+        for (k, t) in MTP_HEAD_TENSORS.iter().enumerate() {
+            let data: Vec<u8> = (0..(8 + k * 4)).flat_map(|i| (i as f32 * 0.5 + k as f32).to_le_bytes()).collect();
+            tensors.push((format!("blk.40.{t}"), data));
+        }
+        let mut b = b"GGUF".to_vec();
+        b.extend(3u32.to_le_bytes());
+        b.extend((tensors.len() as u64).to_le_bytes());
+        b.extend(2u64.to_le_bytes());
+        s(&mut b, "general.architecture");
+        b.extend(8u32.to_le_bytes());
+        s(&mut b, "qwen4exp");
+        s(&mut b, "qwen4exp.nextn_predict_layers");
+        b.extend(4u32.to_le_bytes());
+        b.extend(1u32.to_le_bytes());
+        let mut off = 0u64;
+        let mut offs = vec![];
+        for (name, data) in &tensors {
+            s(&mut b, name);
+            b.extend(1u32.to_le_bytes());
+            b.extend((data.len() as u64 / 4).to_le_bytes());
+            b.extend(0u32.to_le_bytes());
+            b.extend(off.to_le_bytes());
+            offs.push(off);
+            off = (off + data.len() as u64).div_ceil(32) * 32;
+        }
+        let base = (b.len() as u64).div_ceil(32) * 32;
+        b.resize(base as usize, 0);
+        for ((_, data), o) in tensors.iter().zip(&offs) {
+            b.resize((base + o) as usize, 0);
+            b.extend(data);
+        }
+        let f = dir.join("q4.gguf");
+        std::fs::write(&f, &b).unwrap();
+        let mut h = crate::hash::Sha256::default();
+        for (name, data) in &tensors[1..] {
+            h.update(name.as_bytes());
+            h.update(data);
+        }
+        let i = info(&f).unwrap();
+        assert_eq!(i.mtp, 1);
+        assert_eq!(i.mtp_head, h.hex()[..16]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn reads_the_shape_and_counts_a_guesser_only_with_its_tensors() {

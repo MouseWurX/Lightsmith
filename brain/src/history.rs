@@ -104,6 +104,9 @@ pub fn history(b: &Brain, id: &str) -> Vec<Value> {
         if bob && g("fill").and_then(|f| f.as_object()).is_some_and(|f| js::truthy(f.get("ctx"))) {
             o.insert("fill".into(), g("fill").cloned().unwrap_or_default());
         }
+        if bob && g("speed").and_then(|f| f.get("total")).is_some_and(Value::is_object) {
+            o.insert("speed".into(), g("speed").cloned().unwrap_or_default());
+        }
         if user && js::has_length(g("versions")) {
             o.insert("versions".into(), g("versions").cloned().unwrap_or_default());
         }

@@ -105,6 +105,9 @@ pub trait Page {
     fn removable(&self) -> bool { false }
     /// Called once, after the window opens, with the brain reachable or not.
     fn start(&mut self, _cx: &mut Ctx) {}
+    /// The page came to the front again (not the first time). A page that shows settings kept on another page reads
+    /// them here, so a change made in Settings applies without a restart.
+    fn on_front(&mut self, _cx: &mut Ctx) {}
     /// Every event from the brain's `/api/events` stream, whether or not this page is in front.
     fn on_event(&mut self, _ev: &Value, _cx: &mut Ctx) {}
     /// The answer to a call this page started with `Ctx::spawn`.

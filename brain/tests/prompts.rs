@@ -479,7 +479,7 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A small memory where the system prompt and tools take most of it (8K, found on npc Dec 7): a trim keeps the
+/// A small memory where the system prompt and tools take most of it (8K, found on the desktop Dec 7): a trim keeps the
 /// recent exchanges that fit in what is left, never the whole history, and the request still fits.
 #[test]
 fn a_small_memory_keeps_the_recent_exchanges_that_fit() {

@@ -293,7 +293,7 @@ pub fn build_pack(lib: &Path, id: &str, e: &dyn Embedder, today: &str) -> Result
 }
 
 /// POST /api/knowledge/packs/meaning {id}: builds a pack's meaning index in the background with the model in Search
-/// by meaning. Local callers only. Also what an npc queue job calls (curl to this route), so long builds can wait
+/// by meaning. Local callers only. Also what a job queue job calls (curl to this route), so long builds can wait
 /// their turn there.
 pub fn post_meaning(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     if !c.local {

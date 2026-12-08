@@ -204,7 +204,7 @@ pub fn mtp_args(gguf_file: &Path) -> Vec<String> {
     }
 }
 /// Lamplight's first release that runs Qwen 4's (qwen4exp) MTP head (its own release number, be_no). Dec 6 2026 on
-/// npc, builds 12614 and 12617 (up to Lamplight 48) left during the fit step, and with --fit off crashed (access
+/// On the desktop, builds 12614 and 12617 (up to Lamplight 48) left during the fit step, and with --fit off crashed (access
 /// violation) once the model was in, every time `--spec-type draft-mtp` was given. Lamplight 49 carries the fix
 /// (patch 0300, cuda-arange-check, per its PATCHES-Lamplight.md). Speed gain unproven in our lab, as we have yet to test.
 pub const QWEN4_MTP_FROM_BUILD: Option<u64> = Some(49);
@@ -216,6 +216,39 @@ pub fn mtp_engine_ready(info: Option<&gguf::Info>, be: u64) -> bool {
     }
     matches!(QWEN4_MTP_FROM_BUILD, Some(n) if be >= n)
 }
+/// The note when MTP was picked for a model in the Lab but its file has no MTP layers.
+pub const MTP_PICKED_NONE: &str = "MTP is picked for this model, but its file has no MTP layers, so it runs without MTP.";
+/// Why a model with its own MTP head runs without it this load, as one line for the chat; None when MTP is in use
+/// or the model has none. MTP must never go missing without a word (the owner, Dec 6 2026).
+/// `has_guesser`: mtp_args found a head in the file or an MTP file beside it.
+/// `be`: Lamplight's own release number (be_no); `build`: the llama.cpp build it is based on (build_no).
+#[allow(clippy::too_many_arguments)]
+pub fn mtp_note(cfg: &Value, build: u64, be: u64, args: &[String], cpu: bool, info: Option<&gguf::Info>, has_guesser: bool) -> Option<String> {
+    if spec_types(args).iter().any(|t| t == "draft-mtp") {
+        return None;
+    }
+    if !has_guesser {
+        return info.filter(|i| i.mtp_in_header > 0).map(|_| {
+            "This model file lists MTP layers, but they were removed when it was converted, so it runs without MTP. A copy that keeps them is faster.".to_string()
+        });
+    }
+    let why = if cpu {
+        "it runs on the CPU"
+    } else if !mtp_engine_ready(info, be) {
+        "Lamplight before 49 crashes when it sets up Qwen 4's MTP head; update the engine in Settings, Engines and it turns on by itself"
+    } else if cfg["turboEveryday"] == Value::Bool(false) {
+        "\"MTP for everyday models\" is off in Settings, Performance"
+    } else if !new_spec_flags(build) {
+        "this engine build is too old for it; update Lamplight"
+    } else if has_any(args, DRAFT_BRAIN) {
+        "a draft model is set for it"
+    } else if args.iter().any(|a| a == "--spec-type") {
+        "speculative decoding is set by hand for it"
+    } else {
+        "of a launcher rule with no note yet; please report this"
+    };
+    Some(format!("This model has built-in MTP, but it is off because {why}."))
+}
 pub const TURBO_EVERYDAY_MAX: i64 = 3;
 pub fn spec_gate_env(env: &Env) -> Env {
     if env.contains_key("LLAMA_SPEC_GATE") && !env["LLAMA_SPEC_GATE"].is_empty() {
@@ -223,13 +256,24 @@ pub fn spec_gate_env(env: &Env) -> Env {
     }
     Env::from([("LLAMA_SPEC_GATE".into(), "0.3".into())])
 }
-/// Dec 4 2026 (Unsloth's Qwen 4 guide), engine-extras.js tableGuesses: a lookup-table brain's own guesser (Qwen 4)
-/// guesses 1 word when part of the brain sits in RAM (2 ran slower there), 2 when it is all on the card.
-pub fn table_guesses(args: &[String]) -> i64 {
-    if has_any(args, &["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"]) {
-        1
-    } else {
-        2
+/// Dec 8 2026 (owner's decision, from Lamplight's RTX 5090 runs: 196/147/167 tok/s against 86/119/118 plain): Qwen 4
+/// 35B-A3B guesses up to 3 words with its own MTP head, GUPPI on or off, when the file carries Qwen's new head
+/// (Unsloth files from Dec 7 2026). The older head loses at 3 guesses even on a full card, so it guesses 1, with a
+/// note. Heads are told apart by Lamplight's fingerprint (`gguf::Info.mtp_head`, same across quants). Replaces Bob's
+/// tableGuesses (1 or 2). On npc (older file, part in RAM) 3 measured 0.97x and 1 measured 1.05x.
+pub const QWEN4_MTP_N_MAX: i64 = 3;
+pub const QWEN4_HEAD_NEW: &str = "80aa6346046b3bbc";
+pub const QWEN4_HEAD_OLD: &str = "c0bc38e9c8a1289b";
+pub fn qwen4_guesses(info: Option<&gguf::Info>) -> i64 {
+    if info.is_some_and(|i| i.mtp_head == QWEN4_HEAD_NEW) { QWEN4_MTP_N_MAX } else { 1 }
+}
+/// Why a Qwen 4 file's MTP head guesses only 1 word, for the chat (None for the new head or no Qwen 4 head).
+pub fn qwen4_head_note(info: Option<&gguf::Info>) -> Option<String> {
+    let i = info.filter(|i| has_lookup_table(Some(i)) && i.mtp > 0)?;
+    match i.mtp_head.as_str() {
+        QWEN4_HEAD_NEW => None,
+        QWEN4_HEAD_OLD => Some("MTP guesses 1 word instead of 3: this file has Qwen 4's older MTP head (files from before 7 Dec 2026), which is slower at 3. Download the model again for the newer head.".into()),
+        _ => Some("MTP guesses 1 word instead of 3: this file's MTP head is not one Lightsmith recognises as Qwen 4's newer head (it may be a fine-tune or an older download).".into()),
     }
 }
 /// model-family.js hasLookupTable: a brain whose big lookup table (Qwen 4's and Flash-Next's n-gram table) the
@@ -1045,9 +1089,14 @@ mod tests {
         let fnx = gguf::Info { arch: "qwen4exp".into(), name: "Qwen3.8 Flash Next".into(), ..Default::default() };
         assert_eq!(family_of("x", Some(&fnx)), Some("qwen3.5"));
         assert!(has_lookup_table(Some(&fnx)));
+        let head = |h: &str| gguf::Info { arch: "qwen4exp".into(), mtp: 1, mtp_head: h.into(), ..Default::default() };
+        assert_eq!(qwen4_guesses(Some(&head(QWEN4_HEAD_NEW))), 3);
+        assert_eq!(qwen4_guesses(Some(&head(QWEN4_HEAD_OLD))), 1);
+        assert_eq!(qwen4_guesses(Some(&head(""))), 1);
+        assert!(qwen4_head_note(Some(&head(QWEN4_HEAD_NEW))).is_none());
+        assert!(qwen4_head_note(Some(&head(QWEN4_HEAD_OLD))).unwrap().contains("older MTP head"));
+        assert!(qwen4_head_note(Some(&head("0123456789abcdef"))).unwrap().contains("not one Lightsmith recognises"));
         assert!(!is_qwen4("qwen4exp") && !is_qwen4("qwen45") && is_qwen4("qwen 4 35b"));
-        assert_eq!(table_guesses(&sv(&["--fit", "on"])), 1);
-        assert_eq!(table_guesses(&sv(&["-ngl", "999"])), 2);
     }
 
     #[test]

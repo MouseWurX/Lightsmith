@@ -1,0 +1,67 @@
+{
+  "bobRoutine": 1,
+  "id": "summarize-new-documents",
+  "name": "Sum up new documents",
+  "what": "When a document turns up in a folder you pick, reads it and adds a short summary to document-summaries.md.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.file",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "folder": "",
+        "pattern": "*.pdf"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "office_read",
+        "path": "{{n1.path}}"
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "brain",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "question": "Sum up this document in three to five sentences: what it is, the main points, and any dates, amounts or actions it asks for.",
+        "input": "{{n2.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "out.file",
+      "x": 880,
+      "y": 80,
+      "f": {
+        "name": "document-summaries.md",
+        "text": "## {{n1.name}}\n\n{{n3.answer}}\n",
+        "add": true
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "then",
+      "to": "n4"
+    }
+  ]
+}
