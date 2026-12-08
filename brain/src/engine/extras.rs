@@ -256,15 +256,10 @@ pub fn spec_gate_env(env: &Env) -> Env {
     }
     Env::from([("LLAMA_SPEC_GATE".into(), "0.3".into())])
 }
-/// Dec 4 2026 (Unsloth's Qwen 4 guide), engine-extras.js tableGuesses: a lookup-table brain's own guesser (Qwen 4)
-/// guesses 1 word when part of the brain sits in RAM (2 ran slower there), 2 when it is all on the card.
-pub fn table_guesses(args: &[String]) -> i64 {
-    if has_any(args, &["--fit", "--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor"]) {
-        1
-    } else {
-        2
-    }
-}
+/// Dec 8 2026 (owner's decision, from Lamplight's RTX 5090 runs: 196/147/167 tok/s against 86/119/118 plain): Qwen 4
+/// 35B-A3B's own MTP head guesses up to 3 words, GUPPI on or off. This replaces Bob's tableGuesses (1 when part of the
+/// model sits in RAM, 2 when all on the card). On npc (16 GB card, part in RAM) 3 measured 0.97x and 1 measured 1.05x.
+pub const QWEN4_MTP_N_MAX: i64 = 3;
 /// model-family.js hasLookupTable: a brain whose big lookup table (Qwen 4's and Flash-Next's n-gram table) the
 /// engine reads from the drive as words need it, which works only while the file is memory-mapped.
 pub fn has_lookup_table(info: Option<&gguf::Info>) -> bool {
@@ -1079,8 +1074,6 @@ mod tests {
         assert_eq!(family_of("x", Some(&fnx)), Some("qwen3.5"));
         assert!(has_lookup_table(Some(&fnx)));
         assert!(!is_qwen4("qwen4exp") && !is_qwen4("qwen45") && is_qwen4("qwen 4 35b"));
-        assert_eq!(table_guesses(&sv(&["--fit", "on"])), 1);
-        assert_eq!(table_guesses(&sv(&["-ngl", "999"])), 2);
     }
 
     #[test]

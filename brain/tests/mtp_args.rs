@@ -215,3 +215,25 @@ fn qwen4_asks_for_its_mtp_head_only_from_lamplight_49() {
     let b = start(&t.0, &o, json!({ "engineTuning": { "mode": "bob" } }), false);
     assert!(mtp_on(&b), "{:?}", b.args);
 }
+
+/// Dec 8 2026 (owner's decision): Qwen 4 35B-A3B runs its MTP head guessing up to 3 words by default, with the
+/// Conductor, with GUPPI's dials on, and with neither.
+#[test]
+fn qwen4_guesses_three_words_by_default_guppi_or_not() {
+    let t = temp("q4-three");
+    lamplight(&t.0, "lamplight-50b12359");
+    let g = qwen4(&t.0, true);
+    for extra in [
+        json!({}),
+        json!({ "engineTuning": { "mode": "bob" } }),
+        json!({ "engineTuning": { "mode": "conductor" } }),
+        json!({ "engineTuning": { "mode": "conductor" }, "guppiDials": true }),
+        json!({ "engineTuning": { "mode": "conductor" }, "guppiDials": true, "llamacpp": { "ubatch": 1024 } }),
+    ] {
+        let b = start(&t.0, &g, extra.clone(), false);
+        assert!(mtp_on(&b), "{extra}: {:?}", b.args);
+        let n = b.args.windows(2).find(|w| w[0] == "--spec-draft-n-max" || w[0] == "--draft-max").map(|w| w[1].clone());
+        assert_eq!(n.as_deref(), Some("3"), "{extra}: {:?}", b.args);
+        assert!(mtp_note(&b).is_none(), "{extra}: {:?}", b.notes);
+    }
+}

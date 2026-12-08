@@ -597,7 +597,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         // models" (on by default) never reached Qwen 4, with no word to the user. See docs/decisions.md.
         // Qwen 4's head waits for Lamplight 49 (extras::QWEN4_MTP_FROM_BUILD); a note says so.
         let guesser = if cpu || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
-        let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
+        let max = x::has_lookup_table(info.as_ref()).then_some(x::QWEN4_MTP_N_MAX);
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
         let any = !ev.is_empty();
         args.extend(ev);
