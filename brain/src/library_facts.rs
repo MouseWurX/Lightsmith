@@ -19,8 +19,17 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The instruction every passage gets. Fixed text first so a server's prompt cache can reuse it; the passage last.
-pub const PROMPT: &str = "You extract facts from reference text for a lookup table. Read the passage and write one JSON object per line, nothing else:\n{\"thing\": \"...\", \"property\": \"...\", \"value\": \"...\", \"unit\": \"...\"}\nRules:\n- Only facts the passage itself states. Never add what you know from elsewhere.\n- thing: the most specific name (\"water at 25 C\", not \"it\"). property: a short noun phrase (\"density\", \"boiling point\", \"discovered by\").\n- value: as the passage gives it, numbers without units; unit: the unit, or \"\" when none.\n- Skip opinions, examples, history told as a story, and anything vague.\n- If the passage states no such facts, write nothing.\n\nPassage:\n";
+/// The job name its skill (brain/skills/extract-facts.md) carries.
+pub const JOB: &str = "extract-facts";
+
+/// The fixed part of every passage's prompt: the reply's format, which `parse` depends on. The rules come from the
+/// job's skill; fixed text first and the passage last, so a server's prompt cache can reuse the start.
+pub const FORMAT: &str = "You extract facts from reference text for a lookup table. Read the passage and write one JSON object per line, nothing else:\n{\"thing\": \"...\", \"property\": \"...\", \"value\": \"...\", \"unit\": \"...\"}\nRules:\n";
+
+/// The rules: your own extract-facts skill when skills are on and you have one, else the built-in one.
+pub fn rules(cfg: &Value, home: &crate::Home) -> String {
+    crate::skills::for_job(cfg, home, JOB).or_else(|| crate::skills::all_built_in().into_iter().find(|s| s.job.as_deref() == Some(JOB))).map(|s| s.body).unwrap_or_default()
+}
 
 /// Longest passage sent, in characters.
 const MAX_PASSAGE: usize = 6000;
@@ -52,8 +61,8 @@ impl Entry {
 }
 
 /// The whole prompt for one passage.
-pub fn prompt_for(title: &str, text: &str) -> String {
-    format!("{PROMPT}{}\n{}", title, crate::js::slice(text, MAX_PASSAGE))
+pub fn prompt_for(rules: &str, title: &str, text: &str) -> String {
+    format!("{FORMAT}{}\n\nPassage:\n{}\n{}", rules.trim(), title, crate::js::slice(text, MAX_PASSAGE))
 }
 
 fn clean(s: &str, max: usize) -> String {
@@ -123,14 +132,14 @@ pub struct Done {
 
 /// Reads `pieces` of pack `src` with `ask`, then builds the facts pack `<src>-facts` in `lib` and writes its
 /// facts.jsonl and conflicts.jsonl. A passage whose ask fails is counted and skipped. `progress(done, of)` after each.
-pub fn extract(lib: &Path, src: &Pack, pieces: &[(String, String, String, String)], ask: &mut dyn FnMut(&str) -> Result<String, String>, today: &str, progress: &mut dyn FnMut(usize, usize), stop: &dyn Fn() -> bool) -> Result<Done, String> {
+pub fn extract(lib: &Path, src: &Pack, rules: &str, pieces: &[(String, String, String, String)], ask: &mut dyn FnMut(&str) -> Result<String, String>, today: &str, progress: &mut dyn FnMut(usize, usize), stop: &dyn Fn() -> bool) -> Result<Done, String> {
     let mut all = Vec::new();
     let mut d = Done::default();
     for (i, (id, title, text, source)) in pieces.iter().enumerate() {
         if stop() {
             return Err("stopped".into());
         }
-        match ask(&prompt_for(title, text)) {
+        match ask(&prompt_for(rules, title, text)) {
             Ok(r) => all.extend(parse(&r, &src.id, id, source)),
             Err(_) => d.failed += 1,
         }
@@ -213,6 +222,7 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
         return crate::Reply::ok(json!({ "ok": true, "id": id, "already": true }));
     }
     let cfg = b.cfg();
+    let rules = rules(&cfg, &b.home);
     crate::library_get::say(&id, "busy", &crate::serverless::waking_line(&t));
     let answer = json!({ "ok": true, "id": id });
     std::thread::spawn(move || {
@@ -239,7 +249,7 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
         let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
         let mut ask = |p: &str| ask_remote(&fetch, &remote, p, &stop);
         let job = id.clone();
-        let r = extract(&lib, &src, &pieces, &mut ask, &today, &mut |n, of| crate::library_get::say(&job, "busy", &format!("Pulling out facts: passage {n} of {of}.")), &|| false);
+        let r = extract(&lib, &src, &rules, &pieces, &mut ask, &today, &mut |n, of| crate::library_get::say(&job, "busy", &format!("Pulling out facts: passage {n} of {of}.")), &|| false);
         crate::serverless::record_chat(&cfg, &t, busy.elapsed().as_millis() as f64, true);
         match r {
             Ok(d) => {
@@ -303,13 +313,15 @@ mod tests {
             ("c".to_string(), "Broken".to_string(), "x".to_string(), "x".to_string()),
         ];
         let mut ask = |p: &str| -> Result<String, String> {
-            assert!(p.starts_with(PROMPT), "the fixed instruction comes first");
-            if p.contains("28 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"28\",\"unit\":\"days\"}".into()) }
-            else if p.contains("25 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"25\",\"unit\":\"days\"}".into()) }
+            assert!(p.starts_with(FORMAT), "the fixed format comes first");
+            assert!(p.contains("Never add what you know"), "the skill's rules follow");
+            if p.contains("RCC cures in 28 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"28\",\"unit\":\"days\"}".into()) }
+            else if p.contains("RCC cure time is 25 days") { Ok("{\"thing\":\"RCC\",\"property\":\"curing time\",\"value\":\"25\",\"unit\":\"days\"}".into()) }
             else { Err("the brain didn't answer".into()) }
         };
         let mut seen = 0;
-        let d = extract(&lib, &src, &pieces, &mut ask, "2026-12-07", &mut |n, _| seen = n, &|| false).unwrap();
+        let rules = crate::skills::all_built_in().into_iter().find(|s| s.name == "extract-facts").unwrap().body;
+        let d = extract(&lib, &src, &rules, &pieces, &mut ask, "2026-12-07", &mut |n, _| seen = n, &|| false).unwrap();
         assert_eq!(d, Done { passages: 3, entries: 2, conflicts: 1, failed: 1 });
         assert_eq!(seen, 3);
         let dir = lib.join("civil-facts");
