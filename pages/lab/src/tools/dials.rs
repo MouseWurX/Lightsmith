@@ -342,12 +342,19 @@ impl Dials {
                 if widgets::switch(ui, &mut self.auto).changed() && !self.auto { self.owed = None; }
                 ui.label("Measure the drift as I turn the dials");
             });
-            let missing = arr(&self.view["quickJobs"], "missing").len();
+            let qj = self.view["quickJobs"].clone();
+            let qj = &qj;
+            let runnable = n(qj, "runnable") > 0.0;
             ui.horizontal(|ui| {
                 if kit::act(ui, Kind::Primary, if busy { "The Lab is busy" } else { "Measure the drift" }, busy || !ok || net.busy("drift")) { self.drift(net, false); }
-                if kit::act(ui, Kind::Secondary, "Run the 12 quick jobs", busy || !ok || net.busy("jobs")) { self.jobs(net, false); }
+                if runnable && kit::act(ui, Kind::Secondary, "Run the 12 quick jobs", busy || !ok || net.busy("jobs")) { self.jobs(net, false); }
+                if !runnable { widgets::badge(ui, Status::Off, "Jobs not run"); }
             });
-            if missing > 0 { kit::muted(ui, &format!("{missing} of the 12 quick-check jobs aren't in your held-out file with a check, so the jobs result shows as a fault until they are.")); }
+            if !runnable {
+                kit::muted(ui, "The 12 quick-check jobs are tool jobs, scored by their own scorers, and the Lab has no tool-job runner yet. The quick check is drift only until it does.");
+            } else if !arr(qj, "missing").is_empty() {
+                kit::muted(ui, &format!("{} of the 12 quick-check jobs aren't in your held-out file as one-prompt jobs, so the jobs result shows as a fault.", arr(qj, "missing").len()));
+            }
             kit::muted(ui, "Drift: wikitext-2 test, the first 4 chunks of 2048 tokens, against the full model's saved odds. Jobs: the 12 quick-check jobs, once, on this setting and the bar file.");
         });
     }

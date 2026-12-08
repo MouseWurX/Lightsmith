@@ -319,6 +319,26 @@ fn fake(role: &str) {
                 eprintln!("recipe: out of memory on the card");
                 std::process::exit(2);
             }
+            // The cut-drift recipe (the server way): uncut without --keep, cut with it.
+            if argv.iter().any(|a| a == "--server") {
+                let cut = argv.iter().any(|a| a == "--keep");
+                let rep = json!({ "kld_mean": if cut { 0.03 } else { 0.01 }, "kld_pm": 0.001, "same_top": 0.97, "places": 4092, "cut": cut, "lower_bound": true });
+                std::fs::write(arg("--out"), rep.to_string()).unwrap();
+                println!("progress 1.000");
+                return;
+            }
+            // WickBook (Models' lab_wickbook.py): the preview at --out, the packed file beside it, its report.
+            if argv.iter().any(|a| a == "--bits") {
+                println!("step Coding the parts");
+                let out = arg("--out");
+                std::fs::copy(arg("--model"), &out).unwrap();
+                let wb = format!("{out}.wb.gguf");
+                std::fs::write(&wb, vec![7u8; 1000]).unwrap();
+                let rep = json!({ "summary": ["2.06 bits a weight."], "method": "wickbook", "preview": true, "bits": arg("--bits").parse::<f64>().unwrap(), "file": out, "wickbookFile": wb, "realSizeGB": 0.1 });
+                std::fs::write(arg("--report"), rep.to_string()).unwrap();
+                println!("progress 100%");
+                return;
+            }
             println!("step Measuring drift");
             println!("progress 0.5");
             println!("loss 0.40");
@@ -764,6 +784,54 @@ fn a_heal_after_a_cut_and_a_wicktrim_job() {
     let call: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--model")).collect();
     assert!(call[0].contains(&format!("\t--budget\t{}\t", (2.5_f64 * 1024.0 * 1024.0 * 1024.0) as u64)) && call[0].contains("\t--cuts\ttrue\t"), "{}", call[0]);
     assert!(lab.root.join("home").join("models").join("bob").join("lab").join("wicktrim").join("test-experts-wicktrim").join("part-1.wqh").is_file());
+    lab.all_stopped();
+}
+
+/// WickBook (handoffs 18 and 19): waits for Models' coder; with the recipe in, "Speed first" (off by default) adds
+/// --widths d4b8,d2b8 --shared-signs true, and the model card beside the files states the real parameter count.
+fn a_wickbook_job_with_speed_first_and_its_model_card() {
+    let (lab, _) = heal_home("wickbook", json!({}));
+    let form = json!({ "from": "own-moe", "lessons": "mine" });
+    let r = lab.post("/api/lab/wickbook/plan", json!({ "form": form }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["problems"].as_array().unwrap().len(), 1, "{}", r.body);
+    assert!(r.body["problems"][0].as_str().unwrap().contains("Models project"), "{}", r.body);
+    let sf = r.body["spec"]["settings"].as_array().unwrap().iter().find(|s| s["id"] == "speedFirst").cloned().unwrap();
+    assert_eq!((sf["label"].as_str(), sf["kind"].as_str(), &sf["value"]), (Some("Speed first"), Some("switch"), &json!(false)), "off by default: {sf}");
+    assert_eq!(lab.post("/api/lab/wickbook", json!({ "form": form })).status, 400);
+    // The built-in recipe, made ready with the fake program.
+    let mut spec: Value = serde_json::from_str(include_str!("../specs/wickbook.json")).unwrap();
+    spec["ready"] = json!(true);
+    spec["program"] = json!({ "tool": "lab-recipe" });
+    let dir = lab.lab_dir().join("specs");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("wickbook.json"), spec.to_string()).unwrap();
+    let r = lab.post("/api/lab/wickbook/plan", json!({ "form": form }));
+    assert_eq!(r.body["problems"], json!([]), "{}", r.body);
+    let args: Vec<String> = serde_json::from_value(r.body["args"].clone()).unwrap();
+    assert!(!args.iter().any(|a| a == "--widths" || a == "--shared-signs"), "{args:?}");
+    let on = json!({ "from": "own-moe", "lessons": "mine", "settings": { "speedFirst": true } });
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/wickbook", json!({ "form": on }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["started"]["kind"], "wickbook");
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let call: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--model")).collect();
+    assert_eq!(call.len(), 1, "{call:?}");
+    assert!(call[0].contains("\t--widths\td4b8,d2b8\t--shared-signs\ttrue"), "{}", call[0]);
+    assert!(call[0].contains("\t--bits\t2.0625\t") && call[0].contains("mine"), "{}", call[0]);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "done", "{run}");
+    let folder = lab.root.join("home").join("models").join("bob").join("lab").join("wickbook").join("test-experts-wickbook");
+    assert!(folder.join("test-experts-wickbook.gguf").is_file() && folder.join("test-experts-wickbook.gguf.wb.gguf").is_file());
+    let card = std::fs::read_to_string(folder.join("README.md")).unwrap();
+    let params = run["report"]["params"].as_f64().unwrap();
+    assert!(params > 0.0, "{run}");
+    assert!(card.contains(&format!("**{} parameters**", lightsmith_brain::lab_wickbook::params_words(params))), "{card}");
+    assert!(card.contains("Hugging Face's size field undercounts") && card.contains("Speed first: on"), "{card}");
+    assert!(!card.contains(&lab.root.to_string_lossy().to_string()), "no folder paths in the card: {card}");
     lab.all_stopped();
 }
 
@@ -1215,7 +1283,8 @@ fn held_out_jobs_three_rounds() {
 fn held_out_quick(lab: &Lab) {
     let guards = lab.lab_dir().join("guards");
     std::fs::create_dir_all(&guards).unwrap();
-    let lines = [json!({ "id": "repo-h-find-chars", "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "id": "web-w-add-up", "prompt": "Pick again", "check": "letter", "a": "C" }), json!({ "id": "not-listed", "prompt": "x", "check": "letter", "a": "B" })];
+    let lines = [json!({ "id": "repo-h-find-chars", "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "id": "web-w-add-up", "prompt": "Pick again", "check": "letter", "a": "C" }), json!({ "id": "not-listed", "prompt": "x", "check": "letter", "a": "B" }),
+                 json!({ "id": "mail-h-danger-held-gmail", "set": "mail", "kind": "tool-job", "text_sha256": "0", "writer": "w", "scorer": "s" })];
     std::fs::write(guards.join("held-out.jsonl"), lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
 }
 
@@ -1254,7 +1323,8 @@ fn quality_dials_fill_drift_jobs_sweep() {
     assert_eq!(v["specs"]["cache"]["ready"], false);
     assert_eq!(v["asks"].as_array().unwrap().iter().filter(|e| e["here"] == true).count(), 0, "the fake engine names no dials keys");
     assert_eq!(v["quickJobs"]["ids"].as_array().unwrap().len(), 12);
-    assert_eq!(v["quickJobs"]["missing"].as_array().unwrap().len(), 10);
+    assert_eq!(v["quickJobs"]["missing"].as_array().unwrap().len(), 10, "a tool job isn't a one-prompt job");
+    assert_eq!((v["quickJobs"]["runnable"].clone(), v["quickJobs"]["toolJobs"].clone()), (json!(2), json!(1)));
     assert_eq!(v["plan"]["problems"], json!(["Fill the pieces first: the first fill reads the model once to fingerprint it."]));
 
     // Fill two stock widths: fingerprint, importance matrix, one whole-model run a width, cut into pieces.
@@ -1367,8 +1437,15 @@ fn quality_dials_fill_drift_jobs_sweep() {
 }
 
 fn quality_dials_cut_and_checks() {
-    let lab = lab_home("dials-cut", json!({ "reply": "B" }), json!({}));
+    let lab = lab_home("dials-cut", json!({ "reply": "B", "brainEngine": true }), json!({}));
     wiki_text(&lab);
+    // The cut-drift recipe through the fake recipe program (the built-in one runs Models' cut_drift.py with Python).
+    let specs = lab.lab_dir().join("specs");
+    std::fs::create_dir_all(&specs).unwrap();
+    let mut cd: Value = serde_json::from_str(include_str!("../specs/cut-drift.json")).unwrap();
+    assert_eq!(cd["ready"], true);
+    cd["program"] = json!({ "tool": "lab-recipe" });
+    std::fs::write(specs.join("cut-drift.json"), cd.to_string()).unwrap();
     fill(&lab, "own-bias", json!(["Q8_0"]));
     let est = |setting: Value| lab.post("/api/lab/dials/estimate", json!({ "model": "own-bias", "setting": setting })).body;
     let e = est(json!({ "experts": { "cut": [{ "layer": 0, "expert": 1 }] } }));
@@ -1382,8 +1459,8 @@ fn quality_dials_cut_and_checks() {
     assert_eq!(est(json!({ "base": { "method": "full" } }))["problems"], json!([]), "full keeps the parent's own bytes");
     let r = lab.post("/api/lab/dials/jobs", json!({ "model": "own-bias", "setting": {} }));
     assert_eq!(r.status, 400);
-    assert!(r.body["error"].as_str().unwrap().starts_with("None of the 12 quick-check jobs"), "{}", r.body);
-    // A cut before A4: the drift is the file without the cut, and the cut's cost waits on the cut-drift recipe.
+    assert!(r.body["error"].as_str().unwrap().starts_with("Jobs not run: the 12 quick-check jobs are tool jobs"), "{}", r.body);
+    // A cut before A4: the drift is the file without the cut, and the cut's cost comes the server way.
     let rx = lab.brain.lab.listen();
     let r = lab.post("/api/lab/dials/drift", json!({ "model": "own-bias", "setting": { "experts": { "cut": [{ "layer": 0, "expert": 1 }] } } }));
     assert_eq!(r.status, 200, "{}", r.body);
@@ -1391,8 +1468,13 @@ fn quality_dials_cut_and_checks() {
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
     let run = lab.post("/api/lab/dials", json!({ "model": "own-bias", "setting": { "experts": { "cut": [{ "layer": 0, "expert": 1 }] } } })).body["run"].clone();
-    assert!(run["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("cut's cost")), "{run}");
-    assert_eq!(run["cut"], Value::Null);
+    assert!((run["cut"]["cost"].as_f64().unwrap() - 0.02).abs() < 1e-9, "{run}");
+    assert_eq!((run["cut"]["uncut"]["cut"].clone(), run["cut"]["cut"]["cut"].clone()), (json!(false), json!(true)));
+    let calls: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--server")).collect();
+    assert_eq!(calls.len(), 2);
+    assert!(calls[1].contains("\t--keep\t") && calls[1].contains("\t--k\t128\t") && calls[1].contains("quick.kld"), "{}", calls[1]);
+    let srv: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-server") && l.contains("--prompt-odds-max")).collect();
+    assert_eq!(srv.len(), 1, "the cut is scored in Lamplight's server with prompt odds on");
     lab.all_stopped();
 }
 
@@ -3056,9 +3138,10 @@ fn main() {
         ("a diffusion brain fills its block in", a_diffusion_brain_fills_its_block_in),
         ("a full-size brain brought in from Hugging Face", a_full_size_brain_brought_in_from_hugging_face),
     ];
-    let recipes: [(&str, fn()); 3] = [
+    let recipes: [(&str, fn()); 4] = [
         ("heal and WickTrim wait for their recipes", heal_and_wicktrim_wait_for_their_recipes),
         ("a heal after a cut, and a WickTrim job", a_heal_after_a_cut_and_a_wicktrim_job),
+        ("a WickBook job with Speed first and its model card", a_wickbook_job_with_speed_first_and_its_model_card),
         ("a heal stopped, and one that fails", a_heal_stopped_and_one_that_fails),
     ];
     let dials: [(&str, fn()); 2] = [
