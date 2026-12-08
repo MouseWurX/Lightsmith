@@ -1,11 +1,10 @@
-# Shell: code map
+# shell: code map
 
-`lightsmith-shell`, the contract between the main window (`app/`) and its pages (`pages/*`). One file.
+The contract between the main window (`app/`) and its pages (`pages/*`). One file.
 
-| Item in `src/lib.rs` | What it is |
+| Where | What |
 |---|---|
-| `Page` | The trait each page implements: `id`, `title`, `icon`, `slot`, `start`, `on_event`, `on_reply`, `show`. |
-| `Ctx` | Shared state handed to every page each frame: `brain`, `go_to`, `open_chat`, `status`, `add_pages`, `remove_pages`. |
-| `Ctx::spawn` | Runs a brain call off the drawing thread; the answer arrives at the page's `on_reply` with its tag. |
-| `Ctx::open_chat` | Set with `go_to = Some("chat")` to open a saved chat in Chat (used by Projects). |
-| `Reply`, `Slot`, `Brain` | A background call's answer; where a page sits in the rail; the brain client (`bob_talk::net`). |
+| `src/lib.rs` `Page` | The trait every page implements: id, title, icon, rail slot, start, events, replies, `show`. Optional: `words`, `finds`, `open_found` (Find anything), `full_window`, `removable` |
+| `src/lib.rs` `Ctx` | Shared per-frame state: the brain client, `go_to`, `open_chat` (set with `go_to = "chat"` to open a saved chat in Chat; used by Projects), status line, pages to add or remove, `spawn` for background brain calls |
+| `src/lib.rs` `Findable` | One thing a page offers to Find anything (label, kind, words, key) |
+| `src/lib.rs` `Reply`, `Slot` | A background call's answer; Main or Footer group of the rail |

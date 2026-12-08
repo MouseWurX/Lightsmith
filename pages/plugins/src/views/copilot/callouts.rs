@@ -75,10 +75,13 @@ pub struct Rule {
     pub id: String,
     /// Every condition must hold.
     pub when: Vec<Cond>,
-    /// The line to say. `{field}` reads a number ("Hull {hull} percent"); `{field:unit}` adds a unit in words
-    /// ("{speed:m/s}" -> "two hundred meters per second").
-    pub say: String,
+    /// The line to say, or several to take in turn so a repeated call doesn't sound canned. `{field}` reads a number
+    /// ("Hull {hull} percent"); `{field:unit}` adds a unit in words ("{speed:m/s}" -> "two hundred meters per second").
+    pub say: Vec<String>,
     pub cooldown_s: f64,
+    /// While the condition keeps holding, say it again this often (a reminder such as "Gear still down"). None says
+    /// it once until the reading recovers.
+    pub repeat_s: Option<f64>,
     /// 0 to 9; higher speaks first.
     pub priority: u8,
     /// How far past the threshold a reading must recover before the rule may fire again.
@@ -113,6 +116,8 @@ impl Default for Settings {
 /// The built-in rules, used when the page file brings none and as the base it changes.
 /// Field names follow `feed::Telemetry`; they will be checked against the game once there is a recording.
 pub const DEFAULTS: &str = r#"[
+  {"id":"shield-down","when":{"field":"shield","below":1},"say":"Shields down","cooldown":20,"priority":7,"rearm":10,"key":"shield-all"},
+  {"id":"missile-warning","when":{"field":"warnings","has":"missile"},"say":"Missile warning","cooldown":8,"priority":9},
   {"id":"shield-front-down","when":{"field":"shield_front","below":1},"say":"Shields front down","cooldown":20,"priority":6,"rearm":10,"key":"shield-front"},
   {"id":"shield-rear-down","when":{"field":"shield_rear","below":1},"say":"Shields rear down","cooldown":20,"priority":6,"rearm":10,"key":"shield-rear"},
   {"id":"shield-left-down","when":{"field":"shield_left","below":1},"say":"Shields left down","cooldown":20,"priority":5,"rearm":10,"key":"shield-left"},
@@ -129,7 +134,17 @@ pub const DEFAULTS: &str = r#"[
   {"id":"gear-down","when":{"field":"gear_down","is":true},"say":"Gear down","cooldown":10,"priority":2},
   {"id":"gear-up","when":{"field":"gear_down","is":false},"say":"Gear up","cooldown":10,"priority":1},
   {"id":"power-off","when":{"field":"power","is":false},"say":"Power off","cooldown":30,"priority":3},
-  {"id":"decoys-empty","when":{"field":"decoys","below":1},"say":"Decoys empty","cooldown":60,"priority":3,"rearm":1}
+  {"id":"decoys-empty","when":{"field":"decoys","below":1},"say":"Decoys empty","cooldown":60,"priority":3,"rearm":1},
+  {"id":"gear-still-down","when":[{"field":"gear_down","is":true},{"field":"radar_altitude","above":40},{"field":"speed","above":30}],"say":["Gear still down","Landing gear is still down","Reminder, gear is down","You're airborne with the gear down"],"cooldown":10,"repeat":30,"priority":4,"rearm":20},
+  {"id":"sink-rate","when":[{"field":"vertical_speed","below":-12},{"field":"radar_altitude","below":200}],"say":["Sink rate","Descending too fast","Slow your descent"],"cooldown":3,"repeat":5,"priority":8,"rearm":4},
+  {"id":"pull-up","when":[{"field":"vertical_speed","below":-40},{"field":"radar_altitude","below":250}],"say":["Pull up","Terrain, pull up"],"cooldown":2,"repeat":2,"priority":9,"rearm":10,"key":"terrain"},
+  {"id":"too-low-terrain","when":[{"field":"radar_altitude","below":40},{"field":"speed","above":120},{"field":"gear_down","is":false}],"say":["Too low, terrain","Terrain, terrain"],"cooldown":3,"repeat":4,"priority":8,"rearm":10,"key":"terrain"},
+  {"id":"too-low-gear","when":[{"field":"radar_altitude","below":30},{"field":"gear_down","is":false},{"field":"vertical_speed","below":-2},{"field":"speed","below":60}],"say":["Too low, gear","Gear, gear"],"cooldown":5,"repeat":6,"priority":7,"rearm":10},
+  {"id":"gear-overspeed","when":[{"field":"gear_down","is":true},{"field":"speed","above":100}],"say":["Retard","Too fast, gear down","Gear overspeed, slow down"],"cooldown":5,"repeat":10,"priority":6,"rearm":15},
+  {"id":"armistice-in","when":{"field":"armistice","is":true},"say":["Entering armistice zone","Armistice zone, combat prohibited"],"cooldown":20,"priority":3},
+  {"id":"armistice-out","when":{"field":"armistice","is":false},"say":["Leaving armistice zone","Out of the armistice zone"],"cooldown":20,"priority":3},
+  {"id":"comms-in","when":{"field":"comms","is":true},"say":["Comms in range","Back in monitored space"],"cooldown":20,"priority":2},
+  {"id":"comms-out","when":{"field":"comms","is":false},"say":["Comms out of range","Leaving monitored space"],"cooldown":20,"priority":3}
 ]"#;
 
 /// The rules a page file asks for: the built-in ones, changed by `data.callouts` (an entry with a built-in rule's id
@@ -183,11 +198,19 @@ fn parse_rule(v: &Value) -> Result<Rule, String> {
     if when.is_empty() || when.len() > 4 {
         return Err(format!("{id}: \"when\" needs 1 to 4 conditions"));
     }
-    let say = o.get("say").and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
-    if say.is_empty() || say.chars().count() > 120 || say.chars().any(char::is_control) {
-        return Err(format!("{id}: \"say\" must be 1 to 120 characters"));
+    let say: Vec<String> = match o.get("say") {
+        Some(Value::String(one)) => vec![one.trim().to_string()],
+        Some(Value::Array(a)) if (1..=8).contains(&a.len()) => {
+            a.iter().map(|v| v.as_str().map(|t| t.trim().to_string())).collect::<Option<Vec<_>>>().ok_or(format!("{id}: \"say\" must be text or a list of 1 to 8 lines"))?
+        }
+        _ => return Err(format!("{id}: \"say\" must be text or a list of 1 to 8 lines")),
+    };
+    for line in &say {
+        if line.is_empty() || line.chars().count() > 120 || line.chars().any(char::is_control) {
+            return Err(format!("{id}: each line to say must be 1 to 120 characters"));
+        }
+        check_template(line).map_err(|e| format!("{id}: {e}"))?;
     }
-    check_template(&say).map_err(|e| format!("{id}: {e}"))?;
     let num = |k: &str, default: f64, lo: f64, hi: f64| -> Result<f64, String> {
         match o.get(k) {
             None => Ok(default),
@@ -197,11 +220,15 @@ fn parse_rule(v: &Value) -> Result<Rule, String> {
     let cooldown_s = num("cooldown", 30.0, 0.0, 3600.0)?;
     let priority = num("priority", 1.0, 0.0, 9.0)?.round() as u8;
     let rearm = num("rearm", 5.0, 0.0, 1000.0)?;
+    let repeat_s = match o.get("repeat") {
+        None | Some(Value::Null) => None,
+        Some(_) => Some(num("repeat", 0.0, 1.0, 3600.0)?),
+    };
     let key = match o.get("key") {
         None => id.clone(),
         Some(k) => k.as_str().filter(|k| !k.is_empty() && k.len() <= 40).ok_or(format!("{id}: \"key\" must be 1 to 40 characters"))?.to_string(),
     };
-    Ok(Rule { id, when, say, cooldown_s, priority, rearm, key })
+    Ok(Rule { id, when, say, cooldown_s, repeat_s, priority, rearm, key })
 }
 
 fn parse_cond(v: &Value) -> Result<Cond, String> {
@@ -261,6 +288,8 @@ struct Memo {
     /// False once the rule has fired (or was found holding during quiet), until its reading recovers.
     disarmed: bool,
     last_fired: Option<u64>,
+    /// Times said, to take the next of several lines.
+    count: usize,
 }
 
 /// The rules engine. Feed it the readings after every frame with [`Callouts::step`].
@@ -297,6 +326,15 @@ impl Callouts {
             let memo = self.memo.entry(r.id.clone()).or_default();
             if verdicts.iter().all(|v| *v == Verdict::Holds) {
                 if memo.disarmed {
+                    // A reminder comes back while the condition holds, but only once it has been said aloud.
+                    let again = match (r.repeat_s, memo.last_fired) {
+                        (Some(rep), Some(f)) => t >= f.saturating_add((rep * 1000.0) as u64),
+                        _ => false,
+                    };
+                    if !again || silent {
+                        continue;
+                    }
+                    due.push((i, r));
                     continue;
                 }
                 if silent {
@@ -319,7 +357,8 @@ impl Callouts {
             memo.disarmed = true;
             memo.last_fired = Some(t);
             // The same key, or the very same words, said within the window is said once.
-            let text = render(&r.say, s);
+            let text = render(&r.say[memo.count % r.say.len()], s);
+            memo.count += 1;
             let (by_key, by_text) = (format!("key:{}", r.key), format!("text:{}", text.to_lowercase()));
             let recent = |k: &str| self.last_said.get(k).is_some_and(|&said| t.saturating_sub(said) < self.settings.dedup_ms);
             if recent(&by_key) || recent(&by_text) {
@@ -359,12 +398,12 @@ mod tests {
     fn said(v: &[Callout]) -> Vec<&str> { v.iter().map(|c| c.text.as_str()).collect() }
 
     #[test]
-    fn the_built_in_rules_load_and_number_about_fifteen() {
+    fn the_built_in_rules_load_and_number_about_twenty_five() {
         let (rules, settings, errors) = load(&Value::Null);
         assert!(errors.is_empty());
-        assert!((15..=20).contains(&rules.len()), "{}", rules.len());
+        assert!((25..=35).contains(&rules.len()), "{}", rules.len());
         assert_eq!(settings, Settings::default());
-        assert!(rules.iter().any(|r| r.say == "Shields front down"));
+        assert!(rules.iter().any(|r| r.say == ["Shields front down"]));
     }
 
     #[test]
@@ -532,7 +571,7 @@ mod tests {
         assert!(errors[0].starts_with("callout 4:"));
         assert!(!rules.iter().any(|r| r.id == "gear-up"));
         let ox = rules.iter().find(|r| r.id == "oxygen-low").unwrap();
-        assert_eq!((ox.say.as_str(), ox.cooldown_s), ("Oxygen {oxygen} percent", 5.0));
+        assert_eq!((ox.say.as_slice(), ox.cooldown_s), (&["Oxygen {oxygen} percent".to_string()][..], 5.0));
         let fast = rules.iter().find(|r| r.id == "fast").unwrap();
         assert_eq!(fast.when.len(), 2);
         assert_eq!(fast.priority, 1);
@@ -544,7 +583,8 @@ mod tests {
     fn conditions_with_several_tests_need_them_all() {
         let mut e = engine(json!({"callouts": [
             {"id": "fast-gear", "when": [{"field": "speed", "above": 100}, {"field": "gear_down", "is": true}], "say": "Gear down at {speed:m/s}", "rearm": 10},
-            {"id": "gear-down", "off": true}
+            {"id": "gear-down", "off": true},
+            {"id": "gear-overspeed", "off": true}
         ]}));
         let mut s = ship("Aurora");
         s.speed = Some(50.0);
@@ -553,5 +593,88 @@ mod tests {
         assert!(e.step(t + 1, &s, true).iter().all(|c| c.rule != "fast-gear"));
         s.speed = Some(150.0);
         assert_eq!(said(&e.step(t + 2, &s, true)), ["Gear down at one hundred fifty meters per second"]);
+    }
+
+    #[test]
+    fn gear_left_down_after_take_off_is_called_and_reminded_in_turn() {
+        let mut e = engine(Value::Null);
+        let mut s = ship("Cutlass Black");
+        s.gear_down = Some(true);
+        s.radar_altitude = Some(0.0);
+        s.speed = Some(0.0);
+        let t = settled(&mut e, &s);
+        // Lifting off and hovering low says nothing yet.
+        s.radar_altitude = Some(10.0);
+        assert!(e.step(t + 1_000, &s, true).is_empty());
+        s.radar_altitude = Some(80.0);
+        s.speed = Some(60.0);
+        assert_eq!(said(&e.step(t + 2_000, &s, true)), ["Gear still down"]);
+        assert!(e.step(t + 20_000, &s, true).is_empty(), "not before the reminder is due");
+        assert_eq!(said(&e.step(t + 32_000, &s, true)), ["Landing gear is still down"], "the next line, in turn");
+        // Gear up: quiet until it is down again in flight.
+        s.gear_down = Some(false);
+        assert_eq!(said(&e.step(t + 33_000, &s, true)), ["Gear up"]);
+        assert!(e.step(t + 70_000, &s, true).is_empty());
+    }
+
+    #[test]
+    fn a_fast_descent_near_the_ground_is_called() {
+        let mut e = engine(Value::Null);
+        let mut s = ship("Aurora");
+        s.radar_altitude = Some(900.0);
+        s.vertical_speed = Some(0.0);
+        let t = settled(&mut e, &s);
+        s.vertical_speed = Some(-30.0);
+        assert!(e.step(t + 1_000, &s, true).is_empty(), "high up, a fast descent is fine");
+        s.radar_altitude = Some(150.0);
+        assert_eq!(said(&e.step(t + 2_000, &s, true)), ["Sink rate"]);
+        assert_eq!(said(&e.step(t + 7_000, &s, true)), ["Descending too fast"]);
+        s.vertical_speed = Some(-3.0);
+        assert!(e.step(t + 12_000, &s, true).is_empty(), "slowed down");
+    }
+
+    #[test]
+    fn zones_are_announced_on_the_way_in_and_out() {
+        let mut e = engine(Value::Null);
+        let mut s = ship("Aurora");
+        s.armistice = Some(true);
+        s.comms = Some(true);
+        let t = settled(&mut e, &s);
+        s.armistice = Some(false);
+        assert_eq!(said(&e.step(t + 1_000, &s, true)), ["Leaving armistice zone"]);
+        s.comms = Some(false);
+        assert_eq!(said(&e.step(t + 2_000, &s, true)), ["Comms out of range"]);
+        s.comms = Some(true);
+        s.armistice = Some(true);
+        assert_eq!(said(&e.step(t + 30_000, &s, true)), ["Entering armistice zone", "Comms in range"]);
+    }
+
+    #[test]
+    fn several_lines_and_repeat_are_checked() {
+        let bad = |v: Value| { let (_, _, e) = load(&json!({"callouts": [v]})); e };
+        assert!(bad(json!({"id": "x", "when": {"field": "hull", "below": 5}, "say": []})).len() == 1);
+        assert!(bad(json!({"id": "x", "when": {"field": "hull", "below": 5}, "say": ["ok", "{nope}"]})).len() == 1);
+        assert!(bad(json!({"id": "x", "when": {"field": "hull", "below": 5}, "say": "Hull", "repeat": 0})).len() == 1);
+        assert!(bad(json!({"id": "x", "when": {"field": "hull", "below": 5}, "say": ["Hull {hull}", "Hull low"], "repeat": 10})).is_empty());
+    }
+
+    #[test]
+    fn aviation_warnings_near_the_ground() {
+        let mut e = engine(Value::Null);
+        let mut s = ship("Gladius");
+        (s.radar_altitude, s.vertical_speed, s.speed) = (Some(2000.0), Some(0.0), Some(200.0));
+        let t = settled(&mut e, &s);
+        // Diving at the ground.
+        (s.radar_altitude, s.vertical_speed) = (Some(200.0), Some(-60.0));
+        assert_eq!(said(&e.step(t + 1_000, &s, true))[0], "Pull up");
+        // Low and fast, level.
+        (s.radar_altitude, s.vertical_speed) = (Some(20.0), Some(0.0));
+        assert_eq!(said(&e.step(t + 10_000, &s, true)), ["Too low, terrain"]);
+        // Gear out while still fast.
+        (s.radar_altitude, s.gear_down) = (Some(500.0), Some(true));
+        assert!(said(&e.step(t + 20_000, &s, true)).contains(&"Retard"));
+        // Settling onto the pad with the gear up.
+        (s.radar_altitude, s.gear_down, s.speed, s.vertical_speed) = (Some(15.0), Some(false), Some(10.0), Some(-4.0));
+        assert!(said(&e.step(t + 30_000, &s, true)).contains(&"Too low, gear"));
     }
 }

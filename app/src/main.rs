@@ -1,6 +1,7 @@
 // Lightsmith's main window. It owns the navigation rail, the connection to the brain (the Node program, over its local
 // API) and the brain's event stream, and hands each frame to the page in front. Pages live in pages/* and implement
-// lightsmith_shell::Page; adding one is one line in `pages()`.
+// lightsmith_shell::Page; adding one is one line in `pages()`. Find anything (Ctrl+K) lists every page in the rail and
+// what each page offers through `Page::finds`, so a new page needs nothing more to be found. F1 opens Help.
 //
 //   lightsmith [--port 7777] [--light]
 //   If no brain answers on the port, Lightsmith starts Bob's brain program itself (app/src/host.rs) and stops it on close.
@@ -12,6 +13,7 @@ mod host;
 use egui::{CentralPanel, CornerRadius, Frame, Margin, Panel, RichText, Sense, Vec2};
 use egui_software_backend::{SoftwareBackend, SoftwareBackendAppConfiguration};
 use lightsmith_shell::{Brain, Ctx, Page, Reply, Slot};
+use lightsmith_ui::find::{Find, Item};
 use lightsmith_ui::icons::icon;
 use lightsmith_ui::tokens::*;
 use lightsmith_ui::widgets::{badge, Status};
@@ -25,7 +27,12 @@ fn pages() -> Vec<Box<dyn Page>> {
     vec![
         Box::new(lightsmith_page_chat::ChatPage::new()),
         Box::new(lightsmith_page_projects::ProjectsPage::new()),
+        Box::new(lightsmith_page_files::FilesPage::new()),
         Box::new(lightsmith_page_lab::LabPage::new()),
+        Box::new(lightsmith_page_models::ModelsPage::new()),
+        Box::new(lightsmith_page_tools::ToolsPage::new()),
+        Box::new(lightsmith_page_tools::RoutinesPage::new()),
+        Box::new(lightsmith_page_help::HelpPage::new()),
         Box::new(lightsmith_page_plugins::PluginsPage::new()),
         Box::new(lightsmith_page_settings::SettingsPage::new()),
     ]
@@ -65,6 +72,7 @@ struct App {
     trouble: Option<String>,
     events_tx: Sender<Value>,
     ctx: egui::Context,
+    find: Find,
 }
 
 impl App {
@@ -72,7 +80,8 @@ impl App {
         lightsmith_ui::install(ctx, if o.light { Theme::light() } else { Theme::dark() });
         let brain = Brain::new(o.port);
         let c = ctx.clone();
-        let (cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        let (mut cx, replies) = Ctx::new(brain.clone(), move || c.request_repaint());
+        cx.window = Some(ctx.clone());
         let mut cube = Cube::new();
         cube.set_on(cube_wanted(std::env::var("LIGHTSMITH_CUBE").ok().as_deref()));
         let (etx, events) = channel();
@@ -88,7 +97,7 @@ impl App {
             }
         }
         let app = App { pages: pages(), front: 0, cx, replies, events, online: false, started: false, cube, still: false,
-            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone() };
+            host, asks, questions: vec![], busy: None, trouble, events_tx: etx, ctx: ctx.clone(), find: Find::default() };
         if listen_now { app.listen(); }
         app
     }
@@ -175,9 +184,45 @@ impl App {
         }
     }
 
+    /// Everything Find anything can open right now: each page in the rail, then what each page lists inside it.
+    fn find_items(&self) -> Vec<Item> { find_items(&self.pages) }
+
+    /// Brings a page to the front and, for something inside it, hands the page its key.
+    fn open_item(&mut self, item: &Item) {
+        let Some(i) = self.pages.iter().position(|p| p.id() == item.page) else { return };
+        self.front = i;
+        if !item.key.is_empty() { self.pages[i].open_found(&item.key, &mut self.cx); }
+    }
+
+    /// F1: Help, at the topic for the page in front (the start topic when it has none). F1 on Help stays there.
+    fn open_help(&mut self) {
+        let Some(h) = self.pages.iter().position(|p| p.id() == lightsmith_page_help::ID) else { return };
+        let about = self.pages[self.front].id();
+        if h != self.front { self.pages[h].open_found(about, &mut self.cx); }
+        self.front = h;
+    }
+
+    /// Ctrl+K (Cmd+K on a Mac) and F1, taken before any page sees them (a text field would use Ctrl+K itself).
+    fn keys(&mut self, ctx: &egui::Context) {
+        let (k, f1) = ctx.input_mut(|i| (i.consume_key(egui::Modifiers::COMMAND, egui::Key::K), i.consume_key(egui::Modifiers::NONE, egui::Key::F1)));
+        if self.pages[self.front].full_window() { return; }
+        if k { if self.find.is_open { self.find.close(); } else { let items = self.find_items(); self.find.open(items); } }
+        if f1 && !self.find.is_open { self.open_help(); }
+    }
+
     fn rail(&mut self, ui: &mut egui::Ui) {
         let t = lightsmith_ui::theme_of(ui.ctx());
         let mut pick = None;
+        // Find anything, above the pages.
+        let (rect, r) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ICON + 2.0 * SPACE[1]), Sense::click());
+        let fill = if r.hovered() { t.surface2.gamma_multiply(0.6) } else { egui::Color32::TRANSPARENT };
+        ui.painter().rect(rect, CornerRadius::same(RADIUS_CONTROL), fill, egui::Stroke::new(1.0_f32, t.border), egui::StrokeKind::Inside);
+        let ic = egui::Rect::from_min_size(rect.min + Vec2::new(SPACE[2], SPACE[1]), Vec2::splat(ICON_SMALL)).translate(Vec2::new(0.0, (ICON - ICON_SMALL) / 2.0));
+        if let Some(img) = icon(ui.ctx(), "research", ICON_SMALL, t.muted) { img.paint_at(ui, ic); }
+        ui.painter().text(egui::pos2(ic.max.x + SPACE[2], rect.center().y), egui::Align2::LEFT_CENTER, "Find anything", egui::FontId::proportional(BODY), t.muted);
+        ui.painter().text(egui::pos2(rect.right() - SPACE[2], rect.center().y), egui::Align2::RIGHT_CENTER, shortcut_text(), egui::FontId::proportional(CAPTION), t.muted);
+        if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { let items = self.find_items(); self.find.open(items); }
+        ui.add_space(SPACE[2]);
         if self.cube.is_on() {
             let h = (ui.available_width() * 0.8).clamp(120.0, 180.0);
             ui.allocate_ui(Vec2::new(ui.available_width(), h), |ui| { self.cube.ui(ui, t.accent, self.still); });
@@ -244,6 +289,7 @@ impl egui_software_backend::App for App {
             if self.cube.is_on() { self.cx.spawn("app", "look", |b| b.get("/api/look")); }
         }
         self.pump();
+        self.keys(ui.ctx());
         self.cx.status = None;
         let t = lightsmith_ui::theme_of(ui.ctx());
         // A page in front that claims the whole window (first-run setup) hides the rail; so does a page elsewhere
@@ -256,6 +302,7 @@ impl egui_software_backend::App for App {
         CentralPanel::default().frame(Frame::new().fill(t.background).inner_margin(Margin::same(SPACE[4] as i8)))
             .show_inside(ui, |ui| { let front = self.front; self.pages[front].show(ui, &mut self.cx); });
         self.question(ui);
+        if let Some(item) = self.find.show(ui.ctx()) { self.open_item(&item); }
         self.apply_rail_changes();
         if let Some(id) = self.cx.go_to.take() {
             if let Some(i) = self.pages.iter().position(|p| p.id() == id) { self.front = i; }
@@ -294,6 +341,18 @@ fn outside(host: &Arc<Host>, what: &str, v: &str) {
     }
 }
 
+/// Find anything's list: each page by its title, then each page's own `finds`, in rail order.
+fn find_items(pages: &[Box<dyn Page>]) -> Vec<Item> {
+    let mut out: Vec<Item> = pages.iter().map(|p| Item::page(p.id(), p.title(), p.words())).collect();
+    for p in pages {
+        out.extend(p.finds().into_iter().map(|f| Item { label: f.label, kind: f.kind.into(), words: f.words, page: p.id().into(), key: f.key }));
+    }
+    out
+}
+
+/// The Find anything shortcut as this system writes it.
+fn shortcut_text() -> &'static str { if cfg!(target_os = "macos") { "Cmd+K" } else { "Ctrl+K" } }
+
 /// The cube shows only when LIGHTSMITH_CUBE is exactly "1".
 fn cube_wanted(v: Option<&str>) -> bool { v.is_some_and(|v| v.trim() == "1") }
 
@@ -306,6 +365,21 @@ mod tests {
         assert!(!cube_wanted(Some("0")));
         assert!(!cube_wanted(Some("yes")));
         assert!(cube_wanted(Some("1")));
+    }
+    #[test]
+    fn find_anything_lists_every_page_and_what_is_inside_them() {
+        let ps = pages();
+        let items = find_items(&ps);
+        // Every page, including any added to pages() later, by its own title.
+        for p in &ps { assert!(items.iter().any(|i| i.kind == "Page" && i.page == p.id() && i.label == p.title()), "page {} missing", p.id()); }
+        // Settings and Help add what is inside them.
+        assert!(items.iter().any(|i| i.kind == "Setting" && i.page == "settings" && i.label == "Web search"));
+        assert!(items.iter().any(|i| i.kind == "Help" && i.page == "help" && i.key == "find"));
+        // An old Bob name finds the new setting.
+        let hit = lightsmith_ui::find::rank(&items, "thinking bubble", 3);
+        assert_eq!(hit[0].label, "Show reasoning");
+        // Pages come first.
+        assert_eq!(lightsmith_ui::find::rank(&items, "settings", 1)[0].kind, "Page");
     }
     #[test]
     fn every_page_has_a_unique_id_and_a_known_icon() {

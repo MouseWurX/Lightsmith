@@ -15,6 +15,8 @@ pub struct Telemetry {
     // Ship
     pub ship: Option<String>,
     pub hull: Option<f64>,
+    /// All shields together (the live game sends this; per-side readings come from recordings).
+    pub shield: Option<f64>,
     pub shield_front: Option<f64>,
     pub shield_rear: Option<f64>,
     pub shield_left: Option<f64>,
@@ -29,6 +31,19 @@ pub struct Telemetry {
     pub hydrogen: Option<f64>,
     pub quantum: Option<f64>,
     pub gear_down: Option<bool>,
+    /// Height above sea level, meters (the game sends it only in a planet's atmosphere).
+    pub altitude: Option<f64>,
+    /// Height above the ground below, meters.
+    pub radar_altitude: Option<f64>,
+    /// Climb rate, meters per second; negative is descending.
+    pub vertical_speed: Option<f64>,
+    /// Compass heading, 0 to 360 degrees.
+    pub heading: Option<f64>,
+    // Where you are (from the HUD's notifications in Game.log)
+    /// Inside an armistice zone (combat prohibited).
+    pub armistice: Option<bool>,
+    /// Inside monitored space, where the comms network reaches.
+    pub comms: Option<bool>,
     // Player
     pub health: Option<f64>,
     pub oxygen: Option<f64>,
@@ -45,11 +60,11 @@ pub struct Telemetry {
 
 /// Fields that hold a number, as named in frames and callout rules.
 pub const NUMBERS: &[&str] = &[
-    "hull", "shield_front", "shield_rear", "shield_left", "shield_right", "shield_top", "shield_bottom", "speed",
-    "hydrogen", "quantum", "health", "oxygen", "temperature", "ammo", "missiles", "decoys", "noise",
+    "hull", "shield", "shield_front", "shield_rear", "shield_left", "shield_right", "shield_top", "shield_bottom", "speed",
+    "altitude", "radar_altitude", "vertical_speed", "heading", "hydrogen", "quantum", "health", "oxygen", "temperature", "ammo", "missiles", "decoys", "noise",
 ];
 /// Fields that are on or off.
-pub const FLAGS: &[&str] = &["power", "gear_down", "weapons_armed"];
+pub const FLAGS: &[&str] = &["power", "gear_down", "weapons_armed", "armistice", "comms"];
 /// Fields that hold a list of names.
 pub const LISTS: &[&str] = &["warnings"];
 
@@ -61,6 +76,7 @@ impl Telemetry {
         }
         match key {
             "hull" => self.hull,
+            "shield" => self.shield,
             "shield_front" => self.shield_front,
             "shield_rear" => self.shield_rear,
             "shield_left" => self.shield_left,
@@ -68,6 +84,10 @@ impl Telemetry {
             "shield_top" => self.shield_top,
             "shield_bottom" => self.shield_bottom,
             "speed" => self.speed,
+            "altitude" => self.altitude,
+            "radar_altitude" => self.radar_altitude,
+            "vertical_speed" => self.vertical_speed,
+            "heading" => self.heading,
             "hydrogen" => self.hydrogen,
             "quantum" => self.quantum,
             "health" => self.health,
@@ -86,6 +106,8 @@ impl Telemetry {
             "power" => self.power,
             "gear_down" => self.gear_down,
             "weapons_armed" => self.weapons_armed,
+            "armistice" => self.armistice,
+            "comms" => self.comms,
             _ => None,
         }
     }
@@ -100,6 +122,7 @@ impl Telemetry {
     fn number_slot(&mut self, key: &str) -> Option<&mut Option<f64>> {
         Some(match key {
             "hull" => &mut self.hull,
+            "shield" => &mut self.shield,
             "shield_front" => &mut self.shield_front,
             "shield_rear" => &mut self.shield_rear,
             "shield_left" => &mut self.shield_left,
@@ -107,6 +130,10 @@ impl Telemetry {
             "shield_top" => &mut self.shield_top,
             "shield_bottom" => &mut self.shield_bottom,
             "speed" => &mut self.speed,
+            "altitude" => &mut self.altitude,
+            "radar_altitude" => &mut self.radar_altitude,
+            "vertical_speed" => &mut self.vertical_speed,
+            "heading" => &mut self.heading,
             "hydrogen" => &mut self.hydrogen,
             "quantum" => &mut self.quantum,
             "health" => &mut self.health,
@@ -125,6 +152,8 @@ impl Telemetry {
             "power" => &mut self.power,
             "gear_down" => &mut self.gear_down,
             "weapons_armed" => &mut self.weapons_armed,
+            "armistice" => &mut self.armistice,
+            "comms" => &mut self.comms,
             _ => return None,
         })
     }
@@ -152,6 +181,24 @@ impl Telemetry {
             }
         }
     }
+}
+
+/// One recording line for a state at time `t`: every reading that is known, numbers to two decimals.
+/// `parse_line(&to_line(t, s))` gives back `s` (within the rounding).
+pub fn to_line(t: u64, s: &Telemetry) -> String {
+    let mut o = Map::new();
+    o.insert("t".into(), Value::from(t));
+    if let Some(v) = &s.ship { o.insert("ship".into(), Value::from(v.clone())); }
+    if let Some(v) = &s.warnings { o.insert("warnings".into(), Value::from(v.clone())); }
+    for k in NUMBERS {
+        if let Some(v) = s.number(k).filter(|v| v.is_finite()) {
+            o.insert((*k).into(), Value::from((v * 100.0).round() / 100.0));
+        }
+    }
+    for k in FLAGS {
+        if let Some(v) = s.flag(k) { o.insert((*k).into(), Value::from(v)); }
+    }
+    Value::Object(o).to_string()
 }
 
 /// One update from a feed: the readings that changed, at a time.
@@ -292,6 +339,19 @@ mod tests {
         assert_eq!(lines, ["line 2", "line 3", "line 4", "line 5", "line 6", "line 7", "line 8", "line 10"]);
         assert!(r.errors[4].contains("\"hull\" must be a number"));
         assert!(r.errors[7].contains("goes back in time"));
+    }
+
+    #[test]
+    fn a_state_written_as_a_line_reads_back() {
+        let mut s = Telemetry::default();
+        s.merge(&parse_line("{\"t\":0,\"ship\":\"Anvil C8 Pisces\",\"hull\":87.123,\"shield\":100,\"gear_down\":true,\"warnings\":[\"missile\"]}").unwrap().set);
+        let line = to_line(1500, &s);
+        let back = parse_line(&line).unwrap();
+        assert_eq!(back.t, 1500);
+        assert_eq!(back.set.hull, Some(87.12));
+        assert_eq!((back.set.ship, back.set.shield, back.set.gear_down, back.set.speed), (s.ship.clone(), Some(100.0), Some(true), None));
+        assert_eq!(back.set.warnings, Some(vec!["missile".to_string()]));
+        assert!(!line.contains("speed"), "unknown readings are left out: {line}");
     }
 
     #[test]

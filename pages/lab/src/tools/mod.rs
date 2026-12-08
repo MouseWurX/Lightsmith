@@ -4,6 +4,7 @@ pub mod queue;
 pub mod build;
 pub mod fullsize;
 pub mod datasets;
+pub mod filter;
 pub mod finetune;
 pub mod best;
 pub mod forge;
@@ -33,6 +34,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(build::Build::default()),
         Box::new(fullsize::FullSize::default()),
         Box::new(datasets::Datasets::default()),
+        Box::new(filter::Filter::default()),
         Box::new(finetune::Finetune::default()),
         Box::new(best::Best::default()),
         Box::new(forge::Forge::default()),

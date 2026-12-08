@@ -1,0 +1,686 @@
+{
+  "notes": {
+    "files": 18,
+    "byKind": {
+      "text document": 15,
+      "spreadsheet (later)": 1,
+      "other": 1,
+      "picture (later)": 1
+    },
+    "skipped": [
+      {
+        "name": "data.csv",
+        "why": "spreadsheet (later) can't be used yet"
+      },
+      {
+        "name": "other.xyz",
+        "why": "other can't be used yet"
+      },
+      {
+        "name": "picture.png",
+        "why": "picture (later) can't be used yet"
+      },
+      {
+        "name": "tiny.txt",
+        "why": "too short (under 40 words)"
+      }
+    ],
+    "words": 2884,
+    "passages": 9,
+    "exchanges": 0,
+    "dupes": 2,
+    "notProse": 1,
+    "held": [
+      {
+        "name": "card.txt",
+        "at": 1,
+        "why": "looks like a card number",
+        "peek": "The forest near the island stood quiet while the kitchen waited for kettle light"
+      },
+      {
+        "name": "home.txt",
+        "at": 1,
+        "why": "has your user folder in it",
+        "peek": "The bridge near the candle stood quiet while the letter waited for cottage light"
+      },
+      {
+        "name": "key.txt",
+        "at": 1,
+        "why": "looks like a key or token",
+        "peek": "The workshop near the mountain stood quiet while the hill waited for lantern lig"
+      },
+      {
+        "name": "lan.txt",
+        "at": 1,
+        "why": "has a home-network or Tailscale address",
+        "peek": "The market near the forest stood quiet while the island waited for kitchen light"
+      },
+      {
+        "name": "mail.txt",
+        "at": 1,
+        "why": "has an e-mail address",
+        "peek": "The window near the bridge stood quiet while the candle waited for letter light."
+      },
+      {
+        "name": "secret.md",
+        "at": 1,
+        "why": "looks like a password",
+        "peek": "The hill near the lantern stood quiet while the meadow waited for village light."
+      }
+    ],
+    "perSkill": {
+      "Kitchen": {
+        "passages": 9,
+        "exchanges": 0,
+        "words": 2884,
+        "held": 6,
+        "files": 14
+      }
+    },
+    "supply": {
+      "material": 18,
+      "voice": 8,
+      "chats": 0
+    },
+    "otherPeople": false,
+    "samples": [
+      {
+        "name": "copy.txt",
+        "at": 1,
+        "text": "The hill near the lantern stood quiet while the meadow waited for village light. The harbour near the orchard stood quiet while the market waited for forest light. The candle near the letter stood quiet while the cottage waited for library light. The station near the workshop stood quiet while the mountain waited for hill light. The kitchen near the kettle stood quiet while the garden waited for h"
+      },
+      {
+        "name": "readme.md",
+        "at": 1,
+        "text": "Title\n\nSee the guide for more.\n\nPart\n\nThe candle near the letter stood quiet while the cottage waited for library light. The station near the workshop stood quiet while the mountain waited for hill light. The kitchen near the kettle stood quiet while the garden waited for harbour light. The river near the window stood quiet while the bridge waited for candle light. The meadow near the village stoo"
+      }
+    ],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 0,
+    "officeOk": false,
+    "skills": [
+      "Kitchen"
+    ],
+    "wouldLearn": "From 14 of 18 files (about 2,884 words), about 26 lessons in 1 skill: 69% working with your material (Kitchen): answering questions about what I read in your files, in your words and units; 31% writing in your voice: your passages as the answers, so I pick up how you write. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 26
+  },
+  "chats": {
+    "files": 10,
+    "byKind": {
+      "chat log": 7,
+      "other": 3
+    },
+    "skipped": [
+      {
+        "name": "broken.json",
+        "why": "not a chat log Bob knows (ChatGPT, Claude or Open WebUI export, Bob session, or Name: lines)"
+      },
+      {
+        "name": "names.json",
+        "why": "not a chat log Bob knows (ChatGPT, Claude or Open WebUI export, Bob session, or Name: lines)"
+      },
+      {
+        "name": "zero.json",
+        "why": "not a chat log Bob knows (ChatGPT, Claude or Open WebUI export, Bob session, or Name: lines)"
+      }
+    ],
+    "words": 145,
+    "passages": 0,
+    "exchanges": 12,
+    "dupes": 0,
+    "notProse": 0,
+    "held": [],
+    "perSkill": {
+      "Chats": {
+        "passages": 0,
+        "exchanges": 12,
+        "words": 0,
+        "held": 0,
+        "files": 7
+      }
+    },
+    "supply": {
+      "material": 0,
+      "voice": 0,
+      "chats": 12
+    },
+    "otherPeople": true,
+    "samples": [],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 0,
+    "officeOk": false,
+    "skills": [
+      "Chats"
+    ],
+    "wouldLearn": "From 7 of 10 files (about 145 words), about 12 lessons in 1 skill: 100% your past conversations (12 exchanges), re-said my way. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 12
+  },
+  "documents-without-office": {
+    "files": 44,
+    "byKind": {
+      "document": 44
+    },
+    "skipped": [
+      {
+        "name": "d00.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d01.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d02.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d03.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d04.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d05.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d06.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d07.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d08.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d09.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d10.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d11.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d12.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d13.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d14.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d15.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d16.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d17.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d18.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d19.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d20.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d21.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d22.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d23.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d24.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d25.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d26.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d27.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d28.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d29.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d30.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d31.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d32.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d33.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d34.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d35.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d36.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d37.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d38.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d39.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d40.docx",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d41.odt",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d42.pdf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      },
+      {
+        "name": "d43.rtf",
+        "why": "needs LibreOffice to read (Settings, Engines)"
+      }
+    ],
+    "words": 0,
+    "passages": 0,
+    "exchanges": 0,
+    "dupes": 0,
+    "notProse": 0,
+    "held": [],
+    "perSkill": {},
+    "supply": {
+      "material": 0,
+      "voice": 0,
+      "chats": 0
+    },
+    "otherPeople": false,
+    "samples": [],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 0,
+    "officeOk": false,
+    "skills": [],
+    "wouldLearn": "From 0 of 44 files (about 0 words), about 1 lessons: nothing yet, add files or tick a lesson kind. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 0
+  },
+  "documents": {
+    "files": 44,
+    "byKind": {
+      "document": 44
+    },
+    "skipped": [
+      {
+        "name": "d03.rtf",
+        "why": "a spreadsheet (later)"
+      },
+      {
+        "name": "d05.odt",
+        "why": "The file is locked by another program"
+      },
+      {
+        "name": "d07.rtf",
+        "why": "LibreOffice's Python can't find its office bridge (uno). Reinstalling LibreOffice usually fixes it."
+      },
+      {
+        "name": "d09.odt",
+        "why": "LibreOffice stopped without an answer. the last words"
+      },
+      {
+        "name": "d11.rtf",
+        "why": "no words in it (a scanned PDF needs OCR)"
+      },
+      {
+        "name": "d13.odt",
+        "why": "too short (under 40 words)"
+      }
+    ],
+    "words": 5826,
+    "passages": 25,
+    "exchanges": 0,
+    "dupes": 13,
+    "notProse": 0,
+    "held": [],
+    "perSkill": {
+      "Papers": {
+        "passages": 25,
+        "exchanges": 0,
+        "words": 5826,
+        "held": 0,
+        "files": 38
+      }
+    },
+    "supply": {
+      "material": 50,
+      "voice": 25,
+      "chats": 0
+    },
+    "otherPeople": false,
+    "samples": [
+      {
+        "name": "d00.docx",
+        "at": 1,
+        "text": "The lantern near the meadow stood quiet while the village waited for valley light. The orchard near the market stood quiet while the forest waited for island light. The letter near the cottage stood quiet while the library waited for pebble light. The workshop near the mountain stood quiet while the hill waited for lantern light.\n\nThe candle near the letter stood quiet while the cottage waited for"
+      },
+      {
+        "name": "d12.docx",
+        "at": 1,
+        "text": "The station near the workshop stood quiet while the mountain waited for hill light. The kitchen near the kettle stood quiet while the garden waited for harbour light. The river near the window stood quiet while the bridge waited for candle light. The meadow near the village stood quiet while the valley waited for station light.\n\nThe pebble near the river stood quiet while the window waited for bri"
+      },
+      {
+        "name": "d20.docx",
+        "at": 1,
+        "text": "The kettle near the garden stood quiet while the harbour waited for orchard light. The window near the bridge stood quiet while the candle waited for letter light. The village near the valley stood quiet while the station waited for workshop light. The forest near the island stood quiet while the kitchen waited for kettle light.\n\nThe meadow near the village stood quiet while the valley waited for "
+      },
+      {
+        "name": "d33.odt",
+        "at": 1,
+        "text": "The valley near the station stood quiet while the workshop waited for mountain light. The island near the kitchen stood quiet while the kettle waited for garden light. The pebble near the river stood quiet while the window waited for bridge light. The lantern near the meadow stood quiet while the village waited for valley light.\n\nThe library near the pebble stood quiet while the river waited for w"
+      }
+    ],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 4,
+    "officeOk": true,
+    "skills": [
+      "Papers"
+    ],
+    "wouldLearn": "From 38 of 44 files (about 5,826 words), about 20 lessons in 1 skill: 100% working with your material (Papers): answering questions about what I read in your files, in your words and units. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 50
+  },
+  "picked-one-by-one": {
+    "files": 19,
+    "byKind": {
+      "text document": 15,
+      "chat log": 1,
+      "spreadsheet (later)": 1,
+      "other": 1,
+      "picture (later)": 1
+    },
+    "skipped": [
+      {
+        "name": "data.csv",
+        "why": "spreadsheet (later) can't be used yet"
+      },
+      {
+        "name": "other.xyz",
+        "why": "other can't be used yet"
+      },
+      {
+        "name": "picture.png",
+        "why": "picture (later) can't be used yet"
+      },
+      {
+        "name": "tiny.txt",
+        "why": "too short (under 40 words)"
+      }
+    ],
+    "words": 2922,
+    "passages": 9,
+    "exchanges": 3,
+    "dupes": 2,
+    "notProse": 1,
+    "held": [
+      {
+        "name": "card.txt",
+        "at": 1,
+        "why": "looks like a card number",
+        "peek": "The forest near the island stood quiet while the kitchen waited for kettle light"
+      },
+      {
+        "name": "home.txt",
+        "at": 1,
+        "why": "has your user folder in it",
+        "peek": "The bridge near the candle stood quiet while the letter waited for cottage light"
+      },
+      {
+        "name": "key.txt",
+        "at": 1,
+        "why": "looks like a key or token",
+        "peek": "The workshop near the mountain stood quiet while the hill waited for lantern lig"
+      },
+      {
+        "name": "lan.txt",
+        "at": 1,
+        "why": "has a home-network or Tailscale address",
+        "peek": "The market near the forest stood quiet while the island waited for kitchen light"
+      },
+      {
+        "name": "mail.txt",
+        "at": 1,
+        "why": "has an e-mail address",
+        "peek": "The window near the bridge stood quiet while the candle waited for letter light."
+      },
+      {
+        "name": "secret.md",
+        "at": 1,
+        "why": "looks like a password",
+        "peek": "The hill near the lantern stood quiet while the meadow waited for village light."
+      }
+    ],
+    "perSkill": {
+      "2024": {
+        "passages": 0,
+        "exchanges": 3,
+        "words": 0,
+        "held": 0,
+        "files": 1
+      },
+      "Zeta": {
+        "passages": 2,
+        "exchanges": 0,
+        "words": 756,
+        "held": 0,
+        "files": 1
+      },
+      "Notes": {
+        "passages": 6,
+        "exchanges": 0,
+        "words": 1813,
+        "held": 6,
+        "files": 12
+      }
+    },
+    "supply": {
+      "material": 18,
+      "voice": 8,
+      "chats": 3
+    },
+    "otherPeople": true,
+    "samples": [
+      {
+        "name": "kettle.txt",
+        "at": 1,
+        "text": "The hill near the lantern stood quiet while the meadow waited for village light. The harbour near the orchard stood quiet while the market waited for forest light. The candle near the letter stood quiet while the cottage waited for library light. The station near the workshop stood quiet while the mountain waited for hill light. The kitchen near the kettle stood quiet while the garden waited for h"
+      },
+      {
+        "name": "readme.md",
+        "at": 1,
+        "text": "Title\n\nSee the guide for more.\n\nPart\n\nThe candle near the letter stood quiet while the cottage waited for library light. The station near the workshop stood quiet while the mountain waited for hill light. The kitchen near the kettle stood quiet while the garden waited for harbour light. The river near the window stood quiet while the bridge waited for candle light. The meadow near the village stoo"
+      }
+    ],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 0,
+    "officeOk": false,
+    "skills": [
+      "2024",
+      "Zeta",
+      "Notes"
+    ],
+    "wouldLearn": "From 15 of 19 files (about 2,922 words), about 29 lessons in 3 skills: 62% working with your material (2024, Zeta, Notes): answering questions about what I read in your files, in your words and units; 28% writing in your voice: your passages as the answers, so I pick up how you write; 10% your past conversations (3 exchanges), re-said my way. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 29
+  },
+  "one-file": {
+    "files": 1,
+    "byKind": {
+      "text document": 1
+    },
+    "skipped": [],
+    "words": 840,
+    "passages": 2,
+    "exchanges": 0,
+    "dupes": 0,
+    "notProse": 0,
+    "held": [],
+    "perSkill": {
+      "Long": {
+        "passages": 2,
+        "exchanges": 0,
+        "words": 840,
+        "held": 0,
+        "files": 1
+      }
+    },
+    "supply": {
+      "material": 4,
+      "voice": 2,
+      "chats": 0
+    },
+    "otherPeople": false,
+    "samples": [
+      {
+        "name": "long.txt",
+        "at": 1,
+        "text": "The letter near the cottage stood quiet while the library waited for pebble light. The workshop near the mountain stood quiet while the hill waited for lantern light. The kettle near the garden stood quiet while the harbour waited for orchard light. The window near the bridge stood quiet while the candle waited for letter light. The village near the valley stood quiet while the station waited for "
+      }
+    ],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 0,
+    "officeOk": false,
+    "skills": [
+      "Long"
+    ],
+    "wouldLearn": "From 1 file (about 840 words), about 2 lessons in 1 skill: 100% writing in your voice: your passages as the answers, so I pick up how you write. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 2
+  },
+  "nothing": {
+    "files": 0,
+    "byKind": {},
+    "skipped": [],
+    "words": 0,
+    "passages": 0,
+    "exchanges": 0,
+    "dupes": 0,
+    "notProse": 0,
+    "held": [],
+    "perSkill": {},
+    "supply": {
+      "material": 0,
+      "voice": 0,
+      "chats": 0
+    },
+    "otherPeople": false,
+    "samples": [],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 0,
+    "officeOk": false,
+    "skills": [],
+    "wouldLearn": "From 0 files (about 0 words), about 1 lessons: nothing yet, add files or tick a lesson kind. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 0
+  },
+  "no-kinds": {
+    "files": 1,
+    "byKind": {
+      "text document": 1
+    },
+    "skipped": [],
+    "words": 756,
+    "passages": 2,
+    "exchanges": 0,
+    "dupes": 0,
+    "notProse": 0,
+    "held": [],
+    "perSkill": {
+      "Kettle": {
+        "passages": 2,
+        "exchanges": 0,
+        "words": 756,
+        "held": 0,
+        "files": 1
+      }
+    },
+    "supply": {
+      "material": 4,
+      "voice": 2,
+      "chats": 0
+    },
+    "otherPeople": false,
+    "samples": [
+      {
+        "name": "kettle.txt",
+        "at": 1,
+        "text": "The hill near the lantern stood quiet while the meadow waited for village light. The harbour near the orchard stood quiet while the market waited for forest light. The candle near the letter stood quiet while the cottage waited for library light. The station near the workshop stood quiet while the mountain waited for hill light. The kitchen near the kettle stood quiet while the garden waited for h"
+      }
+    ],
+    "over": false,
+    "maxFiles": 5000,
+    "estimated": 0,
+    "officeOk": false,
+    "skills": [
+      "Kettle"
+    ],
+    "wouldLearn": "From 1 file (about 756 words), about 1 lessons in 1 skill: nothing yet, add files or tick a lesson kind. I would practise habits, vocabulary and voice. I would not learn the facts in these files by heart; my notes and Recall do that.",
+    "supplyTotal": 0
+  }
+}

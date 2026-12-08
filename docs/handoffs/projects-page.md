@@ -19,6 +19,13 @@ Branch `claude/project-thread-xteeai`, pull request #37 (draft). Code map: [page
   in the cloud (705 tests). Page tests run against a fake brain; pictures drawn with no window.
 - **Not yet checked in the app.** Needs a person to use it against a real brain with real topics (housekeeping on).
 
+## 2026-12-08: brought up to date with main
+
+Merged main (repo cleanup). Conflicts were all side by side: the workspace member list, `pages()` in
+`app/src/main.rs` (Projects after Chat, then Files), the new `Ctx::window` field next to `open_chat`, decisions.md,
+README and the code maps for `shell/` and `pages/chat/` (main's maps kept, `open_chat` added to them). After the
+merge the workspace builds and the shell, chat, projects and app tests pass.
+
 ## Next step
 
 1. A person opens Projects in the running app: topics load, a note saves, pin and unpin, search opens a chat.
@@ -33,6 +40,7 @@ Share or save a chat as a file and bring chats in (the Chat small gaps list), ca
 ## Possible follow-ups
 
 - Scroll Chat to the matching message when a search result opens it (the brain sends `msgId`).
+- Offer topics to Find anything (`Page::finds` and `open_found`, added on main since).
 
 ## What failed along the way
 

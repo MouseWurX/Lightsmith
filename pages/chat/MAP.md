@@ -1,11 +1,18 @@
-# Chat page: code map
+# pages/chat: code map
 
-`lightsmith-page-chat`. The module notes at the top of each file say more.
+The chat page, one crate (`lightsmith-page-chat`): the chat list, the conversation with its reasoning panels and
+approval cards, the composer, voice, and the chat memory meter with Size. It talks to the brain's local API only.
 
-| File | What it holds |
-|---|---|
-| `src/lib.rs` | `ChatPage` (the `Page` impl): chat list, open, new, send, stop, approve, redo, edit, delete, undo, attachments, settings. `show` also takes `Ctx::open_chat` from other pages. |
-| `src/model.rs` | No drawing: the chat list, the conversation built from the event stream, cards, Effort, request bodies. Tested on a fake event stream. |
-| `src/view.rs` | Drawing: chat list, header, messages, reasoning panels, cards, composer. |
-| `src/voice.rs` | Read aloud and push-to-talk dictation. |
-| `tests/fake_brain.rs`, `tests/live_bob.rs`, `tests/common/` | The page against a fake brain, and against Bob's real brain when one is running. |
+| What | Where | Brain routes and events |
+|---|---|---|
+| The page: state, settings it reads, `open_chat` (also from other pages through `Ctx::open_chat`, taken in `show`), `new_chat`, sending, stopping, cards, redo, edit, delete, Undo changes, save as a test, attachments; `finds` lists chats for Find anything | src/lib.rs `ChatPage` | GET /api/settings, /api/chats, /api/history, /api/turn-changes; POST /api/chat, /api/chat/redo, /api/approve, /api/stop, /api/refs, /api/turn-undo |
+| Size: the main chat's memory (`sessionCtx.normal`, None is Automatic), saved with the other sessions' sizes kept | src/lib.rs `ChatPage::set_size`; src/model.rs `SIZES`, `size_from`, `size_body`, `size_label`, `size_tip` | POST /api/settings { sessionCtx } |
+| The chat memory meter: how full the memory was on the last reply | src/model.rs `Fill`, `Conversation::fill`, `MEMORY_TIP`, `tokens_text` | the `chat-fill` event; `fill` on a saved answer in /api/history |
+| Conversation model, no drawing: messages, reasoning panels, cards, menu, history loading, events | src/model.rs `Conversation` | /api/events |
+| Drawing: chat list, header (title, memory meter, Size, status badge), messages, cards, composer (Attach, Effort, Read aloud, Dictate, Send, Stop) | src/view.rs `show`, `header`, `memory_meter`, `size_picker`, `composer`, `effort_picker` | |
+| Voice: playing replies, push-to-talk | src/voice.rs `Player`, `Recorder` | POST /api/speak, /api/transcribe |
+| Tests: the page against a fake brain, drawn headless; pictures with `LIGHTSMITH_SHOT_DIR=dir` | tests/fake_brain.rs (`pictures_of_the_page`), tests/common/ | |
+| A check by hand against a running Bob brain | tests/live_bob.rs | |
+
+The brain side of the chat memory (trimming old chat to fit Size): `brain/src/agent/MAP.md` and
+`docs/handoffs/chat-memory.md`.

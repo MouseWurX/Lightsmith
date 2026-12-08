@@ -254,7 +254,7 @@ pub fn tensor_bytes(kind: u32, dims: &[u64]) -> Option<f64> {
 }
 
 /// An error as Node's fs words it ("ENOENT: no such file or directory, open '<file>'"), for the common kinds.
-fn node_error(e: &std::io::Error, syscall: &str, file: Option<&Path>) -> String {
+pub(crate) fn node_error(e: &std::io::Error, syscall: &str, file: Option<&Path>) -> String {
     use std::io::ErrorKind as K;
     let (code, words) = match e.kind() {
         K::NotFound => ("ENOENT", "no such file or directory"),

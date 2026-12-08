@@ -1,0 +1,14 @@
+# app: code map
+
+Lightsmith's main window (the `lightsmith` binary).
+
+| Where | What |
+|---|---|
+| `src/main.rs` `pages()` | Every core page, in rail order. Adding a page is one line here |
+| `src/main.rs` `App::rail` | The navigation rail: Find anything field, main pages, footer pages, connection status |
+| `src/main.rs` `App::keys`, `open_help`, `open_item` | Ctrl+K (Find anything) and F1 (Help), taken before pages see them |
+| `src/main.rs` `find_items` | Find anything's list: every page by title, then each page's `finds` |
+| `src/main.rs` `App::pump`, `question` | Brain events and replies routed to pages; the brain's questions as a modal |
+| `src/main.rs` `apply_rail_changes` | Plugin pages added to or removed from the rail |
+| `src/main.rs` `outside` | Open, reveal, copy, pick file or folder for the brain |
+| `src/host.rs` | Finds a running brain or starts and stops Bob's brain program; sets the no-data-out switches (`../brain/src/no_data_out.rs`) on it and bob-core |
