@@ -368,8 +368,6 @@ pub fn card_names(card: &str) -> Vec<String> {
     crate::forge::tables()["rent"]["cards"][card]["runpod"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
-/// The body of POST /v2/endpoints: a load balancing endpoint that runs the worker image, no workers until asked
-/// (pay only while it works), at most one.
 /// "owner/name" or "owner/name:revision" -> (owner, name, revision; "main" when not given). None when malformed.
 pub fn hf_repo(s: &str) -> Option<(String, String, String)> {
     let (repo, rev) = s.split_once(':').unwrap_or((s, "main"));
@@ -388,7 +386,8 @@ pub fn cached_dir(hf: &str) -> Option<String> {
     hf_repo(hf).map(|(o, n, _)| format!("/runpod-volume/huggingface-cache/hub/models--{o}--{n}"))
 }
 
-/// The endpoint's create body. `hf_token` (the saved HF_TOKEN, or empty) goes along only with a Hugging Face model,
+/// The body of POST /v2/endpoints: a load balancing endpoint that runs the worker image, no workers until asked
+/// (pay only while it works), at most one. `hf_token` (the saved HF_TOKEN, or empty) goes along only with a Hugging Face model,
 /// so RunPod can fetch a private one.
 pub fn create_body(p: &Plan, pool: &str, hf_token: &str) -> Value {
     // Lamplight 48 and 49 answer 503 while loading, so RunPod asks the worker's health answerer on 8081. A Lamplight release
