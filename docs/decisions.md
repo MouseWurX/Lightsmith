@@ -70,3 +70,6 @@ which one it replaces. Format: date, decision, why.
   `lamplight-<n>b<base>`, starting with `lamplight-48b12359` (the first that loads Qwen 4), not from Bob's
   `brain-engine-` releases. The generator (`brain/tools/engine-releases.mjs`) keeps the pin. Qwen 4's MTP stays off
   until a Lamplight release with the draft-mtp fix (patch 0300).
+- **2026-12-08. Lamplight 49, and Qwen 4 MTP from it.** The pin moves to `lamplight-49b12359`, whose patch 0300 stops
+  draft-mtp crashing on Qwen 4, so Qwen 4 uses its MTP head from Lamplight 49 on (`QWEN4_MTP_FROM_BUILD`). Older
+  Lamplight still never gets asked for it.

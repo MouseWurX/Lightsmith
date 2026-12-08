@@ -91,23 +91,41 @@ fn mtp_on(b: &Built) -> bool {
     b.args.windows(2).any(|w| w[0] == "--spec-type" && w[1].split(',').any(|t| t == "draft-mtp"))
 }
 
-/// Dec 7 2026: Lamplight up to 48 crashes setting up Qwen 4's MTP head, so it is never asked for, whether the Conductor
-/// runs or not, and whether the Lab picked MTP for it or not.
+/// Writes the marker Lamplight's install leaves beside the engine (its release name).
+fn lamplight(root: &Path, version: &str) {
+    std::fs::write(root.join("home/brain-engine/bob-brainengine.json"), format!("{{\"version\":\"{version}\",\"base\":\"b12359\"}}")).unwrap();
+}
+
+/// Dec 7 2026: Lamplight up to 48 crashes setting up Qwen 4's MTP head, so it is never asked of those, whether the
+/// Conductor runs or not, and whether the Lab picked MTP for it or not. Lamplight 49 carries the fix.
 #[test]
-fn qwen4_never_asks_lamplight_for_its_mtp_head_yet() {
+fn qwen4_asks_for_its_mtp_head_only_from_lamplight_49() {
     let t = temp("q4");
     let g = qwen4(&t.0, true);
-    for extra in [
-        json!({}),
-        json!({ "engineTuning": { "mode": "bob" } }),
-        json!({ "engineTuning": { "mode": "hand" } }),
-        json!({ "llamacpp": { "ubatch": 1024 } }),
-        json!({ "llamacpp": { "turbo": { "q": { "on": true, "mtp": true } } } }),
-    ] {
-        let b = start(&t.0, &g, extra.clone(), false);
-        assert!(!mtp_on(&b), "{extra}: {:?}", b.args);
+    for version in ["", "brain-engine-46b12359", "lamplight-48b12359"] {
+        if version.is_empty() {
+            let _ = std::fs::remove_file(t.0.join("home/brain-engine/bob-brainengine.json"));
+        } else {
+            lamplight(&t.0, version);
+        }
+        for extra in [
+            json!({ "engineTuning": { "mode": "conductor" } }),
+            json!({ "engineTuning": { "mode": "bob" } }),
+            json!({ "engineTuning": { "mode": "hand" } }),
+            json!({ "llamacpp": { "ubatch": 1024 } }),
+            json!({ "llamacpp": { "turbo": { "q": { "on": true, "mtp": true } } } }),
+        ] {
+            let b = start(&t.0, &g, extra.clone(), false);
+            assert!(!mtp_on(&b), "{version} {extra}: {:?}", b.args);
+        }
     }
-    // Another model with an MTP head still gets it where the launcher gives it (the Conductor off).
+    lamplight(&t.0, "lamplight-49b12359");
+    let b = start(&t.0, &g, json!({ "engineTuning": { "mode": "bob" } }), false);
+    assert!(mtp_on(&b), "{:?}", b.args);
+    let lab = start(&t.0, &g, json!({ "llamacpp": { "turbo": { "q": { "on": true, "mtp": true } } } }), false);
+    assert!(mtp_on(&lab), "{:?}", lab.args);
+    // Another model with an MTP head gets it on any Lamplight, where the launcher gives it (the Conductor off).
+    lamplight(&t.0, "brain-engine-46b12359");
     let o = qwen35(&t.0);
     let b = start(&t.0, &o, json!({ "engineTuning": { "mode": "bob" } }), false);
     assert!(mtp_on(&b), "{:?}", b.args);

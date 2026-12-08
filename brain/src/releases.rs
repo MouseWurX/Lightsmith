@@ -282,24 +282,24 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
-    /// Dec 7 2026: Lamplight 48 (the first that loads Qwen 4) from its own repository, under its new release names,
-    /// checked against the release's .sha256 files; its build number reads as 48 so every "from Lamplight N" gate holds.
+    /// Dec 8 2026: Lamplight 49 (Qwen 4 support released) from its own repository, under its release names,
+    /// checked against the release's .sha256 files; its build number reads as 49 so every "from Lamplight N" gate holds.
     #[test]
-    fn lamplight_48_is_the_pinned_engine() {
+    fn lamplight_49_is_the_pinned_engine() {
         let mut m = Machine::test();
         for (platform, file, print) in [
-            ("win32", "lamplight-48b12359-win-x64.zip", "sha256:66953f3fb4e42781ae5fecf9f3b5ac31978a3880a3382a1f254d5c684e8da5dd"),
-            ("linux", "lamplight-48b12359-linux-x64.tar.gz", "sha256:0e3d595d1e82a1418ca97693ad7417ed569fd4eeec751ebf73367e555aceac2e"),
+            ("win32", "lamplight-49b12359-win-x64.zip", "sha256:c5d80089d0ba8859f7ff1749b7d8963d1249cdbe757257af6d0bdf7c5aa2b6e3"),
+            ("linux", "lamplight-49b12359-linux-x64.tar.gz", "sha256:cae5f51f2a9a0eeabb9bbd9c9d5830269228c90e705e9f2307d4626813eb572f"),
         ] {
             m.platform = platform.into();
             m.arch = "x64".into();
-            assert_eq!(brain_engine_pin(&m), Some(("lamplight-48b12359".to_string(), print.to_string())));
+            assert_eq!(brain_engine_pin(&m), Some(("lamplight-49b12359".to_string(), print.to_string())));
             let e = engine_for(&m, "brainengine").unwrap();
-            assert_eq!((e["repo"].as_str(), e["tag"].as_str()), (Some("MouseWurX/Lamplight"), Some("lamplight-48b12359")));
+            assert_eq!((e["repo"].as_str(), e["tag"].as_str()), (Some("MouseWurX/Lamplight"), Some("lamplight-49b12359")));
             let re = regex::Regex::new(e["other"][0].as_str().unwrap()).unwrap();
             assert!(re.is_match(file) && !re.is_match(&format!("{file}.sha256")), "{platform}: {re}");
         }
-        assert_eq!(crate::engine::args::be_number("lamplight-48b12359"), 48);
+        assert_eq!(crate::engine::args::be_number("lamplight-49b12359"), 49);
     }
 
     struct Gh {

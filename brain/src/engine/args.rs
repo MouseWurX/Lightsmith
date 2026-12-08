@@ -551,7 +551,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         args.extend(["-ngld".into(), if d["ngld"].is_null() { "99".into() } else { js_str(&d["ngld"]) }]);
     }
     {
-        // Qwen 4's head crashes Lamplight up to 48 (extras::QWEN4_MTP_FROM_BUILD), so it is never asked for.
+        // Qwen 4's head crashes Lamplight before 49 (extras::QWEN4_MTP_FROM_BUILD), so it is not asked of those.
         let guesser = if cpu || cond.chat > 0 || !x::mtp_engine_ready(info.as_ref(), be) { vec![] } else { x::mtp_args(&gguf_file) };
         let max = x::has_lookup_table(info.as_ref()).then(|| x::table_guesses(&args));
         let ev = x::everyday_turbo_args(cfg, build, &args, cpu, &guesser, max);
