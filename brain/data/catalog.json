@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Bob's model shop. Each entry says what it is for, how big it is, how much graphics memory it wants, and its licence. Every model has 'files', downloaded straight from a pinned link into models\\bob and checked against its sha256. An 'ollama' name as well is only for the opt-in Ollama engine (set by hand in config.json): by default Bob always downloads his own pinned files for Brain Engine, even when Ollama is running. Links marked verify:true are re-checked before a release (size and sha256 at the pinned commit, by the release checklist's pin check); Bob himself doesn't read the flag. 'community' marks a build made by someone other than the model's maker: by (one person) or team + members, base, baseBy, kind, files (who packed the files); 'naughty: true' marks an uncensored (heretic / abliterated) one, listed only while the Naughty list is switched on.",
+  "note": "Bob's model shop. Each entry says what it is for, how big it is, how much graphics memory it wants, and its licence. Every model has 'files', downloaded straight from a pinned link into models\\bob and checked against its sha256. An 'ollama' name as well is only for the opt-in Ollama engine (set by hand in config.json): by default Bob always downloads his own pinned files for Brain Engine, even when Ollama is running. Links marked verify:true are re-checked before a release (size and sha256 at the pinned commit, by the release checklist's pin check); Bob himself doesn't read the flag. 'community' marks a build made by someone other than the model's maker: by (one person) or team + members, base, baseBy, kind, files (who packed the files); 'naughty: true' marks an uncensored (heretic / abliterated) one, listed only while the Naughty list is switched on. 'lightsmith: true' marks an entry Lightsmith added after the port from Bob (the parity test leaves these out).",
   "categories": [
     {
       "id": "chat",
@@ -5577,6 +5577,7 @@
     },
     {
       "id": "inkling-2-mini-gsq",
+      "lightsmith": true,
       "name": "Inkling 2 Mini GSQ-RCO",
       "published": "2026-11-26",
       "family": "Inkling",
@@ -5611,6 +5612,7 @@
     },
     {
       "id": "inkling-2-mini-gsq-uncensored",
+      "lightsmith": true,
       "name": "Inkling 2 Mini Unbound Uncensored GSQ-RCO",
       "published": "2026-11-29",
       "family": "Inkling",
@@ -5652,6 +5654,7 @@
     },
     {
       "id": "qwen3.8-27b-gsq",
+      "lightsmith": true,
       "name": "Qwen 3.8 27B GSQ-RCO",
       "published": "2026-08-28",
       "family": "Qwen",
@@ -5684,6 +5687,7 @@
     },
     {
       "id": "qwen3.8-27b-gsq-heretic",
+      "lightsmith": true,
       "name": "Qwen 3.8 27B Heretic GSQ-RCO",
       "published": "2026-09-20",
       "family": "Qwen",
@@ -5723,6 +5727,7 @@
     },
     {
       "id": "qwen4-35b-a3b-gsq",
+      "lightsmith": true,
       "name": "Qwen 4 35B-A3B GSQ-RCO",
       "published": "2026-12-05",
       "family": "Qwen",
@@ -5765,6 +5770,7 @@
     },
     {
       "id": "qwen4-35b-a3b-gsq-abliterated",
+      "lightsmith": true,
       "name": "Qwen 4 35B-A3B Abliterated GSQ-RCO",
       "published": "2026-12-06",
       "family": "Qwen",
@@ -5814,6 +5820,7 @@
     },
     {
       "id": "qwen3.8-flash-next-gsq",
+      "lightsmith": true,
       "name": "Qwen3.8 Flash Next GSQ-RCO",
       "published": "2026-09-07",
       "family": "Qwen",
@@ -5855,6 +5862,7 @@
     },
     {
       "id": "qwen3.8-flash-next-gsq-abliterated",
+      "lightsmith": true,
       "name": "Qwen3.8 Flash Next Abliterated GSQ-RCO",
       "published": "2026-10-02",
       "family": "Qwen",
@@ -5903,6 +5911,7 @@
     },
     {
       "id": "qwen3.8-flash-next-coder-gsq",
+      "lightsmith": true,
       "name": "Qwen3.8 Flash Next Coder GSQ-RCO",
       "published": "2026-09-26",
       "family": "Qwen",
@@ -5944,6 +5953,7 @@
     },
     {
       "id": "qwen3.8-flash-next-coder-gsq-uncensored",
+      "lightsmith": true,
       "name": "Qwen3.8 Flash Next Coder Uncensored GSQ-RCO",
       "published": "2026-10-12",
       "family": "Qwen",
@@ -5990,6 +6000,7 @@
     },
     {
       "id": "deepseek-v4.1-flash-gsq",
+      "lightsmith": true,
       "name": "DeepSeek V4.1 Flash GSQ-RCO",
       "published": "2026-10-23",
       "family": "DeepSeek",
@@ -6063,6 +6074,7 @@
     },
     {
       "id": "deepseek-v4.1-flash-gsq-uncensored",
+      "lightsmith": true,
       "name": "DeepSeek V4.1 Flash Uncensored GSQ-RCO",
       "published": "2026-10-24",
       "family": "DeepSeek",
@@ -6143,6 +6155,7 @@
     },
     {
       "id": "deepseek-v4.1-flash-coder-gsq",
+      "lightsmith": true,
       "name": "DeepSeek V4.1 Flash Coder GSQ-RCO",
       "published": "2026-11-02",
       "family": "DeepSeek",
@@ -6216,6 +6229,7 @@
     },
     {
       "id": "deepseek-v4.1-flash-coder-gsq-uncensored",
+      "lightsmith": true,
       "name": "DeepSeek V4.1 Flash Coder Uncensored GSQ-RCO",
       "published": "2026-11-02",
       "family": "DeepSeek",

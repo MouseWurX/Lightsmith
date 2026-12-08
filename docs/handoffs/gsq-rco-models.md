@@ -43,6 +43,8 @@ Abiray's DeepSeek files have the same names as ISTA's, so they are saved under `
 Left out: vision projectors (text only for now), the DSpark draft for Inkling, Strata (a third-party engine the cards
 recommend; Lamplight only), and `alesha-pro` uploads (they use a control vector at load time, not changed weights).
 
+Every new entry carries `"lightsmith": true`. `brain/tests/parity.rs` leaves those ids out of Rust's answers before comparing with Bob's recorded ones, since Bob's catalogue never had them.
+
 ## Safety
 
 - No uploader is on the blocked list.
@@ -63,8 +65,9 @@ recommend; Lamplight only), and `alesha-pro` uploads (they use a control vector 
 
 ## Next step
 
-1. A load test on npc of the four that fit (Inkling, Qwen3.8 27B, Qwen4, Flash Next Coder), through the npc job
-   queue, after the owner says yes to the downloads (about 120 GB for the four plain ones). Any file Lamplight can't
+1. Load test on npc (owner's yes, 8 Dec): the uncensored builds of Inkling, Qwen3.8 27B and Qwen 4 at 3 bits, plus
+   the uncensored Flash Next Coder (about 120 GB). Handed to the runner thread with
+   `/mnt/project-files/gsq-rco/npc-load-test.json` (links, names, bytes, sha256). Any file Lamplight can't
    read goes to Lamplight as a handoff, not a workaround here.
 2. A person loads one in the real app.
 
