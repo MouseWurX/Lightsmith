@@ -254,13 +254,18 @@ fn post(b: &Brain, body: Value) -> Reply {
     (r.handle)(b, &Call::post(SURVEY, body))
 }
 
-/// Every file under `dir` with its size and bytes, to see the survey wrote nothing.
+/// Every file under `dir` with its size and bytes, to see the survey wrote nothing. LibreOffice's own working folder
+/// (`office-profile`) is left out: LibreOffice writes it on every run, and Lightsmith writes its no-data-out settings
+/// there first (src/no_data_out.rs); none of it is the person's.
 fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
     let mut out = vec![];
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(&d).unwrap().flatten() {
             let p = e.path();
+            if p.is_dir() && p.file_name().is_some_and(|n| n == "office-profile") {
+                continue;
+            }
             if p.is_dir() {
                 stack.push(p);
             } else {

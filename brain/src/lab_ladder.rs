@@ -12,6 +12,7 @@ use crate::lab::lab_dir;
 use crate::lab_cut::{Signal, STOPPED};
 use crate::lab_jobs::{body, not_local, slug_of, write_json};
 use crate::lab_plans::plan_ladder;
+use crate::lab_quality::{bar_rows, drift, reference_label, save_reference, surprise, Drift};
 use crate::lab_quiz::{run_quiz, tables, Asker, QuizOpts};
 use crate::lab_run::{card_check, child_env, dir_log, fail, imatrix, new_run_id, plain_request, preflight, run_tool, start_server, Job, JobEnd, Log, Serve};
 use crate::lab_view::{ladder_saw, ladder_table, run_view, tool};
@@ -59,6 +60,9 @@ fn start_ladder(b: &Brain, from: Option<&Value>, types: Option<&Value>, unload: 
     let id = new_run_id(now);
     let bname = js::string(brain.get("name"));
     let mut steps = vec![json!({ "id": "measure", "label": "Measure which weights matter most", "state": "waiting" })];
+    if tool(&cfg, &b.machine, "llama-perplexity").found {
+        steps.push(json!({ "id": "reference", "label": "Save the full-size model's next-word odds", "state": "waiting" }));
+    }
     steps.extend(p.steps.iter().map(|x| json!({ "id": x["type"], "label": format!("Make and test {}", js::string(x.get("label"))), "state": "waiting" })));
     let run = json!({ "id": id, "kind": "ladder", "name": format!("Ladder for {bname}"), "slug": p.slug, "from": brain["id"], "fromName": brain["name"], "state": "running", "at": js::num(now), "steps": steps, "progress": 0 });
     let stop = Signal::default();
@@ -105,6 +109,9 @@ fn go(b: &Brain, id: &str, name: &str, p: crate::lab_plans::LadderPlan, stop: &S
         "when": js::slice(&js::iso_time(js::now_ms().floor()), 10), "state": "running", "diskGB": js::num(p.disk_gb), "rungs": [], "notes": p.notes, "files": {},
     });
     let file = dir.join("ladder.json");
+    // The reference odds are big (about half a GB for a 150,000-word vocabulary) and only this job reads them.
+    let odds = p.out.join("reference-odds.kld");
+    let _odds_gone = Gone(odds.clone());
     let keep = |r: &Value| {
         let _ = write_json(&file, r);
     };
@@ -116,36 +123,70 @@ fn go(b: &Brain, id: &str, name: &str, p: crate::lab_plans::LadderPlan, stop: &S
         let im = p.out.join("imatrix.gguf");
         imatrix(b, &gguf, &js::ps(&tune), &js::ps(&im), "20", stop, log)?;
         set(0, "done");
+        let pt = tool(&cfg, &b.machine, "llama-perplexity");
+        // The reference odds: the full-size file this ladder starts from, saved once, so every size reports KLD and
+        // "same top word" beside its Surprise.
+        let mut have_odds = false;
+        let first = if pt.found { 2 } else { 1 };
+        if pt.found {
+            set(1, "running");
+            match save_reference(&pt.path, Path::new(&gguf), &score, &odds, &env, stop, log) {
+                Ok(base) => {
+                    have_odds = base.is_some() || odds.is_file();
+                    record["kldVs"] = json!(reference_label(&js::string_or_empty(facts.get("fileType"))));
+                    record["basePpl"] = base.map(js::num).unwrap_or(Value::Null);
+                }
+                Err(e) if stop.aborted() => return Err(e),
+                Err(e) => log(&format!("perplexity: {e}")),
+            }
+            keep(&record);
+            set(1, "done");
+        }
         let n = p.steps.len();
         for (i, x) in p.steps.iter().enumerate() {
-            set(i + 1, "running");
+            set(i + first, "running");
             let ty = js::string(x.get("type"));
             let out = p.out.join(format!("{}-{ty}.gguf", p.slug));
             let q = tool(&cfg, &b.machine, "llama-quantize").path;
             run_tool(&q, &["--imatrix".into(), js::ps(&im), gguf.clone(), js::ps(&out), ty.clone()], &env, stop, log)?;
-            let mut ppl = Value::Null;
-            let pt = tool(&cfg, &b.machine, "llama-perplexity");
+            let mut d = Drift::default();
             if pt.found {
-                match perplexity(&pt.path, &out, &score, &env, stop, log) {
-                    Ok(v) => ppl = v.map(js::num).unwrap_or(Value::Null),
+                let got = if have_odds { drift(&pt.path, &out, &score, &odds, &env, stop, log) } else { surprise(&pt.path, &out, &score, &env, stop, log).map(|ppl| Drift { ppl, ..Drift::default() }) };
+                match got {
+                    Ok(v) => d = v,
                     Err(e) if stop.aborted() => return Err(e),
                     Err(e) => log(&format!("perplexity: {e}")),
                 }
+                // An engine that saved the odds but can't read them back still gives a plain Surprise.
+                if d.ppl.is_none() && have_odds {
+                    match surprise(&pt.path, &out, &score, &env, stop, log) {
+                        Ok(v) => d.ppl = v,
+                        Err(e) if stop.aborted() => return Err(e),
+                        Err(e) => log(&format!("perplexity: {e}")),
+                    }
+                }
             }
-            let t = lab_test(b, &out, stop, log, &|d| {
-                lab.update(&cfg, id, |r| r["progress"] = js::num(js::round(100.0 * (i as f64 + 1.0 + d) / (n as f64 + 1.0))));
+            let t = lab_test(b, &out, stop, log, &|dd| {
+                lab.update(&cfg, id, |r| r["progress"] = js::num(js::round(100.0 * (i as f64 + 1.0 + dd) / (n as f64 + 1.0))));
             })?;
             let size = std::fs::metadata(&out).map(|m| js::round(m.len() as f64 / 1e9 * 10.0) / 10.0).unwrap_or(0.0);
             let tps = if truthy(t.get("tps")) { t["tps"].clone() } else { Value::Null };
-            record["rungs"].as_array_mut().unwrap().push(json!({ "type": ty, "sizeGB": js::num(size), "score": t.get("score").cloned().unwrap_or(Value::Null), "tps": tps, "ppl": ppl }));
+            let num = |x: Option<f64>| x.map(js::num).unwrap_or(Value::Null);
+            let mut rung = json!({ "type": ty, "sizeGB": js::num(size), "score": t.get("score").cloned().unwrap_or(Value::Null), "tps": tps, "ppl": num(d.ppl) });
+            if have_odds {
+                rung["kld"] = num(d.kld);
+                rung["sameTop"] = num(d.same_top);
+            }
+            record["rungs"].as_array_mut().unwrap().push(rung);
             record["files"][ty.as_str()] = json!(js::ps(&out));
             keep(&record);
-            set(i + 1, "done");
+            set(i + first, "done");
         }
         record["state"] = json!("done");
         keep(&record);
-        let rows = ladder_table(record["rungs"].as_array().map(Vec::as_slice).unwrap_or(&[]));
-        let report = json!({ "ladder": rows, "saw": ladder_saw(&rows), "id": p.slug });
+        let mut rows = ladder_table(record["rungs"].as_array().map(Vec::as_slice).unwrap_or(&[]));
+        bar_rows(&mut rows, record.get("basePpl").and_then(Value::as_f64));
+        let report = json!({ "ladder": rows, "saw": ladder_saw(&rows), "id": p.slug, "kldVs": record.get("kldVs").cloned().unwrap_or(Value::Null) });
         lab.tell(b, &cfg, id, |r| {
             r["report"] = report;
             r["state"] = json!("done");
@@ -168,16 +209,13 @@ fn go(b: &Brain, id: &str, name: &str, p: crate::lab_plans::LadderPlan, stop: &S
     }
 }
 
-/// The ladder's surprise score: llama-perplexity on the card, then on the processor when that fails.
-fn perplexity(exe: &Path, gguf: &Path, text: &Path, env: &[(String, String)], stop: &Signal, log: Log) -> Result<Option<f64>, String> {
-    let base: Vec<String> = vec!["-m".into(), js::ps(gguf), "-f".into(), js::ps(text), "-c".into(), "512".into()];
-    let card: Vec<String> = base.iter().cloned().chain(["--fit".into(), "on".into()]).collect();
-    let out = match run_tool(exe, &card, env, stop, log) {
-        Ok(t) => t,
-        Err(e) if stop.aborted() => return Err(e),
-        Err(_) => run_tool(exe, &base.into_iter().chain(["-ngl".into(), "0".into()]).collect::<Vec<_>>(), env, stop, log)?,
-    };
-    Ok(read_perplexity(&out))
+/// A file deleted when the job ends, however it ends.
+pub(crate) struct Gone(pub PathBuf);
+
+impl Drop for Gone {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 /// lab.js defaultSteps test: the Lab test on a server of its own, with where it ran and which engine it was.

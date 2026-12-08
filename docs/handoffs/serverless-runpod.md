@@ -1,0 +1,59 @@
+# Handoff: Big open models on RunPod serverless
+
+Branch `claude/project-thread-bu3k2u`. Updated as the work moves. What it is and how it works:
+[docs/serverless-runpod.md](../serverless-runpod.md).
+
+## Where it stands (7 Dec 2026)
+
+- **Built (off by default):** the brain's `serverless` route group (endpoint address, health, wake, the month's
+  limit, cost line and estimate, ledger rows) and the Settings panel **Serverless cloud GPUs** (Models section:
+  turn on with the privacy card, key found or missing, this month's spend, endpoints with price, Wake, Status, Use
+  in chat, Remove, Add an endpoint).
+- **Tests:** `brain/src/serverless.rs` (8: address, health answers, wake through starting and loading, refusals,
+  the limit, no key in words, prices, the month's limit, ledger rows) and `ui/src/panels.rs` (3: add only a
+  complete endpoint, privacy card before turning on, one wake at a time). All with fakes; nothing reaches RunPod. Full verify command on Linux, 7 Dec: 1050 passed, 0 failed.
+- **Make a new endpoint (third part):** POST /api/serverless/create makes it on RunPod (API v2) only on the press,
+  with the cost shown first; 5 more tests. Worker start.sh has an optional grow-load path (Lamplight PR 69).
+- **Chat on an endpoint (done):** `serverless:<id>` brain ids in `agent/live.rs` (`cloud_remote`, the request
+  call site): wake on the turn's first request with a starting line, then `remote::chat` with `Style::Lamplight`,
+  each request's time in the ledger. "Use in chat" is POST /api/serverless/use. 1 more test.
+- **Worker (second PR):** `cloud/runpod-worker/` (owner's pick: this repository). Image with a Lamplight release,
+  the health answerer (`lightsmith-runpod-health`, 4 tests), and `start.sh`. Image build not tested (no Docker
+  daemon in the cloud session). Needs the Lamplight Linux CUDA release archive name (ask A8).
+- **Not yet checked in the app.** No endpoint exists; nothing has been rented.
+
+## Next steps
+
+1. Worker image: published publicly to `ghcr.io/mousewurx/lightsmith-lamplight-worker` by
+   `.github/workflows/worker-image.yml` (owner's go, 7 Dec). Check its first run; if GitHub made the package private,
+   the owner sets it public once in the package settings. The build needs the Lamplight release downloadable without
+   a sign-in.
+2. Show serverless endpoints in Models (Roles) beside cloud brains, so they can be picked there too.
+3. With the owner's press in the panel: make one Flash-Next endpoint on one H200 (about $6.99 an hour while up, about
+   $7.77 a month for storage, 6 Dec prices), wake it, chat, and measure cold start and tokens a second.
+4. Check what RunPod's `/ping` does on an endpoint with no worker: whether it starts one (billed) or only answers
+   "no workers available". Status's wording depends on it.
+
+## Health check (Dec 7)
+
+Lamplight PR 76 (patch 0303, on lamplight-next, not in Lamplight 48): `LAMPLIGHT_HEALTH_LOADING=204` makes
+`/health` answer 204 while loading. The worker always sets it. Lamplight 48 still answers 503, so endpoints keep
+RunPod's check on the health answerer (8081, /ping). When the image moves to a release with 0303: set
+`serverless::LAMPLIGHT_DIRECT_HEALTH` to true (RunPod then asks 8080 /health; start.sh skips the answerer).
+
+## What failed or is unknown
+
+- The estimate counts the time Lightsmith saw the worker up plus the idle timeout (5 seconds unless the endpoint's
+  `idleSeconds` says otherwise). A worker kept up by someone else or by RunPod's FlashBoot is not seen.
+
+## Code map locations
+
+- `brain/src/MAP.md`: section "Serverless cloud GPUs".
+- `ui/src/MAP.md`: row "Back up or restore, Health page, Pair a phone, Serverless cloud GPUs".
+- `pages/settings/MAP.md`: row "The backup, health, phone and serverless panels".
+- `cloud/runpod-worker/MAP.md`: the worker.
+- `brain/src/agent/MAP.md`: Which brain row (serverless ids go through `cloud_remote`).
+- Code: `brain/src/serverless.rs`; `brain/src/agent/live.rs` (`cloud_remote`, the request call site); `brain/src/rent.rs` (`storagePerMonth`, `idleSeconds`, `*_pub` helpers);
+  `brain/src/lib.rs` (routes, group `serverless`); `ui/src/panels.rs` (`Serverless`); `pages/settings/src/lib.rs`
+  (`Panel::Serverless`, `action.serverless`, privacy header on panel calls); `ui/settings-catalog.json` and
+  `pages/settings/routes.json` (`action.serverless`); `ui/src/bin/lightsmith-shot.rs` (`panel-serverless.png`).

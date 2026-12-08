@@ -281,7 +281,18 @@ fn fake(role: &str) {
             let m = arg("-m");
             let ppl = [("Q8_0", "8.00"), ("Q6_K", "8.05"), ("Q5_K_M", "8.10"), ("Q4_K_M", "8.40"), ("Q3_K_M", "9.50"), ("Q2_K", "12.00")].iter().find(|x| m.contains(x.0)).map(|x| x.1).unwrap_or("10");
             println!("perplexity: calculating over 23 chunks");
-            println!("Final estimate: PPL = {ppl} +/- 0.05");
+            let base = arg("--kl-divergence-base");
+            if argv.iter().any(|a| a == "--kl-divergence") {
+                // Against the saved reference odds: Surprise, KLD and same top word, as llama-perplexity prints them.
+                assert!(Path::new(&base).is_file(), "the reference odds were saved first");
+                let (kld, top) = [("Q8_0", "0.001200", "99.100"), ("Q6_K", "0.004000", "98.200"), ("Q5_K_M", "0.009000", "97.500"), ("Q4_K_M", "0.031000", "95.000"), ("Q3_K_M", "0.120000", "90.300"), ("Q2_K", "0.450000", "80.000")].iter().find(|x| m.contains(x.0)).map(|x| (x.1, x.2)).unwrap_or(("0.050000", "94.000"));
+                println!("====== Perplexity statistics ======\nMean PPL(Q)                   :   {ppl} ±   0.050000\n====== KL divergence statistics ======\nMean    KLD:   {kld} ±   0.000100\n====== Token probability statistics ======\nSame top p:  {top} ±  0.100 %");
+            } else if !base.is_empty() {
+                std::fs::write(&base, b"odds").unwrap();
+                println!("Final estimate: PPL = 7.92 +/- 0.05");
+            } else {
+                println!("Final estimate: PPL = {ppl} +/- 0.05");
+            }
         }
         "llama-bench" => {
             if on("benchFail") {
@@ -301,6 +312,33 @@ fn fake(role: &str) {
             let layers = g.meta.get("llama.block_count").and_then(Value::as_u64).unwrap_or(1) as u32;
             direction_file(Path::new(&arg("-o")), layers);
             println!("cvector: wrote the directions");
+        }
+        // A recipe program from the Models project (heal, WickTrim), keeping lab_spec.rs's contract.
+        "lab-recipe" => {
+            if on("recipeFail") {
+                eprintln!("recipe: out of memory on the card");
+                std::process::exit(2);
+            }
+            println!("step Measuring drift");
+            println!("progress 0.5");
+            println!("loss 0.40");
+            if on("recipeHang") {
+                loop {
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+            }
+            let out = arg("--out");
+            if out.ends_with(".gguf") {
+                std::fs::copy(arg("--squeezed"), &out).unwrap();
+            } else {
+                std::fs::create_dir_all(&out).unwrap();
+                for f in ["part-1.wqh", "part-2.wqh"] {
+                    std::fs::write(Path::new(&out).join(f), vec![7u8; 1000]).unwrap();
+                }
+            }
+            let rep = json!({ "summary": ["Held-out loss 0.40 to 0.36."], "table": { "head": ["", "Before", "After"], "rows": [["KLD", 0.1, 0.05]] } });
+            std::fs::write(arg("--report"), rep.to_string()).unwrap();
+            println!("progress 100%");
         }
         "llama-quantize" => {
             if on("quantizeFail") {
@@ -507,7 +545,7 @@ fn lab_home(tag: &str, fake_script: Value, settings: Value) -> Lab {
     std::fs::create_dir_all(&tools).unwrap();
     let ext = if cfg!(windows) { ".exe" } else { "" };
     let me = std::env::current_exe().unwrap();
-    for n in ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator"] {
+    for n in ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "lab-recipe"] {
         std::fs::copy(&me, tools.join(format!("{n}{ext}"))).unwrap();
     }
     std::fs::write(tools.join("fake.json"), fake_script.to_string()).unwrap();
@@ -605,6 +643,153 @@ fn read(p: &Path) -> Value {
 
 // ---------------------------------------------------------------- the tests
 
+// ---- heal and WickTrim (lab_heal.rs, lab_wicktrim.rs, through lab_spec.rs)
+
+/// A finished build job to heal (its file a copy of the test brain), and two lesson sets, one marked never train.
+fn heal_home(tag: &str, fake_script: Value) -> (Lab, PathBuf) {
+    let lab = lab_home(tag, fake_script, json!({}));
+    let made = lab.made("small-test");
+    std::fs::create_dir_all(&made).unwrap();
+    let squeezed = made.join("small-test-Q4_K_M.gguf");
+    std::fs::copy(lab.root.join("home").join("own").join("moe-f16.gguf"), &squeezed).unwrap();
+    let ld = lab.lab_dir();
+    std::fs::create_dir_all(&ld).unwrap();
+    let run = json!({ "id": "lab-src", "name": "Small Test", "slug": "small-test", "from": "own-moe", "fromName": "Test Experts", "state": "done",
+        "recipe": { "smaller": { "cut": { "how": "busiest", "keep": 2 } } }, "files": { "gguf": squeezed.to_string_lossy() }, "report": { "made": { "score": 61 } } });
+    std::fs::write(ld.join("runs.json"), json!([run]).to_string()).unwrap();
+    for set in ["mine", "poisoned"] {
+        std::fs::create_dir_all(ld.join("lessons").join(set)).unwrap();
+        lessons_file(&ld.join("lessons").join(set).join("lessons.jsonl"));
+    }
+    std::fs::write(ld.join("lessons").join("poisoned").join("NEVER-TRAIN"), "Nov 8 to 14 sets").unwrap();
+    (lab, squeezed)
+}
+
+fn ready_specs(lab: &Lab) {
+    let dir = lab.lab_dir().join("specs");
+    std::fs::create_dir_all(&dir).unwrap();
+    let heal = json!({ "ready": true, "version": "test-1", "waiting": "w", "stepLabel": "Heal scales and norms", "lessons": "required", "program": { "tool": "lab-recipe" },
+        "args": ["--squeezed", "{squeezed}", "--full", "{full}", "--lessons", "{lessons}", "--wiki", "{wikiShare}", "--out", "{out}", "--report", "{report}"],
+        "settings": [{ "id": "wikiShare", "kind": "share", "max": 0.5, "default": 0.25 }] });
+    std::fs::write(dir.join("heal.json"), heal.to_string()).unwrap();
+    let wick = json!({ "ready": true, "version": "test-1", "waiting": "w", "stepLabel": "Plan cuts and bits", "lessons": "required", "program": { "tool": "lab-recipe" },
+        "args": ["--model", "{model}", "--budget", "{budgetBytes}", "--against", "{against}", ["--cuts", "{cuts}"], "--lessons", "{lessons}", "--out", "{out}", "--report", "{report}"] });
+    std::fs::write(dir.join("wicktrim.json"), wick.to_string()).unwrap();
+}
+
+fn heal_and_wicktrim_wait_for_their_recipes() {
+    let (lab, _) = heal_home("heal-wait", json!({}));
+    let r = lab.post("/api/lab/heal/plan", json!({ "run": "lab-src", "form": { "lessons": "mine" } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let problems = r.body["problems"].as_array().unwrap();
+    assert_eq!(problems.len(), 1, "{}", r.body);
+    assert!(problems[0].as_str().unwrap().contains("Models project"), "{}", r.body);
+    assert_eq!(r.body["spec"]["ready"], false);
+    assert_eq!(r.body["spec"]["settings"][0]["value"], 0.25);
+    assert_eq!(r.body["name"], "Small Test healed");
+    assert!(r.body["out"].as_str().unwrap().ends_with("small-test-Q4_K_M-healed.gguf"), "{}", r.body);
+    let r = lab.post("/api/lab/heal", json!({ "run": "lab-src", "form": { "lessons": "mine" } }));
+    assert_eq!(r.status, 400);
+    assert!(r.body["error"].as_str().unwrap().contains("Models project"), "{}", r.body);
+    let r = lab.post("/api/lab/wicktrim", json!({ "form": { "from": "own-moe", "budgetGB": 1, "lessons": "mine" } }));
+    assert_eq!(r.status, 400);
+    assert!(r.body["error"].as_str().unwrap().contains("Models project"), "{}", r.body);
+    assert!(!lab.brain.lab.busy());
+    // The checks that don't wait on a recipe.
+    ready_specs(&lab);
+    let r = lab.post("/api/lab/heal/plan", json!({ "run": "lab-src", "form": { "lessons": "poisoned" } }));
+    assert_eq!(r.body["problems"], json!(["The lesson set poisoned is marked never train: Nov 8 to 14 sets."]));
+    let r = lab.post("/api/lab/heal/plan", json!({ "run": "lab-nope", "form": { "lessons": "mine" } }));
+    assert_eq!(r.body["problems"], json!(["Choose a finished build job to heal."]));
+    let r = lab.post("/api/lab/heal/plan", json!({ "run": "lab-src", "form": { "lessons": "../x" } }));
+    assert_eq!(r.body["problems"], json!(["That lesson set's name isn't one the Lab made."]));
+    let r = lab.post("/api/lab/wicktrim/plan", json!({ "form": { "from": "own-moe", "lessons": "mine" } }));
+    assert_eq!(r.body["problems"], json!(["Set the size budget."]));
+    let r = lab.post("/api/lab/wicktrim/plan", json!({ "form": { "from": "own-moe", "budgetGB": 1, "lessons": "poisoned" } }));
+    assert_eq!(r.body["problems"], json!([]), "measuring drift on a never-train set is allowed: {}", r.body);
+    let got = lightsmith_brain::lab_spec::get_specs(&lab.brain, &Call::get("/api/lab/specs"));
+    assert_eq!(got.body["specs"]["heal"]["ready"], true);
+    assert_eq!(got.body["specs"]["wicktrim"]["version"], "test-1");
+}
+
+fn a_heal_after_a_cut_and_a_wicktrim_job() {
+    let (lab, squeezed) = heal_home("heal-go", json!({ "reply": "B" }));
+    ready_specs(&lab);
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/heal", json!({ "run": "lab-src", "form": { "lessons": "mine", "settings": { "wikiShare": 0.3 } } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["started"]["kind"], "heal");
+    assert_eq!(steps_of(&r), ["heal", "test", "drift"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    assert!(evs.iter().any(|e| e["run"]["stepLabel"] == "Heal scales and norms: Measuring drift"), "the program's step line reached the page");
+    assert!(evs.iter().any(|e| e["run"]["progress"] == 50), "the program's progress reached the page");
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "done", "{run}");
+    assert_eq!(run["healOf"], "lab-src");
+    let healed = squeezed.with_file_name("small-test-Q4_K_M-healed.gguf");
+    assert!(healed.is_file());
+    assert_eq!(run["files"]["gguf"], healed.to_string_lossy().as_ref());
+    assert_eq!(run["report"]["heal"]["summary"], json!(["Held-out loss 0.40 to 0.36."]));
+    assert!(run["report"]["made"]["score"].is_number(), "{run}");
+    assert_eq!(run["report"]["from"], json!({ "score": 61 }));
+    assert_eq!(run["report"]["recipe"]["version"], "test-1");
+    // Drift before and after the heal, against the full parent's saved odds.
+    assert_eq!(run["report"]["driftBefore"]["vs"], "F16", "{run}");
+    assert!(run["report"]["drift"]["ppl"].is_number(), "{run}");
+    assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done"), "{run}");
+    let call: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--squeezed")).collect();
+    assert_eq!(call.len(), 1, "{call:?}");
+    assert!(call[0].contains("\t--wiki\t0.3\t") && call[0].contains("mine"), "{}", call[0]);
+    assert!(lab.lab_dir().join("heal").join("small-test-healed").join("lab-report.json").is_file());
+    let u = lab.post("/api/lab/use", json!({ "run": run["id"] }));
+    assert_eq!(u.status, 200, "{}", u.body);
+    let made = read(&lab.lab_dir().join("made.json"));
+    assert!(made[0]["what"].as_str().unwrap().contains("Healed after its cut"), "{made}");
+    lab.all_stopped();
+
+    let r = lab.post("/api/lab/wicktrim", json!({ "form": { "from": "own-moe", "budgetGB": 2.5, "against": "q8_0", "cuts": true, "lessons": "mine" } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.body["started"]["kind"], "wicktrim");
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "done", "{run}");
+    assert_eq!(run["report"]["files"].as_array().unwrap().len(), 2, "{run}");
+    assert_eq!(run["report"]["against"], "q8_0");
+    let call: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--model")).collect();
+    assert!(call[0].contains(&format!("\t--budget\t{}\t", (2.5_f64 * 1024.0 * 1024.0 * 1024.0) as u64)) && call[0].contains("\t--cuts\ttrue\t"), "{}", call[0]);
+    assert!(lab.root.join("home").join("models").join("bob").join("lab").join("wicktrim").join("test-experts-wicktrim").join("part-1.wqh").is_file());
+    lab.all_stopped();
+}
+
+fn a_heal_stopped_and_one_that_fails() {
+    let (lab, _) = heal_home("heal-stop", json!({ "recipeHang": true }));
+    ready_specs(&lab);
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/heal", json!({ "run": "lab-src", "form": { "lessons": "mine" } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    until(&rx, |e| e["run"]["progress"] == 50);
+    assert!(lab.post("/api/lab/stop", json!({})).body["stopped"] == true);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], false);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    assert_eq!(run["state"], "stopped", "{run}");
+    assert_eq!(run["steps"][0]["state"], "failed");
+    lab.all_stopped();
+
+    std::fs::write(lab.tools.join("fake.json"), json!({ "recipeFail": true }).to_string()).unwrap();
+    let r = lab.post("/api/lab/heal", json!({ "run": "lab-src", "form": { "lessons": "mine" } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let evs = until(&rx, is_done);
+    let err = evs.last().unwrap()["error"].as_str().unwrap().to_string();
+    assert!(err.starts_with("lab-recipe stopped (code 2)") && err.contains("out of memory on the card"), "{err}");
+    lab.all_stopped();
+}
+
 fn a_make_job_runs_to_the_end() {
     let lab = lab_home("make", json!({ "imatrixFailFit": true }), json!({}));
     let rx = lab.brain.lab.listen();
@@ -615,7 +800,7 @@ fn a_make_job_runs_to_the_end() {
     assert_eq!(started["state"], "running");
     assert!(started["id"].as_str().unwrap().starts_with("lab-"));
     let ids: Vec<&str> = started["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare"]);
+    assert_eq!(ids, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare", "drift"]);
     let evs = until(&rx, is_done);
     let done = evs.last().unwrap();
     assert_eq!(done["ok"], true, "{done}");
@@ -631,14 +816,17 @@ fn a_make_job_runs_to_the_end() {
             }
         }
     }
-    assert_eq!(order, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare", ""]);
+    assert_eq!(order, ["lessons", "count", "cut", "reader", "imatrix", "quantize", "test", "compare", "drift", ""]);
     let runs = lab.runs();
     let run = runs.as_array().unwrap().last().unwrap();
     assert_eq!(run["state"], "done");
     assert!(run["steps"].as_array().unwrap().iter().all(|s| s["state"] == "done" && s["ms"].is_number()), "{run}");
     assert_eq!(run["report"]["made"]["engine"], "llama.cpp");
     assert_eq!(run["report"]["from"]["where"], "card");
+    // Drift from the F16 parent: Surprise, KLD and same top token against its saved odds, and the quality bar.
+    assert_eq!(run["report"]["drift"], json!({ "vs": "F16", "ppl": 8.4, "basePpl": 7.92, "kld": 0.031, "sameTop": 95, "step": 6.06, "bar": "fails" }));
     let dir = lab.made("small-test");
+    assert!(!dir.join("reference-odds.kld").exists(), "the reference odds are deleted after the drift step");
     for f in ["lessons.txt", "counts.gguf", "small-test-keep.json", "small-test-2x.gguf", "small-test-reader.gguf", "imatrix.gguf", "small-test-Q4_K_M.gguf", "lab-report.json", "measure.json", "measure-parent.json", "lab.log"] {
         assert!(dir.join(f).is_file(), "{f} wasn't made");
     }
@@ -758,7 +946,7 @@ fn try_it_first() {
     let recipe = json!({ "name": "Tried", "from": "own-moe", "lessons": { "kind": "file", "file": lab.lessons() }, "smaller": { "cut": { "how": "busiest", "keep": 2 }, "try": true } });
     let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
     let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["lessons", "count", "try", "cut", "reader", "test"]);
+    assert_eq!(ids, ["lessons", "count", "try", "cut", "reader", "test", "drift"]);
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
     let masks: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("mask\t")).collect();
@@ -781,7 +969,7 @@ fn a_coverage_cut_folded() {
     let r = lab.post("/api/lab/start", json!({ "recipe": recipe }));
     assert_eq!(r.status, 200, "{}", r.body);
     let ids: Vec<&str> = r.body["started"]["steps"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["lessons", "count", "count", "cut", "reader", "test"]);
+    assert_eq!(ids, ["lessons", "count", "count", "cut", "reader", "test", "drift"]);
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{}", evs.last().unwrap());
     let dir = lab.made("covered");
@@ -978,6 +1166,43 @@ fn the_checks_before_a_challenge() {
     assert!(!lab.root.join("home").join("inn").join("bob").join("lab").join("runs.json").exists(), "no run was started");
 }
 
+fn held_out_jobs_three_rounds() {
+    let lab = lab_home("held-out", json!({ "reply": "B" }), json!({}));
+    // Not imported yet: the job says where they come from.
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["heldout"] } }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("The held-out jobs aren't here yet. They come from the Models project; until they're imported, untick Held-out jobs.")));
+    let guards = lab.lab_dir().join("guards");
+    std::fs::create_dir_all(&guards).unwrap();
+    std::fs::write(guards.join("held-out.jsonl"), json!({ "prompt": "A job with no check yet" }).to_string()).unwrap();
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["heldout"] } }));
+    assert_eq!(r.status, 400, "none can be scored yet");
+    let lines = [json!({ "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "messages": [{ "role": "user", "content": "Pick again" }], "check": "letter", "a": "C" }), json!({ "ask": "Not scored yet" })];
+    std::fs::write(guards.join("held-out.jsonl"), lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
+    let groups: Vec<String> = ROUTES.iter().map(|r| r.group.to_string()).collect();
+    let view = (find(&groups, "GET", "/api/lab").unwrap().handle)(&lab.brain, &Call::get("/api/lab")).body;
+    assert_eq!(view["heldOut"], json!({ "here": true, "jobs": 3, "scored": 2, "rounds": 3, "minutes": 1 }));
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/challenge", json!({ "challenge": { "from": "own-moe", "packs": ["sums", "heldout"] } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["serve", "sums", "heldout"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true);
+    let runs = lab.runs();
+    let run = runs.as_array().unwrap().last().unwrap();
+    let by: std::collections::HashMap<String, Value> = run["report"]["challenges"].as_array().unwrap().iter().map(|c| (c["id"].as_str().unwrap().to_string(), c.clone())).collect();
+    // Three rounds of the held-out jobs, one of the rest; the swing between the rounds.
+    assert_eq!(by["heldout"]["title"], "Held-out jobs");
+    assert_eq!(by["heldout"]["swing"], json!({ "rounds": 3, "scores": [50, 50, 50], "low": 50, "high": 50, "mean": 50, "swing": 0 }));
+    assert_eq!(by["heldout"]["spread"]["runs"], 3);
+    assert!(by["sums"].get("spread").is_none());
+    let rounds: Vec<Value> = std::fs::read_to_string(lab.lab_dir().join("challenges").join("logs").join(format!("{}.jsonl", run["id"].as_str().unwrap()))).unwrap().lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|l| l["pack"] == "heldout").map(|l| l["run"].clone()).collect();
+    assert_eq!(rounds, [json!(1), json!(1), json!(2), json!(2), json!(3), json!(3)]);
+    // The held-out jobs never go on the scoreboard.
+    let board = read(&lab.lab_dir().join("scores").join("test-experts.json"));
+    assert!(board["packs"].get("heldout").is_none() && board["packs"].get("sums").is_some(), "{board}");
+    lab.all_stopped();
+}
+
 // ---------------------------------------------------------------- the ladder (lab_ladder.rs)
 
 fn a_ladder_and_its_question() {
@@ -985,7 +1210,7 @@ fn a_ladder_and_its_question() {
     let rx = lab.brain.lab.listen();
     let r = lab.post("/api/lab/ladder", json!({ "from": "own-moe", "types": ["Q2_K", "Q8_0", "Q4_K_M", "Q9"] }));
     assert_eq!(r.status, 200, "{}", r.body);
-    assert_eq!(steps_of(&r), ["measure", "Q8_0", "Q4_K_M", "Q2_K"]);
+    assert_eq!(steps_of(&r), ["measure", "reference", "Q8_0", "Q4_K_M", "Q2_K"]);
     assert_eq!(r.body["started"]["kind"], "ladder");
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap(), &json!({ "type": "lab-done", "name": "Ladder for Test Experts", "ok": true }));
@@ -999,6 +1224,13 @@ fn a_ladder_and_its_question() {
         (json!("Q2"), json!(12), json!(1.5), json!("falls apart")),
     ]);
     assert!(rows.iter().all(|x| x["score"].is_number() && x["tps"] == 20), "{rows:?}");
+    // KLD and same top word against the full-size file's saved odds, and the quality bar level by level.
+    assert_eq!(rows.iter().map(|x| (x["kld"].clone(), x["sameTop"].clone(), x["step"].clone(), x["bar"].clone())).collect::<Vec<_>>(), [
+        (json!(0.0012), json!(99.1), json!(1.01), json!("passes")),
+        (json!(0.031), json!(95), json!(5), json!("jobs check")),
+        (json!(0.45), json!(80), json!(42.86), json!("fails")),
+    ]);
+    assert_eq!(run["report"]["kldVs"], "F16");
     assert_eq!(run["report"]["saw"], "Q4 is the smallest size here that's still close to Q8. From Q2 down it starts to slip: ask them all the same question below and read where.");
     assert_eq!(run["report"]["id"], "test-experts");
     let rec = read(&lab.lab_dir().join("playground").join("test-experts").join("ladder.json"));
@@ -1014,7 +1246,9 @@ fn a_ladder_and_its_question() {
     let im: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-imatrix")).collect();
     assert!(im.len() == 1 && im[0].contains("\t--chunks\t20\t--fit\ton"), "{im:?}");
     let pp: Vec<&String> = log.iter().filter(|l| l.starts_with("llama-perplexity")).collect();
-    assert!(pp.len() == 3 && pp.iter().all(|l| l.contains("\t-c\t512\t--fit\ton")), "{pp:?}");
+    assert!(pp.len() == 4 && pp.iter().all(|l| l.contains("\t-c\t512\t--kl-divergence-base\t")), "{pp:?}");
+    assert!(!pp[0].contains("\t--kl-divergence\t") && pp[1..].iter().all(|l| l.contains("\t--kl-divergence\t--fit\ton")), "{pp:?}");
+    assert!(!made.join("reference-odds.kld").exists(), "the reference odds are deleted when the ladder ends");
     lab.all_stopped();
 
     // The same question, every size: its own server for each, 4,096 of room, the thinking taken out.
@@ -2569,7 +2803,7 @@ fn mtp_tried_with_a_draft() {
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "llama-diffusion-cli"].contains(&stem.as_str()) {
+    if ["llama-server", "llama-imatrix", "llama-quantize", "llama-bench", "llama-perplexity", "llama-cvector-generator", "llama-diffusion-cli", "lab-recipe"].contains(&stem.as_str()) {
         fake(&stem);
         return;
     }
@@ -2595,11 +2829,12 @@ fn main() {
         ("a usage map", a_usage_map),
         ("a usage map stopped", a_usage_map_stopped),
     ];
-    let more: [(&str, fn()); 7] = [
+    let more: [(&str, fn()); 8] = [
         ("a coverage cut, folded", a_coverage_cut_folded),
         ("the checks before a challenge", the_checks_before_a_challenge),
         ("a challenge run", a_challenge_run),
         ("a wobble run, and a stopped one", a_wobble_run_and_a_stopped_one),
+        ("held-out jobs, three rounds", held_out_jobs_three_rounds),
         ("a ladder and its question", a_ladder_and_its_question),
         ("a ladder stopped, and its checks", a_ladder_stopped_and_its_checks),
         ("a lesson set exported", a_lesson_set_exported),
@@ -2628,10 +2863,15 @@ fn main() {
         ("a diffusion brain fills its block in", a_diffusion_brain_fills_its_block_in),
         ("a full-size brain brought in from Hugging Face", a_full_size_brain_brought_in_from_hugging_face),
     ];
+    let recipes: [(&str, fn()); 3] = [
+        ("heal and WickTrim wait for their recipes", heal_and_wicktrim_wait_for_their_recipes),
+        ("a heal after a cut, and a WickTrim job", a_heal_after_a_cut_and_a_wicktrim_job),
+        ("a heal stopped, and one that fails", a_heal_stopped_and_one_that_fails),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()).chain(recipes.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }

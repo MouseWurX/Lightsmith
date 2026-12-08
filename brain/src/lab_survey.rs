@@ -722,6 +722,7 @@ pub(crate) fn office_job(b: &Brain, office: &Office, job: &Value) -> Result<Valu
     let m = &b.machine;
     let agent = js::string_or_empty(get(&cfg, "agentDir"));
     let profile = if agent.is_empty() { std::env::temp_dir() } else { PathBuf::from(agent) }.join("office-profile");
+    crate::no_data_out::office_profile(&profile);
     let mut env: BTreeMap<String, String> = crate::lab_run::child_env(b).into_iter().collect();
     env.insert("BOB_SOFFICE".into(), office.soffice.clone());
     env.insert("BOB_OFFICE_PROFILE".into(), js::ps(&profile));

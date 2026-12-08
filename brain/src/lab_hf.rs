@@ -198,6 +198,7 @@ pub fn hf_lookup(fetch: &dyn Fetch, r: &Value, token: &str) -> Value {
         out["paramsB"] = params;
         out["moe"] = json!(jsre::test("moe", "i", &format!("{arch}{ty}")) || jsre::test(r"-A\d+(\.\d+)?B\b", "i", &repo));
         out["arch"] = json!(arch);
+        out["modelType"] = json!(ty);
         let weights = files.iter().any(|f| f.to_ascii_lowercase().ends_with(".safetensors"));
         out["weights"] = json!(weights);
         out["gguf"] = json!(files.iter().filter(|f| f.to_ascii_lowercase().ends_with(".gguf")).take(40).collect::<Vec<_>>());

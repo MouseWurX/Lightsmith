@@ -33,6 +33,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
 
+/// The one switch for lookup (Settings > Tools, Look up knowledge): plugin facts, the knowledge library, older chat.
+pub const SWITCH: &str = "knowledgeLookup";
 /// Largest fact file read; a bigger one is skipped and reported.
 pub const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 /// Longest fact text kept (characters); longer text is cut.
@@ -360,15 +362,15 @@ pub fn plugins_dir(home: &crate::home::Home) -> PathBuf {
 
 /// Whether the model's lookup tool is switched on (settings.json "knowledgeLookup": true). Off by default.
 pub fn tool_on(cfg: &Value) -> bool {
-    cfg.get("knowledgeLookup") == Some(&Value::Bool(true))
+    cfg.get(SWITCH) == Some(&Value::Bool(true))
 }
 
 /// The lookup tool's answer: plugin facts first (with patch and source), then your past (topics and older chat), as
 /// short numbered lines; or a plain "nothing found".
-pub fn tool_answer(shelf: &Shelf, past: &Shelf, query: &str) -> String {
+pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit], query: &str) -> String {
     let facts = shelf.lookup(query, None, 5);
     let mine = past.lookup(query, None, 3);
-    if facts.is_empty() && mine.is_empty() {
+    if facts.is_empty() && mine.is_empty() && library.is_empty() {
         return format!("Nothing found for \"{}\". Say you don't know rather than guess.", query.trim());
     }
     let mut out = String::new();
@@ -378,6 +380,14 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, query: &str) -> String {
             let patch = if f.patch.is_empty() { String::new() } else { format!(" (true as of patch {})", f.patch) };
             let source = if f.source.is_empty() { String::new() } else { format!(" Source: {}", f.source) };
             out.push_str(&format!("{}. {}{}: {}{}\n", i + 1, f.title, patch, f.text, source));
+        }
+    }
+    if !library.is_empty() {
+        out.push_str("From the knowledge library:\n");
+        for (i, h) in library.iter().enumerate() {
+            let kind = if h.kind == "benchmark" { ", benchmark pack" } else { "" };
+            let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
+            out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));
         }
     }
     if !mine.is_empty() {
@@ -397,7 +407,10 @@ pub fn get_knowledge(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let s = shelf(&plugins_dir(&b.home));
     let facts: Vec<Value> = if q.trim().is_empty() { Vec::new() } else { s.lookup(&q, c.q("plugin"), n).into_iter().map(|(f, sc)| f.to_json(sc)).collect() };
     let plugins: Vec<Value> = s.plugins.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
-    crate::Reply::ok(json!({ "facts": facts, "count": s.facts.len(), "plugins": plugins, "problems": s.problems }))
+    // The knowledge library's pieces come back apart ("library"), each with its pack and kind; a plugin filter
+    // keeps the answer to that plugin's facts only.
+    let library: Vec<Value> = if q.trim().is_empty() || c.q("plugin").is_some() { Vec::new() } else { crate::library_embed::search(&crate::library::dir(&b.home), &b.cfg(), &q, n.clamp(1, MAX_RESULTS)).iter().map(crate::library::Hit::to_json).collect() };
+    crate::Reply::ok(json!({ "facts": facts, "count": s.facts.len(), "plugins": plugins, "library": library, "problems": s.problems }))
 }
 
 #[cfg(test)]
@@ -447,9 +460,18 @@ mod tests {
     fn the_tool_answers_with_patch_or_says_nothing_found() {
         let s = shelf_of();
         let none = Shelf::default();
-        let a = tool_answer(&s, &none, "Gladius crew");
+        let a = tool_answer(&s, &none, &[], "Gladius crew");
         assert!(a.starts_with("From installed knowledge:\n1. Aegis Gladius (true as of patch 4.3): Light fighter."), "{a}");
-        assert!(tool_answer(&s, &none, "quantum drive").starts_with("Nothing found"));
+        assert!(tool_answer(&s, &none, &[], "quantum drive").starts_with("Nothing found"));
+    }
+
+    #[test]
+    fn library_pieces_say_their_pack_and_a_benchmark_pack_says_so() {
+        let hit = |kind: &str| crate::library::Hit { fact: fact("q", "Entropy", "Never decreases in an isolated system."), pack: "p".into(), pack_name: "Physics books".into(), kind: kind.into(), score: 1.0 };
+        let none = Shelf::default();
+        let a = tool_answer(&none, &none, &[hit("reference")], "entropy");
+        assert_eq!(a, "From the knowledge library:\n1. Entropy (Physics books): Never decreases in an isolated system.");
+        assert!(tool_answer(&none, &none, &[hit("benchmark")], "entropy").contains("(Physics books, benchmark pack)"));
     }
 
     #[test]
@@ -530,7 +552,7 @@ mod tests {
         let p = past_shelf(&dir);
         assert_eq!(p.facts.len(), 3, "{:?}", p.facts);
         assert_eq!(p.problems.len(), 1);
-        let a = tool_answer(&Shelf::default(), &p, "telemetry port");
+        let a = tool_answer(&Shelf::default(), &p, &[], "telemetry port");
         assert!(a.starts_with("From earlier chats and topics:\n"), "{a}");
         assert!(a.contains("The user said on 2026-12-01: Let's use port 2942") && a.contains("Topic: TACCO telemetry (last seen 2026-12-01)"), "{a}");
         assert!(!a.contains("tool output") && !a.contains("forget this"));
