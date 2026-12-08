@@ -8,6 +8,7 @@ Each question is asked twice: once alone, once with the top 5 facts from a keywo
 same BM25 shape as brain/src/knowledge.rs), placed after the question so the prompt's start stays the same. Prints
 the score per kind for both, and writes every answer to OUT.jsonl. Rules kept: connect time limit only (no limit
 on the whole request), /health checked first, reasoning_effort "low" sent on every request (never the maximum).
+Each answer is written with its time, whether it was cut off, and any thinking text.
 Only the standard library is used.
 """
 import http.client
@@ -78,12 +79,17 @@ def post(url, path, body):
 
 
 def ask(url, model, prompt):
-    body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0, "max_tokens": 200,
-            "reasoning_effort": "low", "chat_template_kwargs": {"enable_thinking": False}}
+    # Effort only: Qwen 4 refuses reasoning_effort together with enable_thinking (found on npc, Dec 8). No token cap,
+    # so a long think isn't cut; whether it was cut is recorded anyway.
+    body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0, "reasoning_effort": "low"}
+    t0 = time.time()
     status, raw = post(url, "/v1/chat/completions", body)
     if status != 200:
         raise RuntimeError(f"server answered {status}: {raw[:200]!r}")
-    return json.loads(raw)["choices"][0]["message"].get("content") or ""
+    choice = json.loads(raw)["choices"][0]
+    msg = choice.get("message", {})
+    return {"reply": msg.get("content") or "", "thinking": msg.get("reasoning_content") or "",
+            "cut": choice.get("finish_reason") == "length", "seconds": round(time.time() - t0, 2)}
 
 
 def right(q, reply):
@@ -121,12 +127,12 @@ def main(argv):
             notes = "\n".join(f"- {f['title']} (patch {f['patch']}): {f['text']}" for f in facts)
             for mode, prompt in (("alone", q["question"] + " Answer in one short sentence."),
                                  ("lookup", q["question"] + " Answer in one short sentence.\n\nFacts found by lookup:\n" + notes)):
-                reply = ask(url, model, prompt)
-                ok = right(q, reply)
+                got = ask(url, model, prompt)
+                ok = right(q, got["reply"])
                 k = score[mode].setdefault(q["kind"], [0, 0])
                 k[0] += ok
                 k[1] += 1
-                fh.write(json.dumps({"id": q["id"], "mode": mode, "right": ok, "reply": reply}) + "\n")
+                fh.write(json.dumps({"id": q["id"], "mode": mode, "right": ok, **got}) + "\n")
     print(f"model {model}, {len(quiz)} questions, {time.time() - start:.0f} s; lookup found the right fact for {found}/{len(quiz)}")
     for mode in ("alone", "lookup"):
         tot = [sum(v[0] for v in score[mode].values()), sum(v[1] for v in score[mode].values())]
