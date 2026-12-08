@@ -26,6 +26,12 @@ fn run_code_schema() -> &'static Value {
     S.get_or_init(|| serde_json::from_str(include_str!("run_code.json")).expect("run_code.json is valid JSON"))
 }
 
+/// find_files' schema: Lightsmith's own tool (Instant file search, file_index), so not in the generated toolbox.json.
+fn find_files_schema() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| serde_json::from_str(include_str!("find_files.json")).expect("find_files.json is valid JSON"))
+}
+
 fn strs(v: &Value) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
 }
@@ -52,6 +58,9 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
     }
     if name == "run_code" {
         return Some(run_code_schema());
+    }
+    if name == "find_files" {
+        return Some(find_files_schema());
     }
     let d = data();
     if os != Os::Win {
@@ -436,6 +445,8 @@ pub struct Groups {
     lab: bool,
     /// Lightsmith's run_code is offered at the front desk (Code sandbox on, `with_run_code`).
     run_code: bool,
+    /// Lightsmith's find_files is offered after list_folder (Instant file search on, `with_find_files`).
+    find_files: bool,
     /// The groups added so far, in the order they were added (Node's Set).
     pub loaded: Vec<String>,
 }
@@ -450,7 +461,7 @@ impl Groups {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
         let loaded: Vec<String> = all.iter().filter(|g| jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
-        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, loaded };
+        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -477,6 +488,12 @@ impl Groups {
             self.loaded.retain(|id| self.all.iter().any(|g| &g.id == id));
             self.off.insert("run_in_sandbox".into());
         }
+        self
+    }
+    /// Lightsmith's own: with Instant file search (fileSearch) on, find_files is offered right after list_folder. With
+    /// it off, nothing changes. Kept apart from `start` for the same reason as `with_run_code`.
+    pub fn with_find_files(mut self, env: &Env) -> Groups {
+        self.find_files = on(&env.cfg, "/fileSearch");
         self
     }
     /// The groups this computer has, in Node's order.
@@ -515,6 +532,9 @@ impl Groups {
         if tool == "run_code" {
             return self.run_code;
         }
+        if tool == "find_files" {
+            return self.find_files;
+        }
         raw_schema(tool).is_some() && !self.off.contains(tool)
     }
     /// toolbox.js toolboxPrompt: the groups not added yet, one line.
@@ -529,6 +549,10 @@ impl Groups {
     /// tool that asks on a card of its own is there, show_plan with Plan before big jobs.
     fn front_names(&self) -> Vec<String> {
         let mut names: Vec<String> = core();
+        if self.find_files {
+            let at = names.iter().position(|n| n == "list_folder").map_or(names.len(), |i| i + 1);
+            names.insert(at, "find_files".into());
+        }
         if self.lab {
             names.extend(super::lab_tools::NAMES.iter().map(|n| n.to_string()));
         }
@@ -826,6 +850,32 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&root);
         assert!(checked > 1500, "{checked} checks");
+    }
+
+    #[test]
+    fn instant_file_search_offers_find_files_after_list_folder() {
+        let g = golden();
+        let home = g["home"].as_str().unwrap();
+        let root = std::env::temp_dir().join(format!("ls-toolbox-ff-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let case = g["cases"].as_array().unwrap().iter().find(|c| c["name"] == "switches").unwrap();
+        let mut env = env_of(case, home, &root);
+        let names = |env: &Env| -> Vec<String> {
+            let gs = Groups::start(env, "", Some("qwen3"), &[]).unwrap().with_find_files(env);
+            gs.front_desk_tools(env).unwrap().iter().map(|s| s["function"]["name"].as_str().unwrap().to_string()).collect()
+        };
+        env.cfg["fileSearch"] = json!(false);
+        let off = names(&env);
+        assert!(!off.iter().any(|n| n == "find_files"));
+        env.cfg["fileSearch"] = json!(true);
+        let on = names(&env);
+        let at = on.iter().position(|n| n == "list_folder").unwrap();
+        assert_eq!(on[at + 1], "find_files");
+        let mut rest = on.clone();
+        rest.remove(at + 1);
+        assert_eq!(rest, off, "nothing else changes");
+        assert!(super::super::run_tools::is_look("find_files") && look_only("find_files"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
