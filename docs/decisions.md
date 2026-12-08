@@ -73,3 +73,7 @@ which one it replaces. Format: date, decision, why.
 - **2026-12-08. Lamplight 49, and Qwen 4 MTP from it.** The pin moves to `lamplight-49b12359`, whose patch 0300 stops
   draft-mtp crashing on Qwen 4, so Qwen 4 uses its MTP head from Lamplight 49 on (`QWEN4_MTP_FROM_BUILD`). Older
   Lamplight still never gets asked for it.
+- **2026-12-08. Retired engine keys.** Lamplight patch 0316 (Lamplight PR 86) retires `LLAMA_CKPT_LEAN`,
+  `LLAMA_SPEC_WIDTH`, `LLAMA_SPEC_WIDTH_MAX`, `LLAMA_MTP_FUSE` and `LLAMA_MTP_CHAIN`, and asks that
+  `LLAMA_MOE_LOOKAHEAD_DEPTH` stay unset. The launcher sets none of them; the guess dial (`engineTuning.guessDial`,
+  which set `LLAMA_SPEC_WIDTH=auto`) no longer does anything but stays readable in saved tuning so old configs load.

@@ -130,3 +130,24 @@ fn qwen4_asks_for_its_mtp_head_only_from_lamplight_49() {
     let b = start(&t.0, &o, json!({ "engineTuning": { "mode": "bob" } }), false);
     assert!(mtp_on(&b), "{:?}", b.args);
 }
+
+/// Dec 8 2026: Lamplight 0316 retired LLAMA_CKPT_LEAN, LLAMA_SPEC_WIDTH(_MAX), LLAMA_MTP_FUSE and LLAMA_MTP_CHAIN, and
+/// LLAMA_MOE_LOOKAHEAD_DEPTH stays unset. The launcher sets none of them, the old guess dial included.
+#[test]
+fn retired_engine_keys_are_never_set() {
+    let t = temp("retired");
+    lamplight(&t.0, "lamplight-50b12359");
+    let g = qwen35(&t.0);
+    for mode in ["bob", "conductor", "hand"] {
+        for extra in [
+            json!({ "engineTuning": { "mode": mode } }),
+            json!({ "engineTuning": { "mode": mode, "guessDial": true } }),
+            json!({ "engineTuning": { "mode": mode, "guessDial": true }, "llamacpp": { "turbo": { "q": { "on": true, "mtp": true } } } }),
+        ] {
+            let b = start(&t.0, &g, extra.clone(), false);
+            for k in lightsmith_brain::engine::extras::RETIRED_ENGINE_KEYS.iter().chain(["LLAMA_MOE_LOOKAHEAD_DEPTH"].iter()) {
+                assert!(!b.tune_env.contains_key(*k), "{extra}: {k} set");
+            }
+        }
+    }
+}

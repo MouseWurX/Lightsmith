@@ -720,16 +720,9 @@ pub fn fill_env(cache_mib: u64, be: u64, env: &Env, step: u64) -> Env {
     }
     out
 }
-/// The Conductor's guess dial (engineTuning.guessDial, off by default): when the brain guesses ahead (its own
-/// head or a drafter), Lamplight 0224 (`LLAMA_SPEC_WIDTH=auto`) picks each round's guess count from how often
-/// the last guesses held, so the count rises with confidence and falls when guesses miss. `--draft-max` stays
-/// the ceiling. A hand-set LLAMA_SPEC_WIDTH wins. Gain unproven in our lab, as we have yet to test (flat on the 27B so far).
-pub fn guess_dial_env(cfg: &Value, env: &Env, guessing: bool) -> Env {
-    if !guessing || !conductor_on(cfg) || !is_true(at(cfg, &["engineTuning", "guessDial"])) || env_set(env, "LLAMA_SPEC_WIDTH") {
-        return Env::new();
-    }
-    Env::from([("LLAMA_SPEC_WIDTH".into(), "auto".into())])
-}
+/// Lamplight 0316 retired LLAMA_SPEC_WIDTH (with LLAMA_CKPT_LEAN, LLAMA_MTP_FUSE and LLAMA_MTP_CHAIN), so the
+/// launcher never sets them; the old guess dial (engineTuning.guessDial) is kept in saved tuning but does nothing.
+pub const RETIRED_ENGINE_KEYS: [&str; 5] = ["LLAMA_CKPT_LEAN", "LLAMA_SPEC_WIDTH", "LLAMA_SPEC_WIDTH_MAX", "LLAMA_MTP_FUSE", "LLAMA_MTP_CHAIN"];
 pub fn mtp_spare_env(env: &Env, step: u64) -> Env {
     if env.get("LLAMA_MOE_CACHE_FILL").map(String::as_str) != Some("1") || env_set(env, "LLAMA_MOE_CACHE_FILL_SPARE_MIB") {
         return Env::new();
@@ -1015,18 +1008,6 @@ pub fn template_for(lc: &Value, model: &str, gguf_file: &Path, force: bool, temp
 mod tests {
     use super::*;
     use serde_json::json;
-
-    #[test]
-    fn the_guess_dial_is_off_by_default_and_only_turns_on_with_the_conductor_and_a_guesser() {
-        let none = Env::new();
-        let on = json!({ "engineTuning": { "mode": "conductor", "guessDial": true } });
-        assert!(guess_dial_env(&json!({}), &none, true).is_empty());
-        assert!(guess_dial_env(&json!({ "engineTuning": { "mode": "hand", "guessDial": true } }), &none, true).is_empty());
-        assert!(guess_dial_env(&on, &none, false).is_empty());
-        assert_eq!(guess_dial_env(&on, &none, true).get("LLAMA_SPEC_WIDTH").map(String::as_str), Some("auto"));
-        let hand = Env::from([("LLAMA_SPEC_WIDTH".to_string(), "4".to_string())]);
-        assert!(guess_dial_env(&on, &hand, true).is_empty());
-    }
 
     #[test]
     fn qwen4_family_and_table_brains() {
