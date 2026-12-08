@@ -13,6 +13,24 @@ from transformers import AutoTokenizer
 import data as D, family as FAM
 from reap import Scorer
 
+def chunked(rows, n, w, share):
+    """n chunks of w words: round(n * share) from the neutral text (ids starting "g:"), the rest from the lessons, each
+    side packed end to end in its (seeded) order. Fewer when a side runs out, and says so."""
+    def pack(side, want):
+        out, buf = [], []
+        for r in side:
+            buf.extend(r["ids"])
+            while len(buf) >= w and len(out) < want: out.append({"id": f"chunk:{len(out)}", "ids": buf[:w]}); buf = buf[w:]
+            if len(out) >= want: break
+        return out
+    want_g = round(n * share); want_l = n - want_g
+    les = pack([r for r in rows if not str(r["id"]).startswith("g:")], want_l)
+    gen = pack([r for r in rows if str(r["id"]).startswith("g:")], want_g)
+    print(f"counting text: {len(les)} chunks of lessons and {len(gen)} of neutral text, {w} words each"
+          + ("" if (len(les), len(gen)) == (want_l, want_g) else f" (asked for {want_l} and {want_g}: not enough text)"), flush=True)
+    return les + gen
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True); ap.add_argument("--lessons", required=True); ap.add_argument("--out", required=True)
@@ -22,6 +40,11 @@ def main():
     ap.add_argument("--similar", type=int, default=0, help="words a layer kept for the output similarity of the experts (0: off; 256 is plenty)")
     ap.add_argument("--spread", action="store_true", help="lay the model over every card on this machine")
     ap.add_argument("--cpu-gb", type=int, default=0, help="with --spread: processor memory for what doesn't fit on the cards (slow)")
+    # Lightsmith, 8 Dec 2026 (Models' Ergo numbers): count on N chunks of W words, a share of them neutral text (--general),
+    # the rest the training lessons, packed end to end; the same seed every run. Instead of --lessons-max pieces.
+    ap.add_argument("--chunks", type=int, default=0, help="count on this many chunks of --chunk-words words (Models: 1024)")
+    ap.add_argument("--chunk-words", type=int, default=2048)
+    ap.add_argument("--general-share", type=float, default=0.4, help="with --chunks: share of the chunks from the neutral text (Models: 0.4)")
     a = ap.parse_args()
     tok = AutoTokenizer.from_pretrained(a.model)
     data = D.build_all(tok, a.lessons, a.max_len, a.cache, a.general, a.general_tokens)
@@ -35,7 +58,9 @@ def main():
     if a.think:
         rows = [r for r in rows if r.get("think")]
     print(f"counting on {len(rows)} pieces" + (f" (jobs {a.jobs})" if a.jobs else "") + (" general text" if a.general_only else "") + (" thinking only" if a.think else ""), flush=True)
-    random.seed(1); random.shuffle(rows); rows = rows[: a.lessons_max]
+    random.seed(1); random.shuffle(rows)
+    if a.chunks: rows = chunked(rows, a.chunks, a.chunk_words, a.general_share)
+    else: rows = rows[: a.lessons_max]
     model, first = FAM.load_for(a.model, a.device, a.spread, a.cpu_gb)
     model.eval(); spread = first != a.device
     print(f"brain family: {FAM.family(a.model)}", flush=True)

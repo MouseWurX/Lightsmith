@@ -247,8 +247,8 @@ impl Forge {
     fn ergo_ui(&mut self, ui: &mut Ui) -> bool {
         let e = self.check["ergo"].clone();
         ui::legend(ui, "Amazon Ergo");
-        kit::muted(ui, &format!("Ergo runs on {} cards of {} GB on one machine, about ${} an hour. Its heal fits a cut keeping up to {} experts a layer.",
-            kit::num_text(&e["cards"]), s(&e, "card"), kit::num_text(&e["perHour"]), kit::num_text(&e["maxKeep"])));
+        kit::muted(ui, &format!("Ergo runs on {} cards of {} GB on one machine, about ${} an hour. Its heal keeps the experts frozen in 4 bits and trains a LoRA beside each one, so any cut fits.",
+            kit::num_text(&e["cards"]), s(&e, "card"), kit::num_text(&e["perHour"])));
         ui::tick(ui, &mut self.form.ergo_measure, "Measure the experts only", "Counts every expert's picks, REAP scores and how alike their outputs are, on the whole model, and makes nothing. Cut and merge from those counts in the next run.")
     }
 

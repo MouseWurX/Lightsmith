@@ -17,7 +17,7 @@
       "lora": true,
       "frozen": true,
       "full": false,
-      "note": "Lightsmith, 7 Dec 2026: Ergo (Amazon-FMR/Ergo-bf16) is counted, cut, merged and healed laid over 8 x 141 GB cards (pod/ergo.py, family.py, lora.py). Its heal fits a cut keeping about 100 experts a layer or fewer; the whole model (2.2 TB in BF16) is more than one machine holds, so it can't be trained before a cut. Tested only on a tiny stand-in (pod/selftest_ergo.py). Unproven in our lab, as we have yet to test."
+      "note": "Lightsmith, 7 Dec 2026: Ergo (Amazon-FMR/Ergo-bf16) is counted, cut, merged and healed laid over 8 x 141 GB cards (pod/ergo.py, family.py, lora.py). Its heal keeps the routed experts frozen in 4 bits with a LoRA beside each (heal.py --experts4, Models' fallback, 8 Dec), so any cut fits; the whole model can't be trained before a cut. Tested only on a tiny stand-in (pod/selftest_ergo.py). Unproven in our lab, as we have yet to test."
     }
   },
   "full": {

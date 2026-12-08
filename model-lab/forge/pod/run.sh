@@ -534,8 +534,14 @@ if [ "$TFAM" = "ergo" ]; then
   python3 -c "from transformers import ErgoForCausalLM" || die "transformers 5.27.0 (with Ergo) install failed"
   [ "$(nvidia-smi -L 2>/dev/null | grep -c '^GPU')" -gt 1 ] && SPREAD="--spread"
   CPUGB="--cpu-gb $(awk '/MemAvailable/ {print int($2 / 1048576 * 0.8)}' /proc/meminfo)"
-  SIMILAR="--similar $(plan ".get('ergo',{}).get('similar_words',256)")"
-  MASKCUT="--mask"   # keep lists may keep different numbers per layer: spare slots are masked in the router (0-bit cut)
+  SIMILAR="--similar $(plan ".get('ergo',{}).get('similar_words',2048)")"
+  # keep lists may keep different numbers per layer: spare slots are masked in the router (0-bit cut); Models' rule
+  # (8 Dec 2026) keeps the edge layers whole (plan.ergo.whole_layers, 1,2,62,63)
+  WHOLE="$(python3 -c "import json; print(','.join(str(x) for x in json.load(open('$IN/plan.json')).get('ergo',{}).get('whole_layers',[])))")"
+  MASKCUT="--mask${WHOLE:+ --whole-layers $WHOLE}"
+  # Models' Ergo heal numbers: attention rank 16, shared expert 32, experts 8, alpha twice the rank, 1e-4 with 30 warm-up
+  # steps and a cosine down to nothing (plan.ergo.heal overrides any of them)
+  ERGOHEAL="$(python3 -c "import json; h=json.load(open('$IN/plan.json')).get('ergo',{}).get('heal',{}); print(f\"--r {h.get('r',16)} --r-shared {h.get('r_shared',32)} --r-experts {h.get('r_experts',8)} --lr {h.get('lr',1e-4)} --warmup {h.get('warmup',30)} --lr-floor {h.get('lr_floor',0)}\")")"
   status setup "Ergo: $(nvidia-smi -L | grep -c '^GPU') cards, ${SPREAD:+spread over all of them, }processor memory for the rest ${CPUGB#--cpu-gb } GB"
 fi
 
@@ -630,24 +636,6 @@ PY
   else echo "llama tools unavailable: $TNAME stays as safetensors on the volume (no GGUF this run)"; fi
   release_files $TNAME $TNAME
   status ready "$TNAME ready"
-fi
-
-# --- Ergo stats only (Lightsmith, 7 Dec 2026; plan.ergo.stats, no rungs): per-expert picks, REAP scores and output
-# similarity on the full model, sent back like the counts below; the Lab builds keep and merge lists from them ---
-if [ "$(plan "['rungs'].__len__()")" = "0" ] && [ "$TFAM" = "ergo" ] && [ "$(plan "['ergo'].get('stats',False) if p.get('ergo') else False")" = "True" ]; then
-  mkdir -p $OUT/counts
-  status count "Ergo: counting every expert's picks, REAP scores and output similarity on the full model"
-  python3 count.py --model $TS --lessons $IN --out $OUT/counts/counts-teacher.json --cache $W/lessons-tok.pt --max-len $(plan ".get('max_len',8192)") \
-    --lessons-max $(plan "['ergo'].get('lessons',600)") --reap $SIMILAR $SPREAD $CPUGB $GEN || die "Ergo stats"
-  python3 - $OUT/counts <<'PY'
-import json,os,sys,hashlib; d=sys.argv[1]; files=[]
-for f in sorted(os.listdir(d)):
-    if f.endswith("-files.json"): continue
-    b=open(f"{d}/{f}","rb").read(); files.append({"file":f,"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest()})
-json.dump({"name":"counts","files":files},open(f"{d}/counts-files.json","w"))
-PY
-  [ "$S" != "$W" ] && mkdir -p $S/counts && cp $OUT/counts/* $S/counts/ 2>/dev/null
-  run_done "Ergo stats finished"; exit 0
 fi
 
 # --- counts only (no rungs): count every skill on the full Qwen, build the ladder table, send the count files back ---
@@ -878,6 +866,28 @@ for f in ("teacher.pt","lessons-tok.pt","teacher-key.txt"):
     files.append({"file":f,"bytes":n,"sha256":h.hexdigest()})
 json.dump({"name":"teacher","key":sys.argv[2],"files":files},open(f"{d}/teacher-files.json","w"))
 PY
+
+# --- Ergo measuring run (Lightsmith, 7 Dec 2026; plan.ergo.stats, no rungs): per-expert picks, REAP scores and output
+# similarity on the full model, sent back like the skill counts; the Lab builds keep and merge lists from them. It runs
+# after the teacher pass above, so the full Ergo's top-32 odds are saved once here (volume and PC, by lesson-set key)
+# and the 2.2 TB teacher never loads again in a heal (Models' numbers, 8 Dec 2026) ---
+if [ "$(plan "['rungs'].__len__()")" = "0" ] && [ "$TFAM" = "ergo" ] && [ "$(plan "['ergo'].get('stats',False) if p.get('ergo') else False")" = "True" ]; then
+  mkdir -p $OUT/counts
+  status count "Ergo: counting every expert's picks, REAP scores and output similarity on the full model"
+  python3 count.py --model $TS --lessons $IN --out $OUT/counts/counts-teacher.json --cache $CACHE --max-len $(plan ".get('max_len',8192)") \
+    --chunks $(plan "['ergo'].get('chunks',1024)") --chunk-words $(plan "['ergo'].get('chunk_words',2048)") --general-share $(plan "['ergo'].get('general_share',0.4)") \
+    --reap $SIMILAR $SPREAD $CPUGB $GEN || die "Ergo stats"
+  python3 - $OUT/counts <<'PY'
+import json,os,sys,hashlib; d=sys.argv[1]; files=[]
+for f in sorted(os.listdir(d)):
+    if f.endswith("-files.json"): continue
+    b=open(f"{d}/{f}","rb").read(); files.append({"file":f,"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest()})
+json.dump({"name":"counts","files":files},open(f"{d}/counts-files.json","w"))
+PY
+  [ "$S" != "$W" ] && mkdir -p $S/counts && cp $OUT/counts/* $S/counts/ 2>/dev/null
+  run_done "Ergo stats finished"; exit 0
+fi
+
 status teacher "teacher scores ready ($KEY); the PC downloads them while the rungs run"
 # the odds may go to Hugging Face as a PRIVATE dataset (plan.publish.odds), one folder per lesson-set key
 if hf_ok && [ "$(plan "['publish'].get('odds','')")" = "True" ]; then
@@ -973,14 +983,15 @@ PY
       status cut "$NAME: coverage cut keeps $KEEP of the experts (see coverage.md)"
     fi
     if [ -n "$KF" ]; then echo "cutting with the keep list $KF"; python3 prune.py --src $SRC --dst $W/cut-$NAME --keep-file $IN/$KF --name $NAME $MASKCUT || die "$NAME cut"
-    else python3 prune.py --src $SRC --dst $W/cut-$NAME --counts $COUNTS --keep $KEEP --by $(cutby $COUNTS) --name $NAME || die "$NAME cut"; fi
+    else python3 prune.py --src $SRC --dst $W/cut-$NAME --counts $COUNTS --keep $KEEP --by $(cutby $COUNTS) --name $NAME $MASKCUT || die "$NAME cut"; fi
     # Fold instead of drop (rung or plan "fold": true): blend each dropped expert into the kept expert most like it, in
     # place in the cut model, before the heal. Weighed by the skill counts of a coverage cut, else by the rung's counts.
     if [ "$(plan "['rungs'][$i].get('fold',p.get('fold',False))")" = "True" ] && [ "${TFAM:-qwen}" = gpt-oss ]; then echo "$NAME: fold is not built for GPT-OSS yet; the dropped experts are dropped"
     elif [ "$(plan "['rungs'][$i].get('fold',p.get('fold',False))")" = "True" ]; then
       FOLDC="${CARGS:-}"; [ "$(plan "['rungs'][$i]['keep']")" = "cover" ] || FOLDC=""; [ -z "$FOLDC" ] && [ -f "$COUNTS" ] && FOLDC=$COUNTS
       status cut "$NAME: folding the dropped experts into the kept ones"
-      FOLDS=""; [ "$TFAM" = "ergo" ] && [ -n "$COUNTS" ] && [ -f "$COUNTS.similar.pt" ] && FOLDS="--similar $COUNTS.similar.pt"   # Ergo: merge by output likeness
+      FOLDS=""; [ "$TFAM" = "ergo" ] && [ -n "$COUNTS" ] && [ -f "$COUNTS.similar.pt" ] && mkdir -p $OUT/$NAME && \
+        FOLDS="--similar $COUNTS.similar.pt --min-similar $(plan "['ergo'].get('min_similar',0.6)") --max-folds $(plan "['ergo'].get('max_folds',3)") --weigh $(plan "['ergo'].get('weigh','mass')") --report $OUT/$NAME/fold-groups.json"   # Ergo: Models' merge rule
       python3 fold.py --src $SRC --cut $W/cut-$NAME --counts "$FOLDC" $FOLDS || die "$NAME fold"
     fi
   fi
@@ -1012,7 +1023,8 @@ PY
   [ -n "$ONPOLICY" ] && NEWARGS="$NEWARGS --onpolicy-teacher $TEACHER_DIR"
   mkdir -p $OUT/$NAME
   if python3 heal.py --model $W/cut-$NAME --lessons $IN --teacher $TPT --save $W/healed-$NAME --cache $CACHE \
-    --experts $EXPERTS --epochs $EPOCHS --hours $HOURS --max-len $MAXLEN --report $OUT/$NAME/heal-report.json $GEN $NEWARGS $TGT $SPREAD; then
+    --experts $EXPERTS --epochs $EPOCHS --hours $HOURS --max-len $MAXLEN --report $OUT/$NAME/heal-report.json $GEN $NEWARGS $TGT $SPREAD \
+    ${ERGOHEAL:-} $([ "$(plan "['rungs'][$i].get('experts4',False)")" = "True" ] && echo --experts4); then
     rm -rf $W/cut-$NAME
     # 13 Nov: plan.grpo, a reward pass on tool calls after the heal; kept only if its held-out grade is no worse than the heal's
     if [ -n "$GRPO" ]; then

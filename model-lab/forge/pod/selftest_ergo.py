@@ -17,6 +17,10 @@ Checks, each step run as its own process where run.sh runs it that way:
   lora.py     the LoRA'd Ergo answers as the stock one before training (slow and fast expert paths), one step lowers
               the loss, masked experts are never picked while training, and folding the LoRA in gives the LoRA'd answer;
               the saved model loads back with the same answer.
+  Models' numbers (8 Dec 2026): the merge rule (min similarity, max folds, report), edge layers kept whole, counting
+              in equal chunks of lessons and neutral text, and the 4-bit frozen experts: pack round trip, load from
+              the files without BF16 experts, same answer as the stock model with 4-bit experts, LoRA ranks, a step
+              lowers the loss, saved as the original BF16 experts plus the LoRA change, mask kept.
 It proves the code runs and the maths is right, not that a cut or a heal helps: that is the held-out test on the real model.
 """
 import argparse, json, os, shutil, subprocess, sys, tempfile
@@ -194,6 +198,83 @@ def main():
     back = ErgoForCausalLM.from_pretrained(sv).eval()
     check("lora: the healed model saves and loads back the same", torch.allclose(logits(back, ids), after, atol=1e-4))
     check("lora: the mask is still there after the heal", bool((back.model.layers[3].mlp.gate.e_score_correction_bias[4:] == ERGO.MASK).all()))
+
+    # Models' merge rule (8 Dec 2026): fold only at similarity >= min, at most max per kept expert, report the groups
+    import fold as FOLD
+    simt = torch.eye(6); simt[4, 0] = simt[0, 4] = 0.9; simt[5, 0] = simt[0, 5] = 0.8; simt[3, 0] = simt[0, 3] = 0.7; simt[3, 1] = simt[1, 3] = 0.65
+    tg = FOLD.ergo_targets(torch.zeros(6, 4), [0, 1, 2], simt, min_sim=0.6, max_folds=2)
+    check("fold rule: the most alike fold first, a full expert sends the next to its next best", tg == {4: 0, 5: 0, 3: 1}, str(tg))
+    tg = FOLD.ergo_targets(torch.zeros(6, 4), [0, 1, 2], simt, min_sim=0.75, max_folds=3)
+    check("fold rule: below the line it is a plain cut", tg == {4: 0, 5: 0}, str(tg))
+    rep = os.path.join(root, "groups.json")
+    ok, out = run("prune.py", "--src", src, "--dst", os.path.join(root, "foldr"), "--keep-file", kf15, "--name", "foldr")
+    ok2, out2 = run("fold.py", "--src", src, "--cut", os.path.join(root, "foldr"), "--counts", counts_file, "--similar", counts_file + ".similar.pt",
+                    "--min-similar", "0.6", "--max-folds", "3", "--weigh", "mass", "--report", rep, "--device", "cpu")
+    r = json.load(open(rep)) if ok and ok2 and os.path.exists(rep) else {}
+    check("fold rule: report lists layer, kept, folded in and similarity", ok and ok2 and len(r.get("layers", [])) == 3 and r["weighed_by"] == "mass" and
+          all(g["kept"] == 3 and g["folded"][0]["expert"] == 5 and g["folded"][0]["similarity"] > 0.99 for l in r["layers"] for g in l["groups"]))
+
+    # prune --whole-layers: the named layers keep every expert; the rest are cut, masked
+    ok, out = run("prune.py", "--src", src, "--dst", os.path.join(root, "whole"), "--keep-file", uf, "--name", "whole", "--mask", "--whole-layers", "2")
+    wm = ErgoForCausalLM.from_pretrained(os.path.join(root, "whole")).eval() if ok else None
+    want_w = logits(masked_copy(src, {li: [e for e in range(E) if e not in uneven[li]] for li in (1, 3)}), ids)
+    check("prune --whole-layers: layer 2 keeps all 16, the cut answers as the uncut model with the rest masked",
+          ok and wm.config.num_experts == E and torch.allclose(logits(wm, ids), want_w, atol=1e-5) and bool((wm.model.layers[2].mlp.gate.e_score_correction_bias > ERGO.MASK / 2).all()))
+    check("prune --whole-layers: refused without --mask", not run("prune.py", "--src", src, "--dst", os.path.join(root, "wbad"), "--keep-file", uf, "--name", "x", "--whole-layers", "2")[0])
+
+    # count.py chunked counting text: lessons and neutral text packed into equal chunks, in the asked share
+    import count as COUNT
+    rows = [{"id": f"l{i}", "ids": list(range(30))} for i in range(10)] + [{"id": f"g:{i}", "ids": list(range(25))} for i in range(10)]
+    ch = COUNT.chunked(rows, 10, 50, 0.4)
+    check("count: 10 chunks of 50 words, 4 neutral and 6 lessons", len(ch) == 10 and all(len(c["ids"]) == 50 for c in ch) and len(ch) - 6 == 4)
+    check("count: short of text says so and gives what there is", len(COUNT.chunked(rows, 100, 50, 0.4)) == 6 + 5)
+
+    # 4-bit frozen experts (Models' fallback heal for wide cuts): pack, LoRA beside them, a step, load from disk, save
+    w = torch.randn(64, 40)
+    c, sc = ERGO.q4_pack(w); back4 = ERGO.q4_unpack(c, sc, torch.float32)
+    check("4-bit: pack and unpack round trip within a step", c.shape == (32, 40) and sc.shape == (1, 40) and float((back4 - w).abs().max()) <= float(sc.float().max()) * 0.51 + 1e-6)
+    cmd = os.path.join(root, "cutmask")
+    deq = ErgoForCausalLM.from_pretrained(cmd).eval()  # packed from the files' own numbers, as load_4bit does
+    with torch.no_grad():  # the stock model with its experts rounded to 4 bits: what the 4-bit one must equal
+        for l in deq.model.layers[1:]:
+            ex = l.mlp.experts
+            for e in range(ex.up_proj.shape[0]):
+                ex.up_proj[e] = ERGO.q4_unpack(*ERGO.q4_pack(ex.up_proj[e]), ex.up_proj.dtype)
+                ex.down_proj[e] = ERGO.q4_unpack(*ERGO.q4_pack(ex.down_proj[e]), ex.down_proj.dtype)
+    want4 = logits(deq, ids)
+    m4 = ERGO.load_4bit(cmd, dtype=torch.float32)  # BF16 on the cards; float32 here so the answers can be compared exactly
+    check("4-bit: loads from the files without the BF16 experts, masked slots not stored",
+          all(l.mlp.experts.up_proj.numel() == 0 for l in m4.model.layers[1:]) and [len(l.mlp.experts.q4.slots) for l in m4.model.layers[1:]] == [8, 6, 4])
+    check("4-bit: answers as the stock model with 4-bit experts", torch.allclose(logits(m4, ids), want4, atol=1e-4))
+    mb = ERGO.load_4bit(cmd)
+    check("4-bit: in BF16 the router stays float32, as it ships", all(l.mlp.gate.linear.weight.dtype == torch.float32 for l in mb.model.layers[1:]) and mb.model.layers[1].self_attn.qkv_proj.weight.dtype == torch.bfloat16)
+    del mb
+    p4 = L.attach(m4, r=16, experts="lora", router=True, r_experts=8, r_shared=32)
+    check("4-bit: the LoRA'd model answers the same before training", torch.allclose(logits(m4, ids), want4, atol=1e-4))
+    sh = m4.model.layers[1].mlp.shared_experts.up_proj
+    check("4-bit: ranks 16 / shared 32 / experts 8, alpha twice the rank", sh.A.shape[0] == 32 and m4.model.layers[1].self_attn.qkv_proj.A.shape[0] == 16 and
+          m4.model.layers[1].mlp.experts.lora.A_u.shape[-1] == 8 and abs(m4.model.layers[1].mlp.experts.lora.scale - 2.0) < 1e-9 and abs(sh.scale - 2.0) < 1e-9)
+    check("4-bit: the frozen experts don't train", not any(b.requires_grad for l in m4.model.layers[1:] for b in l.mlp.experts.q4.buffers()))
+    opt = torch.optim.AdamW(p4, lr=1e-2); m4.train()
+    def loss4(): return torch.nn.functional.cross_entropy(m4(input_ids=ids).logits[0].float(), tgt[0])
+    l0 = loss4(); l0.backward(); opt.step(); opt.zero_grad(); l1 = loss4()
+    check("4-bit: one step lowers the loss", float(l1) < float(l0), f"({float(l0):.4f} -> {float(l1):.4f})")
+    m4.eval(); lora1 = m4.model.layers[1].mlp.experts.lora
+    k0 = m4.model.layers[1].mlp.experts.q4.slots[0]
+    d_up = ERGO.lora_delta(lora1, "up_proj", k0).clone()
+    a4 = logits(m4, ids)
+    L.merge_all(m4)
+    sv4 = os.path.join(root, "healed4")
+    ERGO.save_healed(m4, cmd, sv4)
+    h4 = ErgoForCausalLM.from_pretrained(sv4).eval()
+    orig = ErgoForCausalLM.from_pretrained(cmd).eval()
+    check("4-bit: saved experts are the original BF16 plus the LoRA change", torch.allclose(h4.model.layers[1].mlp.experts.up_proj[k0].float(),
+          (orig.model.layers[1].mlp.experts.up_proj[k0].float() + d_up), atol=1e-2) and float(d_up.abs().max()) > 0)
+    check("4-bit: the saved model keeps its mask", bool((h4.model.layers[3].mlp.gate.e_score_correction_bias[4:] == ERGO.MASK).all()))
+    hb = logits(h4, ids)
+    check("4-bit: the saved BF16 model answers close to the healed 4-bit one", float((a4 - hb).abs().max()) < 0.5, f"(max gap {float((a4 - hb).abs().max()):.3f})")
+    ok, out = run("heal.py", "--help")
+    check("heal: has --experts4, --r-shared, --warmup and --lr-floor", ok and all(x in out for x in ("--experts4", "--r-shared", "--warmup", "--lr-floor")))
 
     if not a.keep: shutil.rmtree(root, ignore_errors=True)
     print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED: ' + ', '.join(FAILS)}")

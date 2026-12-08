@@ -207,11 +207,13 @@ class ErgoExpertsLoRA(nn.Module):
     down (A [E, in, r], B [E, r, out]); "full" trains up, down and the norm scales themselves."""
     def __init__(self, experts, r, alpha, mode, use_gmm):
         super().__init__()
-        E, H, I = experts.up_proj.shape
-        self.mode = mode; self.use_gmm = use_gmm and (mode != "lora" or r % 8 == 0); self.scale = alpha / r
+        q4 = getattr(experts, "q4", None)  # experts frozen in 4 bits (ergo.freeze_experts_4bit / load_4bit): the slow loop, unpacking each used expert
+        E, H, I = q4.shape if q4 is not None else experts.up_proj.shape
+        if q4 is not None and mode == "full": raise SystemExit("experts frozen in 4 bits can't be trained whole: use --experts lora or frozen")
+        self.mode = mode; self.use_gmm = use_gmm and q4 is None and (mode != "lora" or r % 8 == 0); self.scale = alpha / r
         if use_gmm and not self.use_gmm: print(f"expert LoRA rank {r} is not a multiple of 8: using the slow expert loop", flush=True)
         if mode == "lora":
-            dev = experts.up_proj.device
+            dev = q4.up_codes.device if q4 is not None else experts.up_proj.device
             self.A_u = nn.Parameter(torch.empty(E, H, r, dtype=torch.float32, device=dev)); self.B_u = nn.Parameter(torch.zeros(E, r, I, dtype=torch.float32, device=dev))
             self.A_d = nn.Parameter(torch.empty(E, I, r, dtype=torch.float32, device=dev)); self.B_d = nn.Parameter(torch.zeros(E, r, H, dtype=torch.float32, device=dev))
             for p_ in (self.A_u, self.A_d): nn.init.kaiming_uniform_(p_.transpose(1, 2), a=math.sqrt(5))
@@ -221,7 +223,7 @@ class ErgoExpertsLoRA(nn.Module):
             y = gmm(x, W, offs)
             if A is not None: y = y + self.scale * gmm(gmm(x, A.to(x.dtype), offs), B.to(x.dtype), offs)
             return y
-        y = x @ W[idx]
+        y = x @ (W(idx, x.dtype) if callable(W) else W[idx])
         if A is not None: y = y + self.scale * ((x @ A[idx].to(x.dtype)) @ B[idx].to(x.dtype))
         return y
 
@@ -253,16 +255,19 @@ class ErgoExpertsLoRA(nn.Module):
             except Exception as e:
                 print(f"grouped matmul failed in use ({str(e)[:100]}); switching to the slow expert loop", flush=True)
                 self.use_gmm = False
+        q4 = getattr(ex, "q4", None)
+        W_u, W_d = (q4.up, q4.down) if q4 is not None else (ex.up_proj, ex.down_proj)
         for e in torch.unique(flat_e).tolist():
             sel = (flat_e == e).nonzero(as_tuple=True)[0]
             x = hidden_states[flat_t[sel]]
-            y = self.apply(ex.act_fn(self.apply(x, ex.up_proj, A_u, B_u, None, e)), ex.down_proj, A_d, B_d, None, e)
+            y = self.apply(ex.act_fn(self.apply(x, W_u, A_u, B_u, None, e)), W_d, A_d, B_d, None, e)
             y = self.norm(ex, y, flat_e[sel]) * flat_w[sel, None].to(y.dtype)
             out.index_add_(0, flat_t[sel], y.to(out.dtype))
         return out
 
     def merge(self, experts):
         if self.mode != "lora": return
+        if getattr(experts, "q4", None) is not None: return  # 4-bit experts: ergo.save_healed adds the LoRA to the original weights
         with torch.no_grad():
             experts.up_proj += (self.scale * torch.bmm(self.A_u, self.B_u)).to(experts.up_proj.dtype)
             experts.down_proj += (self.scale * torch.bmm(self.A_d, self.B_d)).to(experts.down_proj.dtype)
@@ -315,22 +320,28 @@ def router_count_expected(model):
         elif hasattr(layer.mlp, "experts") and hasattr(layer.mlp, "gate"): n += 1
     return n
 
-def attach(model, r=32, alpha=64, experts="lora", router=True, linear=True, r_experts=8, spread=False):
+def attach(model, r=32, alpha=None, experts="lora", router=True, linear=True, r_experts=8, spread=False, r_shared=None):
     """Freeze everything, then add trainable parts. Returns the list of trainable parameters.
     router=False (16 Nov 2026, heal.py/grpo.py --router frozen) keeps the router exactly as it came in, so the keep list
     and the experts it was chosen for stay valid. Either way the router runs in float32: a BF16 router can tie close
     scores and quietly pick different experts (Tazi, von Werra and Wolf, 2026, section 3.1)."""
+    # alpha is twice the rank unless given (64 at the usual rank 32, as before). r_shared: the shared expert's own rank
+    # (Lightsmith, 8 Dec 2026, Models' Ergo numbers: experts 8, shared expert 32, attention 16), else the same as r.
+    if alpha is None: alpha = 2 * r
+    r_shared = r_shared or r
     for p in model.parameters(): p.requires_grad_(False)
     lm = FAM.base(model)
     use_gmm = _gmm_ok(next(model.parameters()).device.type)
     n = 0
     for layer in lm.layers:
         if linear:
-            for mod in (getattr(layer, "self_attn", None), getattr(layer, "linear_attn", None), getattr(layer.mlp, "shared_expert", None), getattr(layer.mlp, "shared_experts", None), layer.mlp if not hasattr(layer.mlp, "experts") else None):
+            shared = [getattr(layer.mlp, "shared_expert", None), getattr(layer.mlp, "shared_experts", None)]
+            for mod in (getattr(layer, "self_attn", None), getattr(layer, "linear_attn", None), *shared, layer.mlp if not hasattr(layer.mlp, "experts") else None):
                 if mod is None: continue
+                rr = r_shared if any(mod is x for x in shared if x is not None) else r
                 for name, child in list(mod.named_children()):
                     if isinstance(child, nn.Linear) and child.out_features > 1:
-                        setattr(mod, name, LinearLoRA(child, r, alpha)); n += 1
+                        setattr(mod, name, LinearLoRA(child, rr, alpha * rr / r)); n += 1
         if hasattr(layer.mlp, "router") and hasattr(layer.mlp, "experts"):  # GPT-OSS
             mlp, ex = layer.mlp, layer.mlp.experts
             if experts == "full":
@@ -342,8 +353,8 @@ def attach(model, r=32, alpha=64, experts="lora", router=True, linear=True, r_ex
                 p_.data = p_.data.float(); p_.requires_grad_(bool(router))
         elif hasattr(layer.mlp, "experts") and ERGO.is_experts(layer.mlp.experts):  # Ergo
             ex = layer.mlp.experts
-            if experts in ("lora", "full"):
-                ex.lora = ErgoExpertsLoRA(ex, r_experts, alpha * r_experts // r if r else alpha, experts, use_gmm)
+            if experts in ("lora", "full") or getattr(ex, "q4", None) is not None:  # 4-bit experts always need this forward
+                ex.lora = ErgoExpertsLoRA(ex, r_experts, alpha * r_experts // r if r else alpha, experts if experts in ("lora", "full") else "none", use_gmm)
                 ex.forward = types.MethodType(lambda self, h, i, w: self.lora(self, h, i, w), ex)
                 if experts == "full":
                     for p_ in (ex.up_proj, ex.down_proj, ex.post_expert_norm.weight): p_.requires_grad_(True)
@@ -402,7 +413,9 @@ def merge_all(model):
             for p_ in (layer.mlp.router.weight, layer.mlp.router.bias, ex.gate_up_proj, ex.down_proj, ex.gate_up_proj_bias, ex.down_proj_bias): p_.data = p_.data.to(dt)
         elif hasattr(layer.mlp, "experts") and ERGO.is_experts(layer.mlp.experts):  # Ergo: its router stays float32, as it ships
             ex = layer.mlp.experts
-            if hasattr(ex, "lora"):
+            if hasattr(ex, "lora") and getattr(ex, "q4", None) is not None:
+                ERGO.q4_install(ex)  # 4-bit: the LoRA stays for ergo.save_healed (which adds it to the BF16 experts); until then the experts answer without their LoRA
+            elif hasattr(ex, "lora"):
                 ex.lora.merge(ex); del ex.lora
                 if "forward" in ex.__dict__: del ex.forward
             g = layer.mlp.gate

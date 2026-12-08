@@ -67,15 +67,17 @@ def weights(members, use):
     return [x / s for x in w] if s > 0 else [1.0] + [0.0] * (len(members) - 1)
 
 
-def use_table(spec, n_layers, E):
-    """Per layer, how much each expert is used: every count file weighs the same (shares summed)."""
+def use_table(spec, n_layers, E, key="layers"):
+    """Per layer, how much each expert is used: every count file weighs the same (shares summed). key "mass": how much
+    each expert does (REAP mass, count.py --reap), Models' Ergo rule (8 Dec 2026)."""
     if not spec: return None
     files = [p.split("=", 1)[-1] for p in spec.split(",") if p]
     out = [[0.0] * E for _ in range(n_layers)]; seen = [False] * n_layers
     for f in files:
         c = json.load(open(f))
         assert c["experts"] == E, f"{f}: counted for {c['experts']} experts, the model has {E}"
-        for li, row in enumerate(c["layers"][:n_layers]):
+        if key not in c: raise SystemExit(f"{f}: no {key} in the counts (count it again with --reap to weigh by mass)")
+        for li, row in enumerate(c[key][:n_layers]):
             if not row: continue
             t = sum(row) or 1; seen[li] = True
             for e, v in enumerate(row): out[li][e] += v / t
@@ -110,25 +112,37 @@ def fold_layer(gu, dn, rt, kept, use, device="cpu"):
 ERGO_PARTS = ("up_proj", "down_proj", "expert_output_norm.scale", "gate_kernel", "router_bias")
 
 
-def ergo_targets(rows, kept, sim):
-    """dropped expert -> kept expert: the most alike output when the similarity table is there, else the router row."""
+def ergo_targets(rows, kept, sim, min_sim=None, max_folds=None):
+    """dropped expert -> kept expert: the most alike output when the similarity table is there, else the router row.
+    Models' merge rule (8 Dec 2026), with the table: a dropped expert folds only into a kept one at least `min_sim` alike,
+    a kept expert takes at most `max_folds`; the most alike pairs are settled first and a dropped expert whose best is
+    full goes to its next best above the line, else it is a plain cut (left out of the result)."""
     if sim is None: return targets(rows, kept)
     keptset = set(kept); kt = torch.tensor(kept); out = {}
-    for d in range(rows.shape[0]):
-        if d in keptset: continue
-        out[d] = kept[int(torch.argmax(sim[d].float()[kt]))]
+    dropped = [d for d in range(rows.shape[0]) if d not in keptset]
+    if min_sim is None and max_folds is None:
+        for d in dropped: out[d] = kept[int(torch.argmax(sim[d].float()[kt]))]
+        return out
+    pairs = sorted(((float(sim[d, k]), d, k) for d in dropped for k in kept), key=lambda x: (-x[0], x[1], x[2]))
+    room = {k: max_folds if max_folds else len(dropped) for k in kept}
+    for s, d, k in pairs:
+        if min_sim is not None and s < min_sim: break
+        if d in out or room[k] <= 0: continue
+        out[d] = k; room[k] -= 1
     return out
 
 
-def fold_ergo_layer(up, dn, nrm, gk, bias, kept, use, sim=None, device="cpu"):
+def fold_ergo_layer(up, dn, nrm, gk, bias, kept, use, sim=None, device="cpu", min_sim=None, max_folds=None, groups_out=None):
     """Ergo, uncut: up [E, H, I], dn [E, I, H], nrm [E, H], gk [H, E], bias [E]. Returns the folded tensors for the kept
     experts in the kept order (up, dn, nrm [K, ...], gk [H, K], bias [K]) and how many were folded."""
     E, H, I = up.shape
     rt = gk.t()
     hs = sample_idx(H)
-    tg = ergo_targets(rt, kept, sim)
+    tg = ergo_targets(rt, kept, sim, min_sim, max_folds)
     groups = {t: [t] for t in kept}
-    for d, t in tg.items(): groups[t].append(d)
+    for d, t in sorted(tg.items()): groups[t].append(d)
+    if groups_out is not None:
+        groups_out.extend({"kept": t, "folded": [{"expert": d, "similarity": round(float(sim[d, t]), 4) if sim is not None else None} for d in m[1:]]} for t, m in groups.items() if len(m) > 1)
     def feat(u, d):
         f = torch.cat([u[hs, :].t(), d[:, hs]], dim=1).float()  # one row per neuron: what it reads, what it writes
         return f / f.norm(dim=1, keepdim=True).clamp_min(1e-30)
@@ -153,7 +167,7 @@ def fold_ergo_layer(up, dn, nrm, gk, bias, kept, use, sim=None, device="cpu"):
 
 def main_ergo(a, keep, cfg):
     E = cfg["num_experts"]
-    use = use_table(a.counts, len(keep), E)
+    use = use_table(a.counts, len(keep), E, key="mass" if a.weigh == "mass" else "layers")
     sims = torch.load(a.similar)["layers"] if a.similar else None
     def index(d):
         p = os.path.join(d, "model.safetensors.index.json")
@@ -169,13 +183,16 @@ def main_ergo(a, keep, cfg):
     for li in layers:
         for part in ERGO_PARTS:
             n = f"layers.{li}.feed_forward.{part}"; by_shard.setdefault(cut_map[n], []).append(n)
-    done, folded, left = {}, 0, {li: len(ERGO_PARTS) for li in layers}
+    done, folded, left, report = {}, 0, {li: len(ERGO_PARTS) for li in layers}, []
     def layer(li):
         nonlocal folded
         if li not in done:
             pre = f"layers.{li}.feed_forward."
             kept = [int(e) for e in keep[li]]  # the cut's own slot order (prune.py keeps them sorted)
-            got = fold_ergo_layer(*(src_tensor(pre + p) for p in ERGO_PARTS), kept, use[li] if use else None, sims[li] if sims else None, a.device)
+            grp = []
+            got = fold_ergo_layer(*(src_tensor(pre + p) for p in ERGO_PARTS), kept, use[li] if use else None, sims[li] if sims else None, a.device,
+                                  a.min_similar if sims else None, a.max_folds or None, grp)
+            report.append({"layer": li, "groups": grp})
             done[li] = dict(zip((pre + p for p in ERGO_PARTS), got[:5])); folded += got[5]
             print(f"fold: layer {li}: {got[5]} experts folded into {len(kept)}", flush=True)
         return done[li]
@@ -191,7 +208,9 @@ def main_ergo(a, keep, cfg):
             tensors[n] = old; left[int(n.split(".")[1])] -= 1
         save_file(tensors, p + ".part", metadata={"format": "pt"}); os.replace(p + ".part", p)
         for li in [k for k in done if left[k] == 0]: done.pop(li)  # a layer's result leaves memory once all its parts are written
-    c = json.load(open(os.path.join(a.cut, "config.json"))); c.setdefault("bob", {})["folded"] = {"experts": folded, "weighed_by": "use" if use else "half", "matched_by": "output" if sims else "router"}
+    if a.report:  # who folded into whom, and how alike: for a person to check (Models' rule 6)
+        json.dump({"min_similar": a.min_similar if sims else None, "max_folds": a.max_folds or None, "weighed_by": a.weigh if use else "half", "layers": report}, open(a.report, "w"), indent=1)
+    c = json.load(open(os.path.join(a.cut, "config.json"))); c.setdefault("bob", {})["folded"] = {"experts": folded, "weighed_by": (a.weigh if use else "half"), "matched_by": "output" if sims else "router"}
     json.dump(c, open(os.path.join(a.cut, "config.json"), "w"), indent=2)
     print(f"fold: {folded} experts folded in over {len(layers)} layers ({'weighed by use' if use else 'no counts: the kept expert weighs half'}, matched by {'output' if sims else 'router'}) -> {a.cut}")
 
@@ -200,6 +219,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True); ap.add_argument("--cut", required=True); ap.add_argument("--counts", default=""); ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--similar", default="", help="Ergo: count.py's <counts>.similar.pt, to match by output instead of router row")
+    ap.add_argument("--min-similar", type=float, default=None, help="Ergo with --similar: fold only at least this alike, else a plain cut (Models: 0.60)")
+    ap.add_argument("--max-folds", type=int, default=0, help="Ergo with --similar: at most this many experts folded into one kept expert (Models: 3)")
+    ap.add_argument("--weigh", default="counts", choices=["counts", "mass"], help="blend by picks (counts) or by REAP mass (Models' Ergo rule)")
+    ap.add_argument("--report", default="", help="Ergo: write the groups (layer, kept, folded in, similarity) here")
     a = ap.parse_args()
     import family as FAM  # 14 Nov 2026: GPT-OSS heals and cuts, but this step still knows Qwen's weight names only
     if FAM.family(a.src) == FAM.ERGO:

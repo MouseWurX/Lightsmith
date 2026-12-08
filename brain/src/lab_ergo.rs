@@ -5,8 +5,9 @@
 // (per-expert picks, REAP scores and output similarity, no cut), and what the purchase card shows.
 //
 // Nothing here rents: the purchase card does, only when the owner presses it with the cost shown. Off by default in the
-// sense that nothing changes for any other model. The sizes are worked from Ergo's config (transformers' ErgoConfig);
-// the 1.2 headroom is Lightsmith's starting number, unproven in our lab, as we have yet to test.
+// sense that nothing changes for any other model. The sizes are worked from Ergo's config (transformers' ErgoConfig).
+// The working numbers (headroom, similarity words, counting chunks, LoRA ranks, merge rule) are the Models project's,
+// from Bob PR 474 app/model-lab/specs/ergo/lab-numbers.md (8 Dec 2026); unproven in our lab, as we have yet to test.
 
 use crate::js::{self, get, truthy};
 use crate::lab_train::{family_of, Teacher};
@@ -24,10 +25,32 @@ pub const REST_B: f64 = 23.0;
 /// Cards an Ergo run rents, all on one machine, and their size (forge-tables.json rent.cards).
 pub const CARDS: u32 = 8;
 pub const CARD: &str = "141";
-/// Room over the weights for a LoRA heal (words, scores, the small new parts and their optimiser).
+/// Room over the weights for a LoRA heal (words, scores, the small new parts and their optimiser), and the GB each card
+/// keeps free besides (Models: x1.2 + 6 GB a card).
 pub const HEADROOM: f64 = 1.2;
+pub const CARD_SPARE_GB: f64 = 6.0;
 /// Words a layer kept for the output similarity (count.py --similar).
-pub const SIMILAR_WORDS: u32 = 256;
+pub const SIMILAR_WORDS: u32 = 2048;
+/// Counting text (count.py --chunks): 1,024 chunks of 2,048 words, 40% from the neutral mix, the rest heal lessons.
+pub const CHUNKS: u32 = 1024;
+pub const CHUNK_WORDS: u32 = 2048;
+pub const GENERAL_SHARE: f64 = 0.4;
+/// Layers that keep every expert (the edge layers; Models' merge rule). Their spare-slot padding makes every layer of a
+/// cut hold all 256 slots on disk, so a BF16 heal of such a cut never fits; the 4-bit frozen experts heal it.
+pub const WHOLE_LAYERS: [u32; 4] = [1, 2, 62, 63];
+/// Merge rule: fold a dropped expert only into a kept one at least this alike, at most this many into one kept expert,
+/// blended by REAP mass.
+pub const MIN_SIMILAR: f64 = 0.6;
+pub const MAX_FOLDS: u32 = 3;
+/// 4-bit frozen experts: half a byte a weight plus one BF16 scale per 64.
+pub const Q4_BYTES: f64 = 0.5 + 2.0 / 64.0;
+/// The expert LoRA (rank 8 on up and down of every slot, float32, with its gradient and two optimiser moments), in GB.
+pub fn expert_lora_gb() -> f64 {
+    EXPERTS * MOE_LAYERS * 2.0 * 8.0 * (WIDTH + NEURONS) * 16.0 / 1e9
+}
+/// Drive: the BF16 release (2.2 TB), a cut beside it (all 256 slots a layer when edge layers stay whole) and the healed
+/// copy while it is written.
+pub const DISK_GB: u32 = 7000;
 /// The release the Forge reads: transformers can't count or train on the MXFP4 one.
 pub const BF16_REPO: &str = "Amazon-FMR/Ergo-bf16";
 
@@ -41,13 +64,24 @@ pub fn heal_gb(kept: f64) -> f64 {
     params_b(kept) * 2.0 * HEADROOM
 }
 
+/// GB a LoRA heal with the routed experts frozen in 4 bits needs (only the kept slots are stored): the rest in BF16
+/// and the 4-bit experts times the headroom, plus the expert LoRA and its optimiser.
+pub fn heal4_gb(kept: f64) -> f64 {
+    (REST_B * 2.0 + (params_b(kept) - REST_B) * Q4_BYTES) * HEADROOM + expert_lora_gb()
+}
+
+/// GB the rented machine gives a heal: every card less its spare.
+pub fn room_gb() -> f64 {
+    CARDS as f64 * (card_gb() - CARD_SPARE_GB)
+}
+
 fn card_gb() -> f64 {
     crate::forge::tables()["rent"]["cards"][CARD]["vastGB"].as_f64().unwrap_or(141.0)
 }
 
 /// The most experts a layer can keep and still be healed on the rented machine.
 pub fn heal_max_keep() -> u32 {
-    let room = CARDS as f64 * card_gb() / (2.0 * HEADROOM);
+    let room = room_gb() / (2.0 * HEADROOM);
     (((room - REST_B) * 1e9 / (MOE_LAYERS * 2.0 * WIDTH * NEURONS)).floor().max(0.0) as u32).min(EXPERTS as u32)
 }
 
@@ -70,15 +104,26 @@ pub fn to_plan(form: &Value, teacher: &Teacher, plan: &mut Map<String, Value>, p
     let rungs: Vec<Value> = plan.get("rungs").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut o = Map::new();
     o.insert("similar_words".into(), json!(SIMILAR_WORDS));
+    o.insert("chunks".into(), json!(CHUNKS));
+    o.insert("chunk_words".into(), json!(CHUNK_WORDS));
+    o.insert("general_share".into(), json!(GENERAL_SHARE));
+    o.insert("whole_layers".into(), json!(WHOLE_LAYERS));
+    o.insert("min_similar".into(), json!(MIN_SIMILAR));
+    o.insert("max_folds".into(), json!(MAX_FOLDS));
+    o.insert("weigh".into(), json!("mass"));
+    o.insert("heal".into(), json!({ "r": 16, "r_shared": 32, "r_experts": 8, "lr": 1e-4, "warmup": 30, "lr_floor": 0 }));
     if measure {
         o.insert("stats".into(), json!(true));
-        o.insert("lessons".into(), json!(600));
     }
     plan.insert("ergo".into(), Value::Object(o));
+    // merges are blended by REAP mass, so the counting records it
+    if !plan.contains_key("score") {
+        plan.insert("score".into(), json!("mass"));
+    }
     plan.insert("cards".into(), json!(CARDS));
     plan.insert("gpus".into(), crate::forge::tables()["rent"]["cards"][CARD]["runpod"].clone());
     // the BF16 release (2.2 TB) and a cut beside it
-    plan.insert("disk_gb".into(), json!(4000));
+    plan.insert("disk_gb".into(), json!(DISK_GB));
     let name = teacher.name.to_lowercase();
     if name.contains("ergo") && !name.contains("bf16") && teacher.name.contains('/') {
         problems.push(format!("Ergo: start from {BF16_REPO}. The Forge counts, cuts, merges and heals Ergo in BF16; the MXFP4 release is for serving engines (Lamplight runs it once it is a GGUF file)."));
@@ -92,29 +137,49 @@ pub fn to_plan(form: &Value, teacher: &Teacher, plan: &mut Map<String, Value>, p
             params_b(EXPERTS) * 2.0
         ));
     }
-    let max = heal_max_keep();
+    // Heal: with the edge layers kept whole every cut holds all 256 slots a layer on disk, so the BF16 heal never fits
+    // and each rung heals with its experts frozen in 4 bits. Models' default above about 105 experts, the scale heal on
+    // the squeezed file, needs Ergo files Lamplight can read (Ergo's GGUF export), which the Forge can't make yet.
+    let mut new_rungs = Vec::with_capacity(rungs.len());
+    let mut four = 0;
     for r in &rungs {
         let n = js::number(get(r, "keep"));
         let rname = js::string_or_empty(get(r, "name"));
-        if n.is_finite() && n > max as f64 {
+        let mut r = r.clone();
+        if n.is_finite() && heal4_gb(n) > room_gb() {
             problems.push(format!(
-                "{rname}: keeping {} experts a layer, Ergo's heal needs about {:.0} GB, more than {CARDS} cards of {} GB hold. Keep {max} or fewer.",
+                "{rname}: keeping {} experts a layer, Ergo's heal needs about {:.0} GB even with the experts in 4 bits, more than {CARDS} cards of {} GB hold.",
                 js::num_text(n),
-                heal_gb(n),
+                heal4_gb(n),
                 card_gb()
             ));
-        } else if !n.is_finite() {
-            notes.push(format!("{rname}: Ergo's heal fits {CARDS} cards of {} GB up to {max} experts a layer; a keep list with more stops before the heal.", card_gb()));
         }
+        if let Some(o) = r.as_object_mut() {
+            o.insert("experts4".into(), json!(true));
+            four += 1;
+        }
+        new_rungs.push(r);
+    }
+    if !rungs.is_empty() {
+        plan.insert("rungs".into(), Value::Array(new_rungs));
+    }
+    if four > 0 {
+        notes.push(format!(
+            "Ergo heal: every expert trains through a LoRA beside it while the experts themselves stay frozen in 4 bits (layers {} keep all 256 experts, so no cut fits in BF16). The model is saved as its BF16 experts plus the LoRA. The scale heal on the squeezed file comes when Lamplight can read Ergo files.",
+            WHOLE_LAYERS.iter().map(|l| l.to_string()).collect::<Vec<_>>().join(", ")
+        ));
     }
     notes.push(format!(
         "Ergo runs on {CARDS} cards of {} GB on one machine, about ${:.0} an hour at the Lab's card price, with a {} GB drive. Every step lays the model over all of them. Unproven in our lab, as we have yet to test.",
         card_gb(),
         per_hour(),
-        4000
+        DISK_GB
     ));
     if measure {
-        notes.push("Measuring: every expert's picks, REAP scores and output similarity on 600 lessons, sent home as counts files. The Forge then cuts and merges from them.".into());
+        notes.push(format!(
+            "Measuring: every expert's picks, REAP scores and output similarity on {CHUNKS} chunks of {CHUNK_WORDS} words ({:.0}% neutral text), sent home as counts files, with the full model's top answers kept as the heal's teacher. The Forge then cuts and merges from them.",
+            GENERAL_SHARE * 100.0
+        ));
     }
 }
 
@@ -127,7 +192,7 @@ pub fn measures(form: &Value) -> bool {
 pub fn check_view(plan: &Value) -> Option<Value> {
     let e = get(plan, "ergo").filter(|e| e.is_object())?;
     Some(json!({
-        "cards": CARDS, "card": CARD, "perHour": js::num(per_hour()), "maxKeep": heal_max_keep(),
+        "cards": CARDS, "card": CARD, "perHour": js::num(per_hour()), "maxKeep": heal_max_keep(), "experts4": true,
         "measure": get(e, "stats") == Some(&json!(true)),
     }))
 }
@@ -145,10 +210,12 @@ mod tests {
         // 1.1T in all, 55B picked per word (8 of 256 plus everything else)
         assert!((params_b(EXPERTS) - 1105.0).abs() < 10.0, "{}", params_b(EXPERTS));
         assert!((params_b(PICKED) - 57.0).abs() < 3.0, "{}", params_b(PICKED));
-        // 8 x 141 GB hold a heal of a cut keeping about 100 experts, not the whole model
+        // 8 x 141 GB (6 GB a card spare) hold a BF16 heal of a cut keeping about 100 experts (Models: about 105)
         let max = heal_max_keep();
         assert!((95..=110).contains(&max), "{max}");
-        assert!(heal_gb(max as f64) <= 8.0 * 141.0 && heal_gb(max as f64 + 1.0) > 8.0 * 141.0);
+        assert!(heal_gb(max as f64) <= room_gb() && heal_gb(max as f64 + 1.0) > room_gb());
+        // with the experts frozen in 4 bits, even all 256 fit
+        assert!(heal4_gb(EXPERTS) < room_gb(), "{}", heal4_gb(EXPERTS));
     }
 
     #[test]
@@ -165,15 +232,24 @@ mod tests {
     #[test]
     fn an_ergo_plan_rents_eight_cards_and_checks_each_heal() {
         let mut plan = Map::new();
-        plan.insert("rungs".into(), json!([{ "name": "WickedErgo", "keep": 96 }, { "name": "TooBig", "keep": 160 }]));
+        plan.insert("rungs".into(), json!([{ "name": "WickedErgo", "keep": 96 }, { "name": "Wide", "keep": 160 }]));
         let (mut p, mut n) = (vec![], vec![]);
         to_plan(&json!({}), &ergo(), &mut plan, &mut p, &mut n);
         assert_eq!(plan["cards"], json!(8));
         assert_eq!(plan["gpus"], json!(["NVIDIA H200"]));
-        assert_eq!(plan["ergo"]["similar_words"], json!(256));
-        assert!(plan["ergo"].get("stats").is_none());
-        assert_eq!(p.len(), 1, "{p:?}");
-        assert!(p[0].starts_with("TooBig: keeping 160 experts"), "{}", p[0]);
+        // Models' numbers (Bob PR 474, lab-numbers.md)
+        let e = &plan["ergo"];
+        assert_eq!(e["similar_words"], json!(2048));
+        assert_eq!((e["chunks"].clone(), e["chunk_words"].clone(), e["general_share"].clone()), (json!(1024), json!(2048), json!(0.4)));
+        assert_eq!(e["whole_layers"], json!([1, 2, 62, 63]));
+        assert_eq!((e["min_similar"].clone(), e["max_folds"].clone(), e["weigh"].clone()), (json!(0.6), json!(3), json!("mass")));
+        assert_eq!(e["heal"], json!({ "r": 16, "r_shared": 32, "r_experts": 8, "lr": 1e-4, "warmup": 30, "lr_floor": 0 }));
+        assert_eq!(plan["score"], json!("mass"));
+        assert!(e.get("stats").is_none());
+        // both heal with 4-bit frozen experts (edge layers whole: no cut fits in BF16), and both fit that way
+        assert!(p.is_empty(), "{p:?}");
+        assert!(plan["rungs"].as_array().unwrap().iter().all(|r| r["experts4"] == json!(true)));
+        assert!(n.iter().any(|x| x.contains("frozen in 4 bits")), "{n:?}");
         assert!(n.iter().any(|x| x.contains("$40 an hour")), "{n:?}");
         assert_eq!(check_view(&Value::Object(plan)).unwrap()["cards"], json!(8));
     }

@@ -116,6 +116,7 @@ def main():
     ap.add_argument("--name", default="Bob")
     ap.add_argument("--mask", action="store_true", help="Ergo: layers may keep different numbers; spare slots are zero and masked in the router")
     ap.add_argument("--mask-only", action="store_true", help="Ergo: cut nothing, only mask the cut experts in the router")
+    ap.add_argument("--whole-layers", default="", help="layers that keep every expert, e.g. 1,2,62,63 (Models' Ergo rule: the edge layers are the most sensitive); needs --mask")
     args = ap.parse_args()
     if not args.keep_file and not (args.counts and args.keep): sys.exit("need --counts and --keep, or --keep-file")
     cfg = json.load(open(os.path.join(args.src, "config.json")))
@@ -127,6 +128,11 @@ def main():
     n_layers, n_experts, top_k = tc["num_hidden_layers"], tc[e_key], tc.get("num_experts_per_tok", tc.get("experts_per_token"))
     keep = keep_lists(args, n_layers, n_experts)
     moe = ERGO.moe_layers(tc) if ergo else list(range(n_layers))  # Ergo's dense first layer has no experts to keep
+    keep = list(keep) + [None] * (n_layers - len(keep))
+    whole = [int(x) for x in args.whole_layers.split(",") if x.strip()]
+    if whole and not (args.mask or args.mask_only): sys.exit("--whole-layers keeps different numbers per layer: cut with --mask")
+    for li in whole:
+        if li in moe: keep[li] = list(range(n_experts))
     for li in moe:
         k = keep[li] if li < len(keep) else None
         assert k and len(set(k)) == len(k) and 0 <= min(k) and max(k) < n_experts, f"bad keep list for layer {li}"

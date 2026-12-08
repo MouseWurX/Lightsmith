@@ -129,6 +129,12 @@ def main():
     ap.add_argument("--router", default="trainable", choices=["trainable", "frozen"])
     ap.add_argument("--route-report", action="store_true"); ap.add_argument("--route-lessons", type=int, default=40)
     ap.add_argument("--spread", action="store_true", help="lay the model over every card on this machine (Lightsmith, 7 Dec 2026: training every weight of a model too big for one card); one card: no change")
+    # Lightsmith, 8 Dec 2026 (Models' Ergo numbers): the shared expert's own rank, the warm-up and where the rate ends, and
+    # the 4-bit frozen experts (QLoRA-style) for an Ergo cut too big for a BF16 heal on one machine. Defaults: as before.
+    ap.add_argument("--r-shared", type=int, default=None, help="LoRA rank of the shared expert (default: --r)")
+    ap.add_argument("--warmup", type=int, default=0, help="warm-up steps (0: a twentieth of the steps, at least 5, as before)")
+    ap.add_argument("--lr-floor", type=float, default=0.1, help="where the cosine ends, as a share of the rate (0: down to nothing)")
+    ap.add_argument("--experts4", action="store_true", help="Ergo: routed experts frozen in 4 bits, LoRA beside them; saved as the original BF16 experts plus the LoRA")
     ap.add_argument("--onpolicy-new", type=int, default=256); ap.add_argument("--onpolicy-temp", type=float, default=1.0); ap.add_argument("--onpolicy-top", type=int, default=32)
     a = ap.parse_args()
     if a.onpolicy_frac > 0 and not a.onpolicy_teacher: ap.error("--onpolicy-frac needs --onpolicy-teacher <the teacher's folder>")
@@ -142,7 +148,15 @@ def main():
     if pref is not None and not (pref["pairs"]["train"] or pref["kto"]["train"]): print("preference folder has nothing to train on: off"); pref = None
     t0 = time.time()
     spread = bool(a.spread and dev == "cuda" and torch.cuda.device_count() > 1)
-    if spread:
+    if a.experts4:
+        import ergo as ERGO
+        if FAM.family(a.model) != FAM.ERGO: raise SystemExit("--experts4 is built for Ergo only")
+        if a.experts == "full": raise SystemExit("--experts4 freezes the experts: use --experts lora or frozen")
+        cards = [f"cuda:{i}" for i in range(torch.cuda.device_count())] if dev == "cuda" else None
+        model = ERGO.load_4bit(a.model, cards)
+        spread = bool(cards and len(cards) > 1)
+        print(f"Ergo: routed experts frozen in 4 bits over {len(cards) if cards else 0} cards (QLoRA-style)", flush=True)
+    elif spread:
         # Weights take about a third of what training every weight needs (bf16 weights and gradients, 8-bit AdamW, headroom),
         # so each card is filled to that share; the first card holds a little less for the words and the scores.
         # Each card also gets at least an even share of the weights (their files, BF16; MXFP4 experts unpack to about 4x),
@@ -178,7 +192,7 @@ def main():
     if a.eval_only:
         os.makedirs(os.path.dirname(rp) or ".", exist_ok=True); json.dump(report, open(rp, "w"), indent=1); return
 
-    params = L.attach(model, r=a.r, experts=a.experts, r_experts=a.r_experts, router=a.router == "trainable", spread=spread)
+    params = L.attach(model, r=a.r, experts=a.experts, r_experts=a.r_experts, router=a.router == "trainable", spread=spread, r_shared=a.r_shared)
     # the router's own low rate: Qwen's mlp.gate, and GPT-OSS's mlp.router with its bias (16 Nov: before, GPT-OSS's fell into the main group)
     router = [p for _, p in L.router_params(model)]
     # 16 Nov gate: a trainable router must have every router tensor in the low-rate group, or the heal stops before
@@ -218,8 +232,9 @@ def main():
     rows = data["train"]; tokens_total = sum(len(r["ids"]) for r in rows)
     if targets: tokens_total = sum(len(rows[i]["ids"]) for i in TG.weighted_order(rows, jobs, targets, random.Random(a.seed)))  # the mix sets the pass's length
     steps_total = max(1, int(a.epochs * tokens_total / a.tokens_per_step))
-    warm = max(5, steps_total // 20)
-    sched = lambda s: min(1.0, (s + 1) / warm) * (0.5 * (1 + math.cos(math.pi * min(1.0, s / steps_total))) * 0.9 + 0.1)
+    warm = a.warmup or max(5, steps_total // 20)
+    floor = min(max(a.lr_floor, 0.0), 1.0)
+    sched = lambda s: min(1.0, (s + 1) / warm) * (0.5 * (1 + math.cos(math.pi * min(1.0, s / steps_total))) * (1 - floor) + floor)
     state_path = os.path.join(a.save or ".", "lora-state.pt"); step = 0; ptr = 0
     if os.path.exists(state_path):
         st = torch.load(state_path); L.load_trainable(model, st["params"]); opt.load_state_dict(st["opt"]); step = st["step"]; ptr = st.get("ptr", 0)
@@ -294,7 +309,10 @@ def main():
     if a.save:  # the small adapter alone (LoRA + router): with the keep list it rebuilds this healed Bob from the teacher, no volume needed
         torch.save({"params": L.trainable_state(model), "step": step, "r": a.r, "r_experts": a.r_experts, "experts": a.experts}, os.path.join(a.save, "adapter.pt"))
     L.merge_all(model)
-    if a.save:
+    if a.save and a.experts4:  # the original BF16 experts plus the LoRA, streamed from the files the heal started from
+        ERGO.save_healed(model, a.model, a.save); tok.save_pretrained(a.save)
+        if os.path.exists(state_path): os.remove(state_path)
+    elif a.save:
         model.save_pretrained(a.save, safe_serialization=True, max_shard_size="4GB"); tok.save_pretrained(a.save); FAM.clean_saved(a.save)
         for fn in ("bob-keep.json", "preprocessor_config.json", "chat_template.jinja", "generation_config.json"):
             src = os.path.join(a.model, fn)

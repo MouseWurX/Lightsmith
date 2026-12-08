@@ -2,8 +2,9 @@
 
 The Models project's ask (7 Dec 2026, for its "Wicked Ergo" build): the Lab must fully support any model Lamplight runs,
 so add Ergo: load and convert, per-expert stats (activation counts and output similarity), expert merging, 0-bit expert
-cuts with router masking, and a LoRA heal that trains every expert, on rented 8 x H200 machines. Models' own spec is to
-land in Bob `app/model-lab/specs/ergo/`; it was not there when this was built, so the numbers below are Lightsmith's.
+cuts with router masking, and a LoRA heal that trains every expert, on rented 8 x H200 machines. Models' numbers came on
+8 Dec 2026 in Bob PR 474, `app/model-lab/specs/ergo/lab-numbers.md`, with a second ask: a frozen 4-bit expert path in
+`lora.py` as the heal's fallback. Both are wired in (section "Models' numbers" below).
 
 Not yet checked in the app. Never run on the real model or a rented card: every check below is on a tiny stand-in.
 
@@ -57,9 +58,49 @@ weights; everything but the routed experts is about 23B. BF16 release 2.2 TB; MX
 - GGUF on this computer: `ffn_post_exp_norm.weight` is an expert tensor, so a Lab cut of an Ergo GGUF slices it with
   the experts. Folding an Ergo GGUF here is refused with a pointer to the Forge (the Lab's fold expects a gate part).
 
+## Models' numbers (8 Dec 2026, Bob PR 474 lab-numbers.md)
+
+Where each one lives. `brain/src/lab_ergo.rs` writes them into the plan (`plan.ergo`, `plan.score`, each rung's
+`experts4`); `pod/run.sh` passes them to the steps. A plan can override any of them.
+
+| Number | Plan field | Step |
+|---|---|---|
+| Heal room: weights x 1.2 + 6 GB a card | (Lab only) | `lab_ergo::heal_gb`, `heal4_gb`, `room_gb` |
+| Similarity: 2,048 words a layer | `ergo.similar_words` | `count.py --similar` (`ergo.similarity` adds it up in chunks of 128) |
+| Counting: 1,024 chunks of 2,048 words, 40% neutral text, same seed | `ergo.chunks`, `chunk_words`, `general_share` | `count.py --chunks --chunk-words --general-share` (`chunked()`); runs after the teacher pass, so the full Ergo's top-32 odds are saved once |
+| LoRA ranks: experts 8, shared 32, attention 16; alpha 2x rank; lr 1e-4; 30 warm-up steps, cosine to 0 | `ergo.heal` | `heal.py --r 16 --r-shared 32 --r-experts 8 --lr 1e-4 --warmup 30 --lr-floor 0` |
+| Router float32, bias frozen | (always) | `lora.py`, `ergo.load_4bit` |
+| Keep layers 1, 2, 62, 63 whole | `ergo.whole_layers` | `prune.py --whole-layers` |
+| Fold only at similarity >= 0.60, at most 3 into one kept expert, blend by REAP mass | `ergo.min_similar`, `max_folds`, `weigh`; `score: "mass"` | `fold.py --min-similar --max-folds --weigh mass` (`ergo_targets`: most alike pairs first; a dropped expert with no kept one above the line is a plain cut) |
+| Merge groups written to a report | (always) | `fold.py --report` -> `<rung>/fold-groups.json` (layer, kept, folded in, similarity), sent home |
+
+**The heal for wide cuts.** With layers 1, 2, 62 and 63 kept whole, a 0-bit cut's files hold all 256 slots in every
+layer (the spare ones zero and masked), so a BF16 heal of any such cut needs the whole 2.2 TB in memory and never fits.
+Models' default for cuts above about 105 experts is a scale heal on the squeezed (GGUF) file; that needs an Ergo GGUF,
+which the pod's llama.cpp (b11669) can't make yet (item 7 below). So today every Ergo rung heals with the fallback:
+
+- `ergo.load_4bit` reads the cut straight from its files into an empty model and packs each routed expert to 4 bits as
+  it is read (Lightsmith's own format: 4-bit codes, one BF16 scale per 64 inputs, QLoRA-style). Masked slots are not
+  stored. Nothing is ever whole in BF16. The router stays float32.
+- `lora.py` puts the expert LoRA beside the frozen 4-bit experts (each used expert is unpacked in turn); the shared
+  expert, attention and router train as before.
+- `ergo.save_healed` writes the model in the release's own layout: each expert is its ORIGINAL BF16 weight plus its
+  LoRA change (never the 4-bit copy), streamed shard by shard.
+- Size: the 4-bit experts of all 256 slots, the rest in BF16, x 1.2, plus the expert LoRA and its optimiser: about
+  800 GB, inside 8 x (141 - 6) GB. `lab_ergo::heal4_gb`.
+- Drive: the release (2.2 TB), a cut that keeps all slots (2.2 TB) and the healed copy (2.2 TB) can be on the drive at
+  once, so the plan asks for a 7,000 GB drive. Whether RunPod gives an 8 x H200 machine that much is not checked.
+
 ## How it was tested
 
-- `python3 model-lab/forge/pod/selftest_ergo.py` (transformers 5.27.0, CPU, under a minute): 29 of 29. The key rule:
+- `python3 model-lab/forge/pod/selftest_ergo.py` (transformers 5.27.0, CPU, under a minute): 48 of 48. 8 Dec added:
+  the merge rule (pairs settled most alike first, a full expert sends the next to its next best, below the line is a
+  plain cut, the report), `--whole-layers` (answers as the uncut model with only the other layers masked; refused
+  without `--mask`), chunked counting text, and the 4-bit path: pack round trip; `load_4bit` holds no BF16 experts and
+  stores 8, 6 and 4 slots for a cut keeping 8, 6 and 4; it answers exactly as the stock model whose experts were
+  rounded to 4 bits (float32), before and after the LoRA goes on; ranks 16/32/8 with alpha twice the rank; the 4-bit
+  buffers don't train; a step lowers the loss; the saved experts equal the original BF16 plus the LoRA change; the mask
+  is kept; in BF16 the router stays float32. The key rule from 7 Dec:
   a cut, a 0-bit uneven cut and a mask-only copy each answer exactly as the uncut model with the same experts masked.
   Also REAP mass against a hand sum, similarity (diagonal 1, symmetric, a copy is 1), fold of an exact copy changes
   nothing, LoRA'd model equals stock before training (slow and fast expert paths), a step lowers the loss, masked
@@ -75,8 +116,10 @@ weights; everything but the routed experts is about 23B. BF16 release 2.2 TB; MX
 1. The owner checks the Forge form in the app with an Ergo model looked up (Lab > Forge).
 2. Nothing has run on real Ergo weights or a rented card. First real step, when the owner presses it: a measuring run
    (about 2.2 TB download; the counting pass over 600 lessons partly in processor memory, speed unknown).
-3. Models' spec (Bob `app/model-lab/specs/ergo/`): replace Lightsmith's numbers (headroom 1.2, 256 similarity words,
-   600 lessons, LoRA ranks) and say how merge groups should be picked when it differs from "most alike output".
+3. Models' numbers are in (8 Dec). Still open with Models: the scale heal on the squeezed file (their default above
+   about 105 experts) waits on an Ergo GGUF export; the export tag is Lamplight's pick (upstream llama.cpp PR 33735 adds
+   per-layer expert counts). Until then every Ergo rung uses the 4-bit fallback. The 4-bit heal has only run on the tiny
+   stand-in: its speed on the real model (each used expert unpacked per step) is unknown.
 4. Ergo's MXFP4 release can be cut (`prune.py` slices packed tensors expert-first) but not counted, merged or healed
    here; transformers reads only BF16. A heal of the whole uncut Ergo needs more than one machine.
 5. Lab GGUF: uneven (masked) cuts and folds of Ergo files on this computer are not built; the Forge does both.
