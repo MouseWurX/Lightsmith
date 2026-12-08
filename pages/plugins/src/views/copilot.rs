@@ -36,7 +36,9 @@ pub mod keys;
 pub mod listen;
 pub mod live;
 pub mod macros;
+pub mod screen;
 pub mod speak;
+pub mod target;
 pub mod user_cfg;
 pub mod voice;
 
@@ -112,6 +114,10 @@ pub struct CopilotView {
     ptt_capture: bool,
     limiter_up: String,
     limiter_down: String,
+    /// The game's cycle-target keys.
+    cycle_hostile: String,
+    cycle_friendly: String,
+    cycle_attacker: String,
     /// Your macros, one per line.
     macros_text: String,
     macro_errors: Vec<String>,
@@ -160,6 +166,9 @@ impl CopilotView {
             ptt_capture: false,
             limiter_up: "mwheel_up".to_string(),
             limiter_down: "mwheel_down".to_string(),
+            cycle_hostile: "5".to_string(),
+            cycle_friendly: "6".to_string(),
+            cycle_attacker: "4".to_string(),
             macros_text: String::new(),
             macro_errors: Vec::new(),
             speed_now: Arc::new(std::sync::Mutex::new(None)),
@@ -186,6 +195,9 @@ impl CopilotView {
         if let Some(k) = text("push_to_talk").filter(|k| keys::parse(k).is_some()) { self.ptt = k; }
         if let Some(k) = text("limiter_up").filter(|k| keys::parse(k).is_some()) { self.limiter_up = k; }
         if let Some(k) = text("limiter_down").filter(|k| keys::parse(k).is_some()) { self.limiter_down = k; }
+        if let Some(k) = text("cycle_hostile").filter(|k| keys::parse(k).is_some()) { self.cycle_hostile = k; }
+        if let Some(k) = text("cycle_friendly").filter(|k| keys::parse(k).is_some()) { self.cycle_friendly = k; }
+        if let Some(k) = text("cycle_attacker").filter(|k| keys::parse(k).is_some()) { self.cycle_attacker = k; }
         if let Some(m) = text("macros") { self.macros_text = m; }
         if let Some(h) = text("speech_on") { self.speech_host = h; }
     }
@@ -194,7 +206,8 @@ impl CopilotView {
         let Some(f) = self.settings_file() else { return };
         let v = serde_json::json!({
             "game_dir": self.game_dir.trim(), "record": self.record, "callouts": self.callouts_on, "commands": self.commands_on,
-            "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(), "macros": self.macros_text, "speech_on": self.speech_host.trim(),
+            "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(),
+            "cycle_hostile": self.cycle_hostile.trim(), "cycle_friendly": self.cycle_friendly.trim(), "cycle_attacker": self.cycle_attacker.trim(), "macros": self.macros_text, "speech_on": self.speech_host.trim(),
         });
         if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(f, v.to_string());
@@ -382,6 +395,9 @@ impl CopilotView {
         let mut b = macros::Binds::default();
         if let Some(k) = keys::parse(&self.limiter_up) { b.limiter_up = k; }
         if let Some(k) = keys::parse(&self.limiter_down) { b.limiter_down = k; }
+        if let Some(k) = keys::parse(&self.cycle_hostile) { b.cycle_hostile = k; }
+        if let Some(k) = keys::parse(&self.cycle_friendly) { b.cycle_friendly = k; }
+        if let Some(k) = keys::parse(&self.cycle_attacker) { b.cycle_attacker = k; }
         b
     }
 
@@ -492,6 +508,12 @@ impl CopilotView {
                     if key_field(ui, "Speed limiter up", &mut self.limiter_up) { self.save_settings(); self.apply_binds(); }
                     ui.end_row();
                     if key_field(ui, "Speed limiter down", &mut self.limiter_down) { self.save_settings(); self.apply_binds(); }
+                    ui.end_row();
+                    if key_field(ui, "Cycle hostiles", &mut self.cycle_hostile) { self.save_settings(); self.apply_binds(); }
+                    ui.end_row();
+                    if key_field(ui, "Cycle friendlies", &mut self.cycle_friendly) { self.save_settings(); self.apply_binds(); }
+                    ui.end_row();
+                    if key_field(ui, "Cycle attackers", &mut self.cycle_attacker) { self.save_settings(); self.apply_binds(); }
                     ui.end_row();
                 });
             });

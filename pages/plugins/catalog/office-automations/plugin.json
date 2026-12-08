@@ -1,0 +1,12 @@
+{
+  "id": "office-automations",
+  "name": "Office automations",
+  "version": "1.0.0",
+  "permissions": [
+    "brain"
+  ],
+  "pages": [
+    "pages/office-automations.json"
+  ],
+  "description": "Ready-made routines for documents and spreadsheets: turn new Word files into PDFs, sum up new documents as they arrive, and a weekly report from a spreadsheet."
+}

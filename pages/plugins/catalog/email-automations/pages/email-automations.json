@@ -1,0 +1,77 @@
+{
+  "id": "email-automations",
+  "title": "Email automations",
+  "icon": "mail",
+  "view": "automations",
+  "data": {
+    "intro": "Routines that read your email and tell you what matters. They never send, move or delete email, and email can't give them orders: anything after an email is read is limited to safe steps.",
+    "routines": [
+      {
+        "file": "routines/morning-inbox-brief.json",
+        "needs": [
+          "mail"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "at",
+            "label": "Time",
+            "kind": "time",
+            "value": "07:30",
+            "hint": "24-hour clock, like 07:30"
+          }
+        ]
+      },
+      {
+        "file": "routines/sender-alert.json",
+        "needs": [
+          "mail"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "from",
+            "label": "From",
+            "kind": "text",
+            "value": "",
+            "hint": "a name or address, like accounts@bank.example"
+          }
+        ]
+      },
+      {
+        "file": "routines/bills-and-receipts-log.json",
+        "needs": [
+          "mail"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "from",
+            "label": "Only from",
+            "kind": "text",
+            "value": "",
+            "hint": "a name or address; leave empty for all email",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "file": "routines/email-requests-to-todos.json",
+        "needs": [
+          "mail"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "from",
+            "label": "Only from",
+            "kind": "text",
+            "value": "",
+            "hint": "a name or address; leave empty for all email",
+            "optional": true
+          }
+        ]
+      }
+    ]
+  }
+}

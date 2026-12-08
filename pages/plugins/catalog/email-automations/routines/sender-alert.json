@@ -1,0 +1,50 @@
+{
+  "bobRoutine": 1,
+  "id": "sender-alert",
+  "name": "Alert me about email from someone",
+  "what": "When email arrives from a person or address you pick, pops up a note with a two-sentence summary.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.mail",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "from": "",
+        "subject": ""
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "brain",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "question": "Sum up this email in at most two sentences, and say whether it asks for anything.",
+        "input": "Subject: {{n1.subject}}\n\n{{n1.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "out.tap",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "text": "Email from {{n1.from}}: {{n1.subject}}\n{{n2.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "bobRoutine": 1,
+  "id": "morning-agenda",
+  "name": "Today's agenda each morning",
+  "what": "Every morning, pops up today's events in time order, with any clashes and long gaps.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.time",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "type": "daily",
+        "at": "07:00"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "read_calendar",
+        "days": 1
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "brain",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "question": "This is today's calendar. List each event on one line with its time, in time order. Then note any events that overlap. If there are no events, say the day is free.",
+        "input": "{{n2.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "out.tap",
+      "x": 880,
+      "y": 80,
+      "f": {
+        "text": "Today\n{{n3.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "then",
+      "to": "n4"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "bobRoutine": 1,
+  "id": "page-change-log",
+  "name": "Log changes to a page",
+  "what": "Checks a page every day and adds a line to page-changes.md each time the part you care about changes.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.page",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "url": "",
+        "find": "",
+        "hours": 24
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "out.file",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "name": "page-changes.md",
+        "text": "- {{n1.url}}: was \"{{n1.before}}\", now \"{{n1.now}}\"",
+        "add": true
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    }
+  ]
+}

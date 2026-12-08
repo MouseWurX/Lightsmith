@@ -1,0 +1,104 @@
+{
+  "id": "dials-cache",
+  "ready": false,
+  "version": "2026-12-08",
+  "waiting": "The Models project's pieces program (dials_cache.py, a draft) is not in the Lab yet. The Lab makes stock pieces itself; WickBook and trellis pieces open once the program arrives and its gates pass.",
+  "stepLabel": "Code every part at the chosen widths, for the quality dials",
+  "lessons": "required",
+  "card": true,
+  "program": {
+    "path": "dials_cache.py",
+    "with": "python"
+  },
+  "args": [
+    "--model",
+    "{model}",
+    "--lessons",
+    "{lessons}",
+    "--quantize",
+    "{quantize}",
+    [
+      "--llamacpp",
+      "{llamacpp}"
+    ],
+    "--methods",
+    "{methods}",
+    "--widths",
+    "{widths}",
+    "--groups",
+    "{groups}",
+    "--cache",
+    "{cache}",
+    "--work",
+    "{work}",
+    "--report",
+    "{report}"
+  ],
+  "settings": [
+    {
+      "id": "methods",
+      "label": "Ways to code",
+      "kind": "choice",
+      "default": "stock",
+      "hint": "Stock needs no card. WickBook and trellis code each part with the lesson text and need a graphics card.",
+      "choices": [
+        {
+          "id": "stock",
+          "label": "Stock types"
+        },
+        {
+          "id": "stock,wickbook",
+          "label": "Stock and WickBook"
+        },
+        {
+          "id": "stock,wickbook,trellis",
+          "label": "Stock, WickBook and trellis"
+        }
+      ]
+    },
+    {
+      "id": "widths",
+      "label": "Widths",
+      "kind": "choice",
+      "default": "common",
+      "hint": "Every width takes the most disk: about 55 GB for a 4B, estimated.",
+      "choices": [
+        {
+          "id": "common",
+          "label": "Common: Q8_0, Q6_K, Q4_K, Q3_K, Q2_K, IQ2_XXS; WickBook 1.5, 2, 2.5, 3, 4 bits; TRL2-4"
+        },
+        {
+          "id": "all",
+          "label": "Every width"
+        }
+      ]
+    },
+    {
+      "id": "groups",
+      "label": "Parts",
+      "kind": "choice",
+      "default": "all",
+      "hint": "For a big mixture-of-experts model, start without the experts and add them later.",
+      "choices": [
+        {
+          "id": "all",
+          "label": "Every part"
+        },
+        {
+          "id": "dense",
+          "label": "Everything but the experts"
+        },
+        {
+          "id": "experts",
+          "label": "Experts only"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Fills the cache the quality dials put files together from: each part coded once at each width, kept as pieces.",
+    "Adds to the cache: widths already there are skipped. Restartable.",
+    "Keeps the WickBook ladder (lab_wickbook.py --keep-work), which also draws the free predicted map.",
+    "Nothing measured yet: unproven in our lab, as we have yet to test."
+  ]
+}
