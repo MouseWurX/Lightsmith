@@ -6,14 +6,14 @@ A RunPod serverless worker that runs a big open model with Lamplight, for Lights
 
 What is in the image:
 
-- A **Lamplight release as published** (default Lamplight 48, `lamplight-48b12359-linux-x64.tar.gz`), put over
-  llama.cpp's own CUDA server image of the same base build (`server-cuda13-v1.0.0-b12359-b1b770d`; Lamplight 48's CUDA library needs CUDA 13), as Lamplight installs over the
+- A **Lamplight release as published** (default Lamplight 49, `lamplight-49b12359-linux-x64.tar.gz`, which loads Qwen 4), put over
+  llama.cpp's own CUDA server image of the same base build (`server-cuda13-v1.0.0-b12359-b1b770d`; its CUDA library needs CUDA 13), as Lamplight installs over the
   official build. Checked against its SHA-256. Nothing from the engine is patched, rebuilt or copied into this
-  repository. Lamplight 48 has no grow-load and no draft-MTP fix: keep `--spec-type draft-mtp` off on Qwen 4.
+  repository. Lamplight 49 has the draft-MTP fix for Qwen 4 (patch 0300) but no grow-load.
 - **lightsmith-runpod-health** (`health/`): answers RunPod's health check on `PORT_HEALTH`. RunPod wants 204 while a
   worker starts and 200 when ready; Lamplight's `/health` answers 503 while the model loads. This asks Lamplight's
   `/health` on 127.0.0.1 and answers in RunPod's terms. It talks to nothing else.
-- **Health with newer Lamplight**: patch 0303 (Lamplight PR 76, on lamplight-next, not in Lamplight 48) makes
+- **Health with newer Lamplight**: patch 0303 (Lamplight PR 76, on lamplight-next, not in Lamplight 48 or 49) makes
   `/health` answer 204 while loading when `LAMPLIGHT_HEALTH_LOADING=204` (set by default here). With such a release,
   set `PORT_HEALTH=8080` and `HEALTH_CHECK_PATH=/health` and RunPod asks llama-server directly; start.sh then skips
   the health answerer. In the app, flip `serverless::LAMPLIGHT_DIRECT_HEALTH` when the image moves to that release.
@@ -31,7 +31,7 @@ download flags).
 
 `ghcr.io/mousewurx/lightsmith-lamplight-worker` (public; the owner's pick, 7 Dec 2026), built by
 `.github/workflows/worker-image.yml` on each change here that reaches main, and by hand from the Actions tab. Tags:
-the Lamplight release (`lamplight-48b12359`), `sha-<commit>`, `latest`. The workflow checks that no key-like
+the Lamplight release (`lamplight-49b12359`), `sha-<commit>`, `latest`. The workflow checks that no key-like
 setting or key file is in the image before it publishes. Make a new endpoint fills in the Lamplight tag.
 
 ## Build

@@ -520,7 +520,7 @@ pub struct EndpointDraft { pub name: String, pub endpoint_id: String, pub model:
 
 /// The worker image Lightsmith publishes (.github/workflows/worker-image.yml), tagged by the Lamplight release it
 /// carries.
-pub const WORKER_IMAGE: &str = "ghcr.io/mousewurx/lightsmith-lamplight-worker:lamplight-48b12359";
+pub const WORKER_IMAGE: &str = "ghcr.io/mousewurx/lightsmith-lamplight-worker:lamplight-49b12359";
 
 impl EndpointDraft {
     /// A fresh form: the 141 GB card and Lightsmith's own worker image.
