@@ -14,9 +14,9 @@ pub mod client;
 pub mod routes;
 pub mod setup;
 
-use lightsmith_shell::{Ctx, Page, Reply, Slot};
+use lightsmith_shell::{Ctx, Findable, Page, Reply, Slot};
 use lightsmith_ui::form::Form;
-use lightsmith_ui::panels::{Backup, Health, Phone, Request};
+use lightsmith_ui::panels::{Backup, Health, Library, Phone, Request, Serverless};
 use lightsmith_ui::screens::{catalog, Settings, Setup};
 use lightsmith_ui::themes;
 use lightsmith_ui::tokens::Theme;
@@ -66,13 +66,13 @@ pub enum Call {
 }
 
 /// The settings that open a panel of their own rather than a form.
-pub enum Panel { Backup(Backup), Health(Health), Phone(Phone) }
+pub enum Panel { Backup(Backup), Health(Health), Phone(Phone), Serverless(Serverless), Library(Library) }
 
 impl Panel {
-    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out) } }
-    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed } }
-    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r) } }
-    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx) } }
+    fn out(&mut self) -> Vec<Request> { match self { Panel::Backup(p) => std::mem::take(&mut p.out), Panel::Health(p) => std::mem::take(&mut p.out), Panel::Phone(p) => std::mem::take(&mut p.out), Panel::Serverless(p) => std::mem::take(&mut p.out), Panel::Library(p) => std::mem::take(&mut p.out) } }
+    fn closed(&self) -> bool { match self { Panel::Backup(p) => p.closed, Panel::Health(p) => p.closed, Panel::Phone(p) => p.closed, Panel::Serverless(p) => p.closed, Panel::Library(p) => p.closed } }
+    pub fn answer(&mut self, what: &str, r: Result<(u16, Value), String>) { match self { Panel::Backup(p) => p.answer(what, r), Panel::Health(p) => p.answer(what, r), Panel::Phone(p) => p.answer(what, r), Panel::Serverless(p) => p.answer(what, r), Panel::Library(p) => p.answer(what, r) } }
+    pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx), Panel::Serverless(p) => p.show(ctx), Panel::Library(p) => p.show(ctx) } }
 }
 
 /// A privacy card waiting for an answer: the change that asked for it and the brain's cards.
@@ -324,7 +324,7 @@ impl Wiring {
     pub fn action(&mut self, key: &str) -> Vec<Call> {
         if key == "action.setup" { self.run_setup = true; return vec![]; }
         if self.forms["forms"].get(key).is_some() { return self.open_form(key); }
-        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), _ => None };
+        let panel = match key { "action.backup" => Some(Panel::Backup(Backup::open())), "action.healthPage" => Some(Panel::Health(Health::open())), "action.pairPhone" => Some(Panel::Phone(Phone::open())), "action.serverless" => Some(Panel::Serverless(Serverless::open())), "action.knowledgeLibrary" => Some(Panel::Library(Library::open())), _ => None };
         if let Some(p) = panel { self.panel = Some(p); return self.panel_drain(); }
         let r = self.route(key);
         let title = self.rows.get(key).and_then(|x| x["label"].as_str()).unwrap_or(key).to_string();
@@ -352,7 +352,7 @@ impl Wiring {
             return vec![];
         }
         if let Some(p) = a.get("goTo").and_then(|g| g.as_str()) {
-            self.go_to = match p { "chat" => Some("chat"), "lab" => Some("lab"), "plugins" => Some("plugins"), _ => None };
+            self.go_to = match p { "chat" => Some("chat"), "lab" => Some("lab"), "plugins" => Some("plugins"), "models" => Some("models"), _ => None };
             if self.go_to.is_none() { self.screen.notes.insert(key.into(), (Status::Off, "Not available in Lightsmith yet.".into())); }
         }
         vec![]
@@ -443,7 +443,7 @@ impl SettingsPage {
                     cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), &privacy_ok)))
                 }
                 Call::Post { tag, route, body } => cx.spawn(ID, tag, move |_| wrap(client::call(&base, "POST", &route, Some(&body), ""))),
-                Call::Panel(r) => cx.spawn(ID, format!("panel:{}", r.what), move |_| wrap(client::call(&base, r.method, &r.route, if r.method == "GET" { None } else { Some(&r.body) }, ""))),
+                Call::Panel(r) => cx.spawn(ID, format!("panel:{}", r.what), move |_| wrap(client::call(&base, r.method, &r.route, if r.method == "GET" { None } else { Some(&r.body) }, &r.privacy_ok))),
             }
         }
     }
@@ -523,6 +523,27 @@ impl SettingsPage {
     }
 }
 
+/// What Find anything reaches in Settings: each section ("section:<id>") and each setting (its key), found by its
+/// description and its old name from Bob as well as its label.
+pub fn finds(rows: &[Value]) -> Vec<Findable> {
+    let s = |r: &Value, k: &str| r.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let sections = lightsmith_ui::screens::SECTIONS.iter().map(|(id, label, _)| Findable { label: format!("{} settings", label), kind: "Settings", words: (*id).into(), key: format!("section:{}", id) });
+    let settings = rows.iter().filter(|r| !s(r, "key").is_empty() && !s(r, "label").is_empty()).map(|r| {
+        let section = lightsmith_ui::screens::section_label(&s(r, "section"));
+        Findable { label: s(r, "label"), kind: "Setting", words: format!("{} {} {}", s(r, "description"), s(r, "was"), section), key: s(r, "key") }
+    });
+    sections.chain(settings).collect()
+}
+
+/// Shows a section, or one setting by searching for its label (so it shows even under Advanced or a switch that is off).
+pub fn open_found(screen: &mut Settings, key: &str) {
+    if let Some(id) = key.strip_prefix("section:") { screen.section = id.into(); screen.query.clear(); return; }
+    if let Some(r) = screen.catalog.iter().find(|r| r.get("key").and_then(|k| k.as_str()) == Some(key)) {
+        screen.section = r.get("section").and_then(|v| v.as_str()).unwrap_or("general").into();
+        screen.query = r.get("label").and_then(|v| v.as_str()).unwrap_or("").into();
+    }
+}
+
 fn wrap(r: Result<(u16, Value), String>) -> Result<Value, String> { r.map(|(s, v)| json!({ "status": s, "body": v })) }
 fn unwrap(r: Result<Value, String>) -> Result<(u16, Value), String> { r.map(|v| (v["status"].as_u64().unwrap_or(0) as u16, v["body"].clone())) }
 
@@ -533,6 +554,9 @@ impl Page for SettingsPage {
     fn title(&self) -> &'static str { "Settings" }
     fn icon(&self) -> &'static str { "settings" }
     fn slot(&self) -> Slot { Slot::Footer }
+    fn words(&self) -> &'static str { "preferences options configuration" }
+    fn finds(&self) -> Vec<Findable> { finds(&self.w.screen.catalog) }
+    fn open_found(&mut self, key: &str, _cx: &mut Ctx) { open_found(&mut self.w.screen, key); }
 
     fn start(&mut self, cx: &mut Ctx) { let c = self.w.start(); self.run(c, cx); }
 

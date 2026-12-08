@@ -12,12 +12,12 @@ Status: early. Nothing here is released yet.
 |---|---|---|
 | `app/` | lightsmith | The main window: navigation rail, brain connection and event stream. Pages plug in through `shell/`. `LIGHTSMITH_CUBE=1` shows the brain cube in the rail (off by default). |
 | `shell/` | lightsmith-shell | The contract between the window and its pages: the `Page` trait and the shared context (`Ctx::spawn` runs brain calls off the drawing thread). |
-| `pages/*` | lightsmith-page-* | One crate per page: chat, lab (with Forge), plugins, settings (with first-run setup). |
+| `pages/*` | lightsmith-page-* | One crate per page: chat, files (made files and the References shelf; map in `pages/files/MAP.md`), lab (with Forge), plugins, settings (with first-run setup). |
 | `ui/` | lightsmith-ui | Design system (tokens, line icons, components) and the first screens: the settings window (12 sections plus Advanced, search, reset) and the 8-step first-run setup. `settings-catalog.json` maps every setting of the existing app to its new place and wording. |
 | `quick/` | bob-quick | Quick view: chat and ask box in a small native window, with the brain cube (off unless `BOB_QUICK_CUBE=1`). |
 | `term/` | bob-term | The assistant in a terminal. |
 | `talk/` | bob-talk | Client for the brain's local API, shared by quick view and the terminal. Connect time limit only, never a whole-request limit. |
-| `vision/` | lightsmith-vision | Vision: the Mirage model (scene, objects, text, masks, relations) on the CPU in a small helper program, with pinned downloads. Off by default. |
+| `vision/` | lightsmith-vision | Vision: the Mirage model (scene, objects, text, masks, relations) on the CPU in a small helper program, with pinned downloads. Off by default. Map in `vision/MAP.md`. |
 | `core/` | bob-core | Rust front door that passes requests to the brain, with a route table and a plugin manifest reader. |
 
 Crate names still use the old prefix; they will be renamed.

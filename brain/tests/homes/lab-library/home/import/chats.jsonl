@@ -1,0 +1,15 @@
+﻿{"conversations":[{"from":"system","value":"You are a calm helper."},{"from":"human","value":"How far is the moon?"},{"from":"gpt","value":"About 384,400 km."}],"source":"Teacher One | detail","category":"Space facts"}
+{"messages":[{"role":"user","content":"What is 12 x 7?"},{"role":"assistant","content":"<think>\n12 times 7 is 84.\n</think>\n\n84"}],"reasoning_effort":"High"}
+{"messages":[{"role":"user","content":"Weather in Leeds?"},{"role":"assistant","content":"","tool_calls":[{"id":"c1","function":{"name":"get_weather","arguments":{"city":"Leeds"}}}]},{"role":"tool","tool_call_id":"c1","name":"get_weather","content":{"temp":11}},{"role":"assistant","content":"It is 11 degrees."}],"tools":[{"type":"function","function":{"name":"get_weather","parameters":{"type":"object"}}}]}
+
+{"instruction":"Write a haiku","input":"about rain","output":"Soft rain on the roof\nthe kettle hums its answer\nboots wait by the door","domain":"writing"}
+{"prompt":"Say hi","response":[{"type":"text","text":"Hi"},{"text":" there"},{"type":"image"}],"system":"Be brief."}
+{"question":"Capital of France?","answer":"Paris","teacher_model":"Big Teacher"}
+not json at all
+{"prompt":"No answer here"}
+{"messages":[{"role":"user","content":"Plan a picnic"},{"role":"assistant","content":"Bread and cheese."}]}
+{"messages":[{"role":"user","content":"Plan a picnic"},{"role":"assistant","content":"Bread and cheese."},{"role":"user","content":"And drinks?"},{"role":"assistant","content":"Lemonade."}]}
+{"messages":[{"role":"user","content":"Plan a picnic"},{"role":"assistant","content":"Bread and cheese."}]}
+{"row_json":"{\"messages\":[{\"role\":\"user\",\"content\":\"Héllo, ça va?\"},{\"role\":\"assistant\",\"content\":\"Très bien.\",\"reasoning_content\":\"A greeting.\"}]}","first_source_dataset":"owner/greetings"}
+{"messages":[{"role":"constructor","content":"odd"},{"role":"USER","content":"Count to 3"},{"role":"bot","content":"1 2 3","thinking":"easy"}],"effort":"low","meta":{"category":"x"}}
+{"messages":[{"role":"user","content":"def f(): return 1"},{"role":"model","content":"```python\nprint(f())\n```"}]}

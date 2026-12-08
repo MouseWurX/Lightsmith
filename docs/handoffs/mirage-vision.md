@@ -33,9 +33,9 @@ parameters, mostly 2-bit). Cactus reports 74 ms on a Galaxy S26 NPU and 107 ms o
 How Mirage runs: a small helper program (recommended: an engine crash can't take chat down), inside the brain, or
 asking Lamplight to port it. This branch builds the helper. When decided, add the entry to docs/decisions.md.
 
-## Speed on npc (6 December 2026)
+## Speed on the desktop (6 December 2026)
 
-Measured with Cactus's own Python package (cactus-compute 4.3.1, engine 4.2.2, its usage counts off) on npc's CPU
+Measured with Cactus's own Python package (cactus-compute 4.3.1, engine 4.2.2, its usage counts off) on the desktop's CPU
 (9800X3D), on made-up test pictures only, no game running. 3 warm-up and 20 timed passes each.
 
 | Picture | Median | p95 |
@@ -59,8 +59,8 @@ Measured with Cactus's own Python package (cactus-compute 4.3.1, engine 4.2.2, i
 - Objects: rough labels (a crosshair called "arrow icon", a fuel bar "button") and a wrong place for one label. Don't
   build decisions on object names yet.
 - Record keys from engine 4.2.2: scene, objects, regions, text, relations, events, reasoning. Boxes on a 0 to 1000
-  grid per axis. The full record for the HUD picture is in the benchmark notes on npc
-  (`C:\Unreal Projects\mirage-bench\results.md`); copy it here once readable from the cloud.
+  grid per axis. The full record for the HUD picture is in the benchmark notes on the desktop;
+  copy it here once readable from the cloud.
 
 ## Code map locations
 
@@ -71,7 +71,7 @@ Measured with Cactus's own Python package (cactus-compute 4.3.1, engine 4.2.2, i
 
 ## Next steps
 
-1. `lightsmith-vision look PICTURE.png --dir DIR --threads 2` on npc with the real engine: confirm it loads, that the
+1. `lightsmith-vision look PICTURE.png --dir DIR --threads 2` on the desktop with the real engine: confirm it loads, that the
    CPU limit holds (two busy cores) and the speed it gives, and save one full record here so `look.rs` reads the
    real field names (today it reads them tolerantly).
 2. Screen capture (Windows Graphics Capture for a game window, then Mac and Linux), behind the vision setting.
@@ -81,7 +81,7 @@ Measured with Cactus's own Python package (cactus-compute 4.3.1, engine 4.2.2, i
 
 ## What failed or was left out
 
-- Hugging Face is unreachable from the cloud sandbox, so the real engine was only run on npc.
+- Hugging Face is unreachable from the cloud sandbox, so the real engine was only run on the desktop.
 - No GPU path: Cactus publishes CPU builds for PCs. That suits gaming (the card stays with the game), but caps speed at
-  about 2.5 passes a second on npc.
+  about 2.5 passes a second on the desktop.
 - The engine ignores its thread setting on Windows; worked around in the helper process (cpu.rs), not in the engine.

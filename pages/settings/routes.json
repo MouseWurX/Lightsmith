@@ -1440,20 +1440,16 @@
    }
   },
   "sessionBrains": {
-   "write": {
-    "sessionBrains": "$v"
-   },
    "action": {
-    "goTo": "settings"
-   }
+    "goTo": "models"
+   },
+   "note": "Edited on the Models page (Catalog and Roles tabs), not as JSON."
   },
   "activeModels": {
-   "write": {
-    "activeModels": "$v"
-   },
    "action": {
-    "goTo": "settings"
-   }
+    "goTo": "models"
+   },
+   "note": "Edited on the Models page (Catalog and Roles tabs), not as JSON."
   },
   "rentals": {
    "get": "/api/rent",
@@ -1556,6 +1552,12 @@
     "body": {}
    },
    "note": "Opens a folder picker, then shows the zip."
+  },
+  "action.serverless": {
+   "action": {
+    "goTo": "settings"
+   },
+   "note": "Lightsmith's own panel (no Bob page): GET /api/serverless; POST /api/serverless/wake, /api/serverless/status {id}; endpoints added and removed with /api/rent/add, /api/rent/remove (service runpod-serverless); turned on with /api/rent/settings (privacy card rent-serverless). Group serverless, off by default."
   },
   "action.healthPage": {
    "action": {

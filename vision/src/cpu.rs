@@ -1,4 +1,4 @@
-//! Keeps the helper to a share of the CPU. Cactus's engine ignores its thread setting on Windows (measured on npc,
+//! Keeps the helper to a share of the CPU. Cactus's engine ignores its thread setting on Windows (measured on the desktop,
 //! 6 December 2026: the same speed and about ten busy cores at 1 to 16 threads), so the helper limits its own process:
 //! it may run only on the last `threads` logical cores (games lean on the first ones), at below-normal priority.
 //!

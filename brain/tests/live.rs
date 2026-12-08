@@ -30,7 +30,11 @@
 // "settings-changed"), and the files it names (`look`) as they are afterwards, are compared (new ids, and times
 // stamped from the computer's clock, normalised).
 //
-// Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake.
+// A recording with web pages (`web`, the fake web fake-pc.mjs gave Node) gets the same pages through a fake Fetch, and
+// every request the web tools sent there (method, address, headers) must equal Node's (webAsked).
+//
+// Nothing reads the real computer: the home is a temp folder, the clock is the recording's, the engine is the fake, and
+// nothing reaches the internet.
 
 #[path = "support/mask.rs"]
 mod mask;
@@ -74,6 +78,28 @@ fn deliberate(case: &Value, turn: &Value, want: &str, got: &str) -> bool {
 }
 
 const REFUSED: &[(&str, &str)] = &[];
+
+/// Recordings where Lightsmith trims a full chat in chunks (chats::trim_chunked) where Bob cut one or two messages a
+/// turn: a deliberate difference, so the start of the prompt (and the engine's cache) stays the same for several turns.
+/// Here Rust's saved chat must end with Node's and hold no more than historyKeep plus a quarter; its requests must equal
+/// Node's but for the older messages Rust still holds, right after the system prompt; the older file holds no more
+/// than Node's.
+const CHUNK_TRIM: &[&str] = &["history-trim"];
+
+/// `got` is `want` with older messages of the chat still in, right after the system prompt (CHUNK_TRIM).
+fn chunk_trimmed(want: &str, got: &str) -> bool {
+    let (Ok(mut w), Ok(mut g)) = (serde_json::from_str::<Value>(want), serde_json::from_str::<Value>(got)) else { return false };
+    let (Some(wm), Some(gm)) = (w["messages"].as_array().cloned(), g["messages"].as_array().cloned()) else { return false };
+    if wm.is_empty() || gm.len() < wm.len() || gm[0] != wm[0] || gm[gm.len() - (wm.len() - 1)..] != wm[1..] {
+        return false;
+    }
+    if gm.len() > wm.len() && gm[1]["role"] != "user" {
+        return false;
+    }
+    w["messages"] = Value::Null;
+    g["messages"] = Value::Null;
+    w == g
+}
 
 fn read(p: &Path) -> Value {
     let text = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())).replace("\r\n", "\n");
@@ -199,6 +225,36 @@ fn serve(mut s: TcpStream, log: &Mutex<Vec<String>>, next: &AtomicUsize, replies
 /// The engine as the recordings had it: nothing loaded at the start, each load said with the engine port's own
 /// estimate (engine::Engine::estimate_load) for the stand-in brain file. A brain counts as loaded as llamacpp.js
 /// isLoaded counts it: the same brain, with the memory asked for when one is.
+/// The recording's web pages (fake-pc.mjs's fake web): each address answers its page (a list answers in turn, the
+/// last one again after that), anything else a 404. Every request is logged as [method, address, headers sorted].
+struct FakeWeb {
+    pages: Value,
+    used: Mutex<std::collections::HashMap<String, usize>>,
+    asked: Mutex<Vec<Value>>,
+}
+
+impl lightsmith_brain::outside::Fetch for FakeWeb {
+    fn open(&self, method: &str, url: &str, headers: &[(String, String)], _cut: &Arc<lightsmith_brain::outside::Cut>) -> Result<lightsmith_brain::outside::Opened, String> {
+        let mut h: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_lowercase(), v.clone())).collect();
+        h.sort();
+        self.asked.lock().unwrap().push(json!([method, url, h.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>()]));
+        let mut page = self.pages.get(url).cloned();
+        if let Some(Value::Array(list)) = &page {
+            let mut used = self.used.lock().unwrap();
+            let i = used.entry(url.to_string()).or_insert(0);
+            page = list.get((*i).min(list.len().saturating_sub(1))).cloned();
+            *i += 1;
+        }
+        let page = page.unwrap_or_else(|| json!({ "status": 404, "headers": { "content-type": "text/plain" }, "body": "no such fake page" }));
+        if let Some(t) = page.get("throw") {
+            return Err(t.as_str().unwrap_or("").to_string());
+        }
+        let headers = page["headers"].as_object().map(|o| o.iter().map(|(k, v)| (k.to_lowercase(), v.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
+        let body = page["body"].as_str().unwrap_or("").as_bytes().to_vec();
+        Ok(lightsmith_brain::outside::Opened { status: page.get("status").and_then(Value::as_u64).unwrap_or(200) as u16, headers, body: Box::new(std::io::Cursor::new(body)) })
+    }
+}
+
 struct FakeLink {
     port: u16,
     secs: u64,
@@ -338,12 +394,13 @@ fn scrub(v: &Value, root: &str) -> Value {
     serde_json::from_str(&scrub_text(&serde_json::to_string(v).unwrap(), root)).unwrap()
 }
 
-/// New reminders' ids, and new topics' ids as the housekeeping brain is shown them ("<id>: <project> > <name>" in its
-/// list of topics), random in Node and here, numbered by where each first appears on its side.
+/// New reminders' ids, new topics' ids as the housekeeping brain is shown them ("<id>: <project> > <name>" in its
+/// list of topics) and a chart's file name ending (diagram.js saveDiagram's random 6 hex digits), random in Node and
+/// here, numbered by where each first appears on its side.
 fn rands(t: &str, seen: &mut Vec<String>) -> String {
-    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): ").unwrap();
+    let re = regex::Regex::new(r"Reminder ([a-z0-9]{6}) set for|\\n([0-9a-f]{8}): |-([0-9a-f]{6})\.mmd").unwrap();
     for c in re.captures_iter(t) {
-        let id = c.get(1).or(c.get(2)).map(|m| m.as_str().to_string()).unwrap_or_default();
+        let id = c.get(1).or(c.get(2)).or(c.get(3)).map(|m| m.as_str().to_string()).unwrap_or_default();
         if !seen.contains(&id) {
             seen.push(id);
         }
@@ -510,7 +567,8 @@ fn real(p: &Path) -> PathBuf {
 // ---- one recording -------------------------------------------------------------------------------------------------
 
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
-    let case = read(file);
+    // Lightsmith's wording (agent/house.rs) in place of Bob's, everywhere in the recording; every other byte must match.
+    let case = lightsmith_brain::agent::house::value_as_lightsmith(&read(file));
     let name = case["case"].as_str().unwrap_or("?").to_string();
     // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
     // text, and an error names the home folder.
@@ -588,7 +646,9 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
 
     let clock = Arc::new(AtomicI64::new(parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock))));
-    let m = mock(case["replies"].as_array().cloned().unwrap_or_default(), clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
+    // <HOME> in a scripted reply is the temp folder, as record.mjs writes it.
+    let replies: Vec<Value> = serde_json::from_str(&serde_json::to_string(&case["replies"]).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap_or_default();
+    let m = mock(replies, clock.clone(), case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0));
     let link = Arc::new(FakeLink { port: m.port, secs, loaded: Mutex::new(None), loads: AtomicUsize::new(0) });
     let (h2, m2, hd) = (home.clone(), machine.clone(), home_dir.display().to_string());
     let c2 = clock.clone();
@@ -600,6 +660,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         sessions: home.data_dir.join("sessions"),
     });
     let rx = desk.subscribe();
+    let web = Arc::new(FakeWeb { pages: case.get("web").cloned().unwrap_or(json!({})), used: Mutex::new(Default::default()), asked: Mutex::new(Vec::new()) });
+    if case.get("web").is_some() {
+        desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
+    }
     // The routes a `post` turn sends, on a Brain whose desk is this one.
     let brain = Brain::with_machine(home.clone(), machine.clone());
     let _ = brain.agent.set(desk.clone());
@@ -838,7 +902,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let sent: Vec<String> = m.log.lock().unwrap()[before..].iter().map(|b| rands(&scrub_text(b, &root_s), &mut got_rands)).collect();
         let want: Vec<String> = requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).map(|r| rands(&serde_json::to_string(&r["body"]).unwrap(), &mut want_rands)).collect();
         let same = |k: usize| match (want.get(k), sent.get(k)) {
-            (Some(w), Some(g)) => w == g || deliberate(case, turn, w, g),
+            (Some(w), Some(g)) => w == g || deliberate(case, turn, w, g) || (CHUNK_TRIM.contains(&name) && chunk_trimmed(w, g)),
             _ => false,
         };
         if (0..want.len().max(sent.len())).any(|k| !same(k)) {
@@ -862,6 +926,23 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         if want_n != got_n {
             return Err(format!("{name} turn {i}: notes differ at {}", first_diff("note", &want_n, &got_n)));
         }
+        // A chat's title comes from its first message, so the older messages Rust still holds keep the first title.
+        let untitled = |q: Vec<Value>| -> Vec<Value> {
+            if !CHUNK_TRIM.contains(&name) {
+                return q;
+            }
+            q.into_iter()
+                .map(|mut e| {
+                    for j in e["jobs"].as_array_mut().into_iter().flatten() {
+                        if let Some(h) = j.get_mut("home").and_then(Value::as_object_mut) {
+                            h.remove("title");
+                        }
+                    }
+                    e
+                })
+                .collect()
+        };
+        let (want_q, got_q) = (untitled(want_q), untitled(got_q));
         if want_q != got_q {
             return Err(format!("{name} turn {i}: queue events differ at {}", first_diff("queue event", &want_q, &got_q)));
         }
@@ -872,17 +953,32 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let file = home.data_dir.join("sessions").join(format!("{}.json", session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>()));
         let saved: Value = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
         let (want_s, got_s) = (norm_saved(&rands_v(&turn["saved"], &mut want_rands), &mut wi), norm_saved(&rands_v(&scrub(&saved, &root_s), &mut got_rands), &mut gi));
-        if want_s != got_s {
+        if CHUNK_TRIM.contains(&name) {
+            let (w, g) = (rands_v(&turn["saved"], &mut want_rands).as_array().cloned().unwrap_or_default(), rands_v(&scrub(&saved, &root_s), &mut got_rands).as_array().cloned().unwrap_or_default());
+            let tail = g.len().saturating_sub(w.len());
+            let (wn, gn) = (norm_saved(&Value::Array(w.clone()), &mut Ids(Vec::new())), norm_saved(&Value::Array(g[tail..].to_vec()), &mut Ids(Vec::new())));
+            if g.len() < w.len() || wn != gn || g.len() > 50 || g.first().map(|m| m["role"] != "user").unwrap_or(false) {
+                return Err(format!("{name} turn {i}: saved chat ({} messages) should end with Node's ({} messages), start with the user and hold at most 50", g.len(), w.len()));
+            }
+            let older_file = lightsmith_brain::agent::chats::older_file(&home.data_dir.join("sessions"), &session);
+            let got_o = std::fs::read_to_string(&older_file).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|o| o.as_array().map(Vec::len)).unwrap_or(0);
+            let want_o = turn.get("older").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
+            if got_o > want_o {
+                return Err(format!("{name} turn {i}: older file holds {got_o} messages, more than Node's {want_o}"));
+            }
+            n_saved += 1;
+        } else if want_s != got_s {
             let (w, g) = (want_s.as_array().cloned().unwrap_or_default(), got_s.as_array().cloned().unwrap_or_default());
             return Err(format!("{name} turn {i}: saved chat differs at {}", first_diff("message", &w, &g)));
-        }
-        n_saved += 1;
-        // The chat's older file (the messages trimmed off it), when Node had one; none here when Node had none.
-        let older_file = lightsmith_brain::agent::chats::older_file(&home.data_dir.join("sessions"), &session);
-        let older: Option<Value> = std::fs::read_to_string(&older_file).ok().and_then(|t| serde_json::from_str(&t).ok());
-        let (want_o, got_o) = (turn.get("older").map(|o| norm_saved(o, &mut wi)), older.map(|o| norm_saved(&scrub(&o, &root_s), &mut gi)));
-        if want_o != got_o {
-            return Err(format!("{name} turn {i}: older file differs\n  want {}\n  got  {}", want_o.unwrap_or(Value::Null), got_o.unwrap_or(Value::Null)));
+        } else {
+            n_saved += 1;
+            // The chat's older file (the messages trimmed off it), when Node had one; none here when Node had none.
+            let older_file = lightsmith_brain::agent::chats::older_file(&home.data_dir.join("sessions"), &session);
+            let older: Option<Value> = std::fs::read_to_string(&older_file).ok().and_then(|t| serde_json::from_str(&t).ok());
+            let (want_o, got_o) = (turn.get("older").map(|o| norm_saved(o, &mut wi)), older.map(|o| norm_saved(&scrub(&o, &root_s), &mut gi)));
+            if want_o != got_o {
+                return Err(format!("{name} turn {i}: older file differs\n  want {}\n  got  {}", want_o.unwrap_or(Value::Null), got_o.unwrap_or(Value::Null)));
+            }
         }
         // The Undo records (turn-changes.js) as they are after the turn.
         let data_dir = home.data_dir.clone();
@@ -908,6 +1004,13 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         let until = Instant::now() + Duration::from_secs(5);
         while desk.busy() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    // What the web tools asked the fake web, in order.
+    if let Some(want) = case.get("webAsked") {
+        let got = Value::Array(web.asked.lock().unwrap().clone());
+        if &got != want {
+            return Err(format!("{name}: the web was asked differently\n  want {want}\n  got  {got}"));
         }
     }
     Ok((n_req, n_ev, n_saved, n_others))

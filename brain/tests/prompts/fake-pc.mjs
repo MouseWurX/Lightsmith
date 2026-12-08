@@ -49,3 +49,28 @@ if (process.env.LS_DISK_FREE) {
   fs.statfsSync = () => ({ type: 0, bsize: 1, blocks: free * 2, bfree: free, bavail: free, files: 0, ffree: 0 });
   syncBuiltinESMExports();
 }
+
+// The web, for a case that names one (`web` in cases.json, passed as LS_FAKE_WEB): every request to a host other than
+// this computer is answered from the case's pages (address -> { status, headers, body }, or a list answered in turn,
+// the last one again after that), and anything else gets a 404. Nothing reaches the internet. Each request is logged
+// to LS_WEB_LOG (method, address and the headers sent), so a replay can check it asked the same.
+if (process.env.LS_FAKE_WEB) {
+  const pages = JSON.parse(process.env.LS_FAKE_WEB);
+  const used = new Map();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, opts = {}) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const u = new URL(url);
+    if (['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) return realFetch(input, opts);
+    if (opts.signal?.aborted) throw opts.signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
+    const headers = Object.entries(Object.fromEntries(new Headers(opts.headers || {}).entries())).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    if (process.env.LS_WEB_LOG) fs.appendFileSync(process.env.LS_WEB_LOG, `${JSON.stringify([opts.method || 'GET', u.href, headers])}\n`);
+    let page = pages[u.href];
+    if (Array.isArray(page)) { const i = used.get(u.href) || 0; used.set(u.href, i + 1); page = page[Math.min(i, page.length - 1)]; }
+    page ||= { status: 404, headers: { 'content-type': 'text/plain' }, body: 'no such fake page' };
+    if (page.throw) throw new TypeError(page.throw);
+    const status = page.status || 200;
+    const nullBody = [101, 204, 205, 304].includes(status) || (opts.method || 'GET') === 'HEAD';
+    return new Response(nullBody ? null : (page.body ?? ''), { status, headers: page.headers || {} });
+  };
+}

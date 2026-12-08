@@ -13,8 +13,9 @@
 // The web is asked through `outside::Fetch` (curl for real, a fake server in tests). With Ollama as the engine
 // (config.json), a brain with an Ollama name is pulled through Ollama on this computer (pullOllama). Each download can
 // say which slots it fills once it is in (the equip plan, equip-plan.json). Engines ("engine:<id>") come from their
-// release pages (engine_install.rs), one at a time. What isn't ported yet answers 501 before anything is added:
-// engines Bob installs his own way or sets up after their download (engine_install.rs), brains that need a Hugging
+// release pages (engine_install.rs, with Bob's own installers and the set-ups after a download, workshop.rs), one at a
+// time. What isn't ported yet answers 501 before anything is added:
+// brains that need a Hugging
 // Face account (the key is in the locked secrets, which Lightsmith never reads), ACE-Step's checkpoints, and a brain
 // that comes only through Ollama while Ollama isn't the engine.
 
@@ -76,6 +77,8 @@ struct Inner {
     piece_min: u64,
     /// pumpDownloads' retry timer: a newer pump makes an older timer do nothing (clearTimeout).
     retry_gen: AtomicU64,
+    /// The pinned downloads for Bob's installers and set-ups (releases::setup_pins).
+    pins: Mutex<Arc<Value>>,
 }
 
 /// The download list and the downloads running now. Cheap to clone; clones share one list.
@@ -329,7 +332,13 @@ impl Shop {
     pub fn with_piece_min(home: Home, machine: Machine, fetch: Arc<dyn Fetch>, outside: Arc<dyn Outside>, agent: Arc<OnceLock<agent::live::Desk>>, piece_min: u64) -> Shop {
         let cfg = config::load(&home, &machine);
         let dl = models::load_downloads(&cfg);
-        Shop { inner: Arc::new(Inner { home, machine, fetch, outside, agent, st: Mutex::new(St { dl, active: Vec::new() }), piece_min, retry_gen: AtomicU64::new(0) }) }
+        Shop { inner: Arc::new(Inner { home, machine, fetch, outside, agent, st: Mutex::new(St { dl, active: Vec::new() }), piece_min, retry_gen: AtomicU64::new(0), pins: Mutex::new(Arc::new(crate::releases::setup_pins())) }) }
+    }
+
+    /// The pinned downloads Bob's installers and set-ups use (Bob's own unless a test passes others, as Node's tests
+    /// pass `pins`).
+    pub fn use_pins(&self, pins: Value) {
+        *self.inner.pins.lock().unwrap() = Arc::new(pins);
     }
 
     fn cfg(&self) -> Value {
@@ -398,23 +407,6 @@ impl Shop {
         crate::catalog::current(cfg)["models"].as_array()?.iter().find(|m| m["id"] == *id).cloned()
     }
 
-    /// Why this port can't install an engine yet, or None: Bob's own installers (LibreOffice and OpenSCAD, where the
-    /// computer has them) and the Python workshops set up after their download. An engine with no build for this
-    /// computer fails as Node's does, with its reason.
-    fn engine_not_ported(m: &Machine, id: &str) -> Option<&'static str> {
-        let e = crate::engine_install::engine(m, engine_id(id))?;
-        if truthy(get(&e, "unavailable")) {
-            return None;
-        }
-        if e["install"] == true && (m.os() == "win" || e["anyOS"] == true) {
-            return Some("an engine Bob installs his own way (engines.js installLibreOffice, installOpenscad)");
-        }
-        if e["after"] == true {
-            return Some("an engine set up after its download (the Python workshop: audio.js setupWorkshop, setupVoice, model3d.js setupModel3d)");
-        }
-        None
-    }
-
     /// Why this port can't download an entry yet, or None.
     fn not_ported(cfg: &Value, d_kind: &str, entry: Option<&Value>) -> Option<&'static str> {
         if d_kind == "engine" {
@@ -440,9 +432,6 @@ impl Shop {
             let Some(e) = crate::setup::engines_for(&self.inner.machine).into_iter().find(|e| e["id"] == *eid) else {
                 return Err((409, "No such engine.".into()));
             };
-            if let Some(why) = Shop::engine_not_ported(&self.inner.machine, id) {
-                return Err((501, format!("not ported yet: {why}")));
-            }
             return Ok(json!({ "id": id, "name": e["name"], "kind": "engine" }));
         }
         let entry = Shop::entry(cfg, id).ok_or((409, "No such model in the catalog.".to_string()))?;
@@ -488,8 +477,13 @@ impl Shop {
             }
             self.save(&s);
         }
-        self.pump();
+        // The answer is the progress as start left it, taken before its thread could move it on: Node answers with
+        // its pub object before startDownload's first wait, so the phase is still the one start set.
+        let started = self.start_some();
         let first = st(&items[0], "id");
+        if let Some((_, p)) = started.into_iter().find(|(id, _)| *id == first) {
+            return Ok(p);
+        }
         let s = self.inner.st.lock().unwrap();
         if let Some(a) = s.active.iter().find(|a| a.id == first) {
             return Ok(a.pubv.lock().unwrap().clone());
@@ -502,6 +496,12 @@ impl Shop {
 
     /// ModelShop.pumpDownloads: start what may start now (one at a time, or two), and wake again for a retry.
     pub fn pump(&self) {
+        self.start_some();
+    }
+
+    /// pump, giving back each download it started with its progress as start left it (id, progress).
+    fn start_some(&self) -> Vec<(String, Value)> {
+        let mut started = Vec::new();
         let gen = self.inner.retry_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let cfg = self.cfg();
         let concurrent = if js::at(&cfg, &["downloads", "concurrent"]) == Some(&json!(2)) { 2 } else { 1 };
@@ -526,11 +526,11 @@ impl Shop {
             let id = st(d, "id");
             // One engine at a time: they unpack into shared folders and may stop llama-server.
             if st(d, "kind") == "engine" {
-                if s.active.iter().any(|a| a.engine) || Shop::engine_not_ported(&self.inner.machine, &id).is_some() || crate::engine_install::engine(&self.inner.machine, engine_id(&id)).is_none() {
+                if s.active.iter().any(|a| a.engine) || crate::engine_install::engine(&self.inner.machine, engine_id(&id)).is_none() {
                     i += 1;
                     continue;
                 }
-                self.start(&mut s, i, None, &cfg);
+                started.push((id, self.start(&mut s, i, None, &cfg)));
                 i += 1;
                 continue;
             }
@@ -540,7 +540,7 @@ impl Shop {
                 i += 1;
                 continue;
             }
-            self.start(&mut s, i, entry, &cfg);
+            started.push((id, self.start(&mut s, i, entry, &cfg)));
             i += 1;
         }
         drop(s);
@@ -554,12 +554,13 @@ impl Shop {
                 }
             });
         }
+        started
     }
 
     /// ModelShop.startDownload: the line goes to downloading, its progress starts, and the files are looked up (the
     /// part Node runs before its first wait, so the answer to the click already says "links"); the rest runs on its
     /// own thread.
-    fn start(&self, s: &mut St, i: usize, entry: Option<Value>, cfg: &Value) {
+    fn start(&self, s: &mut St, i: usize, entry: Option<Value>, cfg: &Value) -> Value {
         let id = st(&s.dl[i], "id");
         let queue: Vec<String> = s.dl.iter().filter(|x| st(x, "state") == "queued" && st(x, "id") != id).map(|x| st(x, "id")).collect();
         let d = &mut s.dl[i];
@@ -593,8 +594,10 @@ impl Shop {
                 What::Model(entry, Some(todo))
             }
         };
+        let answer = pubv.lock().unwrap().clone();
         let me = self.clone();
         std::thread::spawn(move || me.run(a, what, ticker));
+        answer
     }
 
     /// ModelShop.runEngine: an engine installed, its tested build unless "@newest", or only the files a kept update
@@ -609,7 +612,8 @@ impl Shop {
             }
         }
         let m = &self.inner.machine;
-        let job = crate::engine_install::Job { cfg, m, outside: self.inner.outside.as_ref(), fetch: self.inner.fetch.as_ref(), cut: &a.cut, pubv: &a.pubv, tick, nvidia: crate::releases::has_nvidia(m) };
+        let pins = self.inner.pins.lock().unwrap().clone();
+        let job = crate::engine_install::Job { cfg, m, outside: self.inner.outside.as_ref(), fetch: self.inner.fetch.as_ref(), cut: &a.cut, pubv: &a.pubv, tick, nvidia: crate::releases::has_nvidia(m), pins: &pins };
         let (version, asset) = if missing {
             crate::engine_install::fetch_missing(&job, eid)?
         } else {
@@ -1259,7 +1263,7 @@ impl Shop {
         {
             let mut s = self.inner.st.lock().unwrap();
             let Some(d) = s.dl.iter_mut().find(|d| st(d, "id") == id && matches!(st(d, "state").as_str(), "paused" | "failed")) else { return Ok(false) };
-            let why = if st(d, "kind") == "engine" { Shop::engine_not_ported(&self.inner.machine, id) } else { Shop::not_ported(&cfg, &st(d, "kind"), Shop::entry(&cfg, id).as_ref()) };
+            let why = if st(d, "kind") == "engine" { None } else { Shop::not_ported(&cfg, &st(d, "kind"), Shop::entry(&cfg, id).as_ref()) };
             if let Some(why) = why {
                 return Err(why.to_string());
             }
@@ -1358,6 +1362,16 @@ impl Shop {
             Err((501, why)) => Some(why),
             _ => None,
         })
+    }
+
+    /// One entry of the download list by its id (shop.dl.find), as it is now.
+    pub fn entry_of(&self, id: &str) -> Option<Value> {
+        self.inner.st.lock().unwrap().dl.iter().find(|d| d["id"] == *id).cloned()
+    }
+
+    /// How many downloads run now (shop.active.size).
+    pub fn running(&self) -> usize {
+        self.inner.st.lock().unwrap().active.len()
     }
 
     /// The download list's states by id (brain-queue.js downloadReady reads shop.dl).

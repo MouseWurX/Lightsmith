@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record")
+    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -100,7 +100,27 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "show_made" => super::file_tools::show_made_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
+        "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
+        "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),
+        "use_skill" => format!("skill: {}", js::slice(&js::string(arg(args, "name")), 80)),
         "ask_together" => format!("asked for {} OKs at once", args.get("steps").and_then(Value::as_array).map_or(0, Vec::len)),
+        "calculate" => super::calc::summary(args),
+        "compare_files" => super::compare::summary(args),
+        "query_data" => super::data::query_summary(args),
+        "make_chart" => super::data::chart_summary(args),
+        "use_tools" => super::tools::use_tools_summary(args.get("group")),
+        // tools.js: `search: ${query}${when ? ` (past ${when})` : ''}` and `read page: ${url}...`.
+        "web_search" => format!("search: {}{}", tpl(args.get("query")), if js::truthy(args.get("when")) { format!(" (past {})", tpl(args.get("when"))) } else { String::new() }),
+        "fetch_page" => {
+            let tail = if js::truthy(args.get("find")) {
+                format!(" (looking for {})", tpl(args.get("find")))
+            } else if js::number(args.get("part")) > 1.0 {
+                format!(" (part {})", tpl(args.get("part")))
+            } else {
+                String::new()
+            };
+            format!("read page: {}{tail}", tpl(args.get("url")))
+        }
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -111,6 +131,10 @@ pub struct Ctx<'a> {
     pub today: String,
     /// Milliseconds since 1970 (Date.now): a reminder's time is checked against it.
     pub now: i64,
+    /// The way to the web for fetch_page and web_search, where the caller gives one.
+    pub web: Option<&'a super::web::Web>,
+    /// ctx.emit: the chat's events (make_chart's diagram). None where nobody reads them, as in a routine.
+    pub emit: Option<&'a dyn Fn(Value)>,
 }
 
 /// Runs one tool. Ok is the tool's answer, Err(message) a thrown error (the loop writes it as "Error: ..."). A path
@@ -123,10 +147,87 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
         "write_file" | "edit_file" | "search_files" => super::file_tools::run(c, name, args),
+        // Lightsmith's own (the Models project's lesson contract, ask A1); only offered with Code sandbox on.
+        "run_code" => Ok(super::run_code::run_code(&super::run_code::Real::new(&c.env.home.agent_dir, &c.env.home_dir), args)),
         // self-help.js: Bob's Help on the topic, then what is set now (String(topic || '')).
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
+        // Lightsmith's own: installed plugins' facts, your Topics and older chat (knowledge.rs), offered only when switched on.
+        "lookup" => {
+            let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&c.env.home));
+            let past = crate::knowledge::past_shelf(&c.env.home.data_dir);
+            let q = js::string_or_empty(args.get("query"));
+            let lib = crate::library_embed::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5);
+            Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &lib, &q)))
+        }
+        // Lightsmith's own: a skill's text (skills.rs), offered only with Skills on.
+        "use_skill" => Ok(crate::skills::tool_answer(&c.env.home, &js::string_or_empty(args.get("name")))),
+        "calculate" => Ok(super::calc::run(args, super::self_help::tool_on(&c.env.cfg, "calculator"))),
+        "compare_files" => super::compare::run(c.env, args, super::self_help::tool_on(&c.env.cfg, "compareFiles")),
+        "query_data" => super::data::query(c.env, args, super::self_help::tool_on(&c.env.cfg, "dataQuery")),
+        "make_chart" => super::data::chart(c.env, args, super::self_help::tool_on(&c.env.cfg, "charts"), c.now, c.emit),
+        "web_search" | "fetch_page" => match c.web {
+            Some(w) => super::web::run(w, &c.env.cfg, name, args),
+            None => unsupported(format!("running the {name} tool without a way to the web")),
+        },
         other => unsupported(format!("running the {other} tool")),
     }
+}
+
+/// web.js WEB_TOOLS and webOn: the web tools run only while Web search is on.
+pub const WEB_TOOLS: &[&str] = &["web_search", "fetch_page"];
+pub fn web_on(cfg: &Value) -> bool {
+    cfg.get("webSearch") == Some(&Value::Bool(true))
+}
+
+/// more-tools.js SWITCHES: the More tools switch a tool needs.
+pub fn more_switch(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "calculate" => "calculator",
+        "make_password" => "passwords",
+        "read_email" => "email",
+        "manage_email" => "emailTidy",
+        "read_calendar" => "calendar",
+        "watch_page" => "pageWatch",
+        "call_api" => "webApi",
+        "query_data" => "dataQuery",
+        "make_chart" => "charts",
+        "check_spelling" => "spellCheck",
+        "meeting_notes" => "meetingNotes",
+        "compare_files" => "compareFiles",
+        "read_picture_text" => "pictureText",
+        _ => return None,
+    })
+}
+
+/// Why a tool can't be used right now: brain-tool-runs.js runToolNow's `usable` check, for the More tools, Web search
+/// and the Hands. Web search off is the Set it up card's case; a Hand's tool says why in the Hand's words (no
+/// "Error:", as in Node); any other is Node's "can't be used" error.
+pub enum Unusable {
+    Web,
+    Says(String),
+}
+
+pub fn unusable(env: &Env, name: &str) -> Option<Unusable> {
+    let cfg = &env.cfg;
+    let switch_off = more_switch(name).is_some_and(|k| !super::self_help::tool_on(cfg, k));
+    let os = match env.os {
+        super::Os::Win => "win",
+        super::Os::Mac => "mac",
+        super::Os::Linux => "linux",
+    };
+    let hand = crate::hands::hand_of_tool(name);
+    let hand_off = hand.is_some_and(|id| !crate::hands::hand_on(cfg, id, os));
+    let web_off = WEB_TOOLS.contains(&name) && !web_on(cfg);
+    if !(switch_off || hand_off || web_off) {
+        return None;
+    }
+    if web_off {
+        return Some(Unusable::Web);
+    }
+    if let Some(id) = hand {
+        return Some(Unusable::Says(crate::hands::hand_off_why(cfg, id, os)));
+    }
+    Some(Unusable::Says(format!("Error: {name} can't be used on this replicant matrix right now.")))
 }
 
 fn cfg_str(env: &Env, k: &str) -> String {
@@ -504,6 +605,9 @@ pub fn shape_board(old_text: &str, content: &str, day: &str) -> String {
 fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let file = PathBuf::from(cfg_str(c.env, "noticeBoard"));
     let action = arg(args, "action").and_then(Value::as_str).unwrap_or("");
+    if matches!(action, "note" | "notes" | "unnote") && super::is_true(&c.env.cfg, "/quickNotes") {
+        return unsupported("quick notes on the notice board (notes.js withNotes)");
+    }
     if matches!(action, "add" | "done" | "write") && super::is_true(&c.env.cfg, "/lock/encrypt") && super::is_true(&c.env.cfg, "/lock/enabled") {
         return unsupported("a locked notice board (Lock my chats and memory)");
     }

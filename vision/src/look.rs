@@ -1,6 +1,6 @@
 //! Reading a Mirage record without caring about every field it has.
 //!
-//! The record's exact shape is the engine's. Engine 4.2.2 on npc answered with the keys scene, objects, regions, text,
+//! The record's exact shape is the engine's. Engine 4.2.2 on the desktop answered with the keys scene, objects, regions, text,
 //! relations, events and reasoning, boxes on a 0 to 1000 grid per axis (docs/handoffs/mirage-vision.md). These
 //! helpers read the parts Lightsmith uses and ignore the rest, so a newer engine that adds fields keeps working.
 use serde_json::Value;

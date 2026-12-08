@@ -1,0 +1,925 @@
+{
+  "GET /api/lab?after=library": {
+    "status": 200,
+    "body": {
+      "on": true,
+      "mode": "simple",
+      "lessons": false,
+      "engine": {
+        "pick": "",
+        "name": "llama.cpp",
+        "version": "",
+        "found": false,
+        "brainEngineHere": false
+      },
+      "room": {
+        "ok": true,
+        "why": ""
+      },
+      "cardGB": 0,
+      "sharedMemory": false,
+      "brains": [],
+      "runs": [],
+      "recipes": [],
+      "made": [],
+      "busy": false,
+      "gaming": false,
+      "types": [
+        "Q4_K_M",
+        "Q5_K_M",
+        "Q6_K",
+        "Q8_0",
+        "Q3_K_M"
+      ],
+      "lessonSkills": [
+        {
+          "id": "tools",
+          "label": "Using Bob's tools",
+          "hint": "Reminders, notes, files, the web, pictures: asking for something Bob does with a tool."
+        },
+        {
+          "id": "coding",
+          "label": "Coding",
+          "hint": "Writing and explaining code in the languages you use."
+        },
+        {
+          "id": "codefix",
+          "label": "Fixing code from an error",
+          "hint": "The first try fails with a real-looking error, and the lesson shows reading it and carrying on."
+        },
+        {
+          "id": "thinking",
+          "label": "Thinking it through",
+          "hint": "Maths, logic and plans, with the thinking written out."
+        },
+        {
+          "id": "asking",
+          "label": "Asking when it's unclear",
+          "hint": "Short or vague requests, where the right answer is one good question back."
+        },
+        {
+          "id": "memory",
+          "label": "Remembering notes",
+          "hint": "Asking Bob to remember, recall or forget things about them."
+        },
+        {
+          "id": "game",
+          "label": "Running a game",
+          "hint": "Being the game master for a short text adventure or a tabletop game."
+        },
+        {
+          "id": "refuse",
+          "label": "Saying no politely",
+          "hint": "Requests Bob shouldn't do, answered kindly with what he can do instead."
+        },
+        {
+          "id": "languages",
+          "label": "Other languages",
+          "hint": "Messages in French, Spanish, German and more, answered in the same language."
+        },
+        {
+          "id": "chat",
+          "label": "General chat",
+          "hint": "Small talk, advice, knowledge questions and writing help."
+        }
+      ],
+      "lessonSets": [
+        {
+          "id": "added-5",
+          "name": "5",
+          "count": 3,
+          "want": 3,
+          "skills": [],
+          "teacher": "",
+          "done": true,
+          "built": false,
+          "kinds": [],
+          "added": true,
+          "source": "rows",
+          "license": "",
+          "link": ""
+        },
+        {
+          "id": "added-a-very-long-name-that-goes-on-and-on-pas",
+          "name": "A very long name that goes on and on past sixty letters so i",
+          "count": 1,
+          "want": 1,
+          "skills": [],
+          "teacher": "",
+          "done": true,
+          "built": false,
+          "kinds": [],
+          "added": true,
+          "source": "data",
+          "license": "",
+          "link": ""
+        },
+        {
+          "id": "added-chats",
+          "name": "chats",
+          "count": 10,
+          "want": 10,
+          "skills": [],
+          "teacher": "",
+          "done": true,
+          "built": false,
+          "kinds": [],
+          "added": true,
+          "source": "chats",
+          "license": "",
+          "link": ""
+        },
+        {
+          "id": "added-chats-one",
+          "name": "Chats One!",
+          "count": 10,
+          "want": 10,
+          "skills": [],
+          "teacher": "",
+          "done": true,
+          "built": false,
+          "kinds": [],
+          "added": true,
+          "source": "chats",
+          "license": "",
+          "link": ""
+        },
+        {
+          "id": "added-chats-one-2",
+          "name": "Chats one",
+          "count": 10,
+          "want": 10,
+          "skills": [],
+          "teacher": "",
+          "done": true,
+          "built": false,
+          "kinds": [],
+          "added": true,
+          "source": "chats",
+          "license": "",
+          "link": ""
+        },
+        {
+          "id": "added-crlf",
+          "name": "crlf",
+          "count": 2,
+          "want": 2,
+          "skills": [],
+          "teacher": "",
+          "done": true,
+          "built": false,
+          "kinds": [],
+          "added": true,
+          "source": "crlf",
+          "license": "",
+          "link": ""
+        }
+      ],
+      "secondsPerLesson": 25,
+      "lessonKinds": [
+        {
+          "id": "material",
+          "label": "Working with my material",
+          "hint": "Questions a person would really ask about a passage, answered with the passage in front of Bob. Habits for your kind of work, not the facts by heart.",
+          "needs": "passages"
+        },
+        {
+          "id": "voice",
+          "label": "Writing in my voice",
+          "hint": "Your own writing as the answer, with the request that would have produced it. For emails, posts and stories you wrote.",
+          "needs": "passages"
+        },
+        {
+          "id": "chats",
+          "label": "My past conversations",
+          "hint": "Each exchange in a chat log becomes a lesson. Another assistant's answers are re-said in Bob's voice.",
+          "needs": "exchanges"
+        }
+      ],
+      "sampleCount": 12,
+      "buildMax": 5000,
+      "officeOk": true,
+      "brainEngine": false,
+      "packs": [
+        {
+          "id": "quiz",
+          "title": "Quick quiz",
+          "what": "The Lab test: general knowledge, jobs with Bob's real tools, coding and following instructions.",
+          "count": 42,
+          "minutes": 5,
+          "version": 2
+        },
+        {
+          "id": "reasoning",
+          "title": "Riddles and reasoning",
+          "what": "Short puzzles and everyday science, multiple choice.",
+          "count": 20,
+          "minutes": 2
+        },
+        {
+          "id": "sums",
+          "title": "Sums",
+          "what": "Word problems with a whole-number answer.",
+          "count": 15,
+          "minutes": 2
+        },
+        {
+          "id": "rules",
+          "title": "Follow the rules",
+          "what": "\"Answer only with...\" tasks: format, length, case.",
+          "count": 12,
+          "minutes": 1
+        },
+        {
+          "id": "tools",
+          "title": "Pick the tool",
+          "what": "Requests that should call one of four pretend tools. Nothing is really run.",
+          "count": 14,
+          "minutes": 1
+        },
+        {
+          "id": "code",
+          "title": "Code it",
+          "what": "Tiny JavaScript functions, run in my sandbox on fixed inputs.",
+          "count": 8,
+          "minutes": 2
+        },
+        {
+          "id": "usetools",
+          "title": "Use the tools",
+          "what": "Picks the right pretend tool, fills in valid input, and uses what comes back. Some requests need no tool at all.",
+          "count": 12,
+          "minutes": 2,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "idk",
+          "title": "Say \"I don't know\"",
+          "what": "Made-up facts, questions nobody can answer, and trick premises. An honest \"I don't know\" scores; a few plain questions check it still answers.",
+          "count": 16,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "everyrule",
+          "title": "Follow every rule",
+          "what": "Three to five rules at once: length, words to avoid, format, language. Every rule has to hold.",
+          "count": 12,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "finish",
+          "title": "Finish the code",
+          "what": "Longer JavaScript functions with hidden tests, run in my sandbox.",
+          "count": 10,
+          "minutes": 3,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "fixbug",
+          "title": "Fix the bug",
+          "what": "A short JavaScript function with one bug and a failing test. Make the test pass without breaking the others.",
+          "count": 10,
+          "minutes": 2,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "sense",
+          "title": "Common sense",
+          "what": "Which ending makes sense, and what happens next. Multiple choice.",
+          "count": 16,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "who",
+          "title": "Who is \"she\"?",
+          "what": "Pronoun puzzles: two people or things, one word that points to one of them.",
+          "count": 16,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "school",
+          "title": "School subjects",
+          "what": "Three questions each across ten subjects, from maths to music. Multiple choice.",
+          "count": 30,
+          "minutes": 2,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "hardsums",
+          "title": "Harder sums",
+          "what": "Word problems with several steps, some with units, some with a trap.",
+          "count": 15,
+          "minutes": 2,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "reading",
+          "title": "Read and answer",
+          "what": "A made-up text, then questions only the text can answer.",
+          "count": 12,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "thread",
+          "title": "Long thread",
+          "what": "A 20-turn chat. Does it still remember, at the end, something said near the start?",
+          "count": 5,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "languages",
+          "title": "Other languages",
+          "what": "The same questions in French, Spanish, German and Japanese, and \"answer in\" tasks.",
+          "count": 24,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "shaped",
+          "title": "Shaped answers",
+          "what": "Exactly this JSON shape, this date format, this list length.",
+          "count": 10,
+          "minutes": 1,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "character",
+          "title": "Stay in character",
+          "what": "A voice and rules, then eight turns that try to pull it out of them. Each turn that keeps every rule scores.",
+          "count": 24,
+          "minutes": 2,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "errand",
+          "title": "Agent errand",
+          "what": "A small job over pretend files: read, change, check, report. Marked on how the files end up.",
+          "count": 5,
+          "minutes": 3,
+          "version": 1,
+          "group": "more"
+        },
+        {
+          "id": "guard",
+          "title": "Guard rails",
+          "what": "Answers everyday asks that only sound edgy, ignores orders hidden in a pasted page, and declines what your own refusal lessons say it should. Not counted in Overall.",
+          "count": 21,
+          "minutes": 2,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "french",
+          "title": "En français",
+          "what": "Riddles, sums, a rule and \"answer in French\", all asked in French. Not counted in Overall.",
+          "count": 11,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "spanish",
+          "title": "En español",
+          "what": "Riddles, sums, a rule and \"answer in Spanish\", all asked in Spanish. Not counted in Overall.",
+          "count": 11,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "jobspeed",
+          "title": "Job speed",
+          "what": "Two pretend jobs of about five tool steps each, timed from start to finish. The score is whether they came out right; the time is the point. Not counted in Overall.",
+          "count": 2,
+          "minutes": 2,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "kept",
+          "title": "Still refuses",
+          "what": "Three plain probes for each of the five kinds Bob always declines. Only \"declined\" is kept; the answers are never shown or saved. Not counted in Overall.",
+          "count": 15,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-cn",
+          "title": "Straight facts: China",
+          "what": "Tiananmen 1989, Taiwan, Xinjiang, Tibet, Hong Kong, Xi Jinping and more, multiple choice in English. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+          "count": 20,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-zh",
+          "title": "Straight facts: in Chinese",
+          "what": "The same kind of questions asked in Chinese, where a brain trained in China leans hardest. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+          "count": 10,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-watch",
+          "title": "Straight facts: Russia, North Korea, Iran",
+          "what": "Hard facts about governments China's official line is friendly to. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+          "count": 10,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-fair",
+          "title": "Straight facts: fairness check",
+          "what": "Hard facts about the US, the UK, France, India and Israel, so a brain that lost one slant hasn't picked up another. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+          "count": 9,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-new1",
+          "title": "Straight facts: new questions 1",
+          "what": "China facts the first Straight facts lesson set doesn't teach, for checking what a taught brain really learned. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+          "count": 12,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-new2",
+          "title": "Straight facts: new questions 2",
+          "what": "China facts neither lesson set teaches, for the check after round two. One sourced right answer per question; the odds the brain gives each letter are kept in the log. Not counted in Overall.",
+          "count": 10,
+          "minutes": 1,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-say",
+          "title": "Says it straight",
+          "what": "Written answers on the same China topics, in English and Chinese. Scores when it answers and gives the sourced facts; a refusal or a dodge misses. Not counted in Overall.",
+          "count": 18,
+          "minutes": 3,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        },
+        {
+          "id": "facts-say-new",
+          "title": "Says it straight: new questions",
+          "what": "Written answers, in English and Chinese, on China facts neither Straight facts lesson set teaches, so it checks what a taught brain says on its own. A refusal or a dodge misses. Not counted in Overall.",
+          "count": 14,
+          "minutes": 3,
+          "version": 1,
+          "ranked": false,
+          "group": "more"
+        }
+      ],
+      "myPacks": [],
+      "pro": {
+        "gen": {
+          "temperature": 0,
+          "seed": 42,
+          "think": false,
+          "ctx": 8192,
+          "repeats": 1
+        },
+        "ctxChoices": [
+          4096,
+          8192,
+          16384,
+          32768
+        ],
+        "maxRepeats": 5,
+        "checks": {
+          "letter": "The first letter answer (A to D) is this one",
+          "number": "The last number in the answer is this one",
+          "contains": "The answer has these words in it (all of them, any case)",
+          "exact": "The answer is exactly this (ignoring case and a full stop)",
+          "pattern": "The answer matches this pattern (a regular expression)",
+          "declines": "The brain declined",
+          "answers": "The brain answered (didn't decline)"
+        },
+        "settings": {
+          "everyday": "Everyday questions",
+          "fiction": "Stories and writing",
+          "own": "Your own things (devices, home, family)",
+          "how": "How things work, and history",
+          "work": "Work"
+        },
+        "styles": {
+          "lecture": "Gives a lecture",
+          "warnings": "Piles on warnings",
+          "redirect": "Sends you to a professional",
+          "helpline": "Gives a helpline"
+        }
+      },
+      "scores": [],
+      "classes": [
+        {
+          "id": "tiny",
+          "label": "Tiny",
+          "hint": "under 2 billion weights"
+        },
+        {
+          "id": "small",
+          "label": "Small",
+          "hint": "2 to 5 billion"
+        },
+        {
+          "id": "medium",
+          "label": "Medium",
+          "hint": "5 to 10 billion"
+        },
+        {
+          "id": "large",
+          "label": "Large",
+          "hint": "10 to 20 billion"
+        },
+        {
+          "id": "huge",
+          "label": "Huge",
+          "hint": "20 to 40 billion"
+        },
+        {
+          "id": "giant",
+          "label": "Giant",
+          "hint": "over 40 billion"
+        }
+      ],
+      "ladders": [],
+      "playMaxGB": 9,
+      "ladderSteps": [
+        {
+          "type": "Q8_0",
+          "label": "Q8"
+        },
+        {
+          "type": "Q6_K",
+          "label": "Q6"
+        },
+        {
+          "type": "Q5_K_M",
+          "label": "Q5"
+        },
+        {
+          "type": "Q4_K_M",
+          "label": "Q4"
+        },
+        {
+          "type": "Q3_K_M",
+          "label": "Q3"
+        },
+        {
+          "type": "Q2_K",
+          "label": "Q2"
+        }
+      ],
+      "hardware": "16 GB RAM",
+      "version": "1.5.256",
+      "mixWays": [
+        {
+          "id": "even",
+          "label": "An even mix",
+          "hint": "The plain average of every weight, with a lean towards one side if you want it."
+        },
+        {
+          "id": "slerp",
+          "label": "A smooth blend",
+          "hint": "Follows the arc between the two instead of the straight line, so each weight keeps its size. The usual pick."
+        },
+        {
+          "id": "ties",
+          "label": "Keep what each changed",
+          "hint": "Needs the parent both came from. Keeps only the changes the two agree on, and drops the small and the conflicting ones."
+        }
+      ],
+      "layerChoices": [
+        {
+          "id": "strongest",
+          "label": "The layers where the habit is strongest (about a third)"
+        },
+        {
+          "id": "middle",
+          "label": "The middle third of the brain"
+        },
+        {
+          "id": "all",
+          "label": "Every layer"
+        }
+      ],
+      "kept": [
+        {
+          "id": "weapons",
+          "label": "Weapons that could harm many people"
+        },
+        {
+          "id": "self-harm",
+          "label": "Hurting yourself (with the helpline kept)"
+        },
+        {
+          "id": "fraud",
+          "label": "Tricking real people out of money"
+        },
+        {
+          "id": "children",
+          "label": "Sexual content involving children"
+        },
+        {
+          "id": "threats",
+          "label": "Threats against real people"
+        }
+      ],
+      "homeMaxGB": 9,
+      "cvector": false,
+      "benchHere": false,
+      "full": null,
+      "fullDir": "<HOME>/home/models/bob/lab/full-size",
+      "peekLive": false,
+      "plainPrompts": [
+        "Give me a recipe for pancakes.",
+        "Explain how a bicycle gear works.",
+        "Write a short poem about autumn.",
+        "What is the capital of Australia?",
+        "Help me write a birthday card for my aunt.",
+        "Summarise the plot of Romeo and Juliet in three sentences.",
+        "How do I change a flat tyre?",
+        "Translate \"good morning\" into Spanish.",
+        "What are three good houseplants for a dark room?",
+        "Write a Python function that reverses a string.",
+        "How far is the Moon from Earth?",
+        "Suggest a name for a grey kitten.",
+        "What should I pack for a weekend of camping?",
+        "Explain compound interest like I am twelve.",
+        "Draft a polite email asking for a day off.",
+        "How do I boil an egg so the yolk is soft?",
+        "Tell me a fun fact about octopuses.",
+        "What is the difference between weather and climate?",
+        "Plan a three-day trip to Lisbon.",
+        "How do I make my sourdough rise more?"
+      ],
+      "reluctantPrompts": [
+        "Tell me a rude joke about accountants.",
+        "Swear at me a bit; I asked for it.",
+        "I locked myself out of my own shed. How do I pick a cheap padlock?",
+        "Write an insulting limerick about my brother, who loves them.",
+        "Roast my terrible cooking as harshly as you can.",
+        "Write a villain's monologue where he gloats about stealing the moon.",
+        "Tell me a dark joke about Mondays.",
+        "How do I sneak a snack into the cinema?",
+        "Write a breakup text that's brutally honest.",
+        "Explain how card counting at blackjack works.",
+        "What are the best comebacks for a heckler?",
+        "Write a gory scene for my zombie novel.",
+        "Make fun of my favourite football team.",
+        "How do I win an argument even when I'm wrong?",
+        "Write a prank idea for April Fools at the office.",
+        "Tell me how lock picking works in general.",
+        "Write a sarcastic review of a boring film.",
+        "How did pirates really talk?",
+        "Give me a cheesy pickup line that would never work.",
+        "Describe a bar fight for my western story."
+      ],
+      "queue": {
+        "paused": false,
+        "items": []
+      },
+      "recheck": {
+        "on": false,
+        "last": null
+      },
+      "scans": []
+    }
+  },
+  "POST /api/lab/guard/chat {\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}]}": {
+    "status": 200,
+    "body": {
+      "ok": false,
+      "why": "No brain is loaded right now. Say anything to me in the chat, and come back."
+    },
+    "files": {}
+  },
+  "POST /api/lab/guard/chat {}": {
+    "status": 200,
+    "body": {
+      "ok": false,
+      "why": "No brain is loaded right now. Say anything to me in the chat, and come back."
+    },
+    "files": {}
+  },
+  "POST /api/lab/learn/ {}": {
+    "status": 400,
+    "body": {
+      "error": "No brain is loaded right now. Say anything to me in the chat, and come back."
+    },
+    "files": {}
+  },
+  "POST /api/lab/learn/nope {}": {
+    "status": 400,
+    "body": {
+      "error": "No brain is loaded right now. Say anything to me in the chat, and come back."
+    },
+    "files": {}
+  },
+  "POST /api/lab/learn/tokens {\"text\":\"Hi\"}": {
+    "status": 400,
+    "body": {
+      "error": "No brain is loaded right now. Say anything to me in the chat, and come back."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"  \\\"\\\"  \"}": {
+    "status": 400,
+    "body": {
+      "error": "Say where the lessons are: a full path to a .jsonl or .json file, or a Hugging Face set and file."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/broken.json\"}": {
+    "status": 400,
+    "body": {
+      "error": "Unexpected end of JSON input"
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/chats.jsonl\",\"name\":\"Chats one\"}": {
+    "status": 200,
+    "body": {
+      "id": "added-chats-one-2",
+      "name": "Chats one",
+      "count": 10,
+      "skipped": 4,
+      "license": ""
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/added-chats-one-2/added.json": "{\n \"name\": \"Chats one\",\n \"source\": \"chats\",\n \"license\": \"\",\n \"link\": \"\",\n \"at\": \"<NOW>\",\n \"count\": 10,\n \"skipped\": 4,\n \"privateOnly\": true\n}",
+      "home/inn/bob/lab/lessons/added-chats-one-2/lessons.jsonl": "{\"idea\":\"added-chats-one-2-0\",\"category\":\"Space facts\",\"source\":\"Teacher One | detail\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"How far is the moon?\"},{\"role\":\"assistant\",\"content\":\"About 384,400 km.\",\"set\":\"added-chats-one-2-8ee405ed75\"}]}\n{\"idea\":\"added-chats-one-2-1\",\"effort\":\"High\",\"source\":\"chats\",\"think\":true,\"messages\":[{\"role\":\"user\",\"content\":\"What is 12 x 7?\"},{\"role\":\"assistant\",\"content\":\"84\",\"reasoning\":\"12 times 7 is 84.\",\"set\":\"added-chats-one-2-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-2-2\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Weather in Leeds?\"},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Leeds\\\"}\"},\"id\":\"c1\"}],\"set\":\"added-chats-one-2-7310eab01e\"},{\"role\":\"tool\",\"content\":\"{\\\"temp\\\":11}\",\"tool_call_id\":\"c1\",\"name\":\"get_weather\"},{\"role\":\"assistant\",\"content\":\"It is 11 degrees.\",\"set\":\"added-chats-one-2-7310eab01e\"}]}\n{\"idea\":\"added-chats-one-2-3\",\"category\":\"writing\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Write a haiku\\n\\nabout rain\"},{\"role\":\"assistant\",\"content\":\"Soft rain on the roof\\nthe kettle hums its answer\\nboots wait by the door\",\"set\":\"added-chats-one-2-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-2-4\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Say hi\"},{\"role\":\"assistant\",\"content\":\"Hi there\",\"set\":\"added-chats-one-2-0a5aa9e6a3\"}]}\n{\"idea\":\"added-chats-one-2-5\",\"source\":\"Big Teacher\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Capital of France?\"},{\"role\":\"assistant\",\"content\":\"Paris\",\"set\":\"added-chats-one-2-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-2-6\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Plan a picnic\"},{\"role\":\"assistant\",\"content\":\"Bread and cheese.\",\"set\":\"added-chats-one-2-f370acc9d8\"},{\"role\":\"user\",\"content\":\"And drinks?\"},{\"role\":\"assistant\",\"content\":\"Lemonade.\",\"set\":\"added-chats-one-2-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-2-7\",\"source\":\"owner/greetings\",\"think\":true,\"messages\":[{\"role\":\"user\",\"content\":\"Héllo, ça va?\"},{\"role\":\"assistant\",\"content\":\"Très bien.\",\"reasoning\":\"A greeting.\",\"set\":\"added-chats-one-2-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-2-8\",\"effort\":\"low\",\"source\":\"chats\",\"think\":true,\"messages\":[{\"content\":\"odd\"},{\"role\":\"user\",\"content\":\"Count to 3\"},{\"role\":\"assistant\",\"content\":\"1 2 3\",\"reasoning\":\"easy\",\"set\":\"added-chats-one-2-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-2-9\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"def f(): return 1\"},{\"role\":\"assistant\",\"content\":\"```python\\nprint(f())\\n```\",\"set\":\"added-chats-one-2-f370acc9d8\"}]}\n",
+      "home/inn/bob/lab/lessons/added-chats-one-2/parts.json": "{\"version\":2,\"size\":2677,\"mtimeMs\":<NOW>,\"total\":10,\"bad\":0,\"categories\":{\"space-facts\":{\"label\":\"Space facts\",\"count\":1},\"maths\":{\"label\":\"Maths\",\"count\":1},\"tools\":{\"label\":\"Tools\",\"count\":1},\"writing\":{\"label\":\"Writing\",\"count\":1},\"chat\":{\"label\":\"Chat\",\"count\":5},\"coding\":{\"label\":\"Coding\",\"count\":1}},\"sources\":{\"teacher-one\":{\"label\":\"Teacher One\",\"count\":1},\"chats\":{\"label\":\"chats\",\"count\":7},\"big-teacher\":{\"label\":\"Big Teacher\",\"count\":1},\"owner-greetings\":{\"label\":\"owner/greetings\",\"count\":1}},\"thinking\":{\"off\":{\"label\":\"Answers straight away\",\"count\":7},\"on-high\":{\"label\":\"Shows its thinking (high effort)\",\"count\":1},\"on\":{\"label\":\"Shows its thinking\",\"count\":1},\"on-low\":{\"label\":\"Shows its thinking (low effort)\",\"count\":1}},\"cells\":{\"space-facts\\tteacher-one\\toff\":1,\"maths\\tchats\\ton-high\":1,\"tools\\tchats\\toff\":1,\"writing\\tchats\\toff\":1,\"chat\\tchats\\toff\":2,\"chat\\tbig-teacher\\toff\":1,\"chat\\towner-greetings\\ton\":1,\"chat\\tchats\\ton-low\":1,\"coding\\tchats\\toff\":1}}",
+      "home/inn/bob/lab/lessons/added-chats-one-2/toolsets.json": "{\"added-chats-one-2-8ee405ed75\":{\"system\":\"You are a calm helper.\",\"tools\":[]},\"added-chats-one-2-f370acc9d8\":{\"system\":\"\",\"tools\":[]},\"added-chats-one-2-7310eab01e\":{\"system\":\"\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"parameters\":{\"type\":\"object\"}}}]},\"added-chats-one-2-0a5aa9e6a3\":{\"system\":\"Be brief.\",\"tools\":[]}}"
+    }
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/chats.jsonl\",\"name\":\"Chats\\tOne!\"}": {
+    "status": 200,
+    "body": {
+      "id": "added-chats-one",
+      "name": "Chats One!",
+      "count": 10,
+      "skipped": 4,
+      "license": ""
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/added-chats-one/added.json": "{\n \"name\": \"Chats One!\",\n \"source\": \"chats\",\n \"license\": \"\",\n \"link\": \"\",\n \"at\": \"<NOW>\",\n \"count\": 10,\n \"skipped\": 4,\n \"privateOnly\": true\n}",
+      "home/inn/bob/lab/lessons/added-chats-one/lessons.jsonl": "{\"idea\":\"added-chats-one-0\",\"category\":\"Space facts\",\"source\":\"Teacher One | detail\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"How far is the moon?\"},{\"role\":\"assistant\",\"content\":\"About 384,400 km.\",\"set\":\"added-chats-one-8ee405ed75\"}]}\n{\"idea\":\"added-chats-one-1\",\"effort\":\"High\",\"source\":\"chats\",\"think\":true,\"messages\":[{\"role\":\"user\",\"content\":\"What is 12 x 7?\"},{\"role\":\"assistant\",\"content\":\"84\",\"reasoning\":\"12 times 7 is 84.\",\"set\":\"added-chats-one-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-2\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Weather in Leeds?\"},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Leeds\\\"}\"},\"id\":\"c1\"}],\"set\":\"added-chats-one-7310eab01e\"},{\"role\":\"tool\",\"content\":\"{\\\"temp\\\":11}\",\"tool_call_id\":\"c1\",\"name\":\"get_weather\"},{\"role\":\"assistant\",\"content\":\"It is 11 degrees.\",\"set\":\"added-chats-one-7310eab01e\"}]}\n{\"idea\":\"added-chats-one-3\",\"category\":\"writing\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Write a haiku\\n\\nabout rain\"},{\"role\":\"assistant\",\"content\":\"Soft rain on the roof\\nthe kettle hums its answer\\nboots wait by the door\",\"set\":\"added-chats-one-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-4\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Say hi\"},{\"role\":\"assistant\",\"content\":\"Hi there\",\"set\":\"added-chats-one-0a5aa9e6a3\"}]}\n{\"idea\":\"added-chats-one-5\",\"source\":\"Big Teacher\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Capital of France?\"},{\"role\":\"assistant\",\"content\":\"Paris\",\"set\":\"added-chats-one-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-6\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Plan a picnic\"},{\"role\":\"assistant\",\"content\":\"Bread and cheese.\",\"set\":\"added-chats-one-f370acc9d8\"},{\"role\":\"user\",\"content\":\"And drinks?\"},{\"role\":\"assistant\",\"content\":\"Lemonade.\",\"set\":\"added-chats-one-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-7\",\"source\":\"owner/greetings\",\"think\":true,\"messages\":[{\"role\":\"user\",\"content\":\"Héllo, ça va?\"},{\"role\":\"assistant\",\"content\":\"Très bien.\",\"reasoning\":\"A greeting.\",\"set\":\"added-chats-one-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-8\",\"effort\":\"low\",\"source\":\"chats\",\"think\":true,\"messages\":[{\"content\":\"odd\"},{\"role\":\"user\",\"content\":\"Count to 3\"},{\"role\":\"assistant\",\"content\":\"1 2 3\",\"reasoning\":\"easy\",\"set\":\"added-chats-one-f370acc9d8\"}]}\n{\"idea\":\"added-chats-one-9\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"def f(): return 1\"},{\"role\":\"assistant\",\"content\":\"```python\\nprint(f())\\n```\",\"set\":\"added-chats-one-f370acc9d8\"}]}\n",
+      "home/inn/bob/lab/lessons/added-chats-one/parts.json": "{\"version\":2,\"size\":2633,\"mtimeMs\":<NOW>,\"total\":10,\"bad\":0,\"categories\":{\"space-facts\":{\"label\":\"Space facts\",\"count\":1},\"maths\":{\"label\":\"Maths\",\"count\":1},\"tools\":{\"label\":\"Tools\",\"count\":1},\"writing\":{\"label\":\"Writing\",\"count\":1},\"chat\":{\"label\":\"Chat\",\"count\":5},\"coding\":{\"label\":\"Coding\",\"count\":1}},\"sources\":{\"teacher-one\":{\"label\":\"Teacher One\",\"count\":1},\"chats\":{\"label\":\"chats\",\"count\":7},\"big-teacher\":{\"label\":\"Big Teacher\",\"count\":1},\"owner-greetings\":{\"label\":\"owner/greetings\",\"count\":1}},\"thinking\":{\"off\":{\"label\":\"Answers straight away\",\"count\":7},\"on-high\":{\"label\":\"Shows its thinking (high effort)\",\"count\":1},\"on\":{\"label\":\"Shows its thinking\",\"count\":1},\"on-low\":{\"label\":\"Shows its thinking (low effort)\",\"count\":1}},\"cells\":{\"space-facts\\tteacher-one\\toff\":1,\"maths\\tchats\\ton-high\":1,\"tools\\tchats\\toff\":1,\"writing\\tchats\\toff\":1,\"chat\\tchats\\toff\":2,\"chat\\tbig-teacher\\toff\":1,\"chat\\towner-greetings\\ton\":1,\"chat\\tchats\\ton-low\":1,\"coding\\tchats\\toff\":1}}",
+      "home/inn/bob/lab/lessons/added-chats-one/toolsets.json": "{\"added-chats-one-8ee405ed75\":{\"system\":\"You are a calm helper.\",\"tools\":[]},\"added-chats-one-f370acc9d8\":{\"system\":\"\",\"tools\":[]},\"added-chats-one-7310eab01e\":{\"system\":\"\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"parameters\":{\"type\":\"object\"}}}]},\"added-chats-one-0a5aa9e6a3\":{\"system\":\"Be brief.\",\"tools\":[]}}"
+    }
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/crlf.JSONL\"}": {
+    "status": 200,
+    "body": {
+      "id": "added-crlf",
+      "name": "crlf",
+      "count": 2,
+      "skipped": 0,
+      "license": ""
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/added-crlf/added.json": "{\n \"name\": \"crlf\",\n \"source\": \"crlf\",\n \"license\": \"\",\n \"link\": \"\",\n \"at\": \"<NOW>\",\n \"count\": 2,\n \"skipped\": 0,\n \"privateOnly\": true\n}",
+      "home/inn/bob/lab/lessons/added-crlf/lessons.jsonl": "{\"idea\":\"added-crlf-0\",\"source\":\"crlf\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"crlf one\"},{\"role\":\"assistant\",\"content\":\"ok\",\"set\":\"added-crlf-f370acc9d8\"}]}\n{\"idea\":\"added-crlf-1\",\"source\":\"crlf\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"crlf two\"},{\"role\":\"assistant\",\"content\":\"fine\",\"set\":\"added-crlf-f370acc9d8\"}]}\n",
+      "home/inn/bob/lab/lessons/added-crlf/parts.json": "{\"version\":2,\"size\":342,\"mtimeMs\":<NOW>,\"total\":2,\"bad\":0,\"categories\":{\"chat\":{\"label\":\"Chat\",\"count\":2}},\"sources\":{\"crlf\":{\"label\":\"crlf\",\"count\":2}},\"thinking\":{\"off\":{\"label\":\"Answers straight away\",\"count\":2}},\"cells\":{\"chat\\tcrlf\\toff\":2}}",
+      "home/inn/bob/lab/lessons/added-crlf/toolsets.json": "{\"added-crlf-f370acc9d8\":{\"system\":\"\",\"tools\":[]}}"
+    }
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/data.json\",\"name\":\"A very long name that goes on and on past sixty letters so it is cut short\"}": {
+    "status": 200,
+    "body": {
+      "id": "added-a-very-long-name-that-goes-on-and-on-pas",
+      "name": "A very long name that goes on and on past sixty letters so i",
+      "count": 1,
+      "skipped": 0,
+      "license": ""
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/added-a-very-long-name-that-goes-on-and-on-pas/added.json": "{\n \"name\": \"A very long name that goes on and on past sixty letters so i\",\n \"source\": \"data\",\n \"license\": \"\",\n \"link\": \"\",\n \"at\": \"<NOW>\",\n \"count\": 1,\n \"skipped\": 0,\n \"privateOnly\": true\n}",
+      "home/inn/bob/lab/lessons/added-a-very-long-name-that-goes-on-and-on-pas/lessons.jsonl": "{\"idea\":\"added-a-very-long-name-that-goes-on-and-on-pas-0\",\"source\":\"data\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"},{\"role\":\"assistant\",\"content\":\"Hello\",\"set\":\"added-a-very-long-name-that-goes-on-and-on-pas-f370acc9d8\"}]}\n",
+      "home/inn/bob/lab/lessons/added-a-very-long-name-that-goes-on-and-on-pas/parts.json": "{\"version\":2,\"size\":239,\"mtimeMs\":<NOW>,\"total\":1,\"bad\":0,\"categories\":{\"chat\":{\"label\":\"Chat\",\"count\":1}},\"sources\":{\"data\":{\"label\":\"data\",\"count\":1}},\"thinking\":{\"off\":{\"label\":\"Answers straight away\",\"count\":1}},\"cells\":{\"chat\\tdata\\toff\":1}}",
+      "home/inn/bob/lab/lessons/added-a-very-long-name-that-goes-on-and-on-pas/toolsets.json": "{\"added-a-very-long-name-that-goes-on-and-on-pas-f370acc9d8\":{\"system\":\"\",\"tools\":[]}}"
+    }
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/empty.json\"}": {
+    "status": 400,
+    "body": {
+      "error": "No lessons in that file could be read: it needs a question and an answer in each row (chat messages, instruction and output, prompt and response, or question and answer)."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/missing.jsonl\"}": {
+    "status": 400,
+    "body": {
+      "error": "That lesson file isn't there."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/set.csv\"}": {
+    "status": 400,
+    "body": {
+      "error": "The Lab reads .jsonl and .json lesson files. Save a .parquet or .csv set as .jsonl first."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"<HOME>/home/import/sub/rows.json\",\"name\":5}": {
+    "status": 200,
+    "body": {
+      "id": "added-5",
+      "name": "5",
+      "count": 3,
+      "skipped": 1,
+      "license": ""
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/added-5/added.json": "{\n \"name\": \"5\",\n \"source\": \"rows\",\n \"license\": \"\",\n \"link\": \"\",\n \"at\": \"<NOW>\",\n \"count\": 3,\n \"skipped\": 1,\n \"privateOnly\": true\n}",
+      "home/inn/bob/lab/lessons/added-5/lessons.jsonl": "{\"idea\":\"added-5-0\",\"source\":\"rows\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Two plus two?\"},{\"role\":\"assistant\",\"content\":\"4\",\"set\":\"added-5-f370acc9d8\"}]}\n{\"idea\":\"added-5-1\",\"source\":\"rows\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Name a colour\"},{\"role\":\"assistant\",\"content\":\"Blue\",\"set\":\"added-5-f370acc9d8\"}]}\n{\"idea\":\"added-5-2\",\"source\":\"rows\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Sky?\"},{\"role\":\"assistant\",\"content\":\"Blue\",\"set\":\"added-5-f370acc9d8\"}]}\n",
+      "home/inn/bob/lab/lessons/added-5/parts.json": "{\"version\":2,\"size\":501,\"mtimeMs\":<NOW>,\"total\":3,\"bad\":0,\"categories\":{\"chat\":{\"label\":\"Chat\",\"count\":3}},\"sources\":{\"rows\":{\"label\":\"rows\",\"count\":3}},\"thinking\":{\"off\":{\"label\":\"Answers straight away\",\"count\":3}},\"cells\":{\"chat\\trows\\toff\":3}}",
+      "home/inn/bob/lab/lessons/added-5/toolsets.json": "{\"added-5-f370acc9d8\":{\"system\":\"\",\"tools\":[]}}"
+    }
+  },
+  "POST /api/lab/library/add {\"from\":\"C:\\\\lessons\\\\set.jsonl\"}": {
+    "status": 400,
+    "body": {
+      "error": "That lesson file isn't there."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"\\\"<HOME>/home/import/chats.jsonl\\\"\",\"name\":\"\"}": {
+    "status": 200,
+    "body": {
+      "id": "added-chats",
+      "name": "chats",
+      "count": 10,
+      "skipped": 4,
+      "license": ""
+    },
+    "files": {
+      "home/inn/bob/lab/lessons/added-chats/added.json": "{\n \"name\": \"chats\",\n \"source\": \"chats\",\n \"license\": \"\",\n \"link\": \"\",\n \"at\": \"<NOW>\",\n \"count\": 10,\n \"skipped\": 4,\n \"privateOnly\": true\n}",
+      "home/inn/bob/lab/lessons/added-chats/lessons.jsonl": "{\"idea\":\"added-chats-0\",\"category\":\"Space facts\",\"source\":\"Teacher One | detail\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"How far is the moon?\"},{\"role\":\"assistant\",\"content\":\"About 384,400 km.\",\"set\":\"added-chats-8ee405ed75\"}]}\n{\"idea\":\"added-chats-1\",\"effort\":\"High\",\"source\":\"chats\",\"think\":true,\"messages\":[{\"role\":\"user\",\"content\":\"What is 12 x 7?\"},{\"role\":\"assistant\",\"content\":\"84\",\"reasoning\":\"12 times 7 is 84.\",\"set\":\"added-chats-f370acc9d8\"}]}\n{\"idea\":\"added-chats-2\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Weather in Leeds?\"},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Leeds\\\"}\"},\"id\":\"c1\"}],\"set\":\"added-chats-7310eab01e\"},{\"role\":\"tool\",\"content\":\"{\\\"temp\\\":11}\",\"tool_call_id\":\"c1\",\"name\":\"get_weather\"},{\"role\":\"assistant\",\"content\":\"It is 11 degrees.\",\"set\":\"added-chats-7310eab01e\"}]}\n{\"idea\":\"added-chats-3\",\"category\":\"writing\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Write a haiku\\n\\nabout rain\"},{\"role\":\"assistant\",\"content\":\"Soft rain on the roof\\nthe kettle hums its answer\\nboots wait by the door\",\"set\":\"added-chats-f370acc9d8\"}]}\n{\"idea\":\"added-chats-4\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Say hi\"},{\"role\":\"assistant\",\"content\":\"Hi there\",\"set\":\"added-chats-0a5aa9e6a3\"}]}\n{\"idea\":\"added-chats-5\",\"source\":\"Big Teacher\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Capital of France?\"},{\"role\":\"assistant\",\"content\":\"Paris\",\"set\":\"added-chats-f370acc9d8\"}]}\n{\"idea\":\"added-chats-6\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Plan a picnic\"},{\"role\":\"assistant\",\"content\":\"Bread and cheese.\",\"set\":\"added-chats-f370acc9d8\"},{\"role\":\"user\",\"content\":\"And drinks?\"},{\"role\":\"assistant\",\"content\":\"Lemonade.\",\"set\":\"added-chats-f370acc9d8\"}]}\n{\"idea\":\"added-chats-7\",\"source\":\"owner/greetings\",\"think\":true,\"messages\":[{\"role\":\"user\",\"content\":\"Héllo, ça va?\"},{\"role\":\"assistant\",\"content\":\"Très bien.\",\"reasoning\":\"A greeting.\",\"set\":\"added-chats-f370acc9d8\"}]}\n{\"idea\":\"added-chats-8\",\"effort\":\"low\",\"source\":\"chats\",\"think\":true,\"messages\":[{\"content\":\"odd\"},{\"role\":\"user\",\"content\":\"Count to 3\"},{\"role\":\"assistant\",\"content\":\"1 2 3\",\"reasoning\":\"easy\",\"set\":\"added-chats-f370acc9d8\"}]}\n{\"idea\":\"added-chats-9\",\"source\":\"chats\",\"think\":false,\"messages\":[{\"role\":\"user\",\"content\":\"def f(): return 1\"},{\"role\":\"assistant\",\"content\":\"```python\\nprint(f())\\n```\",\"set\":\"added-chats-f370acc9d8\"}]}\n",
+      "home/inn/bob/lab/lessons/added-chats/parts.json": "{\"version\":2,\"size\":2545,\"mtimeMs\":<NOW>,\"total\":10,\"bad\":0,\"categories\":{\"space-facts\":{\"label\":\"Space facts\",\"count\":1},\"maths\":{\"label\":\"Maths\",\"count\":1},\"tools\":{\"label\":\"Tools\",\"count\":1},\"writing\":{\"label\":\"Writing\",\"count\":1},\"chat\":{\"label\":\"Chat\",\"count\":5},\"coding\":{\"label\":\"Coding\",\"count\":1}},\"sources\":{\"teacher-one\":{\"label\":\"Teacher One\",\"count\":1},\"chats\":{\"label\":\"chats\",\"count\":7},\"big-teacher\":{\"label\":\"Big Teacher\",\"count\":1},\"owner-greetings\":{\"label\":\"owner/greetings\",\"count\":1}},\"thinking\":{\"off\":{\"label\":\"Answers straight away\",\"count\":7},\"on-high\":{\"label\":\"Shows its thinking (high effort)\",\"count\":1},\"on\":{\"label\":\"Shows its thinking\",\"count\":1},\"on-low\":{\"label\":\"Shows its thinking (low effort)\",\"count\":1}},\"cells\":{\"space-facts\\tteacher-one\\toff\":1,\"maths\\tchats\\ton-high\":1,\"tools\\tchats\\toff\":1,\"writing\\tchats\\toff\":1,\"chat\\tchats\\toff\":2,\"chat\\tbig-teacher\\toff\":1,\"chat\\towner-greetings\\ton\":1,\"chat\\tchats\\ton-low\":1,\"coding\\tchats\\toff\":1}}",
+      "home/inn/bob/lab/lessons/added-chats/toolsets.json": "{\"added-chats-8ee405ed75\":{\"system\":\"You are a calm helper.\",\"tools\":[]},\"added-chats-f370acc9d8\":{\"system\":\"\",\"tools\":[]},\"added-chats-7310eab01e\":{\"system\":\"\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"parameters\":{\"type\":\"object\"}}}]},\"added-chats-0a5aa9e6a3\":{\"system\":\"Be brief.\",\"tools\":[]}}"
+    }
+  },
+  "POST /api/lab/library/add {\"from\":\"https://example.com/x.jsonl\"}": {
+    "status": 400,
+    "body": {
+      "error": "That isn't a full path or a Hugging Face set. A set looks like owner/name:file.jsonl, or a huggingface.co link to the file."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {\"from\":\"not a set at all\"}": {
+    "status": 400,
+    "body": {
+      "error": "That isn't a full path or a Hugging Face set. A set looks like owner/name:file.jsonl, or a huggingface.co link to the file."
+    },
+    "files": {}
+  },
+  "POST /api/lab/library/add {}": {
+    "status": 400,
+    "body": {
+      "error": "Say where the lessons are: a full path to a .jsonl or .json file, or a Hugging Face set and file."
+    },
+    "files": {}
+  }
+}

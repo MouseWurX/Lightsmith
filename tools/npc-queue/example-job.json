@@ -1,0 +1,15 @@
+{
+  "name": "lab heal run 3",
+  "project": "Lightsmith",
+  "thread": "Lab heal and WickTrim",
+  "queued_by": "Claude, thread session",
+  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File run-heal.ps1",
+  "workdir": "C:\\Unreal Projects\\lab-kit-steps",
+  "gpu": true,
+  "ram_gb": 12,
+  "disk_gb": 20,
+  "est_minutes": 40,
+  "max_minutes": 90,
+  "heartbeat_minutes": 5,
+  "go": { "by": "owner", "at": "2026-12-07T03:10:00-07:00", "note": "tapped Run it on the decision card" }
+}
