@@ -98,7 +98,7 @@ pub fn key(e: &Entry) -> (String, String) {
 }
 
 /// A value as compared: numbers as numbers (so 9.81 and 9.810 agree), else lower-case text, with its unit.
-fn norm(e: &Entry) -> String {
+pub(crate) fn norm(e: &Entry) -> String {
     let v = e.value.replace([',', ' '], "");
     let v = v.parse::<f64>().map(|n| format!("{n}")).unwrap_or_else(|_| e.value.to_lowercase());
     format!("{v} {}", e.unit.to_lowercase())
@@ -244,7 +244,7 @@ pub const MAX_SLOTS: usize = 8;
 /// model; unproven in our lab, as we have yet to test (the npc trial measures it).
 pub const SLOTS: usize = 4;
 /// Context each slot gets: a passage (at most 6,000 characters, about 1,500 tokens), the rules and the reply.
-const SLOT_CTX: u64 = 4096;
+pub(crate) const SLOT_CTX: u64 = 4096;
 
 /// Writes the facts pack, its jsonl files and Lightwell's rows for it.
 fn finish(lib: &Path, src: &Pack, all: Vec<Entry>, mut d: Done, today: &str) -> Result<Done, String> {
@@ -417,14 +417,14 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
 
 /// Pull out facts with the main brain on this computer: a Lab server of its own for the run, stopped after.
 /// What a run on this computer needs, gathered on the request's thread.
-struct Here {
-    gguf: String,
-    rules: String,
-    exe: std::path::PathBuf,
-    env: Vec<(String, String)>,
+pub(crate) struct Here {
+    pub gguf: String,
+    pub rules: String,
+    pub exe: std::path::PathBuf,
+    pub env: Vec<(String, String)>,
 }
 
-fn here_of(b: &crate::Brain, model: Option<&str>) -> Result<Here, String> {
+pub(crate) fn here_of(b: &crate::Brain, model: Option<&str>) -> Result<Here, String> {
     let cfg = b.cfg();
     let gguf = local_gguf(&cfg, model)?;
     Ok(Here { gguf, rules: rules(&cfg, &b.home), exe: crate::lab_view::tool(&cfg, &b.machine, "llama-server").path, env: crate::lab_run::child_env(b) })

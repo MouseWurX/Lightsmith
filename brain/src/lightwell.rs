@@ -78,14 +78,15 @@ fn stamp(file: &Path) -> Option<String> {
     Some(format!("{}:{t}", m.len()))
 }
 
-fn entry_of(v: &Value) -> Option<Entry> {
+pub fn entry_of(v: &Value) -> Option<Entry> {
     let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let e = Entry { thing: s("thing"), property: s("property"), value: s("value"), unit: s("unit"), pack: s("pack"), piece: s("piece"), source: s("source") };
     (!e.thing.trim().is_empty() && !e.property.trim().is_empty() && !e.value.trim().is_empty()).then_some(e)
 }
 
 /// Puts one facts pack into the database, replacing what it held before.
-pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[Entry]) -> Result<(), String> {
+/// `paths`: each entry's place in the tree when it was sorted (Sort into knowledge); empty or blank: from its source.
+pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[Entry], paths: &[String]) -> Result<(), String> {
     let disputed: HashSet<(String, String)> = crate::library_facts::conflicts(entries).iter().filter_map(|g| g.first().map(crate::library_facts::key)).collect();
     let tx = c.transaction().map_err(|e| e.to_string())?;
     tx.execute("DELETE FROM facts WHERE pack = ?1", params![pack]).map_err(|e| e.to_string())?;
@@ -93,9 +94,10 @@ pub fn put(c: &mut Connection, pack: &str, topic: &str, stamp: &str, entries: &[
         let mut ins = tx
             .prepare("INSERT INTO facts (pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)")
             .map_err(|e| e.to_string())?;
-        for e in entries {
+        for (i, e) in entries.iter().enumerate() {
             let d = disputed.contains(&crate::library_facts::key(e));
-            ins.execute(params![pack, e.thing.trim(), key_of(&e.thing), e.property.trim(), key_of(&e.property), e.value.trim(), key_of(&e.value), e.unit.trim(), tree_path(topic, &e.source), e.source, e.piece, d])
+            let path = paths.get(i).map(|p| p.trim()).filter(|p| !p.is_empty()).map(str::to_string).unwrap_or_else(|| tree_path(topic, &e.source));
+            ins.execute(params![pack, e.thing.trim(), key_of(&e.thing), e.property.trim(), key_of(&e.property), e.value.trim(), key_of(&e.value), e.unit.trim(), path, e.source, e.piece, d])
                 .map_err(|e| e.to_string())?;
         }
     }
@@ -124,15 +126,35 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
             continue;
         }
         let text = std::fs::read_to_string(&file).unwrap_or_default();
-        let entries: Vec<Entry> = text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter_map(|v| entry_of(&v)).collect();
+        let rows: Vec<(Entry, String)> = text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter_map(|v| entry_of(&v).map(|e| (e, v["path"].as_str().unwrap_or("").to_string()))).collect();
+        let (entries, paths): (Vec<Entry>, Vec<String>) = rows.into_iter().unzip();
         let topic = p.name.strip_suffix(": facts").unwrap_or(&p.name).to_string();
-        put(&mut c, &p.id, &topic, &st, &entries)?;
+        put(&mut c, &p.id, &topic, &st, &entries, &paths)?;
     }
     for gone in have.keys().filter(|id| !seen.contains(*id)) {
         c.execute("DELETE FROM facts WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
         c.execute("DELETE FROM packs WHERE id = ?1", params![gone]).map_err(|e| e.to_string())?;
     }
     Ok(c)
+}
+
+/// The tree's nodes as they stand, down to `depth` levels, with how many facts sit under each; most used first.
+pub fn nodes(c: &Connection, depth: usize, max: usize) -> Vec<(String, i64)> {
+    let mut n: HashMap<String, i64> = HashMap::new();
+    if let Ok(mut q) = c.prepare("SELECT path FROM facts") {
+        if let Ok(rows) = q.query_map([], |r| r.get::<_, String>(0)) {
+            for p in rows.flatten() {
+                let parts: Vec<&str> = p.split(" > ").collect();
+                for d in 1..=depth.min(parts.len()) {
+                    *n.entry(parts[..d].join(" > ")).or_default() += 1;
+                }
+            }
+        }
+    }
+    let mut v: Vec<(String, i64)> = n.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.truncate(max);
+    v
 }
 
 /// One row as lookup uses it.
@@ -327,7 +349,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut c = open(&dir).unwrap();
         for (id, entries) in packs {
-            put(&mut c, id, "Topic", "1", entries).unwrap();
+            put(&mut c, id, "Topic", "1", entries, &[]).unwrap();
         }
         c
     }

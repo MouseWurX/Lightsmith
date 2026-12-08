@@ -160,4 +160,11 @@ then the Wikipedia science sets.
   resumable from `<library>/<id>-facts.progress.jsonl`; Stop (POST /api/knowledge/packs/facts/stop) and Resume.
   How-to for people and agents: [docs/lightwell-digest.md](../lightwell-digest.md). Tests: resume reads no passage
   twice; ids from names. Not checked in the app.
+- Sort into knowledge (8 Dec, owner's "build it now"; also called the knowledge merger): Lab > Build > Sort into
+  knowledge (`pages/lab/src/tools/sort.rs`, `brain/src/lightwell_sort.rs`). Bob checked first: Bob PR 485 (Digest into
+  knowledge) has no merge or sort; its `<pack>-facts/facts.jsonl` packs are inputs here before any import. Duplicates
+  merge keeping every source; things are filed 20 to a request into Topic > Category > Subcategory > Section, reusing
+  Lightwell's nodes; conflicts flagged; output `<name>-facts` with `path` per fact plus `report.json`; Lightwell's
+  tree takes `path` from facts.jsonl when present. Resumable; Pause, Resume, Stop. Tests with a fake brain (4). The
+  owner tests it on his own unsorted knowledge; not run on his data from here. Not checked in the app.
 

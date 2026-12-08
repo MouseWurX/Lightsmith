@@ -39,3 +39,11 @@ model. Stop that, then Start again: it resumes.
   it) and `conflicts.jsonl` (where sources disagree).
 - Progress of an unfinished run: `<library>/<id>-facts.progress.jsonl`. Deleting it starts that pack over.
 - Lightwell's database: `<library>/lightwell.db`, rebuilt from the facts files, so it is safe to delete.
+
+## Sort into knowledge (Lab)
+
+Lab > Build > Sort into knowledge files facts that aren't sorted yet into Lightwell's topic tree. Pick a facts pack
+(from Digest into knowledge here or in Bob) or a folder of loose facts, name the sorted pack, pick the brain, Start.
+Pause, Resume and Stop as above; Start again with the same input and name resumes. From another program:
+`POST /api/lab/sort` with `{"pack": "<id>-facts"}` or `{"folder": "<path>"}`, plus `name` and `model`;
+`POST /api/lab/sort/control` with `{"do": "pause" | "resume" | "stop"}`; `GET /api/lab/sort` for progress and the report.

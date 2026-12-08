@@ -70,3 +70,9 @@ with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test train -- --ig
 | Set pick, pass/fail/not-scored counts, checks and their rule state, never-train switch, hand review queue (Right, Wrong, Clear) | src/tools/filter.rs `Filter` | POST /api/lab/filter, /api/lab/filter/mark, /api/lab/filter/never-train |
 
 Tests: tests/filter.rs. Brain side: brain/src/lab_filter.rs (see brain/src/MAP.md).
+
+## Sort into knowledge (`src/tools/sort.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Pick a facts pack or a folder of loose facts, the sorted pack's name and the brain; Start, Pause, Resume, Stop; the last things filed and where; the report | src/tools/sort.rs `Sort` | GET /api/lab/sort, POST /api/lab/sort, /api/lab/sort/control (brain/src/lightwell_sort.rs) |
