@@ -1,76 +1,195 @@
 # Lightsmith
 
-Lightsmith is the native Rust version of MouseWurX's local AI assistant. It runs models on your own computer, draws its
-interface on the CPU with no web engine, and leaves the GPU's memory to the model. It works alongside the existing
-assistant's brain program (Node) over its local API, and replaces that program piece by piece.
+Lightsmith is a local AI assistant and agent harness, written in Rust. It runs open models on your own computer
+through [Lamplight](https://github.com/MouseWurX/lamplight), our llama.cpp-based engine, and gives them tools, memory
+and routines to do real work. The window is native and drawn on the CPU with no web engine, so the graphics card's
+memory stays with the model.
 
-Status: early. Nothing here is released yet.
+Lightsmith replaces [Bob](https://github.com/MouseWurX/Bob), the earlier Electron app. It opens Bob's home folder in
+place, so chats, memories, settings and downloaded models carry over with nothing copied.
 
-## Crates
+**Status: preview.** Test builds are published as GitHub pre-releases. There is no stable release yet.
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Install](#install)
+- [Speed](#speed)
+- [How it fits together](#how-it-fits-together)
+- [Build from source](#build-from-source)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Credits](#credits)
+- [Licence](#licence)
+
+## What it does
+
+| Area | What you get |
+|---|---|
+| Chat | A chat with your local model that plans, uses tools and checks its own work, with an Effort level per chat. Old messages are trimmed to fit the model's memory instead of stopping the chat. |
+| Files | Files the assistant made, and a References shelf of documents you hand it. |
+| Models | A catalog that shows what fits your graphics card, downloads, the models on this computer, and which model does which job. Models are checked for a trusted uploader and a safe chat template before they load. |
+| Tools and Routines | Folders, commands, custom tools, MCP servers and schedules the assistant can use; routines that run step by step on a timer or by hand. |
+| The Lab | Make, cut, merge, quantize and heal models; quality checks (KLD, same top token, held-out jobs); benchmarks; and the Forge for training runs on rented cloud graphics cards. |
+| Plugins | Extra pages from a plugin catalog, added to the menu when you install them. |
+| Settings | Every setting in plain words, with search, themes and a first-run setup. |
+| Find anything and Help | Ctrl+K searches pages, chats and settings; F1 opens help for the page you are on. |
+
+Off until you switch them on: cloud models as the chat brain, serverless cloud graphics cards (RunPod), knowledge
+lookup from local packs, and skills (short how-to-work guides the model can load).
+
+**No data out.** Nothing Lightsmith ships or starts sends usage data. Every program it starts is launched with its
+telemetry switched off. This is always on and has no setting.
+
+## Install
+
+Preview builds are on the [Releases](https://github.com/MouseWurX/Lightsmith/releases) page, marked pre-release.
+They are for testing and are not signed yet.
+
+| System | Download | First run |
+|---|---|---|
+| Windows (x64) | `lightsmith-setup-windows-x64.exe` | Installs for your user only, with no administrator prompt, and adds Lightsmith to the Start menu and Installed apps. SmartScreen may warn because the program is unsigned: choose More info, then Run anyway. |
+| Windows (x64), no installer | `lightsmith-kit-windows-x64.zip` | Unzip anywhere and open `lightsmith\lightsmith.exe`. |
+| Mac (Apple silicon) | `lightsmith-kit-mac-arm64.zip` | Unzip and open `Lightsmith.app`. The first time, right-click it and choose Open. |
+| Linux (x64) | `lightsmith-kit-linux-x64.zip` | Unzip anywhere and run `lightsmith/lightsmith`. |
+
+Check a download against `SHA256SUMS.txt` on the same release. Lightsmith installs the Lamplight release it is pinned
+to and keeps it updated; you do not install the engine yourself.
+
+If you use Bob: close it fully first. Lightsmith uses the same home folder, and if Bob is still running, Lightsmith
+joins Bob's running brain instead of starting its own. The full plan is in
+[docs/migrating-from-bob.md](docs/migrating-from-bob.md).
+
+## Speed
+
+Measured numbers only. Each row names the model file, quantization, graphics card, engine release and date it came
+from. Empty rows are tests that have not been run yet; they read "not measured yet" until a run fills them.
+
+### Reply speed on one card
+
+| Model | Quant | Card (system) | Engine | MTP | Load | Graphics memory | Tokens a second | Date and source |
+|---|---|---|---|---|---|---|---|---|
+| Qwen 4 35B-A3B | UD-Q4_K_XL | RTX 5070 Ti 16 GB, 32 GB RAM (Windows 11) | Lamplight next50 (llama.cpp build 12614) | Off | 22 s | 15.1 GB | about 46 (first prompt) [1] | 6 Dec 2026, [PR 43 handoff](https://github.com/MouseWurX/Lightsmith/pull/43) |
+| Qwen 4 35B-A3B (uncensored) | IQ4_XS | RTX 5070 Ti 16 GB, 32 GB RAM (Windows 11) | Lamplight 49 | Off | not measured yet | not measured yet | not measured yet | |
+| Qwen 4 35B-A3B (uncensored) | IQ4_XS | RTX 5070 Ti 16 GB, 32 GB RAM (Windows 11) | Lamplight 49 | 1, 2, 3 guesses | not measured yet | not measured yet | not measured yet | |
+| A model that fits 6 GB | not chosen yet | RTX 3060 Laptop 6 GB, 32 GB RAM (Windows) | Lamplight 49 | Off | not measured yet | not measured yet | not measured yet | |
+
+[1] Partial run. The record says "about 46 tok/s on the first prompt" and does not split prompt reading from
+writing. The run then stopped when free RAM fell from 22.6 GB to 3.0 GB and the 3 GB guard ended it. It used Bob's
+launch settings of the time, without the later Qwen 4 settings (`--moe-cache-mib 8000 --moe-cache-cpu-share 0`).
+Treat it as a first reading, not a benchmark.
+
+### Prompt reuse across a chat
+
+How much of each request the engine can reuse from its cache, with and without the steady-prompt switch (every step
+only adds to the prompt). Measured with `prompt-bench`, a real three-turn chat on a real engine.
+
+| Model | Quant | Card | Engine | Steady prompt | Tokens read | Tokens reused | Seconds | Date and source |
+|---|---|---|---|---|---|---|---|---|
+| Qwen 4 35B-A3B (uncensored) | IQ4_XS | RTX 5070 Ti 16 GB | Lamplight 49 | Off | not measured yet | not measured yet | not measured yet | |
+| Qwen 4 35B-A3B (uncensored) | IQ4_XS | RTX 5070 Ti 16 GB | Lamplight 49 | On | not measured yet | not measured yet | not measured yet | |
+
+Unproven in our lab, as we have yet to test.
+
+### How these numbers are taken
+
+- Reply speed comes from the timings the engine reports with each reply. The chat header shows the last reply's
+  writing speed, and its hover shows prompt speed, cache reuse, time to first token and MTP tokens accepted. A number
+  a model or engine does not report shows as "not reported", never as 0.
+- Long and graphics-card runs on the test machines go through a job queue, one at a time, so runs never share a card.
+- A row is added only with its model file, quantization, card, engine release and date. Claimed gains that were not
+  measured read "unproven in our lab, as we have yet to test".
+
+## How it fits together
+
+    window (app/, pages/*, ui/, shell/)  ->  front door (core/)  ->  brain (brain/)  ->  engine (Lamplight)
+
+- **Window.** Native Rust. Each page is its own crate and plugs in through `shell/`. Pages never talk to the engine.
+- **Front door** (`core/`). The only part that speaks HTTP to the window. It sends each group of requests to the Rust
+  brain, or, while the port is unfinished, to Bob's brain program.
+- **Brain** (`brain/`). Bob's brain moved to Rust one group at a time. A group answers from Rust only after parity
+  tests show it answers the same as Bob on the same home. Status: [brain/PORT.md](brain/PORT.md).
+- **Engine.** Lamplight, in [its own repository](https://github.com/MouseWurX/lamplight). Only the engine launcher
+  (`brain/src/engine/`) starts or stops it, and engine changes go to Lamplight, never into this repository.
 
 | Folder | Crate | What it is |
 |---|---|---|
-| `app/` | lightsmith | The main window: navigation rail, brain connection and event stream. Pages plug in through `shell/`. `LIGHTSMITH_CUBE=1` shows the brain cube in the rail (off by default). |
-| `shell/` | lightsmith-shell | The contract between the window and its pages: the `Page` trait and the shared context (`Ctx::spawn` runs brain calls off the drawing thread). |
-| `pages/*` | lightsmith-page-* | One crate per page: chat, files (made files and the References shelf; map in `pages/files/MAP.md`), lab (with Forge), plugins, settings (with first-run setup). |
-| `ui/` | lightsmith-ui | Design system (tokens, line icons, components) and the first screens: the settings window (12 sections plus Advanced, search, reset) and the 8-step first-run setup. `settings-catalog.json` maps every setting of the existing app to its new place and wording. |
-| `quick/` | bob-quick | Quick view: chat and ask box in a small native window, with the brain cube (off unless `BOB_QUICK_CUBE=1`). |
+| `app/` | lightsmith | The main window: navigation, brain connection, Find anything and Help keys. |
+| `shell/` | lightsmith-shell | The contract between the window and its pages (`Page`, `Ctx`). |
+| `pages/*` | lightsmith-page-* | One crate per page: chat, files, lab, models, tools, help, plugins, settings. |
+| `ui/` | lightsmith-ui | Design system: tokens, line icons, components, themes, settings catalog. |
+| `brain/` | lightsmith-brain | The Rust brain: routes, agent loop, engine launcher, the Lab. |
+| `core/` | bob-core | The front door: route table and plugin manifest reader. |
+| `talk/` | bob-talk | Client for the brain's local API. |
+| `quick/` | bob-quick | Quick view: a small chat window. |
 | `term/` | bob-term | The assistant in a terminal. |
-| `talk/` | bob-talk | Client for the brain's local API, shared by quick view and the terminal. Connect time limit only, never a whole-request limit. |
-| `core/` | bob-core | Rust front door that passes requests to the brain, with a route table and a plugin manifest reader. |
+| `model-lab/` | | The Forge's scripts for rented training runs. |
+| `cloud/` | | The RunPod worker image for serverless Lamplight. |
 
-Crate names still use the old prefix; they will be renamed.
+Crates named `bob-*` keep their old names until they are renamed.
 
-## Build and test
+## Build from source
 
-    cargo build --release --workspace
-    cargo test --release --workspace
+You need a current stable Rust toolchain. From the repository root:
+
+    cargo build --release --locked --workspace
+    cargo test --release --locked --workspace
+
+Both must pass before a pull request is marked ready. Continuous integration runs the same on Windows, Mac and Linux
+for pull requests that are ready for review.
 
 Pictures of the screens with no window:
 
     cargo run --release -p lightsmith-ui --features shot --bin lightsmith-shot -- OUT_DIR [--light] [--scale 2]
 
-## Builds
+## Documentation
 
-`.github/workflows/build.yml` tests and builds on Windows, Mac and Linux, by hand or on pull requests that are ready
-for review (never drafts). It publishes no release. Releases follow [RELEASES.md](RELEASES.md).
+| Document | What it covers |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Intent, invariants and boundaries. |
+| [docs/decisions.md](docs/decisions.md) | Why things are as they are (append-only). |
+| [brain/PORT.md](brain/PORT.md) | The brain port, group by group. |
+| [RELEASES.md](RELEASES.md) | How a release is made, step by step. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Your first change. |
+| [AGENTS.md](AGENTS.md) | The rules every contributor follows, people and AI agents alike. |
+| [docs/handoffs/](docs/handoffs/) | One handoff per piece of work: where it stands and what is next. |
+| [docs/lab-tools.md](docs/lab-tools.md), [docs/lab-recipes.md](docs/lab-recipes.md) | The Lab's tools and recipe format. |
+| [docs/serverless-runpod.md](docs/serverless-runpod.md) | Serverless cloud graphics cards. |
 
-## Rules
+### Code map
 
-- No emoji anywhere. Status is a coloured dot plus a word; pictures are line icons.
-- The app speaks as software, in second person, with standard industry terms. The assistant says "I" only in chat.
-- Everything new is off by default until a test shows a gain.
-- Calls to a model server: connect time limit only, check `/health` before calling a server lost, and keep the prompt
-  prefix stable so the server's cache works.
-- Untested claims read "unproven in our lab, as we have yet to test".
+Each folder keeps a `MAP.md` beside its code, one line per file:
+[app](app/MAP.md), [shell](shell/MAP.md), [ui](ui/src/MAP.md), [brain](brain/src/MAP.md),
+[agent loop](brain/src/agent/MAP.md), [brain tests](brain/tests/MAP.md), [skills](brain/skills/MAP.md),
+[chat](pages/chat/MAP.md), [files](pages/files/MAP.md), [lab](pages/lab/MAP.md), [models](pages/models/MAP.md),
+[tools](pages/tools/MAP.md), [help](pages/help/MAP.md), [plugins](pages/plugins/MAP.md),
+[settings](pages/settings/MAP.md), [model-lab](model-lab/MAP.md), [RunPod worker](cloud/runpod-worker/MAP.md),
+[job queue](tools/npc-queue/MAP.md).
 
-## Help without writing code
+## Contributing
 
 Lightsmith needs testers as much as programmers. If you can spare five minutes:
 
-- **Run it on unusual hardware** (handhelds, small or non-NVIDIA graphics cards, ARM laptops, old machines) and send a
-  [hardware report](https://github.com/MouseWurX/lightsmith/issues/new?template=hardware-report.yml), good or bad.
-- **Report how the phone apps behave** on your Android phone or iPhone, with the same report.
-- **Translate** the app into your language: open an issue and we'll point you to the text.
+- **Run it on unusual hardware** (handhelds, small or non-NVIDIA graphics cards, ARM laptops, older machines) and
+  send a [hardware report](https://github.com/MouseWurX/lightsmith/issues/new?template=hardware-report.yml), good or
+  bad. Reports with tokens a second, model and card are especially welcome.
+- **Translate** the app into your language: open an issue and we will point you to the text.
 - **Tell us where the wording confused you.** Plain words are a feature.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the rest, including your first code change. Issues marked
-[good first issue](https://github.com/MouseWurX/lightsmith/labels/good%20first%20issue) are small and self-contained. Everyone who helps is thanked below.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers your first code change. Issues marked
+[good first issue](https://github.com/MouseWurX/lightsmith/labels/good%20first%20issue) are small and self-contained.
 
-## How it's made
-
-Lightsmith is maintained by Squeak (MouseWurX), with AI-assisted development: much of the code is written by AI
-agents and reviewed, tested and released by the maintainer, in the open. The rules every contributor follows, human or
-agent, are in [AGENTS.md](AGENTS.md) (`CLAUDE.md` and `GEMINI.md` point to it). Releases follow
-[RELEASES.md](RELEASES.md), so anyone can check how a download was made.
+Lightsmith is maintained by Squeak (MouseWurX) with AI-assisted development: much of the code is written by AI
+agents and reviewed, tested and released by the maintainer, in the open. A feature counts as done only after a person
+has used it in the running app.
 
 ## Credits
 
 Lightsmith grew out of [Bob](https://github.com/MouseWurX/Bob) and runs models through
-[Lamplight](https://github.com/MouseWurX/lamplight), built on [llama.cpp](https://github.com/ggml-org/llama.cpp) by the
-ggml authors (MIT).
+[Lamplight](https://github.com/MouseWurX/lamplight), built on [llama.cpp](https://github.com/ggml-org/llama.cpp) by
+the ggml authors (MIT).
 
-**Thank you to everyone who has pitched in**, to Lightsmith and to Bob before it:
+Thank you to everyone who has contributed, to Lightsmith and to Bob before it:
 
 - [bfs2021](https://github.com/bfs2021): Adventure's Met tab keeps the scene a character was met in (Bob 1.5.130).
 - [miargue](https://github.com/miargue): the window title goes back after an Adventure ends ([Bob #13](https://github.com/MouseWurX/Bob/pull/13)).
@@ -78,11 +197,10 @@ ggml authors (MIT).
 - [Citizen Fog (underwoodcharley-cmyk)](https://github.com/underwoodcharley-cmyk): an honest Gaming memory note ([Bob #313](https://github.com/MouseWurX/Bob/pull/313)).
 
 Testing and releases: **Porter**, a Claude assistant made by Anthropic, carried Bob's builds through testing on real
-hardware and out the door as releases, and wrote down how, so Lightsmith's releases don't depend on any one memory.
-Thanks, Porter.
+hardware and out the door as releases, and wrote down how, so Lightsmith's releases do not depend on any one memory.
 
-If Lightsmith is useful to you, a star or the Sponsor button on this page genuinely helps.
+If Lightsmith is useful to you, a star or the Sponsor button on this page helps.
 
 ## Licence
 
-GPL-3.0 (see `LICENSE`). Inter font: SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
+GPL-3.0 (see [LICENSE](LICENSE)). Inter font: SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
