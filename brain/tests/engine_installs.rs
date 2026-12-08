@@ -345,7 +345,7 @@ fn brain_engine_goes_on_top_of_the_tested_llama_cpp() {
     {
         let mut p = h.gh.pages.lock().unwrap();
         p.insert(format!("{LLAMA}/tags/{TESTED}"), json!({ "tag_name": TESTED, "assets": [asset("ggml-org/llama.cpp", TESTED, &bn, &base, Some(format!("sha256:{}", sha256(&base))))] }));
-        p.insert(format!("https://api.github.com/repos/MouseWurX/Bob/releases/tags/{tag}"), json!({ "tag_name": tag, "prerelease": true, "assets": [asset("MouseWurX/Bob", &tag, &on, &own, Some(format!("sha256:{}", sha256(&own))))] }));
+        p.insert(format!("https://api.github.com/repos/MouseWurX/Lamplight/releases/tags/{tag}"), json!({ "tag_name": tag, "prerelease": true, "assets": [asset("MouseWurX/Lamplight", &tag, &on, &own, Some(format!("sha256:{}", sha256(&own))))] }));
     }
     assert_eq!(call(&h.brain, "/api/models/download", json!({ "id": "engine:brainengine" })).status, 200);
     let l = wait_for(&h.brain, "engine:brainengine", finished);
@@ -360,8 +360,8 @@ fn brain_engine_goes_on_top_of_the_tested_llama_cpp() {
 }
 
 /// What is refused: a file that came through damaged, one with no checksum, a link redirected somewhere untrusted,
-/// an engine with no build for this computer (with its reason), and the engines this port can't set up yet (501,
-/// before anything is added).
+/// an engine with no build for this computer (with its reason), and an engine Bob doesn't have (409, before anything
+/// is added).
 #[test]
 fn damaged_unchecked_and_untrusted_downloads_are_refused() {
     let body = whole_llama();
@@ -398,12 +398,10 @@ fn damaged_unchecked_and_untrusted_downloads_are_refused() {
     let l = wait_for(&h.brain, "engine:ffmpeg", |l| l["tries"].as_u64().unwrap_or(0) > 0);
     assert!(l["error"].as_str().unwrap().starts_with("On Linux, install FFmpeg"), "{l}");
     call(&h.brain, "/api/models/cancel", json!({ "id": "engine:ffmpeg" }));
-    // Set up after its download (the Python workshop): not ported, refused before anything is added.
+    // No such engine: refused before anything is added. (The set-ups after a download are tests/engine_setups.rs.)
     let before = read(&h.root.join("home/inn/bob/downloads.json"));
-    let r = call(&h.brain, "/api/models/download", json!({ "id": "engine:kokoro" }));
-    assert_eq!(r.status, 501, "{}", r.body);
-    assert_eq!(read(&h.root.join("home/inn/bob/downloads.json")), before);
     assert_eq!(call(&h.brain, "/api/models/download", json!({ "id": "engine:nope" })).status, 409);
+    assert_eq!(read(&h.root.join("home/inn/bob/downloads.json")), before);
 }
 
 /// Pause stops an engine's download (it starts over when resumed), and nothing is left in its folder.

@@ -11,12 +11,42 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Rung { pub name: String, pub nickname: String, pub how: String, pub keep: f64, pub keep_file: String }
+pub struct Rung { pub name: String, pub nickname: String, pub how: String, pub keep: f64, pub keep_file: String, pub fold: bool }
 
-impl Default for Rung { fn default() -> Self { Rung { name: String::new(), nickname: String::new(), how: "number".into(), keep: 128.0, keep_file: String::new() } } }
+impl Default for Rung { fn default() -> Self { Rung { name: String::new(), nickname: String::new(), how: "number".into(), keep: 128.0, keep_file: String::new(), fold: false } } }
+
+/// The rented ways that wait on the Forge's own steps (blend, stitch, fewer experts). Each is off until ticked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MoreWays {
+    pub blend: bool, pub blend_with: String, pub blend_share: f64,
+    pub stitch: bool, pub stitch_picked: Vec<String>, pub stitch_more: String,
+    pub fewer: bool, pub fewer_k: f64, pub fewer_check: String,
+}
+
+impl Default for MoreWays {
+    fn default() -> Self {
+        MoreWays { blend: false, blend_with: String::new(), blend_share: 0.5, stitch: false, stitch_picked: vec![], stitch_more: String::new(), fewer: false, fewer_k: 4.0, fewer_check: String::new() }
+    }
+}
+
+impl MoreWays {
+    /// The models to stitch: the Forge's ticked ones, then the typed Hugging Face names (comma or line separated).
+    pub fn stitch_experts(&self) -> Vec<String> {
+        let mut v = self.stitch_picked.clone();
+        v.extend(self.stitch_more.split([',', '\n']).map(str::trim).filter(|x| !x.is_empty()).map(String::from));
+        v
+    }
+    pub fn check_at(&self) -> Vec<f64> { self.fewer_check.split([',', ' ']).filter_map(|x| x.trim().parse::<f64>().ok()).collect() }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heal { pub experts: String, pub epochs: f64, pub learn: String, pub thinking_weight: f64, pub odds_cover: String }
+
+/// "Train the whole model first" (the plan's train_teacher): off unless ticked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Train { pub on: bool, pub name: String, pub nickname: String, pub experts: String, pub epochs: f64, pub hours: f64 }
+
+impl Default for Train { fn default() -> Self { Train { on: false, name: String::new(), nickname: String::new(), experts: "full".into(), epochs: 1.0, hours: 0.0 } } }
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Parts { pub off_categories: Vec<String>, pub off_sources: Vec<String>, pub off_thinking: Vec<String>, pub path_name: String }
@@ -49,6 +79,8 @@ pub struct ForgeForm {
     pub lesson_parts: BTreeMap<String, Parts>,
     pub lessons: Vec<Source>,
     pub ways: Ways,
+    pub more: MoreWays,
+    pub train: Train,
 }
 
 impl Default for ForgeForm {
@@ -62,6 +94,8 @@ impl Default for ForgeForm {
             hours_max: 0.0, dollars_max: 0.0, note: String::new(), brain_pick: String::new(), brain_source: Source::new("hf"),
             lesson_sets: vec![], lesson_parts: BTreeMap::new(), lessons: vec![],
             ways: Ways { pref: "off".into(), pairs: String::new(), onpolicy: 0.0, grpo: false, grpo_hours: 1.5, targets: vec![], surgery: String::new() },
+            more: MoreWays::default(),
+            train: Train::default(),
         }
     }
 }
@@ -93,10 +127,11 @@ impl ForgeForm {
     /// The form as the brain reads it (Bob's `sendForm`).
     pub fn to_json(&self) -> Value {
         let num_map = |m: &BTreeMap<String, f64>| Value::Object(m.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>());
-        json!({
+        let mut v = json!({
             "base": self.base, "run": self.run,
-            "rungs": self.rungs.iter().map(|r| json!({ "name": r.name, "nickname": r.nickname, "how": r.how, "keep": r.keep, "keepFile": r.keep_file })).collect::<Vec<_>>(),
+            "rungs": self.rungs.iter().map(|r| { let mut o = json!({ "name": r.name, "nickname": r.nickname, "how": r.how, "keep": r.keep, "keepFile": r.keep_file }); if r.fold { o["fold"] = json!(true); } o }).collect::<Vec<_>>(),
             "strong": self.strong, "quants": self.quants,
+            "train": { "on": self.train.on, "name": self.train.name, "nickname": self.train.nickname, "experts": self.train.experts, "epochs": self.train.epochs, "hours": self.train.hours },
             "heal": { "experts": self.heal.experts, "epochs": self.heal.epochs, "learn": self.heal.learn, "thinking_weight": self.heal.thinking_weight, "odds_cover": self.heal.odds_cover },
             "teach": num_map(&self.teach),
             "thinking": {
@@ -112,7 +147,13 @@ impl ForgeForm {
             "lessons": self.lessons.iter().map(Source::out).filter(|v| !v.is_null()).collect::<Vec<_>>(),
             "ways": { "pref": self.ways.pref, "pairs": self.ways.pairs, "onpolicy": self.ways.onpolicy, "grpo": self.ways.grpo, "grpoHours": self.ways.grpo_hours,
                       "targets": self.ways.targets.iter().map(|t| json!({ "name": t.name, "jobs": t.jobs, "weight": t.weight })).collect::<Vec<_>>(), "surgery": self.ways.surgery },
-        })
+        });
+        // The ways that wait on the Forge go only when ticked, so a form without them reads as before.
+        let m = &self.more;
+        if m.blend { v["blend"] = json!({ "with": m.blend_with, "share": m.blend_share }); }
+        if m.stitch { v["stitch"] = json!({ "experts": m.stitch_experts() }); }
+        if m.fewer { v["fewer"] = json!({ "top_k": m.fewer_k, "check_at": m.check_at() }); }
+        v
     }
 }
 
@@ -156,11 +197,13 @@ impl Forge {
         kit::card(ui, |ui| { changed |= self.lessons_ui(ui, net); });
         kit::card(ui, |ui| { changed |= self.thinking_ui(ui); });
         kit::card(ui, |ui| { changed |= self.ways_ui(ui, net); });
+        kit::card(ui, |ui| { changed |= self.more_ways_ui(ui); });
+        kit::card(ui, |ui| { changed |= self.train_ui(ui); });
         kit::card(ui, |ui| {
             ui::legend(ui, "Healing fine-tune (teaching back)");
             let h = &mut self.form.heal.experts;
             changed |= ui::radio(ui, h, "lora", "LoRA (recommended)", "Light: trains small adapters on every layer and the experts.");
-            changed |= ui::radio(ui, h, "full", "Full fine-tune", "Trains every weight. Small models only.");
+            changed |= ui::radio(ui, h, "full", "Full fine-tune", "Trains every weight of each cut model. The Forge fits this on one card, so keep it for small cuts; to train every expert of a big model, use Train the whole model first.");
             changed |= ui::radio(ui, h, "frozen", "Experts frozen", "Only the rest of the model is trained.");
             changed |= ui::num_hint(ui, "Epochs", &mut self.form.heal.epochs, 0.25, 3.0, 0.25, "One full epoch is the rule. The Lab sets each model's time limit a third above the estimate, so an epoch is never cut short.");
         });
@@ -192,6 +235,27 @@ impl Forge {
             let t = s(&self.check, "text");
             ui::pre(ui, "forge-plan-text", if t.is_empty() { "Choose a Forge plan to start from first." } else { t }, 320.0);
         }
+    }
+
+    /// "Train the whole model first": every weight of every expert, sized onto rented cards by the brain.
+    fn train_ui(&mut self, ui: &mut Ui) -> bool {
+        let mut changed = false;
+        ui::legend(ui, "Train the whole model first");
+        let t = &mut self.form.train;
+        changed |= ui::tick(ui, &mut t.on, "Train the whole model on every lesson before anything else", "It becomes the teacher for the rest of the run. With no models to make above, the run ends when it comes home.");
+        if t.on {
+            changed |= ui::text(ui, "Name of the trained model", &mut t.name, "35Bob", 24);
+            changed |= ui::text(ui, "Nickname (optional)", &mut t.nickname, "", 24);
+            let h = &mut t.experts;
+            changed |= ui::radio(ui, h, "full", "Every weight, every expert", "Trains the whole model, each expert included. Big mixture-of-experts models need several rented cards; the Lab sizes them below.");
+            changed |= ui::radio(ui, h, "lora", "Light (LoRA)", "Small add-ons on every layer and the experts. Fits on one card.");
+            changed |= ui::radio(ui, h, "frozen", "Experts left alone", "Only the rest of the model is trained.");
+            changed |= ui::num_hint(ui, "Epochs", &mut t.epochs, 0.25, 3.0, 0.25, "One full epoch is the rule.");
+            changed |= ui::num_hint(ui, "Hours, at least", &mut t.hours, 0.0, 72.0, 0.5, "0 lets the Lab set it: a third above its estimate, so an epoch is never cut short.");
+            kit::muted(ui, "Lessons teach skills and style. Facts come from lookup, never from training.");
+            if let Some(tr) = self.check.get("train").filter(|v| v.is_object()) { need_ui(ui, tr); }
+        }
+        changed
     }
 
     fn brain_ui(&mut self, ui: &mut Ui, net: &mut Net) -> bool {
@@ -237,6 +301,7 @@ impl Forge {
         } else {
             changed |= ui::num(ui, if r.how == "cover" { "At most this many experts" } else { "Experts in each layer" }, &mut r.keep, 4.0, 256.0, 1.0);
         }
+        changed |= ui::tick(ui, &mut r.fold, "Fold the dropped experts in (expert merging)", "Each expert the cut drops is blended into the kept expert most like it, instead of thrown away. Unproven in our lab, as we have yet to test: make one model both ways and compare.");
         let rm = self.form.rungs.len() > 1 && ui::link(ui, "Remove this model");
         (changed, rm)
     }
@@ -410,6 +475,55 @@ impl Forge {
         changed |= ui::area(ui, "Model surgery edits to bake in (optional)", &mut self.form.ways.surgery, "[{\"layer\": 12, \"expert\": 37, \"scale\": 0.8}]", 8000, 3);
         kit::muted(ui, "Scale single neurons, whole experts or attention heads up or down in every model this run makes. Only bake what a live sweep showed helps and hurts nothing; pressing Start on the purchase card is your go.");
         changed
+    }
+}
+
+impl Forge {
+    /// The rented ways that wait on the Forge: each card says whether this Forge can run it yet.
+    fn more_ways_ui(&mut self, ui: &mut Ui) -> bool {
+        let mut changed = false;
+        ui::legend(ui, "More ways to make a model");
+        kit::muted(ui, "Each is off until you tick it. A plan with a way the Forge can't run yet can be saved, but its purchase card won't start it.");
+        let methods = arr(&self.fv, "methods").to_vec();
+        let waiting = |id: &str| methods.iter().find(|m| s(m, "id") == id).map(|m| !b(m, "ready")).unwrap_or(true);
+        let made: Vec<(String, String)> = arr(&self.fv, "brains").iter().map(|m| (format!("forge:{}", s(m, "name")), format!("{} (made by the Forge)", s(m, "name")))).collect();
+        let m = &mut self.form.more;
+
+        changed |= ui::tick(ui, &mut m.blend, "Blend two models (shared-parent model blend)", "Keeps what both kept and mixes what both relearned. Both must be cut from the same parent.");
+        if m.blend {
+            if waiting("blend") { kit::muted(ui, "Waiting on the Forge: it can't blend yet."); }
+            ui.horizontal(|ui| { ui.label("Blend with"); changed |= kit::pick(ui, "forge-blend-with", &mut m.blend_with, &made, "(no models made by the Forge yet)"); });
+            changed |= ui::num_hint(ui, "Share of the second model", &mut m.blend_share, 0.1, 0.9, 0.05, "0.5 is an even blend.");
+        }
+
+        changed |= ui::tick(ui, &mut m.stitch, "Stitch models in as experts (Branch-Train-MiX)", "A new mixture-of-experts model whose experts are whole models, with a new router. It is always taught back after the stitch.");
+        if m.stitch {
+            if waiting("stitch") { kit::muted(ui, "Waiting on the Forge: it can't stitch yet."); }
+            if !made.is_empty() { changed |= kit::checks(ui, &made, &mut m.stitch_picked); }
+            changed |= ui::text(ui, "Models on Hugging Face (comma separated)", &mut m.stitch_more, "hf:owner/model-a, hf:owner/model-b", 600);
+            kit::muted(ui, "Two to eight models, with the same layer shapes.");
+        }
+
+        changed |= ui::tick(ui, &mut m.fewer, "Teach it to need fewer experts (reduced top-k routing fine-tune)", "Keeps a model sharp when a handheld runs it with only a few experts per word.");
+        if m.fewer {
+            if waiting("fewer") { kit::muted(ui, "Waiting on the Forge: it can't teach this yet."); }
+            changed |= ui::num(ui, "Experts per word to teach for", &mut m.fewer_k, 1.0, 64.0, 1.0);
+            changed |= ui::text(ui, "Also check it at (comma separated)", &mut m.fewer_check, "2, 4, 8", 40);
+        }
+        changed
+    }
+}
+
+/// What the brain worked out for training the whole model: whether the Forge can do it yet, and the cards it needs.
+fn need_ui(ui: &mut Ui, tr: &Value) {
+    use lightsmith_ui::widgets::{badge, Status};
+    ui.horizontal_wrapped(|ui| {
+        let (st, word) = if b(tr, "ready") { (Status::Ok, "Trainable") } else { (Status::Off, "Not yet trainable") };
+        badge(ui, st, word);
+        kit::muted(ui, &format!("{} ({})", s(tr, "familyName"), s(tr, "wayName")));
+    });
+    if kit::n(tr, "cards") > 0.0 {
+        kit::muted(ui, &format!("About {} GB of card memory: {} x {}{}, about ${} an hour.", kit::num_text(&tr["memory_gb"]), kit::num_text(&tr["cards"]), s(tr, "cardName"), if kit::n(tr, "cards") == 1.0 { "" } else { "s" }, kit::num_text(&tr["perHour"])));
     }
 }
 

@@ -1,0 +1,13 @@
+[package]
+name = "lightsmith-runpod-health"
+version = "0.1.0"
+edition = "2021"
+description = "Answers RunPod's worker health check for a Lamplight serverless worker: 204 while the model loads, 200 when ready."
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "lightsmith-runpod-health"
+path = "src/main.rs"
+
+[dependencies]

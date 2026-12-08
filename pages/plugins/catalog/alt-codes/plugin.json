@@ -1,9 +1,0 @@
-{
-  "id": "alt-codes",
-  "name": "Alt Codes",
-  "version": "1.0.0",
-  "permissions": ["files"],
-  "pages": ["pages/alt-codes.json"],
-  "description": "Find any character by name or code and copy it. On Windows, type any character anywhere: tap Right Ctrl, type its code, press Enter. Off until you turn it on.",
-  "credits": "Character names from the Unicode Character Database (Unicode License v3)."
-}

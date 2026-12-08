@@ -98,6 +98,8 @@ pub fn report_lines(x: &Value) -> Vec<String> {
     if let Some(f) = r.get("folded").filter(|f| f.is_object()) {
         out.push(format!("Expert merging, not pruning: {} experts were merged into the {} kept per layer. It has not been fine-tuned back yet, so benchmark it beside a plain prune at the same size.", kit::num_text(&f["experts"]), kit::num_text(&f["kept"])));
     }
+    let drift = kit::drift_line(&r["drift"]);
+    if !drift.is_empty() { out.push(drift); }
     // The Forge's home ways (lab-home-ways.js homeReportHtml).
     let layers_span = |a: &Value| { let l = a.as_array().cloned().unwrap_or_default(); format!("{} to {}", l.first().map(kit::num_text).unwrap_or_default(), l.last().map(kit::num_text).unwrap_or_default()) };
     if kind == "refusals-try" {

@@ -1,12 +1,18 @@
 # pages/chat: code map
 
-The Chat page on the brain's local API.
+The chat page, one crate (`lightsmith-page-chat`): the chat list, the conversation with its reasoning panels and
+approval cards, the composer, voice, and the chat memory meter with Size. It talks to the brain's local API only.
 
-| Where | What |
-|---|---|
-| `src/lib.rs` `ChatPage` | The page: brain calls, `open_chat`, `new_chat`, edit, redo, delete, undo, save as a test; `finds` lists chats for Find anything |
-| `src/model.rs` | State with no drawing: chat list, Effort, attachments, reasoning panel (`Think`), approval cards (`CardState`), message menu, history |
-| `src/view.rs` | Draws the page: chat list, conversation, cards, composer |
-| `src/voice.rs` | Read aloud playback and dictation recording |
-| `tests/fake_brain.rs` | The page against a fake HTTP brain |
-| `tests/live_bob.rs` | Against a running brain, by hand |
+| What | Where | Brain routes and events |
+|---|---|---|
+| The page: state, settings it reads, `open_chat`, `new_chat`, sending, stopping, cards, redo, edit, delete, Undo changes, save as a test, attachments; `finds` lists chats for Find anything | src/lib.rs `ChatPage` | GET /api/settings, /api/chats, /api/history, /api/turn-changes; POST /api/chat, /api/chat/redo, /api/approve, /api/stop, /api/refs, /api/turn-undo |
+| Size: the main chat's memory (`sessionCtx.normal`, None is Automatic), saved with the other sessions' sizes kept | src/lib.rs `ChatPage::set_size`; src/model.rs `SIZES`, `size_from`, `size_body`, `size_label`, `size_tip` | POST /api/settings { sessionCtx } |
+| The chat memory meter: how full the memory was on the last reply | src/model.rs `Fill`, `Conversation::fill`, `MEMORY_TIP`, `tokens_text` | the `chat-fill` event; `fill` on a saved answer in /api/history |
+| Conversation model, no drawing: messages, reasoning panels, cards, menu, history loading, events | src/model.rs `Conversation` | /api/events |
+| Drawing: chat list, header (title, memory meter, Size, status badge), messages, cards, composer (Attach, Effort, Read aloud, Dictate, Send, Stop) | src/view.rs `show`, `header`, `memory_meter`, `size_picker`, `composer`, `effort_picker` | |
+| Voice: playing replies, push-to-talk | src/voice.rs `Player`, `Recorder` | POST /api/speak, /api/transcribe |
+| Tests: the page against a fake brain, drawn headless; pictures with `LIGHTSMITH_SHOT_DIR=dir` | tests/fake_brain.rs (`pictures_of_the_page`), tests/common/ | |
+| A check by hand against a running Bob brain | tests/live_bob.rs | |
+
+The brain side of the chat memory (trimming old chat to fit Size): `brain/src/agent/MAP.md` and
+`docs/handoffs/chat-memory.md`.

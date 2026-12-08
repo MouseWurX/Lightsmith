@@ -353,6 +353,12 @@ pub(crate) fn ladder_table(rungs: &[Value]) -> Vec<Value> {
             o.insert("score".into(), or_null(r.get("score")));
             o.insert("tps".into(), or_null(r.get("tps")));
             o.insert("ppl".into(), or_null(r.get("ppl")));
+            // KLD and same top word, only on ladders that measured them against the full-size model's odds.
+            for k in ["kld", "sameTop"] {
+                if let Some(v) = r.get(k) {
+                    o.insert(k.into(), v.clone());
+                }
+            }
             o.insert("rel".into(), rel.map(js::num).unwrap_or(Value::Null));
             o.insert("verdict".into(), json!(verdict.unwrap_or_default()));
             o.insert("scoreDrop".into(), drop);
@@ -406,7 +412,12 @@ fn ladders(cfg: &Value) -> Vec<Value> {
             continue;
         }
         let rungs = l.get("rungs").filter(|v| truthy(Some(v))).and_then(Value::as_array).cloned().unwrap_or_default();
-        let rows = ladder_table(&rungs);
+        let mut rows = ladder_table(&rungs);
+        // The quality bar, on ladders Lightsmith measured against the full-size file (Bob's ladders read as before).
+        let base = l.get("basePpl").and_then(Value::as_f64);
+        if base.is_some() {
+            crate::lab_quality::bar_rows(&mut rows, base);
+        }
         let mut o = Map::new();
         o.insert("id".into(), l["id"].clone());
         o.insert("brain".into(), l["brain"].clone());
@@ -423,8 +434,16 @@ fn ladders(cfg: &Value) -> Vec<Value> {
         o.insert("rows".into(), json!(rows));
         o.insert("asked".into(), or(l.get("asked"), Value::Null));
         o.insert("notes".into(), or(l.get("notes"), json!([])));
-        // Node's key order: id, brain, when, state, deleted, diskGB, rows, saw, asked, notes.
-        let order = ["id", "brain", "when", "state", "deleted", "diskGB", "rows", "saw", "asked", "notes"];
+        if base.is_some() {
+            o.insert("bar".into(), json!({ "pass": crate::lab_quality::BAR.pass, "check": crate::lab_quality::BAR.check }));
+        }
+        for k in ["kldVs", "basePpl"] {
+            if let Some(v) = l.get(k).filter(|v| !v.is_null()) {
+                o.insert(k.into(), v.clone());
+            }
+        }
+        // Node's key order: id, brain, when, state, deleted, diskGB, rows, saw, asked, notes; then what Lightsmith adds.
+        let order = ["id", "brain", "when", "state", "deleted", "diskGB", "rows", "saw", "asked", "notes", "kldVs", "basePpl", "bar"];
         let mut ordered = Map::new();
         for k in order {
             if let Some(v) = o.shift_remove(k) {
@@ -510,7 +529,7 @@ pub fn get_lab(b: &Brain, _c: &Call) -> Reply {
     });
     let rest = json!({
         "buildMax": t["buildMax"], "officeOk": crate::setup::find_office(&cfg, m).is_some(), "brainEngine": be, "packs": t["packs"],
-        "myPacks": my_packs(&cfg), "pro": t["pro"], "scores": scoreboard(&cfg), "classes": t["classes"], "ladders": ladders(&cfg),
+        "myPacks": my_packs(&cfg), "heldOut": crate::lab_quality::held_out_view(&lab_dir(&cfg)), "pro": t["pro"], "scores": scoreboard(&cfg), "classes": t["classes"], "ladders": ladders(&cfg),
         "playMaxGB": t["playMaxGB"], "ladderSteps": t["ladder"].as_array().into_iter().flatten().map(|x| pick(x, &["type", "label"])).collect::<Vec<_>>(),
         "hardware": hardware_line(&cfg, m), "version": crate::catalog::version_label(), "mixWays": t["mixWays"],
         "layerChoices": t["layerChoices"], "kept": t["kept"], "homeMaxGB": t["playMaxGB"],

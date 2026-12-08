@@ -6,38 +6,63 @@ detail; this file links them all.
 
 ## Maps
 
-- [app/MAP.md](app/MAP.md): the main window, the rail and the page list.
-- [shell/MAP.md](shell/MAP.md): the contract between the window and its pages.
 - [brain/PORT.md](brain/PORT.md): the brain, route group by route group.
-- [brain/src/MAP.md](brain/src/MAP.md): the Rust brain's modules.
-- [brain/src/agent/MAP.md](brain/src/agent/MAP.md): the agent loop (the chat turn).
-- [brain/tests/MAP.md](brain/tests/MAP.md): the brain's tests, parity homes and goldens.
-- [pages/activity/MAP.md](pages/activity/MAP.md): Activity: tasks, the model's state, downloads.
-- [pages/help/MAP.md](pages/help/MAP.md): Help (F1) and Find anything (Ctrl+K).
-- [pages/files/MAP.md](pages/files/MAP.md): Files: made files and the References shelf.
-- [pages/models/MAP.md](pages/models/MAP.md): Models: catalog with fit, downloads, models on this computer, roles.
-- [pages/tools/MAP.md](pages/tools/MAP.md): Tools and Routines.
-- [pages/plugins/MAP.md](pages/plugins/MAP.md): Plugins: the host and every plugin view.
-- [pages/settings/MAP.md](pages/settings/MAP.md): Settings: forms, panels, first-run setup.
-- [ui/src/MAP.md](ui/src/MAP.md): the design system and themes.
+- [app/MAP.md](app/MAP.md)
+- [brain/skills/MAP.md](brain/skills/MAP.md): brain/skills: the built-in skills.
+- [brain/src/MAP.md](brain/src/MAP.md)
+- [brain/src/agent/MAP.md](brain/src/agent/MAP.md): The chat turn: Node map and Rust port.
+- [brain/tests/MAP.md](brain/tests/MAP.md)
+- [cloud/runpod-worker/MAP.md](cloud/runpod-worker/MAP.md)
+- [model-lab/MAP.md](model-lab/MAP.md)
+- [pages/activity/MAP.md](pages/activity/MAP.md)
+- [pages/chat/MAP.md](pages/chat/MAP.md)
+- [pages/files/MAP.md](pages/files/MAP.md): Files page.
+- [pages/help/MAP.md](pages/help/MAP.md)
+- [pages/lab/MAP.md](pages/lab/MAP.md)
+- [pages/models/MAP.md](pages/models/MAP.md): Models page.
+- [pages/plugins/MAP.md](pages/plugins/MAP.md): Plugins.
+- [pages/settings/MAP.md](pages/settings/MAP.md): Settings page.
+- [pages/tools/MAP.md](pages/tools/MAP.md)
+- [shell/MAP.md](shell/MAP.md)
+- [tools/npc-queue/MAP.md](tools/npc-queue/MAP.md)
+- [ui/src/MAP.md](ui/src/MAP.md): Lightsmith UI (design system).
 
 ## Handoffs
 
 One per pull request in [docs/handoffs/](docs/handoffs/):
 
-- [bob-parity.md](docs/handoffs/bob-parity.md): the gap list and the Activity page (#29).
-- [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): brain port slice 6, the Lab's job runner (#30).
-- [chat-memory.md](docs/handoffs/chat-memory.md): trim old chat, never stop (#33).
-- [everyday-plugin.md](docs/handoffs/everyday-plugin.md): the Everyday plugin (#36).
-- [find-and-help.md](docs/handoffs/find-and-help.md): Find anything and Help (#40).
-- [files-page.md](docs/handoffs/files-page.md): the Files page (#38).
-- [models-page.md](docs/handoffs/models-page.md): the Models page (#41).
-- [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): no needless brain swaps in One brain mode (#32).
-- [settings-forms.md](docs/handoffs/settings-forms.md): Settings forms instead of raw JSON (#39).
-- [settings-panels.md](docs/handoffs/settings-panels.md): Back up or restore, Health and Pair a phone panels (#45).
-- [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (#47).
-- [tacco-alt-codes.md](docs/handoffs/tacco-alt-codes.md): TACCO and Alt Codes plugins (#34).
-- [tools-routines.md](docs/handoffs/tools-routines.md): the Tools and Routines pages (#44).
+- [between-projects.md](docs/handoffs/between-projects.md): Between projects: Models, Lightsmith, Lamplight.
+- [bob-parity.md](docs/handoffs/bob-parity.md): Bob parity (gap list and the Activity page).
+- [brain-port-lab-run5.md](docs/handoffs/brain-port-lab-run5.md): brain port lab-run5 (more Lab jobs).
+- [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
+- [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
+- [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
+- [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
+- [files-page.md](docs/handoffs/files-page.md): Files page.
+- [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
+- [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
+- [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
+- [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
+- [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.
+- [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
+- [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.
+- [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
+- [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
+- [models-page.md](docs/handoffs/models-page.md): Models page.
+- [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
+- [npc-queue.md](docs/handoffs/npc-queue.md): npc job queue and runner.
+- [one-brain-swaps.md](docs/handoffs/one-brain-swaps.md): needless brain swaps in One brain mode.
+- [qwen4-reasoning-effort.md](docs/handoffs/qwen4-reasoning-effort.md): Qwen 4 never thinks at its maximum.
+- [run-code.md](docs/handoffs/run-code.md): run_code (Code sandbox).
+- [run-lineage.md](docs/handoffs/run-lineage.md): Lab run comparison with lineage, and the lesson ledger.
+- [serverless-runpod.md](docs/handoffs/serverless-runpod.md): Big open models on RunPod serverless.
+- [settings-forms.md](docs/handoffs/settings-forms.md): settings forms (Bob parity workstream 7, part 1).
+- [settings-panels.md](docs/handoffs/settings-panels.md): settings panels (Bob parity workstream 7, part 2).
+- [settings-themes.md](docs/handoffs/settings-themes.md): window themes and custom themes (Bob parity workstream 7, part 3).
+- [skills.md](docs/handoffs/skills.md): Skills: short how-to-work guides the harness loads when a job needs them.
+- [tacco.md](docs/handoffs/tacco.md): TACCO (Star Citizen plugin).
+- [tools-routines.md](docs/handoffs/tools-routines.md): Tools page and Routines page (parity workstreams 9 and 10).
+- [web-search.md](docs/handoffs/web-search.md): Web search in the Rust brain.
 
 ## Where things live
 
@@ -118,6 +143,15 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/painter*.rs` | The picture engine's command lines and runs. |
 | `brain/src/outside.rs` | Every call to the outside world, so tests pass fakes. |
 | `brain/tests/` | Parity tests against Bob's brain (`parity.rs`, `golden/`, `homes/`) and the live loop tests. |
+
+## Other folders
+
+| Path | What it is |
+|---|---|
+| `brain/skills/` | The built-in skills (short how-to-work guides the harness loads); see its MAP.md. |
+| `cloud/runpod-worker/` | The RunPod serverless worker for big open models; see its MAP.md. |
+| `model-lab/` | The Forge: the runner for making models on rented GPUs; see its MAP.md. |
+| `tools/npc-queue/` | Windows scripts for the job queue on the home PC's graphics card (not part of the app build); see its MAP.md. |
 
 ## Repository
 
