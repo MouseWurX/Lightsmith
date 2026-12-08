@@ -957,7 +957,7 @@ impl Library {
         match what {
             "packs" => self.packs = body,
             "sources" => self.sources = body,
-            "get" | "folder" | "meaning" => { self.note = (Status::Busy, "Started. It runs in the background; you can close this.".into()); self.refresh(); }
+            "get" | "folder" | "meaning" | "facts" => { self.note = (Status::Busy, "Started. It runs in the background; you can close this.".into()); self.refresh(); }
             "remove" => { self.note = (Status::Ok, "Removed.".into()); self.refresh(); }
             _ => { self.note = (Status::Off, String::new()); self.refresh(); }
         }
@@ -984,7 +984,9 @@ impl Library {
         let mut toggle = None;
         let mut remove = None;
         let mut meaning = None;
+        let mut facts = None;
         let model = self.packs["embedModel"].as_str().unwrap_or("").to_string();
+        let rented = self.packs["rented"].clone();
         for p in &packs {
             ui.horizontal(|ui| {
                 let mut on = p["on"] == json!(true);
@@ -1009,6 +1011,17 @@ impl Library {
                             meaning = Some(st(p, "id"));
                         }
                     }
+                    if job["state"] == "done" { say(ui, Status::Ok, &st(job, "says")); }
+                    // Pull out facts: the rented brain reads the passages and writes the facts in them as a pack.
+                    let pid = st(p, "id");
+                    if !rented.is_null() && job["state"] != "busy" && p["kind"] != "benchmark" && !pid.ends_with("-facts") {
+                        ui.horizontal(|ui| {
+                            if button(ui, Kind::Secondary, None, "Pull out facts: try 200 passages").clicked() { facts = Some((pid.clone(), false)); }
+                            if button(ui, Kind::Ghost, None, "Pull out all facts").clicked() { facts = Some((pid.clone(), true)); }
+                        });
+                        let price = rented["perHour"].as_f64().map(|h| format!(", about ${h:.2} an hour while it runs")).unwrap_or_default();
+                        ui.label(RichText::new(format!("Uses {} on RunPod{price}. The passages are sent to that endpoint.", st(&rented, "name"))).size(SMALL).color(t.muted));
+                    }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let id = st(p, "id");
@@ -1021,6 +1034,7 @@ impl Library {
         }
         if let Some((id, on)) = toggle { self.out.push(post("switch", "/api/knowledge/packs/switch", json!({ "id": id, "on": on }))); }
         if let Some(id) = meaning { self.out.push(post("meaning", "/api/knowledge/packs/meaning", json!({ "id": id }))); }
+        if let Some((id, all)) = facts { self.out.push(post("facts", "/api/knowledge/packs/facts", json!({ "id": id, "all": all }))); }
         if let Some(id) = remove { self.confirm_remove = None; self.out.push(post("remove", "/api/knowledge/packs/remove", json!({ "id": id }))); }
 
         divider(ui);

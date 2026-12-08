@@ -159,12 +159,113 @@ pub fn extract(lib: &Path, src: &Pack, pieces: &[(String, String, String, String
     Ok(d)
 }
 
+/// How many passages a trial run reads ("Try 200 passages" in the Library).
+pub const TRIAL: usize = 200;
+
+/// The request for one passage, as Lamplight takes it: a doing step, so no thinking (the owner's Qwen 4 rule:
+/// `reasoning_effort` is always sent, "off" here; `enable_thinking: false` for other families). Temperature 0 so
+/// the same passage gives the same facts.
+pub fn body_for(prompt: &str) -> Value {
+    json!({
+        "messages": [{ "role": "user", "content": prompt }],
+        "temperature": 0.0,
+        "max_tokens": 2048,
+        "stream": true,
+        "reasoning_effort": "off",
+        "chat_template_kwargs": { "enable_thinking": false }
+    })
+}
+
+/// One passage through a remote brain (a rented Lamplight endpoint): the reply's text, or why it failed.
+pub fn ask_remote(fetch: &dyn crate::outside::Fetch, r: &crate::agent::remote::Remote, prompt: &str, stop: &std::sync::atomic::AtomicBool) -> Result<String, String> {
+    use crate::agent::stream::Fail;
+    match crate::agent::remote::chat(fetch, r, &body_for(prompt), stop, &mut |_| {}) {
+        Ok(out) => Ok(out.content),
+        Err(Fail::Stopped) => Err("stopped".into()),
+        Err(Fail::Lost(w)) | Err(Fail::Server(w)) => Err(w),
+    }
+}
+
+/// POST /api/knowledge/packs/facts {id, all}: reads a pack's passages with the rented brain (the serverless
+/// endpoint in the Rented brain slot) and builds `<id>-facts`. A trial reads the first TRIAL passages; `all: true`
+/// reads every one. Using the endpoint bills, so the month's limit is checked first, and the time is added to the
+/// rentals ledger. Local callers only.
+pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
+    if !c.local {
+        return crate::Reply::err(403, "Only this computer can build knowledge packs.");
+    }
+    let body = c.body.clone().unwrap_or(Value::Null);
+    let id = body.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+    let all = body.get("all") == Some(&json!(true));
+    let lib = crate::library::dir(&b.home);
+    if !crate::library::valid_id(&id) || !lib.join(&id).join("pack.json").is_file() {
+        return crate::Reply::err(400, "no such pack");
+    }
+    if id.ends_with("-facts") {
+        return crate::Reply::ok(json!({ "ok": false, "problems": ["This pack already holds facts."] }));
+    }
+    let Some(src) = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id) else { return crate::Reply::err(400, "no such pack") };
+    let (t, remote) = match crate::serverless::job_target(b) {
+        Ok(x) => x,
+        Err(why) => return crate::Reply::ok(json!({ "ok": false, "problems": [why] })),
+    };
+    if crate::library_get::busy(&id) {
+        return crate::Reply::ok(json!({ "ok": true, "id": id, "already": true }));
+    }
+    let cfg = b.cfg();
+    crate::library_get::say(&id, "busy", &crate::serverless::waking_line(&t));
+    let answer = json!({ "ok": true, "id": id });
+    std::thread::spawn(move || {
+        let fetch = crate::outside::Curl;
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let started = std::time::Instant::now();
+        let woke = crate::serverless::wake_with(&mut || crate::serverless::ping_via(&fetch, &t.base, &t.key), crate::serverless::WAKE_LIMIT, &|d| std::thread::sleep(d), &mut |_, _| {});
+        crate::serverless::record_chat(&cfg, &t, started.elapsed().as_millis() as f64, true);
+        if let crate::serverless::Woke::NotReady { why, .. } = woke {
+            crate::library_get::say(&id, "failed", &format!("{} did not start: {why}", t.name));
+            return;
+        }
+        let mut pieces: Vec<(String, String, String, String)> = match crate::library::pieces(&lib.join(&id)) {
+            Ok(p) => p.into_iter().map(|(a, b, c)| (a, b, c, src.source.clone())).collect(),
+            Err(e) => {
+                crate::library_get::say(&id, "failed", &e);
+                return;
+            }
+        };
+        if !all {
+            pieces.truncate(TRIAL);
+        }
+        let busy = std::time::Instant::now();
+        let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
+        let mut ask = |p: &str| ask_remote(&fetch, &remote, p, &stop);
+        let job = id.clone();
+        let r = extract(&lib, &src, &pieces, &mut ask, &today, &mut |n, of| crate::library_get::say(&job, "busy", &format!("Pulling out facts: passage {n} of {of}.")), &|| false);
+        crate::serverless::record_chat(&cfg, &t, busy.elapsed().as_millis() as f64, true);
+        match r {
+            Ok(d) => {
+                let failed = if d.failed > 0 { format!(" {} passages got no answer.", d.failed) } else { String::new() };
+                crate::library_get::say(&id, "done", &format!("{} facts from {} passages, {} where sources disagree. They are in the pack {}: facts.{failed}", d.entries, d.passages, d.conflicts, src.name));
+            }
+            Err(e) => crate::library_get::say(&id, "failed", &e),
+        }
+    });
+    crate::Reply::ok(answer)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn e(thing: &str, prop: &str, value: &str, unit: &str, piece: &str) -> Entry {
         Entry { thing: thing.into(), property: prop.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: piece.into(), source: "s".into() }
+    }
+
+    #[test]
+    fn each_passage_is_a_doing_step_with_thinking_off() {
+        let b = body_for("x");
+        assert_eq!(b["reasoning_effort"], "off");
+        assert_eq!(b["chat_template_kwargs"]["enable_thinking"], false);
+        assert_eq!(b["temperature"], 0.0);
     }
 
     #[test]

@@ -132,5 +132,7 @@ then the Wikipedia science sets.
 ## Structured facts (in progress)
 
 - `brain/src/library_facts.rs` (code map: brain/src/MAP.md): a brain reads each passage of a pack and writes entries (thing, property, value, unit, source). Entries about the same thing and property with different values are kept and flagged in `conflicts.jsonl`, never merged. The entries become the `<pack>-facts` pack, so lookup finds them by keyword or meaning.
-- Tested with a fake brain (3 tests). Not checked in the app.
-- Next: wire the brain the owner picks (decision pending: Ergo through a cloud API, Ergo on rented B200s, or a smaller brain on one H200), a Lab "Extract facts" button with a priced pilot, then lookup putting facts before passages. Spend nothing without the owner's OK.
+- The brain is the owner's pick (7 Dec): our own uncensored Qwen 4 35B-A3B (IQ4_XS GGUF), the same brain that will use the facts. It runs on a rented RunPod serverless endpoint (serverless.rs) with Lamplight 49 or later, which loads Qwen 4; the worker image bump belongs to the serverless thread.
+- Library panel: "Pull out facts: try 200 passages" and "Pull out all facts" on each pack, shown only when a serverless endpoint is in the Rented brain slot, with its name and hourly price. POST /api/knowledge/packs/facts {id, all}. It checks the month's rental limit, wakes the endpoint, sends each passage with reasoning_effort "off" and temperature 0, and adds the time to the rentals ledger.
+- Tested with a fake brain (4 tests). Not checked in the app; no real endpoint run yet.
+- Next: once the endpoint runs the owner's Qwen 4, a 200-passage trial after the owner's OK on the price; then lookup putting facts before passages.
