@@ -1,100 +1,100 @@
 {"id": "q001", "kind": "cargo", "question": "How much cargo, in SCU, does the M80 carry in Star Citizen?", "answer": "2 SCU", "number": 2.0, "fact": "ship-orig-m80"}
-{"id": "q002", "kind": "crew", "question": "What is the minimum crew of the MISC Freelancer DUR in Star Citizen?", "answer": "4", "number": 4.0, "fact": "ship-misc-freelancer-dur"}
+{"id": "q002", "kind": "crew", "question": "How many crew does it take to fill every seat on the MISC Freelancer DUR in Star Citizen?", "answer": "4", "number": 4.0, "fact": "ship-misc-freelancer-dur"}
 {"id": "q003", "kind": "maker", "question": "Which company makes the 600i Touring in Star Citizen?", "answer": "Origin Jumpworks", "number": null, "fact": "ship-orig-600i-touring"}
 {"id": "q004", "kind": "max", "question": "What is the top speed of the MISC Hull B in Star Citizen, in m/s?", "answer": "960 m/s", "number": 960.0, "fact": "ship-misc-hull-b"}
 {"id": "q005", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Avenger Titan Renegade hold in Star Citizen?", "answer": "0.6 SCU", "number": 0.6, "fact": "ship-aegs-avenger-titan-renegade"}
 {"id": "q006", "kind": "scm", "question": "What is the SCM speed of the Glaive in Star Citizen, in m/s?", "answer": "218 m/s", "number": 218.0, "fact": "ship-vncl-glaive"}
 {"id": "q007", "kind": "cargo", "question": "How much cargo, in SCU, does the MISC Freelancer MIS carry in Star Citizen?", "answer": "36 SCU", "number": 36.0, "fact": "ship-misc-freelancer-mis"}
-{"id": "q008", "kind": "crew", "question": "What is the minimum crew of the Apollo Triage in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-rsi-apollo-triage"}
+{"id": "q008", "kind": "crew", "question": "How many crew does it take to fill every seat on the Apollo Triage in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-rsi-apollo-triage"}
 {"id": "q009", "kind": "maker", "question": "Which company makes the Javelin in Star Citizen?", "answer": "Aegis Dynamics", "number": null, "fact": "ship-aegs-javelin"}
 {"id": "q010", "kind": "max", "question": "What is the top speed of the Galaxy in Star Citizen, in m/s?", "answer": "950 m/s", "number": 950.0, "fact": "ship-rsi-galaxy"}
 {"id": "q011", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Cutlass Black hold in Star Citizen?", "answer": "4.6 SCU", "number": 4.6, "fact": "ship-drak-cutlass-black"}
 {"id": "q012", "kind": "scm", "question": "What is the SCM speed of the MOTH in Star Citizen, in m/s?", "answer": "140 m/s", "number": 140.0, "fact": "ship-argo-moth"}
 {"id": "q013", "kind": "cargo", "question": "How much cargo, in SCU, does the Aurora Mk I ES carry in Star Citizen?", "answer": "3 SCU", "number": 3.0, "fact": "ship-rsi-aurora-gs-es"}
-{"id": "q014", "kind": "crew", "question": "What is the minimum crew of the ROC-DS in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-grin-roc-ds"}
+{"id": "q014", "kind": "crew", "question": "How many crew does it take to fill every seat on the ROC-DS in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-grin-roc-ds"}
 {"id": "q015", "kind": "maker", "question": "Which company makes the Tiburon in Star Citizen?", "answer": "Aegis Dynamics", "number": null, "fact": "ship-aegs-tiburon"}
 {"id": "q016", "kind": "max", "question": "What is the top speed of the Idris-M in Star Citizen, in m/s?", "answer": "850 m/s", "number": 850.0, "fact": "ship-aegs-idris-m"}
 {"id": "q017", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Gladiator hold in Star Citizen?", "answer": "1.1 SCU", "number": 1.1, "fact": "ship-anvl-gladiator"}
 {"id": "q018", "kind": "scm", "question": "What is the SCM speed of the Herald in Star Citizen, in m/s?", "answer": "245 m/s", "number": 245.0, "fact": "ship-drak-herald"}
 {"id": "q019", "kind": "cargo", "question": "How much cargo, in SCU, does the C2 Hercules Starlifter carry in Star Citizen?", "answer": "696 SCU", "number": 696.0, "fact": "ship-crus-starlifter-c2"}
-{"id": "q020", "kind": "crew", "question": "What is the minimum crew of the Idris-M in Star Citizen?", "answer": "22", "number": 22.0, "fact": "ship-aegs-idris-m"}
+{"id": "q020", "kind": "crew", "question": "How many crew does it take to fill every seat on the Idris-M in Star Citizen?", "answer": "22", "number": 22.0, "fact": "ship-aegs-idris-m"}
 {"id": "q021", "kind": "maker", "question": "Which company makes the MISC Starlite in Star Citizen?", "answer": "Musashi Industrial and Starflight Concern", "number": null, "fact": "ship-misc-starlite"}
 {"id": "q022", "kind": "max", "question": "What is the top speed of the Ares Star Fighter Ion in Star Citizen, in m/s?", "answer": "1050 m/s", "number": 1050.0, "fact": "ship-crus-starfighter-ion"}
 {"id": "q023", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Hawk hold in Star Citizen?", "answer": "0.6 SCU", "number": 0.6, "fact": "ship-anvl-hawk"}
 {"id": "q024", "kind": "scm", "question": "What is the SCM speed of the Asgard in Star Citizen, in m/s?", "answer": "203 m/s", "number": 203.0, "fact": "ship-anvl-asgard"}
 {"id": "q025", "kind": "cargo", "question": "How much cargo, in SCU, does the Aurora Mk I MR carry in Star Citizen?", "answer": "3 SCU", "number": 3.0, "fact": "ship-rsi-aurora-gs-mr"}
-{"id": "q026", "kind": "crew", "question": "What is the minimum crew of the MPUV Tractor in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-argo-mpuv-1t"}
+{"id": "q026", "kind": "crew", "question": "How many crew does it take to fill every seat on the MPUV Tractor in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-argo-mpuv-1t"}
 {"id": "q027", "kind": "maker", "question": "Which company makes the Mercury Star Runner in Star Citizen?", "answer": "Crusader Industries", "number": null, "fact": "ship-crus-star-runner"}
 {"id": "q028", "kind": "max", "question": "What is the top speed of the A1 Spirit in Star Citizen, in m/s?", "answer": "1130 m/s", "number": 1130.0, "fact": "ship-crus-spirit-a1"}
 {"id": "q029", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Terrapin Medic hold in Star Citizen?", "answer": "1.4 SCU", "number": 1.4, "fact": "ship-anvl-terrapin-medic"}
 {"id": "q030", "kind": "scm", "question": "What is the SCM speed of the Gladius Valiant in Star Citizen, in m/s?", "answer": "226 m/s", "number": 226.0, "fact": "ship-aegs-gladius-valiant"}
 {"id": "q031", "kind": "cargo", "question": "How much cargo, in SCU, does the Vulture carry in Star Citizen?", "answer": "12 SCU", "number": 12.0, "fact": "ship-drak-vulture"}
-{"id": "q032", "kind": "crew", "question": "What is the minimum crew of the Cyclone RC in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-tmbl-cyclone-rc"}
+{"id": "q032", "kind": "crew", "question": "How many crew does it take to fill every seat on the Cyclone RC in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-tmbl-cyclone-rc"}
 {"id": "q033", "kind": "maker", "question": "Which company makes the 135c in Star Citizen?", "answer": "Origin Jumpworks", "number": null, "fact": "ship-orig-135c"}
 {"id": "q034", "kind": "max", "question": "What is the top speed of the Avenger Titan in Star Citizen, in m/s?", "answer": "1425 m/s", "number": 1425.0, "fact": "ship-aegs-avenger-titan"}
 {"id": "q035", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the L-21 Wolf hold in Star Citizen?", "answer": "0.6 SCU", "number": 0.6, "fact": "ship-krig-l21-wolf"}
 {"id": "q036", "kind": "scm", "question": "What is the SCM speed of the Prowler in Star Citizen, in m/s?", "answer": "212 m/s", "number": 212.0, "fact": "ship-espr-prowler"}
 {"id": "q037", "kind": "cargo", "question": "How much cargo, in SCU, does the MISC Freelancer carry in Star Citizen?", "answer": "66 SCU", "number": 66.0, "fact": "ship-misc-freelancer"}
-{"id": "q038", "kind": "crew", "question": "What is the minimum crew of the M2 Hercules Starlifter in Star Citizen?", "answer": "3", "number": 3.0, "fact": "ship-crus-starlifter-m2"}
+{"id": "q038", "kind": "crew", "question": "How many crew does it take to fill every seat on the M2 Hercules Starlifter in Star Citizen?", "answer": "3", "number": 3.0, "fact": "ship-crus-starlifter-m2"}
 {"id": "q039", "kind": "maker", "question": "Which company makes the MISC Hull B in Star Citizen?", "answer": "Musashi Industrial and Starflight Concern", "number": null, "fact": "ship-misc-hull-b"}
 {"id": "q040", "kind": "max", "question": "What is the top speed of the Sabre Raven EX in Star Citizen, in m/s?", "answer": "1320 m/s", "number": 1320.0, "fact": "ship-aegs-sabre-raven-ex"}
 {"id": "q041", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Guardian MX hold in Star Citizen?", "answer": "4.6 SCU", "number": 4.6, "fact": "ship-mrai-guardian-mx"}
 {"id": "q042", "kind": "scm", "question": "What is the SCM speed of the Razor in Star Citizen, in m/s?", "answer": "265 m/s", "number": 265.0, "fact": "ship-misc-razor"}
 {"id": "q043", "kind": "cargo", "question": "How much cargo, in SCU, does the Aurora Mk II carry in Star Citizen?", "answer": "2 SCU", "number": 2.0, "fact": "ship-rsi-aurora-mk2"}
-{"id": "q044", "kind": "crew", "question": "What is the minimum crew of the ATLS in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-argo-atls"}
+{"id": "q044", "kind": "crew", "question": "How many crew does it take to fill every seat on the ATLS in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-argo-atls"}
 {"id": "q045", "kind": "maker", "question": "Which company makes the 400i in Star Citizen?", "answer": "Origin Jumpworks", "number": null, "fact": "ship-orig-400i"}
 {"id": "q046", "kind": "max", "question": "What is the top speed of the 890 Jump in Star Citizen, in m/s?", "answer": "915 m/s", "number": 915.0, "fact": "ship-orig-890jump"}
 {"id": "q047", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the M2 Hercules Starlifter hold in Star Citizen?", "answer": "20.9 SCU", "number": 20.9, "fact": "ship-crus-starlifter-m2"}
 {"id": "q048", "kind": "scm", "question": "What is the SCM speed of the Constellation Mk V Centaurus in Star Citizen, in m/s?", "answer": "170 m/s", "number": 170.0, "fact": "ship-rsi-constellation-mk5-centaurus"}
 {"id": "q049", "kind": "cargo", "question": "How much cargo, in SCU, does the Cyclone carry in Star Citizen?", "answer": "1 SCU", "number": 1.0, "fact": "ship-tmbl-cyclone"}
-{"id": "q050", "kind": "crew", "question": "What is the minimum crew of the Hurricane in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-anvl-hurricane"}
+{"id": "q050", "kind": "crew", "question": "How many crew does it take to fill every seat on the Hurricane in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-anvl-hurricane"}
 {"id": "q051", "kind": "maker", "question": "Which company makes the Liberator in Star Citizen?", "answer": "Anvil Aerospace", "number": null, "fact": "ship-anvl-liberator"}
 {"id": "q052", "kind": "max", "question": "What is the top speed of the Constellation Mk IV Phoenix in Star Citizen, in m/s?", "answer": "995 m/s", "number": 995.0, "fact": "ship-rsi-constellation-phoenix"}
 {"id": "q053", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the 315p hold in Star Citizen?", "answer": "0.9 SCU", "number": 0.9, "fact": "ship-orig-315p"}
 {"id": "q054", "kind": "scm", "question": "What is the SCM speed of the C1 Spirit in Star Citizen, in m/s?", "answer": "204 m/s", "number": 204.0, "fact": "ship-crus-spirit-c1"}
 {"id": "q055", "kind": "cargo", "question": "How much cargo, in SCU, does the Hermes carry in Star Citizen?", "answer": "288 SCU", "number": 288.0, "fact": "ship-rsi-hermes"}
-{"id": "q056", "kind": "crew", "question": "What is the minimum crew of the Aurora Mk II in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-rsi-aurora-mk2"}
+{"id": "q056", "kind": "crew", "question": "How many crew does it take to fill every seat on the Aurora Mk II in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-rsi-aurora-mk2"}
 {"id": "q057", "kind": "maker", "question": "Which company makes the Cutlass Steel in Star Citizen?", "answer": "Drake Interplanetary", "number": null, "fact": "ship-drak-cutlass-steel"}
 {"id": "q058", "kind": "max", "question": "What is the top speed of the Talon in Star Citizen, in m/s?", "answer": "1190 m/s", "number": 1190.0, "fact": "ship-espr-talon"}
 {"id": "q059", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Mustang Gamma hold in Star Citizen?", "answer": "0.6 SCU", "number": 0.6, "fact": "ship-cnou-mustang-gamma"}
 {"id": "q060", "kind": "scm", "question": "What is the SCM speed of the San'tok.y\u0101i in Star Citizen, in m/s?", "answer": "227 m/s", "number": 227.0, "fact": "ship-xnaa-santokyai"}
 {"id": "q061", "kind": "cargo", "question": "How much cargo, in SCU, does the Cutlass Black carry in Star Citizen?", "answer": "46 SCU", "number": 46.0, "fact": "ship-drak-cutlass-black"}
-{"id": "q062", "kind": "crew", "question": "What is the minimum crew of the Golem in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-drak-golem"}
+{"id": "q062", "kind": "crew", "question": "How many crew does it take to fill every seat on the Golem in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-drak-golem"}
 {"id": "q063", "kind": "maker", "question": "Which company makes the Sabre Raven in Star Citizen?", "answer": "Aegis Dynamics", "number": null, "fact": "ship-aegs-sabre-raven"}
 {"id": "q064", "kind": "max", "question": "What is the top speed of the RAFT in Star Citizen, in m/s?", "answer": "990 m/s", "number": 990.0, "fact": "ship-argo-raft"}
 {"id": "q065", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the C8X Pisces Expedition hold in Star Citizen?", "answer": "0.9 SCU", "number": 0.9, "fact": "ship-anvl-c8x-pisces-expedition"}
 {"id": "q066", "kind": "scm", "question": "What is the SCM speed of the F8C Lightning in Star Citizen, in m/s?", "answer": "210 m/s", "number": 210.0, "fact": "ship-anvl-lightning-f8c"}
 {"id": "q067", "kind": "cargo", "question": "How much cargo, in SCU, does the Hammerhead carry in Star Citizen?", "answer": "64 SCU", "number": 64.0, "fact": "ship-aegs-hammerhead-gs"}
-{"id": "q068", "kind": "crew", "question": "What is the minimum crew of the F7C-M Super Hornet Mk II in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-anvl-hornet-f7cm-mk2"}
+{"id": "q068", "kind": "crew", "question": "How many crew does it take to fill every seat on the F7C-M Super Hornet Mk II in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-anvl-hornet-f7cm-mk2"}
 {"id": "q069", "kind": "maker", "question": "Which company makes the MISC Starlancer MAX in Star Citizen?", "answer": "Musashi Industrial and Starflight Concern", "number": null, "fact": "ship-misc-starlancer-max"}
 {"id": "q070", "kind": "max", "question": "What is the top speed of the 100i in Star Citizen, in m/s?", "answer": "1230 m/s", "number": 1230.0, "fact": "ship-orig-100i"}
 {"id": "q071", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Carrack Expedition hold in Star Citizen?", "answer": "20.9 SCU", "number": 20.9, "fact": "ship-anvl-carrack-expedition"}
 {"id": "q072", "kind": "scm", "question": "What is the SCM speed of the Mustang Alpha in Star Citizen, in m/s?", "answer": "228 m/s", "number": 228.0, "fact": "ship-cnou-mustang-alpha"}
 {"id": "q073", "kind": "cargo", "question": "How much cargo, in SCU, does the Idris-M carry in Star Citizen?", "answer": "1326 SCU", "number": 1326.0, "fact": "ship-aegs-idris-m"}
-{"id": "q074", "kind": "crew", "question": "What is the minimum crew of the MISC Starfarer in Star Citizen?", "answer": "7", "number": 7.0, "fact": "ship-misc-starfarer"}
+{"id": "q074", "kind": "crew", "question": "How many crew does it take to fill every seat on the MISC Starfarer in Star Citizen?", "answer": "7", "number": 7.0, "fact": "ship-misc-starfarer"}
 {"id": "q075", "kind": "maker", "question": "Which company makes the Mustang Beta in Star Citizen?", "answer": "Consolidated Outland", "number": null, "fact": "ship-cnou-mustang-beta"}
 {"id": "q076", "kind": "max", "question": "What is the top speed of the San'tok.y\u0101i in Star Citizen, in m/s?", "answer": "1161 m/s", "number": 1161.0, "fact": "ship-xnaa-santokyai"}
 {"id": "q077", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the MISC Freelancer MAX hold in Star Citizen?", "answer": "6.4 SCU", "number": 6.4, "fact": "ship-misc-freelancer-max"}
 {"id": "q078", "kind": "scm", "question": "What is the SCM speed of the F7C-M Hornet Heartseeker Mk II in Star Citizen, in m/s?", "answer": "215 m/s", "number": 215.0, "fact": "ship-anvl-hornet-f7cm-mk2-heartseeker"}
 {"id": "q079", "kind": "cargo", "question": "How much cargo, in SCU, does the Constellation Mk IV Aquila carry in Star Citizen?", "answer": "96 SCU", "number": 96.0, "fact": "ship-rsi-constellation-aquila-gs"}
-{"id": "q080", "kind": "crew", "question": "What is the minimum crew of the 85X Limited in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-orig-85x"}
+{"id": "q080", "kind": "crew", "question": "How many crew does it take to fill every seat on the 85X Limited in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-orig-85x"}
 {"id": "q081", "kind": "maker", "question": "Which company makes the Idris-M in Star Citizen?", "answer": "Aegis Dynamics", "number": null, "fact": "ship-aegs-idris-m"}
 {"id": "q082", "kind": "max", "question": "What is the top speed of the MISC Reliant Mako in Star Citizen, in m/s?", "answer": "1150 m/s", "number": 1150.0, "fact": "ship-misc-reliant-mako"}
 {"id": "q083", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the F7C Hornet Wildfire Mk I hold in Star Citizen?", "answer": "0.9 SCU", "number": 0.9, "fact": "ship-anvl-hornet-f7c-wildfire"}
 {"id": "q084", "kind": "scm", "question": "What is the SCM speed of the Constellation Mk IV Taurus in Star Citizen, in m/s?", "answer": "180 m/s", "number": 180.0, "fact": "ship-rsi-constellation-taurus"}
 {"id": "q085", "kind": "cargo", "question": "How much cargo, in SCU, does the CSV-SM carry in Star Citizen?", "answer": "4 SCU", "number": 4.0, "fact": "ship-argo-csv-cargo"}
-{"id": "q086", "kind": "crew", "question": "What is the minimum crew of the Paladin in Star Citizen?", "answer": "4", "number": 4.0, "fact": "ship-anvl-paladin"}
+{"id": "q086", "kind": "crew", "question": "How many crew does it take to fill every seat on the Paladin in Star Citizen?", "answer": "4", "number": 4.0, "fact": "ship-anvl-paladin"}
 {"id": "q087", "kind": "maker", "question": "Which company makes the Ursa Fortuna in Star Citizen?", "answer": "Roberts Space Industries", "number": null, "fact": "ship-rsi-ursa-rover-emerald"}
 {"id": "q088", "kind": "max", "question": "What is the top speed of the Fury in Star Citizen, in m/s?", "answer": "1263 m/s", "number": 1263.0, "fact": "ship-misc-fury"}
 {"id": "q089", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the S-65 Stingray hold in Star Citizen?", "answer": "0.9 SCU", "number": 0.9, "fact": "ship-krig-s65-stingray"}
 {"id": "q090", "kind": "scm", "question": "What is the SCM speed of the Fury LX in Star Citizen, in m/s?", "answer": "900 m/s", "number": 900.0, "fact": "ship-misc-fury-lx"}
 {"id": "q091", "kind": "cargo", "question": "How much cargo, in SCU, does the 100i carry in Star Citizen?", "answer": "2 SCU", "number": 2.0, "fact": "ship-orig-100i"}
-{"id": "q092", "kind": "crew", "question": "What is the minimum crew of the Skylark in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-rsi-skylark"}
+{"id": "q092", "kind": "crew", "question": "How many crew does it take to fill every seat on the Skylark in Star Citizen?", "answer": "1", "number": 1.0, "fact": "ship-rsi-skylark"}
 {"id": "q093", "kind": "maker", "question": "Which company makes the Arrow in Star Citizen?", "answer": "Anvil Aerospace", "number": null, "fact": "ship-anvl-arrow"}
 {"id": "q094", "kind": "max", "question": "What is the top speed of the Avenger Titan Renegade in Star Citizen, in m/s?", "answer": "1425 m/s", "number": 1425.0, "fact": "ship-aegs-avenger-titan-renegade"}
 {"id": "q095", "kind": "quantum", "question": "How much quantum fuel, in SCU, does the Vanguard Hoplite hold in Star Citizen?", "answer": "5.1 SCU", "number": 5.1, "fact": "ship-aegs-vanguard-hoplite"}
 {"id": "q096", "kind": "scm", "question": "What is the SCM speed of the Apollo Medivac in Star Citizen, in m/s?", "answer": "175 m/s", "number": 175.0, "fact": "ship-rsi-apollo-medivac"}
 {"id": "q097", "kind": "cargo", "question": "How much cargo, in SCU, does the C1 Spirit carry in Star Citizen?", "answer": "64 SCU", "number": 64.0, "fact": "ship-crus-spirit-c1"}
-{"id": "q098", "kind": "crew", "question": "What is the minimum crew of the MISC Reliant Kore in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-misc-reliant"}
+{"id": "q098", "kind": "crew", "question": "How many crew does it take to fill every seat on the MISC Reliant Kore in Star Citizen?", "answer": "2", "number": 2.0, "fact": "ship-misc-reliant"}
 {"id": "q099", "kind": "maker", "question": "Which company makes the ATLS in Star Citizen?", "answer": "Argo Astronautics", "number": null, "fact": "ship-argo-atls"}
 {"id": "q100", "kind": "max", "question": "What is the top speed of the Aurora Mk I SE in Star Citizen, in m/s?", "answer": "1200 m/s", "number": 1200.0, "fact": "ship-rsi-aurora-gs-se"}

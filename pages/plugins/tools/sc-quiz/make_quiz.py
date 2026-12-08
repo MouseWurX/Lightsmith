@@ -4,7 +4,7 @@
     python3 make_quiz.py SHIPS.jsonl OUT.jsonl [COUNT]
 
 Questions use only fields the game install confirmed against the wiki (docs/handoffs/knowledge-star-citizen.md):
-maker, cargo, SCM and top speed, minimum crew and quantum fuel. The pick is seeded, so the same file always gives
+maker, cargo, SCM and top speed, full crew (every seat filled) and quantum fuel. The pick is seeded, so the same file always gives
 the same quiz. Each line: id, question, answer (text), number (or null), fact (the fact id it came from).
 """
 import json
@@ -31,9 +31,9 @@ def questions(f):
         out.append(("scm", f"What is the SCM speed of the {name} in Star Citizen, in m/s?", f"{scm} m/s", float(scm)))
     if top:
         out.append(("max", f"What is the top speed of the {name} in Star Citizen, in m/s?", f"{top} m/s", float(top)))
-    crew = grab(t, r"Crew: (\d+)")
+    crew = grab(t, r"[Cc]rew: (\d+)")
     if crew:
-        out.append(("crew", f"What is the minimum crew of the {name} in Star Citizen?", crew, float(crew)))
+        out.append(("crew", f"How many crew does it take to fill every seat on the {name} in Star Citizen?", crew, float(crew)))
     qf = grab(t, r"Quantum fuel: ([\d,.]+) SCU")
     if qf:
         out.append(("quantum", f"How much quantum fuel, in SCU, does the {name} hold in Star Citizen?", f"{qf} SCU", float(qf)))

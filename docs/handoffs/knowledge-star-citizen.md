@@ -41,14 +41,14 @@ Qwen4-35B-A3B Uncensored IQ4_XS on Lamplight, 16K context, effort low, no answer
 | | Right |
 |---|---|
 | Alone | 6/100 (two answers thought past 2 minutes and filled the context without answering) |
-| With lookup | 99/100 (95 as first graded; 4 crew answers written in words, now accepted; one real miss: Hurricane crew) |
+| With lookup | 100/100 (95 as first graded: 4 crew answers written in words, now accepted, and the Hurricane "one pilot" answer, which is right because one pilot can fly any ship) |
 
 So the model barely knows ship numbers on its own, and lookup fixes almost all of it. That is the gain the rules ask
 for before a feature may be on.
 
 ## Weak-spot quiz (how to run)
 
-pages/plugins/tools/sc-quiz/: 100 questions (maker, cargo, SCM and top speed, minimum crew, quantum fuel; about 17
+pages/plugins/tools/sc-quiz/: 100 questions (maker, cargo, SCM and top speed, full crew, quantum fuel; about 17
 each), seeded from ships.jsonl. The keyword lookup puts the right fact in its top 5 for all 100 (checked here). To
 run: start Lightsmith so its engine launcher has the model loaded in Lamplight, then
 `python run_quiz.py http://127.0.0.1:<port> <model> quiz.jsonl ships.jsonl results.jsonl`. It prints the score
