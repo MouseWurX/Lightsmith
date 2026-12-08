@@ -28,7 +28,7 @@ fn view() -> Value {
         "asks": [{ "id": "A4", "what": "Load-time expert skip", "here": false }, { "id": "A11", "what": "Word-pair table row mask", "here": false }],
         "usage": [[5, 1, 9, 7, 0, 3, 2, 8], [2, 8, 0, 6, 1, 1, 1, 1]],
         "tools": { "quantize": true, "perplexity": true, "imatrix": true, "server": true },
-        "quickJobs": { "ids": ["a", "b"], "missing": ["b"] },
+        "quickJobs": { "ids": ["a", "b"], "missing": ["b"], "runnable": 1, "toolJobs": 0, "runner": false },
         "setting": { "version": 1, "parent": "ab", "base": { "method": "stock", "type": "Q8_0" } }, "hash": "0123456789abcdef",
         "plan": { "sizeGB": 35.6, "bitsPerWeight": 8.5, "problems": [], "notes": [], "picks": { "token_embd": "Q8_0", "blk.0.attn_q": "Q8_0", "blk.0.ffn_up_exps": "Q8_0" } },
         "run": { "hash": "0123456789abcdef", "drift": { "kld": 0.0012, "pm": 0.0001, "sameTop": 99.1, "sizeGB": 35.6 }, "verdict": { "drift": "same" }, "base": { "type": "Q8_0", "drift": { "kld": 0.0012, "pm": 0.0001, "sameTop": 99.1 } } },
@@ -141,6 +141,7 @@ fn every_card_draws_with_cells_open_and_two_compared() {
     v["runs"] = json!([]);
     v["run"] = Value::Null;
     v["plan"]["problems"] = json!(["Fill these pieces first: Q2_K."]);
+    v["quickJobs"] = json!({ "ids": ["a", "b"], "missing": ["a", "b"], "runnable": 0, "toolJobs": 2, "runner": false });
     h.brain.on("POST", "/api/lab/dials", v);
     h.tool.estimate = Value::Null;
     h.load();
