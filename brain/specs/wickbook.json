@@ -1,15 +1,160 @@
 {
   "id": "wickbook",
   "ready": false,
-  "version": "",
-  "waiting": "The WickBook coder comes from the Models project and is not in the Lab yet. The stock rungs work now; WickBook rungs open once the coder arrives.",
-  "stepLabel": "Code every part at one width (WickBook)",
-  "lessons": "none",
+  "version": "2026-12-07",
+  "waiting": "The WickBook coder (lab_wickbook.py) comes from the Models project and is not in the Lab yet. The form and the plan work now; Start opens once the coder arrives.",
+  "stepLabel": "Code the parts with WickBook",
+  "lessons": "required",
   "card": true,
-  "program": null,
-  "args": [],
-  "settings": [],
+  "program": {
+    "path": "squeeze/lab_wickbook.py",
+    "with": "python"
+  },
+  "args": [
+    "--model",
+    "{model}",
+    "--lessons",
+    "{lessons}",
+    "--quantize",
+    "{quantize}",
+    [
+      "--llamacpp",
+      "{llamacpp}"
+    ],
+    "--bits",
+    "{bits}",
+    "--plan",
+    "{plan}",
+    "--parts",
+    "{parts}",
+    "--base",
+    "{base}",
+    "--chunks",
+    "{chunks}",
+    "--work",
+    "{work}",
+    "--out",
+    "{out}",
+    "--report",
+    "{report}",
+    [
+      "{speedFirst?}",
+      "--widths",
+      "d4b8,d2b8",
+      "--shared-signs",
+      "true"
+    ]
+  ],
+  "settings": [
+    {
+      "id": "bits",
+      "label": "Bits a weight",
+      "kind": "choice",
+      "default": "2.0625",
+      "hint": "The size the coded parts may take, code books and row scales counted.",
+      "choices": [
+        {
+          "id": "1.75",
+          "label": "1.75 bits (size of IQ1_M)"
+        },
+        {
+          "id": "2.0625",
+          "label": "2.06 bits (size of IQ2_XXS)"
+        },
+        {
+          "id": "2.5",
+          "label": "2.5 bits"
+        },
+        {
+          "id": "3",
+          "label": "3 bits"
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "label": "Width picked",
+      "kind": "choice",
+      "default": "tile",
+      "hint": "Per 128-row tile is WickBook's design and spends the bits most carefully.",
+      "choices": [
+        {
+          "id": "tile",
+          "label": "Per 128-row tile"
+        },
+        {
+          "id": "part",
+          "label": "Per part"
+        }
+      ]
+    },
+    {
+      "id": "parts",
+      "label": "Parts to code",
+      "kind": "choice",
+      "default": "all",
+      "hint": "Attention and feed-forward is the usual choice.",
+      "choices": [
+        {
+          "id": "all",
+          "label": "Attention and feed-forward"
+        },
+        {
+          "id": "ffn",
+          "label": "All feed-forward"
+        },
+        {
+          "id": "down",
+          "label": "Feed-forward down"
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "label": "Type for the rest",
+      "kind": "choice",
+      "default": "Q8_0",
+      "hint": "The word table, the output and every part not coded keep this stock type.",
+      "choices": [
+        {
+          "id": "Q8_0",
+          "label": "Q8_0"
+        },
+        {
+          "id": "Q6_K",
+          "label": "Q6_K"
+        },
+        {
+          "id": "Q4_K_M",
+          "label": "Q4_K_M"
+        }
+      ]
+    },
+    {
+      "id": "chunks",
+      "label": "Lesson text read",
+      "kind": "number",
+      "min": 16,
+      "max": 512,
+      "step": 16,
+      "default": 128,
+      "unit": "chunks",
+      "hint": "Chunks of 512 tokens the model reads to measure each part. More is steadier and slower."
+    },
+    {
+      "id": "speedFirst",
+      "label": "Speed first",
+      "kind": "switch",
+      "default": false,
+      "hint": "Uses only the two widths the fast WickBook kernel runs (2 and 4 bits a weight) and one sign vector for parts that read the same input. Faster files, slightly more drift: unproven in our lab, as we have yet to test."
+    }
+  ],
   "notes": [
-    "A Quality dials rung: every part of the model coded at one width, written as one GGUF. The Lab passes {model}, {bits}, {out}, {report}, {work} and {imatrix} (empty when there is none)."
+    "Recipe from the Models project (Bob PR 475, app/model-lab/specs/wickbook.json); Speed first follows its SPEED.md.",
+    "WickBook is our own squeeze: small learned code books per part (4 weights an entry), a width from 1.5 to 6 bits for every 128-row tile, picked under one exact size.",
+    "Preview: the coded parts are stored back at full precision, so the file is full size and runs at full-size speed on any llama.cpp. It is for the drift check. The report gives the size the real file will have once Lamplight has the WickBook kernel.",
+    "Coding needs a graphics card for anything but small models.",
+    "Mixture-of-experts experts keep the type for the rest in this version.",
+    "Nothing measured yet: unproven in our lab, as we have yet to test."
   ]
 }

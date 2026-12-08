@@ -250,7 +250,8 @@ fn fill_one(a: &str, fields: &Map<String, Value>, empty: &mut bool) -> Result<St
     Ok(out)
 }
 
-/// The spec's arguments with every {field} filled. A group with an empty field is left out whole.
+/// The spec's arguments with every {field} filled. A group with an empty field is left out whole, and so is a group
+/// holding `{switch?}` when that switch is off (when it is on, that word adds nothing and the rest is kept).
 pub fn fill(args: &[Value], fields: &Map<String, Value>) -> Result<Vec<String>, String> {
     let mut out = vec![];
     for a in args {
@@ -263,7 +264,16 @@ pub fn fill(args: &[Value], fields: &Map<String, Value>) -> Result<Vec<String>, 
                 let mut empty = false;
                 let mut got = vec![];
                 for g in group {
-                    got.push(fill_one(&js::string_or_empty(Some(g)), fields, &mut empty)?);
+                    let t = js::string_or_empty(Some(g));
+                    // "{switch?}" is the group's condition: on, it adds no word; off, the group is left out.
+                    if let Some(k) = t.strip_prefix('{').and_then(|x| x.strip_suffix("?}")) {
+                        match fields.get(k) {
+                            Some(Value::Bool(on)) => empty |= !on,
+                            _ => return Err(format!("The recipe asks if {{{k}?}} is on, and the Lab gives no such switch.")),
+                        }
+                        continue;
+                    }
+                    got.push(fill_one(&t, fields, &mut empty)?);
                 }
                 if !empty {
                     out.extend(got);
@@ -500,6 +510,13 @@ mod tests {
         assert_eq!(a, ["--model", "/m/a.gguf", "--wiki=0.25", "--cuts", "true"]);
         assert!(fill(&[json!("{nope}")], &f).unwrap_err().contains("{nope}"));
         assert_eq!(fill(&[json!("a{b")], &f).unwrap(), ["a{b"]);
+        // A group with {switch?} is kept only while the switch is on, without the condition word.
+        let g = [json!("x"), json!(["{fast?}", "--widths", "d4b8,d2b8", "--shared-signs", "true"])];
+        f.insert("fast".into(), json!(false));
+        assert_eq!(fill(&g, &f).unwrap(), ["x"]);
+        f.insert("fast".into(), json!(true));
+        assert_eq!(fill(&g, &f).unwrap(), ["x", "--widths", "d4b8,d2b8", "--shared-signs", "true"]);
+        assert!(fill(&[json!(["{model?}", "a"])], &f).unwrap_err().contains("{model?}"));
     }
 
     #[test]
