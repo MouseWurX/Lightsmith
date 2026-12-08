@@ -51,7 +51,7 @@ as an estimate; the wake adds the idle timeout once.
 ## The worker
 
 [cloud/runpod-worker/](../cloud/runpod-worker/README.md) (kept in this repository, the owner's pick, 7 Dec 2026): an
-image with a Lamplight release as published (default Lamplight 48 over llama.cpp's `server-cuda-b12359` image), Lightsmith's small health answerer (RunPod wants 204 while loading;
+image with a Lamplight release as published (default Lamplight 48 over llama.cpp's `server-cuda13-v1.0.0-b12359-b1b770d` image (CUDA 13)), Lightsmith's small health answerer (RunPod wants 204 while loading;
 `llama-server` answers 503, so the answerer translates), and a start script (`--no-mmap`, `--no-webui`, nothing
 reported). Optional grow-load (`LOAD_GROW=1`, `MODEL_URL`): Lamplight PR 69 streams the model and answers once the
 shared core is in; used only once a Lamplight release has it. Ask A8 to Lamplight stays open: a 204 from Lamplight itself would make the
