@@ -904,25 +904,31 @@ mod tests {
 /// (library.rs), Topics or older chat); off by
 /// default, so a default home's requests are unchanged. Worked out once per run with the rest of the list.
 pub fn lookup_tool(env: &Env) -> Option<Value> {
-    if !crate::knowledge::tool_on(&env.cfg) {
-        return None;
-    }
+    // A plugin's own facts (TACCO's ships) are looked up whenever the plugin is installed: the quiz showed the gain
+    // (6/100 alone, 99/100 with lookup, Dec 8). The switch adds the library, Topics and older chat.
+    let all = crate::knowledge::tool_on(&env.cfg);
     let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&env.home));
-    let past = crate::knowledge::past_shelf(&env.home.data_dir);
-    let packs = crate::library::names_on(&crate::library::dir(&env.home), &env.cfg);
+    let past = if all { crate::knowledge::past_shelf(&env.home.data_dir) } else { std::sync::Arc::new(crate::knowledge::Shelf::default()) };
+    let packs = if all { crate::library::names_on(&crate::library::dir(&env.home), &env.cfg) } else { Vec::new() };
     if shelf.facts.is_empty() && past.facts.is_empty() && packs.is_empty() {
         return None;
     }
     let names: Vec<&str> = shelf.plugins.iter().map(|p| p.1.as_str()).collect();
-    let mut what = if names.is_empty() { String::new() } else { format!("facts installed with these plugins ({}), and ", names.join(", ")) };
+    let mut parts: Vec<String> = Vec::new();
     if !packs.is_empty() {
-        what = format!("reference knowledge (packs: {}), {what}", packs.join(", "));
+        parts.push(format!("reference knowledge (packs: {})", packs.join(", ")));
+    }
+    if !names.is_empty() {
+        parts.push(format!("facts installed with these plugins ({})", names.join(", ")));
+    }
+    if all {
+        parts.push("what was said in earlier chats and Topics that are no longer in view".into());
     }
     Some(tidy_schema(&json!({
         "type": "function",
         "function": {
             "name": "lookup",
-            "description": format!("Look up {what}what was said in earlier chats and Topics that are no longer in view. Use it before answering about those subjects or about past decisions. Say which game patch a fact is for. If it finds nothing, say you don't know."),
+            "description": format!("Look up {}. Use it before answering about those subjects{}. Say which game patch a fact is for. If it finds nothing, say you don't know.", parts.join(", and "), if all { " or about past decisions" } else { "" }),
             "parameters": { "type": "object", "properties": { "query": { "type": "string", "description": "What to look up, in a few key words (names, numbers)" } }, "required": ["query"] }
         }
     })))

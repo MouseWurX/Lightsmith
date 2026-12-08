@@ -51,8 +51,8 @@ Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
-Lightsmith's own, not part of Bob. Off by default twice over: the route group is off until switched on, and the model's
-tool needs `"knowledgeLookup": true` in settings.json.
+Lightsmith's own, not part of Bob. The model's `lookup` tool searches an installed plugin's facts with no switch (the Star Citizen quiz: 6/100 alone,
+99/100 with lookup); `"knowledgeLookup": true` adds the library, Topics and older chat.
 
 | File | What it holds |
 |---|---|
