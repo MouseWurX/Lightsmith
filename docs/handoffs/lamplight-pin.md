@@ -19,7 +19,7 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 
 ## Next
 
-1. Speed A/B on npc with Lamplight 49 (no MTP, then 1, 2, 3 guesses; 3 GB free-RAM guard, mmap on).
+1. Done: speed A/B on npc with Lamplight 49 (docs/handoffs/mtp.md, PR 43).
 2. The owner checks Qwen 4 in the real app on npc after the engine update (the Qwen 4 reasoning thread does this).
 3. Merge PR 43 with this (both touch `mtp_engine_ready`; this one's release-number gate wins).
 
@@ -30,3 +30,13 @@ Branch `claude/project-thread-yvgdpp-l48`, PR 77, from main.
 - `brain/src/engine/extras.rs` `QWEN4_MTP_FROM_BUILD`, `mtp_engine_ready`.
 - `brain/tests/MAP.md`: `mtp_args.rs`, `engine_installs.rs`.
 - `docs/decisions.md`: 2026-12-07 and 2026-12-08 entries.
+
+## Lamplight 50 (Dec 8)
+
+- Pin moved to `lamplight-50b12359`. Checksums: win-x64 `fd00a3d2...1ab0`, linux-x64 `2eb64128...faf6`; both
+  match the release's `.sha256` files and the hashes of the downloaded files. Test: `releases.rs`
+  `lamplight_50_is_the_pinned_engine`.
+- 50 adds `/health` 204 while loading behind `LAMPLIGHT_HEALTH_LOADING=204`; not set by Lightsmith yet.
+- Not changed: RunPod worker image (`ui/src/panels.rs` WORKER_IMAGE, cloud/runpod-worker) stays on 49.
+- Needs a person: install on a real machine through Settings, Engines, and load a model.
+
