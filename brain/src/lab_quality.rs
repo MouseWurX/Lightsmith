@@ -199,6 +199,18 @@ pub fn wiki_text(lab_dir: &Path, log: Log) -> Result<std::path::PathBuf, String>
     Ok(f)
 }
 
+/// A held-out line that is a tool job (JOBS-FORMAT.md: { id, set, kind: "tool-job", text_sha256, writer, scorer }),
+/// scored by its own scorer. These never go in the one-prompt pack; they wait for a tool-job runner.
+pub fn is_tool_job(l: &Value) -> bool {
+    l.get("kind") == Some(&json!("tool-job"))
+}
+
+/// How many of the listed ids are tool jobs in the held-out file.
+pub fn quick_tool_jobs(lab_dir: &Path, ids: &[String]) -> usize {
+    let text = std::fs::read_to_string(held_out_file(lab_dir)).unwrap_or_default();
+    text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter(|l| is_tool_job(l) && l.get("id").and_then(Value::as_str).is_some_and(|id| ids.iter().any(|x| x == id))).count()
+}
+
 /// The quick jobs as a pack (run_my_pack's shape), in the listed order: the held-out lines whose "id" is listed and
 /// that carry a check. Answers the pack and the listed ids it couldn't find (those make the result a fault).
 pub fn quick_pack(lab_dir: &Path, ids: &[String]) -> (Value, Vec<String>) {
@@ -207,7 +219,7 @@ pub fn quick_pack(lab_dir: &Path, ids: &[String]) -> (Value, Vec<String>) {
     let mut items = vec![];
     let mut missing = vec![];
     for id in ids {
-        let l = lines.iter().find(|l| l.get("id") == Some(&json!(id)));
+        let l = lines.iter().find(|l| l.get("id") == Some(&json!(id)) && !is_tool_job(l));
         let found = l.and_then(|l| {
             let q = ask_of(l)?;
             let check = l.get("check").and_then(Value::as_str).filter(|c| !c.is_empty())?;
@@ -363,6 +375,9 @@ pub fn held_out_pack(lab_dir: &Path) -> Option<Value> {
     let mut items = vec![];
     for line in text.lines() {
         let Ok(l) = serde_json::from_str::<Value>(line) else { continue };
+        if is_tool_job(&l) {
+            continue;
+        }
         let Some(q) = ask_of(&l) else { continue };
         jobs += 1;
         let check = l.get("check").and_then(Value::as_str).unwrap_or("");

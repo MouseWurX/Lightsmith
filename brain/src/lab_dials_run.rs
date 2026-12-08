@@ -329,6 +329,9 @@ fn bar_result(cfg: &Value, m: &Model, cache: &Cache, ty: &str, mt: &Meter, stop:
     Ok(v)
 }
 
+/// The Models project's server-path scorer (Bob specs/quality-dials/cut_drift.py, GPL-3.0-or-later).
+const CUT_DRIFT_PY: &str = include_str!("../specs/cut_drift.py");
+
 /// The cut's cost before Lamplight's A4 (SCORING.md section 2, the server path): the same file in Lamplight's
 /// llama-server with prompt odds on, scored by the cut-drift recipe without the cut and with it through the live
 /// mask. Answers { uncut, cut, cost } or None when the recipe isn't in the Lab yet.
@@ -338,6 +341,14 @@ fn cut_cost(b: &Brain, m: &Model, p: &Plan, cache: &Cache, file: &Path, server: 
     let spec = crate::lab_spec::spec(&cfg, "cut-drift")?;
     if !spec.ready {
         return Ok(None);
+    }
+    if spec.source == "built-in" {
+        // The Models project's cut_drift.py ships inside the Lab; the built-in spec finds it in <lab>/specs/.
+        let file = crate::lab_spec::specs_dir(&cfg).join("cut_drift.py");
+        if std::fs::read_to_string(&file).ok().as_deref() != Some(CUT_DRIFT_PY) {
+            std::fs::create_dir_all(crate::lab_spec::specs_dir(&cfg)).map_err(|e| e.to_string())?;
+            std::fs::write(&file, CUT_DRIFT_PY).map_err(|e| e.to_string())?;
+        }
     }
     let (exe, pre) = crate::lab_spec::program(&cfg, &b.machine, &spec)?;
     let srv = start_server(server, &js::ps(file), Serve { ctx: Some(2048), args: vec!["--prompt-odds-max".into(), "2048".into(), "-np".into(), "1".into()], ..Serve::default() }, env, stop, log)?;
@@ -570,7 +581,7 @@ fn start_jobs(b: &Brain, bd: &Value) -> Result<Value, String> {
     let ids = crate::lab_quality::quick_ids(&crate::lab_quality::quick_check(&dir));
     let (pack, missing) = crate::lab_quality::quick_pack(&dir, &ids);
     if js::number(pack.get("count")) == 0.0 {
-        return Err(format!("None of the {} quick-check jobs are in your held-out file with a check yet ({}).", ids.len(), js::ps(&crate::lab_quality::held_out_file(&dir))));
+        return Err(format!("Jobs not run: the {} quick-check jobs are tool jobs, scored by their own scorers, and the Lab has no tool-job runner yet. The quick check is drift only until it does.", ids.len()));
     }
     let lookup = get(&s, "lookup") == Some(&json!(true));
     let mask = (!p.cut.is_empty() && !eng.skip).then(|| dials::keep_list(&p.cut, m.experts(), m.layers()));

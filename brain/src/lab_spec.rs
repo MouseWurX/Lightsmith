@@ -456,7 +456,7 @@ mod tests {
         for (id, t) in BUILT_IN {
             let v: Value = serde_json::from_str(t).unwrap();
             let sp = Spec::parse(id, &v, "built-in").unwrap();
-            assert!(!sp.waiting.is_empty(), "{id} says what it waits for");
+            assert!(sp.ready || !sp.waiting.is_empty(), "{id} says what it waits for");
             assert!(!sp.step_label.is_empty(), "{id} has a step label");
         }
     }

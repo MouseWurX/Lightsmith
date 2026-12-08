@@ -47,6 +47,9 @@ pub const EXPERT_SKIP: &str = "LAMPLIGHT_EXPERT_SKIP";
 /// share of it kept (busiest first). Used when the engine's --help names LLAMA_TABLE_KEEP and LLAMA_TABLE_COUNT.
 pub const TABLE_KEEP: &str = "LLAMA_TABLE_KEEP";
 pub const TABLE_KEEP_TOP: &str = "LLAMA_TABLE_KEEP_TOP";
+/// Expert groups (Lamplight A3, PR 84 patch 0307) and row tiers (A5, 0310): the keys that turn them on.
+pub const EXPERT_GROUPS: &str = "LAMPLIGHT_EXPERT_GROUPS";
+pub const ROW_TIERS: &str = "LAMPLIGHT_ROW_TIERS";
 /// Per-row read counts of the word-pair table, written at a clean exit (Lamplight A11b): the ranking's source.
 pub const TABLE_COUNT: &str = "LLAMA_TABLE_COUNT";
 
@@ -57,11 +60,16 @@ pub struct Eng {
     pub skip: bool,
     /// The word-pair table's row mask (A11) and its row counts (A11b), both needed.
     pub tables: bool,
+    /// Expert groups, up to 8 types a layer (A3).
+    pub groups: bool,
+    /// Row tiers for the token and word-pair tables (A5).
+    pub tiers: bool,
 }
 
 impl Eng {
     pub fn of(help: Option<&str>) -> Eng {
-        Eng { skip: help.is_some_and(|h| h.contains(EXPERT_SKIP)), tables: help.is_some_and(|h| h.contains(TABLE_KEEP) && h.contains(TABLE_COUNT)) }
+        let has = |k: &str| help.is_some_and(|h| h.contains(k));
+        Eng { skip: has(EXPERT_SKIP), tables: has(TABLE_KEEP) && has(TABLE_COUNT), groups: has(EXPERT_GROUPS), tiers: has(ROW_TIERS) }
     }
     pub fn here(b: &Brain) -> Eng {
         Eng::of(engine_help(b).as_deref())
@@ -733,13 +741,16 @@ pub fn plan_view(p: &Plan) -> Value {
     })
 }
 
-/// What the quick jobs can run: the listed ids found in the held-out file with a check.
+/// What the quick jobs can run: the listed ids found in the held-out file as one-prompt jobs with a check. The 12
+/// are tool jobs (JOBS-FORMAT.md), which wait for a tool-job runner; until then the quick check is drift only and
+/// says "jobs not run".
 pub fn quick_jobs_view(cfg: &Value) -> Value {
     let dir = lab_dir(cfg);
     let qc = crate::lab_quality::quick_check(&dir);
     let ids = crate::lab_quality::quick_ids(&qc);
-    let (_, missing) = crate::lab_quality::quick_pack(&dir, &ids);
-    json!({ "ids": ids, "missing": missing, "version": qc.get("version").cloned().unwrap_or(Value::Null) })
+    let (pack, missing) = crate::lab_quality::quick_pack(&dir, &ids);
+    json!({ "ids": ids, "missing": missing, "runnable": pack["count"], "toolJobs": crate::lab_quality::quick_tool_jobs(&dir, &ids), "runner": false,
+            "version": qc.get("version").cloned().unwrap_or(Value::Null) })
 }
 
 /// POST /api/lab/dials { model, setting }: the models to choose from, or one model's dials.
@@ -781,7 +792,7 @@ pub fn view(b: &Brain, c: &Call) -> Reply {
         "parts": m.parts.iter().map(|p| json!({ "name": p.name, "kind": p.kind, "layer": p.layer, "experts": p.experts })).collect::<Vec<_>>(),
         "pieces": pieces,
         "specs": { "cache": spec_state(&cfg, "dials-cache"), "heal": spec_state(&cfg, "heal") },
-        "asks": ASKS.iter().map(|(id, what)| json!({ "id": id, "what": what, "here": (*id == "A4" && eng.skip) || (*id == "A11" && eng.tables) })).collect::<Vec<_>>(),
+        "asks": ASKS.iter().map(|(id, what)| json!({ "id": id, "what": what, "here": match *id { "A3" => eng.groups, "A4" => eng.skip, "A5" => eng.tiers, "A11" => eng.tables, _ => false } })).collect::<Vec<_>>(),
         "usage": usage.unwrap_or(Value::Null),
         "tools": { "quantize": tools("llama-quantize"), "perplexity": tools("llama-perplexity"), "imatrix": tools("llama-imatrix"), "server": tools("llama-server") },
         "quickJobs": quick_jobs_view(&cfg),
@@ -913,8 +924,9 @@ mod tests {
         let c = cuts(&json!({ "experts": { "cut": [{ "layer": 1, "expert": 3 }, { "layer": 1, "expert": 3 }, { "layer": 0, "expert": 0 }] } }));
         assert_eq!(keep_list(&c, 4, 2), json!([[1, 2, 3], [0, 1, 2]]));
         assert!(engine_skips(Some("env LAMPLIGHT_EXPERT_SKIP=<keep.json>")) && !engine_skips(None));
-        assert_eq!(Eng::of(Some("--table-keep FILE (env: LLAMA_TABLE_KEEP)")), Eng { skip: false, tables: false }, "the counts are needed too");
-        assert_eq!(Eng::of(Some("LLAMA_TABLE_KEEP LLAMA_TABLE_COUNT")), Eng { skip: false, tables: true });
+        assert_eq!(Eng::of(Some("--table-keep FILE (env: LLAMA_TABLE_KEEP)")), Eng::default(), "the counts are needed too");
+        assert_eq!(Eng::of(Some("LLAMA_TABLE_KEEP LLAMA_TABLE_COUNT")), Eng { tables: true, ..Eng::default() });
+        assert_eq!(Eng::of(Some("LAMPLIGHT_EXPERT_GROUPS=1 LAMPLIGHT_EXPERT_SKIP=keep.json LAMPLIGHT_ROW_TIERS=1")), Eng { skip: true, groups: true, tiers: true, tables: false });
         assert_eq!((keep_top(&json!({ "tables": { "keep_top": 20 } })), keep_top(&json!({ "tables": { "keep_top": 100 } }))), (Some(20), None));
         let counts: Vec<u8> = [0u32, 7, 2, 0, 7].iter().flat_map(|x| x.to_le_bytes()).collect();
         let rank: Vec<u32> = table_rank(&counts).chunks_exact(4).map(|x| u32::from_le_bytes(x.try_into().unwrap())).collect();
