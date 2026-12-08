@@ -20,10 +20,23 @@ both change `engine/args.rs` and this uses GUPPI's `Built.notes`.
 - Dec 8: Lamplight 49 carries the fix (patch 0300) and is Lightsmith's pinned engine (PR 77, merged). Qwen 4 uses
   MTP from Lamplight 49 on (`extras::QWEN4_MTP_FROM_BUILD = Some(49)`, Lamplight's own release number); on an older
   Lamplight a note says to update the engine. This branch now carries #31 refreshed with main (1cc576b), and main's PR 77; full verify passes.
-- Speed A/B on Lamplight 49 (uncensored IQ4_XS, the Q4_K_XL was removed): queued in the npc job queue, waiting for
-  the queue to resume. Results go in this file and the PR. Dec 8: the first queue entry asked for 20 GB RAM, which
-  npc (about 18 GB available, 3 GB floor) never has, so it is being re-queued with at most 15 GB; the 3 GB free-RAM
-  guard still stops a run that spills further.
+- Speed A/B on Lamplight 49, npc, Dec 7 10:39 PM Edmonton (npc job queue, 4.2 min, exit 0). Qwen 4 35B-A3B
+  Uncensored IQ4_XS (28.8 GB, about 15.5 GB on the card, the rest in RAM), 64K context, q8 cache, 300 tokens per
+  prompt, tokens a second:
+
+  | Setup | csv | fridge | story | mean | vs off | drafts kept |
+  |---|---|---|---|---|---|---|
+  | MTP off | 19.66 | 40.14 | 56.72 | 38.84 | 1.00x | - |
+  | MTP, 1 guess | 21.24 | 43.70 | 57.25 | 40.73 | 1.05x | 394/502 (78%) |
+  | MTP, 2 guesses | 23.37 | 42.99 | 53.38 | 39.91 | 1.03x | 490/809 (61%) |
+  | MTP, 3 guesses | 21.62 | 40.28 | 50.60 | 37.50 | 0.97x | 500/1182 (42%) |
+
+  One guess is best on this spilled load, and `table_guesses` already picks 1 when part of the model sits in RAM,
+  so no retune. Gain is small (5%) because the spilled experts, not the writing steps, set the pace. No errors, RAM
+  guard never tripped (lowest free RAM 3.3 GB), peak VRAM 15.6 GB. Open question: the words written differed from
+  MTP off on all three prompts in every MTP setup; speculative decoding should give the same words when sampling
+  is greedy, so either the test sampled with temperature or Lamplight's MTP path changes the output. Not yet
+  checked which; worth a Lamplight question if the test was greedy.
 - The engine Lightsmith and Bob install today (brain-engine-46b12359, build 12359) can't load Qwen 4 at all:
   "unknown pre-tokenizer type: 'qwen4'". next50 (build 12614) loads it.
 - Partial baseline on next50, no MTP, Bob's line: loaded in 22 s, 15.1 GB VRAM, about 46 tok/s on the first prompt;
@@ -50,11 +63,11 @@ For [MouseWurX/lamplight](https://github.com/MouseWurX/lamplight), under its own
 
 ## Next
 
-1. Done: the Lamplight request was handed over and 49 shipped the fix. Next is the A/B on npc (no MTP, then 1, 2, 3
-   guesses, 3 GB free-RAM guard with mmap on, as the owner approved).
+1. Done: Lamplight 49 shipped the fix; A/B on npc done (above). Check whether the test sampled greedily, to settle
+   the different-words question.
 2. The owner reviews (launcher change) and checks it in the real app on npc.
 3. Show `Built.notes` in the chat (same open work as GUPPI's notes, docs/guppi.md).
-4. If npc numbers show 1 vs 2 guesses differ from `table_guesses`, retune it there.
+4. Done: npc numbers agree with `table_guesses` (1 guess when the model spills to RAM).
 
 ## Code map locations
 
