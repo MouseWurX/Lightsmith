@@ -107,7 +107,7 @@ impl Find {
                 ui.add_space(SPACE[1]);
             }
             for (n, item) in results.iter().enumerate() {
-                let (rect, row) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::click());
+                let (rect, row) = ui.allocate_exact_size(Vec2::new(width, CONTROL), Sense::click());
                 if row.hovered() && ui.input(|i| i.pointer.delta() != Vec2::ZERO) { self.at = n; }
                 let on = n == self.at;
                 if on { ui.painter().rect_filled(rect, CornerRadius::same(RADIUS_CONTROL), t.surface2); }

@@ -23,7 +23,7 @@ pub fn button(ui: &mut Ui, kind: Kind, icon_name: Option<&str>, label: &str) -> 
     };
     let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(BODY), text);
     let icon_w = if icon_name.is_some() { ICON_SMALL + SPACE[1] } else { 0.0 };
-    let size = Vec2::new(galley.size().x + icon_w + SPACE[3] * 2.0, 32.0);
+    let size = Vec2::new(galley.size().x + icon_w + SPACE[2] * 2.0, CONTROL);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
         let hover = resp.hovered() && ui.is_enabled();

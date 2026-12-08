@@ -6,7 +6,7 @@ pages own those.
 | What | Where |
 |---|---|
 | Fonts, theme install, theme lookup | `lib.rs` (`fonts`, `install`, `set_theme`, `theme_of`) |
-| Colours, type sizes, spacing, radii | `tokens.rs` (`Theme`, `TYPE`, `SPACE`, `RADIUS_*`) |
+| Colours, type sizes (13 pt body), spacing, radii, icon and control sizes | `tokens.rs` (`Theme`, `TYPE`, `SPACE`, `RADIUS_*`, `ICON*`, `CONTROL`) |
 | Themes: built-in list, Bob theme ids, custom themes (`style.custom`), contrast checks | `themes.rs` (`BUILT_IN`, `resolve`, `choices`, `Theme::from_colors`, `contrast_problems`, `new_id`) |
 | Line icons (from `line-icons.js`) | `icons.rs` |
 | Components: button, switch, badge, setting row, connector row, heading, search, wizard card | `widgets.rs` |
