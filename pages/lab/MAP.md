@@ -27,7 +27,9 @@ Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictur
 | Lesson ledger (training/heal split, passed/failed, use in runs, never-train) | src/tools/steps.rs `ledger_row` | /api/lab/lineage |
 | Model provenance (what the model's file says, safety check, Hugging Face ancestry, Lab runs) and Compare's "Came from" row | src/tools/steps/provenance.rs; src/tools/steps.rs `Steps::provenance`, `look_up` | /api/lab/lineage (`models`), POST /api/lab/provenance/lookup |
 
-Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger` and
+| Release staging: pick models, release name, repo, prepared by, recommended settings; staged releases with versions, parts and cards | src/tools/stage.rs `Stage` | GET/POST /api/lab/stage |
+
+Tests: tests/stage.rs (picture: `SHOTS=dir cargo test --release -p lightsmith-page-lab --test stage -- --ignored`), tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger` and
 `steps_show_model_provenance_and_look_it_up`); picture: `SHOTS=dir cargo test --release -p lightsmith-page-lab --test lineage_shot -- --ignored`.
 
 ## Measure (quality checks)

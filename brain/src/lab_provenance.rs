@@ -161,6 +161,11 @@ fn safety(m: &Map<String, Value>, facts: &Value) -> Value {
     })
 }
 
+/// The file name a model's saved look-up and facts use in <lab>/provenance (without the ending).
+pub fn slot_of(name: &str) -> String {
+    slot(name)
+}
+
 /// A name safe as a file name in <lab>/provenance (the model's file name, other characters as "_").
 fn slot(name: &str) -> String {
     let t: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).take(120).collect();
