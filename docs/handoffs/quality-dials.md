@@ -22,7 +22,8 @@ nothing has run on a real model or card.
 - **Setting**: the spec's shape (setting.schema.json): `base`, `groups` (attn, linattn, ffn, experts, layer:N,
   kind:K), `parts`, `experts.cut`, `tables`, `heal`, `lookup`. Most specific wins (base, groups in order, tables,
   parts). Hash: sha256 of the canonical JSON (keys sorted, no spaces) without name and note, first 16 hex
-  (`lab_dials::setting_hash`). `tables.keep_top` (word-pair rows kept, Lamplight A11) is in Models' schema since 8 Dec.
+  (`lab_dials::setting_hash`). Lightsmith adds `tables.keep_top` (word-pair rows kept, Lamplight A11); Models may want
+  it in the schema.
 - **Cache** `<lab>/dials/<parent sha256, first 16>/`: manifest.json, pieces.json, `pieces/stock/<TYPE>/<part>.bin`,
   `hess/imatrix.gguf`, `ref/quick.kld` + `ref/quick.json` (text sha256 pinned), `ref/bar/<TYPE>.json` (whole-file
   drift and jobs), `runs/<hash>.json`, `sweeps/<id>.json`. `<lab>/dials/parents.json` remembers each parent's sha256 by
@@ -36,16 +37,12 @@ nothing has run on a real model or card.
   the size) are measured once each; the verdict is closer / same / further with margin max(2 x combined ±, 10% of the
   bar). A new drift stops one still running; the screen starts one about a second after the dials stop.
 - **Quick jobs** (`dials-jobs`): the 12 ids in `quick-check.json` (built-in copy in `brain/specs/`, a copy in
-  `<lab>/specs/` wins). They are tool jobs (held-out lines `{id, set, kind:"tool-job", text_sha256, writer, scorer}`,
-  Models, 8 Dec 9:10 PM), scored by their own scorers; the Lab has no tool-job runner yet, so the screen says "Jobs
-  not run" and the quick check is drift only. Tool-job lines are kept out of every one-prompt pack. The one-prompt
-  path (lines with id, prompt, check, a) still works and writes the JOBS-FORMAT result with the drop / fault / ok
-  verdict; the tool-job runner is the next piece.
+  `<lab>/specs/` wins), found by `id` in the held-out file. Runs on the bar file once, then the setting. Result in the
+  JOBS-FORMAT shape; verdict drop / fault / ok; result finalist / drop / not measured.
 - **Cut experts**: with `LAMPLIGHT_EXPERT_SKIP` in the engine's --help, the keep file goes to every program (exact).
-  Before that, the drift is the uncut file, and the cut's cost comes from the server path (SCORING.md section 2): Brain
-  Engine with `--prompt-odds-max 2048`, then Models' `cut_drift.py` twice (uncut, cut). The recipe is built in
-  (`brain/specs/cut-drift.json` and `cut_drift.py`, GPL-3.0-or-later, copied from Bob PR 477; written to `<lab>/specs/`
-  when used; needs Python with numpy). The jobs get the cut through Brain Engine's live mask (0001).
+  Before that, the drift is the uncut file, and the cut's cost comes from the server path (SCORING.md section 2) via
+  the `cut-drift` recipe (`brain/specs/cut-drift.json`, ready:false). The jobs get the cut through Brain Engine's live
+  mask (0001).
 - **Word-pair rows** (A11/A11b): with LLAMA_TABLE_KEEP and LLAMA_TABLE_COUNT in --help, the parent runs once with
   LLAMA_TABLE_COUNT; rows ranked by reads (`ref/table-rank.u32`); `LLAMA_TABLE_KEEP_TOP=P` per setting. A
   `table-keep` sweep measures 50/20/5%.
@@ -58,9 +55,8 @@ nothing has run on a real model or card.
 | What | On whom |
 |---|---|
 | WickBook and trellis pieces, the predicted map, heal of a setting | Models: dials_cache.py (wickbook/trellis stages, Bob PRs 473/475), heal recipe; WickBook gates |
-| A tool-job runner for the 12 quick jobs | Lightsmith (next) |
-| A real run of cut_drift.py | Lamplight 0015 prompt odds in a release; only checked against a stand-in |
-| Load-time expert skip A4 (LAMPLIGHT_EXPERT_SKIP=keep.json), expert groups A3 (LAMPLIGHT_EXPERT_GROUPS=1), row tiers A5 (LAMPLIGHT_ROW_TIERS=1), WickBook experts A2 | Lamplight PR 84 (off by default) in a release; the screen marks each when --help names it |
+| The cut-drift recipe in the Lab (cut_drift.py, needs numpy) | Models: ship it as a recipe; Lamplight 0015 prompt odds in the release |
+| Load-time expert skip A4, expert groups A3, row tiers A5 | Lamplight PR 84 (off by default) in a release |
 | Row mask A11, counts A11b | Lamplight PR 83 in a release |
 | Bits per expert (A2/A3), merged experts, word-pair tiers (A5) | Lightsmith, once the engine and pieces are there |
 | Rental sweeps (Forge pod step plus a plan with its cost) | Not built; needs the owner's go |

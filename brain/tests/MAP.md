@@ -10,6 +10,7 @@ against fakes on this computer, never the internet or the real machine.
 | `live.rs` | The live chat loop (`agent::live`) against the same recordings: requests, events, saved chats, the older file, Undo records. Deliberate differences from Node: `deliberate` (thinking on Max), `CHUNK_TRIM` (chat trimmed in chunks). |
 | `checks.rs` | The loop's guards against Node's own answers (`golden/checks.json`). |
 | `engine_args.rs`, `engine_life.rs`, `engine_installs.rs` | The engine's command line, its start, wait and stop with a fake server, and installs against a fake GitHub (`engine/`). |
+| `mtp_args.rs` | MTP on the command line: Qwen 4's head is asked only of Lamplight 49 and later; older ones crash on it (`extras::QWEN4_MTP_FROM_BUILD`). |
 | `memory_ladder_live.rs` | The memory ladder against a real llama-server; skipped unless `LIGHTSMITH_TEST_SERVER` and `LIGHTSMITH_TEST_BRAIN` are set. |
 | `model_safety.rs` | Blocked uploaders and unsafe chat templates refused before the engine starts. |
 | `downloads.rs` | The model shop's downloads against a fake Hugging Face. |

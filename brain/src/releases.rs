@@ -282,6 +282,26 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    /// Dec 8 2026: Lamplight 49 (Qwen 4 support released) from its own repository, under its release names,
+    /// checked against the release's .sha256 files; its build number reads as 49 so every "from Lamplight N" gate holds.
+    #[test]
+    fn lamplight_49_is_the_pinned_engine() {
+        let mut m = Machine::test();
+        for (platform, file, print) in [
+            ("win32", "lamplight-49b12359-win-x64.zip", "sha256:c5d80089d0ba8859f7ff1749b7d8963d1249cdbe757257af6d0bdf7c5aa2b6e3"),
+            ("linux", "lamplight-49b12359-linux-x64.tar.gz", "sha256:cae5f51f2a9a0eeabb9bbd9c9d5830269228c90e705e9f2307d4626813eb572f"),
+        ] {
+            m.platform = platform.into();
+            m.arch = "x64".into();
+            assert_eq!(brain_engine_pin(&m), Some(("lamplight-49b12359".to_string(), print.to_string())));
+            let e = engine_for(&m, "brainengine").unwrap();
+            assert_eq!((e["repo"].as_str(), e["tag"].as_str()), (Some("MouseWurX/Lamplight"), Some("lamplight-49b12359")));
+            let re = regex::Regex::new(e["other"][0].as_str().unwrap()).unwrap();
+            assert!(re.is_match(file) && !re.is_match(&format!("{file}.sha256")), "{platform}: {re}");
+        }
+        assert_eq!(crate::engine::args::be_number("lamplight-49b12359"), 49);
+    }
+
     struct Gh {
         pages: Vec<(String, u16, Value)>,
         asked: Mutex<Vec<String>>,
@@ -353,7 +373,7 @@ mod tests {
         let linux = machine("linux", None);
         let e = engine_for(&linux, "brainengine").unwrap();
         let tag = e["tag"].as_str().unwrap().to_string();
-        let url = format!("https://api.github.com/repos/MouseWurX/Bob/releases/tags/{tag}");
+        let url = format!("https://api.github.com/repos/MouseWurX/Lamplight/releases/tags/{tag}");
         let gh = Gh { pages: vec![(url.clone(), 200, json!({ "tag_name": tag, "assets": [{ "name": format!("{tag}-linux-x64.tar.gz"), "updated_at": "2020-01-01T00:00:00Z", "id": 1, "size": 2 }] }))], asked: Mutex::new(vec![]) };
         let v = latest_engine(&cfg, &linux, &gh, "brainengine", false).unwrap();
         // No marker but the program is there: its file time stands in, so only a file uploaded after it is newer.

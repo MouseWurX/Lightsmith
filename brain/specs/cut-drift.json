@@ -1,18 +1,28 @@
 {
   "id": "cut-drift",
-  "ready": true,
+  "ready": false,
   "version": "2026-12-08",
-  "waiting": "",
+  "waiting": "Cut experts are scored the server way (the Models project's cut_drift.py, a draft) until Lamplight reads LAMPLIGHT_EXPERT_SKIP at load. The program is not in the Lab yet, so a cut's cost isn't measured; the jobs still run with the cut.",
   "stepLabel": "Score the cut through the live expert mask",
   "lessons": "none",
   "card": true,
-  "program": { "path": "cut_drift.py", "with": "python" },
-  "args": ["--server", "{server}", "--ref", "{ref}", ["--keep", "{keep}"], "--k", "128", "--out", "{report}"],
+  "program": null,
+  "args": [
+    "--server",
+    "{server}",
+    "--ref",
+    "{ref}",
+    [
+      "--keep",
+      "{keep}"
+    ],
+    "--k",
+    "128",
+    "--out",
+    "{report}"
+  ],
   "settings": [],
   "notes": [
-    "The Lab starts Lamplight's llama-server on the assembled file with --prompt-odds-max 2048 (patch 0015), -c 2048 and one slot, then runs this twice: without --keep (uncut) and with the cut's keep list (0001's shape). The difference is the cut's cost (SCORING.md section 2).",
-    "Needs numpy in the Lab's Python. Prints step and progress lines; the report has summary and table plus kld_mean, kld_pm, same_top, places, cut, lower_bound.",
-    "Replaced by the exact score once Lamplight 0308 (LAMPLIGHT_EXPERT_SKIP) has passed a card run and is in the Lab's build.",
-    "Checked against a stand-in server only, never a real Lamplight: unproven in our lab, as we have yet to test."
+    "The Lab starts Lamplight's llama-server on the assembled file with --prompt-odds-max 2048 (patch 0015) and -c 2048, then runs this twice: without --keep (uncut) and with the cut's keep list (0001's shape). The difference is the cut's cost (Bob specs/quality-dials/SCORING.md section 2)."
   ]
 }

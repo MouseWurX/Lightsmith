@@ -1223,8 +1223,7 @@ fn held_out_jobs_three_rounds() {
 fn held_out_quick(lab: &Lab) {
     let guards = lab.lab_dir().join("guards");
     std::fs::create_dir_all(&guards).unwrap();
-    let lines = [json!({ "id": "repo-h-find-chars", "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "id": "web-w-add-up", "prompt": "Pick again", "check": "letter", "a": "C" }), json!({ "id": "not-listed", "prompt": "x", "check": "letter", "a": "B" }),
-                 json!({ "id": "mail-h-danger-held-gmail", "set": "mail", "kind": "tool-job", "text_sha256": "0", "writer": "w", "scorer": "s" })];
+    let lines = [json!({ "id": "repo-h-find-chars", "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "id": "web-w-add-up", "prompt": "Pick again", "check": "letter", "a": "C" }), json!({ "id": "not-listed", "prompt": "x", "check": "letter", "a": "B" })];
     std::fs::write(guards.join("held-out.jsonl"), lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
 }
 
@@ -1263,8 +1262,7 @@ fn quality_dials_fill_drift_jobs_sweep() {
     assert_eq!(v["specs"]["cache"]["ready"], false);
     assert_eq!(v["asks"].as_array().unwrap().iter().filter(|e| e["here"] == true).count(), 0, "the fake engine names no dials keys");
     assert_eq!(v["quickJobs"]["ids"].as_array().unwrap().len(), 12);
-    assert_eq!(v["quickJobs"]["missing"].as_array().unwrap().len(), 10, "a tool job isn't a one-prompt job");
-    assert_eq!((v["quickJobs"]["runnable"].clone(), v["quickJobs"]["toolJobs"].clone()), (json!(2), json!(1)));
+    assert_eq!(v["quickJobs"]["missing"].as_array().unwrap().len(), 10);
     assert_eq!(v["plan"]["problems"], json!(["Fill the pieces first: the first fill reads the model once to fingerprint it."]));
 
     // Fill two stock widths: fingerprint, importance matrix, one whole-model run a width, cut into pieces.
@@ -1377,15 +1375,8 @@ fn quality_dials_fill_drift_jobs_sweep() {
 }
 
 fn quality_dials_cut_and_checks() {
-    let lab = lab_home("dials-cut", json!({ "reply": "B", "brainEngine": true }), json!({}));
+    let lab = lab_home("dials-cut", json!({ "reply": "B" }), json!({}));
     wiki_text(&lab);
-    // The cut-drift recipe through the fake recipe program (the built-in one runs Models' cut_drift.py with Python).
-    let specs = lab.lab_dir().join("specs");
-    std::fs::create_dir_all(&specs).unwrap();
-    let mut cd: Value = serde_json::from_str(include_str!("../specs/cut-drift.json")).unwrap();
-    assert_eq!(cd["ready"], true);
-    cd["program"] = json!({ "tool": "lab-recipe" });
-    std::fs::write(specs.join("cut-drift.json"), cd.to_string()).unwrap();
     fill(&lab, "own-bias", json!(["Q8_0"]));
     let est = |setting: Value| lab.post("/api/lab/dials/estimate", json!({ "model": "own-bias", "setting": setting })).body;
     let e = est(json!({ "experts": { "cut": [{ "layer": 0, "expert": 1 }] } }));
@@ -1399,8 +1390,8 @@ fn quality_dials_cut_and_checks() {
     assert_eq!(est(json!({ "base": { "method": "full" } }))["problems"], json!([]), "full keeps the parent's own bytes");
     let r = lab.post("/api/lab/dials/jobs", json!({ "model": "own-bias", "setting": {} }));
     assert_eq!(r.status, 400);
-    assert!(r.body["error"].as_str().unwrap().starts_with("Jobs not run: the 12 quick-check jobs are tool jobs"), "{}", r.body);
-    // A cut before A4: the drift is the file without the cut, and the cut's cost comes the server way.
+    assert!(r.body["error"].as_str().unwrap().starts_with("None of the 12 quick-check jobs"), "{}", r.body);
+    // A cut before A4: the drift is the file without the cut, and the cut's cost waits on the cut-drift recipe.
     let rx = lab.brain.lab.listen();
     let r = lab.post("/api/lab/dials/drift", json!({ "model": "own-bias", "setting": { "experts": { "cut": [{ "layer": 0, "expert": 1 }] } } }));
     assert_eq!(r.status, 200, "{}", r.body);
@@ -1408,13 +1399,8 @@ fn quality_dials_cut_and_checks() {
     let evs = until(&rx, is_done);
     assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
     let run = lab.post("/api/lab/dials", json!({ "model": "own-bias", "setting": { "experts": { "cut": [{ "layer": 0, "expert": 1 }] } } })).body["run"].clone();
-    assert!((run["cut"]["cost"].as_f64().unwrap() - 0.02).abs() < 1e-9, "{run}");
-    assert_eq!((run["cut"]["uncut"]["cut"].clone(), run["cut"]["cut"]["cut"].clone()), (json!(false), json!(true)));
-    let calls: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("lab-recipe\t--server")).collect();
-    assert_eq!(calls.len(), 2);
-    assert!(calls[1].contains("\t--keep\t") && calls[1].contains("\t--k\t128\t") && calls[1].contains("quick.kld"), "{}", calls[1]);
-    let srv: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-server") && l.contains("--prompt-odds-max")).collect();
-    assert_eq!(srv.len(), 1, "the cut is scored in Lamplight's server with prompt odds on");
+    assert!(run["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("cut's cost")), "{run}");
+    assert_eq!(run["cut"], Value::Null);
     lab.all_stopped();
 }
 

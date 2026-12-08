@@ -6,7 +6,9 @@
 #   MODEL_PATH       the GGUF file, or its first part for a split model. When empty, the first .gguf found under
 #                    MODEL_DIR is used (a split model's -00001-of- part first).
 #   MODEL_DIR        where to look when MODEL_PATH is empty (default /runpod-volume, RunPod's network volume and
-#                    cached models).
+#                    cached models; Lightsmith sets the cached model's folder).
+#   MODEL_FILE       with MODEL_DIR: the file's name to look for there (for a model with several quants), or the
+#                    first part's name of a split model.
 #   CONTEXT          context length in tokens (default 32768).
 #   GPU_LAYERS       layers on the card (default 999: all).
 #   LAMPLIGHT_ARGS   any more llama-server arguments.
@@ -19,7 +21,7 @@
 #   PORT, PORT_HEALTH, HEALTH_CHECK_PATH: see the health answerer (defaults 8080, 8081, /ping).
 #   LAMPLIGHT_HEALTH_LOADING=204 (set by default): Lamplight with patch 0303 answers its /health with 204 while
 #                    loading. With PORT_HEALTH equal to PORT and HEALTH_CHECK_PATH=/health, RunPod asks llama-server
-#                    directly and the health answerer is not started. Lamplight 48 lacks 0303: keep the defaults.
+#                    directly and the health answerer is not started. Lamplight 48 and 49 lack 0303: keep the defaults.
 set -eu
 
 PORT="${PORT:-8080}"
@@ -41,6 +43,12 @@ fi
 model="${model:-${MODEL_PATH:-}}"
 if [ -z "$model" ]; then
   dir="${MODEL_DIR:-/runpod-volume}"
+  if [ -n "${MODEL_FILE:-}" ]; then
+    model="$(find "$dir" -name "$MODEL_FILE" 2>/dev/null | sort | head -n 1)"
+    [ -n "$model" ] || { echo "No $MODEL_FILE under $dir." >&2; exit 1; }
+  fi
+fi
+if [ -z "$model" ]; then
   model="$(find "$dir" -name '*-00001-of-*.gguf' 2>/dev/null | sort | head -n 1)"
   [ -n "$model" ] || model="$(find "$dir" -name '*.gguf' ! -name 'mmproj*' 2>/dev/null | sort | head -n 1)"
 fi
