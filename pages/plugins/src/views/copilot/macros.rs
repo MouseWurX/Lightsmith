@@ -472,7 +472,11 @@ pub mod tests {
     }
 
     fn wait_for(f: impl Fn() -> bool) {
-        let until = Instant::now() + Duration::from_secs(10);
+        wait_within(Duration::from_secs(10), f)
+    }
+
+    fn wait_within(limit: Duration, f: impl Fn() -> bool) {
+        let until = Instant::now() + limit;
         while !f() { assert!(Instant::now() < until, "timed out"); std::thread::sleep(Duration::from_millis(10)); }
     }
 
@@ -622,7 +626,10 @@ pub mod tests {
         let screen = FakeScreen { log: fake.log.clone(), ships: vec![] };
         let h = Hands::start_with(fake.clone(), screen, || None, Box::new(move |t| s.lock().unwrap().push(t.to_string())), || {}, Limiter::default());
         h.send(Job::Target("aurora".into()));
-        wait_for(|| !said.lock().unwrap().is_empty());
+        // A name that never shows takes every press on both cycle keys: at least 2 x MAX_PRESSES x (TAP_MS + SETTLE_MS),
+        // about 7.5 s, which a slow CI runner's sleeps can stretch past a flat 10 s. Wait for that, plus room.
+        let cycle = Duration::from_millis(2 * target::MAX_PRESSES as u64 * (TAP_MS + SETTLE_MS));
+        wait_within(cycle * 2 + Duration::from_secs(10), || !said.lock().unwrap().is_empty());
         assert_eq!(said.lock().unwrap()[0], "No aurora on the scope");
     }
 }
