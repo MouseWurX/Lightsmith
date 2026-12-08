@@ -104,7 +104,7 @@ fn about_55_switches_show_on_a_fresh_profile_and_every_other_setting_is_still_re
         w.screen.section = id.into();
         shown += w.screen.visible().iter().filter(|r| r["type"] == "switch" && !r["advanced"].as_bool().unwrap_or(false)).count();
     }
-    assert!((50..=58).contains(&shown), "{} switches show", shown);
+    assert!((50..=60).contains(&shown), "{} switches show", shown); // 58 on main, plus GUPPI's two (docs/guppi.md)
     // Every setting is found by search under its new or old name.
     for r in w.screen.catalog.clone().iter().filter(|r| r["type"] != "merge") {
         w.screen.query = r["label"].as_str().unwrap().to_string();
