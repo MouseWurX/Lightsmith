@@ -1418,7 +1418,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
     set!("lockSecrets", not_off);
     set!("webSearch", on);
     set!(crate::cloud_brains::SWITCH, on);
-    set!(crate::knowledge::SWITCH, on);
+    set!(crate::knowledge::SWITCH, not_off);
     // The knowledge library's ticked-off packs (library.rs): only {"<pack id>": false} is kept.
     set!("knowledgePacks", |v: Option<&Value>| {
         let mut o = Map::new();

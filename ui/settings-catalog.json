@@ -2553,7 +2553,7 @@
       "label": "Look up knowledge",
       "description": "Lets the model search your knowledge library, plugin facts and older chats before it answers. Benchmark runs made with this on are knowledge system tests, not the model's own score.",
       "type": "switch",
-      "default": false,
+      "default": true,
       "was": "New in Lightsmith"
     },
     {

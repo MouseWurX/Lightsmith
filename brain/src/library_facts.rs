@@ -195,8 +195,32 @@ pub fn ask_remote(fetch: &dyn crate::outside::Fetch, r: &crate::agent::remote::R
     }
 }
 
-/// POST /api/knowledge/packs/facts {id, all}: reads a pack's passages with the rented brain (the serverless
-/// endpoint in the Rented brain slot) and builds `<id>-facts`. A trial reads the first TRIAL passages; `all: true`
+/// One passage through a Lamplight server on this computer (the Lab's own, on `port`): the reply's text.
+pub fn ask_local(port: u16, prompt: &str, stop: &std::sync::atomic::AtomicBool) -> Result<String, String> {
+    use crate::agent::stream::{self, Fail, Wait};
+    match stream::chat(port, &body_for(prompt).to_string(), &Wait::default(), stop, &mut |_| {}) {
+        Ok(out) => Ok(out.content),
+        Err(Fail::Stopped) => Err("stopped".into()),
+        Err(Fail::Lost(w)) | Err(Fail::Server(w)) => Err(w),
+    }
+}
+
+/// The local brain's model file for `here` runs: the chat brain (models.bob) when it is a model on this computer.
+fn local_gguf(cfg: &Value) -> Result<String, String> {
+    let model = cfg["models"]["bob"].as_str().unwrap_or("").trim().to_string();
+    if model.is_empty() || crate::serverless::is_serverless(&model) || crate::cloud_brains::is_cloud(&model) {
+        return Err("Pick a brain on this computer as your main brain first (Models).".into());
+    }
+    let f = crate::engine::args::resolve(cfg, &model)?;
+    if !f.gguf.is_file() {
+        return Err(format!("The model file for {model} wasn't found."));
+    }
+    Ok(f.gguf.to_string_lossy().into_owned())
+}
+
+/// POST /api/knowledge/packs/facts {id, all, here}: reads a pack's passages with the rented brain (the serverless
+/// endpoint in the Rented brain slot), or with `here: true` with your main brain on this computer (a Lab server of its
+/// own, like the Lab's tests; free, but it holds the card while it runs), and builds `<id>-facts`. A trial reads the first TRIAL passages; `all: true`
 /// reads every one. Using the endpoint bills, so the month's limit is checked first, and the time is added to the
 /// rentals ledger. Local callers only.
 pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
@@ -206,6 +230,7 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     let body = c.body.clone().unwrap_or(Value::Null);
     let id = body.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     let all = body.get("all") == Some(&json!(true));
+    let here = body.get("here") == Some(&json!(true));
     let lib = crate::library::dir(&b.home);
     if !crate::library::valid_id(&id) || !lib.join(&id).join("pack.json").is_file() {
         return crate::Reply::err(400, "no such pack");
@@ -214,6 +239,9 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
         return crate::Reply::ok(json!({ "ok": false, "problems": ["This pack already holds facts."] }));
     }
     let Some(src) = crate::library::packs(&lib).0.into_iter().find(|p| p.id == id) else { return crate::Reply::err(400, "no such pack") };
+    if here {
+        return facts_here(b, id, all, lib, src);
+    }
     let (t, remote) = match crate::serverless::job_target(b) {
         Ok(x) => x,
         Err(why) => return crate::Reply::ok(json!({ "ok": false, "problems": [why] })),
@@ -262,12 +290,74 @@ pub fn post_facts(b: &crate::Brain, c: &crate::Call) -> crate::Reply {
     crate::Reply::ok(answer)
 }
 
+/// Pull out facts with the main brain on this computer: a Lab server of its own for the run, stopped after.
+fn facts_here(b: &crate::Brain, id: String, all: bool, lib: std::path::PathBuf, src: Pack) -> crate::Reply {
+    let cfg = b.cfg();
+    let gguf = match local_gguf(&cfg) {
+        Ok(g) => g,
+        Err(why) => return crate::Reply::ok(json!({ "ok": false, "problems": [why] })),
+    };
+    if crate::library_get::busy(&id) {
+        return crate::Reply::ok(json!({ "ok": true, "id": id, "already": true }));
+    }
+    let rules = rules(&cfg, &b.home);
+    let exe = crate::lab_view::tool(&cfg, &b.machine, "llama-server").path;
+    let env = crate::lab_run::child_env(b);
+    crate::library_get::say(&id, "busy", "Loading your brain on this computer");
+    let answer = json!({ "ok": true, "id": id });
+    std::thread::spawn(move || {
+        let stop = crate::lab_cut::Signal::default();
+        let log = |_: &str| {};
+        let srv = match crate::lab_run::start_server(&exe, &gguf, crate::lab_run::Serve { ctx: Some(8192), args: vec!["-np".into(), "1".into()], ..Default::default() }, &env, &stop, &log) {
+            Ok(s) => s,
+            Err(e) => {
+                crate::library_get::say(&id, "failed", &format!("Your brain didn't load: {e}"));
+                return;
+            }
+        };
+        let mut pieces: Vec<(String, String, String, String)> = match crate::library::pieces(&lib.join(&id)) {
+            Ok(p) => p.into_iter().map(|(a, b, c)| (a, b, c, src.source.clone())).collect(),
+            Err(e) => {
+                crate::library_get::say(&id, "failed", &e);
+                return;
+            }
+        };
+        if !all {
+            pieces.truncate(TRIAL);
+        }
+        let started = std::time::Instant::now();
+        let today = crate::agent::run_tools::ymd(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0));
+        let port = srv.port;
+        let mut ask = |p: &str| ask_local(port, p, stop.flag());
+        let job = id.clone();
+        let r = extract(&lib, &src, &rules, &pieces, &mut ask, &today, &mut |n, of| crate::library_get::say(&job, "busy", &format!("Pulling out facts on this computer: passage {n} of {of}.")), &|| false);
+        drop(srv);
+        let mins = started.elapsed().as_secs_f64() / 60.0;
+        match r {
+            Ok(d) => {
+                let failed = if d.failed > 0 { format!(" {} passages got no answer.", d.failed) } else { String::new() };
+                crate::library_get::say(&id, "done", &format!("{} facts from {} passages in {mins:.0} minutes, {} where sources disagree. They are in the pack {}: facts.{failed}", d.entries, d.passages, d.conflicts, src.name));
+            }
+            Err(e) => crate::library_get::say(&id, "failed", &e),
+        }
+    });
+    crate::Reply::ok(answer)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn e(thing: &str, prop: &str, value: &str, unit: &str, piece: &str) -> Entry {
         Entry { thing: thing.into(), property: prop.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: piece.into(), source: "s".into() }
+    }
+
+    #[test]
+    fn here_needs_a_brain_on_this_computer() {
+        for m in ["", "serverless:abc", "cloud:deepseek-chat"] {
+            let cfg = serde_json::json!({ "models": { "bob": m } });
+            assert!(super::local_gguf(&cfg).unwrap_err().contains("brain on this computer"), "{m}");
+        }
     }
 
     #[test]
