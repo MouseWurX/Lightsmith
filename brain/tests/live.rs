@@ -86,6 +86,24 @@ const REFUSED: &[(&str, &str)] = &[];
 /// than Node's.
 const CHUNK_TRIM: &[&str] = &["history-trim"];
 
+/// Bob's moment with the cat, the sentence Node adds after the moot's opening line ("... Slower, more careful. Patches
+/// is asleep on the warm part of the server rack."): left out of Lightsmith on purpose (owner, Dec 8), so it is cut
+/// from Node's recorded text before comparing.
+const MOOT_END: &str = "Slower, more careful.";
+
+/// `v` with the cat sentence cut from every moot opening line (MOOT_END).
+fn without_cat(v: &Value) -> Value {
+    match v {
+        Value::String(t) if t.contains("calls a moot") => match t.find(MOOT_END) {
+            Some(at) => Value::String(t[..at + MOOT_END.len()].to_string()),
+            None => v.clone(),
+        },
+        Value::Array(a) => Value::Array(a.iter().map(without_cat).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), without_cat(v))).collect()),
+        _ => v.clone(),
+    }
+}
+
 /// `got` is `want` with older messages of the chat still in, right after the system prompt (CHUNK_TRIM).
 fn chunk_trimmed(want: &str, got: &str) -> bool {
     let (Ok(mut w), Ok(mut g)) = (serde_json::from_str::<Value>(want), serde_json::from_str::<Value>(got)) else { return false };
@@ -921,7 +939,7 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
         n_req += sent.len();
         // the events and the saved chat
         let (mut wi, mut gi) = (Ids(Vec::new()), Ids(Vec::new()));
-        let want_ev = norm_events(rands_v(&turn["events"], &mut want_rands).as_array().map(Vec::as_slice).unwrap_or(&[]), &mut wi);
+        let want_ev = norm_events(rands_v(&without_cat(&turn["events"]), &mut want_rands).as_array().map(Vec::as_slice).unwrap_or(&[]), &mut wi);
         let got_ev = norm_events(&rands_v(&scrub(&Value::Array(got), &root_s), &mut got_rands).as_array().cloned().unwrap_or_default(), &mut gi);
         if want_ev != got_ev {
             return Err(format!("{name} turn {i}: events differ at {}", first_diff("event", &want_ev, &got_ev)));

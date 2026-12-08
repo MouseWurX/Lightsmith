@@ -502,6 +502,25 @@ fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Bob's moment with the cat is left out (owner, Dec 8): turns 7 and 27 of a chat run like any other turn, where the
+/// Rust brain used to refuse them.
+#[test]
+fn turns_7_and_27_run_like_any_other() {
+    let root = std::env::temp_dir().join(format!("ls-prompts-turn7-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case: Value = serde_json::json!({ "settings": { "userName": "Sam", "models": { "bob": "qwen3.6:27b" } } });
+    let (cfg, home) = home_for(&case, &root);
+    let env = Env { cfg, home, os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
+    for before in [6, 26] {
+        let history: Vec<Value> = (0..before).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}") })]).collect();
+        let mut script = Script { replies: &[], next: 0, results: Vec::new() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let (sent, _) = flow::replay(&env, history, "And now?", "low", &mut script, &mut clock).unwrap_or_else(|e| panic!("turn {}: {e}", before + 1));
+        assert_eq!(sent.len(), 1, "turn {} sends its request", before + 1);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Skills (Lightsmith's own, off by default). With them on: the system prompt is the same as with them off (the start
 /// of the prompt and the engine's cache hold), the chat's own skill rides in the turn note, use_skill is the last tool
 /// and its answer comes back as a tool result, and "/name" adds the skill as a hidden note after the message. The
