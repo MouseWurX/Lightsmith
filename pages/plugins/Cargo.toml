@@ -23,6 +23,10 @@ tokio = { version = "1.54", default-features = false, features = ["rt", "net", "
 h2 = "0.4"
 http = "1"
 bytes = "1"
+# TACCO's StarStrings customizer reads the game's own text out of Data.p4k (zstd) and StarStrings' release zip
+# (deflate), views/copilot/zipread.rs. Both pure Rust and already in the workspace's lock file (the brain uses them).
+ruzstd = "0.9"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 # TACCO speaks callouts with the player Chat uses for spoken replies (one audio path for the whole app).
 lightsmith-page-chat = { path = "../chat" }
 

@@ -14,6 +14,8 @@ pub enum Command {
     Action(&'static str, &'static str),
     /// A job for the hands (keypresses), and what to say when it starts, if anything.
     Hands(Job, Option<String>),
+    /// What a mining scan's RS number means ("rs 6340"), worked out in mining.rs.
+    Rs(u32),
 }
 
 /// The game actions we send, with the phrases that ask for them (first match wins, so longer phrases go first) and
@@ -147,6 +149,10 @@ pub fn parse(said: &str, macros: &[Macro]) -> Option<Command> {
             return Some(Command::Hands(Job::Limiter(s), None));
         }
     }
+    // "rs 6340", "r s 6340", "signature 19200", or the number alone
+    if let Some(n) = super::mining::asked(&t) {
+        return Some(Command::Rs(n));
+    }
     let on_off = |name: &[&str]| -> Option<bool> {
         for n in name {
             if has(&t, &format!("{n} on")) || has(&t, &format!("start {n}")) || has(&t, &format!("{n} start")) { return Some(true); }
@@ -242,6 +248,8 @@ mod tests {
         assert_eq!(p("auto run on"), Some(Command::Hands(Job::AutoRun(Some(true)), Some("Auto-run on".into()))));
         assert_eq!(p("stop auto walk"), Some(Command::Hands(Job::AutoRun(None), Some("Auto-walk off".into()))));
         assert_eq!(p("Stop."), Some(Command::Hands(Job::Stop, Some("Stopped".into()))));
+        assert_eq!(p("RS 6340"), Some(Command::Rs(6340)));
+        assert_eq!(p("R S six thousand three hundred forty"), Some(Command::Rs(6340)));
         assert_eq!(p("what's the weather"), None);
         assert_eq!(p(""), None);
     }

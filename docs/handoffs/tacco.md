@@ -115,6 +115,40 @@ Windows code was type-checked for x86_64-pc-windows-gnu.
 Next: gang matching (person finder plus a picture-matching model against reference armor photos), and the owner's
 in-game check of target cycling.
 
+## Mining scan numbers and StarStrings game text (2026-12-08, TACCO 0.4.1)
+
+Asked for by the owner (thread "Build StarStrings customizer in TACCO"). Code map: `pages/plugins/MAP.md` rows for
+`copilot/mining.rs`, `copilot/strings.rs`, `copilot/zipread.rs`.
+
+- **Mining scan numbers** (`mining.rs`): type the RS number a scan ping shows, or say "RS 6340" with Voice commands,
+  and TACCO names the ore and rock count, rarest first: "6340: two Quantainium rocks, legendary." A ping is one ore's
+  RS times its rocks (up to 12). With 4.10.3's numbers, every value for 1 to 6 rocks is one ore and count except
+  19200 (6 Savrillium or 5 Aslarite). No exact fit: the closest within 1 percent, said as a maybe. Numbers ship in
+  the page data (`data.mining`, 4.10.3 as StarStrings lists them, rarity as the game's mining guide groups ores) and
+  are replaced by newer ones each time the customizer downloads StarStrings (from its "Ore (RS N)" names).
+- **StarStrings game text** (`strings.rs`, `zipread.rs`): MrKraken's community text pack
+  (github.com/MrKraken/StarStrings). One switch per area (contracts, component tags, missile tags, mining, illegal
+  goods, everything else), all on. Install: reads the game's own global.ini out of `<channel>/Data.p4k`, downloads
+  the StarStrings release zip plus its per-area lists (`src/For_Tool_Creators/*.ini`) and readme (for its build),
+  lays the picked lines over the game's text, writes `<channel>/data/Localization/english/global.ini`, adds
+  `g_language = english` to user.cfg (unless it already sets a language), and keeps a global.ini you had before as
+  `global.ini.lightsmith-backup`. When StarStrings is for an older build than the game, a line it changed is used only
+  if the game hasn't changed that line since (against `base.json`, saved when the two last matched); text the game
+  added is always there, so nothing goes blank. On page start, a new game build (from `build_manifest.id`) builds
+  again by itself. Restore takes the file and the language line out and puts your own file back.
+- Licence: StarStrings has no licence file, so none of its text is in the plugin; it is downloaded from its releases
+  each time and credited on the page. The ore RS numbers in page data are game facts as StarStrings lists them.
+- Tested: `cargo test --release -p lightsmith-page-plugins copilot` (archives built like Data.p4k with zstd, a fake
+  download, a pretend game folder: install, build again, game update noticed, restore). The reader was also run once
+  on the real StarStrings LIVE release (11 MB, 91,358 lines, 26 ores with RS values read). Picture:
+  `SHOTS=dir cargo test --release -p lightsmith-page-plugins --test shots tacco_picture -- --ignored`.
+- Unproven in our lab, as we have yet to test: reading a real Data.p4k (layout from scdatatools and our Python
+  reader's fixes; an encrypted global.ini would be refused with a message), the `build_manifest.id` field names
+  (`Data.Branch`, `Data.RequestedP4ChangeNum`), and whether pings really are base RS times rock count for every ore.
+- Next: the owner checks it in the game. Later, if wanted: RS numbers from the install's own DataCore (needs the
+  DataCore reader in Rust), reading the ping off the screen, the blueprint lookup from the install checked against
+  SCMDB, and asking MrKraken for a licence and a build file in each release (owner's go first).
+
 ## Possible follow-ups
 
 - Events (downed), per-face shields once a ship with several faces is recorded, more ship names in page data.

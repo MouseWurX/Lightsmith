@@ -21,7 +21,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/games.rs`, `games_state.rs` | Games (view `games`): drawing, and the state and move fields tested without a window. |
 | `src/views/adventure.rs` | Adventure (view `adventure`): the brain's game-master state. |
 | `src/views/journey.rs` | Journey (view `journey`): save, trophies, land preview. |
-| `src/views/copilot.rs` | TACCO, the Star Citizen co-pilot (view `sc-copilot`): the page (Read the game, callouts, replay, readings, log, user.cfg), settings in plugin-data. |
+| `src/views/copilot.rs` | TACCO, the Star Citizen co-pilot (view `sc-copilot`): the page (Read the game, callouts, voice commands, macros, mining scan numbers, StarStrings game text, replay, readings, log, user.cfg), settings in plugin-data. |
 | `src/views/copilot/feed.rs` | `Telemetry` (readings), `Frame`, `Replay` of JSON-lines recordings, `to_line` for recording. |
 | `src/views/copilot/callouts.rs` | Rule engine: hysteresis, cooldown, quiet start, de-duplication, reminders (`repeat`), several lines taken in turn; built-in `DEFAULTS` rules (gear still down, sink rate, armistice, comms). |
 | `src/views/copilot/listen.rs` | Voice commands: push-to-talk key, `/api/transcribe`, `act` (words to game action or keypress job, spoken reply); `Ears` and `Game` traits for fakes. |
@@ -34,6 +34,9 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/copilot/voice.rs` | Callouts spoken through the brain's `/api/speak` and Chat's player: `Speaker` (short queue, urgent lines cut in, stale lines dropped), `Voice` trait for fakes; `Where` (this computer or another of yours on the network). |
 | `src/views/copilot/speak.rs` | Numbers and units as words. |
 | `src/views/copilot/user_cfg.rs` | Adding and undoing the telemetry lines in the game's user.cfg, per channel folder. |
+| `src/views/copilot/mining.rs` | Mining scan RS numbers: `Table` (ore, RS, rarity from page data `mining`, newer numbers from StarStrings), `decode`/`say` (ore and rock count), `asked` (the number in what you said). |
+| `src/views/copilot/strings.rs` | The StarStrings customizer: `plan` lays the StarStrings lines you pick (`AREAS`) over the game's own text, checked line by line against a saved `Base` when the game is newer; `install`/`restore` (global.ini, user.cfg language line, backup, records in plugin-data/star-citizen/starstrings/); `needs_rebuild` on a new game build. |
+| `src/views/copilot/zipread.rs` | Reads one file from a zip or the game's Data.p4k (zip64, zstd, CIG extras; encrypted files refused); `build` makes test archives. |
 | `src/views/copilot/live/mod.rs` | The live loop: discover, stream, decode, callouts, record, reconnect with backoff. `Link` states for the page. |
 | `src/views/copilot/live/gamelog.rs` | Follows Game.log for HUD notifications: armistice zone and monitored space (comms) as `Zones`. |
 | `src/views/copilot/live/discover.rs` | The server address from the newest Game.log (LIVE, PTU, ...); local addresses only. |

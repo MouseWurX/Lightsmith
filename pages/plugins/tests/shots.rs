@@ -8,12 +8,14 @@ use lightsmith_ui::tokens::Theme;
 use serde_json::json;
 use std::path::PathBuf;
 
-fn shot(page: &mut dyn Page, cx: &mut Ctx, theme: Theme, file: &str) {
+fn shot(page: &mut dyn Page, cx: &mut Ctx, theme: Theme, file: &str) { shot_sized(page, cx, theme, file, Vec2::new(1100.0, 860.0)) }
+
+fn shot_sized(page: &mut dyn Page, cx: &mut Ctx, theme: Theme, file: &str, size: Vec2) {
     let Ok(dir) = std::env::var("SHOTS") else { return };
     let ctx = &Context::default();
     lightsmith_ui::install(ctx, theme);
     let r = &mut EguiSoftwareRender::new(ColorFieldOrder::Rgba);
-    let (size, scale) = (Vec2::new(1100.0, 860.0), 2.0);
+    let scale = 2.0;
     let (w, h) = ((size.x * scale) as usize, (size.y * scale) as usize);
     let mut buf = vec![[0u8; 4]; w * h];
     for _ in 0..5 {
@@ -34,6 +36,18 @@ fn view(id: &str) -> views::automations::AutomationsView {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("catalog").join(id);
     let m = rules::parse_manifest(&std::fs::read_to_string(dir.join("plugin.json")).unwrap(), id).unwrap();
     views::automations::AutomationsView::new(spec::read(&m, &dir, &m.pages[0]).unwrap())
+}
+
+/// TACCO's whole page, tall enough to show the mining and StarStrings cards, with an RS number asked.
+#[test]
+#[ignore]
+fn tacco_picture() {
+    let (mut cx, _rx) = Ctx::new(Brain::new(9), || {});
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("catalog").join("star-citizen");
+    let m = rules::parse_manifest(&std::fs::read_to_string(dir.join("plugin.json")).unwrap(), "star-citizen").unwrap();
+    let mut v = views::copilot::CopilotView::new(spec::read(&m, &dir, &m.pages[0]).unwrap());
+    v.ask_rs("6340");
+    shot_sized(&mut v, &mut cx, Theme::dark(), "tacco-mining-strings-dark.png", Vec2::new(1100.0, 3400.0));
 }
 
 #[test]

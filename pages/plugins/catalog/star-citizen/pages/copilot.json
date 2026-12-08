@@ -25,6 +25,142 @@
    "XIAN": "Aopoa",
    "XNAA": "Aopoa"
   },
-  "ships": {}
+  "ships": {},
+  "mining": {
+   "build": "4.10.3",
+   "source": "RS values as StarStrings (MrKraken) lists them from game data for 4.10.3; rarity as the game's mining guide groups ores.",
+   "ores": [
+    {
+     "name": "Quantainium",
+     "rs": 3170,
+     "tier": "legendary"
+    },
+    {
+     "name": "Savrillium",
+     "rs": 3200,
+     "tier": "legendary"
+    },
+    {
+     "name": "Stileron",
+     "rs": 3185,
+     "tier": "legendary"
+    },
+    {
+     "name": "Lindinium",
+     "rs": 3400,
+     "tier": "epic"
+    },
+    {
+     "name": "Ouratite",
+     "rs": 3370,
+     "tier": "epic"
+    },
+    {
+     "name": "Riccite",
+     "rs": 3385,
+     "tier": "epic"
+    },
+    {
+     "name": "Beryl",
+     "rs": 3540,
+     "tier": "rare"
+    },
+    {
+     "name": "Bexalite",
+     "rs": 3600,
+     "tier": "rare"
+    },
+    {
+     "name": "Borase",
+     "rs": 3570,
+     "tier": "rare"
+    },
+    {
+     "name": "Gold",
+     "rs": 3585,
+     "tier": "rare"
+    },
+    {
+     "name": "Taranite",
+     "rs": 3555,
+     "tier": "rare"
+    },
+    {
+     "name": "Agricium",
+     "rs": 3885,
+     "tier": "uncommon"
+    },
+    {
+     "name": "Aslarite",
+     "rs": 3840,
+     "tier": "uncommon"
+    },
+    {
+     "name": "Laranite",
+     "rs": 3825,
+     "tier": "uncommon"
+    },
+    {
+     "name": "Titanium",
+     "rs": 3855,
+     "tier": "uncommon"
+    },
+    {
+     "name": "Torite",
+     "rs": 3900,
+     "tier": "uncommon"
+    },
+    {
+     "name": "Tungsten",
+     "rs": 3870,
+     "tier": "uncommon"
+    },
+    {
+     "name": "Aluminium",
+     "rs": 4285,
+     "tier": "common"
+    },
+    {
+     "name": "Copper",
+     "rs": 4240,
+     "tier": "common"
+    },
+    {
+     "name": "Corundum",
+     "rs": 4225,
+     "tier": "common"
+    },
+    {
+     "name": "Hephaestanite",
+     "rs": 4180,
+     "tier": "common"
+    },
+    {
+     "name": "Ice",
+     "rs": 4300,
+     "tier": "common"
+    },
+    {
+     "name": "Iron",
+     "rs": 4270,
+     "tier": "common"
+    },
+    {
+     "name": "Quartz",
+     "rs": 4210,
+     "tier": "common"
+    },
+    {
+     "name": "Silicon",
+     "rs": 4255,
+     "tier": "common"
+    },
+    {
+     "name": "Tin",
+     "rs": 4195,
+     "tier": "common"
+    }
+   ]
+  }
  }
 }
