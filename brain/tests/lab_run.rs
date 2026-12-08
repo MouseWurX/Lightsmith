@@ -348,6 +348,8 @@ fn fake(role: &str) {
                 std::process::exit(2);
             }
             let rest: Vec<&String> = if argv.first().map(String::as_str) == Some("--imatrix") { argv[2..].iter().collect() } else { argv.iter().collect() };
+            // --pure (the Quality dials' rungs) keeps every tensor at the one type.
+            let rest: Vec<&String> = rest.into_iter().filter(|a| *a != "--pure").collect();
             std::fs::copy(rest[0], rest[1]).unwrap();
             println!("quantize: done");
         }
@@ -1200,6 +1202,130 @@ fn held_out_jobs_three_rounds() {
     // The held-out jobs never go on the scoreboard.
     let board = read(&lab.lab_dir().join("scores").join("test-experts.json"));
     assert!(board["packs"].get("heldout").is_none() && board["packs"].get("sums").is_some(), "{board}");
+    lab.all_stopped();
+}
+
+// ---------------------------------------------------------------- the Quality dials (lab_dials.rs, lab_dials_run.rs)
+
+fn held_out_two(lab: &Lab) {
+    let guards = lab.lab_dir().join("guards");
+    std::fs::create_dir_all(&guards).unwrap();
+    let lines = [json!({ "prompt": "Pick one", "check": "letter", "a": "B" }), json!({ "prompt": "Pick again", "check": "letter", "a": "C" })];
+    std::fs::write(guards.join("held-out.jsonl"), lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
+}
+
+fn quality_dials_ladder_score_sweep() {
+    let lab = lab_home("dials", json!({ "reply": "B" }), json!({}));
+    held_out_two(&lab);
+    let v = lab.post("/api/lab/dials", json!({})).body;
+    assert!(v["models"].as_array().unwrap().iter().any(|m| m["id"] == "own-moe"), "{v}");
+    let v = lab.post("/api/lab/dials", json!({ "model": "own-moe" })).body;
+    let parts: Vec<&str> = v["parts"].as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap()).collect();
+    assert_eq!(parts, ["exps", "embed"]);
+    assert_eq!(v["base"], "src", "nothing made yet: the model itself is the base");
+    assert_eq!(v["specs"]["wickbook"]["ready"], false);
+    assert_eq!(v["engine"].as_array().unwrap().iter().filter(|e| e["here"] == true).count(), 0, "the fake engine names no dials keys");
+    // A setting on a rung not made yet: estimated, not scorable.
+    let e = lab.post("/api/lab/dials/estimate", json!({ "model": "own-moe", "setting": { "parts": { "exps": "q4_k" } } })).body;
+    assert_eq!(e["problems"], json!(["Make these rungs first: Q4_K."]), "{e}");
+    let r = lab.post("/api/lab/dials/ladder", json!({ "model": "own-moe", "rungs": ["wb3"] }));
+    assert_eq!(r.status, 400);
+    assert!(r.body["error"].as_str().unwrap().contains("WickBook coder comes from the Models project"), "{}", r.body);
+
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/ladder", json!({ "model": "own-moe", "rungs": ["q8_0", "q4_k"] }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["imatrix", "make-q8_0", "make-q4_k"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let quantized: Vec<String> = lab.log().into_iter().filter(|l| l.starts_with("llama-quantize")).collect();
+    assert_eq!(quantized.len(), 2);
+    assert!(quantized[0].contains("\t--imatrix\t") && quantized[0].contains("\t--pure\t") && quantized[0].ends_with("\tQ8_0"), "{}", quantized[0]);
+    let big = lab.root.join("home").join("models").join("bob").join("lab").join("dials").join("own-moe");
+    assert!(big.join("rungs").join("q4_k.gguf").is_file() && !big.join("rungs").join("q4_k.gguf.part").exists());
+
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/score", json!({ "model": "own-moe", "setting": { "parts": { "exps": "q4_k" } } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["assemble", "reference", "drift", "jobs"]);
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let made = lightsmith_brain::lab_gguf::read_gguf(&big.join("last.gguf")).unwrap();
+    let src = lightsmith_brain::lab_gguf::read_gguf(&lab.root.join("home").join("own").join("moe-f16.gguf")).unwrap();
+    assert_eq!(made.tensors.iter().map(|t| (&t.name, &t.dims)).collect::<Vec<_>>(), src.tensors.iter().map(|t| (&t.name, &t.dims)).collect::<Vec<_>>());
+    assert!(made.meta.get("general.file_type").is_none());
+    assert!(made.meta["lightsmith.dials"].as_str().unwrap().contains("\"exps\":\"q4_k\""));
+    assert_eq!(made.size as f64 - made.data_start, src.size as f64 - src.data_start, "the same data, laid out the same way");
+    let (a, b) = (std::fs::read(big.join("last.gguf")).unwrap(), std::fs::read(lab.root.join("home").join("own").join("moe-f16.gguf")).unwrap());
+    assert_eq!(&a[made.data_start as usize..], &b[src.data_start as usize..], "every tensor's bytes came across");
+    let hist = lab.post("/api/lab/dials", json!({ "model": "own-moe" })).body["history"].clone();
+    assert_eq!(hist.as_array().unwrap().len(), 1);
+    assert_eq!(hist[0]["drift"]["kld"], json!(0.05));
+    assert_eq!(hist[0]["jobs"]["right"], 1);
+    assert_eq!(hist[0]["jobs"]["of"], 2);
+    let notes_dir = lab.lab_dir().join("dials").join("own-moe");
+    assert!(notes_dir.join("reference-odds.kld").is_file(), "the reference odds are kept for the next setting");
+
+    // The sweep: one part at a time at the made rung below the base (Q8_0 is the base now).
+    let p = lab.post("/api/lab/dials/sweep/plan", json!({ "model": "own-moe", "by": "kind" })).body;
+    assert_eq!((p["cells"].clone(), p["problems"].clone()), (json!(2), json!([])), "{p}");
+    assert_eq!(lab.post("/api/lab/dials/sweep/plan", json!({ "model": "own-moe", "by": "layer" })).body["cells"], json!(3), "two expert layers and the embeddings");
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/sweep", json!({ "model": "own-moe", "by": "kind" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["base", "cells"], "the reference is there already");
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let map = read(&notes_dir.join("heatmap.json"));
+    assert_eq!(map["state"], "done");
+    assert_eq!(map["base"]["rung"], "q8_0");
+    assert_eq!(map["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(map["rows"][0]["cells"]["q4_k"]["kld"], json!(0.05));
+    assert!(!big.join("sweep.gguf").exists(), "the sweep's file goes when it ends");
+    // Free the disk: rungs and odds go, history and heatmap stay.
+    let r = lab.post("/api/lab/dials/clear", json!({ "model": "own-moe" }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(!big.exists() && !notes_dir.join("reference-odds.kld").exists());
+    assert!(notes_dir.join("history.jsonl").is_file() && notes_dir.join("heatmap.json").is_file());
+    lab.all_stopped();
+}
+
+fn quality_dials_cut_and_checks() {
+    let lab = lab_home("dials-cut", json!({ "reply": "B" }), json!({}));
+    let post = |path: &str, body: Value| lab.post(path, body).body;
+    let est = |setting: Value| post("/api/lab/dials/estimate", json!({ "model": "own-bias", "setting": setting }));
+    assert_eq!(est(json!({ "cut": 1 }))["problems"], json!(["Cutting experts needs the usage map's counts. Run the usage map (Interpretability, Expert usage) first."]));
+    let usage = lab.lab_dir().join("usage").join("own-bias");
+    std::fs::create_dir_all(&usage).unwrap();
+    std::fs::write(usage.join("peek-counts.json"), json!({ "things": ["x"], "total": [[5, 1, 9, 7], [2, 8, 0, 6]] }).to_string()).unwrap();
+    let e = est(json!({ "cut": 1 }));
+    assert_eq!((e["problems"].clone(), e["cutHow"].clone()), (json!([]), json!("bias")), "{e}");
+    assert_eq!(est(json!({ "cut": 3 }))["problems"], json!(["Cutting 3 of 4 experts would leave fewer than the 2 each word uses."]));
+    assert_eq!(est(json!({ "drop": ["rare"] }))["problems"], json!(["This model has no word-pair table."]));
+    assert_eq!(est(json!({ "heal": true }))["problems"], json!(["Heal is on, but no part uses a healed WickBook or trellis rung. Heal those rungs on the ladder first, or switch Heal off."]));
+    assert_eq!(est(json!({ "parts": { "exps": "q9" } }))["problems"], json!(["exps is set to a width the Lab doesn't know (q9)."]));
+    let r = lab.post("/api/lab/dials/score", json!({ "model": "own-bias", "setting": { "parts": { "exps": "q4_k" } } }));
+    assert_eq!((r.status, r.body["error"].clone()), (400, json!("Make these rungs first: Q4_K.")));
+    // Experts cut in the file: the least used of each layer (1, then 2) never picked.
+    let rx = lab.brain.lab.listen();
+    let r = lab.post("/api/lab/dials/score", json!({ "model": "own-bias", "setting": { "cut": 1 } }));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(steps_of(&r), ["assemble", "reference", "drift"], "no held-out jobs: drift only");
+    let evs = until(&rx, is_done);
+    assert_eq!(evs.last().unwrap()["ok"], true, "{:?}", evs.last());
+    let file = lab.root.join("home").join("models").join("bob").join("lab").join("dials").join("own-bias").join("last.gguf");
+    let g = lightsmith_brain::lab_gguf::read_gguf(&file).unwrap();
+    let bytes = std::fs::read(&file).unwrap();
+    for (layer, off) in [(0, 1usize), (1, 2usize)] {
+        let t = g.tensors.iter().find(|t| t.name == format!("blk.{layer}.ffn_gate_inp.bias")).unwrap();
+        let at = g.data_start as usize + t.offset as usize;
+        let row: Vec<f32> = bytes[at..at + 16].chunks(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        assert_eq!(row[off], -1e30, "layer {layer}: {row:?}");
+        assert!(row.iter().enumerate().all(|(i, x)| i == off || *x > -1.0), "only the cut expert: {row:?}");
+    }
+    let hist = post("/api/lab/dials", json!({ "model": "own-bias" }))["history"].clone();
+    assert!(hist[0]["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("router's bias")), "{hist}");
+    assert!(hist[0]["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("only drift")), "{hist}");
     lab.all_stopped();
 }
 
@@ -2868,10 +2994,14 @@ fn main() {
         ("a heal after a cut, and a WickTrim job", a_heal_after_a_cut_and_a_wicktrim_job),
         ("a heal stopped, and one that fails", a_heal_stopped_and_one_that_fails),
     ];
+    let dials: [(&str, fn()); 2] = [
+        ("quality dials: ladder, score, sweep and history", quality_dials_ladder_score_sweep),
+        ("quality dials: experts cut in the router bias, and the checks", quality_dials_cut_and_checks),
+    ];
     let filter: Option<String> = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let mut failed = vec![];
     let mut ran = 0;
-    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()).chain(recipes.iter()) {
+    for (name, f) in tests.iter().chain(more.iter()).chain(peek.iter()).chain(steps.iter()).chain(home.iter()).chain(queue.iter()).chain(senses.iter()).chain(recipes.iter()).chain(dials.iter()) {
         if filter.as_ref().is_some_and(|x| !name.contains(x.as_str())) {
             continue;
         }

@@ -38,6 +38,18 @@ Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the
 
 Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift lines).
 
+## Quality dials (`src/tools/dials.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Model pick, the dials (width per part, experts cut, table tiers, heal, lookup), size estimate, Score this setting | src/tools/dials.rs `dials_card` | POST /api/lab/dials, /api/lab/dials/estimate, /api/lab/dials/score |
+| Loss-per-part heatmap (`heat` colours), sweep by part or by layer, a cell sets that part | src/tools/dials.rs `heatmap_card` | POST /api/lab/dials/sweep/plan, /api/lab/dials/sweep |
+| History of scored settings, Load | src/tools/dials.rs `history_card` | POST /api/lab/dials |
+| Ladder: rungs made or waiting, Heal the coded rungs, Free the disk; engine features | src/tools/dials.rs `ladder_card`, `engine_card` | POST /api/lab/dials/ladder, /api/lab/dials/clear |
+
+Tests: tests/dials.rs (picture with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test dials -- --ignored`).
+Brain side: brain/src/lab_dials.rs, lab_dials_run.rs. Handoff: docs/handoffs/quality-dials.md.
+
 ## Forge (`src/tools/forge.rs`)
 
 | What | Where | Brain routes |

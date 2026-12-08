@@ -23,6 +23,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_ladder.rs` | The Playground's size ladder (Surprise, KLD and same top word per size, against the full-size file's saved odds) |
 | `lab_quality.rs` | The Lab's quality checks: drift from a reference (llama-perplexity KLD runs), the quality bar (3% / 5%, provisional until the Models spec), the held-out jobs (`<lab>/guards/held-out.jsonl`) as a 3-round benchmark with its swing |
 | `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
+| `lab_dials.rs`, `lab_dials_run.rs` | Lightsmith only (group `lab-dials`): the Quality dials. `lab_dials.rs`: parts by tensor name, the rungs (stock, WickBook, trellis), a setting and its plan (size, bits a weight, problems), assembling a GGUF from the rungs, experts cut (usage map, router bias, or the engine's skip key), table row tiers, the engine features it looks for (`ENGINE`), history and heatmap files, POST /api/lab/dials, /estimate, /clear. `lab_dials_run.rs`: the jobs (ladder, quick test, sweep). Handoff: [docs/handoffs/quality-dials.md](../../docs/handoffs/quality-dials.md) |
 | `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file and drift before and after (lab_quality.rs); run kind `heal` |
 | `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
@@ -46,7 +47,7 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 | `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
-Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (Quality dials: `quality_dials_*`), `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
