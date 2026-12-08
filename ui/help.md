@@ -156,6 +156,16 @@ See also: #chat
 
 # Pages
 
+## Activity {#activity}
+words: tasks queue jobs running now downloads pause resume stop retry reorder clear progress
+Activity lists every task, what the model is doing now, and downloads.
+
+- **Tasks**: every message you send in Chat becomes a task, and tasks run one at a time from the top. Open, Completed, Stopped or failed and All filter the list. Move up and Move down change what runs next; Pause holds a task, Resume continues it, Stop ends it, Try again starts a failed one over and Continue picks up an interrupted one. Remove takes a task off the list. Open Chat appears when a task waits for your approval.
+- **Downloads**: models and engines you download, with progress, speed and time left. The top one downloads first. Pause keeps what has downloaded; Cancel deletes the partly downloaded file. How many download at once is in Settings, Models.
+
+The badge at the top shows the model's state: Ready, Loading model or Working.
+See also: #chat, #models
+
 ## Files {#files}
 words: made files references shelf pictures characters scenes styles images documents audio preview show in folder
 Files has two tabs.

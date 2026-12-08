@@ -274,12 +274,16 @@ pub fn after_use(b: &Brain, cfg: &Value, t: &Target, busy_ms: f64) {
 /// RunPod's API (REST v2). v1 (rest.runpod.io) was retired on 15 Nov 2026.
 pub const API: &str = "https://api.runpod.io/v2";
 
-/// Whether the worker's Lamplight answers RunPod's health check itself (patch 0303, not in Lamplight 48 or 49, the
-/// worker image's default). Off until the image moves to a release that has it.
-pub const LAMPLIGHT_DIRECT_HEALTH: bool = false;
+/// Whether the worker's Lamplight answers RunPod's health check itself (patch 0303, in Lamplight 50 and later, the
+/// worker image's default since 8 Dec 2026). Set it to false for an image with Lamplight 49 or older: RunPod then
+/// asks the worker's health answerer on 8081.
+pub const LAMPLIGHT_DIRECT_HEALTH: bool = true;
 
-/// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, the health answerer on 8081.
-pub const WORKER_PORTS: [&str; 2] = ["8080/http", "8081/http"];
+/// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, and the health answerer on 8081 only for a
+/// Lamplight without patch 0303.
+pub fn worker_ports() -> Vec<&'static str> {
+    if LAMPLIGHT_DIRECT_HEALTH { vec!["8080/http"] } else { vec!["8080/http", "8081/http"] }
+}
 
 /// What the person typed to make an endpoint.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -390,9 +394,9 @@ pub fn cached_dir(hf: &str) -> Option<String> {
 /// (pay only while it works), at most one. `hf_token` (the saved HF_TOKEN, or empty) goes along only with a Hugging Face model,
 /// so RunPod can fetch a private one.
 pub fn create_body(p: &Plan, pool: &str, hf_token: &str) -> Value {
-    // Lamplight 48 and 49 answer 503 while loading, so RunPod asks the worker's health answerer on 8081. A Lamplight release
-    // with patch 0303 answers 204 itself (LAMPLIGHT_HEALTH_LOADING=204): then set LAMPLIGHT_DIRECT_HEALTH to true and
-    // RunPod asks llama-server's /health on 8080 directly.
+    // Lamplight 50 and later (patch 0303) answer 204 on /health while loading (LAMPLIGHT_HEALTH_LOADING=204), so RunPod
+    // asks llama-server's /health on 8080 directly. Lamplight 49 and older answer 503: with LAMPLIGHT_DIRECT_HEALTH off,
+    // RunPod asks the worker's health answerer on 8081 instead.
     let (health_port, health_path) = if LAMPLIGHT_DIRECT_HEALTH { ("8080", "/health") } else { ("8081", "/ping") };
     let mut env = json!({ "PORT": "8080", "PORT_HEALTH": health_port, "HEALTH_CHECK_PATH": health_path, "LAMPLIGHT_HEALTH_LOADING": "204", "CONTEXT": p.context.to_string() });
     if let Some(dir) = cached_dir(&p.hf_model) {
@@ -410,7 +414,7 @@ pub fn create_body(p: &Plan, pool: &str, hf_token: &str) -> Value {
         "name": format!("lightsmith-{}", p.name.to_ascii_lowercase().replace(' ', "-")),
         "type": "LOAD_BALANCER",
         "scaling": { "type": "REQUEST_COUNT", "requestCount": 1 },
-        "image": p.image, "ports": WORKER_PORTS, "env": env, "disk": 20,
+        "image": p.image, "ports": worker_ports(), "env": env, "disk": 20,
         "gpu": { "pools": [pool], "count": 1 },
         "workers": { "min": 0, "max": 1, "idleTimeout": p.idle_seconds },
         "flashboot": "OFF",
@@ -940,8 +944,9 @@ mod tests {
         assert_eq!(b["workers"], json!({ "min": 0, "max": 1, "idleTimeout": 60 }));
         assert_eq!(b["gpu"], json!({ "pools": ["HOPPER_141"], "count": 1 }));
         assert_eq!(b["env"]["MODEL_PATH"], "/runpod-volume/flash.gguf");
-        assert_eq!(b["env"]["PORT_HEALTH"], "8081");
-        assert_eq!(b["env"]["HEALTH_CHECK_PATH"], "/ping");
+        assert_eq!(b["env"]["PORT_HEALTH"], "8080", "Lamplight 50 answers RunPod itself");
+        assert_eq!(b["env"]["HEALTH_CHECK_PATH"], "/health");
+        assert_eq!(b["ports"], json!(["8080/http"]));
         assert_eq!(b["env"]["LAMPLIGHT_HEALTH_LOADING"], "204");
         assert_eq!(b["networkVolumes"], json!(["vol_xyz"]));
         assert_eq!(b["name"], "lightsmith-flash-next");

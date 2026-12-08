@@ -1,0 +1,83 @@
+{
+  "id": "web-automations",
+  "title": "Web automations",
+  "icon": "globe",
+  "view": "automations",
+  "data": {
+    "intro": "Routines that keep an eye on the web for you. Pages are read as text; nothing is bought, posted or signed in to.",
+    "routines": [
+      {
+        "file": "routines/price-watch.json",
+        "needs": [
+          "web"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "url",
+            "label": "Page",
+            "kind": "url",
+            "value": "",
+            "hint": "the product page, starting with https://"
+          },
+          {
+            "node": "n1",
+            "field": "find",
+            "label": "Watch the words next to",
+            "kind": "text",
+            "value": "Price",
+            "hint": "like Price or In stock"
+          }
+        ]
+      },
+      {
+        "file": "routines/daily-news-brief.json",
+        "needs": [
+          "web"
+        ],
+        "asks": [
+          {
+            "node": "n2",
+            "field": "query",
+            "label": "Topics",
+            "kind": "text",
+            "value": "",
+            "hint": "like local weather warnings, electric cars"
+          },
+          {
+            "node": "n1",
+            "field": "at",
+            "label": "Time",
+            "kind": "time",
+            "value": "08:00",
+            "hint": "24-hour clock, like 08:00"
+          }
+        ]
+      },
+      {
+        "file": "routines/page-change-log.json",
+        "needs": [
+          "web"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "url",
+            "label": "Page",
+            "kind": "url",
+            "value": "",
+            "hint": "starting with https://"
+          },
+          {
+            "node": "n1",
+            "field": "find",
+            "label": "Watch the words next to",
+            "kind": "text",
+            "value": "",
+            "hint": "like Version or Opening hours"
+          }
+        ]
+      }
+    ]
+  }
+}

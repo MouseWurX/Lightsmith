@@ -27,6 +27,7 @@ pub mod hands_run;
 pub mod hats;
 pub mod house;
 pub mod jsre;
+pub mod lab_tools;
 pub mod live;
 pub mod my_docs;
 pub mod calendar;

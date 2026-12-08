@@ -6,17 +6,18 @@ A RunPod serverless worker that runs a big open model with Lamplight, for Lights
 
 What is in the image:
 
-- A **Lamplight release as published** (default Lamplight 49, `lamplight-49b12359-linux-x64.tar.gz`, which loads Qwen 4), put over
+- A **Lamplight release as published** (default Lamplight 50, `lamplight-50b12359-linux-x64.tar.gz`, which loads Qwen 4 and answers RunPod's health check itself), put over
   llama.cpp's own CUDA server image of the same base build (`server-cuda13-v1.0.0-b12359-b1b770d`; its CUDA library needs CUDA 13), as Lamplight installs over the
   official build. Checked against its SHA-256. Nothing from the engine is patched, rebuilt or copied into this
-  repository. Lamplight 49 has the draft-MTP fix for Qwen 4 (patch 0300) but no grow-load.
+  repository. Lamplight 50 has the draft-MTP fix for Qwen 4 (patch 0300) and the health answer (0303), but no grow-load.
 - **lightsmith-runpod-health** (`health/`): answers RunPod's health check on `PORT_HEALTH`. RunPod wants 204 while a
   worker starts and 200 when ready; Lamplight's `/health` answers 503 while the model loads. This asks Lamplight's
   `/health` on 127.0.0.1 and answers in RunPod's terms. It talks to nothing else.
-- **Health with newer Lamplight**: patch 0303 (Lamplight PR 76, on lamplight-next, not in Lamplight 48 or 49) makes
-  `/health` answer 204 while loading when `LAMPLIGHT_HEALTH_LOADING=204` (set by default here). With such a release,
-  set `PORT_HEALTH=8080` and `HEALTH_CHECK_PATH=/health` and RunPod asks llama-server directly; start.sh then skips
-  the health answerer. In the app, flip `serverless::LAMPLIGHT_DIRECT_HEALTH` when the image moves to that release.
+- **Health**: patch 0303 (Lamplight 50 and later) makes `/health` answer 204 while loading when
+  `LAMPLIGHT_HEALTH_LOADING=204`. The image's defaults are `PORT_HEALTH=8080` and `HEALTH_CHECK_PATH=/health`, so
+  RunPod asks llama-server directly and start.sh skips the health answerer. For an image built with Lamplight 49 or
+  older, set `PORT_HEALTH=8081` and `HEALTH_CHECK_PATH=/ping` (and `serverless::LAMPLIGHT_DIRECT_HEALTH` to false in
+  the app): the answerer then turns llama-server's 503 into RunPod's 204.
 - **start.sh**: finds the model, starts the health answerer, then `llama-server` with `--no-mmap` (read once into
   memory, not paged in over a network volume) and `--no-webui`.
 
@@ -31,7 +32,7 @@ download flags).
 
 `ghcr.io/mousewurx/lightsmith-lamplight-worker` (public; the owner's pick, 7 Dec 2026), built by
 `.github/workflows/worker-image.yml` on each change here that reaches main, and by hand from the Actions tab. Tags:
-the Lamplight release (`lamplight-49b12359`), `sha-<commit>`, `latest`. The workflow checks that no key-like
+the Lamplight release (`lamplight-50b12359`), `sha-<commit>`, `latest`. The workflow checks that no key-like
 setting or key file is in the image before it publishes. Make a new endpoint fills in the Lamplight tag.
 
 ## Build
@@ -54,9 +55,9 @@ Make it by hand, only with the owner's go (it costs money):
 
 - Serverless, New endpoint, type **Load balancing**.
 - GPU: one H200 (141 GB) for Qwen3.8-Flash-Next at about 4 bits.
-- Environment: `PORT=8080`, `PORT_HEALTH=8081`, `HEALTH_CHECK_PATH=/ping`, `LAMPLIGHT_HEALTH_LOADING=204`, and `MODEL_PATH` (or leave it empty to use the first `.gguf` under
+- Environment: `PORT=8080`, `PORT_HEALTH=8080`, `HEALTH_CHECK_PATH=/health`, `LAMPLIGHT_HEALTH_LOADING=204`, and `MODEL_PATH` (or leave it empty to use the first `.gguf` under
   `/runpod-volume`). Optional: `CONTEXT`, `GPU_LAYERS`, `LAMPLIGHT_ARGS`.
-- Expose HTTP ports 8080 and 8081.
+- Expose HTTP port 8080.
 - Model: RunPod's cached model (fastest) or a network volume holding the GGUF.
   Lightsmith's "Make a new endpoint" sets a cached model itself (its Hugging Face model field; a private one uses
   the saved HF_TOKEN). By hand: the endpoint's Model field in RunPod's console, with `HF_TOKEN` in its environment

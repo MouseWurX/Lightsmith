@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
+    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -126,6 +126,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "run_command" | "run_recipe" => super::hands_run::summary(name, args),
         "find_in_documents" => super::my_docs::summary(args),
         "read_calendar" => super::calendar::summary(args),
+        n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }

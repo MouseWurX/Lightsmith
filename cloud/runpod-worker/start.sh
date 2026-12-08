@@ -18,10 +18,10 @@
 #                    so the next start on a kept volume is a normal load. Off unless LOAD_GROW=1 and the Lamplight
 #                    release has llama-grow-get. HF_TOKEN, when set, goes to huggingface.co only.
 #   GROW_ARGS        more llama-server arguments for grow-load (for example --moe-cache-mib for all experts).
-#   PORT, PORT_HEALTH, HEALTH_CHECK_PATH: see the health answerer (defaults 8080, 8081, /ping).
+#   PORT, PORT_HEALTH, HEALTH_CHECK_PATH: the image sets 8080, 8080, /health (Lamplight 50 answers RunPod itself).
 #   LAMPLIGHT_HEALTH_LOADING=204 (set by default): Lamplight with patch 0303 answers its /health with 204 while
 #                    loading. With PORT_HEALTH equal to PORT and HEALTH_CHECK_PATH=/health, RunPod asks llama-server
-#                    directly and the health answerer is not started. Lamplight 48 and 49 lack 0303: keep the defaults.
+#                    directly and the health answerer is not started. Lamplight 49 and older lack 0303: set PORT_HEALTH=8081.
 set -eu
 
 PORT="${PORT:-8080}"

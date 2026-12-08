@@ -1,0 +1,15 @@
+{
+  "id": "trellis",
+  "ready": false,
+  "version": "",
+  "waiting": "The Trellis coder comes from the Models project and is not in the Lab yet. The stock rungs work now; Trellis rungs open once the coder arrives.",
+  "stepLabel": "Code every part at one width (Trellis)",
+  "lessons": "none",
+  "card": true,
+  "program": null,
+  "args": [],
+  "settings": [],
+  "notes": [
+    "A Quality dials rung: every part of the model coded at one width, written as one GGUF. The Lab passes {model}, {bits}, {out}, {report}, {work} and {imatrix} (empty when there is none)."
+  ]
+}

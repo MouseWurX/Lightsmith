@@ -60,6 +60,14 @@ The worker image moved to Lamplight 49 (`lamplight-49b12359`), which loads Qwen 
 It does not have 0303: its binaries hold no `LAMPLIGHT_HEALTH_LOADING`, and its PATCHES list has no 0303. So
 `LAMPLIGHT_DIRECT_HEALTH` stays false and RunPod keeps asking the health answerer on 8081. Same base image (CUDA 13).
 
+## Lamplight 50 (Dec 8)
+
+Lamplight 50 (`lamplight-50b12359`, 49 plus patch 0303) is the worker's default: its `libllama-server-impl.so` holds
+`LAMPLIGHT_HEALTH_LOADING`. `serverless::LAMPLIGHT_DIRECT_HEALTH` is now true: endpoints the app makes use
+`PORT_HEALTH=8080`, `HEALTH_CHECK_PATH=/health` and expose only 8080, and the image's own defaults match. Endpoints
+made earlier keep 8081 and /ping, which still works (start.sh starts the answerer when PORT_HEALTH differs from PORT).
+Unproven in our lab, as we have yet to test: Lamplight's 204 as RunPod reads it.
+
 ## What failed or is unknown
 
 - The estimate counts the time Lightsmith saw the worker up plus the idle timeout (5 seconds unless the endpoint's
