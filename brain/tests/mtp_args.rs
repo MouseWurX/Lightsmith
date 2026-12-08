@@ -182,7 +182,7 @@ fn lamplight(root: &Path, version: &str) {
 /// Conductor runs or not, and whether the Lab picked MTP for it or not. Lamplight 49 carries the fix.
 #[test]
 fn qwen4_asks_for_its_mtp_head_only_from_lamplight_49() {
-    let t = temp("q4");
+    let t = temp("q4-49");
     let g = qwen4(&t.0, true);
     for version in ["", "brain-engine-46b12359", "lamplight-48b12359"] {
         if version.is_empty() {
