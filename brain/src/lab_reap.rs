@@ -169,6 +169,11 @@ fn ask(port: u16, piece: &str) -> Result<Value, String> {
 
 /// Reads every piece through the engine at `port` and adds up the scores. Stop is looked at between pieces.
 pub fn score(port: u16, pieces: &[String], stop: &Signal, progress: &dyn Fn(f64)) -> Result<Scores, String> {
+    score_with(port, pieces, true, stop, progress)
+}
+
+/// score, with the mass optional when only the picks are wanted (the hot-expert ranking of lab_fit.rs).
+pub fn score_with(port: u16, pieces: &[String], need_mass: bool, stop: &Signal, progress: &dyn Fn(f64)) -> Result<Scores, String> {
     let mut s = Scores::new();
     for (i, p) in pieces.iter().enumerate() {
         if stop.aborted() {
@@ -178,13 +183,13 @@ pub fn score(port: u16, pieces: &[String], stop: &Signal, progress: &dyn Fn(f64)
         if tr.is_null() {
             return Err("Lamplight sent no expert trace, so it can't score the experts. The Lab's engine needs the expert trace; update it in Settings, Engines.".into());
         }
-        if let Some(why) = tr.get("mass_why").and_then(Value::as_str).filter(|_| tr.get("mass").is_some_and(Value::is_null)) {
+        if let Some(why) = tr.get("mass_why").filter(|_| need_mass).and_then(Value::as_str).filter(|_| tr.get("mass").is_some_and(Value::is_null)) {
             return Err(format!("Lamplight can't measure expert mass for this model ({why}), so a REAP cut isn't possible. Keep the busiest experts instead."));
         }
         if !s.add(&tr) {
             return Err("Lamplight's expert trace had no per-layer counts. The Lab's engine is too old for REAP; update it in Settings, Engines.".into());
         }
-        if !s.has_mass {
+        if need_mass && !s.has_mass {
             return Err("Lamplight gave pick counts but no expert mass, so it can't score by REAP. Update the Lab's engine in Settings, Engines (it needs Lamplight's expert mass), or keep the busiest experts instead.".into());
         }
         progress((i + 1) as f64 / pieces.len() as f64);

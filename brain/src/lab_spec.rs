@@ -25,6 +25,7 @@ use std::time::Duration;
 /// The specs compiled in, by id.
 const BUILT_IN: [(&str, &str); 6] = [
     ("heal", include_str!("../specs/heal.json")),
+    ("fit-heal", include_str!("../specs/fit-heal.json")),
     ("wicktrim", include_str!("../specs/wicktrim.json")),
     ("wickbook", include_str!("../specs/wickbook.json")),
     ("trellis", include_str!("../specs/trellis.json")),

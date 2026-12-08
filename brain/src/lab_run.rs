@@ -354,14 +354,37 @@ fn keep_tail(into: &Arc<Mutex<String>>, more: &[u8], n: usize) {
 }
 
 pub(crate) fn pipe_into(r: Option<impl Read + Send + 'static>, into: Arc<Mutex<String>>, n: usize) -> Option<std::thread::JoinHandle<()>> {
+    pipe_marked(r, into, n, None)
+}
+
+/// The engine lines a Lab job looks for after load, kept whole however long the log gets: the hot-expert cache's
+/// brain fingerprint (Lamplight 0016) and the `!!!` lines that say a feature is on or was refused.
+pub const MARKS: [&str; 2] = ["MoE cache brain fingerprint", "!!!"];
+
+/// pipe_into, also keeping every line that holds one of MARKS (up to 200) in `marks`.
+fn pipe_marked(r: Option<impl Read + Send + 'static>, into: Arc<Mutex<String>>, n: usize, marks: Option<Arc<Mutex<Vec<String>>>>) -> Option<std::thread::JoinHandle<()>> {
     let mut r = r?;
     Some(std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
+        let mut part = String::new();
         while let Ok(k) = r.read(&mut buf) {
             if k == 0 {
                 break;
             }
             keep_tail(&into, &buf[..k], n);
+            if let Some(m) = &marks {
+                part.push_str(&String::from_utf8_lossy(&buf[..k]));
+                while let Some(i) = part.find('\n') {
+                    let line: String = part.drain(..=i).collect();
+                    let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
+                    if g.len() < 200 && MARKS.iter().any(|w| line.contains(w)) {
+                        g.push(line.trim().to_string());
+                    }
+                }
+                if part.len() > 64 * 1024 {
+                    part.clear();
+                }
+            }
         }
     }))
 }
@@ -442,9 +465,14 @@ pub struct Server {
     pub place: &'static str,
     child: Child,
     err: Arc<Mutex<String>>,
+    marks: Arc<Mutex<Vec<String>>>,
 }
 
 impl Server {
+    /// The engine's marked lines so far (MARKS), from the start of its log.
+    pub fn marks(&self) -> Vec<String> {
+        self.marks.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
     pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
     }
@@ -499,7 +527,8 @@ pub fn start_server(exe: &Path, gguf: &str, o: Serve, env: &[(String, String)], 
         log(&format!("llama-server {}", args.join(" ")));
         let mut child = command(exe, &args, env).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| crate::runner::spawn_words(&js::ps(exe), &e))?;
         let err = Arc::new(Mutex::new(String::new()));
-        let _reader = pipe_into(child.stderr.take(), err.clone(), 4000);
+        let marks = Arc::new(Mutex::new(vec![]));
+        let _reader = pipe_marked(child.stderr.take(), err.clone(), 4000, Some(marks.clone()));
         let began = Instant::now();
         let mut up = false;
         while began.elapsed() < Duration::from_secs(600) {
@@ -523,7 +552,7 @@ pub fn start_server(exe: &Path, gguf: &str, o: Serve, env: &[(String, String)], 
             }
         }
         if up {
-            return Ok(Server { port, place: if extra[0] == "-ngl" { "processor" } else { "card" }, child, err });
+            return Ok(Server { port, place: if extra[0] == "-ngl" { "processor" } else { "card" }, child, err, marks });
         }
         stop_child(&mut child, Duration::from_secs(5));
         let t = crate::runner::tail(&err.lock().unwrap_or_else(|e| e.into_inner()), 4000);

@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 /// challenge, ladder and watch are Node's; make (make it smaller) and home (mix, stack, fewer refusals) are Lightsmith's,
 /// so the assistant's lab_start can line a job up for when the chat is done (agent/lab_tools.rs).
-pub const QUEUE_KINDS: [&str; 5] = ["challenge", "ladder", "watch", "make", "home"];
+pub const QUEUE_KINDS: [&str; 6] = ["challenge", "ladder", "watch", "make", "home", "fit"];
 pub const QUEUE_MAX: usize = 30;
 /// How often the timer looks.
 pub const TICK: Duration = Duration::from_secs(20);
@@ -258,6 +258,7 @@ fn start(b: &Brain, kind: &str, body: &Value) -> Result<Value, String> {
         "watch" => Reply::err(501, WATCH_NOT_PORTED),
         "make" => crate::lab_run::start(b, &Call::post("/api/lab/start", x)),
         "home" => crate::lab_home_run::home_start(b, &Call::post("/api/lab/home/start", x)),
+        "fit" => crate::lab_fit::start(b, &Call::post("/api/lab/fit", x)),
         _ => return Err("this.starters[next.kind] is not a function".into()),
     };
     if r.status != 200 {

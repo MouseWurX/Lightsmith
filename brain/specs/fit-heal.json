@@ -1,0 +1,15 @@
+{
+  "id": "fit-heal",
+  "ready": false,
+  "version": "",
+  "waiting": "The heal for rerouted experts comes from the Models project and is not in the Lab yet.",
+  "stepLabel": "Heal the stand-in experts (adapter)",
+  "lessons": "optional",
+  "card": true,
+  "program": null,
+  "args": [],
+  "settings": [],
+  "notes": [
+    "Tunes the experts that stand in for missed ones toward the full model's answers and saves the change as an adapter file that loads on top of the unchanged model. Fields for the program: model, ranking, lessons, out (the adapter), report, work, drive."
+  ]
+}
