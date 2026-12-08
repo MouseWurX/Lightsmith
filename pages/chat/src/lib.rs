@@ -32,7 +32,7 @@ pub struct ChatPage {
     pub effort: Effort,
     /// "Effort on one model" (soloEffort): changes what each level's hint says.
     pub solo: bool,
-    /// "Plain status messages": the reasoning panel keeps one work line.
+    /// The reasoning panel keeps one plain work line (Bob's joke status lines are gone; always on).
     pub plain: bool,
     /// Size: the main chat's memory (sessionCtx.normal); None is Automatic.
     pub size: Option<u64>,
@@ -68,7 +68,7 @@ impl ChatPage {
     pub fn new() -> Self {
         ChatPage {
             conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
-            solo: false, plain: false, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
+            solo: false, plain: true, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
             editing: None, confirm_delete: None, read_replies: false, dictating: false, player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
         }
@@ -263,7 +263,6 @@ impl ChatPage {
     fn apply_settings(&mut self, v: &Value, cx: &mut Ctx) {
         let think = v.get("thinkBubble").and_then(|x| x.as_bool()) != Some(false);
         self.solo = v.get("soloEffort").and_then(|x| x.as_bool()) == Some(true);
-        self.plain = v.get("statusJokes").and_then(|x| x.as_bool()) == Some(false);
         self.conv.redo_on = v.get("chatRedo").and_then(|x| x.as_bool()) != Some(false);
         self.size = model::size_from(v);
         self.session_ctx = v.get("sessionCtx").filter(|x| x.is_object()).cloned().unwrap_or_else(|| json!({}));

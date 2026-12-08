@@ -972,9 +972,6 @@
   },
   "style.look": {},
   "style.avatar": {},
-  "look": {
-   "note": "Ids: Bob's own looks (public/bob-sprite.js LOOKS), avatar ids like robot-3 (public/avatars.js), or c:<parts> from the character screen. No route lists them."
-  },
   "chatPresets": {
    "get": "/api/presets",
    "read": "on",
@@ -1446,15 +1443,6 @@
     "goTo": "settings"
    },
    "note": "Your own themes [{id:'my-...', name, colors, font, radius}], saved whole inside style (absent until one is made)."
-  },
-  "personality": {
-   "write": {
-    "personality": "$v"
-   },
-   "action": {
-    "goTo": "settings"
-   },
-   "note": "Sliders 0-4 (wit, puns, ...), merged on save."
   },
   "houseStyle": {
    "write": {

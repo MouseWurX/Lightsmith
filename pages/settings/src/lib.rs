@@ -5,7 +5,7 @@
 //! anything that sends data off the computer shows the brain's privacy card first. Settings Bob kept in its web page
 //! (`local` in the route map) are kept in Lightsmith's own preferences file.
 //!
-//! A setting that holds more than one value (personality, presets, cleanup rules, linked devices and the like) opens
+//! A setting that holds more than one value (presets, cleanup rules, linked devices and the like) opens
 //! as a form described in `forms.json` (FORMS.md). Back up or restore, the Health page and Pair a phone open panels of
 //! their own (`lightsmith_ui::panels`). The few that have neither yet open as plain JSON.
 //!

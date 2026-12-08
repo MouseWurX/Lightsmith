@@ -62,7 +62,7 @@ impl Chat {
         let t = s(ev, "type");
         match t {
             "quick-connected" => { self.connected = true; return true; }
-            "quick-lost" => { self.connected = false; self.busy = false; self.status = "Bob isn't answering. Is he still running?".into(); return true; }
+            "quick-lost" => { self.connected = false; self.busy = false; self.status = "The brain isn't answering. Check that it is running.".into(); return true; }
             "status" => {
                 let state = s(ev, "state");
                 let model = s(ev, "label").to_string();
