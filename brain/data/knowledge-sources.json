@@ -1,0 +1,1262 @@
+{
+ "_": "Sources the knowledge library can get (library_get.rs). Fixed here so a settings file can't point downloads elsewhere. One pack per subject (the owner's ask, Dec 7, 2026), each combining that subject's Wikipedia set with its textbooks and tables. Each item is downloaded on the user's computer and read by its 'read' reader; nothing is uploaded. Checked Dec 7, 2026: the Kiwix folder listing and its topic files, the OpenStax osbooks repositories, the Python 3.12 text archive, the GNU coreutils text manual. Not yet downloaded from a real computer: the rest. Dec 7, 2026: MIT OpenCourseWare zip addresses and the NIOSH Pocket Guide PDF address checked from a real computer.",
+ "sources": [
+  {
+   "id": "mathematics",
+   "name": "Mathematics",
+   "kind": "reference",
+   "size": "about 950 MB download",
+   "helps": "AIME, MATH-500, Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia); CC BY 4.0 or CC BY-NC-SA 4.0 (OpenStax, as each book states; downloaded to this computer for your own use); CC BY-NC-SA 4.0 (MIT OpenCourseWare; downloaded to this computer for your own use)",
+   "credit": "Wikipedia contributors (Kiwix); OpenStax; MIT OpenCourseWare",
+   "about": "Wikipedia's mathematics articles and the OpenStax calculus, algebra, precalculus, prealgebra and statistics books, plus MIT OpenCourseWare course notes, problem sets and exams.",
+   "items": [
+    {
+     "id": "wp-mathematics",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_mathematics_nopic",
+     "topic": "mathematics",
+     "credit": "Wikipedia"
+    },
+    {
+     "id": "calculus-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-calculus-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Calculus",
+     "topic": "mathematics",
+     "credit": "OpenStax, Calculus"
+    },
+    {
+     "id": "college-algebra-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-college-algebra-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "College Algebra and Precalculus",
+     "topic": "mathematics",
+     "credit": "OpenStax, College Algebra and Precalculus"
+    },
+    {
+     "id": "prealgebra-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-prealgebra-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Prealgebra",
+     "topic": "mathematics",
+     "credit": "OpenStax, Prealgebra"
+    },
+    {
+     "id": "introductory-statistics-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-introductory-statistics-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Statistics",
+     "topic": "mathematics",
+     "credit": "OpenStax, Statistics"
+    },
+    {
+     "id": "ocw-18-01sc-fall-2010",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/18.01sc-fall-2010.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 18.01SC Single Variable Calculus",
+     "topic": "mathematics",
+     "credit": "MIT OpenCourseWare, 18.01SC Single Variable Calculus"
+    },
+    {
+     "id": "ocw-18-02sc-fall-2010",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/18.02sc-fall-2010.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 18.02SC Multivariable Calculus",
+     "topic": "mathematics",
+     "credit": "MIT OpenCourseWare, 18.02SC Multivariable Calculus"
+    },
+    {
+     "id": "ocw-18-03sc-fall-2011",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/18.03sc-fall-2011.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 18.03SC Differential Equations",
+     "topic": "mathematics",
+     "credit": "MIT OpenCourseWare, 18.03SC Differential Equations"
+    },
+    {
+     "id": "ocw-18-06sc-fall-2011",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/18.06sc-fall-2011.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 18.06SC Linear Algebra",
+     "topic": "mathematics",
+     "credit": "MIT OpenCourseWare, 18.06SC Linear Algebra"
+    },
+    {
+     "id": "ocw-6-042j-fall-2010",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/6.042j-fall-2010.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 6.042J Mathematics for Computer Science",
+     "topic": "mathematics",
+     "credit": "MIT OpenCourseWare, 6.042J Mathematics for Computer Science"
+    },
+    {
+     "id": "ocw-18-05-spring-2022",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/18.05-spring-2022.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 18.05 Probability and Statistics",
+     "topic": "mathematics",
+     "credit": "MIT OpenCourseWare, 18.05 Probability and Statistics"
+    }
+   ]
+  },
+  {
+   "id": "physics",
+   "name": "Physics",
+   "kind": "reference",
+   "size": "about 1 GB download",
+   "helps": "GPQA Diamond, Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia); CC BY 4.0 or CC BY-NC-SA 4.0 (OpenStax, as each book states; downloaded to this computer for your own use); public domain (NIST); CC BY-NC-SA 4.0 (MIT OpenCourseWare; downloaded to this computer for your own use)",
+   "credit": "Wikipedia contributors (Kiwix); OpenStax; NIST CODATA; MIT OpenCourseWare",
+   "about": "Wikipedia's physics articles, the OpenStax university and college physics books, and every CODATA physical constant, plus MIT OpenCourseWare course notes, problem sets and exams.",
+   "items": [
+    {
+     "id": "wp-physics",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_physics_nopic",
+     "topic": "physics",
+     "credit": "Wikipedia"
+    },
+    {
+     "id": "university-physics-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-university-physics-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "University Physics",
+     "topic": "physics",
+     "credit": "OpenStax, University Physics"
+    },
+    {
+     "id": "college-physics-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-college-physics-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "College Physics",
+     "topic": "physics",
+     "credit": "OpenStax, College Physics"
+    },
+    {
+     "id": "codata",
+     "read": "codata",
+     "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt",
+     "credit": "NIST CODATA"
+    },
+    {
+     "id": "ocw-8-01sc-fall-2016",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/8.01sc-fall-2016.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.01SC Classical Mechanics",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.01SC Classical Mechanics"
+    },
+    {
+     "id": "ocw-8-02-spring-2007",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/8.02-spring-2007.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.02 Electricity and Magnetism",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.02 Electricity and Magnetism"
+    },
+    {
+     "id": "ocw-8-03sc-fall-2016",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/8.03sc-fall-2016.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.03SC Vibrations and Waves",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.03SC Vibrations and Waves"
+    },
+    {
+     "id": "ocw-8-04-spring-2016",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-04-quantum-physics-i-spring-2016/8.04-spring-2016.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.04 Quantum Physics I",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.04 Quantum Physics I"
+    },
+    {
+     "id": "ocw-8-05-fall-2013",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-05-quantum-physics-ii-fall-2013/8.05-fall-2013.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.05 Quantum Physics II",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.05 Quantum Physics II"
+    },
+    {
+     "id": "ocw-8-044-spring-2013",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-044-statistical-physics-i-spring-2013/8.044-spring-2013.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.044 Statistical Physics I",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.044 Statistical Physics I"
+    },
+    {
+     "id": "ocw-8-20-january-iap-2021",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-20-introduction-to-special-relativity-january-iap-2021/8.20-january-iap-2021.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.20 Special Relativity",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.20 Special Relativity"
+    },
+    {
+     "id": "ocw-8-333-fall-2013",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/8-333-statistical-mechanics-i-statistical-mechanics-of-particles-fall-2013/8.333-fall-2013.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 8.333 Statistical Mechanics I",
+     "topic": "physics",
+     "credit": "MIT OpenCourseWare, 8.333 Statistical Mechanics I"
+    }
+   ]
+  },
+  {
+   "id": "engineering",
+   "name": "Engineering",
+   "kind": "reference",
+   "size": "several GB download (MIT course zips include lecture PDFs)",
+   "helps": "GPQA Diamond, Humanity's Last Exam",
+   "licence": "CC BY-NC-SA 4.0 (MIT OpenCourseWare; downloaded to this computer for your own use)",
+   "credit": "MIT OpenCourseWare",
+   "about": "MIT OpenCourseWare engineering courses: civil and structural (solid mechanics, concrete structures, structural analysis), mechanical (dynamics, fluids, heat transfer, materials), electrical (circuits, signals, electromagnetics), chemical, aerospace and nuclear. Course notes, problem sets and exams.",
+   "items": [
+    {
+     "id": "ocw-1-050-fall-2004",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/1-050-solid-mechanics-fall-2004/1.050-fall-2004.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 1.050 Solid Mechanics",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 1.050 Solid Mechanics"
+    },
+    {
+     "id": "ocw-1-060-spring-2006",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/1-060-engineering-mechanics-ii-spring-2006/1.060-spring-2006.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 1.060 Engineering Mechanics II (fluids)",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 1.060 Engineering Mechanics II (fluids)"
+    },
+    {
+     "id": "ocw-1-061-fall-2008",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/1-061-transport-processes-in-the-environment-fall-2008/1.061-fall-2008.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 1.061 Transport Processes in the Environment",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 1.061 Transport Processes in the Environment"
+    },
+    {
+     "id": "ocw-1-033-fall-2003",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/1-033-mechanics-of-material-systems-an-energy-approach-fall-2003/1.033-fall-2003.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 1.033 Mechanics of Material Systems",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 1.033 Mechanics of Material Systems"
+    },
+    {
+     "id": "ocw-1-054-spring-2004",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/1-054-mechanics-and-design-of-concrete-structures-spring-2004/1.054-spring-2004.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 1.054 Mechanics and Design of Concrete Structures",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 1.054 Mechanics and Design of Concrete Structures"
+    },
+    {
+     "id": "ocw-1-571-spring-2004",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/1-571-structural-analysis-and-control-spring-2004/1.571-spring-2004.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 1.571 Structural Analysis and Control",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 1.571 Structural Analysis and Control"
+    },
+    {
+     "id": "ocw-1-017-fall-2003",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/1-017-computing-and-data-analysis-for-environmental-applications-fall-2003/1.017-fall-2003.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 1.017 Computing and Data Analysis for Environmental Applications",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 1.017 Computing and Data Analysis for Environmental Applications"
+    },
+    {
+     "id": "ocw-2-001-fall-2006",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/2-001-mechanics-materials-i-fall-2006/2.001-fall-2006.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 2.001 Mechanics and Materials I",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 2.001 Mechanics and Materials I"
+    },
+    {
+     "id": "ocw-2-003sc-fall-2011",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/2-003sc-engineering-dynamics-fall-2011/2.003sc-fall-2011.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 2.003SC Engineering Dynamics",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 2.003SC Engineering Dynamics"
+    },
+    {
+     "id": "ocw-2-06-spring-2013",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/2-06-fluid-dynamics-spring-2013/2.06-spring-2013.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 2.06 Fluid Dynamics",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 2.06 Fluid Dynamics"
+    },
+    {
+     "id": "ocw-2-25-fall-2013",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/2-25-advanced-fluid-mechanics-fall-2013/2.25-fall-2013.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 2.25 Advanced Fluid Mechanics",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 2.25 Advanced Fluid Mechanics"
+    },
+    {
+     "id": "ocw-2-51-fall-2008",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/2-51-intermediate-heat-and-mass-transfer-fall-2008/2.51-fall-2008.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 2.51 Heat and Mass Transfer",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 2.51 Heat and Mass Transfer"
+    },
+    {
+     "id": "ocw-2-627-fall-2013",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/2-627-fundamentals-of-photovoltaics-fall-2013/2.627-fall-2013.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 2.627 Fundamentals of Photovoltaics",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 2.627 Fundamentals of Photovoltaics"
+    },
+    {
+     "id": "ocw-3-012-fall-2005",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/3-012-fundamentals-of-materials-science-fall-2005/3.012-fall-2005.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 3.012 Fundamentals of Materials Science",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 3.012 Fundamentals of Materials Science"
+    },
+    {
+     "id": "ocw-3-22-spring-2008",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/3-22-mechanical-behavior-of-materials-spring-2008/3.22-spring-2008.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 3.22 Mechanical Behavior of Materials",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 3.22 Mechanical Behavior of Materials"
+    },
+    {
+     "id": "ocw-6-002-spring-2007",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/6.002-spring-2007.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 6.002 Circuits and Electronics",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 6.002 Circuits and Electronics"
+    },
+    {
+     "id": "ocw-6-003-fall-2011",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/6.003-fall-2011.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 6.003 Signals and Systems",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 6.003 Signals and Systems"
+    },
+    {
+     "id": "ocw-6-013-spring-2009",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/6-013-electromagnetics-and-applications-spring-2009/6.013-spring-2009.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 6.013 Electromagnetics and Applications",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 6.013 Electromagnetics and Applications"
+    },
+    {
+     "id": "ocw-6-01sc-spring-2011",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/6-01sc-introduction-to-electrical-engineering-and-computer-science-i-spring-2011/6.01sc-spring-2011.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 6.01SC Introduction to EECS",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 6.01SC Introduction to EECS"
+    },
+    {
+     "id": "ocw-10-302-fall-2004",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/10-302-transport-processes-fall-2004/10.302-fall-2004.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 10.302 Transport Processes",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 10.302 Transport Processes"
+    },
+    {
+     "id": "ocw-10-37-spring-2007",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/10-37-chemical-and-biological-reaction-engineering-spring-2007/10.37-spring-2007.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 10.37 Chemical and Biological Reaction Engineering",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 10.37 Chemical and Biological Reaction Engineering"
+    },
+    {
+     "id": "ocw-16-01-fall-2005",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/16-01-unified-engineering-i-ii-iii-iv-fall-2005-spring-2006/16.01-fall-2005.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 16.01 Unified Engineering",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 16.01 Unified Engineering"
+    },
+    {
+     "id": "ocw-22-01-fall-2016",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/22-01-introduction-to-nuclear-engineering-and-ionizing-radiation-fall-2016/22.01-fall-2016.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 22.01 Nuclear Engineering and Ionizing Radiation",
+     "topic": "engineering",
+     "credit": "MIT OpenCourseWare, 22.01 Nuclear Engineering and Ionizing Radiation"
+    }
+   ]
+  },
+  {
+   "id": "chemistry",
+   "name": "Chemistry",
+   "kind": "reference",
+   "size": "about 500 MB download",
+   "helps": "GPQA Diamond, Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia); CC BY 4.0 or CC BY-NC-SA 4.0 (OpenStax, as each book states; downloaded to this computer for your own use); public domain (PubChem); CC BY-NC-SA 4.0 (MIT OpenCourseWare; downloaded to this computer for your own use); public domain (NIOSH)",
+   "credit": "Wikipedia contributors (Kiwix); OpenStax; PubChem; MIT OpenCourseWare",
+   "about": "Wikipedia's chemistry articles, the OpenStax chemistry and organic chemistry books, and every element's properties, plus MIT OpenCourseWare course notes, problem sets and exams, and the NIOSH Pocket Guide to Chemical Hazards for safety.",
+   "items": [
+    {
+     "id": "wp-chemistry",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_chemistry_nopic",
+     "topic": "chemistry",
+     "credit": "Wikipedia"
+    },
+    {
+     "id": "chemistry-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-chemistry-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Chemistry",
+     "topic": "chemistry",
+     "credit": "OpenStax, Chemistry"
+    },
+    {
+     "id": "organic-chemistry",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-organic-chemistry/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Organic Chemistry",
+     "topic": "chemistry",
+     "credit": "OpenStax, Organic Chemistry"
+    },
+    {
+     "id": "elements",
+     "read": "elements",
+     "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/CSV",
+     "credit": "PubChem periodic table"
+    },
+    {
+     "id": "ocw-5-111sc-fall-2014",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-111sc-principles-of-chemical-science-fall-2014/5.111sc-fall-2014.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.111SC Principles of Chemical Science",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.111SC Principles of Chemical Science"
+    },
+    {
+     "id": "ocw-5-112-fall-2005",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-112-principles-of-chemical-science-fall-2005/5.112-fall-2005.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.112 Principles of Chemical Science (inorganic emphasis)",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.112 Principles of Chemical Science (inorganic emphasis)"
+    },
+    {
+     "id": "ocw-5-12-spring-2003",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-12-organic-chemistry-i-spring-2003/5.12-spring-2003.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.12 Organic Chemistry I",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.12 Organic Chemistry I"
+    },
+    {
+     "id": "ocw-5-13-fall-2006",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-13-organic-chemistry-ii-fall-2006/5.13-fall-2006.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.13 Organic Chemistry II",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.13 Organic Chemistry II"
+    },
+    {
+     "id": "ocw-5-43-spring-2007",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-43-advanced-organic-chemistry-spring-2007/5.43-spring-2007.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.43 Advanced Organic Chemistry",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.43 Advanced Organic Chemistry"
+    },
+    {
+     "id": "ocw-5-60-spring-2008",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-60-thermodynamics-kinetics-spring-2008/5.60-spring-2008.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.60 Thermodynamics and Kinetics",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.60 Thermodynamics and Kinetics"
+    },
+    {
+     "id": "ocw-5-61-fall-2017",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-61-physical-chemistry-fall-2017/5.61-fall-2017.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.61 Physical Chemistry",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.61 Physical Chemistry"
+    },
+    {
+     "id": "ocw-3-091sc-fall-2010",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/3-091sc-introduction-to-solid-state-chemistry-fall-2010/3.091sc-fall-2010.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 3.091SC Solid-State Chemistry",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 3.091SC Solid-State Chemistry"
+    },
+    {
+     "id": "ocw-5-07sc-fall-2013",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-07sc-biological-chemistry-i-fall-2013/5.07sc-fall-2013.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.07SC Biological Chemistry I",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.07SC Biological Chemistry I"
+    },
+    {
+     "id": "ocw-5-301-january-iap-2012",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-301-chemistry-laboratory-techniques-january-iap-2012/5.301-january-iap-2012.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.301 Chemistry Laboratory Techniques",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.301 Chemistry Laboratory Techniques"
+    },
+    {
+     "id": "ocw-5-310-fall-2019",
+     "read": "zip",
+     "url": "https://ocw.mit.edu/courses/5-310-laboratory-chemistry-fall-2019/5.310-fall-2019.zip",
+     "ext": [
+      ".html",
+      ".pdf"
+     ],
+     "title": "MIT 5.310 Laboratory Chemistry",
+     "topic": "chemistry",
+     "credit": "MIT OpenCourseWare, 5.310 Laboratory Chemistry"
+    },
+    {
+     "id": "niosh-npg",
+     "read": "pdf",
+     "url": "https://www.cdc.gov/niosh/docs/2005-149/pdfs/2005-149.pdf",
+     "title": "NIOSH Pocket Guide to Chemical Hazards",
+     "topic": "chemistry",
+     "credit": "NIOSH Pocket Guide to Chemical Hazards (public domain, US government work)"
+    }
+   ]
+  },
+  {
+   "id": "biology",
+   "name": "Biology",
+   "kind": "reference",
+   "size": "about 1 GB download",
+   "helps": "GPQA Diamond, Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia); CC BY 4.0 or CC BY-NC-SA 4.0 (OpenStax, as each book states; downloaded to this computer for your own use)",
+   "credit": "Wikipedia contributors (Kiwix); OpenStax",
+   "about": "Wikipedia's cell and molecular biology articles and the OpenStax biology, microbiology, and anatomy and physiology books.",
+   "items": [
+    {
+     "id": "wp-biology",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_molcell_nopic",
+     "topic": "biology",
+     "credit": "Wikipedia"
+    },
+    {
+     "id": "biology-bundle",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-biology-bundle/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Biology",
+     "topic": "biology",
+     "credit": "OpenStax, Biology"
+    },
+    {
+     "id": "microbiology",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-microbiology/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Microbiology",
+     "topic": "biology",
+     "credit": "OpenStax, Microbiology"
+    },
+    {
+     "id": "anatomy-physiology",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-anatomy-physiology/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Anatomy and Physiology",
+     "topic": "biology",
+     "credit": "OpenStax, Anatomy and Physiology"
+    }
+   ]
+  },
+  {
+   "id": "medicine",
+   "name": "Medicine",
+   "kind": "reference",
+   "size": "about 1 GB download",
+   "helps": "Humanity's Last Exam, GPQA Diamond",
+   "licence": "CC BY-SA 4.0 (Wikipedia)",
+   "credit": "Wikipedia contributors (Kiwix)",
+   "about": "Wikipedia's medicine articles.",
+   "items": [
+    {
+     "id": "wp-medicine",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_medicine_nopic",
+     "topic": "medicine",
+     "credit": "Wikipedia"
+    }
+   ]
+  },
+  {
+   "id": "astronomy",
+   "name": "Astronomy",
+   "kind": "reference",
+   "size": "about 750 MB download",
+   "helps": "GPQA Diamond, Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia); CC BY 4.0 or CC BY-NC-SA 4.0 (OpenStax, as each book states; downloaded to this computer for your own use)",
+   "credit": "Wikipedia contributors (Kiwix); OpenStax",
+   "about": "Wikipedia's astronomy articles and the OpenStax astronomy book.",
+   "items": [
+    {
+     "id": "wp-astronomy",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_astronomy_nopic",
+     "topic": "astronomy",
+     "credit": "Wikipedia"
+    },
+    {
+     "id": "astronomy",
+     "read": "zip",
+     "url": "https://github.com/openstax/osbooks-astronomy/archive/HEAD.zip",
+     "take": [
+      "/modules/"
+     ],
+     "ext": [
+      ".cnxml"
+     ],
+     "title": "Astronomy",
+     "topic": "astronomy",
+     "credit": "OpenStax, Astronomy"
+    }
+   ]
+  },
+  {
+   "id": "computing",
+   "name": "Computing",
+   "kind": "reference",
+   "size": "about 500 MB download",
+   "helps": "SWE-bench Verified, Terminal-Bench, Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia); PSF Documentation Licence",
+   "credit": "Wikipedia contributors (Kiwix); Python Software Foundation",
+   "about": "Wikipedia's computing articles and the Python 3.12 documentation.",
+   "items": [
+    {
+     "id": "wp-computing",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_computer_nopic",
+     "topic": "computing",
+     "credit": "Wikipedia"
+    },
+    {
+     "id": "py",
+     "read": "zip",
+     "url": "https://docs.python.org/3.12/archives/python-3.12-docs-text.zip",
+     "take": [],
+     "ext": [
+      ".txt"
+     ],
+     "title": "Python",
+     "topic": "python",
+     "credit": "docs.python.org"
+    }
+   ]
+  },
+  {
+   "id": "history",
+   "name": "History",
+   "kind": "reference",
+   "size": "about 740 MB download",
+   "helps": "Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia)",
+   "credit": "Wikipedia contributors (Kiwix)",
+   "about": "Wikipedia's history articles.",
+   "items": [
+    {
+     "id": "wp-history",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_history_nopic",
+     "topic": "history",
+     "credit": "Wikipedia"
+    }
+   ]
+  },
+  {
+   "id": "geography",
+   "name": "Geography",
+   "kind": "reference",
+   "size": "about 590 MB download",
+   "helps": "Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia)",
+   "credit": "Wikipedia contributors (Kiwix)",
+   "about": "Wikipedia's geography articles.",
+   "items": [
+    {
+     "id": "wp-geography",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_geography_nopic",
+     "topic": "geography",
+     "credit": "Wikipedia"
+    }
+   ]
+  },
+  {
+   "id": "sociology",
+   "name": "Sociology",
+   "kind": "reference",
+   "size": "about 240 MB download",
+   "helps": "Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0 (Wikipedia)",
+   "credit": "Wikipedia contributors (Kiwix)",
+   "about": "Wikipedia's sociology articles.",
+   "items": [
+    {
+     "id": "wp-sociology",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_sociology_nopic",
+     "topic": "sociology",
+     "credit": "Wikipedia"
+    }
+   ]
+  },
+  {
+   "id": "shell",
+   "name": "Shell and command line",
+   "kind": "reference",
+   "size": "about 15 MB download",
+   "helps": "Terminal-Bench",
+   "licence": "GNU FDL (GNU manuals); CC BY 4.0 (tldr pages)",
+   "credit": "GNU Project; tldr-pages contributors",
+   "about": "The GNU Coreutils, Bash, sed, grep and awk manuals, and the tldr pages for common and Linux commands.",
+   "items": [
+    {
+     "id": "coreutils",
+     "read": "text",
+     "url": "https://www.gnu.org/software/coreutils/manual/coreutils.txt",
+     "title": "GNU Coreutils",
+     "topic": "shell",
+     "credit": "GNU Coreutils manual"
+    },
+    {
+     "id": "bash",
+     "read": "text",
+     "url": "https://www.gnu.org/software/bash/manual/bash.txt",
+     "title": "GNU Bash",
+     "topic": "shell",
+     "credit": "GNU Bash manual"
+    },
+    {
+     "id": "sed",
+     "read": "text",
+     "url": "https://www.gnu.org/software/sed/manual/sed.txt",
+     "title": "GNU sed",
+     "topic": "shell",
+     "credit": "GNU sed manual"
+    },
+    {
+     "id": "grep",
+     "read": "text",
+     "url": "https://www.gnu.org/software/grep/manual/grep.txt",
+     "title": "GNU grep",
+     "topic": "shell",
+     "credit": "GNU grep manual"
+    },
+    {
+     "id": "gawk",
+     "read": "text",
+     "url": "https://www.gnu.org/software/gawk/manual/gawk.txt",
+     "title": "GNU awk",
+     "topic": "shell",
+     "credit": "GNU awk manual"
+    },
+    {
+     "id": "tldr",
+     "read": "zip",
+     "url": "https://github.com/tldr-pages/tldr/archive/HEAD.zip",
+     "take": [
+      "/pages/common/",
+      "/pages/linux/"
+     ],
+     "ext": [
+      ".md"
+     ],
+     "title": "tldr",
+     "topic": "shell",
+     "credit": "tldr-pages"
+    }
+   ]
+  },
+  {
+   "id": "python-projects",
+   "name": "Python projects SWE-bench uses",
+   "kind": "reference",
+   "size": "about 700 MB download (whole source zips; only the docs are kept)",
+   "helps": "SWE-bench Verified",
+   "licence": "Each project's own: BSD, MIT, Apache 2.0, GPL 2.0 (Pylint), PSF-style (Matplotlib)",
+   "credit": "The Django, SymPy, Astropy, Matplotlib, scikit-learn, Sphinx, pytest, Requests, xarray, Pylint, seaborn and Flask projects",
+   "about": "The documentation folders of the twelve Python projects SWE-bench's tasks come from.",
+   "items": [
+    {
+     "id": "django",
+     "read": "zip",
+     "url": "https://github.com/django/django/archive/HEAD.zip",
+     "take": [
+      "/docs/"
+     ],
+     "ext": [
+      ".txt"
+     ],
+     "title": "Django",
+     "topic": "python Django",
+     "credit": "Django docs (BSD-3-Clause)"
+    },
+    {
+     "id": "sympy",
+     "read": "zip",
+     "url": "https://github.com/sympy/sympy/archive/HEAD.zip",
+     "take": [
+      "/doc/src/"
+     ],
+     "ext": [
+      ".rst",
+      ".md"
+     ],
+     "title": "SymPy",
+     "topic": "python SymPy",
+     "credit": "SymPy docs (BSD-3-Clause)"
+    },
+    {
+     "id": "astropy",
+     "read": "zip",
+     "url": "https://github.com/astropy/astropy/archive/HEAD.zip",
+     "take": [
+      "/docs/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "Astropy",
+     "topic": "python Astropy",
+     "credit": "Astropy docs (BSD-3-Clause)"
+    },
+    {
+     "id": "matplotlib",
+     "read": "zip",
+     "url": "https://github.com/matplotlib/matplotlib/archive/HEAD.zip",
+     "take": [
+      "/doc/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "Matplotlib",
+     "topic": "python Matplotlib",
+     "credit": "Matplotlib docs (PSF-style Matplotlib licence)"
+    },
+    {
+     "id": "scikit-learn",
+     "read": "zip",
+     "url": "https://github.com/scikit-learn/scikit-learn/archive/HEAD.zip",
+     "take": [
+      "/doc/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "scikit-learn",
+     "topic": "python scikit-learn",
+     "credit": "scikit-learn docs (BSD-3-Clause)"
+    },
+    {
+     "id": "sphinx",
+     "read": "zip",
+     "url": "https://github.com/sphinx-doc/sphinx/archive/HEAD.zip",
+     "take": [
+      "/doc/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "Sphinx",
+     "topic": "python Sphinx",
+     "credit": "Sphinx docs (BSD-2-Clause)"
+    },
+    {
+     "id": "pytest",
+     "read": "zip",
+     "url": "https://github.com/pytest-dev/pytest/archive/HEAD.zip",
+     "take": [
+      "/doc/en/"
+     ],
+     "ext": [
+      ".rst",
+      ".md"
+     ],
+     "title": "pytest",
+     "topic": "python pytest",
+     "credit": "pytest docs (MIT)"
+    },
+    {
+     "id": "requests",
+     "read": "zip",
+     "url": "https://github.com/psf/requests/archive/HEAD.zip",
+     "take": [
+      "/docs/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "Requests",
+     "topic": "python Requests",
+     "credit": "Requests docs (Apache-2.0)"
+    },
+    {
+     "id": "xarray",
+     "read": "zip",
+     "url": "https://github.com/pydata/xarray/archive/HEAD.zip",
+     "take": [
+      "/doc/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "xarray",
+     "topic": "python xarray",
+     "credit": "xarray docs (Apache-2.0)"
+    },
+    {
+     "id": "pylint",
+     "read": "zip",
+     "url": "https://github.com/pylint-dev/pylint/archive/HEAD.zip",
+     "take": [
+      "/doc/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "Pylint",
+     "topic": "python Pylint",
+     "credit": "Pylint docs (GPL-2.0)"
+    },
+    {
+     "id": "seaborn",
+     "read": "zip",
+     "url": "https://github.com/mwaskom/seaborn/archive/HEAD.zip",
+     "take": [
+      "/doc/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "seaborn",
+     "topic": "python seaborn",
+     "credit": "seaborn docs (BSD-3-Clause)"
+    },
+    {
+     "id": "flask",
+     "read": "zip",
+     "url": "https://github.com/pallets/flask/archive/HEAD.zip",
+     "take": [
+      "/docs/"
+     ],
+     "ext": [
+      ".rst"
+     ],
+     "title": "Flask",
+     "topic": "python Flask",
+     "credit": "Flask docs (BSD-3-Clause)"
+    }
+   ]
+  },
+  {
+   "id": "general",
+   "name": "General knowledge (every Wikipedia article, opening section only)",
+   "kind": "reference",
+   "size": "about 13 GB download",
+   "helps": "Humanity's Last Exam",
+   "licence": "CC BY-SA 4.0",
+   "credit": "Wikipedia contributors, packed by Kiwix",
+   "about": "Wikipedia's articles on the subject, as Kiwix packs them (no pictures). References and link lists are left out.",
+   "items": [
+    {
+     "id": "wp-general",
+     "read": "zim",
+     "listing": "https://download.kiwix.org/zim/wikipedia/",
+     "prefix": "wikipedia_en_all_mini",
+     "topic": "general",
+     "credit": "Wikipedia"
+    }
+   ]
+  }
+ ]
+}

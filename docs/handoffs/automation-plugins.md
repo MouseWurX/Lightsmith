@@ -12,8 +12,7 @@ MouseWurX/Lightsmith-plugins. Updated 6 December 2026.
   in `pages/plugins/src/tests.rs`.
 - `brain/tests/automation_plugins.rs`: the routines checked against the brain.
 - `ui/line-icons.js`: the `mail` icon.
-- When `pages/plugins/MAP.md` exists (Everyday, #36), add an `automations` row to its Views table pointing at the
-  MAP above.
+- `pages/plugins/MAP.md`: the `src/views/automations/` row.
 
 ## Where it stands
 
@@ -37,9 +36,9 @@ MouseWurX/Lightsmith-plugins. Updated 6 December 2026.
 
 ## Next steps
 
-1. Merge the Lightsmith PR once CI passes, then the plugins repo PR (never the other way round). Whichever of this,
-   Everyday (#36) and TACCO (#34) merges later rebases `ORDER`, `KNOWN`, the catalog test list and regenerates
-   `catalog.json` with `lightsmith-make-catalog`, then copies it to the plugins repo.
+1. Merge the Lightsmith PR once CI passes, then the plugins repo PR (never the other way round). On 8 December main (with Everyday) was merged in
+   and `catalog.json` regenerated; if the catalog changes on main again, regenerate it with `lightsmith-make-catalog`
+   and copy it to the plugins repo.
 2. A person installs each plugin in the running app against Bob's brain in the kit, adds a routine, approves it in
    Routines and lets it run once (Test in the editor first).
 3. Running needs Bob's tool runner, which the Rust brain doesn't have yet (brain/PORT.md "routines").

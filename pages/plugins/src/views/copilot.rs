@@ -1,12 +1,16 @@
-//! The Star Citizen co-pilot (view "sc-copilot"): spoken callouts from the game's telemetry.
+//! TACCO, the Star Citizen co-pilot (view "sc-copilot"): spoken callouts from the game's telemetry.
 //!
-//! The game (Windows only) can run a local telemetry server, turned on by a line in its user.cfg. This first pass is
-//! read-only and works from a recorded session:
-//! - `feed`: the readings ([`feed::Telemetry`]), frames, and the [`feed::Replay`] of a recording in JSON lines. The live
-//!   reader for the game's server is not built yet; it waits for a recording to be built against.
+//! The game (Windows) runs a local telemetry server once a line in its user.cfg turns it on. Reading it changes
+//! nothing in the game; only Voice commands, Wiggle, Auto-run and your macros press keys or send game actions, and
+//! each is off until you turn it on.
+//! - `feed`: the readings ([`feed::Telemetry`]), frames, and the [`feed::Replay`] of a recording in JSON lines.
+//! - `live`: finding the game's server in Game.log, reading its gRPC stream, and recording sessions for replay.
 //! - `callouts`: layer 1, rules with cooldowns, hysteresis, a quiet start and de-duplication, on the CPU.
 //! - `speak`: numbers and units in words.
 //! - `user_cfg`: adding and undoing the telemetry lines in the game's user.cfg.
+//! - `voice`: callouts and replies spoken through the brain's voice.
+//! - `listen`, `command`: push-to-talk, speech-to-text, and the words that make a command.
+//! - `macros`, `keys`: keypresses (macros, wiggle, auto-run, the speed limiter) and key names.
 //!
 //! Everything is off by default. Tests use recorded or made-up frames, never the real game.
 //!
@@ -26,15 +30,19 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub mod callouts;
+pub mod command;
 pub mod feed;
+pub mod keys;
+pub mod listen;
+pub mod live;
+pub mod macros;
 pub mod speak;
 pub mod user_cfg;
+pub mod voice;
 
 use callouts::{Callout, Callouts, Rule, Settings};
 use feed::{Feed, Replay, Telemetry};
 
-/// The user.cfg step stays switched off in the page until the setting names are checked against a game build.
-const USER_CFG_READY: bool = false;
 /// Callouts kept in the log.
 const LOG_LINES: usize = 200;
 /// Largest recording read, in bytes (an hour at 20 updates a second is well under this).
@@ -47,13 +55,17 @@ pub enum Msg {
     Update { t: u64, state: Box<Telemetry>, said: Vec<Callout>, quiet: bool },
     Failed(String),
     Done { stopped: bool },
+    /// The live reader's connection changed.
+    Live(live::Link),
+    /// The live session was recorded here.
+    Recorded(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 enum Playback { Idle, Loading, Playing, Finished, Stopped, Failed(String) }
 
-/// A replay running on its own thread. Dropping it stops the thread.
-struct Run { stop: Arc<AtomicBool>, rx: Receiver<Msg> }
+/// A replay or live session running on its own thread. Dropping it stops the thread.
+struct Run { stop: Arc<AtomicBool>, rx: Receiver<Msg>, live: bool }
 
 impl Drop for Run {
     fn drop(&mut self) { self.stop.store(true, Ordering::Relaxed); }
@@ -76,15 +88,50 @@ pub struct CopilotView {
     t: u64,
     quiet: bool,
     log: VecDeque<Callout>,
-    cfg_path: String,
     cfg_note: Option<(Status, String)>,
+    names: live::decode::Names,
+    /// The live connection while reading the game.
+    link: Option<live::Link>,
+    /// The game's install folder (holding LIVE, PTU, ...).
+    game_dir: String,
+    /// Record live sessions for replay. Off by default.
+    record: bool,
+    /// This plugin's own data folder, kept across updates: <home>/plugin-data/<id>. None in tests.
+    data_dir: Option<PathBuf>,
+    /// Reads callouts aloud while Callouts is on.
+    speaker: Option<voice::Speaker>,
+    /// Keypresses: macros, wiggle, auto-run, the speed limiter.
+    hands: Option<macros::Hands>,
+    /// Listens for voice commands while Voice commands is on.
+    listener: Option<listen::Listener>,
+    /// Voice commands switch. Off by default.
+    commands_on: bool,
+    /// Push-to-talk key, by name.
+    ptt: String,
+    /// Waiting for you to press the new push-to-talk key or button.
+    ptt_capture: bool,
+    limiter_up: String,
+    limiter_down: String,
+    /// Your macros, one per line.
+    macros_text: String,
+    macro_errors: Vec<String>,
+    /// The ship's speed now, written by the reading thread.
+    speed_now: Arc<std::sync::Mutex<Option<f64>>>,
+    commands_note: Option<(Status, String)>,
+    /// Where speech (reading aloud and hearing commands) runs: this computer's Lightsmith, or another's.
+    speech_at: Option<voice::Where>,
+    /// Another computer for speech, as typed; empty for this one.
+    speech_host: String,
+    speech_note: Option<String>,
 }
+
+/// The push-to-talk key unless you pick another: the side button most mice have, which the game leaves unbound.
+pub const DEFAULT_PTT: &str = "mouse5";
 
 impl CopilotView {
     pub fn new(spec: PageSpec) -> Self {
         let (rules, settings, rule_errors) = callouts::load(&spec.data);
         CopilotView {
-            spec,
             rules,
             settings,
             rule_errors,
@@ -99,30 +146,104 @@ impl CopilotView {
             t: 0,
             quiet: false,
             log: VecDeque::new(),
-            cfg_path: String::new(),
             cfg_note: None,
+            names: live::decode::Names::from_data(&spec.data),
+            link: None,
+            game_dir: live::discover::DEFAULT_GAME_DIR.to_string(),
+            record: false,
+            data_dir: data_dir(&spec),
+            speaker: None,
+            hands: None,
+            listener: None,
+            commands_on: false,
+            ptt: DEFAULT_PTT.to_string(),
+            ptt_capture: false,
+            limiter_up: "mwheel_up".to_string(),
+            limiter_down: "mwheel_down".to_string(),
+            macros_text: String::new(),
+            macro_errors: Vec::new(),
+            speed_now: Arc::new(std::sync::Mutex::new(None)),
+            commands_note: None,
+            speech_at: None,
+            speech_host: String::new(),
+            speech_note: None,
+            spec,
         }
+    }
+
+    fn settings_file(&self) -> Option<PathBuf> { self.data_dir.as_ref().map(|d| d.join("settings.json")) }
+
+    fn load_settings(&mut self) {
+        let Some(v) = self.settings_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
+        if let Some(d) = v.get("game_dir").and_then(serde_json::Value::as_str).filter(|d| !d.trim().is_empty()) { self.game_dir = d.to_string(); }
+        if let Some(r) = v.get("record").and_then(serde_json::Value::as_bool) { self.record = r; }
+        if let Some(c) = v.get("callouts").and_then(serde_json::Value::as_bool) {
+            self.callouts_on = c;
+            self.speak.store(c, Ordering::Relaxed);
+        }
+        let text = |k: &str| v.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
+        if let Some(c) = v.get("commands").and_then(serde_json::Value::as_bool) { self.commands_on = c; }
+        if let Some(k) = text("push_to_talk").filter(|k| keys::parse(k).is_some()) { self.ptt = k; }
+        if let Some(k) = text("limiter_up").filter(|k| keys::parse(k).is_some()) { self.limiter_up = k; }
+        if let Some(k) = text("limiter_down").filter(|k| keys::parse(k).is_some()) { self.limiter_down = k; }
+        if let Some(m) = text("macros") { self.macros_text = m; }
+        if let Some(h) = text("speech_on") { self.speech_host = h; }
+    }
+
+    fn save_settings(&self) {
+        let Some(f) = self.settings_file() else { return };
+        let v = serde_json::json!({
+            "game_dir": self.game_dir.trim(), "record": self.record, "callouts": self.callouts_on, "commands": self.commands_on,
+            "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(), "macros": self.macros_text, "speech_on": self.speech_host.trim(),
+        });
+        if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(f, v.to_string());
+    }
+
+    fn recordings_dir(&self) -> Option<PathBuf> { self.data_dir.as_ref().map(|d| d.join("recordings")) }
+
+    fn game_path(&self) -> PathBuf { PathBuf::from(self.game_dir.trim().trim_matches('"')) }
+
+    fn start_live(&mut self, cx: &Ctx) {
+        let (tx, rx) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let engine = Callouts::new(self.rules.clone(), self.settings);
+        let record_to = if self.record { self.recordings_dir().map(|d| live::next_recording(&d)) } else { None };
+        let (speak, halt, wake, names, source) = (self.speak.clone(), stop.clone(), cx.waker(), self.names.clone(), live::Source::Game(self.game_path()));
+        let voice = self.voice_line();
+        let speed = self.speed_now.clone();
+        std::thread::spawn(move || {
+            live::run(live::Run { source, names, record_to, speak: &speak, voice, speed: Some(speed), stop: &halt, tx: &tx, wake: &wake }, engine);
+        });
+        self.run = Some(Run { stop, rx, live: true });
+        self.link = Some(live::Link::Connecting(String::new()));
+        self.playback = Playback::Idle;
+        self.state = Telemetry::default();
+        self.t = 0;
+        self.quiet = false;
     }
 
     fn start_replay(&mut self, cx: &Ctx) {
         let path = PathBuf::from(self.path.trim().trim_matches('"'));
+        self.link = None;
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
         let engine = Callouts::new(self.rules.clone(), self.settings);
         let (speak, halt, wake) = (self.speak.clone(), stop.clone(), cx.waker());
+        let voice = self.voice_line();
         std::thread::spawn(move || {
             let sent = match read_recording(&path) {
                 Ok(text) => {
                     let mut replay = Replay::parse(&text);
                     let _ = tx.send(Msg::Loaded { frames: replay.len(), errors: std::mem::take(&mut replay.errors) });
                     wake();
-                    play(&mut replay, engine, &speak, &halt, &tx, &wake)
+                    play(&mut replay, engine, &speak, voice.as_ref(), &halt, &tx, &wake)
                 }
                 Err(e) => tx.send(Msg::Failed(e)).is_ok(),
             };
             if sent { wake(); }
         });
-        self.run = Some(Run { stop, rx });
+        self.run = Some(Run { stop, rx, live: false });
         self.playback = Playback::Loading;
         self.state = Telemetry::default();
         self.frames = 0;
@@ -156,9 +277,11 @@ impl CopilotView {
                     finished = true;
                 }
                 Ok(Msg::Done { stopped }) => {
-                    self.playback = if stopped { Playback::Stopped } else { Playback::Finished };
+                    if !run.live { self.playback = if stopped { Playback::Stopped } else { Playback::Finished }; }
                     finished = true;
                 }
+                Ok(Msg::Live(l)) => self.link = Some(l),
+                Ok(Msg::Recorded(p)) => self.path = p.display().to_string(),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     finished = true;
@@ -168,46 +291,244 @@ impl CopilotView {
         }
         if finished {
             self.run = None;
+            self.link = None;
             if matches!(self.playback, Playback::Loading | Playback::Playing) {
                 self.playback = Playback::Stopped;
             }
         }
     }
 
-    fn status_card(&self, ui: &mut Ui) {
+    fn live_card(&mut self, ui: &mut Ui, cx: &Ctx) {
+        let live = self.run.as_ref().is_some_and(|r| r.live);
+        let replaying = self.run.as_ref().is_some_and(|r| !r.live);
         card(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(strong("Live telemetry", SUBTITLE).color(widgets::theme(ui).text));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { badge(ui, Status::Off, "Off"); });
+            let (s, word) = match &self.link {
+                None => (Status::Off, "Off"),
+                Some(live::Link::Waiting(_)) => (Status::Busy, "Waiting for the game"),
+                Some(live::Link::Connecting(_)) => (Status::Busy, "Connecting"),
+                Some(live::Link::Connected(_)) => (Status::Ok, "Connected"),
+                Some(live::Link::Lost(_)) => (Status::Warn, "Reconnecting"),
+            };
+            setting_row(ui, "Read the game",
+                "Reads the running game's telemetry on this computer and starts again by itself when you restart the game. Needs telemetry turned on in user.cfg (below).",
+                |ui| {
+                    if live {
+                        if button(ui, Kind::Secondary, Some("close"), "Stop").clicked() {
+                            if let Some(r) = &self.run { r.stop.store(true, Ordering::Relaxed); }
+                        }
+                    } else if ui.add_enabled_ui(!replaying, |ui| button(ui, Kind::Primary, Some("next"), "Start")).inner.clicked() {
+                        self.save_settings();
+                        self.start_live(cx);
+                    }
+                });
+            pad(ui, |ui| {
+                badge(ui, s, word);
+                match &self.link {
+                    Some(live::Link::Waiting(why) | live::Link::Lost(why)) => muted(ui, why),
+                    Some(live::Link::Connected(a)) => muted(ui, &format!("Reading telemetry from {a}.")),
+                    _ => {}
+                }
+                if replaying { muted(ui, "Stop the replay to read the game."); }
+                ui.add_space(SPACE[1]);
+                ui.label(RichText::new("Game folder").size(SMALL).color(widgets::theme(ui).muted));
+                ui.add_enabled_ui(!live, |ui| {
+                    if ui.add(egui::TextEdit::singleline(&mut self.game_dir).hint_text(live::discover::DEFAULT_GAME_DIR).desired_width(f32::INFINITY)).lost_focus() {
+                        self.save_settings();
+                    }
+                });
             });
-            ui.add_space(SPACE[1]);
-            body(ui, "Not connected: the game isn't sending telemetry.");
-            muted(ui, "Waiting for a recorded session to build the live reader against. Until then, you can try the callouts with a replay below.");
-            muted(ui, "Live reading is Windows only, because the game runs on Windows. The game's newest test builds (PTU) currently have telemetry switched off.");
+            let can_record = self.data_dir.is_some();
+            if setting_row(ui, "Record sessions",
+                "Keeps each live session as a recording you can replay below, in Lightsmith's folder for this plugin. Readings only: no sound, no screen, no keys.",
+                |ui| ui.add_enabled_ui(can_record && !live, |ui| switch(ui, &mut self.record).changed()).inner) {
+                self.save_settings();
+            }
         });
     }
 
     fn user_cfg_card(&mut self, ui: &mut Ui) {
-        let ready = USER_CFG_READY && cfg!(windows);
+        let ready = cfg!(windows);
         card(ui, |ui| {
             setting_row(ui, "Turn on telemetry in the game's user.cfg",
-                "Adds the telemetry lines with a backup, and Undo takes them out again. Game actions stay off, and the option that opens telemetry to your network is never added. Windows only.",
+                "Adds the telemetry line to user.cfg in each channel folder of the game (LIVE, PTU and so on), keeping a backup; Undo takes it out again. Game actions stay off, and the option that opens telemetry to your network is never added. Restart the game afterwards.",
                 |ui| ui.add_enabled_ui(ready, |ui| {
-                    if button(ui, Kind::Secondary, None, "Undo").clicked() { self.cfg_note = Some(cfg_result(user_cfg::turn_off(Path::new(self.cfg_path.trim())), false)); }
-                    if button(ui, Kind::Primary, None, "Turn on").clicked() { self.cfg_note = Some(cfg_result(user_cfg::turn_on(Path::new(self.cfg_path.trim())), true)); }
+                    if button(ui, Kind::Secondary, None, "Undo").clicked() { self.cfg_note = Some(cfg_all(&self.game_path(), false)); }
+                    if button(ui, Kind::Primary, None, "Turn on").clicked() { self.save_settings(); self.cfg_note = Some(cfg_all(&self.game_path(), true)); }
                 }));
-            ui.add_enabled_ui(ready, |ui| {
-                pad(ui, |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.cfg_path).hint_text("Path to user.cfg in your game folder (LIVE)").desired_width(f32::INFINITY));
-                });
-            });
             pad(ui, |ui| {
-                if !cfg!(windows) {
-                    muted(ui, "Not available on this system: the game and its user.cfg are on Windows only.");
-                } else if !USER_CFG_READY {
-                    muted(ui, "Available once the setting names are checked against a game build.");
+                if !ready {
+                    muted(ui, "Not available on this system: the game and its user.cfg are on Windows.");
                 }
                 if let Some((s, note)) = &self.cfg_note { badge(ui, *s, note); }
+            });
+        });
+    }
+
+    /// Where the reading thread sends callouts to be spoken. They go straight from that thread, so they are heard
+    /// while the game has the screen and this page isn't drawn.
+    fn voice_line(&self) -> Option<Sender<Callout>> { self.speaker.as_ref().map(voice::Speaker::sender) }
+
+    /// Speaks a reply to a command, whatever the Callouts switch says.
+    fn say_fn(&self) -> macros::Say {
+        let line = self.voice_line();
+        Box::new(move |text: &str| {
+            if let Some(l) = &line {
+                let _ = l.send(Callout { t: 0, rule: "command".into(), key: format!("command:{text}"), text: text.to_string(), priority: 6 });
+            }
+        })
+    }
+
+    fn binds(&self) -> macros::Binds {
+        let mut b = macros::Binds::default();
+        if let Some(k) = keys::parse(&self.limiter_up) { b.limiter_up = k; }
+        if let Some(k) = keys::parse(&self.limiter_down) { b.limiter_down = k; }
+        b
+    }
+
+    /// Tells a running listener about a new push-to-talk key.
+    fn set_ptt(&self) {
+        if let (Some(l), Some(k)) = (&self.listener, keys::parse(&self.ptt)) {
+            if let Ok(mut s) = l.setup.lock() { s.key = k; }
+        }
+    }
+
+    fn apply_binds(&self) {
+        if let Some(h) = &self.hands { h.send(macros::Job::Binds(self.binds())); }
+    }
+
+    fn reparse_macros(&mut self) {
+        let (m, errors) = macros::parse_macros(&self.macros_text);
+        self.macro_errors = errors;
+        if let Some(l) = &self.listener {
+            if let Ok(mut s) = l.setup.lock() { s.macros = m; }
+        }
+    }
+
+    fn start_listening(&mut self, cx: &Ctx) {
+        let (Some(hands), Some(key)) = (&self.hands, keys::parse(&self.ptt)) else { return };
+        let (m, _) = macros::parse_macros(&self.macros_text);
+        let say = self.say_fn();
+        self.listener = Some(listen::Listener::start(
+            keys::System,
+            listen::SystemEars::new(self.speech_at.clone().unwrap_or_else(|| voice::Where::new(cx.brain.base.clone()))),
+            listen::SystemGame { game_dir: self.game_path() },
+            hands.sender(),
+            move |t| say(t),
+            cx.waker(),
+            listen::Setup { key, macros: m },
+        ));
+    }
+
+    /// Game actions need their line in user.cfg: on with Voice commands, off without. Only files that already have
+    /// our telemetry block are changed.
+    fn game_actions(&mut self, on: bool) {
+        if !cfg!(windows) { return; }
+        let mut changed = false;
+        for f in user_cfg::channel_files(&self.game_path()) {
+            let has_ours = std::fs::read_to_string(&f).is_ok_and(|t| user_cfg::is_on(&t));
+            if !has_ours { continue; }
+            match user_cfg::turn_on_with(&f, on) {
+                Ok(c) => changed |= c,
+                Err(e) => { self.commands_note = Some((Status::Bad, format!("{}: {e}", f.display()))); return; }
+            }
+        }
+        self.commands_note = if changed {
+            Some((Status::Ok, format!("Game actions turned {} in user.cfg. Restart the game to use them.", if on { "on" } else { "off" })))
+        } else if on && !user_cfg::channel_files(&self.game_path()).iter().any(|f| std::fs::read_to_string(f).is_ok_and(|t| user_cfg::is_on(&t))) {
+            Some((Status::Warn, "Turn on telemetry in user.cfg (at the bottom of this page) so the game takes commands.".into()))
+        } else { None };
+    }
+
+    fn commands_card(&mut self, ui: &mut Ui, cx: &Ctx) {
+        let ready = cfg!(windows);
+        card(ui, |ui| {
+            let changed = setting_row(ui, "Voice commands",
+                "Hold the push-to-talk key, say a command, let go. Modes (\"mining mode\", \"nav mode\"), \"engage quantum\", \"gear up\", \"lights on\", \"set speed 150\", \"limiter quarter\", \"auto run on\", \"wiggle on\", \"stop\", and your own macros. Uses the speech-to-text set up in Settings, Voice.",
+                |ui| ui.add_enabled_ui(ready, |ui| switch(ui, &mut self.commands_on).changed()).inner);
+            if changed {
+                self.save_settings();
+                let on = self.commands_on;
+                self.game_actions(on);
+                if on { self.start_listening(cx); } else { self.listener = None; }
+            }
+            if self.ptt_capture {
+                match ui.input(|i| captured(&i.events)) {
+                    Some(Some(k)) => { self.ptt = k; self.ptt_capture = false; self.save_settings(); self.set_ptt(); }
+                    Some(None) => self.ptt_capture = false,
+                    None => ui.ctx().request_repaint(),
+                }
+            }
+            let capturing = self.ptt_capture;
+            let shown = key_label(&self.ptt);
+            setting_row(ui, "Push-to-talk button",
+                "Hold it to speak a command, then let go. Any key or mouse button except left and right click; mouse button 5 unless you change it.",
+                |ui| {
+                    if capturing {
+                        if button(ui, Kind::Secondary, Some("close"), "Cancel").clicked() { self.ptt_capture = false; }
+                        ui.label(RichText::new("Press a key or mouse button").size(BODY).color(widgets::theme(ui).text));
+                    } else {
+                        if button(ui, Kind::Secondary, None, "Change").clicked() { self.ptt_capture = true; }
+                        ui.label(RichText::new(&shown).size(BODY).color(widgets::theme(ui).text));
+                    }
+                });
+            pad(ui, |ui| {
+                if !ready { muted(ui, keys::UNAVAILABLE); }
+                if let Some((s, n)) = &self.commands_note { badge(ui, *s, n); }
+                if let Some(l) = &self.listener {
+                    let h = l.heard();
+                    if h.listening { badge(ui, Status::Busy, "Listening"); } else { badge(ui, Status::Ok, &format!("Ready. Hold {} to speak.", self.ptt.trim())); }
+                    if let Some(w) = &h.words { muted(ui, &format!("Heard \"{w}\". {}", h.result.clone().unwrap_or_default())); }
+                    if let Some(p) = &h.problem { badge(ui, Status::Warn, "Not heard"); muted(ui, p); }
+                }
+                ui.add_space(SPACE[1]);
+                let t = widgets::theme(ui);
+                let key_field = |ui: &mut Ui, label: &str, value: &mut String| -> bool {
+                    ui.label(RichText::new(label).size(SMALL).color(t.muted));
+                    let r = ui.add(egui::TextEdit::singleline(value).desired_width(160.0));
+                    if keys::parse(value).is_none() { ui.label(RichText::new("Not a key name this knows, such as w, lshift, f1, mouse5 or mwheel_up.").size(SMALL).color(t.muted)); }
+                    r.lost_focus() && keys::parse(value).is_some()
+                };
+                egui::Grid::new("sc-copilot-keys").num_columns(2).spacing([SPACE[3], SPACE[1]]).show(ui, |ui| {
+                    if key_field(ui, "Speed limiter up", &mut self.limiter_up) { self.save_settings(); self.apply_binds(); }
+                    ui.end_row();
+                    if key_field(ui, "Speed limiter down", &mut self.limiter_down) { self.save_settings(); self.apply_binds(); }
+                    ui.end_row();
+                });
+            });
+        });
+    }
+
+    fn macros_card(&mut self, ui: &mut Ui) {
+        let ready = cfg!(windows);
+        let st = self.hands.as_ref().map(macros::Hands::state).unwrap_or_default();
+        card(ui, |ui| {
+            let mut wiggle = st.wiggle;
+            if setting_row(ui, "Wiggle",
+                "Taps strafe left then right about once a minute, so the game doesn't log you out while you are away. Off by default. Say \"wiggle on\" or \"wiggle off\".",
+                |ui| ui.add_enabled_ui(ready, |ui| switch(ui, &mut wiggle).changed()).inner) {
+                if let Some(h) = &self.hands { h.send(macros::Job::Wiggle(wiggle)); }
+            }
+            let mut running = st.auto_run.is_some();
+            if setting_row(ui, "Auto-run",
+                "Holds forward and sprint to cross long distances; pressing back yourself stops it. Off by default. Say \"auto run on\", \"auto walk on\" (no sprint) or \"stop\".",
+                |ui| ui.add_enabled_ui(ready, |ui| switch(ui, &mut running).changed()).inner) {
+                if let Some(h) = &self.hands { h.send(macros::Job::AutoRun(running.then_some(true))); }
+            }
+            pad(ui, |ui| {
+                let t = widgets::theme(ui);
+                if let Some(b) = &st.busy { badge(ui, Status::Busy, b); }
+                if let Some(p) = &st.problem { badge(ui, Status::Warn, "A key press failed"); muted(ui, p); }
+                ui.add_space(SPACE[1]);
+                ui.label(strong("Macros", SUBTITLE).color(t.text));
+                muted(ui, "One per line, \"phrase: steps\". Steps: press KEY, hold KEY MS, down KEY, up KEY, wait MS. Saying the phrase runs it. Example: open up: press f, wait 300, hold w 2000");
+                if ui.add(egui::TextEdit::multiline(&mut self.macros_text).desired_rows(4).desired_width(f32::INFINITY).hint_text("open up: press f, wait 300, hold w 2000")).lost_focus() {
+                    self.reparse_macros();
+                    self.save_settings();
+                }
+                if !self.macro_errors.is_empty() {
+                    badge(ui, Status::Warn, &format!("{} lines skipped", self.macro_errors.len()));
+                    for e in self.macro_errors.iter().take(5) { muted(ui, e); }
+                }
             });
         });
     }
@@ -216,9 +537,29 @@ impl CopilotView {
         let n = self.rules.len();
         card(ui, |ui| {
             let changed = setting_row(ui, "Callouts",
-                &format!("Short warnings such as \"Shields front down\" or \"Quantum fuel low\" from {n} rules, each with a cooldown. Nothing is said for the first seconds in a new ship. This version writes them to the log; speaking them aloud comes next."),
+                &format!("Spoken warnings such as \"Shields front down\", \"Gear still down\" or \"Leaving armistice zone\" from {n} rules, in the voice set up in Settings, Voice. Each has a cooldown, and nothing is said for the first seconds in a new ship."),
                 |ui| switch(ui, &mut self.callouts_on).changed());
-            if changed { self.speak.store(self.callouts_on, Ordering::Relaxed); }
+            if changed {
+                self.speak.store(self.callouts_on, Ordering::Relaxed);
+                self.save_settings();
+            }
+            if let Some(p) = self.speaker.as_ref().and_then(voice::Speaker::problem) {
+                pad(ui, |ui| { badge(ui, Status::Warn, "Not speaking"); muted(ui, &p); });
+            }
+            setting_row(ui, "Speech on another computer",
+                "Reads callouts aloud and hears voice commands with Lightsmith on another computer of yours, such as a laptop, so the gaming computer keeps its graphics card and processor for the game. Type its address and port (192.168.1.20:3000 or laptop:3000); leave it empty to use this computer. Only computers on your own network are used. Telemetry, callout rules and keypresses always stay on this computer.",
+                |_| {});
+            pad(ui, |ui| {
+                if ui.add(egui::TextEdit::singleline(&mut self.speech_host).hint_text("This computer").desired_width(240.0)).lost_focus() {
+                    if let Some(at) = &self.speech_at {
+                        match at.set(&self.speech_host) {
+                            Ok(()) => { self.speech_note = None; self.save_settings(); }
+                            Err(e) => self.speech_note = Some(e),
+                        }
+                    }
+                }
+                if let Some(n) = &self.speech_note { badge(ui, Status::Warn, n); }
+            });
             if !self.rule_errors.is_empty() {
                 pad(ui, |ui| {
                     badge(ui, Status::Warn, &format!("{} rules in the plugin's page file were skipped", self.rule_errors.len()));
@@ -230,16 +571,21 @@ impl CopilotView {
 
     fn replay_card(&mut self, ui: &mut Ui, cx: &Ctx) {
         let running = self.run.is_some();
+        let live = self.run.as_ref().is_some_and(|r| r.live);
         card(ui, |ui| {
             setting_row(ui, "Replay a recorded session",
                 "Plays a recording (JSON lines, one frame per line) through the callouts at real speed. Works on every system.",
                 |ui| {
-                    if running {
+                    if running && !live {
                         if button(ui, Kind::Secondary, Some("close"), "Stop").clicked() {
                             if let Some(r) = &self.run { r.stop.store(true, Ordering::Relaxed); }
                         }
-                    } else if button(ui, Kind::Primary, Some("next"), "Play").clicked() && !self.path.trim().is_empty() {
+                    } else if !live && button(ui, Kind::Primary, Some("next"), "Play").clicked() && !self.path.trim().is_empty() {
                         self.start_replay(cx);
+                    }
+                    let latest = self.recordings_dir().and_then(|d| live::recordings(&d).into_iter().next());
+                    if let (false, Some(p)) = (running, latest) {
+                        if button(ui, Kind::Ghost, None, "Latest recording").clicked() { self.path = p.display().to_string(); }
                     }
                 });
             pad(ui, |ui| {
@@ -271,21 +617,29 @@ impl CopilotView {
             pad(ui, |ui| {
                 ui.label(strong("Readings", SUBTITLE).color(widgets::theme(ui).text));
                 ui.add_space(SPACE[1]);
-                let shields = [("front", s.shield_front), ("rear", s.shield_rear), ("left", s.shield_left), ("right", s.shield_right), ("top", s.shield_top), ("bottom", s.shield_bottom)]
+                let shields = [("all", s.shield), ("front", s.shield_front), ("rear", s.shield_rear), ("left", s.shield_left), ("right", s.shield_right), ("top", s.shield_top), ("bottom", s.shield_bottom)]
                     .iter().filter_map(|(n, v)| v.map(|v| format!("{n} {v:.0}"))).collect::<Vec<_>>().join(", ");
-                let rows: [(&str, String); 14] = [
+                let rows: [(&str, String); 18] = [
                     ("Ship", s.ship.clone().unwrap_or_else(none)),
                     ("Hull", pct(s.hull)),
                     ("Shields", if shields.is_empty() { none() } else { format!("{shields} (percent)") }),
                     ("Power", onoff(s.power, "On", "Off")),
                     ("Warning lights", s.warnings.as_ref().map(|w| if w.is_empty() { "None".into() } else { w.join(", ") }).unwrap_or_else(none)),
                     ("Speed", s.speed.map(|v| format!("{v:.0} m/s")).unwrap_or_else(none)),
+                    ("Height above ground", s.radar_altitude.map(|v| format!("{v:.0} m")).unwrap_or_else(none)),
+                    ("Climb rate", s.vertical_speed.map(|v| format!("{v:+.0} m/s")).unwrap_or_else(none)),
+                    ("Heading", s.heading.map(|v| format!("{v:03.0}°")).unwrap_or_else(none)),
+                    ("Zone", match (s.armistice, s.comms) {
+                        (None, None) => none(),
+                        (a, c) => [a.map(|a| if a { "armistice" } else { "outside armistice" }), c.map(|c| if c { "comms in range" } else { "comms out of range" })]
+                            .into_iter().flatten().collect::<Vec<_>>().join(", "),
+                    }),
                     ("Hydrogen fuel", pct(s.hydrogen)),
                     ("Quantum fuel", pct(s.quantum)),
                     ("Landing gear", onoff(s.gear_down, "Down", "Up")),
                     ("Health", pct(s.health)),
                     ("Oxygen", pct(s.oxygen)),
-                    ("Suit temperature", s.temperature.map(|v| format!("{v:.0} °C")).unwrap_or_else(none)),
+                    ("Temperature around you", s.temperature.map(|v| format!("{v:.0} °C")).unwrap_or_else(none)),
                     ("Weapons", match (s.weapons_armed, s.ammo, s.missiles) {
                         (None, None, None) => none(),
                         (a, ammo, m) => [a.map(|a| if a { "armed".to_string() } else { "safe".to_string() }), ammo.map(|v| format!("ammunition {v:.0} %")), m.map(|v| format!("{v:.0} missiles"))]
@@ -338,6 +692,19 @@ impl Page for CopilotView {
     fn title(&self) -> &'static str { self.spec.title }
     fn icon(&self) -> &'static str { self.spec.icon }
     fn removable(&self) -> bool { true }
+    fn start(&mut self, cx: &mut Ctx) {
+        self.load_settings();
+        let at = voice::Where::new(cx.brain.base.clone());
+        if let Err(e) = at.set(&self.speech_host) { self.speech_note = Some(e); }
+        self.speaker = Some(voice::Speaker::start(voice::System::new(at.clone()), cx.waker()));
+        self.speech_at = Some(at);
+        let speed = self.speed_now.clone();
+        let say = self.say_fn();
+        self.hands = Some(macros::Hands::start(keys::System, move || speed.lock().ok().and_then(|s| *s), say, cx.waker(), macros::Limiter::default()));
+        self.apply_binds();
+        self.reparse_macros();
+        if self.commands_on { self.start_listening(cx); }
+    }
     fn show(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         self.drain();
         egui::ScrollArea::vertical().id_salt("sc-copilot").auto_shrink([false, false]).show(ui, |ui| {
@@ -345,11 +712,15 @@ impl Page for CopilotView {
             ui.add_space(SPACE[3]);
             ui.label(strong(self.spec.title, TITLE).color(t.text));
             ui.add_space(SPACE[0]);
-            ui.label(RichText::new("Spoken callouts from Star Citizen's telemetry, worked out on your computer with no model. Read-only: it never presses anything in the game.").size(BODY).color(t.muted));
+            ui.label(RichText::new("Callouts from Star Citizen's telemetry, worked out on your computer with no model. It presses keys or sends game actions only for Voice commands, Wiggle, Auto-run and your macros, which are off until you turn them on.").size(BODY).color(t.muted));
             ui.add_space(SPACE[3]);
-            self.status_card(ui);
+            self.live_card(ui, cx);
             ui.add_space(SPACE[2]);
             self.callouts_card(ui);
+            ui.add_space(SPACE[2]);
+            self.commands_card(ui, cx);
+            ui.add_space(SPACE[2]);
+            self.macros_card(ui);
             ui.add_space(SPACE[2]);
             self.replay_card(ui, cx);
             ui.add_space(SPACE[2]);
@@ -359,14 +730,46 @@ impl Page for CopilotView {
             ui.add_space(SPACE[2]);
             self.user_cfg_card(ui);
             ui.add_space(SPACE[3]);
-            ui.label(RichText::new("Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0).").size(CAPTION).color(t.muted));
+            ui.label(RichText::new("Some ideas are adapted from ShipBit's open-source voice-assistant core (GPL-3.0). The telemetry layout follows the sc-telemetry project's notes. Star Citizen's telemetry is not a documented API and may change with any patch.").size(CAPTION).color(t.muted));
             ui.add_space(SPACE[3]);
         });
     }
 }
 
+/// The push-to-talk key from what you just pressed: Some(Some(name)) for a key or mouse button 3 to 5, Some(None) for
+/// Escape (cancel), None while nothing usable was pressed. Left and right click are ignored: the game needs them.
+pub fn captured(events: &[egui::Event]) -> Option<Option<String>> {
+    for e in events {
+        match e {
+            egui::Event::Key { key: egui::Key::Escape, pressed: true, .. } => return Some(None),
+            egui::Event::Key { key, pressed: true, .. } => {
+                let name = key.name().to_ascii_lowercase();
+                if keys::parse(&name).is_some() { return Some(Some(name)); }
+            }
+            egui::Event::PointerButton { button, pressed: true, .. } => match button {
+                egui::PointerButton::Middle => return Some(Some("mouse3".into())),
+                egui::PointerButton::Extra1 => return Some(Some("mouse4".into())),
+                egui::PointerButton::Extra2 => return Some(Some("mouse5".into())),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A key name as people say it: "mouse5" -> "Mouse button 5", "f" -> "F", "lshift" -> "LSHIFT".
+pub fn key_label(name: &str) -> String {
+    let n = name.trim();
+    match n.strip_prefix("mouse") {
+        Some(b) if b.parse::<u8>().is_ok() => format!("Mouse button {b}"),
+        _ => n.to_ascii_uppercase(),
+    }
+}
+
 /// Plays a feed through the engine at the pace of its timestamps. Returns false if the page went away.
-pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, stop: &AtomicBool, tx: &Sender<Msg>, wake: &dyn Fn()) -> bool {
+/// Callouts also go to `voice`, to be spoken.
+pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, voice: Option<&Sender<Callout>>, stop: &AtomicBool, tx: &Sender<Msg>, wake: &dyn Fn()) -> bool {
     let start = Instant::now();
     let mut first: Option<u64> = None;
     let mut state = Telemetry::default();
@@ -382,6 +785,7 @@ pub fn play(feed: &mut dyn Feed, mut engine: Callouts, speak: &AtomicBool, stop:
         }
         state.merge(&f.set);
         let said = engine.step(f.t, &state, speak.load(Ordering::Relaxed));
+        if let Some(v) = voice { for c in &said { let _ = v.send(c.clone()); } }
         let quiet = engine.quiet(f.t);
         if tx.send(Msg::Update { t: f.t, state: Box::new(state.clone()), said, quiet }).is_err() {
             return false;
@@ -404,6 +808,30 @@ fn read_recording(path: &Path) -> Result<String, String> {
     }
     let bytes = std::fs::read(path).map_err(|e| format!("The recording couldn't be read ({e})."))?;
     String::from_utf8(bytes).map_err(|_| "The recording isn't plain text (UTF-8).".into())
+}
+
+/// This plugin's data folder, which an update leaves alone: <home>/plugin-data/<plugin id>, beside <home>/plugins.
+fn data_dir(spec: &PageSpec) -> Option<PathBuf> {
+    if spec.dir.as_os_str().is_empty() { return None; }
+    let home = spec.dir.parent()?.parent()?;
+    Some(home.join("plugin-data").join(&spec.plugin))
+}
+
+/// Turns telemetry on or off in every channel's user.cfg under the game folder.
+fn cfg_all(game_dir: &Path, on: bool) -> (Status, String) {
+    let files = user_cfg::channel_files(game_dir);
+    if files.is_empty() {
+        return (Status::Bad, format!("No game channel folder (LIVE, PTU, ...) in {}. Check the game folder above.", game_dir.display()));
+    }
+    let mut changed = false;
+    for f in &files {
+        let r = if on { user_cfg::turn_on(f) } else { user_cfg::turn_off(f) };
+        match r {
+            Ok(c) => changed |= c,
+            Err(e) => return (Status::Bad, format!("{}: {e}", f.display())),
+        }
+    }
+    cfg_result(Ok(changed), on)
 }
 
 fn cfg_result(r: Result<bool, String>, on: bool) -> (Status, String) {
@@ -439,11 +867,6 @@ fn pad(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     });
 }
 
-fn body(ui: &mut Ui, text: &str) {
-    let t = widgets::theme(ui);
-    pad(ui, |ui| { ui.label(RichText::new(text).size(BODY).color(t.text)); });
-}
-
 fn muted(ui: &mut Ui, text: &str) {
     let t = widgets::theme(ui);
     ui.label(RichText::new(text).size(SMALL).color(t.muted));
@@ -467,7 +890,7 @@ mod tests {
         let (rules, _, _) = callouts::load(&serde_json::Value::Null);
         let (tx, rx) = channel();
         let (speak, stop) = (AtomicBool::new(true), AtomicBool::new(false));
-        assert!(play(&mut replay, Callouts::new(rules, Settings { quiet_ms: 6, dedup_ms: 5_000 }), &speak, &stop, &tx, &|| {}));
+        assert!(play(&mut replay, Callouts::new(rules, Settings { quiet_ms: 6, dedup_ms: 5_000 }), &speak, None, &stop, &tx, &|| {}));
         let mut said = Vec::new();
         let mut last = None;
         while let Ok(m) = rx.try_recv() {
@@ -490,8 +913,23 @@ mod tests {
         let mut replay = Replay::parse("{\"t\":0}\n{\"t\":60000}");
         let (tx, rx) = channel();
         let stop = AtomicBool::new(true);
-        assert!(play(&mut replay, Callouts::new(vec![], Settings::default()), &AtomicBool::new(false), &stop, &tx, &|| {}));
+        assert!(play(&mut replay, Callouts::new(vec![], Settings::default()), &AtomicBool::new(false), None, &stop, &tx, &|| {}));
         assert!(matches!(rx.try_recv(), Ok(Msg::Done { stopped: true })));
+    }
+
+    #[test]
+    fn the_push_to_talk_key_is_set_by_pressing_it() {
+        use egui::{Event, Key as K, Modifiers, PointerButton, Pos2};
+        let key = |k: K| Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+        let click = |b: PointerButton| Event::PointerButton { pos: Pos2::ZERO, button: b, pressed: true, modifiers: Modifiers::NONE };
+        assert_eq!(captured(&[click(PointerButton::Primary), click(PointerButton::Extra2)]), Some(Some("mouse5".into())), "left click is skipped");
+        assert_eq!(captured(&[key(K::F)]), Some(Some("f".into())));
+        assert_eq!(captured(&[key(K::F13)]), Some(Some("f13".into())));
+        assert_eq!(captured(&[key(K::ArrowUp)]), Some(Some("up".into())));
+        assert_eq!(captured(&[key(K::Escape)]), Some(None));
+        assert_eq!(captured(&[click(PointerButton::Secondary)]), None);
+        assert_eq!(key_label("mouse5"), "Mouse button 5");
+        assert_eq!(key_label("f"), "F");
     }
 
     #[test]

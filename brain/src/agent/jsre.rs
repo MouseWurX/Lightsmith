@@ -137,9 +137,55 @@ pub fn replace(src: &str, flags: &str, text: &str, with: &str) -> String {
     }
 }
 
+/// `text.replace(re, with)` with JavaScript's replacement patterns: `$1`..`$99`, `$&` and `$$`. (`replace` above
+/// takes `with` as plain text.)
+pub fn replace_js(src: &str, flags: &str, text: &str, with: &str) -> String {
+    let mut w = String::new();
+    let mut it = with.chars().peekable();
+    while let Some(c) = it.next() {
+        if c != '$' {
+            w.push(c);
+            continue;
+        }
+        match it.peek().copied() {
+            Some('$') => {
+                it.next();
+                w.push_str("$$");
+            }
+            Some('&') => {
+                it.next();
+                w.push_str("${0}");
+            }
+            Some(d) if d.is_ascii_digit() => {
+                let mut n = String::new();
+                while let Some(d) = it.peek().copied().filter(char::is_ascii_digit) {
+                    if n.len() == 2 {
+                        break;
+                    }
+                    n.push(d);
+                    it.next();
+                }
+                w.push_str(&format!("${{{n}}}"));
+            }
+            _ => w.push_str("$$"),
+        }
+    }
+    let re = js(src, flags);
+    if flags.contains('g') {
+        re.replace_all(text, w.as_str()).to_string()
+    } else {
+        re.replace(text, w.as_str()).to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replacements_expand_as_javascript() {
+        assert_eq!(replace_js(r"(a)(b)", "g", "abab", "$2$1-$&-$$"), "ba-ab-$ba-ab-$");
+    }
 
     #[test]
     fn js_edges_are_ascii() {

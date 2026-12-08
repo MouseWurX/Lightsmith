@@ -1,0 +1,1 @@
+{ "id": "everyday", "title": "Everyday", "icon": "calendar", "view": "everyday", "data": { "focusMinutes": [15, 25, 45, 60] } }

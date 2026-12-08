@@ -53,7 +53,8 @@ export const ICONS = {
   chevronLeft: '<path d="m15 5-7 7 7 7"/>',
   chevronRight: '<path d="m9 5 7 7-7 7"/>',
   chevronDown: '<path d="m5 9 7 7 7-7"/>',
-  check: '<path d="m4 12 5 5L20 6"/>'
+  check: '<path d="m4 12 5 5L20 6"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'
 };
 
 export function ico(name, cls = '') {

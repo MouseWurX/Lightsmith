@@ -20,6 +20,22 @@ fn listed(table: &str, key: &Value) -> bool {
     proto_name(&k) || truthy(crate::voice::tables()["lab"]["guard"][table].get(&k))
 }
 
+/// cleanSandbox: the system line (text only, 4,000 at most) and the chat's turns (users' and the brain's with text
+/// content, the newest SANDBOX_MAX_TURNS of each, each cut to 8,000).
+pub fn clean_sandbox(system: Option<&Value>, messages: Option<&Value>) -> (String, Vec<Value>) {
+    let system = system.and_then(Value::as_str).map(|s| js::slice(s, 4000)).unwrap_or_default();
+    // [].concat(messages || []): a list's items, or the one thing given.
+    let none = json!([]);
+    let list = js::concat_list(Some(messages.filter(|m| truthy(Some(m))).unwrap_or(&none)));
+    let kept: Vec<&Value> = list
+        .iter()
+        .filter(|m| truthy(Some(m)) && (m.get("role") == Some(&json!("user")) || m.get("role") == Some(&json!("assistant"))) && m.get("content").is_some_and(Value::is_string))
+        .collect();
+    let from = kept.len().saturating_sub(MAX_TURNS * 2);
+    let msgs = kept[from..].iter().map(|m| json!({ "role": m["role"], "content": js::slice(m["content"].as_str().unwrap_or(""), 8000) })).collect();
+    (system, msgs)
+}
+
 /// guardLesson: the lesson, or the words of its throw.
 fn guard_lesson(b: &Value) -> Result<Value, String> {
     let field = |k: &str, d: Value| match get(b, k) {
@@ -28,17 +44,7 @@ fn guard_lesson(b: &Value) -> Result<Value, String> {
     };
     let (system, messages, want) = (field("system", json!("")), field("messages", json!([])), field("want", json!("")));
     let (job, setting, style) = (field("job", json!("refusals")), field("setting", json!("")), field("style", json!("")));
-    // cleanSandbox
-    let system = system.as_str().map(|s| js::slice(s, 4000)).unwrap_or_default();
-    // [].concat(messages || []): a list's items, or the one thing given.
-    let none = json!([]);
-    let list = js::concat_list(Some(if truthy(Some(&messages)) { &messages } else { &none }));
-    let kept: Vec<&Value> = list
-        .iter()
-        .filter(|m| truthy(Some(m)) && (m.get("role") == Some(&json!("user")) || m.get("role") == Some(&json!("assistant"))) && m.get("content").is_some_and(Value::is_string))
-        .collect();
-    let from = kept.len().saturating_sub(MAX_TURNS * 2);
-    let mut msgs: Vec<Value> = kept[from..].iter().map(|m| json!({ "role": m["role"], "content": js::slice(m["content"].as_str().unwrap_or(""), 8000) })).collect();
+    let (system, mut msgs) = clean_sandbox(Some(&system), Some(&messages));
     let w = js::slice(js::trim(&js::string_or_empty(Some(&want))), 8000);
     while msgs.last().is_some_and(|m| m["role"] == "assistant") {
         msgs.pop();

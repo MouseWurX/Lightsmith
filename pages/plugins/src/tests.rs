@@ -272,7 +272,7 @@ fn the_shipped_catalog_matches_its_files() {
     let (entries, problems) = rules::parse_catalog(&raw).unwrap();
     assert!(problems.is_empty(), "{problems:?}");
     let ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
-    assert_eq!(ids, vec!["games", "adventure", "journey", "star-citizen", "email-automations", "calendar-automations", "office-automations", "file-automations", "web-automations"]);
+    assert_eq!(ids, vec!["games", "adventure", "journey", "star-citizen", "everyday", "email-automations", "calendar-automations", "office-automations", "file-automations", "web-automations"]);
     for e in &entries {
         for f in &e.files {
             let b = std::fs::read(root.join(&e.id).join(&f.path)).unwrap();
@@ -286,6 +286,7 @@ fn the_shipped_catalog_matches_its_files() {
         for p in &m.pages {
             let s = spec::read(&m, &dir, p).unwrap();
             assert!(views::KNOWN.contains(&s.view.as_str()), "{}", s.view);
+            assert!(s.icon != "puzzle", "{} names an icon Lightsmith doesn't have", s.id);
         }
     }
 }

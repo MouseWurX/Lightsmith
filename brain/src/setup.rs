@@ -305,6 +305,11 @@ fn find_openscad(cfg: &Value, m: &Machine) -> Option<Found> {
     None
 }
 
+/// Whether the OpenSCAD found is Bob's own copy (installOpenscad's check after unpacking).
+pub(crate) fn openscad_is_own(cfg: &Value, m: &Machine) -> bool {
+    find_openscad(cfg, m).is_some_and(|f| f.where_ == "own")
+}
+
 /// platform.js onPath.
 fn on_path(m: &Machine, name: &str) -> Option<PathBuf> {
     m.on_path(name)
