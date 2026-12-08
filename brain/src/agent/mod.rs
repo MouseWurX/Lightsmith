@@ -31,6 +31,7 @@ pub mod remote;
 pub mod request;
 pub mod run_code;
 pub mod run_tools;
+pub mod speed;
 pub mod self_help;
 pub mod setup_offer;
 pub mod stop_words;
