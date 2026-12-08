@@ -70,7 +70,7 @@
       "version": "1.0.0"
     },
     {
-      "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship facts for lookup. The game runs on Windows.",
+      "description": "Preview. Cockpit callouts from Star Citizen's telemetry, recorded and replayed. Says what a mining scan's RS number means. Installs StarStrings community text with the parts you pick, rebuilt for each game build. Ship facts for lookup. The game runs on Windows.",
       "files": [
         {
           "path": "knowledge/ships.jsonl",
@@ -80,14 +80,14 @@
         },
         {
           "path": "pages/copilot.json",
-          "sha256": "e98584179a43e66634f1553ab7fd0cb2a6dc319a2bd3cd89bf762c1fdf7afb71",
-          "size": 543,
+          "sha256": "c048833c81edd24f23b001c3b5c3f92f67f638e80fa9cdcdfa3a20d8b9b35094",
+          "size": 2726,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/pages/copilot.json"
         },
         {
           "path": "plugin.json",
-          "sha256": "0615ffefe76aca37cd0e760066630a978ea6da15a913eecc54d364cb1a5a9e7e",
-          "size": 629,
+          "sha256": "7365baf879a675a308ca3dabbb679a4c495a96667e8d3b63dcd47cc1073d8160",
+          "size": 771,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
@@ -96,7 +96,7 @@
       "permissions": [
         "files"
       ],
-      "version": "0.4.0"
+      "version": "0.4.1"
     },
     {
       "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",

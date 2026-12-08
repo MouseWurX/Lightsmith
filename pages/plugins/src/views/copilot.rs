@@ -11,6 +11,8 @@
 //! - `voice`: callouts and replies spoken through the brain's voice.
 //! - `listen`, `command`: push-to-talk, speech-to-text, and the words that make a command.
 //! - `macros`, `keys`: keypresses (macros, wiggle, auto-run, the speed limiter) and key names.
+//! - `mining`: what a mining scan's RS number means (ore and rock count), typed or said.
+//! - `strings`, `zipread`: the StarStrings customizer, built on the game's own text from Data.p4k.
 //!
 //! Everything is off by default. Tests use recorded or made-up frames, never the real game.
 //!
@@ -36,11 +38,14 @@ pub mod keys;
 pub mod listen;
 pub mod live;
 pub mod macros;
+pub mod mining;
 pub mod screen;
 pub mod speak;
+pub mod strings;
 pub mod target;
 pub mod user_cfg;
 pub mod voice;
+pub mod zipread;
 
 use callouts::{Callout, Callouts, Rule, Settings};
 use feed::{Feed, Replay, Telemetry};
@@ -129,7 +134,20 @@ pub struct CopilotView {
     /// Another computer for speech, as typed; empty for this one.
     speech_host: String,
     speech_note: Option<String>,
+    /// RS numbers per ore: the plugin's, with newer ones from StarStrings laid over them.
+    mining: mining::Table,
+    rs_text: String,
+    rs_answer: Option<String>,
+    /// The StarStrings customizer: the channel it builds for and the areas picked.
+    strings_channel: String,
+    picks: strings::Picks,
+    strings_job: Option<Receiver<Result<StringsDone, String>>>,
+    strings_busy: &'static str,
+    strings_note: Option<(Status, String)>,
 }
+
+/// What a StarStrings job came back with.
+enum StringsDone { Installed(strings::Report), Restored(String) }
 
 /// The push-to-talk key unless you pick another: the side button most mice have, which the game leaves unbound.
 pub const DEFAULT_PTT: &str = "mouse5";
@@ -176,8 +194,23 @@ impl CopilotView {
             speech_at: None,
             speech_host: String::new(),
             speech_note: None,
+            mining: mining::Table::from_data(&spec.data),
+            rs_text: String::new(),
+            rs_answer: None,
+            strings_channel: "LIVE".to_string(),
+            picks: strings::Picks::default(),
+            strings_job: None,
+            strings_busy: "",
+            strings_note: None,
             spec,
         }
+    }
+
+    /// Answers an RS number as if typed in the mining card (also used for pictures of the page).
+    pub fn ask_rs(&mut self, text: &str) {
+        self.rs_text = text.to_string();
+        let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+        self.rs_answer = digits.parse::<u32>().ok().filter(|n| *n > 0).map(|n| self.mining.say(n));
     }
 
     fn settings_file(&self) -> Option<PathBuf> { self.data_dir.as_ref().map(|d| d.join("settings.json")) }
@@ -200,6 +233,8 @@ impl CopilotView {
         if let Some(k) = text("cycle_attacker").filter(|k| keys::parse(k).is_some()) { self.cycle_attacker = k; }
         if let Some(m) = text("macros") { self.macros_text = m; }
         if let Some(h) = text("speech_on") { self.speech_host = h; }
+        if let Some(c) = text("strings_channel").filter(|c| live::discover::CHANNELS.contains(&c.as_str())) { self.strings_channel = c; }
+        if let Some(off) = v.get("strings_off") { self.picks = strings::Picks::from_json(off); }
     }
 
     fn save_settings(&self) {
@@ -208,6 +243,7 @@ impl CopilotView {
             "game_dir": self.game_dir.trim(), "record": self.record, "callouts": self.callouts_on, "commands": self.commands_on,
             "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(),
             "cycle_hostile": self.cycle_hostile.trim(), "cycle_friendly": self.cycle_friendly.trim(), "cycle_attacker": self.cycle_attacker.trim(), "macros": self.macros_text, "speech_on": self.speech_host.trim(),
+            "strings_channel": self.strings_channel, "strings_off": self.picks.to_json(),
         });
         if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(f, v.to_string());
@@ -431,7 +467,7 @@ impl CopilotView {
             hands.sender(),
             move |t| say(t),
             cx.waker(),
-            listen::Setup { key, macros: m },
+            listen::Setup { key, macros: m, mining: self.mining.clone() },
         ));
     }
 
@@ -551,6 +587,115 @@ impl CopilotView {
                     badge(ui, Status::Warn, &format!("{} lines skipped", self.macro_errors.len()));
                     for e in self.macro_errors.iter().take(5) { muted(ui, e); }
                 }
+            });
+        });
+    }
+
+    /// The newest RS numbers StarStrings brought, laid over the plugin's own.
+    fn load_mining(&mut self) {
+        let saved = self.strings_paths().and_then(|p| std::fs::read_to_string(p.mining()).ok()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+        if let Some(v) = saved {
+            self.mining = mining::Table::from_data(&self.spec.data).overlay(&mining::Table::from_data(&serde_json::json!({ "mining": v })));
+        }
+        if let Some(l) = &self.listener {
+            if let Ok(mut s) = l.setup.lock() { s.mining = self.mining.clone(); }
+        }
+    }
+
+    fn mining_card(&mut self, ui: &mut Ui) {
+        card(ui, |ui| {
+            let build = if self.mining.build.is_empty() { String::new() } else { format!(" Numbers from game build {}.", self.mining.build) };
+            setting_row(ui, "Mining scan numbers",
+                &format!("Type the RS number a scan ping shows, or say \"RS\" and the number with Voice commands, and TACCO names the ore and how many rocks: 6340 is two Quantainium rocks. A ping is one ore's number times its rocks.{build}"),
+                |ui| {
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.rs_text).hint_text("6340").desired_width(120.0));
+                    if r.changed() { let t = self.rs_text.clone(); self.ask_rs(&t); }
+                });
+            pad(ui, |ui| {
+                match &self.rs_answer {
+                    Some(a) => { ui.label(RichText::new(a).size(BODY).color(widgets::theme(ui).text)); }
+                    None if self.mining.ores.is_empty() => muted(ui, "No ore numbers in this plugin version."),
+                    None => {}
+                }
+            });
+        });
+    }
+
+    fn strings_paths(&self) -> Option<strings::Paths> {
+        self.data_dir.as_ref().map(|d| strings::Paths::new(&self.game_path(), &self.strings_channel, d))
+    }
+
+    /// Builds and installs (or restores) on its own thread: the download and the game's archive take a few seconds.
+    fn start_strings(&mut self, cx: &Ctx, install: bool) {
+        let Some(paths) = self.strings_paths() else { return };
+        let (tx, rx) = channel();
+        let (channel_name, picks, wake) = (self.strings_channel.clone(), self.picks.clone(), cx.waker());
+        std::thread::spawn(move || {
+            let r = if install { strings::install(&paths, &channel_name, &picks, &crate::store::Net).map(StringsDone::Installed) } else { strings::restore(&paths).map(StringsDone::Restored) };
+            let _ = tx.send(r);
+            wake();
+        });
+        self.strings_job = Some(rx);
+        self.strings_busy = if install { "Building the game text" } else { "Restoring the game's own text" };
+    }
+
+    fn drain_strings(&mut self) {
+        let Some(rx) = &self.strings_job else { return };
+        let done = match rx.try_recv() {
+            Ok(r) => r,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("The job stopped without a word.".into()),
+        };
+        self.strings_job = None;
+        self.strings_note = Some(match done {
+            Ok(StringsDone::Installed(r)) => {
+                if r.mining.is_some() { self.load_mining(); }
+                (if r.warn { Status::Warn } else { Status::Ok }, r.summary)
+            }
+            Ok(StringsDone::Restored(s)) => (Status::Ok, s),
+            Err(e) => (Status::Bad, e),
+        });
+    }
+
+    fn strings_card(&mut self, ui: &mut Ui, cx: &Ctx) {
+        let ready = cfg!(windows) && self.data_dir.is_some();
+        let busy = self.strings_job.is_some();
+        let installed = self.strings_paths().and_then(|p| p.installed());
+        card(ui, |ui| {
+            setting_row(ui, "StarStrings game text",
+                "MrKraken's community text for Star Citizen: blueprint pools and reputation on contracts, component and missile tags, RS values on ores, and more. TACCO downloads the latest release, lays the parts you pick over your game build's own text so nothing goes blank after a patch, and builds it again by itself when the game updates. Restore puts the game's own text back.",
+                |ui| ui.add_enabled_ui(ready && !busy, |ui| {
+                    if installed.is_some() && button(ui, Kind::Secondary, None, "Restore").clicked() { self.start_strings(cx, false); }
+                    if button(ui, Kind::Primary, None, if installed.is_some() { "Build again" } else { "Install" }).clicked() { self.save_settings(); self.start_strings(cx, true); }
+                }));
+            let mut changed = false;
+            for (i, (_, name, what)) in strings::AREAS.iter().enumerate() {
+                let mut on = self.picks.on(i);
+                if setting_row(ui, name, what, |ui| ui.add_enabled_ui(!busy, |ui| switch(ui, &mut on).changed()).inner) {
+                    self.picks.0[i] = on;
+                    changed = true;
+                }
+            }
+            if changed { self.save_settings(); }
+            pad(ui, |ui| {
+                let t = widgets::theme(ui);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Game channel").size(SMALL).color(t.muted));
+                    let before = self.strings_channel.clone();
+                    ui.add_enabled_ui(!busy, |ui| {
+                        egui::ComboBox::from_id_salt("sc-strings-channel").selected_text(self.strings_channel.clone()).width(140.0).show_ui(ui, |ui| {
+                            for c in live::discover::CHANNELS { ui.selectable_value(&mut self.strings_channel, c.to_string(), *c); }
+                        });
+                    });
+                    if self.strings_channel != before { self.save_settings(); self.strings_note = None; }
+                });
+                if !cfg!(windows) { muted(ui, "Not available on this system: the game is on Windows."); }
+                if busy { badge(ui, Status::Busy, self.strings_busy); }
+                else if let Some((s, n)) = &self.strings_note { badge(ui, *s, if *s == Status::Bad { "Couldn't" } else if *s == Status::Warn { "Installed, see below" } else { "Done" }); muted(ui, n); }
+                else if let Some(i) = &installed { badge(ui, Status::Ok, &format!("Installed for game build {}", i.game.label())); if changed { muted(ui, "Press Build again to use your new picks."); } }
+                else { badge(ui, Status::Off, "Not installed"); }
+                ui.add_space(SPACE[1]);
+                muted(ui, "StarStrings is by MrKraken (github.com/MrKraken/StarStrings), downloaded from its releases each time, not part of this plugin. It is a community project, not endorsed by Cloud Imperium, who own the game's text.");
             });
         });
     }
@@ -725,10 +870,16 @@ impl Page for CopilotView {
         self.hands = Some(macros::Hands::start(keys::System, move || speed.lock().ok().and_then(|s| *s), say, cx.waker(), macros::Limiter::default()));
         self.apply_binds();
         self.reparse_macros();
+        self.load_mining();
         if self.commands_on { self.start_listening(cx); }
+        // The game updated since TACCO built its text: build again for the new build, by itself.
+        if let Some(paths) = self.strings_paths() {
+            if strings::needs_rebuild(&paths) { self.start_strings(cx, true); }
+        }
     }
     fn show(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         self.drain();
+        self.drain_strings();
         egui::ScrollArea::vertical().id_salt("sc-copilot").auto_shrink([false, false]).show(ui, |ui| {
             let t = widgets::theme(ui);
             ui.add_space(SPACE[3]);
@@ -743,6 +894,10 @@ impl Page for CopilotView {
             self.commands_card(ui, cx);
             ui.add_space(SPACE[2]);
             self.macros_card(ui);
+            ui.add_space(SPACE[2]);
+            self.mining_card(ui);
+            ui.add_space(SPACE[2]);
+            self.strings_card(ui, cx);
             ui.add_space(SPACE[2]);
             self.replay_card(ui, cx);
             ui.add_space(SPACE[2]);
