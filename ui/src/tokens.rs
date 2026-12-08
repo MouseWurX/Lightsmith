@@ -2,8 +2,10 @@
 // two radii. Nothing in Lightsmith picks its own colour or size; it asks for a role from here.
 use egui::Color32;
 
-/// Type scale, in points: caption, small, body, subtitle, title, display.
-pub const TYPE: [f32; 6] = [12.0, 13.0, 14.0, 16.0, 20.0, 32.0];
+/// Type scale, in points: caption, small, body, subtitle, title, display. Desktop density: 13 pt body, like VS Code and
+/// Windows' own apps at 100% scale (Inter runs a little larger than Segoe UI at the same size). The Text size setting
+/// scales all of it for people who want bigger.
+pub const TYPE: [f32; 6] = [11.0, 12.0, 13.0, 14.0, 17.0, 24.0];
 pub const CAPTION: f32 = TYPE[0];
 pub const SMALL: f32 = TYPE[1];
 pub const BODY: f32 = TYPE[2];
@@ -19,8 +21,11 @@ pub const RADIUS_CONTROL: u8 = 6;
 pub const RADIUS_PANEL: u8 = 10;
 
 /// Icon sizes, in points.
-pub const ICON_SMALL: f32 = 16.0;
-pub const ICON: f32 = 20.0;
+pub const ICON_SMALL: f32 = 14.0;
+pub const ICON: f32 = 16.0;
+
+/// Height of a control (button, field, select) and of a row in a list or menu.
+pub const CONTROL: f32 = 28.0;
 
 /// The ten colour roles. Themes change only these; the lamp themes change only the accent.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,7 +116,7 @@ mod tests {
 
     #[test]
     fn scales_are_the_spec() {
-        assert_eq!(TYPE, [12.0, 13.0, 14.0, 16.0, 20.0, 32.0]);
+        assert_eq!(TYPE, [11.0, 12.0, 13.0, 14.0, 17.0, 24.0]);
         assert_eq!(SPACE, [4.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0]);
         assert_eq!((RADIUS_CONTROL, RADIUS_PANEL), (6, 10));
     }
