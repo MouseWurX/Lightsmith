@@ -47,6 +47,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
 - [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.
 - [lab-train-every-expert.md](docs/handoffs/lab-train-every-expert.md): train every expert on big MoE models (Lab gap 8, ask A5).
+- [gsq-rco-models.md](docs/handoffs/gsq-rco-models.md): GSQ-RCO models and their uncensored versions in the catalogue.
 - [lamplight-pin.md](docs/handoffs/lamplight-pin.md): Lightsmith's own Lamplight pin.
 - [models-page.md](docs/handoffs/models-page.md): Models page.
 - [no-data-out.md](docs/handoffs/no-data-out.md): no data out (Lightsmith sends no usage data).
@@ -136,6 +137,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `brain/src/engine/` | The only Lamplight launcher (review area): arguments, start, health, stop, memory ladder. |
 | `brain/src/chats*.rs`, `history.rs`, `chat_*.rs` | Chats, history, search, pins, export and chat writes. |
 | `brain/src/models.rs`, `brains.rs`, `catalog.rs`, `shop.rs`, `model_*.rs` | Models on this computer, roles, the catalogue, downloads, model safety. |
+| `brain/data/catalog.json` | The shipped model catalogue: pinned files (link at an exact commit, bytes, sha256), fit and licence. Split models use `gguf-part-N` with `saveAs`, so a shared table (n-gram, Engram) is saved under each build's own shard name. GSQ-RCO entries: [docs/handoffs/gsq-rco-models.md](docs/handoffs/gsq-rco-models.md). |
 | `brain/src/lab*.rs`, `forge.rs` | The Lab's routes (review area). |
 | `brain/src/voice*.rs`, `runner.rs` | Speech in and out. |
 | `brain/src/hands.rs`, `routines.rs`, `rooms.rs`, `everyday.rs`, `games.rs`, `storybook.rs` | Tools and permissions, routines, connected apps, everyday helpers, games. |

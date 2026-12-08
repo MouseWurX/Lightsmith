@@ -5574,6 +5574,725 @@
           "deep": "$model"
         }
       }
+    },
+    {
+      "id": "inkling-2-mini-gsq",
+      "name": "Inkling 2 Mini GSQ-RCO",
+      "published": "2026-11-26",
+      "family": "Inkling",
+      "category": "chat",
+      "jobs": ["bob", "tinker", "reviewer", "office", "scout"],
+      "params": 26.4,
+      "activeParams": 3.4,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "engineMin": 44,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "Thinking Machines' Inkling 2 Mini (26B, 3.4B at a time) in a 3.5-bit GSQ-RCO file: 99% of the original's test scores at 11.4 GB, so it fits a 16 GB card whole. GSQ-RCO by IST Austria's DAS Lab: each part of the model gets its own bit width, so it keeps close to full quality at about 3 bits a weight. Text only here. Needs Brain Engine 44 or newer. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 11.4,
+      "vramGB": 12,
+      "files": [
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF/resolve/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 11425259648,
+          "sha256": "8a3515374c3cd9b65a1677b17e805bb1e32df8e98756e5f0d2fe1837d62aa4cb"
+        }
+      ]
+    },
+    {
+      "id": "inkling-2-mini-gsq-uncensored",
+      "name": "Inkling 2 Mini Unbound Uncensored GSQ-RCO",
+      "published": "2026-11-29",
+      "family": "Inkling",
+      "category": "chat",
+      "jobs": ["bob", "tinker", "reviewer", "office", "scout"],
+      "params": 26.4,
+      "activeParams": 3.4,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "engineMin": 44,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "Inkling 2 Mini Unbound with the refusals cut out, packed the GSQ-RCO way at 3.5 bits (11.6 GB, fits a 16 GB card whole). Text only here. Needs Brain Engine 44 or newer. Answers without refusing, so what it says is on you; may be a little rougher than the original. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 11.6,
+      "vramGB": 12,
+      "naughty": true,
+      "community": {
+        "by": "Abiray",
+        "base": "Inkling 2 Mini",
+        "baseBy": "Thinking Machines Lab",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/Abiray/Inkling-2-Mini-Unbound-Uncensored-v3.1-GSQ-RCO-GGUF/resolve/f13ee5490a117e52a49150d8c017bc5f8011d126/Inkling-2-Mini-Unbound-Uncensored-v3.1-GSQ-RCO-IQ3_S.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 11635624096,
+          "sha256": "777066c24b4a97701d3db1fd06e1555613c7ff59a7948023bfea157de04ca8f1"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-27b-gsq",
+      "name": "Qwen 3.8 27B GSQ-RCO",
+      "published": "2026-08-28",
+      "family": "Qwen",
+      "category": "chat",
+      "jobs": ["deep", "reviewer", "bob", "tinker", "office"],
+      "params": 27,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "turbo": true,
+      "use": {
+        "models": {
+          "reviewer": "$model"
+        }
+      },
+      "what": "Qwen 3.8 27B in a 3.5-bit GSQ-RCO file that matches the original on its makers' tests at 12.1 GB, so all of it fits a 16 GB card (the 4-bit file does not). Carries its own guesser for faster replies. GSQ-RCO by IST Austria's DAS Lab: each part of the model gets its own bit width, so it keeps close to full quality at about 3 bits a weight. Text only here. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 12.1,
+      "vramGB": 14,
+      "files": [
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF/resolve/d562806dbafae37109975e970aae91b43e73b440/Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 12120016960,
+          "sha256": "58fd826723939933dc86f45b7fe04545cbc2de1c70f6fe2cdd3858c87a98c12f"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-27b-gsq-heretic",
+      "name": "Qwen 3.8 27B Heretic GSQ-RCO",
+      "published": "2026-09-20",
+      "family": "Qwen",
+      "category": "chat",
+      "jobs": ["deep", "reviewer", "bob", "tinker", "office"],
+      "params": 27,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "turbo": true,
+      "use": {
+        "models": {
+          "reviewer": "$model"
+        }
+      },
+      "what": "Qwen 3.8 27B with the refusals cut out (Heretic), packed the GSQ-RCO way at 3.5 bits (12.2 GB, fits a 16 GB card whole), with its guesser for faster replies. Text only here. Answers without refusing, so what it says is on you; may be a little rougher than the original. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 12.2,
+      "vramGB": 14,
+      "naughty": true,
+      "community": {
+        "by": "0bserverx",
+        "base": "Qwen 3.8 27B",
+        "baseBy": "Alibaba",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/0bserverx/Qwen3.8-27B-Heretic-GSQ-RCO-GGUF/resolve/1b65f1eb296b08113e89b43d8ab634c6b555bf98/RVN-Qwen3.8-27B-Heretic-GSQ-RCO-IQ3_S-mtp.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 12246459840,
+          "sha256": "a4adabb80876639edf19db8f9f8197492fa5c26e82ee1fdb6f7dd2136d7c70c1"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b-gsq",
+      "name": "Qwen 4 35B-A3B GSQ-RCO",
+      "published": "2026-12-05",
+      "family": "Qwen",
+      "category": "chat",
+      "jobs": ["bob", "tinker", "deep", "reviewer", "office", "scout"],
+      "params": 35,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "engineMin": 50,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "Qwen 4 35B-A3B in a 3.25-bit GSQ-RCO file: its makers measured it level with the full model, and 14 GB of it sits on the card, so it fits 16 GB. The second file is a lookup table the engine reads from disk one row at a time, so it takes no graphics memory. GSQ-RCO by IST Austria's DAS Lab: each part of the model gets its own bit width, so it keeps close to full quality at about 3 bits a weight. Text only here. Needs Brain Engine 50 or newer. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 37.3,
+      "vramGB": 16,
+      "files": [
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 15537914144,
+          "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+          "verify": true,
+          "bytes": 21760487616,
+          "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b-gsq-abliterated",
+      "name": "Qwen 4 35B-A3B Abliterated GSQ-RCO",
+      "published": "2026-12-06",
+      "family": "Qwen",
+      "category": "chat",
+      "jobs": ["bob", "tinker", "deep", "reviewer", "office", "scout"],
+      "params": 35,
+      "activeParams": 3,
+      "experts": true,
+      "license": "Apache 2.0",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "engineMin": 50,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "Qwen 4 35B-A3B with the refusals cut out (abliterated), packed the GSQ-RCO way at 3.25 bits; 14 GB sits on the card, so it fits 16 GB. The lookup table comes from the original GSQ-RCO release. Text only here. Needs Brain Engine 50 or newer. Answers without refusing, so what it says is on you; may be a little rougher than the original. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 37.3,
+      "vramGB": 16,
+      "naughty": true,
+      "community": {
+        "by": "SC117",
+        "base": "Qwen 4 35B-A3B",
+        "baseBy": "Alibaba",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF/resolve/4c39dde13d1b3a25f31e68e5464f377631d808e3/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 15537914144,
+          "sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated-00002-of-00002.gguf",
+          "verify": true,
+          "bytes": 21760487616,
+          "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-flash-next-gsq",
+      "name": "Qwen3.8 Flash Next GSQ-RCO",
+      "published": "2026-09-07",
+      "family": "Qwen",
+      "category": "chat",
+      "jobs": ["deep", "bob", "reviewer", "tinker", "office", "scout"],
+      "params": 180,
+      "experts": true,
+      "license": "Qwen community licence (a business that sells AI as a service or an AI work assistant needs its own licence from Qwen)",
+      "commercial": false,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "deep": "$model"
+        }
+      },
+      "what": "Qwen3.8 Flash Next (180B, a small part at a time) in its fastest GSQ-RCO file (Q2_0, 2.4 bits): 37.6 GB must be in memory, so it is for Rented brains, not a home PC. The second file is a lookup table the engine reads from disk one row at a time, so it takes no graphics memory. Text only here. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 66.4,
+      "vramGB": 40,
+      "files": [
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/ed59f92082b1e93c0e96d60a8b11aab089b52f09/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+          "role": "gguf",
+          "saveAs": "Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+          "verify": true,
+          "bytes": 37623740192,
+          "sha256": "69820c02ec7d0b45ef2ebb19d6620299db749fe2aded7f39f93c6b88b199b720"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/ed59f92082b1e93c0e96d60a8b11aab089b52f09/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+          "verify": true,
+          "bytes": 28800138432,
+          "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-flash-next-gsq-abliterated",
+      "name": "Qwen3.8 Flash Next Abliterated GSQ-RCO",
+      "published": "2026-10-02",
+      "family": "Qwen",
+      "category": "chat",
+      "jobs": ["deep", "bob", "reviewer", "tinker", "office", "scout"],
+      "params": 180,
+      "experts": true,
+      "license": "Qwen community licence (a business that sells AI as a service or an AI work assistant needs its own licence from Qwen)",
+      "commercial": false,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "deep": "$model"
+        }
+      },
+      "what": "Qwen3.8 Flash Next with the refusals cut out (abliterated), in the fast GSQ-RCO Q2_0 file; 38 GB must be in memory, so it is for Rented brains. Text only here. Answers without refusing, so what it says is on you; may be a little rougher than the original. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 66.8,
+      "vramGB": 40,
+      "naughty": true,
+      "community": {
+        "by": "SC117",
+        "base": "Qwen3.8 Flash Next",
+        "baseBy": "Alibaba",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF/resolve/90a3350cd800ec1fe0d1660a38414ad9e985782f/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Q2_0-00001-of-00002.gguf",
+          "role": "gguf",
+          "saveAs": "Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Q2_0-00001-of-00002.gguf",
+          "verify": true,
+          "bytes": 38021379872,
+          "sha256": "1620faf21c845524cbe38dcbbaf850b8d155c2299df05d8b7bfb43b642c4647e"
+        },
+        {
+          "url": "https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF/resolve/90a3350cd800ec1fe0d1660a38414ad9e985782f/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Q2_0-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Q2_0-00002-of-00002.gguf",
+          "verify": true,
+          "bytes": 28800138432,
+          "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-flash-next-coder-gsq",
+      "name": "Qwen3.8 Flash Next Coder GSQ-RCO",
+      "published": "2026-09-26",
+      "family": "Qwen",
+      "category": "coding",
+      "jobs": ["tinker", "bob", "reviewer", "deep"],
+      "params": 180,
+      "experts": true,
+      "license": "Qwen community licence (a business that sells AI as a service or an AI work assistant needs its own licence from Qwen)",
+      "commercial": false,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "Qwen3.8 Flash Next with half its experts removed, keeping the ones for code, tool use and pictures (SWE-bench Verified 79.2 against 82.8 for the full model). 29.6 GB must be in memory: on a 16 GB card with 32 GB of RAM, part sits in RAM. The second file is a lookup table the engine reads from disk one row at a time, so it takes no graphics memory. Text only here. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 58.4,
+      "vramGB": 16,
+      "files": [
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/resolve/bba88856f8c3c0c9e40e45f82d05e228b814ac43/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "saveAs": "Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-00001-of-00002.gguf",
+          "verify": true,
+          "bytes": 29608446496,
+          "sha256": "bfa3644db4adfff072fc946c20994f2909d2cf89879d83f80a4c811d4016c211"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/resolve/bba88856f8c3c0c9e40e45f82d05e228b814ac43/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-00002-of-00002.gguf",
+          "verify": true,
+          "bytes": 28800138432,
+          "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-flash-next-coder-gsq-uncensored",
+      "name": "Qwen3.8 Flash Next Coder Uncensored GSQ-RCO",
+      "published": "2026-10-12",
+      "family": "Qwen",
+      "category": "coding",
+      "jobs": ["tinker", "bob", "reviewer", "deep"],
+      "params": 180,
+      "experts": true,
+      "license": "Qwen community licence (a business that sells AI as a service or an AI work assistant needs its own licence from Qwen)",
+      "commercial": false,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "The GSQ-RCO Flash Next Coder with the refusals cut out. 29.9 GB must be in memory: on a 16 GB card with 32 GB of RAM, part sits in RAM. Text only here. Answers without refusing, so what it says is on you; may be a little rougher than the original. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 58.7,
+      "vramGB": 16,
+      "naughty": true,
+      "community": {
+        "by": "DatKurai",
+        "base": "Qwen3.8 Flash Next Coder GSQ-RCO",
+        "baseBy": "IST Austria DAS Lab",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/DatKurai/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Uncen-IQ1_M-GGUF/resolve/b14781299f9e1cf2450c09d3778babf567fb0860/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Uncen-IQ1_M-00001-of-00002.gguf",
+          "role": "gguf",
+          "verify": true,
+          "bytes": 29854370336,
+          "sha256": "2b3d54ff5471410efd28947b5119b2f1cde6709017856a13a2c78a6cdc71a1a5"
+        },
+        {
+          "url": "https://huggingface.co/DatKurai/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Uncen-IQ1_M-GGUF/resolve/b14781299f9e1cf2450c09d3778babf567fb0860/Qwen3.8-Flash-Next-GSQ-RCO-Coder-Uncen-IQ1_M-00002-of-00002.gguf",
+          "role": "gguf-part-2",
+          "verify": true,
+          "bytes": 28800138432,
+          "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-gsq",
+      "name": "DeepSeek V4.1 Flash GSQ-RCO",
+      "published": "2026-10-23",
+      "family": "DeepSeek",
+      "category": "chat",
+      "jobs": ["deep", "bob", "reviewer", "tinker", "office", "scout"],
+      "params": 763,
+      "experts": true,
+      "license": "MIT",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "deep": "$model"
+        }
+      },
+      "what": "DeepSeek V4.1 Flash (763B) in a 2-bit GSQ-RCO file its makers measured level with the original. 138 GB must be in memory, so it is for Rented brains. The sixth file holds lookup tables the engine reads from disk one row at a time, so they take no graphics memory. Text only here. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 248.8,
+      "vramGB": 141,
+      "files": [
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF/resolve/65d53bc8be65123e255ff02f3ded958b6dbf54fd/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00001-of-00006.gguf",
+          "role": "gguf",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00001-of-00006.gguf",
+          "verify": true,
+          "bytes": 5780704,
+          "sha256": "f356f198561f56df36f7ab92d7238a926646d76de992c34f15bcb939a5f529b9"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF/resolve/65d53bc8be65123e255ff02f3ded958b6dbf54fd/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00002-of-00006.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00002-of-00006.gguf",
+          "verify": true,
+          "bytes": 39535781184,
+          "sha256": "25af3785ccf925f54137e1ead4c481a8952315dc0b1af6519a99407f67bce8f3"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF/resolve/65d53bc8be65123e255ff02f3ded958b6dbf54fd/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00003-of-00006.gguf",
+          "role": "gguf-part-3",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00003-of-00006.gguf",
+          "verify": true,
+          "bytes": 39736712000,
+          "sha256": "8168d0998fc494def2e1952d83c131425a108660aae9d29190f5a8670ab62b48"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF/resolve/65d53bc8be65123e255ff02f3ded958b6dbf54fd/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00004-of-00006.gguf",
+          "role": "gguf-part-4",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00004-of-00006.gguf",
+          "verify": true,
+          "bytes": 39036908384,
+          "sha256": "9eb9b4de1968f150dfc207eb31c27be9cd9b5666a9a6246bde8a22b184b4bee0"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF/resolve/65d53bc8be65123e255ff02f3ded958b6dbf54fd/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00005-of-00006.gguf",
+          "role": "gguf-part-5",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00005-of-00006.gguf",
+          "verify": true,
+          "bytes": 19923784832,
+          "sha256": "7e35f6b4e6fc46f6c4b152b593d84d683c5ece695ae6ad734f556198c041bec1"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF/resolve/65d53bc8be65123e255ff02f3ded958b6dbf54fd/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf",
+          "role": "gguf-part-6",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00006-of-00006.gguf",
+          "verify": true,
+          "bytes": 110595290816,
+          "sha256": "3dac4c54893ad7aa89103c0028500eadc78e74112cef3a2930a97e67dc9fb4f3"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-gsq-uncensored",
+      "name": "DeepSeek V4.1 Flash Uncensored GSQ-RCO",
+      "published": "2026-10-24",
+      "family": "DeepSeek",
+      "category": "chat",
+      "jobs": ["deep", "bob", "reviewer", "tinker", "office", "scout"],
+      "params": 763,
+      "experts": true,
+      "license": "MIT",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "deep": "$model"
+        }
+      },
+      "what": "DeepSeek V4.1 Flash with the refusals cut out, in the 2-bit GSQ-RCO file; 139 GB must be in memory, so it is for Rented brains. Text only here. Answers without refusing, so what it says is on you; may be a little rougher than the original. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 249.2,
+      "vramGB": 141,
+      "naughty": true,
+      "community": {
+        "by": "Abiray",
+        "base": "DeepSeek V4.1 Flash",
+        "baseBy": "DeepSeek",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF/resolve/7cd42ba35d96db00d89feef3582a6e63214a56be/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00001-of-00006.gguf",
+          "role": "gguf",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-00001-of-00006.gguf",
+          "verify": true,
+          "bytes": 5780704,
+          "sha256": "f356f198561f56df36f7ab92d7238a926646d76de992c34f15bcb939a5f529b9"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF/resolve/7cd42ba35d96db00d89feef3582a6e63214a56be/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00002-of-00006.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-00002-of-00006.gguf",
+          "verify": true,
+          "bytes": 39661282624,
+          "sha256": "db021c117306070573a8aba333f34f9c47ee757a1072aaacc0cab7bf4c737862"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF/resolve/7cd42ba35d96db00d89feef3582a6e63214a56be/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00003-of-00006.gguf",
+          "role": "gguf-part-3",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-00003-of-00006.gguf",
+          "verify": true,
+          "bytes": 39851072320,
+          "sha256": "5c6de54009714a6996985f86553348e5d8e0d5ece7f64a89558e2f53d90bfa76"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF/resolve/7cd42ba35d96db00d89feef3582a6e63214a56be/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00004-of-00006.gguf",
+          "role": "gguf-part-4",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-00004-of-00006.gguf",
+          "verify": true,
+          "bytes": 39111455584,
+          "sha256": "706de34f9c252234cd349081b3b76bf69dc77677ac8d006f7d4538558ba49e87"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF/resolve/7cd42ba35d96db00d89feef3582a6e63214a56be/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00005-of-00006.gguf",
+          "role": "gguf-part-5",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-00005-of-00006.gguf",
+          "verify": true,
+          "bytes": 19951637632,
+          "sha256": "85e29c00f0d5616de05d20b96e367ed9eb3ba20ed958c860da899dad8c9f7a8e"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF/resolve/7cd42ba35d96db00d89feef3582a6e63214a56be/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf",
+          "role": "gguf-part-6",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-00006-of-00006.gguf",
+          "verify": true,
+          "bytes": 110595290816,
+          "sha256": "3dac4c54893ad7aa89103c0028500eadc78e74112cef3a2930a97e67dc9fb4f3"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-coder-gsq",
+      "name": "DeepSeek V4.1 Flash Coder GSQ-RCO",
+      "published": "2026-11-02",
+      "family": "DeepSeek",
+      "category": "coding",
+      "jobs": ["tinker", "bob", "reviewer", "deep"],
+      "params": 763,
+      "experts": true,
+      "license": "MIT",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "DeepSeek V4.1 Flash with half its experts removed, keeping the ones for code, tool use and long context; 72 GB must be in memory, so it is for Rented brains (one 80 GB card or larger). The sixth file holds lookup tables the engine reads from disk one row at a time, so they take no graphics memory. Text only here. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 182.7,
+      "vramGB": 80,
+      "files": [
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/resolve/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00001-of-00006.gguf",
+          "role": "gguf",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00001-of-00006.gguf",
+          "verify": true,
+          "bytes": 5780704,
+          "sha256": "108e63d27240da2d99846250727a7b282e05a7fdf2448435e81904b9a98d8a4a"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/resolve/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00002-of-00006.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00002-of-00006.gguf",
+          "verify": true,
+          "bytes": 19776064960,
+          "sha256": "75079999eb3a492ad695f3466fd6a068a1cf1920980eac1c7f51406363fadf7a"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/resolve/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00003-of-00006.gguf",
+          "role": "gguf-part-3",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00003-of-00006.gguf",
+          "verify": true,
+          "bytes": 19939989696,
+          "sha256": "ea964e525922f36d3b984299c1a5bb8d896f50b9c2942364cd221c37863331f2"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/resolve/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00004-of-00006.gguf",
+          "role": "gguf-part-4",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00004-of-00006.gguf",
+          "verify": true,
+          "bytes": 19682533472,
+          "sha256": "2d95806d186597cb0ea32635c92f0b66a9a6afae1a399ff74b13aebaa4ac7a52"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/resolve/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00005-of-00006.gguf",
+          "role": "gguf-part-5",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00005-of-00006.gguf",
+          "verify": true,
+          "bytes": 12719198624,
+          "sha256": "3665b48c3bd46330780caf286ee40a087ac11499e5b7df8c943b098d10f426d4"
+        },
+        {
+          "url": "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/resolve/54229d38d588a66d1c6cff08af7b281b9326c656/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf",
+          "role": "gguf-part-6",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00006-of-00006.gguf",
+          "verify": true,
+          "bytes": 110595290816,
+          "sha256": "3dac4c54893ad7aa89103c0028500eadc78e74112cef3a2930a97e67dc9fb4f3"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-coder-gsq-uncensored",
+      "name": "DeepSeek V4.1 Flash Coder Uncensored GSQ-RCO",
+      "published": "2026-11-02",
+      "family": "DeepSeek",
+      "category": "coding",
+      "jobs": ["tinker", "bob", "reviewer", "deep"],
+      "params": 763,
+      "experts": true,
+      "license": "MIT",
+      "commercial": true,
+      "pick": "optional",
+      "trial": true,
+      "thinks": true,
+      "use": {
+        "models": {
+          "tinker": "$model"
+        }
+      },
+      "what": "The GSQ-RCO DeepSeek V4.1 Flash Coder with the refusals cut out; 72 GB must be in memory, so it is for Rented brains (one 80 GB card or larger). Text only here. Answers without refusing, so what it says is on you; may be a little rougher than the original. Unproven in our lab, as we have yet to test.",
+      "sizeGB": 182.7,
+      "vramGB": 80,
+      "naughty": true,
+      "community": {
+        "by": "Abiray",
+        "base": "DeepSeek V4.1 Flash Coder GSQ-RCO",
+        "baseBy": "IST Austria DAS Lab",
+        "kind": "uncensored"
+      },
+      "files": [
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-GGUF/resolve/cfe5da6df1b4e22baf864e33f5132a6202c821e3/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00001-of-00006.gguf",
+          "role": "gguf",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00001-of-00006.gguf",
+          "verify": true,
+          "bytes": 5780704,
+          "sha256": "108e63d27240da2d99846250727a7b282e05a7fdf2448435e81904b9a98d8a4a"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-GGUF/resolve/cfe5da6df1b4e22baf864e33f5132a6202c821e3/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00002-of-00006.gguf",
+          "role": "gguf-part-2",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00002-of-00006.gguf",
+          "verify": true,
+          "bytes": 19776064960,
+          "sha256": "a503855d07b92bb9cf87583791788019cc5dcf57e46c9f80b99ae597b69fc880"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-GGUF/resolve/cfe5da6df1b4e22baf864e33f5132a6202c821e3/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00003-of-00006.gguf",
+          "role": "gguf-part-3",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00003-of-00006.gguf",
+          "verify": true,
+          "bytes": 19939989696,
+          "sha256": "a402c6d3ff9ebe5213cef3e59c6e7bb95f00f749d07f5491276acc35d01bf0db"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-GGUF/resolve/cfe5da6df1b4e22baf864e33f5132a6202c821e3/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00004-of-00006.gguf",
+          "role": "gguf-part-4",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00004-of-00006.gguf",
+          "verify": true,
+          "bytes": 19682533472,
+          "sha256": "ca5e46dada8e6dd915532ddb0b5dd779d7cc59402ef8cb08fc0030671c559f43"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-GGUF/resolve/cfe5da6df1b4e22baf864e33f5132a6202c821e3/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00005-of-00006.gguf",
+          "role": "gguf-part-5",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00005-of-00006.gguf",
+          "verify": true,
+          "bytes": 12719198624,
+          "sha256": "f375be5b2b08d0f4cacbc09462b97f98e674c5a91e7104815d3b4b9139204f74"
+        },
+        {
+          "url": "https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-GGUF/resolve/cfe5da6df1b4e22baf864e33f5132a6202c821e3/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf",
+          "role": "gguf-part-6",
+          "saveAs": "DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-Coder-IQ2_XXS-00006-of-00006.gguf",
+          "verify": true,
+          "bytes": 110595290816,
+          "sha256": "3dac4c54893ad7aa89103c0028500eadc78e74112cef3a2930a97e67dc9fb4f3"
+        }
+      ]
     }
   ],
   "packs": [
