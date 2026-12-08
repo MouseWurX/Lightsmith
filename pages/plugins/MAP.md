@@ -40,6 +40,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `src/views/copilot/live/decode.rs` | `TelemetryStreamResponse` to `Telemetry` (field numbers, units, proto3 zeros); ship `Names` from page data. |
 | `src/views/everyday.rs` | Everyday (view `everyday`): the today card, focus timer, receipt tracker and Sunday digest cards; Save as CSV; the local clock offset for the today card's times. |
 | `src/views/everyday_state.rs` | Everyday's calls (`Req`), replies, and words (dates, times, money, weather), tested without a window. |
+| `src/views/automations/` | Automations (view `automations`): ready-made routines from the Email, Calendar, Office, Files and Web plugins, added to Routines switched off. Own map: [src/views/automations/MAP.md](src/views/automations/MAP.md). |
 
 ## Everyday
 

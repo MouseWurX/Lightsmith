@@ -1,0 +1,75 @@
+{
+  "id": "calendar-automations",
+  "title": "Calendar automations",
+  "icon": "bell",
+  "view": "automations",
+  "data": {
+    "intro": "Routines that read your calendar and keep you ahead of it. They only read it; they never add or change events.",
+    "routines": [
+      {
+        "file": "routines/morning-agenda.json",
+        "needs": [
+          "calendar"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "at",
+            "label": "Time",
+            "kind": "time",
+            "value": "07:00",
+            "hint": "24-hour clock, like 07:00"
+          }
+        ]
+      },
+      {
+        "file": "routines/week-ahead.json",
+        "needs": [
+          "calendar"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "days",
+            "label": "Day",
+            "kind": "days",
+            "value": "sun",
+            "hint": "like sun"
+          },
+          {
+            "node": "n1",
+            "field": "at",
+            "label": "Time",
+            "kind": "time",
+            "value": "18:00",
+            "hint": "24-hour clock, like 18:00"
+          }
+        ]
+      },
+      {
+        "file": "routines/meeting-prep.json",
+        "needs": [
+          "calendar"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "days",
+            "label": "Days",
+            "kind": "days",
+            "value": "mon, tue, wed, thu, fri",
+            "hint": "like mon, tue, wed, thu, fri"
+          },
+          {
+            "node": "n1",
+            "field": "at",
+            "label": "Time",
+            "kind": "time",
+            "value": "07:45",
+            "hint": "24-hour clock, like 07:45"
+          }
+        ]
+      }
+    ]
+  }
+}
