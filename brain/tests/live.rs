@@ -318,8 +318,11 @@ fn norm_steps(list: &mut Value) {
     }
 }
 
+/// Lightsmith's own reply speed (agent/speed.rs) has no Node part: its event and the `speed` saved with an answer
+/// are left out of the comparison with Node's recordings (its numbers are tested in speed.rs).
 fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
     evs.iter()
+        .filter(|e| e["type"] != "reply-speed")
         .map(|e| {
             let mut e = e.clone();
             e["turnId"] = json!("<turn>");
@@ -372,6 +375,9 @@ fn norm_file(name: &str, text: Option<&str>, ids: &mut Ids) -> Value {
 fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
     let mut s = saved.clone();
     for m in s.as_array_mut().into_iter().flatten() {
+        if let Some(o) = m.as_object_mut() {
+            o.remove("speed");
+        }
         if m.get("at").is_some() {
             m["at"] = json!(0);
         }

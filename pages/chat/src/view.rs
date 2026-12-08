@@ -154,7 +154,7 @@ fn header(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
     // The badge fills the room it is given: give it just its own width, at the right.
     let bw = ui.painter().layout_no_wrap(w.clone(), egui::FontId::proportional(CAPTION), t.text).size().x + 40.0;
     // The chat memory meter and Size sit left of the badge.
-    let mw = MEMORY_WIDTH + SPACE[2];
+    let mw = MEMORY_WIDTH + SPACE[2] + if p.conv.speed.is_some() { SPEED_WIDTH + SPACE[2] } else { 0.0 };
     ui.horizontal(|ui| {
         ui.allocate_ui(Vec2::new((ui.available_width() - bw - mw - SPACE[2]).max(80.0), 32.0), |ui| {
             ui.add(egui::Label::new(strong(&title, TITLE).color(t.text)).truncate());
@@ -164,6 +164,7 @@ fn header(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
             ui.add_space(SPACE[2]);
             size_picker(p, ui, acts);
             memory_meter(p, ui);
+            speed_readout(p, ui);
         });
     });
     ui.add_space(SPACE[1]);
@@ -600,6 +601,18 @@ fn size_picker(p: &ChatPage, ui: &mut Ui, acts: &mut Vec<Act>) {
 }
 
 /// How full the chat memory was on the last reply: a thin bar and its share, the full words on hover.
+/// Room the speed readout takes in the header.
+const SPEED_WIDTH: f32 = 84.0;
+
+/// The last reply's speed: the generation speed (or the reply's time when the engine gave none), with every number
+/// on hover (model.rs `Speed::detail`). Read from what the engine already sent: it costs no speed.
+fn speed_readout(p: &ChatPage, ui: &mut Ui) {
+    let Some(sp) = &p.conv.speed else { return };
+    let t = theme(ui);
+    ui.add_space(SPACE[2]);
+    ui.label(RichText::new(sp.label()).size(CAPTION).color(t.muted)).on_hover_text(sp.detail());
+}
+
 fn memory_meter(p: &ChatPage, ui: &mut Ui) {
     let Some(f) = p.conv.fill else { return };
     let t = theme(ui);

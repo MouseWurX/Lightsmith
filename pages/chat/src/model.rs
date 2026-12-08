@@ -87,6 +87,109 @@ impl Fill {
     pub fn text(self) -> String { format!("Chat memory: {} of {} ({}%)", tokens_text(self.used), tokens_text(self.ctx), (self.share() * 100.0).round() as u64) }
 }
 
+/// The last reply's speed (the brain's reply-speed event, and `speed` on a saved answer; brain/src/agent/speed.rs).
+/// Every number is None when the engine, the model or the cloud service didn't report it: shown as "not reported",
+/// never as 0.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Speed {
+    pub write_tps: Option<f64>,
+    pub read_tps: Option<f64>,
+    pub wrote: Option<u64>,
+    pub read: Option<u64>,
+    pub cached: Option<u64>,
+    pub cache_pct: Option<f64>,
+    pub drafted: Option<u64>,
+    pub accepted: Option<u64>,
+    pub accept_pct: Option<f64>,
+    pub first_token_ms: Option<f64>,
+    pub overhead_ms: Option<f64>,
+    pub wall_ms: f64,
+    pub requests: u64,
+    /// Requests the engine reported its own numbers for.
+    pub reported: u64,
+    /// Each request: (model, read tokens a second, written tokens a second, cache share).
+    pub each: Vec<(String, Option<f64>, Option<f64>, Option<f64>)>,
+}
+
+fn f(v: &Value, k: &str) -> Option<f64> { v.get(k).and_then(|x| x.as_f64()).filter(|x| x.is_finite()) }
+fn u(v: &Value, k: &str) -> Option<u64> { v.get(k).and_then(|x| x.as_u64()) }
+
+/// 1234567 as "1,234,567".
+pub fn grouped(n: u64) -> String {
+    let d = n.to_string();
+    let mut out = String::new();
+    for (i, c) in d.chars().enumerate() {
+        if i > 0 && (d.len() - i) % 3 == 0 { out.push(','); }
+        out.push(c);
+    }
+    out
+}
+
+/// A rate: "52.3" below 100, whole numbers above ("2,140").
+fn rate_text(x: f64) -> String { if x < 100.0 { format!("{:.1}", x) } else { grouped(x.round() as u64) } }
+
+/// Milliseconds as "0.42 s", "12.4 s", "2 min 5 s".
+pub fn secs_text(ms: f64) -> String {
+    let s = ms / 1000.0;
+    if s < 10.0 { format!("{:.2} s", s) } else if s < 60.0 { format!("{:.1} s", s) } else { format!("{} min {} s", (s / 60.0).floor() as u64, (s % 60.0).floor() as u64) }
+}
+
+impl Speed {
+    /// `{ total: {...}, requests: [...] }`, when it has a total.
+    pub fn from(v: &Value) -> Option<Speed> {
+        let t = v.get("total").filter(|t| t.is_object())?;
+        let each = v.get("requests").and_then(|r| r.as_array()).into_iter().flatten()
+            .map(|r| (s(r, "model").to_string(), f(r, "readTps"), f(r, "writeTps"), f(r, "cachePct"))).collect();
+        Some(Speed {
+            write_tps: f(t, "writeTps"), read_tps: f(t, "readTps"), wrote: u(t, "wroteTokens"), read: u(t, "readTokens"),
+            cached: u(t, "cachedTokens"), cache_pct: f(t, "cachePct"), drafted: u(t, "drafted"), accepted: u(t, "accepted"),
+            accept_pct: f(t, "acceptPct"), first_token_ms: f(t, "firstTokenMs"), overhead_ms: f(t, "overheadMs"),
+            wall_ms: f(t, "wallMs").unwrap_or(0.0), requests: u(t, "requests").unwrap_or(0), reported: u(t, "reported").unwrap_or(0), each,
+        })
+    }
+
+    /// The header's short reading: the writing speed, or the reply's time when the engine gave no speed.
+    pub fn label(&self) -> String {
+        match self.write_tps { Some(w) => format!("{} tok/s", rate_text(w)), None => secs_text(self.wall_ms) }
+    }
+
+    /// Every number, one per line, for the tooltip.
+    pub fn detail(&self) -> String {
+        let nr = "not reported";
+        let mut l = vec!["Last reply speed".to_string()];
+        l.push(match self.write_tps {
+            Some(w) => format!("Generation: {} tok/s{}", rate_text(w), self.wrote.map(|n| format!(" ({} tokens)", grouped(n))).unwrap_or_default()),
+            None => format!("Generation: {}", nr),
+        });
+        l.push(match (self.read_tps, self.read) {
+            (Some(r), n) => format!("Prompt processing: {} tok/s{}", rate_text(r), n.map(|n| format!(" ({} new tokens)", grouped(n))).unwrap_or_default()),
+            (None, Some(0)) => "Prompt processing: nothing new to read".into(),
+            _ => format!("Prompt processing: {}", nr),
+        });
+        l.push(match (self.cached, self.cache_pct) {
+            (Some(c), Some(p)) => format!("Prompt cache: {} tokens reused ({:.0}%)", grouped(c), p),
+            (Some(c), None) => format!("Prompt cache: {} tokens reused", grouped(c)),
+            _ => format!("Prompt cache: {}", nr),
+        });
+        l.push(match self.first_token_ms { Some(m) => format!("Time to first token: {}", secs_text(m)), None => format!("Time to first token: {}", nr) });
+        if let (Some(p), Some(d)) = (self.accept_pct, self.drafted) {
+            l.push(format!("Speculative tokens accepted: {:.0}% ({} of {})", p, grouped(self.accepted.unwrap_or(0)), grouped(d)));
+        }
+        if let Some(o) = self.overhead_ms { l.push(format!("Time outside the engine: {}", secs_text(o))); }
+        l.push(format!("Total: {} over {} request{}", secs_text(self.wall_ms), self.requests, if self.requests == 1 { "" } else { "s" }));
+        if self.reported < self.requests {
+            l.push(format!("The engine reported its own numbers for {} of {} requests; the rest show the app's own timing only.", self.reported, self.requests));
+        }
+        if self.each.len() > 1 {
+            for (i, (m, r, w, c)) in self.each.iter().enumerate() {
+                let o = |x: &Option<f64>| x.map(rate_text).unwrap_or_else(|| "-".into());
+                l.push(format!("{}. {}: prompt {} tok/s, generation {} tok/s, cache {}", i + 1, m, o(r), o(w), c.map(|c| format!("{:.0}%", c)).unwrap_or_else(|| "-".into())));
+            }
+        }
+        l.join("\n")
+    }
+}
+
 /// The Size choices (sessionCtx.normal), in tokens: the ones the brain accepts.
 pub const SIZES: [u64; 6] = [8192, 16384, 32768, 65536, 131072, 262144];
 
@@ -497,6 +600,8 @@ pub struct Conversation {
     pub undo_asks: HashSet<String>,
     /// How full the chat memory was on the last reply in this chat.
     pub fill: Option<Fill>,
+    /// The last reply's speed in this chat.
+    pub speed: Option<Speed>,
     seen_cards: HashSet<String>,
 }
 
@@ -536,7 +641,7 @@ pub fn resend_body(session: &str, redo: &Value, effort: Effort) -> Value {
 impl Conversation {
     pub fn new(session: &str, think_on: bool) -> Self {
         Conversation { chat: Chat::new(session), thinks: HashMap::new(), cards: HashMap::new(), think_on, elsewhere: vec![], pics: HashMap::new(), reload: false, gaming: None,
-                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, seen_cards: HashSet::new() }
+                       meta: HashMap::new(), redo_on: true, stuck: false, undo_asks: HashSet::new(), fill: None, speed: None, seen_cards: HashSet::new() }
     }
 
     fn keep_meta(&mut self, m: &Value) {
@@ -595,6 +700,7 @@ impl Conversation {
         self.pics.clear();
         self.meta.clear();
         self.fill = None;
+        self.speed = None;
         self.reload = false;
         let mut turn = String::from("h0");
         let (mut asked, mut end) = (0u64, 0u64);
@@ -618,6 +724,7 @@ impl Conversation {
             if s(m, "role") != "assistant" { continue; }
             end = end.max(at);
             if let Some(f) = m.get("fill").and_then(Fill::from) { self.fill = Some(f); }
+            if let Some(sp) = m.get("speed").and_then(Speed::from) { self.speed = Some(sp); }
             let correction = s(m, "correction");
             if m.get("step").and_then(|x| x.as_bool()) == Some(true) {
                 if self.think_on {
@@ -701,6 +808,10 @@ impl Conversation {
             "stuck" => { if self.mine(ev) { self.stuck = true; return true; } return false; }
             "chat-fill" => {
                 if let (true, Some(f)) = (self.mine(ev), Fill::from(ev)) { self.fill = Some(f); return true; }
+                return false;
+            }
+            "reply-speed" => {
+                if let (true, Some(sp)) = (self.mine(ev), ev.get("speed").and_then(Speed::from)) { self.speed = Some(sp); return true; }
                 return false;
             }
             _ => {}
@@ -823,6 +934,38 @@ mod tests {
     use super::*;
 
     fn ev(v: Value) -> Value { v }
+
+    #[test]
+    fn the_speed_readout_follows_reply_speed_and_the_saved_chat() {
+        let mut c = Conversation::new("main", true);
+        assert_eq!(c.speed, None);
+        let sp = json!({ "total": { "requests": 2, "reported": 2, "readTokens": 1830, "cachedTokens": 6020, "wroteTokens": 812,
+            "readTps": 2140.4, "writeTps": 52.31, "cachePct": 76.7, "drafted": 1000, "accepted": 720, "acceptPct": 72.0,
+            "firstTokenMs": 420.0, "wallMs": 12400.0, "overheadMs": 50.0 },
+            "requests": [{ "model": "qwen", "readTps": 2000.0, "writeTps": 50.0, "cachePct": 70.0 }, { "model": "qwen", "readTps": null, "writeTps": 55.0, "cachePct": null }] });
+        c.load_history(&json!([{ "role": "user", "content": "hi" }, { "role": "assistant", "content": "hello", "speed": sp }]));
+        let s = c.speed.clone().unwrap();
+        assert_eq!(s.label(), "52.3 tok/s");
+        let d = s.detail();
+        assert!(d.contains("Generation: 52.3 tok/s (812 tokens)"), "{d}");
+        assert!(d.contains("Prompt processing: 2,140 tok/s (1,830 new tokens)"), "{d}");
+        assert!(d.contains("Prompt cache: 6,020 tokens reused (77%)"), "{d}");
+        assert!(d.contains("Time to first token: 0.42 s"), "{d}");
+        assert!(d.contains("Speculative tokens accepted: 72% (720 of 1,000)"), "{d}");
+        assert!(d.contains("2. qwen: prompt - tok/s, generation 55.0 tok/s, cache -"), "{d}");
+        // Another chat's reply leaves this one alone.
+        assert!(!c.on_event(&json!({ "type": "reply-speed", "sessionId": "other", "speed": sp })));
+        // A model or service that reports nothing: "not reported", never 0, and the reply's time as the label.
+        let none = json!({ "total": { "requests": 1, "reported": 0, "readTps": null, "writeTps": null, "cachePct": null, "acceptPct": null, "firstTokenMs": 900.0, "wallMs": 4200.0 }, "requests": [] });
+        assert!(c.on_event(&json!({ "type": "reply-speed", "sessionId": "main", "speed": none })));
+        let s = c.speed.clone().unwrap();
+        assert_eq!(s.label(), "4.20 s");
+        let d = s.detail();
+        assert!(d.contains("Generation: not reported") && d.contains("Prompt cache: not reported"), "{d}");
+        assert!(!d.contains("Speculative"), "{d}");
+        assert!(d.contains("for 0 of 1 requests"), "{d}");
+        assert_eq!(grouped(1234567), "1,234,567");
+    }
 
     #[test]
     fn the_memory_meter_follows_chat_fill_and_the_saved_chat() {
