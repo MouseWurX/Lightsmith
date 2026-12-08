@@ -1,0 +1,87 @@
+{
+  "id": "office-automations",
+  "title": "Office automations",
+  "icon": "document",
+  "view": "automations",
+  "data": {
+    "intro": "Routines for documents and spreadsheets. They read office files and make new ones next to them; they never change or delete the originals.",
+    "routines": [
+      {
+        "file": "routines/word-to-pdf.json",
+        "needs": [
+          "files",
+          "office"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "folder",
+            "label": "Folder to watch",
+            "kind": "folder",
+            "value": "",
+            "hint": "the whole path, like C:\\Users\\you\\Documents\\To PDF"
+          }
+        ]
+      },
+      {
+        "file": "routines/summarize-new-documents.json",
+        "needs": [
+          "files",
+          "office"
+        ],
+        "asks": [
+          {
+            "node": "n1",
+            "field": "folder",
+            "label": "Folder to watch",
+            "kind": "folder",
+            "value": "",
+            "hint": "the whole path of the folder"
+          },
+          {
+            "node": "n1",
+            "field": "pattern",
+            "label": "Only files like",
+            "kind": "text",
+            "value": "*.pdf",
+            "hint": "like *.pdf or *.docx; leave empty for every file",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "file": "routines/weekly-spreadsheet-report.json",
+        "needs": [
+          "files",
+          "office"
+        ],
+        "asks": [
+          {
+            "node": "n2",
+            "field": "path",
+            "label": "Spreadsheet",
+            "kind": "file",
+            "value": "",
+            "hint": "the whole path, like C:\\Users\\you\\Documents\\budget.xlsx"
+          },
+          {
+            "node": "n1",
+            "field": "days",
+            "label": "Day",
+            "kind": "days",
+            "value": "fri",
+            "hint": "like fri"
+          },
+          {
+            "node": "n1",
+            "field": "at",
+            "label": "Time",
+            "kind": "time",
+            "value": "16:00",
+            "hint": "24-hour clock, like 16:00"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -15,14 +15,16 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_plans.rs` | What a job would do and what stands in its way (plan, estimate, checks) |
 | `lab_writes.rs`, `lab_jobs.rs` | File-only POST jobs: recipes, Compare, the engine pick, the Forge start switch |
 | `lab_run.rs` | The job runner: one Lab job at a time (POST /api/lab/start, /stop), its run in the run list, progress events, starting and stopping helper programs and servers, Peek inside's held engine |
-| `lab_queue.rs` | The job queue and the check after engine updates |
+| `lab_queue.rs` | The job queue and the check after engine updates; takes `make` and `home` jobs too (Lightsmith's, for the assistant's lab_start) |
 | `lab_challenge.rs`, `lab_packs.rs`, `lab_quiz.rs` | Challenges, their packs, and the quiz every Lab brain takes |
 | `lab_bench_import.rs` | Public benchmarks (GPQA Diamond, HLE text, AIME 2024, MATH-500) or a downloaded file or task folder as your own pack; POST /api/lab/benchmarks/import, GET .../sets |
 | `lab_harbor.rs` | Agent benchmarks in Docker (SWE-bench Verified, Terminal-Bench 2.0 as Harbor task folders): run_task, run_harbor_pack, pack_of; Docker behind a trait |
-| `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only |
+| `lab_lineage.rs` | Run lineage (parent model, lesson sets and hashes, method, cost, the runs that made its inputs) and the lesson ledger (training/heal split, the lesson filter's counts, use in runs): GET /api/lab/lineage, Lightsmith only. Its `models` part comes from `lab_provenance.rs` |
+| `lab_provenance.rs` | Model provenance (pedigree) of each model the runs started from: GGUF general.* keys or the folder's model card, the model safety check, and a Hugging Face look-up of public cards back through base models when asked (POST /api/lab/provenance/lookup, saved in `<lab>/provenance/`) |
 | `lab_ladder.rs` | The Playground's size ladder (Surprise, KLD and same top word per size, against the full-size file's saved odds) |
 | `lab_quality.rs` | The Lab's quality checks: drift from a reference (llama-perplexity KLD runs), the quality bar (3% / 5%, provisional until the Models spec), the held-out jobs (`<lab>/guards/held-out.jsonl`) as a 3-round benchmark with its swing |
 | `lab_spec.rs` | The plug-in point for methods whose rules come from the Models project: a spec per method (`brain/specs/<id>.json`, or `<lab>/specs/<id>.json` to try one), its form settings, filled arguments, the program contract (progress and step lines, a report JSON; see docs/lab-recipes.md), GET /api/lab/specs |
+| `lab_dials.rs`, `lab_dials_run.rs` | Lightsmith only (group `lab-dials`): the Quality dials, to the Models spec (Bob specs/quality-dials, quick-check). `lab_dials.rs`: parts and groups by tensor name, the setting (setting.schema.json) and its hash, the cache `<lab>/dials/<sha16>/` (manifest, pieces.json, stock pieces, ref/, runs/, sweeps/), resolving a setting to pieces (`plan`), assembling a GGUF from pieces (`assemble`), cutting pieces out of a whole-model file (`cut_pieces`), the engine keys it looks for (`Eng`: LAMPLIGHT_EXPERT_SKIP, LLAMA_TABLE_KEEP/COUNT), the bar file, POST /api/lab/dials, /estimate, /name, /clear. `lab_dials_run.rs`: the jobs (fill, drift, jobs, sweep, save). Quick-check helpers (settings, wikitext-2 text, verdicts, the 12 jobs as a pack) are in `lab_quality.rs`. Handoff: [docs/handoffs/quality-dials.md](../../docs/handoffs/quality-dials.md) |
 | `lab_heal.rs` | Heal after a cut (POST /api/lab/heal/plan, /api/lab/heal): the Models recipe on a finished build job's file, then the Lab test of the healed file and drift before and after (lab_quality.rs); run kind `heal` |
 | `lab_wicktrim.rs` | WickTrim (POST /api/lab/wicktrim/plan, /api/lab/wicktrim): one size budget, expert cuts and bits per part, WQH files; run kind `wicktrim` |
 | `lab_peek.rs` | Peek inside: questions with the expert trace, the expert switch, the usage map's job |
@@ -46,12 +48,12 @@ Lab changes merge when they work and a person can use them easily (AGENTS.md).
 | `lab_full.rs` | Bring in a full-size brain (split parts joined) |
 | `lab_train.rs` | Lightsmith-only: training the whole model on rented cards, every expert included (the Forge plan's `train_teacher`), card sizing, every model family (`../data/train-families.json`) and which ways the Forge can train it (the Forge's `forge/train-support.json`), GET /api/lab/train-families. Handoff: [../../docs/handoffs/lab-train-every-expert.md](../../docs/handoffs/lab-train-every-expert.md) |
 
-Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs`, `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
+Tests: `../tests/lab_filter.rs` (the filter and guards), `../tests/lab_run.rs` (Quality dials: `quality_dials_*`), `../tests/lab_learn.rs`, `../tests/lab_library_hf.rs`, `../tests/lab_lineage.rs` (the jobs, with fake programs that write a heartbeat so a test can see every program stopped).
 
 ## Lookup (`knowledge.rs`; group `knowledge`, and the `lookup` tool)
 
-Lightsmith's own, not part of Bob. Off by default twice over: the route group is off until switched on, and the model's
-tool needs `"knowledgeLookup": true` in settings.json.
+Lightsmith's own, not part of Bob. The model's `lookup` tool searches an installed plugin's facts with no switch (the Star Citizen quiz: 6/100 alone,
+99/100 with lookup); `"knowledgeLookup": true` adds the library, Topics and older chat.
 
 | File | What it holds |
 |---|---|
@@ -62,6 +64,7 @@ tool needs `"knowledgeLookup": true` in settings.json.
 | `library_get.rs` | Filling the library: readers (text, Markdown, reStructuredText, HTML, CNXML, EPUB, PDF, course zips with their PDFs, Kiwix ZIM, CODATA, PubChem elements, benchmark CSV/JSON rows), the sources the app can get (`../data/knowledge-sources.json`: subject packs, MIT OCW for Engineering), downloads with curl, background jobs; GET /api/knowledge/sources, POST .../sources/get, POST /api/knowledge/packs/folder |
 | `zip.rs` `read_entry` | One file's bytes straight from a zip (EPUB pages, docs in source zips) |
 | `library_embed.rs` | Search by meaning: an `Embedder` trait (Lamplight's /v1/embeddings in the app, started by `engine::Engines::start_embed` on the processor), a pack's vectors in `<pack>/meaning/` (signed bytes, length 1), nearest pieces, reciprocal rank fusion with keyword search (`search`, what every lookup calls), `knowledgeEmbedModel` (blank is off); POST /api/knowledge/packs/meaning |
+| `library_facts.rs` | Structured facts from a pack: a brain (the `ask` closure) reads each passage and writes thing, property, value, unit entries with their source; disagreements are kept and flagged; output is the `<pack>-facts` pack plus `facts.jsonl` and `conflicts.jsonl`. POST /api/knowledge/packs/facts runs it on the rented serverless endpoint (`serverless::job_target`), thinking off, a 200-passage trial or all |
 | `library.rs` | The knowledge library: packs in `<home>/knowledge/<id>/` (pack.json plus a tantivy index on disk), built from fact files with a swap-in, searched across the packs that are on; `knowledgePacks` ticks one off; GET /api/knowledge/packs, POST .../import, .../switch, .../remove |
 
 The switch is Settings > Tools, Look up knowledge (`knowledgeLookup`, `knowledge::SWITCH`), kept in `config.rs`
@@ -138,3 +141,13 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 | `engine_install.rs` | `install_overlay`: Lamplight's files on top of llama.cpp's tested build (b12359). |
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
+
+## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
+
+Lightsmith's own (Bob had none), off by default (config.json `fileSearch`). Details: [file_index/MAP.md](file_index/MAP.md).
+
+| File | What it holds |
+|---|---|
+| `file_index/mod.rs` | The settings (`plan`), the background thread (`Service`, `shared`, `start_if_on`), the route (`get_route`) and the find_files tool (`tool`, `tool_on`) |
+| `file_index/index.rs`, `fuzzy.rs` | The index and its search: fuzzy match, typos, ranking |
+| `file_index/walk.rs`, `store.rs` | Walking the folders (only changed ones after the first walk) and the copy kept on disk |

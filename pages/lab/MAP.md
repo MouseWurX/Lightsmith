@@ -25,8 +25,10 @@ Tests: tests/make.rs (wizard), tests/heal_wicktrim.rs (heal and WickTrim; pictur
 | Step cards, run forms, pipelines | src/tools/steps.rs `Steps` | /api/lab/steps, /step/{check,run,stop}, /pipelines, /pipeline/{save,go,skip} |
 | Runs and Compare, with lineage rows (Method, Parent model, Lesson sets, Made from, Cost) | src/tools/steps.rs `compare_runs` | /api/lab/runs, /api/lab/lineage |
 | Lesson ledger (training/heal split, passed/failed, use in runs, never-train) | src/tools/steps.rs `ledger_row` | /api/lab/lineage |
+| Model provenance (what the model's file says, safety check, Hugging Face ancestry, Lab runs) and Compare's "Came from" row | src/tools/steps/provenance.rs; src/tools/steps.rs `Steps::provenance`, `look_up` | /api/lab/lineage (`models`), POST /api/lab/provenance/lookup |
 
-Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger`).
+Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the_lesson_ledger` and
+`steps_show_model_provenance_and_look_it_up`); picture: `SHOTS=dir cargo test --release -p lightsmith-page-lab --test lineage_shot -- --ignored`.
 
 ## Measure (quality checks)
 
@@ -37,6 +39,20 @@ Tests: tests/learn.rs (`steps_*`, including `steps_compare_shows_lineage_and_the
 | A made model's drift from its parent (build run card, My Lab) | src/kit.rs `drift_line`; src/tools/build.rs; src/tools/overview.rs | |
 
 Tests: tests/speed.rs (ladder table and bar), tests/evals.rs (swing and drift lines).
+
+## Quality dials (`src/tools/dials.rs`)
+
+| What | Where | Brain routes |
+|---|---|---|
+| Totals bar: size, bits a weight, drift ± with the base and bar files, verdict, jobs, result; drift by itself about a second after the dials stop; Measure the drift, Run the 12 quick jobs | src/tools/dials.rs `totals_card`, `auto_drift` | POST /api/lab/dials/estimate, /api/lab/dials/drift, /api/lab/dials/jobs |
+| Dials: every part (base), groups (attention, feed-forward, experts), word-pair rows kept, heal, lookup | src/tools/dials.rs `dials_card` | POST /api/lab/dials/estimate |
+| Model map (layers by kinds, tables on top, coloured by the newest sweep); a cell's dial; an experts cell's expert grid with cut switches and uses | src/tools/dials.rs `map_card`, `cell_card` | POST /api/lab/dials/estimate |
+| Sweeps: lower or raise one, by layer, kind, one layer's parts or table rows kept | src/tools/dials.rs `sweep_card` | POST /api/lab/dials/sweep/plan, /api/lab/dials/sweep |
+| Measured settings: Load, Name, compare two, Save as file | src/tools/dials.rs `runs_card`, `compare_table` | POST /api/lab/dials/name, /api/lab/dials/save |
+| Pieces: stock widths made or to fill, trellis waiting, Free the disk; engine features (Lamplight asks) | src/tools/dials.rs `pieces_card`, `asks_card` | POST /api/lab/dials/fill, /api/lab/dials/clear |
+
+Tests: tests/dials.rs (picture with `SHOTS=dir cargo test --release -p lightsmith-page-lab --test dials -- --ignored`).
+Brain side: brain/src/lab_dials.rs, lab_dials_run.rs. Handoff: docs/handoffs/quality-dials.md.
 
 ## Forge (`src/tools/forge.rs`)
 

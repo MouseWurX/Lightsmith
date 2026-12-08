@@ -2551,7 +2551,7 @@
       "section": "tools",
       "advanced": false,
       "label": "Look up knowledge",
-      "description": "Lets the model search your knowledge library, plugin facts and older chats before it answers. Benchmark runs made with this on are knowledge system tests, not the model's own score.",
+      "description": "Lets the model search your knowledge library and older chats before it answers. Facts that come with a plugin, such as TACCO's ships, are always searched while the plugin is installed. Benchmark runs made with this on are knowledge system tests, not the model's own score.",
       "type": "switch",
       "default": false,
       "was": "New in Lightsmith"
@@ -2817,6 +2817,37 @@
       "multiple": true
     },
     {
+      "key": "fileSearch",
+      "section": "tools",
+      "advanced": true,
+      "label": "Instant file search",
+      "description": "Finds files and folders by name as you type, typos allowed, for you and the assistant. Keeps a private index of your folders on this computer.",
+      "type": "switch",
+      "default": false
+    },
+    {
+      "key": "fileSearchFolders",
+      "section": "tools",
+      "advanced": true,
+      "parent": "fileSearch",
+      "label": "Folders to index",
+      "description": "Folders Instant file search covers, with everything under them. Empty means your home folder. Readable folders are always included.",
+      "type": "path",
+      "default": [],
+      "multiple": true
+    },
+    {
+      "key": "fileSearchSkip",
+      "section": "tools",
+      "advanced": true,
+      "parent": "fileSearch",
+      "label": "Folders to leave out",
+      "description": "Folders Instant file search never indexes. Program caches, temporary files and hidden folders are left out already.",
+      "type": "path",
+      "default": [],
+      "multiple": true
+    },
+    {
       "key": "hands.limits.recycleOnly",
       "section": "tools",
       "advanced": true,
@@ -3066,6 +3097,15 @@
       "type": "switch",
       "default": false,
       "was": "Code sandbox"
+    },
+    {
+      "key": "labChat",
+      "section": "tools",
+      "advanced": true,
+      "label": "Lab tools in chat",
+      "description": "Lets the assistant use the Lab: show its jobs and reports, check a Lab form, queue free jobs on this computer, stop a job, and write Forge plans. Anything that rents a machine or costs money still needs your own press in the Lab.",
+      "type": "switch",
+      "default": false
     },
     {
       "key": "toolHelp",

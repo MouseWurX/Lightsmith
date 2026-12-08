@@ -1,0 +1,82 @@
+{
+  "bobRoutine": 1,
+  "id": "week-ahead",
+  "name": "The week ahead",
+  "what": "Once a week, reads the next seven days and saves a short look at the week to week-ahead.md: busy days, early starts and what needs preparing. Also posts it in the Routines chat.",
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "trigger.time",
+      "x": 40,
+      "y": 80,
+      "f": {
+        "type": "weekly",
+        "days": "sun",
+        "at": "18:00"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "tool",
+      "x": 320,
+      "y": 80,
+      "f": {
+        "tool": "read_calendar",
+        "days": 7
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "brain",
+      "x": 600,
+      "y": 80,
+      "f": {
+        "question": "This is the calendar for the next seven days. Write a short look at the week: which days are busy, any early starts or late finishes, events that overlap, and anything that needs preparing beforehand. Group it by day.",
+        "input": "{{n2.text}}",
+        "answer": "text"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "out.file",
+      "x": 880,
+      "y": 80,
+      "f": {
+        "name": "week-ahead.md",
+        "text": "# The week ahead\n\n{{n3.answer}}",
+        "add": false
+      }
+    },
+    {
+      "id": "n5",
+      "kind": "out.chat",
+      "x": 1160,
+      "y": 80,
+      "f": {
+        "text": "The week ahead\n\n{{n3.answer}}"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "n1",
+      "out": "then",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "out": "then",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "out": "then",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "out": "then",
+      "to": "n5"
+    }
+  ]
+}

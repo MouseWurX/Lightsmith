@@ -73,3 +73,7 @@ which one it replaces. Format: date, decision, why.
 - **2026-12-08. Lamplight 49, and Qwen 4 MTP from it.** The pin moves to `lamplight-49b12359`, whose patch 0300 stops
   draft-mtp crashing on Qwen 4, so Qwen 4 uses its MTP head from Lamplight 49 on (`QWEN4_MTP_FROM_BUILD`). Older
   Lamplight still never gets asked for it.
+- **2026-12-08. Lamplight 50.** The pin moves to `lamplight-50b12359` (CUDA 13; Windows zip and Linux tar.gz, both
+  checked against the release's `.sha256` files and by hashing the downloads). 50 is 49 plus `/health` answering 204
+  while the model loads when `LAMPLIGHT_HEALTH_LOADING=204` is set. Lightsmith does not set that key yet, so the
+  launcher behaves as on 49. The RunPod worker image stays on 49 until its own thread rebuilds it.

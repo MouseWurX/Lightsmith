@@ -713,6 +713,8 @@ struct Inner {
     web: Mutex<Option<WebWay>>,
     /// The keys the backup search services use (secret-box.js keyValue); none until the brain hands them over.
     web_keys: Mutex<Option<super::web::KeyFn>>,
+    /// The way to the Lab for the Lab tools (lab_tools.rs), where the app gives one.
+    lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -724,7 +726,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -806,6 +808,11 @@ impl Desk {
     /// The keys for the backup search services.
     pub fn set_web_keys(&self, key: super::web::KeyFn) {
         *self.inner.web_keys.lock().unwrap() = Some(key);
+    }
+
+    /// The Lab the Lab tools reach (the brain's own Lab routes in the app; a fake in tests).
+    pub fn set_lab(&self, door: Arc<dyn super::lab_tools::LabDoor>) {
+        *self.inner.lab.lock().unwrap() = Some(door);
     }
 
     fn downloads(&self) -> Option<Arc<dyn Downloads>> {
@@ -2539,11 +2546,22 @@ impl Driver for Live<'_> {
                 }
             }
         };
+        // The model's reasoning (Bob's thinking bubble, Dec 6 2026): a think-start once per reply, then each piece as a
+        // think event, which the chat's reasoning panel shows as it grows. It is never part of the answer.
+        let mut thought = false;
+        let who = if review { "reviewer" } else { "main" };
+        let mut on_think = |r: &str| {
+            if !thought {
+                thought = true;
+                emit(json!({ "type": "think-start", "who": who, "model": model }));
+            }
+            emit(json!({ "type": "think", "who": who, "text": r }));
+        };
         let text = serde_json::to_string(body).unwrap_or_default();
         let asked_at = std::time::Instant::now();
         let got = match &cloud {
-            Some((r, fetch)) => super::remote::chat(fetch.as_ref(), r, body, self.stop, &mut on),
-            None => stream::chat(self.link.port(), &text, &self.link.wait(), self.stop, &mut on),
+            Some((r, fetch)) => super::remote::chat_seen(fetch.as_ref(), r, body, self.stop, &mut on, &mut on_think),
+            None => stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, &mut on, &mut on_think),
         };
         let ended = std::time::Instant::now();
         // A serverless endpoint bills while it works: each request's time goes in the ledger as an estimate.
@@ -2821,6 +2839,16 @@ impl Live<'_> {
             "offer_setup" => self.offer_setup(&env, &args)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
+            // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
+            // refused, as the model may name a tool it saw in lessons.
+            n if super::lab_tools::is_lab_tool(n) => {
+                let door = self.desk.inner.lab.lock().unwrap().clone();
+                match door {
+                    _ if !super::is_true(&env.cfg, "/labChat") => Err("The Lab tools are off. The owner turns them on in Settings, Lab tools in chat.".to_string()),
+                    Some(d) => super::lab_tools::run(d.as_ref(), n, &args),
+                    None => Err("The Lab isn't reachable from this chat.".to_string()),
+                }
+            }
             _ => run_tools::run(&ctx, &name, &args)?,
         };
         for ev in caught.take() {

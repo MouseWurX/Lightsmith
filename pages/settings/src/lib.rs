@@ -75,6 +75,15 @@ impl Panel {
     pub fn show(&mut self, ctx: &egui::Context) { match self { Panel::Backup(p) => p.show(ctx), Panel::Health(p) => p.show(ctx), Panel::Phone(p) => p.show(ctx), Panel::Serverless(p) => p.show(ctx), Panel::Library(p) => p.show(ctx) } }
 }
 
+/// Why a setting's shown value is kept as you set it, instead of taken from a read that answers now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hold {
+    /// Its save hasn't been answered (or waits on a privacy card): every read is older than the change.
+    Posting,
+    /// Its save was answered once `n` reads had been sent: only a read sent after that shows what the brain kept.
+    After(u64),
+}
+
 /// A privacy card waiting for an answer: the change that asked for it and the brain's cards.
 #[derive(Clone, Debug)]
 pub struct Privacy { pub key: String, pub value: Value, pub cards: Vec<Value> }
@@ -126,6 +135,12 @@ pub struct Wiring {
     pub answers: HashMap<String, Value>,
     /// What each save asked for, until the read-back shows whether the brain kept it.
     pub wanted: HashMap<String, Value>,
+    /// Settings whose save is under way. A read sent before the save landed (the page's first reads, another
+    /// switch's read-back) would show the old value and call the save failed: the switch seemed not to work on the
+    /// first try. Those reads leave a held setting alone.
+    pub hold: HashMap<String, Hold>,
+    /// Reads sent so far; each read carries its number.
+    pub sent: u64,
     /// Pages to bring forward (from action rows).
     pub go_to: Option<&'static str>,
     /// Set when "Run setup again" is pressed.
@@ -141,7 +156,7 @@ impl Wiring {
         let screen = Settings::new(catalog);
         let keys: Vec<String> = screen.catalog.iter().filter(|r| r["type"] != "merge").filter_map(|r| r["key"].as_str().map(str::to_string)).collect();
         let rows = screen.catalog.iter().filter_map(|r| Some((r["key"].as_str()?.to_string(), r.clone()))).collect();
-        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, forms: shipped_forms(), form: None, panel: None, answers: HashMap::new(), wanted: HashMap::new(), go_to: None, run_setup: false, confirm: None, keys, rows };
+        let mut w = Wiring { routes, screen, local, privacy: None, editor: None, forms: shipped_forms(), form: None, panel: None, answers: HashMap::new(), wanted: HashMap::new(), hold: HashMap::new(), sent: 0, go_to: None, run_setup: false, confirm: None, keys, rows };
         let locals: Vec<(String, Value)> = w.keys.iter().filter(|k| w.route(k).local).filter_map(|k| Some((k.clone(), w.local.values.get(k)?.clone()))).collect();
         for (k, v) in locals { w.screen.load(&k, v); }
         w
@@ -152,12 +167,30 @@ impl Wiring {
     /// The reads that fill the whole page.
     pub fn start(&self) -> Vec<Call> { routes::reads(&self.routes, &self.keys).into_iter().map(|route| Call::Get { route }).collect() }
 
-    /// An answer to a GET: every setting, secret flag and option list that lives there.
-    pub fn on_get(&mut self, route: &str, answer: Value) {
+    /// Numbers the next read (the page sends it in the read's tag).
+    pub fn get_sent(&mut self) -> u64 { self.sent += 1; self.sent }
+
+    /// An answer to the newest read of `route`.
+    pub fn on_get(&mut self, route: &str, answer: Value) { self.on_get_at(route, u64::MAX, answer) }
+
+    /// Whether read number `seq` may show `key`'s value: not while its save is under way, nor a read sent before the
+    /// save landed. The first read that may, ends the hold.
+    fn may_show(&mut self, key: &str, seq: u64) -> bool {
+        match self.hold.get(key) {
+            None => true,
+            Some(Hold::Posting) => false,
+            Some(Hold::After(n)) if seq <= *n => false,
+            Some(Hold::After(_)) => { self.hold.remove(key); true }
+        }
+    }
+
+    /// An answer to read number `seq` (`on_get` for the newest): every setting, secret flag and option list that
+    /// lives there.
+    pub fn on_get_at(&mut self, route: &str, seq: u64, answer: Value) {
         for k in self.keys.clone() {
             let r = self.route(&k);
             if r.local || r.action.is_some() { continue; }
-            if r.get == route && r.write_only.is_none() {
+            if r.get == route && r.write_only.is_none() && self.may_show(&k, seq) {
                 if let Some(v) = r.read_from(&answer) {
                     if let Some(want) = self.wanted.remove(&k) {
                         let kept = v == want;
@@ -307,7 +340,7 @@ impl Wiring {
             return None;
         }
         self.screen.notes.insert(key.into(), (Status::Busy, "Saving.".into()));
-        if r.write_only.is_none() { self.wanted.insert(key.into(), v.clone()); }
+        if r.write_only.is_none() { self.wanted.insert(key.into(), v.clone()); self.hold.insert(key.into(), Hold::Posting); }
         let body = r.body(&v, self.answers.get(&r.get));
         Some(Call::Save { key: key.into(), route: r.post.clone(), body, privacy_ok: privacy_ok.into() })
     }
@@ -375,6 +408,9 @@ impl Wiring {
     pub fn on_saved(&mut self, key: &str, value: Value, result: Result<(u16, Value), String>) -> Vec<Call> {
         let r = self.route(key);
         let back = vec![Call::Get { route: r.saved_route().unwrap_or_else(|| r.get.clone()) }];
+        // Answered: reads sent from now on show what the brain kept. A privacy card keeps the hold until it's answered.
+        let waits = matches!(&result, Ok((428, body)) if body.get("privacy").is_some_and(|p| p.is_array()));
+        if !waits && self.hold.contains_key(key) { self.hold.insert(key.into(), Hold::After(self.sent)); }
         match result {
             Err(e) => { self.wanted.remove(key); self.screen.notes.insert(key.into(), (Status::Bad, e)); back }
             Ok((428, body)) if body.get("privacy").is_some_and(|p| p.is_array()) => {
@@ -400,6 +436,7 @@ impl Wiring {
             self.save(&p.key, p.value, &ok).into_iter().collect()
         } else {
             self.screen.notes.insert(p.key.clone(), (Status::Off, "Left off.".into()));
+            self.hold.insert(p.key.clone(), Hold::After(self.sent));
             vec![Call::Get { route: self.route(&p.key).get }]
         }
     }
@@ -436,7 +473,7 @@ impl SettingsPage {
             let base = cx.brain.base.clone();
             self.pending += 1;
             match c {
-                Call::Get { route } => cx.spawn(ID, format!("get:{}", route), move |_| wrap(client::call(&base, "GET", &route, None, ""))),
+                Call::Get { route } => { let n = self.w.get_sent(); cx.spawn(ID, format!("get:{}:{}", n, route), move |_| wrap(client::call(&base, "GET", &route, None, ""))) }
                 Call::Save { key, route, body, privacy_ok } => {
                     let value = self.w.screen.values.get(&key).cloned().unwrap_or(Value::Null);
                     let tag = json!({ "save": key, "value": value }).to_string();
@@ -560,6 +597,10 @@ impl Page for SettingsPage {
 
     fn start(&mut self, cx: &mut Ctx) { let c = self.w.start(); self.run(c, cx); }
 
+    /// Back from another page (Models changes which model does what, Chat changes Size): read everything again.
+    /// Reads are numbered, so a switch whose save is still under way keeps what you set.
+    fn on_front(&mut self, cx: &mut Ctx) { if self.setup.is_none() && self.pending == 0 { let c = self.w.start(); self.run(c, cx); } }
+
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
         // The brain came (Lightsmith started it) or came back (a restart): read everything again.
         if ev["type"] == "quick-connected" && self.pending == 0 { let c = self.w.start(); self.run(c, cx); }
@@ -568,10 +609,11 @@ impl Page for SettingsPage {
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
         self.pending = self.pending.saturating_sub(1);
         let res = unwrap(r.result);
-        if let Some(route) = r.tag.strip_prefix("get:") {
+        if let Some(rest) = r.tag.strip_prefix("get:") {
+            let (seq, route) = rest.split_once(':').and_then(|(n, r)| Some((n.parse::<u64>().ok()?, r))).unwrap_or((u64::MAX, rest));
             if let Ok((200, body)) = &res {
                 if route == "/api/settings" && body.get("setupDone") == Some(&json!(false)) && self.setup.is_none() && self.w.answers.get(route).is_none() { self.open_setup(cx); }
-                self.w.on_get(route, body.clone());
+                self.w.on_get_at(route, seq, body.clone());
                 // The saved theme goes on the window as soon as the brain answers, whichever page is in front.
                 if route == "/api/settings" { if let Some(win) = cx.window.clone() { self.refresh_look(&win); } }
             }

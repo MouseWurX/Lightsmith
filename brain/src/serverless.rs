@@ -274,12 +274,16 @@ pub fn after_use(b: &Brain, cfg: &Value, t: &Target, busy_ms: f64) {
 /// RunPod's API (REST v2). v1 (rest.runpod.io) was retired on 15 Nov 2026.
 pub const API: &str = "https://api.runpod.io/v2";
 
-/// Whether the worker's Lamplight answers RunPod's health check itself (patch 0303, not in Lamplight 48 or 49, the
-/// worker image's default). Off until the image moves to a release that has it.
-pub const LAMPLIGHT_DIRECT_HEALTH: bool = false;
+/// Whether the worker's Lamplight answers RunPod's health check itself (patch 0303, in Lamplight 50 and later, the
+/// worker image's default since 8 Dec 2026). Set it to false for an image with Lamplight 49 or older: RunPod then
+/// asks the worker's health answerer on 8081.
+pub const LAMPLIGHT_DIRECT_HEALTH: bool = true;
 
-/// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, the health answerer on 8081.
-pub const WORKER_PORTS: [&str; 2] = ["8080/http", "8081/http"];
+/// The ports the worker uses (cloud/runpod-worker): Lamplight on 8080, and the health answerer on 8081 only for a
+/// Lamplight without patch 0303.
+pub fn worker_ports() -> Vec<&'static str> {
+    if LAMPLIGHT_DIRECT_HEALTH { vec!["8080/http"] } else { vec!["8080/http", "8081/http"] }
+}
 
 /// What the person typed to make an endpoint.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -390,9 +394,9 @@ pub fn cached_dir(hf: &str) -> Option<String> {
 /// (pay only while it works), at most one. `hf_token` (the saved HF_TOKEN, or empty) goes along only with a Hugging Face model,
 /// so RunPod can fetch a private one.
 pub fn create_body(p: &Plan, pool: &str, hf_token: &str) -> Value {
-    // Lamplight 48 and 49 answer 503 while loading, so RunPod asks the worker's health answerer on 8081. A Lamplight release
-    // with patch 0303 answers 204 itself (LAMPLIGHT_HEALTH_LOADING=204): then set LAMPLIGHT_DIRECT_HEALTH to true and
-    // RunPod asks llama-server's /health on 8080 directly.
+    // Lamplight 50 and later (patch 0303) answer 204 on /health while loading (LAMPLIGHT_HEALTH_LOADING=204), so RunPod
+    // asks llama-server's /health on 8080 directly. Lamplight 49 and older answer 503: with LAMPLIGHT_DIRECT_HEALTH off,
+    // RunPod asks the worker's health answerer on 8081 instead.
     let (health_port, health_path) = if LAMPLIGHT_DIRECT_HEALTH { ("8080", "/health") } else { ("8081", "/ping") };
     let mut env = json!({ "PORT": "8080", "PORT_HEALTH": health_port, "HEALTH_CHECK_PATH": health_path, "LAMPLIGHT_HEALTH_LOADING": "204", "CONTEXT": p.context.to_string() });
     if let Some(dir) = cached_dir(&p.hf_model) {
@@ -410,7 +414,7 @@ pub fn create_body(p: &Plan, pool: &str, hf_token: &str) -> Value {
         "name": format!("lightsmith-{}", p.name.to_ascii_lowercase().replace(' ', "-")),
         "type": "LOAD_BALANCER",
         "scaling": { "type": "REQUEST_COUNT", "requestCount": 1 },
-        "image": p.image, "ports": WORKER_PORTS, "env": env, "disk": 20,
+        "image": p.image, "ports": worker_ports(), "env": env, "disk": 20,
         "gpu": { "pools": [pool], "count": 1 },
         "workers": { "min": 0, "max": 1, "idleTimeout": p.idle_seconds },
         "flashboot": "OFF",
@@ -616,6 +620,30 @@ pub fn remote_for(cfg: &Value, id: &str, key: &dyn Fn(&str) -> String) -> Result
     let t = Target { id: rid.to_string(), name: name.clone(), chat_base: chat_base.clone(), base, key: k.clone(), per_hour: per_hour(&r), idle_seconds: idle_seconds(&r) };
     let remote = crate::agent::remote::Remote { name, base: chat_base, key: k, model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
     Ok((remote, t))
+}
+
+/// The endpoint in the Rented brain slot for a job that isn't chat (the Library's Pull out facts): its target and
+/// the remote that talks to it, or the words that say what to fix. Checks the month's limit, since using it bills.
+pub fn job_target(b: &Brain) -> Result<(Target, crate::agent::remote::Remote), String> {
+    let cfg = b.cfg();
+    let st = rent::rentals_of_pub(&cfg).ok_or("The rented GPU settings could not be read.")?;
+    let cur = st["current"].as_str().unwrap_or("");
+    let r = endpoints(&st).into_iter().find(|r| !cur.is_empty() && r["id"] == cur).ok_or("Pick a serverless endpoint as your rented brain first (Settings, Models, Serverless cloud GPUs, Use in chat).")?;
+    let t = target(b, &cfg, &st, &r)?;
+    month_room(rent::month_spent_pub(b, &cfg), &st["caps"])?;
+    let remote = crate::agent::remote::Remote { name: t.name.clone(), base: t.chat_base.clone(), key: t.key.clone(), model: js::string(get(&r, "model")), style: crate::agent::remote::Style::Lamplight };
+    Ok((t, remote))
+}
+
+/// The rented endpoint a Library job would use, for the panel: its name and price an hour, never the key.
+pub fn job_view(b: &Brain) -> Value {
+    let cfg = b.cfg();
+    let Some(st) = rent::rentals_of_pub(&cfg) else { return Value::Null };
+    let cur = st["current"].as_str().unwrap_or("");
+    match endpoints(&st).into_iter().find(|r| !cur.is_empty() && r["id"] == cur) {
+        Some(r) => json!({ "name": js::string(get(&r, "name")), "model": js::string(get(&r, "model")), "perHour": per_hour(&r) }),
+        None => Value::Null,
+    }
 }
 
 /// The line the chat shows while it wakes an endpoint.
@@ -916,8 +944,9 @@ mod tests {
         assert_eq!(b["workers"], json!({ "min": 0, "max": 1, "idleTimeout": 60 }));
         assert_eq!(b["gpu"], json!({ "pools": ["HOPPER_141"], "count": 1 }));
         assert_eq!(b["env"]["MODEL_PATH"], "/runpod-volume/flash.gguf");
-        assert_eq!(b["env"]["PORT_HEALTH"], "8081");
-        assert_eq!(b["env"]["HEALTH_CHECK_PATH"], "/ping");
+        assert_eq!(b["env"]["PORT_HEALTH"], "8080", "Lamplight 50 answers RunPod itself");
+        assert_eq!(b["env"]["HEALTH_CHECK_PATH"], "/health");
+        assert_eq!(b["ports"], json!(["8080/http"]));
         assert_eq!(b["env"]["LAMPLIGHT_HEALTH_LOADING"], "204");
         assert_eq!(b["networkVolumes"], json!(["vol_xyz"]));
         assert_eq!(b["name"], "lightsmith-flash-next");

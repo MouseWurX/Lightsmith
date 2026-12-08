@@ -22,7 +22,7 @@ Plan (approved, "all four" parts): https://claude.ai/artifact/FkaEitwbiEg8szntcD
    questions; picture questions only with a vision model), AIME (integer answers) and MATH-500 (tidied final answer).
    GPQA is gated and its makers ask that it is never reposted: the app never ships or uploads it.
 4. **Container harness** for SWE-bench Verified and Terminal-Bench: each task in Docker with Lightsmith's agent loop
-   on a Lamplight model. npc needs Docker Desktop.
+   on a Lamplight model. the desktop needs Docker Desktop.
 
 ## What part 1 built
 
@@ -102,13 +102,13 @@ the app downloads them on your computer for your own use and never redistributes
 
 - `brain/src/library_embed.rs`; setting `knowledgeEmbedModel` ("Search by meaning", Tools, advanced, blank = off).
 - Library panel: each pack shows "Build meaning index" once a model is named; progress runs as the pack's job.
-  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be an npc queue job (a curl to the
+  POST /api/knowledge/packs/meaning `{id}` does the same, so a long build can also be a job queue job (a curl to the
   app's local address).
 - Engine: `Engines.embed` (tag `-embed`, port `embedPort` else the main port plus two, files
   `llama-server-embed.*`), `Opts.embed` adds `--embedding`. Always on the processor for now: unproven in our lab, as
   we have yet to test, whether a small model on the card is worth the memory it takes from the brain.
 - Speed: brute-force dot products over signed bytes. About 400,000 pieces of 384 numbers is 150 MB in memory per
-  pack; fine on npc, but untested.
+  pack; fine on the desktop, but untested.
 - Not yet checked: any real embedding model on Lamplight, the lift on any benchmark (run Benchmarks with and without
   lookup, once with meaning search and once without).
 
@@ -128,3 +128,12 @@ then the Wikipedia science sets.
 
 - [brain/src/MAP.md](../../brain/src/MAP.md) "Lookup", `lab_harbor.rs`, `lab_bench_import.rs`
 - `ui/settings-catalog.json` key `knowledgeLookup`
+
+## Structured facts (in progress)
+
+- `brain/src/library_facts.rs` (code map: brain/src/MAP.md): a brain reads each passage of a pack and writes entries (thing, property, value, unit, source). Entries about the same thing and property with different values are kept and flagged in `conflicts.jsonl`, never merged. The entries become the `<pack>-facts` pack, so lookup finds them by keyword or meaning.
+- The brain is the owner's pick (7 Dec): our own uncensored Qwen 4 35B-A3B (IQ4_XS GGUF), the same brain that will use the facts. It runs on a rented RunPod serverless endpoint (serverless.rs) with Lamplight 49 or later, which loads Qwen 4; the worker image bump belongs to the serverless thread.
+- Library panel: "Pull out facts: try 200 passages" and "Pull out all facts" on each pack, shown only when a serverless endpoint is in the Rented brain slot, with its name and hourly price. POST /api/knowledge/packs/facts {id, all}. It checks the month's rental limit, wakes the endpoint, sends each passage with reasoning_effort "off" and temperature 0, and adds the time to the rentals ledger.
+- The extraction rules are a job skill, `brain/skills/extract-facts.md` (owner's ask, 7 Dec). The reply format stays fixed in `library_facts::FORMAT` because `parse` depends on it. Your own extract-facts.md in the skills folder replaces the rules when skills are on; otherwise the built-in one is used.
+- Tested with a fake brain (4 tests). Not checked in the app; no real endpoint run yet.
+- Next: once the endpoint runs the owner's Qwen 4, a 200-passage trial after the owner's OK on the price; then lookup putting facts before passages.

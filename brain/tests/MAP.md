@@ -14,8 +14,9 @@ against fakes on this computer, never the internet or the real machine.
 | `memory_ladder_live.rs` | The memory ladder against a real llama-server; skipped unless `LIGHTSMITH_TEST_SERVER` and `LIGHTSMITH_TEST_BRAIN` are set. |
 | `model_safety.rs` | Blocked uploaders and unsafe chat templates refused before the engine starts. |
 | `downloads.rs` | The model shop's downloads against a fake Hugging Face. |
+| `lab_provenance.rs` | Model provenance: a community quantization's GGUF keys, the safety check, and a Hugging Face look-up through a fake Fetch (no key sent, blocked uploaders never asked, unknown cards stay unknown). |
 | `lab_gguf.rs` | The Lab's GGUF reader against Bob's (`lab/`). |
-| `lab_run.rs` | The Lab's jobs with fake engines (its own program copied in as each one). Heal and WickTrim: `heal_and_wicktrim_wait_for_their_recipes`, `a_heal_after_a_cut_and_a_wicktrim_job`, `a_heal_stopped_and_one_that_fails`, with the fake recipe program `lab-recipe`. |
+| `lab_run.rs` | The Lab's jobs with fake engines (its own program copied in as each one). Heal and WickTrim: `heal_and_wicktrim_wait_for_their_recipes`, `a_heal_after_a_cut_and_a_wicktrim_job`, `a_heal_stopped_and_one_that_fails`, with the fake recipe program `lab-recipe`. Quality dials: `quality_dials_fill_drift_jobs_sweep`, `quality_dials_cut_and_checks` (the drift text is put in place, never fetched). |
 | `painter_args.rs`, `voice_args.rs` | Picture and voice programs and requests against Bob's (`painter/`, `voice/`). |
 | `routines.rs` | Routines where parity can't compare (random ids, not ported parts). |
 | `no_data_out.rs` | Every program the brain starts gets the no-data-out switches. With `--ignored`: network recording, real npm, Hugging Face and Gradio pointed at a recorder must try nothing. |

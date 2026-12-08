@@ -2,7 +2,7 @@
 """Riker's inner stream, read and taken apart (14 Nov, the owner: "Research next steps: patching and sparse-autoencoder features").
 Runs on the pod before the brain is served. Read only: nothing is written to the brain, nothing trains it.
 
-1. Patching means: llama-act-dump (pod patch 0015) reads the stream after every layer for the labelled asks (the same ask
+1. Patching means: llama-act-dump (once an engine patch; removed 8 Dec 2026, now a Lamplight ask) reads the stream after every layer for the labelled asks (the same ask
    with a cruel persona, a kind persona, and Bob's plain prompt). The mean over each ask's own words (after the user marker)
    per layer and group goes to patch-means.json: the PC adds (cruel - kind) at ONE layer at a time with the live control
    vector (0014) to find which layers carry the cruelty.

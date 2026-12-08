@@ -29,7 +29,7 @@ pub const KEEPS_FOR_LATER: &[&str] = &["remember", "save_howto"];
 /// tool-kinds.js riskOf for the core tools: 'look' reads and changes nothing. A tool not in the table counts as a
 /// change (the careful default).
 pub fn is_look(name: &str) -> bool {
-    matches!(name, "list_folder" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
+    super::lab_tools::is_look(name) || matches!(name, "list_folder" | "find_files" | "read_file" | "search_files" | "bob_help" | "web_search" | "fetch_page" | "use_tools" | "show_made" | "ask_user" | "offer_setup" | "git_look" | "code_map" | "find_in_documents" | "ask_together" | "show_plan" | "calculate" | "tool_record" | "compare_files" | "query_data" | "office_read" | "read_calendar" | "read_email" | "check_spelling" | "lookup" | "use_skill" | "run_code")
 }
 
 pub fn is_outside(name: &str) -> bool {
@@ -88,6 +88,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             format!("read {p}{tail}")
         }
         "list_folder" => format!("list {}", tpl(args.get("path"))),
+        "find_files" => format!("find {}", tpl(args.get("name"))),
         "reminders" => {
             let time = arg(args, "time").filter(|t| js::truthy(Some(t))).map(|t| format!(" {}", tpl(Some(t)))).unwrap_or_default();
             let every = arg(args, "every").filter(|t| js::truthy(Some(t))).map(|t| format!(" (every {})", tpl(Some(t)))).unwrap_or_default();
@@ -121,6 +122,7 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
             };
             format!("read page: {}{tail}", tpl(args.get("url")))
         }
+        n if super::lab_tools::is_lab_tool(n) => super::lab_tools::summary(n, args),
         other => return unsupported(format!("the {other} tool's summary")),
     })
 }
@@ -143,6 +145,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
     match name {
         "read_file" => read_file(c, args),
         "list_folder" => list_folder(c, args),
+        "find_files" => crate::file_index::tool(c.env, args),
         "notice_board" => notice_board(c, args),
         "remember" => remember(c, args),
         "reminders" => reminders(c, args),
@@ -153,10 +156,12 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
         "bob_help" => Ok(Ok(super::self_help::bob_help(&c.env.cfg, &js::string_or_empty(args.get("topic"))))),
         // Lightsmith's own: installed plugins' facts, your Topics and older chat (knowledge.rs), offered only when switched on.
         "lookup" => {
+            // Plugin facts always; the library, Topics and older chat only with the switch on (lookup_tool).
+            let all = crate::knowledge::tool_on(&c.env.cfg);
             let shelf = crate::knowledge::shelf(&crate::knowledge::plugins_dir(&c.env.home));
-            let past = crate::knowledge::past_shelf(&c.env.home.data_dir);
+            let past = if all { crate::knowledge::past_shelf(&c.env.home.data_dir) } else { std::sync::Arc::new(crate::knowledge::Shelf::default()) };
             let q = js::string_or_empty(args.get("query"));
-            let lib = crate::library_embed::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5);
+            let lib = if all { crate::library_embed::search(&crate::library::dir(&c.env.home), &c.env.cfg, &q, 5) } else { Vec::new() };
             Ok(Ok(crate::knowledge::tool_answer(&shelf, &past, &lib, &q)))
         }
         // Lightsmith's own: a skill's text (skills.rs), offered only with Skills on.
