@@ -1275,7 +1275,7 @@ pub fn ask_brain(b: &Brain, engines: &crate::engine::Engines, question: &str, in
     let talk = match b.agent_engine {
         Some(port) => Talk { port, ctx: None, loaded_now: false },
         None => {
-            let o = crate::engine::Opts { ctx: None, cpu: true, embed: false };
+            let o = crate::engine::Opts { ctx: None, cpu: true, ..Default::default() };
             let was = engines.beside.is_loaded(&model, &o);
             if !was {
                 engines.start_beside(&cfg, &model, None)?;

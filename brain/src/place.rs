@@ -24,8 +24,8 @@ use std::time::Duration;
 
 /// sessions.js CTX_CHOICES: the sizes every brain menu offers, up to what the brain was made for.
 pub const CTX_CHOICES: [u64; 6] = [8192, 16384, 32768, 65536, 131072, 262144];
-/// Long memory's stretched sizes (512K, 1M).
-pub const STRETCH_CHOICES: [u64; 2] = [524288, 1048576];
+/// Long memory's stretched sizes (512K, 1M; 2M and 4M for Qwen 4, made for 1M).
+pub const STRETCH_CHOICES: [u64; 4] = [524288, 1048576, 2097152, 4194304];
 /// When a brain's own limit can't be read, only sizes every brain handles are offered.
 pub const SAFE_CTX: u64 = 32768;
 /// sessions.js DEFAULT_CTX.light: a Gaming session's own size.
@@ -109,7 +109,8 @@ pub fn ctx_label(v: u64) -> String {
 /// stretched to with Long memory on, adds the stretched sizes.
 pub fn choices_for(max: Option<u64>, stretch: Option<u64>) -> Vec<u64> {
     let top = max.filter(|m| *m > 0).unwrap_or(SAFE_CTX);
-    let mut out: Vec<u64> = CTX_CHOICES.into_iter().filter(|v| *v <= top).collect();
+    // A brain made for more than 256K (Qwen 4: 1M) offers the long sizes up to its own without stretching.
+    let mut out: Vec<u64> = all_ctx().filter(|v| *v <= top).collect();
     if let Some(s) = stretch.filter(|s| *s > top) {
         out.extend(all_ctx().filter(|v| *v > top && *v <= s));
     }

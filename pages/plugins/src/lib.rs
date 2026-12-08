@@ -42,6 +42,9 @@ pub struct PluginsPage {
     busy: Vec<(String, Busy)>,
     confirm_remove: Option<String>,
     note: Option<(Status, String)>,
+    /// The game plugins that keep a small model while you play (the brain's keepModelWhilePlaying); None until read.
+    keep: Option<Vec<String>>,
+    keep_asked: bool,
 }
 
 impl Default for PluginsPage {
@@ -71,6 +74,8 @@ impl PluginsPage {
             busy: Vec::new(),
             confirm_remove: None,
             note: None,
+            keep: None,
+            keep_asked: false,
         }
     }
 
@@ -79,6 +84,24 @@ impl PluginsPage {
     pub fn note(&self) -> Option<&(Status, String)> { self.note.as_ref() }
     pub fn shown_pages(&self) -> Vec<&'static str> { self.shown.iter().map(|s| s.0).collect() }
     pub fn is_busy(&self, id: &str) -> bool { self.busy.iter().any(|(b, _)| b == id) }
+    /// The game plugins that keep a small model while you play, as the brain last said.
+    pub fn keeps(&self) -> Option<&[String]> { self.keep.as_deref() }
+
+    /// The list with this game plugin's keep switch turned the other way.
+    pub fn toggled_keep(&self, id: &str) -> Vec<String> {
+        let mut k = self.keep.clone().unwrap_or_default();
+        match k.iter().position(|x| x == id) {
+            Some(i) => { k.remove(i); }
+            None => k.push(id.to_string()),
+        }
+        k
+    }
+
+    fn save_keep(&mut self, id: &str, cx: &mut Ctx) {
+        let list = self.toggled_keep(id);
+        self.keep = Some(list.clone());
+        cx.spawn(PAGE, "keep", move |b| b.post("/api/settings", &serde_json::json!({ "keepModelWhilePlaying": list })));
+    }
 
     fn version_of(&self, id: &str) -> Option<&str> {
         self.installed.iter().find(|f| f.folder == id).and_then(|f| f.manifest.as_ref().ok()).map(|m| m.version.as_str())
@@ -242,6 +265,13 @@ impl Page for PluginsPage {
     }
 
     fn on_reply(&mut self, r: Reply, cx: &mut Ctx) {
+        if r.tag == "keep" {
+            match r.result {
+                Ok(v) => self.keep = Some(v["keepModelWhilePlaying"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()),
+                Err(e) => self.note = Some((Status::Bad, format!("The small-model setting wasn't read or saved: {e}"))),
+            }
+            return;
+        }
         if r.tag == "catalog" {
             self.checking = false;
             match r.result.and_then(|v| rules::parse_catalog(v.as_str().unwrap_or(""))) {
@@ -273,6 +303,11 @@ impl Page for PluginsPage {
         let t = lightsmith_ui::theme_of(ui.ctx());
         if self.catalog.is_none() && !self.checking && self.catalog_error.is_none() {
             self.check_catalog(cx); // first visit: you opened this page, so reading the catalog is expected
+        }
+        // A game plugin installed: ask the brain once which ones keep a small model while you play.
+        if !self.keep_asked && self.installed.iter().any(|f| f.manifest.as_ref().is_ok_and(|m| !m.games.is_empty())) {
+            self.keep_asked = true;
+            cx.spawn(PAGE, "keep", |b| b.get("/api/settings"));
         }
         let mut act: Option<(&'static str, String)> = None;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -330,6 +365,16 @@ impl Page for PluginsPage {
                                     }
                                 }
                             });
+                            // A game plugin: Gaming mode can keep a small model running while you play it.
+                            if !m.games.is_empty() {
+                                if let Some(k) = &self.keep {
+                                    let mut on = k.iter().any(|x| *x == m.id);
+                                    ui.horizontal(|ui| {
+                                        ui.add_space(SPACE[5]);
+                                        if ui.checkbox(&mut on, "Keep a small model running while you play").changed() { act = Some(("keep", m.id.clone())); }
+                                    });
+                                }
+                            }
                         }
                         Err(e) => {
                             Self::row(ui, "warning", &f.folder, &[format!("Can't be used: {e}")], |ui| {
@@ -381,6 +426,7 @@ impl Page for PluginsPage {
             Some(("ask-remove", id)) => self.confirm_remove = Some(id),
             Some(("cancel", _)) => self.confirm_remove = None,
             Some(("remove", id)) => self.remove(&id, cx),
+            Some(("keep", id)) => self.save_keep(&id, cx),
             _ => {}
         }
     }

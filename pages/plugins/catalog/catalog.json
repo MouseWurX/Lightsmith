@@ -86,8 +86,8 @@
         },
         {
           "path": "plugin.json",
-          "sha256": "0615ffefe76aca37cd0e760066630a978ea6da15a913eecc54d364cb1a5a9e7e",
-          "size": 629,
+          "sha256": "130319766de28ef616118172d549d70d71b3723244642a4c6e5bd7fbf87fd84b",
+          "size": 671,
           "url": "https://raw.githubusercontent.com/MouseWurX/Lightsmith-plugins/HEAD/star-citizen/plugin.json"
         }
       ],
@@ -96,7 +96,7 @@
       "permissions": [
         "files"
       ],
-      "version": "0.4.0"
+      "version": "0.4.1"
     },
     {
       "description": "Everyday helpers on one page: today's weather, reminders and scheduled tasks, a focus timer that holds notifications, your spending sheet with CSV export, and a weekly digest.",

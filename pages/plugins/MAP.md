@@ -8,10 +8,10 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 
 | File | What it holds |
 |---|---|
-| `src/lib.rs` | `PluginsPage` (the `Page` impl): installed list, catalog check, install/remove in the background, adds and removes rail pages; `words` for Find anything. |
+| `src/lib.rs` | `PluginsPage` (the `Page` impl): installed list, catalog check, install/remove in the background, adds and removes rail pages; `words` for Find anything; "Keep a small model running while you play" on game plugins (the brain's `keepModelWhilePlaying`, Gaming mode). |
 | `src/store.rs` | Where plugins live (`<home>/plugins/<id>`), catalog download, staged install checked by size and sha256, update with rollback, remove. |
 | `src/spec.rs` | `PageSpec`: one plugin page file (`id`, `title`, `icon`, `view`, `data`), checked and read. |
-| `../../core/src/plugins.rs` | Included as `rules`: the plugin.json manifest and catalog rules, shared with the front door. |
+| `../../core/src/plugins.rs` | Included as `rules`: the plugin.json manifest (including a game plugin's `games`) and catalog rules, shared with the front door. |
 | `src/tests.rs` | Install, update, remove against fakes; the shipped catalog matches its files. |
 | `src/bin/make-catalog.rs` | Writes `catalog/catalog.json` from the plugin folders (`ORDER` lists them). |
 | `tools/sc-install/` | Reads ship stats from the player's own Star Citizen install, read-only (`sc_install_rows.py`, with `dcb_v8.py` for the game's DataCore v8 and scdatatools for Data.p4k), and `compare.py` checks them field by field against the wiki API. Windows, where the game runs. |

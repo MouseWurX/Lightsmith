@@ -142,6 +142,14 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
 
+## The engine and Gaming mode
+
+The engine launcher and GUPPI's speed settings: [engine/MAP.md](engine/MAP.md) (review-required).
+
+| File | What it holds |
+|---|---|
+| `gaming.rs` | Gaming mode (`gamingAuto`, off by default): spots a game, pauses work and frees the GPU and RAM, carries on 10 s after it closes; places a game plugin's small model during play |
+
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 
 Lightsmith's own (Bob had none), on by default (config.json `fileSearch` false switches it off). Details: [file_index/MAP.md](file_index/MAP.md).

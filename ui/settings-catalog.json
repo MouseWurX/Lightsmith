@@ -1804,6 +1804,14 @@
       "was": "Show pictures right away"
     },
     {
+      "key": "gamingAuto",
+      "section": "performance",
+      "label": "Gaming mode when a game starts",
+      "description": "When a game starts, pauses the running task and frees the GPU and RAM. Work resumes 10 seconds after the game closes.",
+      "type": "switch",
+      "default": false
+    },
+    {
       "key": "gamingCard",
       "section": "performance",
       "advanced": false,
@@ -2012,6 +2020,14 @@
       "type": "switch",
       "default": false,
       "was": "Warm up while typing"
+    },
+    {
+      "key": "guppiDials",
+      "section": "performance",
+      "label": "Automatic speed settings",
+      "description": "GUPPI picks the context size and batch size and tunes the expert cache. Anything you set by hand stays, and a note in the chat says what was kept.",
+      "type": "switch",
+      "default": false
     },
     {
       "key": "lockBrainMemory",

@@ -1,14 +1,17 @@
 {
   "id": "star-citizen",
   "name": "TACCO for Star Citizen",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "permissions": [
     "files"
   ],
   "pages": [
     "pages/copilot.json"
   ],
-  "knowledge": [
+  "games": [
+    "StarCitizen.exe"
+  ],
+    "knowledge": [
     "knowledge/ships.jsonl"
   ],
   "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship facts for lookup. The game runs on Windows.",

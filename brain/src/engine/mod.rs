@@ -8,6 +8,7 @@
 pub mod args;
 pub mod extras;
 pub mod gguf;
+pub mod guppi;
 pub mod js;
 pub mod memory_ladder;
 pub mod server;
@@ -39,6 +40,8 @@ pub struct Engines {
     pub live: bool,
     /// Bob's chat templates (src/templates in Bob; shipped beside the program in Lightsmith).
     pub templates: PathBuf,
+    /// Gaming mode's small model and where it runs, while a game plays (gaming.rs): every chat loads this instead.
+    pub play: std::sync::Mutex<Option<(String, Opts)>>,
 }
 
 /// Node's process.platform for this build.
@@ -62,7 +65,7 @@ impl Engines {
     pub fn on(platform: String) -> Self {
         let templates = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("templates"))).unwrap_or_default();
         let facts = Facts { free_ram: 0.0, container_free: f64::INFINITY, total_ram: 0.0, cpus: 1, cpu_model: String::new(), arm: false, platform: platform.clone(), caps: Caps::default(), help: None, container_limit: None, on_battery: false, template_dir: templates.clone() };
-        Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts.clone(), Env::new())), embed: Engine::embed(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform, live: true, templates }
+        Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts.clone(), Env::new())), embed: Engine::embed(Setup::new(facts, Env::new())), env: Arc::new(|k| std::env::var(k).ok()), platform, live: true, templates, play: Default::default() }
     }
 }
 
@@ -70,7 +73,15 @@ impl Engines {
     /// For tests and tools: nothing is read from the computer; keys come from `env`.
     pub fn quiet(env: EnvFn, platform: &str, facts: Facts) -> Self {
         let templates = facts.template_dir.clone();
-        Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts.clone(), Env::new())), embed: Engine::embed(Setup::new(facts, Env::new())), env, platform: platform.into(), live: false, templates }
+        Engines { main: Engine::new(Setup::new(facts.clone(), Env::new())), beside: Engine::beside(Setup::new(facts.clone(), Env::new())), embed: Engine::embed(Setup::new(facts, Env::new())), env, platform: platform.into(), live: false, templates, play: Default::default() }
+    }
+
+    /// Gaming mode's small model and its load, while a game plays.
+    pub fn play(&self) -> Option<(String, Opts)> {
+        self.play.lock().unwrap().clone()
+    }
+    pub fn set_play(&self, p: Option<(String, Opts)>) {
+        *self.play.lock().unwrap() = p;
     }
 
     /// Loads a brain on the main engine. With `live`, the computer's facts are read first (memory, processors, the
@@ -95,13 +106,13 @@ impl Engines {
             s.restart_delay = std::time::Duration::from_millis(1500);
             self.beside.set_setup(s);
         }
-        self.beside.start(cfg, model, &Opts { ctx, cpu: true, embed: false })
+        self.beside.start(cfg, model, &Opts { ctx, cpu: true, ..Default::default() })
     }
 
     /// Loads an embedding model on its own server (the knowledge library's meaning search), on the processor so it
     /// never takes the card from the brain. Returns its port.
     pub fn start_embed(&self, cfg: &serde_json::Value, model: &str) -> Result<u16, String> {
-        let o = Opts { ctx: None, cpu: true, embed: true };
+        let o = Opts { ctx: None, cpu: true, embed: true, ..Default::default() };
         if !self.embed.is_loaded(model, &o) {
             if self.live {
                 let exe = args::exe_path(cfg, &self.platform);
