@@ -14,6 +14,7 @@ itself lives in `catalog/` and is mirrored to MouseWurX/lightsmith-plugins.
 | `../../core/src/plugins.rs` | Included as `rules`: the plugin.json manifest and catalog rules, shared with the front door. |
 | `src/tests.rs` | Install, update, remove against fakes; the shipped catalog matches its files. |
 | `src/bin/make-catalog.rs` | Writes `catalog/catalog.json` from the plugin folders (`ORDER` lists them). |
+| `tools/sc-quiz/` | The weak-spot quiz: `make_quiz.py` writes `quiz.jsonl` (100 seeded questions from the ship facts, install-confirmed fields only); `run_quiz.py` asks a running model server each question alone and with the top 5 lookup facts, and scores both. Starts no engine. |
 | `tools/sc-knowledge.py` | Writes TACCO's ship facts (`catalog/star-citizen/knowledge/ships.jsonl`) from the Star Citizen Wiki API; run after each game patch. Read by the brain's lookup (`brain/src/knowledge.rs`). |
 | `src/views/mod.rs` | `KNOWN` views and `make`: which view a page file's `view` names. |
 | `src/views/kit.rs` | Drawing helpers for Adventure, Journey and Everyday; `plain` keeps emoji out of brain text. |

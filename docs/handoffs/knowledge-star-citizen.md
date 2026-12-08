@@ -33,6 +33,14 @@ week"), bringing back small pieces near the end of the prompt so the engine's ca
   (unp4k and unforge, scdatatools, the Star Citizen Wiki's scunpacked, scdatadumper), so facts always match the
   installed patch, with the sites for cross-checking. Licences unchecked, untested. Needs Squeak's go.
 
+## Weak-spot quiz (ready, not run yet)
+
+pages/plugins/tools/sc-quiz/: 100 questions (maker, cargo, SCM and top speed, minimum crew, quantum fuel; about 17
+each), seeded from ships.jsonl. The keyword lookup puts the right fact in its top 5 for all 100 (checked here). To
+run: start Lightsmith so its engine launcher has the model loaded in Lamplight, then
+`python run_quiz.py http://127.0.0.1:<port> <model> quiz.jsonl ships.jsonl results.jsonl`. It prints the score
+alone and with lookup per kind. On npc it goes through the npc job queue (the device-steps thread), not a side run.
+
 ## Not done yet (next steps)
 
 1. **Mirror to MouseWurX/lightsmith-plugins only after a release that reads `knowledge`.** Released apps refuse
