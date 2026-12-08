@@ -1987,6 +1987,7 @@ dependencies = [
  "bob-talk",
  "egui",
  "egui_software_backend",
+ "lightsmith-brain",
  "lightsmith-page-activity",
  "lightsmith-page-chat",
  "lightsmith-page-files",

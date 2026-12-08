@@ -79,7 +79,10 @@ you didn't measure.
 
 ## Rules
 
-- Everything new is off by default (a setting, flag or environment key turns it on) until a test shows a gain.
+- On by default once it works (owner, 8 Dec 2026: features left off are how things broke before). Tests run with
+  it on. Only two kinds stay off: a change still waiting on a real speed or quality
+  result, and anything that spends money or sends data out. Anything off says why, in the code and in
+  [docs/default-on.md](docs/default-on.md).
 - Lossy speed tricks only behind Turbo and its quality gate.
 - Lab changes merge without waiting for the owner's review when they work and a person can use them easily in the
   app (owner, 7 Dec 2026). Run Lab work, rentals included, through the app's own Lab tools, not side scripts.

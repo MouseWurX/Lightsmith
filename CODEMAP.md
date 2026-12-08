@@ -37,6 +37,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [brain-port-slice6.md](docs/handoffs/brain-port-slice6.md): PR #30, brain port slice 6 (the Lab's job runner).
 - [chat-memory.md](docs/handoffs/chat-memory.md): chat memory (trim old chat, never stop).
 - [cloud-brains.md](docs/handoffs/cloud-brains.md): cloud brains.
+- [default-on.md](docs/handoffs/default-on.md): on by default once it works (front door, audit of every off switch).
 - [everyday-plugin.md](docs/handoffs/everyday-plugin.md): Everyday plugin.
 - [file-search.md](docs/handoffs/file-search.md): instant file search (fuzzy name index, find_files, Ctrl+K and Files page results).
 - [files-page.md](docs/handoffs/files-page.md): Files page.
@@ -167,6 +168,7 @@ Bob's brain ported to Rust one route group at a time; status per group in [brain
 | `AGENTS.md` | The rules for everyone (CLAUDE.md and GEMINI.md point here). |
 | `ARCHITECTURE.md`, `docs/decisions.md` | Intent, invariants, review areas; decisions (append-only). |
 | `docs/parity.md` | What the window still lacks against Bob, by workstream, with status. |
+| `docs/default-on.md` | Every switch that is off by default, and why (the on-once-it-works rule). |
 | `docs/handoffs/` | One handoff file per pull request, kept current as the work moves. |
 | `docs/migrating-from-bob.md`, `docs/bob-bugs-dec4.md` | Moving from Bob; Bob's 4 December bugs and where each stands. |
 | `RELEASES.md`, `docs/releases/` | The release runbook and release notes. |

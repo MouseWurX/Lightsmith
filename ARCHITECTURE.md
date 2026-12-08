@@ -32,7 +32,8 @@ Why Lightsmith is built the way it is, and what must not break. For where code l
    `BOB_AGENT_DIR`), so chats and settings need no copy. See [docs/migrating-from-bob.md](docs/migrating-from-bob.md).
 5. **Model calls:** connect time limit only, `/health` before calling a server lost, prompt prefix byte-identical so
    the engine's cache works.
-6. **Off by default.** New behaviour waits behind a setting, flag or environment key until a test shows a gain.
+6. **On once it works.** A working feature is on by default and tested that way. Off only while it waits on a real
+   speed or quality result, or when it spends money or sends data out; [docs/default-on.md](docs/default-on.md) lists each.
 7. **Tests never read the real computer.** Homes live under `brain/tests/homes/`; environment keys are passed in.
 
 ## Review-required areas
