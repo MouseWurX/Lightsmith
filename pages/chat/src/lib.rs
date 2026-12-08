@@ -346,7 +346,13 @@ impl Page for ChatPage {
         self.load_chats(cx);
     }
 
+    /// Back from Settings (or any page): read the chat's settings again, so "Show reasoning", "Plain status
+    /// messages", "Try again, Edit and Delete" and Size apply at once, not after a restart.
+    fn on_front(&mut self, cx: &mut Ctx) { cx.spawn(ID, "settings", |b| b.get("/api/settings")); }
+
     fn on_event(&mut self, ev: &Value, cx: &mut Ctx) {
+        // Settings changed elsewhere (the brain says so): read them again.
+        if ev.get("type").and_then(|x| x.as_str()) == Some("settings-changed") { cx.spawn(ID, "settings", |b| b.get("/api/settings")); }
         let t = ev.get("type").and_then(|x| x.as_str()).unwrap_or("");
         match t {
             "quick-connected" => {
