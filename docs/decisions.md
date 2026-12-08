@@ -22,6 +22,9 @@ which one it replaces. Format: date, decision, why.
   open Bob issues move here and Bob is archived with a link.
 - **2026-12-06. Release runbook first.** Releases follow `RELEASES.md`: tags `vX.Y.Z`, `SHA256SUMS.txt` with GitHub
   artifact attestations, a fixed hardware test order.
+- **2026-12-06. Pages open a chat through `Ctx::open_chat`.** A page that wants a saved chat shown (Projects, later
+  Find) sets `cx.open_chat` to the chat's id and `cx.go_to` to "chat"; the Chat page takes it the next time it is
+  drawn. One field, not a general message bus between pages, until a second kind of hand-over needs one.
 - **2026-12-06. Plugins keep their own data in `<home>/plugin-data/<id>/`.** An update replaces a plugin's folder,
   so settings and recordings a plugin view keeps (TACCO's game folder and recordings) live beside
   it instead. Removing a plugin leaves that folder.
