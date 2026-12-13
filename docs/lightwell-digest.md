@@ -3,8 +3,6 @@
 How to turn a folder of files into facts Lightwell can look up, from the app or from another program (an agent
 working while nobody is at the keyboard). It runs on this computer only; nothing is sent anywhere.
 
-What happens to each passage inside, and the corrections planned: [knowledge-pipeline.md](knowledge-pipeline.md).
-
 ## In the app
 
 Library, section "Digest into knowledge":
