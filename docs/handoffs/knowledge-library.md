@@ -167,4 +167,8 @@ then the Wikipedia science sets.
   Lightwell's nodes; conflicts flagged; output `<name>-facts` with `path` per fact plus `report.json`; Lightwell's
   tree takes `path` from facts.jsonl when present. Resumable; Pause, Resume, Stop. Tests with a fake brain (4). The
   owner tests it on his own unsorted knowledge; not run on his data from here. Not checked in the app.
-
+- Knowledge pipeline correction (13 Dec, the owner's ask via handoff 47): only the page
+  [docs/knowledge-pipeline.md](../knowledge-pipeline.md) is in the repo for now. The owner chose to wait for Bob's
+  version (passage checks, rejects log, quality score, rules v2 with scope, 90% golden gate), then port it all. A
+  first Lightsmith draft of the code is kept in the project's files (knowledge-library/wip/pipeline-corrections.diff),
+  built but not fully tested. The npc digest test copy uses port 7787 (Bob owns 7777); not queued again.
