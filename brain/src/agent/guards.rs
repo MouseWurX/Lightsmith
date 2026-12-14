@@ -1403,7 +1403,23 @@ pub fn call_key(name: &str, args: &Value) -> String {
         Value::Null => json!({}),
         v => v.clone(),
     };
-    format!("{name}|{}", serde_json::to_string(&a).unwrap_or_default())
+    format!("{name}|{}", serde_json::to_string(&norm_args(&a)).unwrap_or_default())
+}
+
+/// Bob PR 489 (Milestone 8, brain-words.js normArgs): the repeat guard keys on the whole call, with keys in order and
+/// spaces folded, so three different scripts run with one program are three keys, while three identical calls (any
+/// key order or spacing) are one key and stop on the third.
+pub fn norm_args(a: &Value) -> Value {
+    match a {
+        Value::Array(x) => Value::Array(x.iter().map(norm_args).collect()),
+        Value::Object(o) => {
+            let mut keys: Vec<&String> = o.keys().collect();
+            keys.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+            Value::Object(keys.into_iter().map(|k| (k.clone(), norm_args(&o[k]))).collect())
+        }
+        Value::String(s) => Value::String(s.split_whitespace().collect::<Vec<_>>().join(" ")),
+        v => v.clone(),
+    }
 }
 
 /// loop-help.js nearKey: "moon size" and "size of the moon?" are the same search.
@@ -1825,6 +1841,17 @@ pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loop_key_is_the_whole_call() {
+        // Bob PR 489's run-loop-key-test: different scripts differ; the same call in another order or spacing doesn't.
+        let a = call_key("run_command", &json!({ "command": "node", "args": ["a.js"] }));
+        let b = call_key("run_command", &json!({ "command": "node", "args": ["b.js"] }));
+        let c = call_key("run_command", &json!({ "args": [" a.js "], "command": "node" }));
+        assert_ne!(a, b);
+        assert_eq!(a, c);
+        assert_eq!(call_key("x", &json!("{\"b\": 1, \"a\": \"p  q\"}")), "x|{\"a\":\"p q\",\"b\":1}");
+    }
 
     #[test]
     fn claims_and_nudges() {

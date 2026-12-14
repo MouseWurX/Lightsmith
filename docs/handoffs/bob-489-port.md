@@ -14,15 +14,21 @@ Lightsmith ("everything that hobbled the runs has to stop"). This file tracks th
 Tested: unit tests in text_calls.rs; the brain's parity tests (prompts, live, checks) still match Node. Not yet
 checked in the app with a real model.
 
+## Reading PR 489
+
+Bob is public: `git fetch --depth=60 https://github.com/MouseWurX/Bob refs/pull/489/head:pr489` (read only). Its own
+commits: 2815577, 98c9e50, fd24096, 7b33b82, f93a8ef, 0cdc3c3, d65a5d3, dbc34c6, f5aba50, 8dc5e29, 4de3630, 0abf991,
+c0f9f42, and 31c6afc after the merge with Bob's main.
+
 ## Still to port
 
 | PR 489 item | Rust place | State |
 |---|---|---|
-| Stable prompt prefix, `cache_prompt`, `id_slot` | request.rs body | not started |
-| Autonomy: a timed-out card never blacklists a tool; non-destructive work runs without asking | live.rs approvals | not started |
+| Stable prompt prefix, `cache_prompt`, `id_slot` (f93a8ef) | request.rs `body`, `one_slot` | done: every engine request asks the engine to keep the prompt (`cache_prompt`) and, while it runs one slot (llamacpp.parallel 1, the default), uses slot 0. The tools were already written the same way each time. The parity tests read Bob's older recordings with these two keys added (house.rs `value_as_lightsmith`) |
+| Autonomy: a timed-out card never blacklists a tool; non-destructive work runs without asking (f5aba50) | live.rs approvals | nothing to port yet: with Work without asking on, the Rust brain shows no card at all, and a card nobody answers is still refused by name (the job-waits-for-OK path isn't ported); the "said no" memory it also touched isn't ported |
 | run_command output cap (first 5,000 + last 20,000 characters) | hands_run.rs `cap_output` | done with the Run Hand port ([rust-brain-tools.md](rust-brain-tools.md)) |
-| Loop key over the whole command and arguments | guards.rs `call_key` | not started |
-| read_file 800 lines / 32,000 characters, case-insensitive find, dedup of same reads | file_tools.rs | not started |
+| Loop key over the whole command and arguments (d65a5d3) | guards.rs `call_key`, `norm_args` | done, with Bob's test cases as a unit test |
+| read_file: the same slice read twice in a turn answers a short note (8dc5e29). PR 489 keeps the 20,000-character limit; the 800 lines / 32,000 characters noted here before were not in it | run_tools.rs `read_file` | not started |
 | Job time limit setting | flow.rs guards | not started |
 | extraWriteRoots, scoped .py allowlist | file_tools.rs | not started |
 | Specialist hats with file tools, threads in parallel, a hat pinned per thread | hats.rs, chats | not started |

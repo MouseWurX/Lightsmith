@@ -233,6 +233,18 @@ pub struct Ask<'a> {
     pub think: Think,
     /// Qwen's coding preset (the Tinker copy).
     pub coding: bool,
+    /// The engine serves one chat at a time (llamacpp.parallel is 1, the default): every request goes to slot 0, so
+    /// the prompt cache it holds is the one reused (Bob PR 489, see one_slot).
+    pub one_slot: bool,
+}
+
+/// Bob PR 489 (Milestone 6, llamacpp.js post): `id_slot: 0` while the engine runs one slot (llamacpp.parallel 1, the
+/// default; the engine launcher starts it with -np 1).
+pub fn one_slot(cfg: &Value) -> bool {
+    match cfg.pointer("/llamacpp/parallel") {
+        None | Some(Value::Null) => true,
+        v => crate::js::number(v) == 1.0,
+    }
 }
 
 /// llamacpp.js post: the body, key by key.
@@ -244,6 +256,12 @@ pub fn body(ask: &Ask) -> Built<Value> {
         b.insert("tools".into(), Value::Array(ask.tools.iter().map(super::tools::tidy_schema).collect()));
     }
     b.insert("stream".into(), json!(true));
+    // Bob PR 489 (Milestone 6): the engine keeps and reuses the prompt it already read (cache_prompt), in the one slot
+    // it has. With the tools frozen in order and the prompt's start kept the same, only the new turn is read again.
+    b.insert("cache_prompt".into(), json!(true));
+    if ask.one_slot {
+        b.insert("id_slot".into(), json!(0));
+    }
     if let Some(ctx) = ask.loaded_ctx.filter(|c| *c > 0) {
         b.insert("max_tokens".into(), json!(ctx));
     }
@@ -289,7 +307,7 @@ mod qwen4_tests {
     fn every_qwen4_request_names_its_effort() {
         for model in ["qwen4-35b-a3b", "Qwen4 9B", "qwen_4:27b", "hf.co/x/Qwen-4-35B-A3B-GGUF:Q4_K_M"] {
             for think in [Think::Own, Think::Off, Think::On, Think::Medium, Think::High] {
-                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false }).expect("builds");
+                let b = body(&Ask { model, messages: &[json!({ "role": "user", "content": "hi" })], tools: &[], loaded_ctx: None, think, coding: false, one_slot: true }).expect("builds");
                 let e = b["reasoning_effort"].as_str().unwrap_or_else(|| panic!("{model} {think:?}: no reasoning_effort"));
                 assert!(QWEN4_EFFORTS.contains(&e), "{model} {think:?}: {e}");
                 assert_eq!(e == "off", think == Think::Off, "{model} {think:?}: {e}");

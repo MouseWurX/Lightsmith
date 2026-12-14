@@ -152,6 +152,20 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
             if o.get("need").and_then(Value::as_str) == Some("web") && o.get("where").and_then(Value::as_str) == Some("Settings, How Bob works") {
                 o.insert("where".into(), Value::String(WEB_PLACE.into()));
             }
+            // A request to the engine as Bob sends it since PR 489 (the recordings are from before it): the prompt kept
+            // in the engine's cache, in its one slot (request.rs body).
+            if o.contains_key("messages") && o.get("stream") == Some(&Value::Bool(true)) && !o.contains_key("cache_prompt") {
+                let mut n = serde_json::Map::new();
+                for (k, v) in o {
+                    let after = k == "stream";
+                    n.insert(k, v);
+                    if after {
+                        n.insert("cache_prompt".into(), Value::Bool(true));
+                        n.insert("id_slot".into(), serde_json::json!(0));
+                    }
+                }
+                o = n;
+            }
             Value::Object(o)
         }
         other => other.clone(),

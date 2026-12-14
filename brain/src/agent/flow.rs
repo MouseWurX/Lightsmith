@@ -806,7 +806,7 @@ impl Turn<'_> {
             }
             messages.extend(meanwhile_near(view, &note_text));
             self.driver.quiet(ctx.quiet);
-            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false }, false);
+            let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx, think: think_now, coding: false, one_slot: request::one_slot(&self.env.cfg) }, false);
             self.driver.quiet(false);
             let mut reply = reply?;
             // Facts first: the quiet step's words are what he remembers. They go in a hidden note, never the chat, and the
@@ -1481,7 +1481,7 @@ impl Turn<'_> {
         // turn refuses that load, see live.rs.)
         self.driver.event(json!({ "type": "hat", "hat": "reviewer", "label": "Review", "copy": copy }));
         self.driver.hat_start(task);
-        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false }, true);
+        let reply = self.send(&Ask { model: &model, messages: &messages, tools: &tools, loaded_ctx: self.driver.loaded_ctx(&model, None), think, coding: false, one_slot: request::one_slot(&self.env.cfg) }, true);
         self.driver.hat_end(reply.is_ok());
         let reply = reply?;
         if calls_of(&reply).is_some() {
