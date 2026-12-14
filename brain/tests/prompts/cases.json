@@ -5667,6 +5667,84 @@
           "content": "Understood, only a.txt and b.txt. Should I go ahead with those two?"
         }
       ]
+    },
+    "memory-recall": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "memoryRecall": true,
+        "projects": {
+          "Garden App": "<HOME>/home/garden"
+        }
+      },
+      "files": {
+        "inn/bob-memory.md": "# Memory\n- Sam likes green tea (2026-01-02)\n- The boiler service is due in March (2026-02-01)\n- Uses tabs, not spaces [project: Garden App] (2026-03-01)\n- Indent width is four in the garden app code [project: Garden App] (2026-03-03)\n- Call me Sam [always]\n- Deploys go out on Fridays [project: Shop] (2026-03-02)\n",
+        "inn/bob/topics.json": {
+          "topics": [
+            {
+              "id": "t1",
+              "name": "Boiler repair",
+              "project": "",
+              "summary": "Booked the boiler service with the heating firm.",
+              "note": "The heating firm comes in March; keep the receipt.",
+              "open": [
+                "find the warranty"
+              ],
+              "spans": []
+            },
+            {
+              "id": "t2",
+              "name": "Fence paint",
+              "project": "Garden App",
+              "summary": "Picked a fence paint colour.",
+              "spans": []
+            }
+          ],
+          "cursors": {}
+        },
+        "inn/bob/sessions/main.summary.json": {
+          "summary": "Sam and Bob planned the spring jobs around the house."
+        }
+      },
+      "turns": [
+        {
+          "text": "When is the boiler service due?",
+          "effort": "low"
+        },
+        {
+          "text": "In the Garden App, do we use tabs? Remember the repo is on GitHub.",
+          "effort": "low"
+        },
+        {
+          "text": "And what indent width?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "In March."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "remember",
+              "arguments": {
+                "fact": "The repo is on GitHub",
+                "project": "Garden App"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Yes, tabs."
+        },
+        {
+          "content": "Four."
+        }
+      ]
     }
   }
 }

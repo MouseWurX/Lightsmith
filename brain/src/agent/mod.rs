@@ -29,6 +29,7 @@ pub mod hats;
 pub mod house;
 pub mod job_helps;
 pub mod jsre;
+pub mod recall;
 pub mod lab_tools;
 pub mod live;
 pub mod prompt;
@@ -241,7 +242,7 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (self_help::tool_on(cfg, "honestNothing"), "Check \"done\" when nothing was found (honest.js checkRecord's nothing)"),
         (self_help::tool_on(cfg, "forgetMemory"), "Let Bob forget one memory"),
         (self_help::tool_on(cfg, "realXlsx"), "Let Bob save real Excel files"),
-        (on("/memoryRecall"), "Relevant memories only"),
+        (on("/memoryRecall") && on("/memoryWhere"), "Per-project memories (memory-more.js whereOn)"),
         (on("/memoryExpiry"), "Expiring memories"),
         (on("/pinMessages"), "Pin messages"),
         (on("/smartNotes"), "Auto notes"),

@@ -78,6 +78,10 @@ pub fn about(env: &Env) -> String {
 pub fn memory(env: &Env) -> String {
     let file = env.cfg.get("memoryFile").and_then(Value::as_str).map(Into::into).unwrap_or_else(|| env.home.inn_dir.join("bob-memory.md"));
     let m = strip_from_tags(&read_text(&file));
+    // 1.5.79: with Relevant memories only on, the instructions keep only the [always] lines; the rest come per message.
+    if super::recall::recall_on(&env.cfg) {
+        return super::recall::always_text(&m);
+    }
     if js_len(&m) > 4000 {
         js_tail(&m, 4000).to_string()
     } else {

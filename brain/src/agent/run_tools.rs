@@ -840,7 +840,7 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     if matches!(action, Some("forget" | "remove" | "delete")) {
         return unsupported("remember with action forget");
     }
-    for (on, what) in [("/memoryRecall", "memory banks (Relevant memories only)"), ("/memoryExpiry", "Expiring memories"), ("/memorySources", "where each memory came from")] {
+    for (on, what) in [("/memoryExpiry", "Expiring memories"), ("/memorySources", "where each memory came from")] {
         if super::truthy(env.cfg.pointer(on)) {
             return unsupported(what);
         }
@@ -869,7 +869,10 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         }
     }
     let clash = if dropped { Vec::new() } else { clashes(&clean, &before) };
-    let line = format!("- {clean} ({})\n", c.today);
+    let recall = super::recall::recall_on(&env.cfg);
+    let project = arg(args, "project").filter(|p| js::truthy(Some(p))).map(|p| tpl(Some(p))).unwrap_or_default();
+    let dated = format!("{clean} ({})", c.today);
+    let line = format!("- {}\n", if recall { super::recall::tag_line(&dated, &project) } else { dated });
     // The second call (with replaces) after a clash doesn't add the fact a second time.
     let already = before.replace("\r\n", "\n").split('\n').any(|l| {
         let l = jsre::replace(r"^\s*-\s*", "", l, "");
@@ -895,7 +898,8 @@ fn remember(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     } else {
         format!(" This may disagree with what I remembered before: {}. Ask {} which is right. If the new one is, call remember again with the same fact and replaces set to the old line, word for word. If both are true, leave them.", clash.iter().map(|l| format!("\"{l}\"")).collect::<Vec<_>>().join("; "), super::who(&env.cfg))
     };
-    Ok(Ok(format!("Remembered.{gone}{note}")))
+    let done = if recall && !project.is_empty() { format!("Remembered, in the {} memory bank.", js::trim(&project.replace(['[', ']'], ""))) } else { "Remembered.".into() };
+    Ok(Ok(format!("{done}{gone}{note}")))
 }
 
 /// memory-clash.js keyWords: a line's words of three letters or more, less the dates, tags and common words.
