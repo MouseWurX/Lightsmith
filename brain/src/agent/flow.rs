@@ -263,7 +263,7 @@ pub trait Driver {
         Vec::new()
     }
     /// A run of the loop is over: the groups it used stay for the chat's next messages (brain-prompting.js keepGroups).
-    fn keep_groups(&mut self, _used: &[String]) {}
+    fn keep_groups(&mut self, _used: &[String], _turns: u32) {}
     /// Facts first's quiet step: the reply's words are not shown (its tokens go nowhere).
     fn quiet(&mut self, _on: bool) {}
     /// A run of the loop starts (runOn's own ctx: its free-page search count starts over).
@@ -286,15 +286,15 @@ impl Sticky {
         self.0.iter().filter(|g| g.1 > 0).map(|g| g.0.clone()).collect()
     }
     /// brain-prompting.js keepGroups: the rest count down, then the groups used now stay for STICKY_TURNS.
-    pub fn keep(&mut self, used: &[String]) {
+    pub fn keep(&mut self, used: &[String], turns: u32) {
         self.0.retain(|g| g.1 > 1);
         for g in self.0.iter_mut() {
             g.1 -= 1;
         }
         for u in used {
             match self.0.iter_mut().find(|g| &g.0 == u) {
-                Some(g) => g.1 = STICKY_TURNS,
-                None => self.0.push((u.clone(), STICKY_TURNS)),
+                Some(g) => g.1 = turns,
+                None => self.0.push((u.clone(), turns)),
             }
         }
     }
@@ -757,7 +757,7 @@ impl Turn<'_> {
         }
         let done = self.run_steps(&mut ctx, note, phase, again, left);
         if done.is_ok() {
-            self.driver.keep_groups(&ctx.used);
+            self.driver.keep_groups(&ctx.used, tools::tool_set(family_of(&self.model()?)).sticky.map_or(STICKY_TURNS, |s| s.min(STICKY_TURNS)));
         }
         if self.solo {
             self.solo_seen = std::mem::take(&mut ctx.calls_seen);

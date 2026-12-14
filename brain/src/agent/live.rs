@@ -2790,10 +2790,10 @@ impl Driver for Live<'_> {
         self.desk.inner.sticky.lock().unwrap().iter().find(|(s, _)| *s == self.session).map(|(_, g)| g.groups()).unwrap_or_default()
     }
 
-    fn keep_groups(&mut self, used: &[String]) {
+    fn keep_groups(&mut self, used: &[String], turns: u32) {
         let mut all = self.desk.inner.sticky.lock().unwrap();
         let mut mine = all.iter().position(|(s, _)| *s == self.session).map(|i| all.remove(i).1).unwrap_or_default();
-        mine.keep(used);
+        mine.keep(used, turns);
         all.push((self.session.clone(), mine));
         if all.len() > 50 {
             all.remove(0);

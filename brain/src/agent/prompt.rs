@@ -181,6 +181,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         if groups.hides("ask_specialist") {
             prompt = prompt.split('\n').filter(|l| !mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");
         }
+        // Every family hides pick_session in Lightsmith until sessions are ported (tools.rs tool_set), so no session line.
         if !groups.hides("pick_session") {
             return unsupported("the session line (pick_session) for a brain family that doesn't hide it");
         }
@@ -253,7 +254,7 @@ pub fn house_style_prompt(hs: Option<&Value>, user: &str) -> String {
 }
 
 /// /\b<phrase>\b/ on one line (ASCII word edges, as JS).
-fn mentions_word(line: &str, phrase: &str) -> bool {
+pub(crate) fn mentions_word(line: &str, phrase: &str) -> bool {
     let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
     let mut from = 0;
     while let Some(i) = line[from..].find(phrase) {

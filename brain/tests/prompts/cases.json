@@ -6077,6 +6077,159 @@
           "content": "Added the dates (12 to 14 June) to your notes, and saved them in festival.md too."
         }
       ]
+    },
+    "family-gpt-oss": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gpt-oss:20b"
+        }
+      },
+      "files": {
+        "Documents/notes.md": "boiler service: 3 March\n"
+      },
+      "turns": [
+        {
+          "text": "What's in my Documents folder?",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks. And when is the boiler service?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_l",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/Documents"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your Documents folder has one file, notes.md."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_r",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/Documents/notes.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The boiler service is on 3 March."
+        }
+      ]
+    },
+    "family-gemma": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "gemma4:27b"
+        }
+      },
+      "files": {
+        "Documents/notes.md": "boiler service: 3 March\n"
+      },
+      "turns": [
+        {
+          "text": "What's in my Documents folder?",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks. And when is the boiler service?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_l",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/Documents"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your Documents folder has one file, notes.md."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_r",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/Documents/notes.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The boiler service is on 3 March."
+        }
+      ]
+    },
+    "family-unknown": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "inkling-unbound:12b"
+        }
+      },
+      "files": {
+        "Documents/notes.md": "boiler service: 3 March\n"
+      },
+      "turns": [
+        {
+          "text": "What's in my Documents folder?",
+          "effort": "low"
+        },
+        {
+          "text": "Thanks. And when is the boiler service?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_l",
+              "name": "list_folder",
+              "arguments": {
+                "path": "~/Documents"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your Documents folder has one file, notes.md."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_r",
+              "name": "read_file",
+              "arguments": {
+                "path": "~/Documents/notes.md"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The boiler service is on 3 March."
+        }
+      ]
     }
   }
 }

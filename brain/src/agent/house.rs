@@ -166,11 +166,31 @@ pub fn value_as_lightsmith(v: &serde_json::Value) -> serde_json::Value {
                 }
                 o = n;
             }
+            // Sessions and the specialist hats aren't ported (tools.rs tool_set): a request Bob sent a brain family that
+            // gets pick_session goes without it and ask_specialist, and without their lines in the system prompt.
+            if o.get("tools").and_then(Value::as_array).is_some_and(|t| t.iter().any(|x| x.pointer("/function/name") == Some(&Value::from("pick_session")))) {
+                if let Some(t) = o.get_mut("tools").and_then(Value::as_array_mut) {
+                    t.retain(|x| !matches!(x.pointer("/function/name").and_then(Value::as_str), Some("pick_session" | "ask_specialist")));
+                }
+                if let Some(sys) = o.get_mut("messages").and_then(|m| m.get_mut(0)).filter(|m| m["role"] == "system") {
+                    let text = sys["content"].as_str().unwrap_or("").to_string();
+                    let text = match (text.find(SESSION_LINE_START), text.find(SESSION_LINE_END)) {
+                        (Some(a), Some(b)) if b > a => format!("{}{}", &text[..a], &text[b + SESSION_LINE_END.len()..]),
+                        _ => text,
+                    };
+                    let text = text.split('\n').filter(|l| !super::prompt::mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");
+                    sys["content"] = Value::String(text);
+                }
+            }
             Value::Object(o)
         }
         other => other.clone(),
     }
 }
+
+/// auto-session.js autoSessionPrompt, which Lightsmith leaves out until sessions are ported.
+const SESSION_LINE_START: &str = "\n\nYou pick your own session (pick_session).";
+const SESSION_LINE_END: &str = "small talk and quick questions stay put.";
 
 /// Where the Web search switch lives in Lightsmith's settings (Bob's said "Settings, How Bob works").
 pub const WEB_PLACE: &str = "Settings, Tools";

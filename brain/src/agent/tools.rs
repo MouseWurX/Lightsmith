@@ -238,13 +238,32 @@ pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
     Ok(Some(s))
 }
 
-/// A brain family's tool set (tool-sets.js): every Qwen family uses the same tool wording less two helpers. Qwen 4
-/// (Dec 7 2026) takes the Qwen set: its tool calls are read by the engine in the same forms.
-pub fn family_hides(family: Option<&str>) -> Built<&'static [&'static str]> {
+/// A brain family's tool set (tool-sets.js): the tools it doesn't get, tools worded for it, and how many of the
+/// chat's next messages an added group stays for (None: toolbox.js STICKY_TURNS).
+pub struct ToolSet {
+    pub hide: &'static [&'static str],
+    pub words: &'static [(&'static str, &'static str)],
+    pub sticky: Option<u32>,
+}
+
+/// tool-sets.js SETS. Every Qwen family uses Bob's wording less two helpers; Qwen 4 (Dec 7 2026) takes the Qwen set,
+/// as its tool calls are read by the engine in the same forms. GPT-OSS keeps Bob's wording but for list_folder and
+/// search_files, leaves out ask_specialist and mcp_tools, and keeps an added group one message.
+///
+/// Lightsmith's difference (Dec 14 2026): sessions (Art, Coding, Office, Gaming) and the specialist hats aren't
+/// ported, so pick_session and ask_specialist would be tools that can't work. Until they are, every family leaves
+/// them out, as Qwen does in Bob; tests/prompts.rs `without_unported_helpers` takes them out of Node's requests too.
+pub fn tool_set(family: Option<&str>) -> ToolSet {
     match family {
-        Some("qwen4" | "qwen3" | "qwen3.5" | "qwen3-coder" | "qwen2.5") => Ok(&["ask_specialist", "pick_session"]),
-        Some(f) => unsupported(format!("the tool wording for the {f} brain family")),
-        None => unsupported("the tool wording for a brain of no known family"),
+        Some("gpt-oss") => ToolSet {
+            hide: &["ask_specialist", "mcp_tools", "pick_session"],
+            words: &[
+                ("list_folder", "List the files in a folder. Home is {{HOME}}. Words inside files: search_files."),
+                ("search_files", "Find words inside {{USER}}'s files: projects, or a folder. Gives file and line. A folder's files: list_folder."),
+            ],
+            sticky: Some(1),
+        },
+        _ => ToolSet { hide: &["ask_specialist", "pick_session"], words: &[], sticky: None },
     }
 }
 
@@ -440,6 +459,8 @@ pub struct Groups {
     all: Vec<Group>,
     off: BTreeSet<String>,
     hide: &'static [&'static str],
+    /// The family's own wording for some tools (tool-sets.js inSet).
+    words: &'static [(&'static str, &'static str)],
     plan: bool,
     /// Lightsmith's Lab tools are offered at the front desk ("Lab tools in chat" on, `with_lab`).
     lab: bool,
@@ -461,7 +482,8 @@ impl Groups {
             return unsupported(format!("the {g} tool group, which the Memory model matched by meaning"));
         }
         let loaded: Vec<String> = all.iter().filter(|g| jsre::test(&g.words.0, &g.words.1, text)).map(|g| g.id.clone()).collect();
-        let mut g = Groups { all, off, hide: family_hides(family)?, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
+        let set = tool_set(family);
+        let mut g = Groups { all, off, hide: set.hide, words: set.words, plan: on(&env.cfg, "/planFirst"), lab: false, run_code: false, find_files: false, loaded };
         for id in sticky {
             if !g.loaded.contains(id) {
                 g.loaded.push(id.clone());
@@ -580,7 +602,7 @@ impl Groups {
     pub fn front_desk_tools(&self, env: &Env) -> Built<Vec<Value>> {
         let names: Vec<String> = self.front_names().into_iter().filter(|n| n != "use_tools" && self.usable(n) && !self.hides(n)).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut list = tool_schemas(env, &refs)?;
+        let mut list = tool_schemas_in(env, &refs, self.words)?;
         let open = self.missing();
         if !open.is_empty() {
             list.push(tidy_schema(&json!({
@@ -635,6 +657,11 @@ pub fn use_tools_summary(group: Option<&Value>) -> String {
 
 /// brain-prompting.js toolSchemas: each tool's schema with the user's name and the home folder filled in, tidied.
 pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
+    tool_schemas_in(env, names, &[])
+}
+
+/// tool_schemas with a family's own wording for some tools (tool-sets.js inSet: only the description changes).
+pub fn tool_schemas_in(env: &Env, names: &[&str], words: &[(&str, &str)]) -> Built<Vec<Value>> {
     let who = who(&env.cfg);
     // Node fills the name into the JSON text as it is: a quote or backslash in it would break the schema there.
     if who.contains(['"', '\\']) || who.chars().any(|c| c < ' ') {
@@ -645,7 +672,10 @@ pub fn tool_schemas(env: &Env, names: &[&str]) -> Built<Vec<Value>> {
     names
         .iter()
         .map(|n| {
-            let Some(s) = schema_for(env, n)? else { return unsupported(format!("the {n} tool's schema")) };
+            let Some(mut s) = schema_for(env, n)? else { return unsupported(format!("the {n} tool's schema")) };
+            if let Some((_, line)) = words.iter().find(|(k, _)| k == n) {
+                s["function"]["description"] = json!(line);
+            }
             let text = serde_json::to_string(&s).expect("a schema serializes").replace("{{USER}}", &who).replace("{{HOME}}", home);
             let filled: Value = serde_json::from_str(&text).expect("a filled schema is still JSON");
             // run_code goes out word for word as the lesson contract writes it, untidied.

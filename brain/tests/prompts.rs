@@ -154,8 +154,8 @@ impl Driver for Replay<'_, '_> {
     fn sticky(&self) -> Vec<String> {
         self.sticky.groups()
     }
-    fn keep_groups(&mut self, used: &[String]) {
-        self.sticky.keep(used);
+    fn keep_groups(&mut self, used: &[String], turns: u32) {
+        self.sticky.keep(used, turns);
     }
     fn reply(&mut self, body: &Value, review: bool) -> Built<Value> {
         self.script.reply(body, review)
@@ -231,6 +231,11 @@ fn replay_case(file: &Path, default_clock: &str) -> Result<(usize, usize), Strin
 fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usize, usize), String> {
     let mut case = read(file);
     if qwen4 {
+        // Only a Qwen recording is run again as Qwen 4: other families' tool sets differ (tools.rs tool_set).
+        let model = case["settings"]["models"]["bob"].as_str().unwrap_or("").to_string();
+        if !lightsmith_brain::agent::request::family_of(&model).is_some_and(|f| f.starts_with("qwen")) {
+            return Ok((0, 0));
+        }
         case["settings"]["models"]["bob"] = Value::from("qwen4-35b-a3b");
     }
     let name = case["case"].as_str().unwrap_or("?").to_string();
