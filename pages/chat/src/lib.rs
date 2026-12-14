@@ -52,6 +52,10 @@ pub struct ChatPage {
     pub read_replies: bool,
     /// Push-to-talk is recording.
     pub dictating: bool,
+    /// Jobs (Settings, Jobs): "Stop after this step" beside Stop, and file:line links in replies with the editor they open.
+    pub soft_stop: bool,
+    pub file_links: bool,
+    pub editor: String,
     player: voice::Player,
     recorder: voice::Recorder,
     /// Spoken audio arriving from /api/speak (a WAV, or what went wrong).
@@ -69,7 +73,7 @@ impl ChatPage {
         ChatPage {
             conv: Conversation::new("main", true), chats: vec![], search: String::new(), input: String::new(), effort: Effort::Low,
             solo: false, plain: true, size: None, session_ctx: json!({}), attach: vec![], uploading: 0, note: None, connected: false, status: String::new(),
-            editing: None, confirm_delete: None, read_replies: false, dictating: false, player: voice::Player::new(), recorder: voice::Recorder::new(),
+            editing: None, confirm_delete: None, read_replies: false, dictating: false, soft_stop: false, file_links: false, editor: "vscode".into(), player: voice::Player::new(), recorder: voice::Recorder::new(),
             audio: channel(), md: CommonMarkCache::default(), stick: true, opened: false,
         }
     }
@@ -236,6 +240,15 @@ impl ChatPage {
 
     pub fn stop(&mut self, cx: &mut Ctx) { cx.spawn(ID, "stop", |b| b.post("/api/stop", &json!({}))); }
 
+    /// Jobs, Stop after this step: the step running now finishes and keeps its result, then the answer comes.
+    pub fn stop_after(&mut self, cx: &mut Ctx) { cx.spawn(ID, "stop-after", |b| b.post("/api/stop-after", &json!({}))); }
+
+    /// Jobs, the job receipt's Undo: one file put back (or a file the job created moved to the backups folder).
+    pub fn undo_receipt(&mut self, id: &str, cx: &mut Ctx) {
+        let body = json!({ "id": id });
+        cx.spawn(ID, format!("jobs-undo:{}", id), move |b| b.post("/api/jobs/undo", &body));
+    }
+
     /// Answers a card: `how` is "yes", "no", "all", "today" or "pick:<choice>" (see CardState::answer_body).
     pub fn answer(&mut self, id: &str, how: &str, cx: &mut Ctx) {
         let Some(card) = self.conv.cards.get_mut(id) else { return };
@@ -264,6 +277,10 @@ impl ChatPage {
         let think = v.get("thinkBubble").and_then(|x| x.as_bool()) != Some(false);
         self.solo = v.get("soloEffort").and_then(|x| x.as_bool()) == Some(true);
         self.conv.redo_on = v.get("chatRedo").and_then(|x| x.as_bool()) != Some(false);
+        let jh = |k: &str| v.pointer(&format!("/jobHelps/{}", k)).and_then(|x| x.as_bool()) == Some(true);
+        self.soft_stop = jh("softStop");
+        self.file_links = jh("fileLinks");
+        self.editor = v.pointer("/jobHelps/editor").and_then(|x| x.as_str()).unwrap_or("vscode").to_string();
         self.size = model::size_from(v);
         self.session_ctx = v.get("sessionCtx").filter(|x| x.is_object()).cloned().unwrap_or_else(|| json!({}));
         if think != self.conv.think_on {
@@ -394,6 +411,17 @@ impl Page for ChatPage {
                     // Indexes change with a reload: an edit or a delete in progress starts over.
                     self.editing = None;
                     self.confirm_delete = None;
+                }
+            }
+            ("stop-after", Ok(v)) => {
+                let ok = v.get("ok").and_then(|x| x.as_bool()) == Some(true);
+                self.say(if ok { "Stopping after the step that is running now." } else { "Nothing to stop: no job with steps is running." }, false);
+            }
+            (t, res) if t.starts_with("jobs-undo:") => {
+                let id = t["jobs-undo:".len()..].to_string();
+                match res {
+                    Ok(v) => { self.conv.undone.insert(id, if v.get("restored").and_then(|x| x.as_bool()) == Some(true) { "Put back".into() } else { "Moved to backups".into() }); }
+                    Err(e) => self.say(e, true),
                 }
             }
             ("send", Ok(v)) => { if let Some(q) = model::queued_line(&v) { self.say(q, false); } }

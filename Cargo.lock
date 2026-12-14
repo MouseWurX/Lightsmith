@@ -2043,6 +2043,7 @@ dependencies = [
  "egui_software_backend",
  "lightsmith-shell",
  "lightsmith-ui",
+ "open",
  "resvg",
  "rfd 0.18.0",
  "serde_json",
