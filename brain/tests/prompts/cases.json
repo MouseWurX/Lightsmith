@@ -5305,6 +5305,48 @@
           "content": "It looks like the festival is in mid June, from the search results."
         }
       ]
+    },
+    "house-style": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "houseStyle": {
+          "music": {
+            "style": "chiptune, upbeat",
+            "seconds": 30,
+            "vocals": "lyrics"
+          },
+          "pictures": {
+            "shape": "wide"
+          },
+          "video": {
+            "seconds": 4
+          },
+          "sfx": {
+            "seconds": 3
+          },
+          "times": {
+            "morning": "07:30",
+            "night": "22:00"
+          }
+        },
+        "quarantine": {
+          "on": false
+        }
+      },
+      "turns": [
+        {
+          "text": "What is a good name for a cat?",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Try Biscuit."
+        }
+      ]
     }
   }
 }

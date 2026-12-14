@@ -142,7 +142,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
 }
 
 /// brain-prompting.js withLimits for the front desk (`loaded` = the tool groups this step has) or a hat. Only the
-/// default path: Hands, plans, house style, cloud helpers and rented brains are refused by check_settings.
+/// default path: Hands, plans, cloud helpers and rented brains are refused by check_settings.
 pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option<Hat>) -> Built<String> {
     let cfg = &env.cfg;
     let who = who(cfg);
@@ -181,6 +181,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
             return unsupported("the session line (pick_session) for a brain family that doesn't hide it");
         }
     }
+    prompt += &house_style_prompt(cfg.get("houseStyle"), &who);
     let desk_on = hat.is_none();
     let can = env.can;
     if let Some(groups) = desk {
@@ -215,6 +216,32 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         return Ok(super::house::reword(&format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", "))));
     }
     Ok(super::house::reword(&prompt))
+}
+
+/// house-style.js houseStylePrompt: the defaults to use when a request doesn't say, or "" when nothing is set. The
+/// tool defaults (applyHouseStyle) wait for the picture, clip, music and sound tools.
+pub fn house_style_prompt(hs: Option<&Value>, user: &str) -> String {
+    let c = crate::config::clean_house_style(hs);
+    let describe = |o: &serde_json::Map<String, Value>| -> String {
+        o.iter()
+            .map(|(k, v)| match (k.as_str(), v) {
+                ("seconds", v) => format!("{} seconds", crate::js::string(Some(v))),
+                ("vocals", Value::String(x)) if x == "lyrics" => "with lyrics".into(),
+                ("morning" | "afternoon" | "evening" | "night", Value::String(x)) => format!("{k} = {x}"),
+                (_, Value::String(x)) => x.clone(),
+                _ => String::new(),
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let parts: Vec<String> = [("music", "music"), ("pictures", "pictures"), ("video", "clips"), ("sfx", "sound effects"), ("times", "times of day")]
+        .into_iter()
+        .filter_map(|(g, name)| c.get(g).and_then(Value::as_object).map(|o| format!("{name}: {}", describe(o))))
+        .collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+    format!("\n\n{user}'s house style, for when a request doesn't say (use it instead of asking, and say which defaults you used): {}. Anything {user} says in the request wins.", parts.join("; "))
 }
 
 /// /\b<phrase>\b/ on one line (ASCII word edges, as JS).
