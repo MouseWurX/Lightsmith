@@ -5347,6 +5347,114 @@
           "content": "Try Biscuit."
         }
       ]
+    },
+    "read-first-card": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "readFirst": true
+      },
+      "files": {
+        "inn/bob/settings.json": {
+          "hands": {
+            "enabled": true,
+            "files": {
+              "on": true
+            },
+            "folders": [
+              "<HOME>/home/Downloads"
+            ]
+          }
+        },
+        "Downloads/notes.txt": "Boiler service is due in March.\n"
+      },
+      "turns": [
+        {
+          "text": "Look through my notes and tell me when the boiler service is due.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "ask_user",
+              "arguments": {
+                "question": "Which notes file do you mean?",
+                "choices": [
+                  "notes.txt",
+                  "Another file"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "read_file",
+              "arguments": {
+                "path": "notes.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Your notes say the boiler service is due in March."
+        }
+      ]
+    },
+    "read-first-look": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "readFirst": true
+      },
+      "files": {
+        "inn/bob/settings.json": {
+          "hands": {
+            "enabled": true,
+            "files": {
+              "on": true
+            },
+            "folders": [
+              "<HOME>/home/Downloads"
+            ]
+          }
+        },
+        "Downloads/notes.txt": "Boiler service is due in March.\n"
+      },
+      "turns": [
+        {
+          "text": "When is the boiler service due? It's somewhere in my notes.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Boiler services are usually due once a year, often in autumn."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "read_file",
+              "arguments": {
+                "path": "notes.txt"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It says the boiler service is due in March."
+        }
+      ]
     }
   }
 }

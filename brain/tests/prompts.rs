@@ -35,6 +35,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("free-run-files", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("files-folder-offer", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("read-first-look", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
@@ -416,9 +418,10 @@ fn unported_settings_and_groups_are_refused() {
     let mut web = cfg.clone();
     web["webSearch"] = Value::Bool(true);
     assert_eq!(run(&env(web.clone()), "Hello Bob"), Ok(1));
+    // Read what you were given is ported too.
     let mut read_first = web;
     read_first["readFirst"] = Value::Bool(true);
-    assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
+    assert_eq!(run(&env(read_first), "Hello Bob"), Ok(1));
     // The Run, Files and Office Hands and working without asking are ported; another Hand is refused by name.
     let mut run_hand = cfg.clone();
     run_hand["hands"] = serde_json::json!({ "enabled": true, "run": { "on": true } });

@@ -229,7 +229,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/planFirst"), "Plan before big jobs"),
-        (on("/readFirst"), "Read what you were given (facts-first.js readFirst)"),
         (on("/editOwn"), "Edit his own messages"),
         (on("/quickSeesJob"), "Quick brain sees the job"),
         (on("/receipts"), "Receipt tracker"),

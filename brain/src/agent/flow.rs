@@ -389,6 +389,11 @@ struct Ctx {
     web: super::job_helps::WebRecord,
     /// Facts first applies to this run (ctx.facts), and its quiet first step is next (ctx.quiet).
     facts: bool,
+    /// Read what you were given (facts-first.js readFirstAsk): Some((named, vague)) when the ask hands Bob files to
+    /// read; and whether its question-card bounce and its nudge were spent (ctx.readFirstBounced, readFirstNudged).
+    read_first: Option<(bool, bool)>,
+    read_first_bounced: bool,
+    read_first_nudged: bool,
     quiet: bool,
 }
 
@@ -435,6 +440,9 @@ impl Ctx {
             pages_read: Vec::new(),
             web: Default::default(),
             facts: false,
+            read_first: None,
+            read_first_bounced: false,
+            read_first_nudged: false,
             quiet: false,
         }
     }
@@ -731,6 +739,11 @@ impl Turn<'_> {
             self.msgs.push(hidden(&words::FACTS_RECALL_NOTE.replace("{{WHO}}", &who)));
             self.driver.event(json!({ "type": "announce", "text": FACTS_ANNOUNCE }));
         }
+        // Read what you were given (off unless switched on): a file or folder named in the ask is read before Bob answers
+        // or asks; "my documents" without a path means he looks in his readable folders before asking.
+        if !again && !ctx.no_tools && super::is_true(&env.cfg, "/readFirst") && !tools::off_tools(env)?.contains("read_file") {
+            ctx.read_first = facts::read_first_ask(&self.text);
+        }
         // The brain: Low is the chat brain with thinking off; Medium and up draft on the big brain (moot.js draftBrain).
         let model = self.model()?;
         let family = family_of(&model);
@@ -849,6 +862,18 @@ impl Turn<'_> {
             let has_calls = calls_of(&self.msgs[self.msgs.len() - 1]).is_some();
             if has_calls {
                 self.mend_calls(ctx, &tools)?;
+                // Read what you were given: a question card before Bob has looked goes back once, with where to look.
+                if let Some((named, _)) = ctx.read_first.filter(|_| !ctx.read_first_bounced && !facts::looked_local(&self.msgs[turn_start..])) {
+                    let last = self.msgs.len() - 1;
+                    if let Some(calls) = self.msgs[last]["tool_calls"].as_array_mut() {
+                        for c in calls.iter_mut() {
+                            if c.pointer("/function/name") == Some(&json!("ask_user")) && c.get("bounce").is_none() {
+                                c["bounce"] = json!(if named { facts::read_first_bounce("the file or folder in the ask") } else { facts::LOOK_FIRST_BOUNCE.to_string() });
+                                ctx.read_first_bounced = true;
+                            }
+                        }
+                    }
+                }
             }
             let last = self.msgs.len() - 1;
             if !js::trim(self.msgs[last]["content"].as_str().unwrap_or("")).is_empty() {
@@ -1004,6 +1029,22 @@ impl Turn<'_> {
             if let Some(i) = *ri {
                 self.msgs[i]["content"] = json!(format!("{text}{}", guards::PROMISE_UNDONE_LINE));
             }
+        }
+        // Read what you were given: an answer (or a question back) before Bob looked at the file or folder: one more go.
+        if let Some((named, _)) = ctx.read_first.filter(|_| !empty && !ctx.read_first_nudged && !ctx.no_tools && nudge_ok && !facts::looked_local(&self.msgs[turn_start..])) {
+            ctx.read_first_nudged = true;
+            for n in ["read_file", "list_folder", "search_files", "office_read"] {
+                if let Some(g) = ctx.groups.as_ref().and_then(|g| g.group_of(n)) {
+                    ctx.groups.as_mut().unwrap().add(&g);
+                }
+            }
+            if ctx.cant_at.is_none() {
+                ctx.cant_at = ri.map(|i| (i, self.tool_count()));
+            }
+            self.msgs.push(hidden(&if named { facts::read_first_nudge("a file or folder in the ask", &who) } else { facts::look_first_nudge(&who) }));
+            ctx.retrying = true;
+            self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            return Ok(Next::Again);
         }
         // Facts first: an answer to a question of fact with no look-up behind it: one more go to search, then answer again.
         if !empty && ctx.facts && self.facts.as_ref().is_some_and(|f| !f.nudged) && !ctx.no_tools && phase != Phase::Plan && nudge_ok && !facts::looked_up_web(&self.msgs[turn_start..]) {
