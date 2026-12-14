@@ -20,17 +20,21 @@ port, one pull request at a time, so a real home stops hitting those refusals.
 | Part | Rust place | Recorded cases |
 |---|---|---|
 | Run programs and scripts Hand: run_command, run_recipe, the Hands line in the system prompt, the command card (exact command, folder, Allow all for that program in that folder), live output, Stop, the time limit, the run log | `brain/src/agent/hands_run.rs`; live.rs `tool_now`; prompt.rs `with_limits`; flow.rs (a Hand's tool counts as doing) | run-command, run-command-refused, run-command-no, run-recipe |
+| Files Hand: file_hands (move, copy, rename, tidy, zip, unzip, recycle, delete, and make_folder, read_only, writable while their More tools switches are on), undo_files, the plan card with rows to tick, the journal (hands-journal.json), the Files part of the Hands line, made cards for copies and zips; older failed Hand results shown as possibly out of date (staleHandErrors) | `brain/src/agent/files_hand.rs`; `brain/src/zip.rs` (collect, write_zip); `brain/src/recycle.rs` (recycle_with, no Brain needed); live.rs `tool_now` and `approve` (rows); flow.rs `stale_hand_errors` | files-move-undo, files-tidy-zip |
 
 Bob PR 489's output cap and Visual Studio folders came with the Run Hand (see [bob-489-port.md](bob-489-port.md)).
 
-Still refused around the Run Hand: any other Hand switched on, "Work without asking", "Allow this here for today",
-Strict offline commands and No internet (commands kept off the internet), and run_command inside ask_together.
+Differences from Bob in the Files Hand: an entry over 64 bytes is deflated with miniz_oxide, not zlib, so a zip can
+differ in size by a few bytes while holding the same files; the print action is refused by name (no printer call yet);
+Sort and rename's folder pruning is not ported (that Hand is still refused).
+
+Still refused around these Hands: any other Hand switched on, "Work without asking", "Allow this here for today",
+Strict offline commands and No internet (commands kept off the internet), and run_command, file_hands or undo_files inside ask_together.
 
 ## Still to port (in this order unless the owner says otherwise)
 
 | Part | Node | Why it matters |
 |---|---|---|
-| Files Hand: file_hands, undo_files | hands.js, hands-files.js | moving, zipping and tidying files |
 | read_file with find and line ranges (PR 489: 800 lines, 32,000 characters) | tools.js | coding jobs read big files |
 | Work without asking (Hands `free`) | hands.js handsPrompt, brain-asking.js | autonomy (PR 489 and issue 38) |
 | Office Hand: office_read, office_make, office_edit, convert_file | office.js | documents |
@@ -45,5 +49,6 @@ None of this has run on a real model in the app yet. The first real check is the
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs, live.rs, prompt.rs, flow.rs.
+- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs, files_hand.rs, live.rs, prompt.rs, flow.rs.
+- [brain/src/MAP.md](../../brain/src/MAP.md): zip.rs, recycle.rs.
 - [brain/tests/prompts/cases.json](../../brain/tests/prompts/cases.json) and `brain/tests/golden/prompts/`.

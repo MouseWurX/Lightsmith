@@ -20,7 +20,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// The Hands this port runs. Any other one switched on is refused by name (mod.rs check_settings).
-pub const PORTED: &[&str] = &["run"];
+pub const PORTED: &[&str] = &["files", "run"];
 
 /// hands-run.js MAX_OUT: characters of output kept while it runs (the chat gets all of it live).
 const MAX_OUT: usize = 400_000;
@@ -107,9 +107,10 @@ pub fn hands_prompt(env: &Env, hat: bool) -> Built<String> {
     if hat {
         return Ok(format!("\n\nHands {who} switched on: {labels}.{ask_line}{real_line}"));
     }
-    // The Files, Sort, Office, Security, browser, connected apps, tool packs and own tools parts are empty while only
-    // the Run Hand is on (refused above otherwise).
-    Ok(format!("\n\nHands {who} switched on: {labels}.{ask_line}{real_line}{off_line}"))
+    // The Sort, Office, Security, browser, connected apps, tool packs and own tools parts are empty while only the
+    // Files and Run Hands are on (refused above otherwise).
+    let files = super::files_hand::prompt_part(env)?;
+    Ok(format!("\n\nHands {who} switched on: {labels}.{files}{ask_line}{real_line}{off_line}"))
 }
 
 /// hands.js writesFileOnly: a command that only writes a file (echo > x, Set-Content, python -c "open(...,'w')"):

@@ -30,6 +30,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
     ("run-recipe", "the on-track note cuts a result at a length that counts the real home folder"),
     ("run-command-refused", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("files-move-undo", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-tidy-zip", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
@@ -417,9 +419,9 @@ fn unported_settings_and_groups_are_refused() {
     let mut run_hand = cfg.clone();
     run_hand["hands"] = serde_json::json!({ "enabled": true, "run": { "on": true } });
     assert_eq!(run(&env(run_hand.clone()), "Hello Bob"), Ok(1));
-    let mut files_hand = run_hand.clone();
-    files_hand["hands"]["files"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(files_hand), "Hello Bob"), Err("not ported yet: a Hand other than Run programs and scripts".into()));
+    let mut office_hand = run_hand.clone();
+    office_hand["hands"]["office"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(office_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files and Run programs and scripts".into()));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Err("not ported yet: Work without asking".into()));

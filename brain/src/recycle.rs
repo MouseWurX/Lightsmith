@@ -16,6 +16,7 @@
 
 use crate::chats::js::encode_uri_component;
 use crate::js;
+use crate::outside::Outside;
 use crate::{Brain, Machine};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -118,7 +119,7 @@ pub fn parse_name(file: &Path) -> (String, String) {
 }
 
 /// fs.renameSync, else fs.cpSync (recursive) and fs.rmSync: a move that also works across disks.
-fn move_any(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn move_any(from: &Path, to: &Path) -> std::io::Result<()> {
     if std::fs::rename(from, to).is_ok() {
         return Ok(());
     }
@@ -130,7 +131,7 @@ fn move_any(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
-fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
     if from.is_dir() {
         std::fs::create_dir_all(to)?;
         for e in std::fs::read_dir(from)? {
@@ -171,9 +172,10 @@ pub fn recycle_bin_script(files: &[PathBuf]) -> String {
 }
 
 /// recycle.js toRecycleBin: the paths PowerShell said went (two minutes at most, as Node's spawnSync timeout).
-fn to_recycle_bin(b: &Brain, files: &[PathBuf]) -> Vec<PathBuf> {
+fn to_recycle_bin(outside: Option<&dyn Outside>, files: &[PathBuf]) -> Vec<PathBuf> {
+    let Some(outside) = outside else { return Vec::new() };
     let args: Vec<String> = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"].iter().map(|s| s.to_string()).chain([recycle_bin_script(files)]).collect();
-    let out = b.outside.run("powershell.exe", &args, Duration::from_secs(120)).unwrap_or_default();
+    let out = outside.run("powershell.exe", &args, Duration::from_secs(120)).unwrap_or_default();
     out.replace("\r\n", "\n").split('\n').filter_map(|l| l.strip_prefix("OK ")).map(PathBuf::from).collect()
 }
 
@@ -288,7 +290,12 @@ pub fn recycle(b: &Brain, cfg: &Value, paths: &[PathBuf], roots: Option<&[PathBu
 }
 
 pub fn recycle_at(b: &Brain, cfg: &Value, paths: &[PathBuf], roots: Option<&[PathBuf]>, now: f64) -> Recycled {
-    let m = &b.machine;
+    recycle_with(&b.machine, Some(b.outside.as_ref()), cfg, paths, roots, now)
+}
+
+/// recycle_at for a caller with no Brain (the chat's Files Hand): the computer, and the way to run PowerShell when
+/// there is one (with none, Windows' Recycle Bin refuses everything, as a failed PowerShell does).
+pub fn recycle_with(m: &Machine, outside: Option<&dyn Outside>, cfg: &Value, paths: &[PathBuf], roots: Option<&[PathBuf]>, now: f64) -> Recycled {
     let own_roots;
     let roots = match roots {
         Some(r) => r,
@@ -327,7 +334,7 @@ pub fn recycle_at(b: &Brain, cfg: &Value, paths: &[PathBuf], roots: Option<&[Pat
             }
         }
     } else if use_bin {
-        let went: Vec<PathBuf> = to_recycle_bin(b, &ok).iter().map(|p| js::resolve(p)).collect();
+        let went: Vec<PathBuf> = to_recycle_bin(outside, &ok).iter().map(|p| js::resolve(p)).collect();
         for p in ok {
             if went.contains(&p) && !p.exists() {
                 r.gone.push(p);

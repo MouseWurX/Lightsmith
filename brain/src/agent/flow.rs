@@ -779,9 +779,6 @@ impl Turn<'_> {
             ctx.retrying = false;
             let think_now = self.step_think(think, phase, tool_ran && !ctx.no_tools, ctx.last_round);
             let loaded_ctx = self.driver.loaded_ctx(&model, asked_ctx);
-            if self.msgs[self.view_from..turn_start].iter().any(|m| m["role"] == "tool" && m.get("tool_name").and_then(Value::as_str).is_some_and(tools::hand_tool)) {
-                return unsupported("an older Hand tool result in the chat (brain-words.js staleHandErrors)");
-            }
             // Worked out at every step, as Node does: it reads the memory file each time, so a fact remembered in this turn
             // is in the next step's system prompt (the prefix changes there, in Node too), and the groups added so far.
             let steady = prompt::with_limits(env, prompt::system_prompt(env, None, words::NOW_IN_NOTE, None), Some(&groups), None)?;
@@ -791,6 +788,7 @@ impl Turn<'_> {
             let fixed = (js_len(&steady) + js_len(&base_note) + js_len(&env.recalled) + serde_json::to_string(&tools).map(|t| t.len()).unwrap_or(0)) / 3;
             self.fit_memory(turn_start, memory, fixed)?;
             let mut view: Vec<Value> = self.msgs[self.view_from..].to_vec();
+            stale_hand_errors(&mut view, turn_start.saturating_sub(self.view_from));
             let track = if ctx.last_round { words::LAST_ROUND_NOTE.replace("{{WHO}}", &who) } else { prompt::on_track_note(&self.text, &self.msgs[turn_start..], step.max(0) as usize, max_steps, &who) };
             if !track.is_empty() {
                 view.push(json!({ "role": "system", "content": track }));
@@ -1893,3 +1891,21 @@ fn non_answer(text: &str, tools: &[String]) -> bool {
         rest.starts_with('(') || rest.starts_with(':') || (rest.starts_with("with") && !rest[4..].chars().next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_'))
     }
 }
+
+/// brain-words.js staleHandErrors: a Hand tool that failed in an earlier turn is shown as possibly out of date (the Hand
+/// may have been fixed or switched on since), so the model calls it again instead of repeating the old error.
+fn stale_hand_errors(view: &mut [Value], before: usize) {
+    for m in view.iter_mut().take(before) {
+        let hand = m["role"] == "tool" && m.get("tool_name").and_then(Value::as_str).is_some_and(tools::hand_tool);
+        let failed = match m.get("ok") {
+            Some(Value::Bool(ok)) => !ok,
+            _ => js::string(m.get("content")).starts_with("Error:"),
+        };
+        if hand && failed {
+            let text = js::string(m.get("content"));
+            let text = text.strip_prefix("Error:").map(|t| t.trim_start()).unwrap_or(&text);
+            m["content"] = json!(format!("(An earlier try failed: {}. That may be out of date, because Bob's Hands can be fixed or switched on since. To do it now, call the tool again; don't repeat this.)", js::slice(text, 193)));
+        }
+    }
+}
+

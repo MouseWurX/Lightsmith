@@ -3839,8 +3839,7 @@
           "follow": true,
           "look": [
             "inn/bob/settings.json"
-          ],
-          "rustRefuses": "a Hand other than Run programs and scripts"
+          ]
         }
       ],
       "replies": [
@@ -4636,6 +4635,168 @@
           "content": "It said hi there, twice."
         }
       ]
+    },
+    "files-move-undo": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob/settings.json": {
+          "hands": {
+            "enabled": true,
+            "files": {
+              "on": true
+            },
+            "folders": [
+              "<HOME>/home/Downloads"
+            ]
+          }
+        },
+        "Downloads/report.pdf": "pdf words\n",
+        "Downloads/photo.jpg": "jpg bytes\n"
+      },
+      "turns": [
+        {
+          "text": "Move the report in Downloads into a Docs folder there.",
+          "effort": "low",
+          "approve": true
+        },
+        {
+          "text": "Actually, undo that.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "file_hands",
+              "arguments": {
+                "action": "move",
+                "paths": [
+                  "<HOME>/home/Downloads/report.pdf"
+                ],
+                "to": "<HOME>/home/Downloads/Docs"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Moved report.pdf into Downloads/Docs."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "undo_files",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "Undone: report.pdf is back in Downloads."
+        }
+      ]
+    },
+    "files-tidy-zip": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob/settings.json": {
+          "hands": {
+            "enabled": true,
+            "files": {
+              "on": true
+            },
+            "folders": [
+              "<HOME>/home/Downloads"
+            ]
+          }
+        },
+        "Downloads/report.pdf": "pdf words\n",
+        "Downloads/photo.jpg": "jpg bytes\n",
+        "Downloads/song.mp3": "mp3\n",
+        "Downloads/notes.xyz": "?\n"
+      },
+      "turns": [
+        {
+          "text": "Tidy my Downloads folder, zip the Pictures folder it makes, then recycle the song.",
+          "effort": "low",
+          "approve": "all"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "file_hands",
+              "arguments": {
+                "action": "tidy",
+                "paths": [
+                  "<HOME>/home/Downloads"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "file_hands",
+              "arguments": {
+                "action": "zip",
+                "paths": [
+                  "<HOME>/home/Downloads/Pictures"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "file_hands",
+              "arguments": {
+                "action": "recycle",
+                "paths": [
+                  "<HOME>/home/Downloads/Music/song.mp3"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "file_hands",
+              "arguments": {
+                "action": "rename",
+                "paths": [
+                  "<HOME>/home/Downloads/Documents/report.pdf"
+                ],
+                "newName": "Report 2026"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Tidied, zipped the pictures, recycled the song and renamed the report."
+        }
+      ],
+      "filesAt": "2026-03-01T09:00:00Z"
     }
   }
 }

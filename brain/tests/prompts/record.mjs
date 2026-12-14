@@ -83,7 +83,8 @@ async function recordCase(name, c) {
       // <HOME> in a seeded file is the temp folder (a list that names a file by its full path).
       fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
-      const at = new Date(Date.parse(c.clock || cases.clock));
+      // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
+      const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));
       fs.utimesSync(f, at, at);
     }
     const log = path.join(tmp, 'requests.jsonl');
