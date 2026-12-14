@@ -32,6 +32,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("run-command-refused", "the on-track note cuts a result at a length that counts the real home folder"),
     ("files-move-undo", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("files-tidy-zip", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("free-run-files", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
@@ -416,7 +417,7 @@ fn unported_settings_and_groups_are_refused() {
     let mut read_first = web;
     read_first["readFirst"] = Value::Bool(true);
     assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
-    // The Run Hand is ported; another Hand, or working without asking, is refused by name.
+    // The Run and Files Hands and working without asking are ported; another Hand is refused by name.
     let mut run_hand = cfg.clone();
     run_hand["hands"] = serde_json::json!({ "enabled": true, "run": { "on": true } });
     assert_eq!(run(&env(run_hand.clone()), "Hello Bob"), Ok(1));
@@ -425,7 +426,7 @@ fn unported_settings_and_groups_are_refused() {
     assert_eq!(run(&env(office_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files and Run programs and scripts".into()));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
-    assert_eq!(run(&env(free), "Hello Bob"), Err("not ported yet: Work without asking".into()));
+    assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));

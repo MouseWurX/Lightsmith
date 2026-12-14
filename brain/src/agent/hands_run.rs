@@ -5,7 +5,7 @@
 // first 5,000 and the last 20,000 characters (cap_output), and on Windows the Visual Studio 2022 CMake and MSBuild
 // folders are put on PATH for a run (vs_paths).
 //
-// Ported so far: the Run Hand on its own. Another Hand switched on, "Work without asking", "Allow this here for today"
+// Ported so far: the Run Hand, the Files Hand (files_hand.rs) and "Work without asking". Another Hand switched on, "Allow this here for today"
 // and commands kept off the internet (Strict offline commands, No internet) are refused by name (mod.rs
 // check_settings), so nothing runs in a way Node wouldn't.
 
@@ -96,13 +96,16 @@ pub fn hands_prompt(env: &Env, hat: bool) -> Built<String> {
     if on.is_empty() {
         return Ok(format!("{real_line}{off_line}"));
     }
-    if super::is_true(cfg, "/hands/free") {
-        return unsupported("\"Work without asking\" (its line in the system prompt)");
-    }
-    let ask_line = format!(
-        " Every action shows a card and waits for a click, so describe the plan briefly and call the tool; don't ask in words first.{} If {who} says no, don't try another way round.",
-        if hat { "" } else { " When a job needs two or more OKs, call ask_together first." }
-    );
+    // hands-settings.js freeOn (Hands on, Work without asking on, not held): no cards, so the model is told so, with the
+    // hard limits switched off named (hands.js limitsLine).
+    let ask_line = if hs["free"] == true && hs["held"] != true {
+        format!(" {who_cap} switched on \"work without asking\": there are no approval cards right now, so just do the job step by step with the tools and say what you did. Don't ask in words first either. The hard limits still apply: when a tool refuses, say why plainly and don't try a way round it.{}", limits_line(cfg, &who))
+    } else {
+        format!(
+            " Every action shows a card and waits for a click, so describe the plan briefly and call the tool; don't ask in words first.{} If {who} says no, don't try another way round.",
+            if hat { "" } else { " When a job needs two or more OKs, call ask_together first." }
+        )
+    };
     let labels = on.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join("; ");
     if hat {
         return Ok(format!("\n\nHands {who} switched on: {labels}.{ask_line}{real_line}"));
@@ -111,6 +114,24 @@ pub fn hands_prompt(env: &Env, hat: bool) -> Built<String> {
     // Files and Run Hands are on (refused above otherwise).
     let files = super::files_hand::prompt_part(env)?;
     Ok(format!("\n\nHands {who} switched on: {labels}.{files}{ask_line}{real_line}{off_line}"))
+}
+
+/// hands.js limitsLine: the hard limits the user switched off, by their Settings names.
+fn limits_line(cfg: &Value, who: &str) -> String {
+    const LIMITS: &[(&str, &str)] = &[
+        ("recycleOnly", "Recycle Bin only"),
+        ("secrets", "Keep secret files private"),
+        ("readOnly", "Read-only projects stay read-only"),
+        ("commands", "Block dangerous commands"),
+        ("sendOut", "Don't send anything out"),
+        ("passwords", "Never type into password fields"),
+    ];
+    let off: Vec<&str> = LIMITS.iter().filter(|(k, _)| !crate::hands::limit_on(cfg, k)).map(|(_, l)| *l).collect();
+    if off.is_empty() {
+        String::new()
+    } else {
+        format!(" Limits {who} switched off: {}.", off.join("; "))
+    }
 }
 
 /// hands.js writesFileOnly: a command that only writes a file (echo > x, Set-Content, python -c "open(...,'w')"):

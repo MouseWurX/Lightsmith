@@ -688,7 +688,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     }
     // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
     // system keys Windows needs to start one. Nothing else of the real environment goes in.
-    if case.pointer("/settings/hands/run/on") == Some(&json!(true)) {
+    let run_on = |v: Option<&Value>| v == Some(&json!(true));
+    if run_on(case.pointer("/settings/hands/run/on")) || run_on(case.get("files").and_then(|f| f.get("inn/bob/settings.json")).and_then(|s| s.pointer("/hands/run/on"))) {
         for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
             if let Ok(v) = std::env::var(k) {
                 machine.env.insert(k.to_string(), v);

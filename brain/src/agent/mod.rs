@@ -224,7 +224,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
         // command runs or asks, are refused by name until they are.
         (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Files and Run programs and scripts"),
-        (on("/hands/enabled") && on("/hands/free"), "Work without asking"),
         (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
         (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/workshop/enabled"), "the Advanced workshop"),

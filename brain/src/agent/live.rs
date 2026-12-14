@@ -2839,8 +2839,12 @@ impl Live<'_> {
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
+            // Node says so on the events (brain-tool-runs.js: auto-approved, with the command and the rows that go).
             if free_on(&env.cfg) {
-                need = None;
+                if let Some(n) = need.take() {
+                    let rows = extra.get("plan").and_then(Value::as_array).map_or(Value::Null, |p| json!(p.iter().filter(|r| !js::truthy(r.get("blocked"))).count()));
+                    self.emit(json!({ "type": "auto-approved", "text": n.text, "command": extra.get("command").cloned().unwrap_or(json!("")), "rows": rows }));
+                }
             }
             if let Some(need) = need {
                 let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;

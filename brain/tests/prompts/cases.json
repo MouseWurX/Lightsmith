@@ -4935,6 +4935,78 @@
           "content": "It says: call the plumber."
         }
       ]
+    },
+    "free-run-files": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "files": {
+        "inn/bob/settings.json": {
+          "hands": {
+            "enabled": true,
+            "free": true,
+            "run": {
+              "on": true
+            },
+            "files": {
+              "on": true
+            },
+            "folders": [
+              "<HOME>/home/proj"
+            ],
+            "limits": {
+              "recycleOnly": false
+            }
+          }
+        },
+        "proj/hello.txt": "hi\n",
+        "proj/a.txt": "a\n"
+      },
+      "turns": [
+        {
+          "text": "Run the hello script in my proj folder, then copy a.txt into proj/backup.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "node",
+                "args": [
+                  "-e",
+                  "console.log('hello from node')"
+                ],
+                "cwd": "<HOME>/home/proj"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "file_hands",
+              "arguments": {
+                "action": "copy",
+                "paths": [
+                  "<HOME>/home/proj/a.txt"
+                ],
+                "to": "<HOME>/home/proj/backup"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It printed hello from node, and a.txt is copied into backup."
+        }
+      ]
     }
   }
 }
