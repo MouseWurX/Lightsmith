@@ -20,13 +20,13 @@ checked in the app with a real model.
 |---|---|---|
 | Stable prompt prefix, `cache_prompt`, `id_slot` | request.rs body | not started |
 | Autonomy: a timed-out card never blacklists a tool; non-destructive work runs without asking | live.rs approvals | not started |
-| run_command output cap (first 5,000 + last 20,000 characters) | run_tools.rs | not started |
+| run_command output cap (first 5,000 + last 20,000 characters) | hands_run.rs `cap_output` | done with the Run Hand port ([rust-brain-tools.md](rust-brain-tools.md)) |
 | Loop key over the whole command and arguments | guards.rs `call_key` | not started |
 | read_file 800 lines / 32,000 characters, case-insensitive find, dedup of same reads | file_tools.rs | not started |
 | Job time limit setting | flow.rs guards | not started |
 | extraWriteRoots, scoped .py allowlist | file_tools.rs | not started |
 | Specialist hats with file tools, threads in parallel, a hat pinned per thread | hats.rs, chats | not started |
-| Windows VS 2022 CMake and MSBuild on PATH | run_tools.rs | not started |
+| Windows VS 2022 CMake and MSBuild on PATH | hands_run.rs `vs_paths`, `safe_env` | done with the Run Hand port; not yet checked on a Windows machine with Visual Studio |
 | Bob's unhobbling audit (handoffs issue 38): no 6-tool cap for frontier models, no per-step re-asks, give the goal not a fixed procedure | tools.rs, flow.rs | not started |
 
 ## Code map locations

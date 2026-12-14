@@ -2770,18 +2770,30 @@ impl Live<'_> {
             Ok(Ran { text: text.into(), ok: None, action: Some(guards::Action::new(&name, &args, true, "declined")), ..Default::default() })
         };
         // The tool's own card (its check), or the card anything that keeps something shows after outside text.
-        let checked = file_tools::has_check(&name);
+        // The Run Hand's tools ask on a card of their own too, with the exact command and folder on it (hands_run.rs).
+        let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
+        let checked = file_tools::has_check(&name) || run_hand;
         let after_outside = self.outside_read;
+        let mut extra = Value::Null;
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
-            let mut need = if checked {
-                match file_tools::check(&env, &name, &args)? {
-                    Ok(n) => n,
-                    // A check that refuses throws in Node: the call ends there, with no step in "How I got here" and
-                    // nothing saved, so the turn isn't marked changed.
-                    Err(why) => return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() }),
-                }
+            let found = if !checked {
+                Ok(None)
+            } else if run_hand {
+                let r = if name == "run_command" { super::hands_run::run_check(&env, &args)?.map(|(a, c)| Some(super::hands_run::card(&c, &a.cwd, args.get("why")))) } else { super::hands_run::recipe_check(&env, &args)? };
+                r.map(|c| {
+                    c.map(|(text, x)| {
+                        extra = x;
+                        file_tools::Need { text, diff: None }
+                    })
+                })
             } else {
-                None
+                file_tools::check(&env, &name, &args)?
+            };
+            let mut need = match found {
+                Ok(n) => n,
+                // A check that refuses throws in Node: the call ends there, with no step in "How I got here" and
+                // nothing saved, so the turn isn't marked changed.
+                Err(why) => return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() }),
             };
             if after_outside {
                 need = match need {
@@ -2790,13 +2802,17 @@ impl Live<'_> {
                     None => None,
                 };
             }
-            let group = file_tools::approval_group(&name);
+            let group: Option<String> = match name.as_str() {
+                "run_command" => Some(super::hands_run::approval_group(&args)),
+                "run_recipe" => Some(super::hands_run::recipe_group(&args)),
+                n => file_tools::approval_group(n).map(str::to_string),
+            };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
             if free_on(&env.cfg) {
                 need = None;
             }
             if let Some(need) = need {
-                let all =group.is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
+                let all = group.as_deref().is_some_and(|g| self.answers.all.iter().any(|a| a == g)) && !after_outside;
                 if !all {
                     let earlier = if self.answers.any() { self.answers.take(&name, &args, &need) } else { None };
                     match earlier {
@@ -2813,12 +2829,15 @@ impl Live<'_> {
                                 card["diff"] = json!(d);
                             }
                             card["allowAll"] = json!(group.is_some());
+                            for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+                                card[k] = v;
+                            }
                             let answer = self.card(card)?;
                             if !answer.allowed() {
                                 return declined(self, SAID_NO);
                             }
                             if let (Answer::All, Some(g)) = (answer, group) {
-                                self.answers.all.push(g.to_string());
+                                self.answers.all.push(g);
                             }
                         }
                     }
@@ -2848,6 +2867,8 @@ impl Live<'_> {
                 Ok(text)
             }
             "offer_setup" => self.offer_setup(&env, &args)?,
+            "run_command" => super::hands_run::run(&env, &args, &|ev| self.emit(ev), self.stop)?,
+            "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
             // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is

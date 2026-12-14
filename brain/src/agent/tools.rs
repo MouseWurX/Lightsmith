@@ -14,7 +14,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-fn data() -> &'static Value {
+pub(crate) fn data() -> &'static Value {
     static D: OnceLock<Value> = OnceLock::new();
     D.get_or_init(|| serde_json::from_str(include_str!("toolbox.json")).expect("toolbox.json is valid JSON"))
 }

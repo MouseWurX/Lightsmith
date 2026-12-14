@@ -148,13 +148,21 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     let who = who(cfg);
     let mut prompt = prompt;
     let fill = |s: &str| s.replace("{{WHO}}", &who).replace("{{PC}}", env.os.computer_word());
-    // The Hands line only when a Hand group is added, or for hats (Hands are all off here).
-    if desk.is_none() {
-        prompt += &fill(words::HANDS_REAL_LINE_HAT);
+    // hands.js handsPrompt: the Hands line only when a Hand group is added, or for hats and the start of a chat.
+    let hands_line = desk.is_none_or(|g| super::tools::data()["hands"].as_object().is_some_and(|h| h.keys().any(|id| g.has(id))));
+    if hands_line {
+        prompt += &super::hands_run::hands_prompt(env, hat.is_some())?;
     }
     if let Some(groups) = desk {
+        // brain-words.js realPcPrompt: the Apps hand's own reason it is off (refused by check_settings when on).
         let pc = if cfg.get("userName").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) { words::REAL_PC_HANDS_OFF } else { words::REAL_PC_HANDS_OFF_NO_NAME };
-        prompt += &fill(pc);
+        let os = match env.os {
+            super::Os::Win => "win",
+            super::Os::Mac => "mac",
+            super::Os::Linux => "linux",
+        };
+        let off_text = if pc == words::REAL_PC_HANDS_OFF { "Hands are off in Settings. {{WHO}} can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." } else { "Hands are off in Settings. The user can turn on \"Let Bob use Hands\" and \"Open and use apps\" in Settings, Hands." };
+        prompt += &fill(&pc.replace(off_text, &crate::hands::hand_off_why(cfg, "apps", os)));
         prompt += &groups.toolbox_prompt();
     }
     // web.js webPrompt (a line while Web search is off) and linkPrompt (a line while it is on).
@@ -187,7 +195,8 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     // Switches Bob may offer that are off (setup-offer.js switchesOff), less Web search, which has its own line.
     if desk_on && tools::offer_needed(env) {
         let off = tools::switches_off(env);
-        let names: Vec<String> = off.iter().filter(|k| k.key != "web").map(|k| k.name.clone()).collect();
+        // Hands, when the Hands line is in, already have their own line saying so.
+        let names: Vec<String> = off.iter().filter(|k| k.key != "web" && !(hands_line && k.key.starts_with("hand:"))).map(|k| k.name.clone()).collect();
         let hand_names: Vec<&str> = names.iter().filter_map(|n| n.strip_prefix("Let Bob use Hands, ")).collect();
         let mut off_names: Vec<String> = names.iter().filter(|n| !n.starts_with("Let Bob use Hands, ")).cloned().collect();
         if !hand_names.is_empty() {

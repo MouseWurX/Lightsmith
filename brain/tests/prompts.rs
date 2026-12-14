@@ -28,6 +28,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("ask-together", "the on-track note cuts a result at a length that counts the real home folder"),
     ("edit-file", "the on-track note cuts a result at a length that counts the real home folder"),
     ("together-some", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("run-recipe", "the on-track note cuts a result at a length that counts the real home folder"),
+    ("run-command-refused", "the on-track note cuts a result at a length that counts the real home folder"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
@@ -411,6 +413,16 @@ fn unported_settings_and_groups_are_refused() {
     let mut read_first = web;
     read_first["readFirst"] = Value::Bool(true);
     assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
+    // The Run Hand is ported; another Hand, or working without asking, is refused by name.
+    let mut run_hand = cfg.clone();
+    run_hand["hands"] = serde_json::json!({ "enabled": true, "run": { "on": true } });
+    assert_eq!(run(&env(run_hand.clone()), "Hello Bob"), Ok(1));
+    let mut files_hand = run_hand.clone();
+    files_hand["hands"]["files"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(files_hand), "Hello Bob"), Err("not ported yet: a Hand other than Run programs and scripts".into()));
+    let mut free = run_hand;
+    free["hands"]["free"] = Value::Bool(true);
+    assert_eq!(run(&env(free), "Hello Bob"), Err("not ported yet: Work without asking".into()));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));

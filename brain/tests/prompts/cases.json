@@ -3840,7 +3840,7 @@
           "look": [
             "inn/bob/settings.json"
           ],
-          "rustRefuses": "Hands"
+          "rustRefuses": "a Hand other than Run programs and scripts"
         }
       ],
       "replies": [
@@ -4409,6 +4409,231 @@
         },
         {
           "content": "The main tip is to trim the wick before you light the lamp."
+        }
+      ]
+    },
+    "run-command": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "run": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "proj/hello.txt": "hi\n"
+      },
+      "turns": [
+        {
+          "text": "Run the hello script in my proj folder and tell me what it prints.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "node",
+                "args": [
+                  "-e",
+                  "console.log('hello from node')"
+                ],
+                "cwd": "<HOME>/home/proj",
+                "why": "run the script"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It printed: hello from node"
+        }
+      ]
+    },
+    "run-command-refused": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "run": {
+            "on": true
+          }
+        }
+      },
+      "turns": [
+        {
+          "text": "Run the build in my app folder.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "npm",
+                "args": [
+                  "run",
+                  "build"
+                ],
+                "cwd": "<HOME>/home/app"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "bash",
+                "args": [
+                  "-c",
+                  "echo done > out.txt"
+                ],
+                "cwd": "<HOME>/home"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The app folder isn't there, and I can't write a file with a command."
+        }
+      ]
+    },
+    "run-command-no": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "run": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "proj/hello.txt": "hi\n"
+      },
+      "turns": [
+        {
+          "text": "Run the hello script in my proj folder.",
+          "effort": "low",
+          "approve": false
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "run_command",
+              "arguments": {
+                "cmd": "node",
+                "args": [
+                  "-e",
+                  "console.log(1)"
+                ],
+                "cwd": "<HOME>/home/proj"
+              }
+            }
+          ]
+        },
+        {
+          "content": "OK, I won't run it."
+        }
+      ]
+    },
+    "run-recipe": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "hands": {
+          "enabled": true,
+          "run": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "proj/hello.txt": "hi\n",
+        "inn/bob/hands-recipes.json": [
+          {
+            "name": "Say hi",
+            "cmd": "node",
+            "args": [
+              "-e",
+              "console.log('hi there')"
+            ],
+            "cwd": "<HOME>/home/proj",
+            "saved": 1
+          }
+        ]
+      },
+      "turns": [
+        {
+          "text": "Run my saved command recipe called Say hi, after listing my recipes.",
+          "effort": "low",
+          "approve": "all"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "run_recipe",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "run_recipe",
+              "arguments": {
+                "action": "run",
+                "name": "Say hi"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "run_recipe",
+              "arguments": {
+                "action": "run",
+                "name": "say hi"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It said hi there, twice."
         }
       ]
     }

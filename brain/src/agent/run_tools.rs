@@ -100,6 +100,17 @@ pub fn summary(name: &str, args: &Value) -> Built<String> {
         "search_files" => super::file_tools::search_summary(args),
         "show_made" => super::file_tools::show_made_summary(args),
         "offer_setup" => format!("offer to set up: {}", tpl(args.get("what"))),
+        // hands.js: `run: ${cmd} ${[].concat(args || []).join(' ')}`.slice(0, 120)
+        "run_command" => {
+            let list: Vec<String> = match args.get("args") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(v) if !js::truthy(Some(v)) => Vec::new(),
+                Some(Value::Array(a)) => a.iter().map(|x| if x.is_null() { String::new() } else { tpl(Some(x)) }).collect(),
+                Some(v) => vec![tpl(Some(v))],
+            };
+            js::slice(&format!("run: {} {}", tpl(args.get("cmd")), list.join(" ")), 120)
+        }
+        "run_recipe" => format!("recipe: {}{}", tpl(args.get("action")), if js::truthy(args.get("name")) { format!(" {}", tpl(args.get("name"))) } else { String::new() }),
         "bob_help" => format!("Help: {}", if js::truthy(args.get("topic")) { tpl(args.get("topic")) } else { "settings".into() }),
         "run_code" => format!("run {} code", match arg(args, "language").and_then(Value::as_str) { Some("javascript") => "JavaScript", Some("lean") => "Lean", _ => "Python" }),
         "lookup" => format!("look up: {}", js::slice(&js::string(arg(args, "query")), 80)),

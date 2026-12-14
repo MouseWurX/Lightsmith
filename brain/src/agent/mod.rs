@@ -22,6 +22,7 @@ pub mod flow;
 pub mod guards;
 pub mod chats;
 pub mod handoff;
+pub mod hands_run;
 pub mod hats;
 pub mod house;
 pub mod jsre;
@@ -193,6 +194,11 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
+/// A Hand other than the ported ones is switched on.
+fn hands_run_only_not(cfg: &Value) -> bool {
+    tools::data()["hands"].as_object().is_some_and(|h| h.keys().any(|id| !hands_run::PORTED.contains(&id.as_str()) && cfg.pointer(&format!("/hands/{id}/on")) == Some(&Value::Bool(true))))
+}
+
 /// Settings whose prompts this slice doesn't build yet. Each is off (or absent) on a default home; a home with one on
 /// gets Unsupported naming it, never a request that differs from Node's.
 pub fn check_settings(cfg: &Value) -> Built<()> {
@@ -214,7 +220,12 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (set("/defaultProject"), "a main project"),
         (set("/cloudHelpers"), "cloud helpers"),
         (set("/rentals"), "rented brains"),
-        (on("/hands/enabled"), "Hands"),
+        // Hands: the Run Hand is ported (hands_run.rs); any other Hand, and the ways of working that change how a
+        // command runs or asks, are refused by name until they are.
+        (on("/hands/enabled") && hands_run_only_not(cfg), "a Hand other than Run programs and scripts"),
+        (on("/hands/enabled") && on("/hands/free"), "Work without asking"),
+        (on("/hands/enabled") && on("/hands/today"), "Allow this here for today"),
+        (on("/hands/enabled") && (on("/noInternet/on") || (on("/hands/strictOffline") && !on("/webSearch"))), "commands kept off the internet (Strict offline commands, No internet)"),
         (on("/workshop/enabled"), "the Advanced workshop"),
         (on("/planFirst"), "Plan before big jobs"),
         (on("/readFirst"), "Read what you were given (facts-first.js readFirst)"),

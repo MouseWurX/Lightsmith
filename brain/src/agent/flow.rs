@@ -349,6 +349,8 @@ struct Ctx {
     leak_retries: u8,
     wrapped: bool,
     claim_checked: bool,
+    /// A Hand did something this run (brain-run-on.js handsDid): a claim of a PC action is then not checked.
+    hands_did: bool,
     observe_checked: bool,
     cant_retried: bool,
     said_checked: bool,
@@ -400,6 +402,7 @@ impl Ctx {
             leak_retries: 0,
             wrapped: false,
             claim_checked: false,
+            hands_did: false,
             observe_checked: false,
             cant_retried: false,
             said_checked: false,
@@ -436,7 +439,7 @@ impl Ctx {
 
 /// tool-kinds.js volatile looks: their answer changes between calls, so they are never repeats (brain-words.js isLook).
 const VOLATILE: &[&str] = &["app_look", "list_schedules", "make_password", "read_email", "tool_record", "read_calendar"];
-/// brain-words.js DOING_TOOLS (the Hand tools are off on every home this port runs).
+/// brain-words.js DOING_TOOLS. A Hand's tools count as doing too (brain-run-on.js: HAND_TOOLS or DOING_TOOLS).
 const DOING_TOOLS: &[&str] = &["write_file", "edit_file", "save_spreadsheet"];
 /// loop-help.js LOOK_TOGETHER: read-only looks that don't wait on anyone and aren't volatile.
 const TOGETHER: &[&str] = &["list_folder", "read_file", "git_look", "code_map", "search_files", "find_in_documents", "bob_help", "show_made", "web_search", "fetch_page"];
@@ -875,9 +878,16 @@ impl Turn<'_> {
         let content = |me: &Self, ri: &Option<usize>| ri.map(|i| me.msgs[i]["content"].as_str().unwrap_or("").to_string()).unwrap_or_default();
         let nudge_ok = !plan_step;
         let text = content(self, ri);
-        if !ctx.claim_checked && guards::claims_pc_action(&text) {
+        if !ctx.hands_did && !ctx.claim_checked && guards::claims_pc_action(&text) {
             // Said he did something on the PC that no tool did: say so, and one go to really do it.
             ctx.claim_checked = true;
+            // His retry needs the Hands that are switched on, so add their tool groups now.
+            let hands: Vec<String> = super::tools::data()["hands"].as_object().map(|h| h.keys().cloned().collect()).unwrap_or_default();
+            if let Some(g) = ctx.groups.as_mut() {
+                for id in &hands {
+                    g.add(id);
+                }
+            }
             self.correct(ri, guards::CLAIM_CORRECTION, None);
             if nudge_ok {
                 self.msgs.push(hidden(guards::CLAIM_NUDGE));
@@ -1258,7 +1268,7 @@ impl Turn<'_> {
             }
             let key = key_of(call);
             let volatile = VOLATILE.contains(&name.as_str());
-            let doing = DOING_TOOLS.contains(&name.as_str()) && !volatile;
+            let doing = (DOING_TOOLS.contains(&name.as_str()) || super::tools::hand_tool(&name)) && !volatile;
             let again = if volatile { "new" } else { repeat_check(&mut ctx.calls_seen, &key) };
             let mut ran_it = false;
             let mut ok: Option<bool> = None;
@@ -1324,7 +1334,7 @@ impl Turn<'_> {
                 if name == "fetch_page" && !ctx.pages_read.contains(&key) {
                     ctx.pages_read.push(key.clone());
                 }
-                if doing {
+                if doing || super::tools::hand_tool(&name) {
                     ctx.calls_seen.clear();
                 }
                 if !volatile {
@@ -1346,12 +1356,19 @@ impl Turn<'_> {
                     }
                     if failed_now && !ctx.alt_tried {
                         ctx.alt_tried = true;
-                        ctx.groups.as_mut().unwrap().add("documents");
+                        // The other routes need their tools: the switched-on Hands and the documents group.
+                        let hands: Vec<String> = super::tools::data()["hands"].as_object().map(|h| h.keys().cloned().collect()).unwrap_or_default();
+                        for id in hands.iter().map(String::as_str).chain(["documents"]) {
+                            ctx.groups.as_mut().unwrap().add(id);
+                        }
                     }
                     if !failed_now && !t.contains("said no") {
                         ctx.done_this_turn.push(format!("{name}: {t}"));
                     }
                     ctx.last_doing = Some((key.clone(), t.clone()));
+                }
+                if super::tools::hand_tool(&name) && !t.starts_with("Error:") && !t.contains("said no") {
+                    ctx.hands_did = true;
                 }
                 if name == "use_tools" {
                     let id = args.get("group").map(|g| js::string(Some(g))).unwrap_or_default().to_lowercase();

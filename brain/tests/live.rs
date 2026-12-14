@@ -362,7 +362,8 @@ fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
         .map(|e| {
             let mut e = e.clone();
             e["turnId"] = json!("<turn>");
-            for k in ["id", "askId"] {
+            // runId: a command's run (hands.js runApproved), random like the card ids.
+            for k in ["id", "askId", "runId"] {
                 if let Some(v) = e.get(k).cloned() {
                     e[k] = ids.of(&v);
                 }
@@ -552,7 +553,8 @@ fn norm_changes(list: &Value, turns: &[(String, String)]) -> Value {
             let files: Vec<Value> = r["files"].as_array().into_iter().flatten().map(|f| {
                 let mut f = f.clone();
                 let name = f["file"].as_str().unwrap_or("");
-                if ["queue.json", "made.json", "reminders.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
+                // hands-runs.json holds a random run id and the clock: kept as "set" like the queue.
+                if ["queue.json", "made.json", "reminders.json", "hands-runs.json"].iter().any(|x| name.ends_with(x)) && f["after"].is_string() && f["after"] != "unset" {
                     f["after"] = json!("set");
                 }
                 f
@@ -683,6 +685,15 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     if let Some(free) = case.pointer("/hardware/freeGB") {
         assert_eq!(free, &json!(500), "{name}: the fake disk is 500 GB here (Machine::disk_free is a plain function)");
         machine.disk_free = |_| Some(500_000_000_000);
+    }
+    // A case where Bob runs a program (the Run Hand) finds it the way Node did: on the computer's own PATH, with the
+    // system keys Windows needs to start one. Nothing else of the real environment goes in.
+    if case.pointer("/settings/hands/run/on") == Some(&json!(true)) {
+        for k in ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "PATHEXT"] {
+            if let Ok(v) = std::env::var(k) {
+                machine.env.insert(k.to_string(), v);
+            }
+        }
     }
     let loaded = config::load(&home, &machine);
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));

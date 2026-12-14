@@ -487,7 +487,7 @@ fn run_limited(cmd: &mut Command, limit: Duration) -> Result<Output, String> {
     Ok(Output { code: status.and_then(|s| s.code()), stdout: out.join().unwrap_or_default(), stderr: err.join().unwrap_or_default(), timed_out })
 }
 
-fn kill_tree(child: &mut std::process::Child) {
+pub(crate) fn kill_tree(child: &mut std::process::Child) {
     #[cfg(unix)]
     {
         // The child leads its own process group (process_group(0)), so this ends what it started too.

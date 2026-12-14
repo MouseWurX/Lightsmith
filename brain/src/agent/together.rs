@@ -143,6 +143,9 @@ impl Answers {
 pub fn gather(env: &Env, steps: &[(String, Value, String)], answers: &Answers, usable: &dyn Fn(&str) -> bool) -> Built<Vec<Item>> {
     let mut items: Vec<Item> = Vec::new();
     for (name, args, say) in steps {
+        if matches!(name.as_str(), "run_command" | "run_recipe") {
+            return unsupported("a command on a combined card (together.js lists run_command with its exact command)");
+        }
         if !file_tools::has_check(name) || !usable(name) {
             continue;
         }
