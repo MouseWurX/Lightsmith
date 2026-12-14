@@ -1,6 +1,6 @@
 //! Jobs helpers that only add words (job-helps.js #59-61): sources under a web answer, the confidence line, and
-//! file:line links. The other helpers (steer, soft stop, time limit, receipt, run tests, ask first, remember a no,
-//! look-up cache) aren't ported yet: check_settings refuses them by name when they're on.
+//! file:line links; the time limit (flow.rs, live.rs time_check) and Stop after this step are ported too. The others
+//! (steer, receipt, run tests, ask first, remember a no, look-up cache) aren't ported yet: check_settings refuses them by name when they're on.
 
 use serde_json::Value;
 
@@ -13,6 +13,17 @@ pub const FILE_LINKS_PROMPT: &str = "When you point at a place in code, write th
 /// jobHelp: a helper is on only when its switch is exactly true.
 pub fn on(cfg: &Value, k: &str) -> bool {
     js::is_true(cfg.get("jobHelps").and_then(|h| h.get(k)))
+}
+
+/// The job time limit's minutes: Bob PR 489's defaultJobTimeoutMinutes when set (1 to 480), else the Jobs setting's.
+/// (In Bob PR 489 the override only reaches the always-on ceiling, which is off; here it sets the time limit itself.)
+pub fn time_minutes(cfg: &Value) -> i64 {
+    crate::config::job_timeout_minutes(cfg.get("defaultJobTimeoutMinutes")).unwrap_or_else(|| js::number(crate::config::clean_job_helps(cfg.get("jobHelps")).get("minutes")) as i64)
+}
+
+/// job-helps.js TIME_ASK: the card when the time is up.
+pub fn time_ask(mins: i64) -> String {
+    format!("keep going for {mins} more minutes. This job has used the {mins} minutes it was given. (Deny and I wrap up now with what I have.)")
 }
 
 /// jobHelpsPrompt: what the turn note gets after the effort line. Guest chats aren't ported, so every job is the
@@ -151,7 +162,21 @@ mod settings_tests {
         let all_off = crate::config::clean_job_helps(None);
         assert!(super::super::check_settings(&json!({ "jobHelps": all_off })).is_ok());
         assert!(super::super::check_settings(&json!({ "jobHelps": { "sources": true, "howSure": true, "fileLinks": true } })).is_ok());
-        let e = super::super::check_settings(&json!({ "jobHelps": { "steer": true, "receipt": true } })).err().map(|e| e.0).unwrap_or_default();
+        let e = super::super::check_settings(&json!({ "jobHelps": { "steer": true, "timeLimit": true, "receipt": true } })).err().map(|e| e.0).unwrap_or_default();
         assert_eq!(e, "Jobs helpers: Steer mid-job, Job receipt");
+    }
+}
+
+#[cfg(test)]
+mod time_tests {
+    use serde_json::json;
+
+    #[test]
+    fn minutes_come_from_the_override_then_the_setting() {
+        assert_eq!(super::time_minutes(&json!({})), 10);
+        assert_eq!(super::time_minutes(&json!({ "jobHelps": { "minutes": 15 } })), 15);
+        assert_eq!(super::time_minutes(&json!({ "jobHelps": { "minutes": 15 }, "defaultJobTimeoutMinutes": 30 })), 30);
+        assert_eq!(super::time_minutes(&json!({ "jobHelps": { "minutes": 20 }, "defaultJobTimeoutMinutes": 999 })), 20);
+        assert_eq!(super::time_minutes(&json!({ "defaultJobTimeoutMinutes": 2.6 })), 3);
     }
 }

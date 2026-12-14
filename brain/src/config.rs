@@ -1328,10 +1328,16 @@ fn setting_keys() -> &'static Vec<String> {
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
 /// "extraWriteRoots" is Bob PR 489's, newer than the tables.
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots"];
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots", "defaultJobTimeoutMinutes"];
 
 /// Bob PR 489 (config.js cleanExtraWriteRoots): full paths only, no control characters, under 260 characters, at most
 /// 30, each resolved to its real path (so ".." and a link are followed before anything is compared), no repeats.
+/// Bob PR 489 defaultJobTimeoutMinutes: a whole number of minutes from 1 to 480, or None.
+pub fn job_timeout_minutes(v: Option<&Value>) -> Option<i64> {
+    let n = number(v);
+    (n.is_finite() && (1.0..=480.0).contains(&n)).then(|| js::round(n) as i64)
+}
+
 pub fn clean_extra_write_roots(v: Option<&Value>) -> Value {
     let mut out: Vec<Value> = Vec::new();
     for r in js::concat_list(v.filter(|x| truthy(Some(x)))).iter().take(30) {
@@ -1402,6 +1408,17 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         out.insert("painter".into(), Value::Object(p));
     }
     set!("extraWriteRoots", clean_extra_write_roots);
+    // Bob PR 489: the job time limit's minutes, 1 to 480; anything else is dropped.
+    if has(&out, "defaultJobTimeoutMinutes") {
+        match job_timeout_minutes(out.get("defaultJobTimeoutMinutes")) {
+            Some(m) => {
+                out.insert("defaultJobTimeoutMinutes".into(), num(m as f64));
+            }
+            None => {
+                out.shift_remove("defaultJobTimeoutMinutes");
+            }
+        }
+    }
     set!("brainMode", |v: Option<&Value>| sv(if js::str_in(v, &["always"]).is_some() { "always" } else { "wake" }));
     set!("ollamaKeepAlive", |v: Option<&Value>| {
         let s = string(v);

@@ -397,6 +397,14 @@ fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
             if e["type"] == "steps" {
                 norm_steps(&mut e["list"]);
             }
+            // The job clock (job-helps.js timeCheck): its times are the job's start by the clock, so only the minutes given
+            // are compared.
+            if e["type"] == "job-clock" {
+                if let (Some(a), Some(b)) = (e["startedAt"].as_i64(), e["endsAt"].as_i64()) {
+                    e["startedAt"] = json!(0);
+                    e["endsAt"] = json!(b - a);
+                }
+            }
             for it in e.get_mut("items").and_then(Value::as_array_mut).into_iter().flatten() {
                 if it.get("at").is_some() {
                     it["at"] = json!(0);

@@ -268,10 +268,8 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         }
     }
     // Jobs helpers: sources, the confidence line and file:line links are ported; the rest refuse by name when on.
-    const HELPS_NOT_PORTED: [(&str, &str); 8] = [
+    const HELPS_NOT_PORTED: [(&str, &str); 6] = [
         ("steer", "Steer mid-job"),
-        ("softStop", "Stop after this step"),
-        ("timeLimit", "Job time limit"),
         ("receipt", "Job receipt"),
         ("runTests", "Run tests after code edits"),
         ("askFirst", "Ask before a vague job"),

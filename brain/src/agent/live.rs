@@ -1372,6 +1372,27 @@ impl Desk {
     }
 
     /// The running job's "Stop after this step" (job.stopAfter).
+    /// When the job started (job.startedAt).
+    fn started_of(&self, id: &str) -> Option<i64> {
+        self.inner.st.lock().unwrap().queue.iter().find(|j| j.id == id).and_then(|j| j.started_at)
+    }
+
+    /// job-helps.js stopAfterStep: "Stop after this step" pressed for the running job (`id` empty: whichever runs).
+    pub fn stop_after_step(&self, id: &str) -> bool {
+        let mut st = self.inner.st.lock().unwrap();
+        let Some(run) = st.running.as_ref().map(|r| r.0.clone()) else { return false };
+        if !id.is_empty() && id != run {
+            return false;
+        }
+        match st.queue.iter_mut().find(|j| j.id == run && j.state == "working") {
+            Some(j) => {
+                j.stop_after = true;
+                true
+            }
+            None => false,
+        }
+    }
+
     fn stop_after_of(&self, id: &str) -> bool {
         self.inner.st.lock().unwrap().queue.iter().any(|j| j.id == id && j.stop_after)
     }
@@ -1626,7 +1647,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), plan: Default::default(), made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -1812,6 +1833,12 @@ pub fn post_approve(b: &crate::Brain, c: &crate::Call) -> Reply {
 /// POST /api/stop (queue-routes.js): the running job stops.
 pub fn post_stop(b: &crate::Brain, _c: &crate::Call) -> Reply {
     b.desk().stop()
+}
+
+/// POST /api/stop-after { id } (job-helps.js stopAfterStep): the step running now finishes, then Bob answers.
+pub fn post_stop_after(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let id = c.body.as_ref().and_then(|v| v.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+    Reply::ok(json!({ "ok": b.desk().stop_after_step(&id) }))
 }
 
 /// GET /api/turn-changes?session= (server.js, item 238): the messages in a chat whose turn has changes to undo.
@@ -2162,6 +2189,11 @@ struct Live<'a> {
     said: std::cell::RefCell<String>,
     /// Plan before big jobs (plan.js): this job's plan card and its safety net.
     plan: PlanState,
+    /// Time spent waiting on cards this turn (waitedFor): it doesn't count toward the job's time limit.
+    waited: std::cell::Cell<i64>,
+    /// The job time limit (job-helps.js ctx.timeEnds, ctx.timeUp).
+    time_ends: Option<i64>,
+    time_up: bool,
     /// Things the last tool made that get a card in the chat besides the files its answer names (hands.js ctx.made).
     made_now: Vec<String>,
     /// Bob PR 489 (Milestone 10): the read_file reads of this job, each by its file and the part asked for, with the
@@ -2222,13 +2254,14 @@ impl Live<'_> {
 
     /// brain-asking.js approve: the card (its type and id are put in here) and the answer; Stop is a no.
     fn card(&self, card: Value) -> Built<Answer> {
-        self.card_as(card, false)
+        self.card_as(card, false, None)
     }
 
     /// An OK card; on a plan card (brain-asking.js need.planCard) words typed with the answer mean "change it first",
     /// so the card reads as not allowed.
-    fn card_as(&self, card: Value, plan: bool) -> Built<Answer> {
+    fn card_as(&self, card: Value, plan: bool, deny_after: Option<Duration>) -> Built<Answer> {
         let id = new_uuid();
+        let waited_from = (self.now)();
         let rx = (self.register)(&id);
         let mut ordered = json!({ "type": "approval", "id": id });
         for (k, v) in card.as_object().cloned().unwrap_or_default() {
@@ -2247,7 +2280,7 @@ impl Live<'_> {
                 }
                 Err(RecvTimeoutError::Disconnected) => break Answer::No,
                 Err(RecvTimeoutError::Timeout) => {
-                    if self.stop.load(Ordering::SeqCst) {
+                    if self.stop.load(Ordering::SeqCst) || deny_after.is_some_and(|d| from.elapsed() > d) {
                         break Answer::No;
                     }
                     if from.elapsed() > APPROVAL_TIMEOUT {
@@ -2259,6 +2292,7 @@ impl Live<'_> {
             }
         };
         (self.forget)(&id);
+        self.waited.set(self.waited.get() + ((self.now)() - waited_from).max(0));
         let allowed = if plan && !js::trim(&self.said.borrow()).is_empty() { Answer::No } else { allowed };
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
         self.desk.set_state("thinking", "", None, None);
@@ -2356,7 +2390,7 @@ impl Live<'_> {
             card["together"] = json!(items.iter().map(together::Item::card).collect::<Vec<_>>());
         }
         card["planCard"] = json!({ "goal": goal, "time": time, "steps": lines, "fromSystem": from_system });
-        let answer = self.card_as(card, true)?;
+        let answer = self.card_as(card, true, None)?;
         let note = js::trim(&self.said.borrow()).to_string();
         let picks = self.picks.borrow_mut().take();
         if !note.is_empty() {
@@ -2596,6 +2630,46 @@ impl Driver for Live<'_> {
 
     fn stop_after(&self) -> bool {
         self.desk.stop_after_of(&self.job)
+    }
+
+    /// job-helps.js timeCheck: the clock starts at the job's start; once the minutes are used, a card asks for more
+    /// (no answer in 2 minutes is a no). Time on cards doesn't count.
+    fn time_check(&mut self) -> Built<bool> {
+        let Some(env) = self.env.clone() else { return Ok(false) };
+        if !super::job_helps::on(&env.cfg, "timeLimit") || self.time_up {
+            return Ok(false);
+        }
+        let mins = super::job_helps::time_minutes(&env.cfg);
+        let now = || (self.now)() - self.waited.get();
+        let started = self.desk.started_of(&self.job).unwrap_or_else(now);
+        let ends = match self.time_ends {
+            Some(e) => e,
+            None => {
+                let e = started + mins * 60000;
+                self.time_ends = Some(e);
+                self.emit(json!({ "type": "job-clock", "startedAt": started, "endsAt": e }));
+                e
+            }
+        };
+        if now() < ends {
+            return Ok(false);
+        }
+        let more = self.card_as(json!({ "text": super::job_helps::time_ask(mins), "allowAll": false }), false, Some(Duration::from_secs(120)))?.allowed();
+        if more {
+            let e = (self.now)() - self.waited.get() + mins * 60000;
+            self.time_ends = Some(e);
+            self.emit(json!({ "type": "job-clock", "startedAt": started, "endsAt": e }));
+            return Ok(false);
+        }
+        self.time_up = true;
+        self.emit(json!({ "type": "job-clock", "done": true }));
+        Ok(true)
+    }
+
+    fn answered(&mut self) {
+        if self.time_ends.is_some() {
+            self.emit(json!({ "type": "job-clock", "done": true }));
+        }
     }
 
     fn carry_on(&self) -> Option<String> {

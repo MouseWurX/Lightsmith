@@ -214,6 +214,13 @@ pub trait Driver {
         false
     }
     /// "Stop after this step" (a wrap word, or the Tasks button): no more tools, he wraps up (job.stopAfter).
+    /// job-helps.js timeCheck at the top of a step: Ok(true) when the job's time limit is used up and no more time was
+    /// given (Bob wraps up).
+    fn time_check(&mut self) -> Built<bool> {
+        Ok(false)
+    }
+    /// The answer is out (job-helps.js afterAnswer's job clock).
+    fn answered(&mut self) {}
     fn stop_after(&self) -> bool {
         false
     }
@@ -786,6 +793,13 @@ impl Turn<'_> {
                 let found = if ran.is_empty() { "No step ran yet, so there is nothing found to report.".to_string() } else { format!("The steps that really ran: {}. Report only what their results say; count nothing they didn't show.", ran.join(", ")) };
                 self.msgs.push(hidden(&format!("{who} pressed \"Stop after this step\". Don't start anything new: no more tool calls. Say plainly what you did and found, what is left undone, and how to carry on. {found}")));
                 self.driver.event(json!({ "type": "announce", "text": SOFT_STOP_LINE }));
+            } else if !ctx.last_round && step > 0 && self.driver.time_check()? {
+                ctx.no_tools = true;
+                ctx.last_round = true;
+                let mins = super::job_helps::time_minutes(&env.cfg);
+                self.msgs.push(hidden(&format!("This job has used its time limit ({mins} minutes), and {who} didn't give more. No more tool calls: say plainly what you did and found, what is left, and how to carry on.")));
+            } else if step == 0 {
+                self.driver.time_check()?;
             }
             let tool_ran = self.msgs[turn_start..].iter().any(|m| m["role"] == "tool");
             if max_steps.is_some_and(|m| step + 1 >= m as isize) && tool_ran && !ctx.no_tools {
@@ -1103,6 +1117,7 @@ impl Turn<'_> {
                 self.msgs[i]["content"] = json!(format!("{c}{add}"));
             }
         }
+        self.driver.answered();
         let off = self.driver_struck();
         if !off.is_empty() && !ctx.fix_offered {
             ctx.fix_offered = true;
