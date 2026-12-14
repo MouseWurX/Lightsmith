@@ -1,0 +1,85 @@
+{
+  "id": "word-table-train",
+  "ready": true,
+  "version": "2026-12-13",
+  "waiting": "The table training program is not in this Lab yet.",
+  "stepLabel": "Train word table",
+  "lessons": "required",
+  "card": true,
+  "program": {
+    "path": "table_train.py",
+    "with": "python"
+  },
+  "args": [
+    "--full",
+    "{full}",
+    "--gguf",
+    "{gguf}",
+    "--lessons",
+    "{lessons}",
+    "--anchor-share",
+    "{anchorShare}",
+    "--lr",
+    "{lr}",
+    "--pull",
+    "{pull}",
+    "--max-len",
+    "{maxLen}",
+    "--work",
+    "{work}",
+    "--out",
+    "{out}",
+    "--report",
+    "{report}"
+  ],
+  "settings": [
+    {
+      "id": "anchorShare",
+      "label": "Plain text share",
+      "kind": "share",
+      "min": 0,
+      "max": 0.5,
+      "step": 0.05,
+      "default": 0.15,
+      "hint": "Plain text where the model is held to its old next-word odds, so only lesson-like text changes."
+    },
+    {
+      "id": "lr",
+      "label": "Learning rate",
+      "kind": "number",
+      "min": 0.0001,
+      "max": 0.01,
+      "step": 0.0001,
+      "default": 0.001,
+      "hint": "For the table rows only."
+    },
+    {
+      "id": "pull",
+      "label": "Pull to start",
+      "kind": "number",
+      "min": 0,
+      "max": 0.01,
+      "step": 0.0001,
+      "default": 0.0001,
+      "hint": "Keeps each row near its old value, so rows seen once or twice do not memorise one line."
+    },
+    {
+      "id": "maxLen",
+      "label": "Longest sample",
+      "kind": "number",
+      "min": 2048,
+      "max": 32768,
+      "step": 2048,
+      "default": 16384,
+      "unit": "tokens",
+      "hint": "Longer lessons are cut at a turn edge."
+    }
+  ],
+  "notes": [
+    "Trains only the word-pair table (per_layer_token_embd) rows the lessons read. Every other weight stays byte for byte the same, so the stock file is the exact way back.",
+    "Writes the new table into the stock GGUF at the same type, so the file runs on any llama.cpp at the same speed.",
+    "Kept only if plain-text drift stays under 0.05 KLD and the 65 held-out jobs score at least stock's. Unproven in our lab, as we have yet to test.",
+    "Qwen 4 (qwen4exp) only. Spec: Bob app/model-lab/specs/word-table-train.md (Models, 13 Dec 2026). Program: model-lab/forge/pod/table_train.py.",
+    "Needs one 80 GB graphics card (frozen backbone in FP8, table in CPU RAM). On a smaller card the fit check stops it; rent the card through the Forge."
+  ]
+}

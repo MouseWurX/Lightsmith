@@ -50,6 +50,7 @@ Until `ready` is true the page shows "Waiting for the recipe" with the spec's `w
 | Method | Fields |
 |---|---|
 | heal | `squeezed` (the build job's file), `full` (the model it was made from), `lessons` (lessons.jsonl path), `out` (`<squeezed>-healed.gguf` beside it), `report`, `work` (a folder for the program), `name` |
+| word-table-train | `full` (the BF16 safetensors folder), `gguf` (the stock file), `lessons` (lessons.jsonl; val.jsonl beside it is the early-stop set), `out` (the trained GGUF), `report`, `work`, `name` |
 | wicktrim | `model` (the full-size file), `budgetGB`, `budgetBytes` (GB x 1024^3), `against` (`bf16` or `q8_0`), `cuts` (`true`/`false`), `lessons`, `out` (a folder for the WQH files), `report`, `work`, `name` |
 
 ## What the program does
