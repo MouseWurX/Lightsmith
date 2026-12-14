@@ -95,7 +95,13 @@ function Api-Job([string]$id) {
 # Everything using this PC, queued or not: the GPU lock, GPU users, the biggest RAM users.
 $lockPath = Join-Path (Split-Path -Parent $QueueDir) 'bob-test-lock.txt'
 $cfgFile2 = Join-Path $QueueDir 'queue-config.json'
-if (Test-Path -LiteralPath $cfgFile2) { $c2 = Get-Content -LiteralPath $cfgFile2 -Raw | ConvertFrom-Json; if ($c2.PSObject.Properties['lock_path'] -and $c2.lock_path) { $lockPath = [string]$c2.lock_path } }
+$reserveRam = 3; $reserveDisk = 10   # the runner's floors (same defaults as runner.ps1), drawn on the bars
+if (Test-Path -LiteralPath $cfgFile2) {
+    $c2 = Get-Content -LiteralPath $cfgFile2 -Raw | ConvertFrom-Json
+    if ($c2.PSObject.Properties['lock_path'] -and $c2.lock_path) { $lockPath = [string]$c2.lock_path }
+    if ($c2.PSObject.Properties['reserve_ram_gb']) { $reserveRam = [double]$c2.reserve_ram_gb }
+    if ($c2.PSObject.Properties['reserve_disk_gb']) { $reserveDisk = [double]$c2.reserve_disk_gb }
+}
 $smi = $null
 foreach ($cand in @("$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe")) { if (Test-Path -LiteralPath $cand) { $smi = $cand; break } }
 
@@ -127,7 +133,13 @@ function Api-Machine {
     $list = @($list | Sort-Object { if ($null -ne $_.vram_gb) { 0 } else { 1 } }, { - $_.ram_gb })
     Add-Type -AssemblyName Microsoft.VisualBasic
     $ci = New-Object Microsoft.VisualBasic.Devices.ComputerInfo
-    return [ordered]@{ lock = $lock; lock_path = $lockPath; gpu = $gpu; available_ram_gb = [math]::Round($ci.AvailablePhysicalMemory / 1GB, 1); total_ram_gb = [math]::Round($ci.TotalPhysicalMemory / 1GB, 1); processes = $list }
+    # Fixed drives (DriveType 3), for the disk bars.
+    $disks = @(foreach ($d in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -Property DeviceID, FreeSpace, Size, VolumeName)) {
+        if (-not $d.Size) { continue }
+        [ordered]@{ drive = $d.DeviceID; label = [string]$d.VolumeName; free_gb = [math]::Round($d.FreeSpace / 1GB, 1); total_gb = [math]::Round($d.Size / 1GB, 1) }
+    })
+    return [ordered]@{ lock = $lock; lock_path = $lockPath; gpu = $gpu; available_ram_gb = [math]::Round($ci.AvailablePhysicalMemory / 1GB, 1); total_ram_gb = [math]::Round($ci.TotalPhysicalMemory / 1GB, 1)
+        reserve_ram_gb = $reserveRam; reserve_disk_gb = $reserveDisk; disks = $disks; processes = $list }
 }
 
 # Stops one process and everything it started. Refuses Windows' own and the queue's own processes.
@@ -151,7 +163,8 @@ function Send([System.IO.Stream]$s, [int]$code, [string]$type, [string]$body) {
 }
 function Json($o) { return ($o | ConvertTo-Json -Depth 8 -Compress) }
 
-$page = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'panel.html') -Raw -Encoding UTF8
+# The page is read on every visit, so a new panel.html shows on the next reload with no restart.
+$pagePath = Join-Path $PSScriptRoot 'panel.html'
 
 function Handle([System.Net.Sockets.TcpClient]$client) {
     $client.ReceiveTimeout = 1000
@@ -174,7 +187,7 @@ function Handle([System.Net.Sockets.TcpClient]$client) {
     $hostH = ''; if ($headers.ContainsKey('host')) { $hostH = $headers['host'] }
     if ($hostH -ne "127.0.0.1:$Port" -and $hostH -ne "localhost:$Port") { Send $s 403 'text/plain' 'forbidden'; return }
 
-    if ($method -eq 'GET' -and $path -eq '/') { Send $s 200 'text/html' $page; return }
+    if ($method -eq 'GET' -and $path -eq '/') { Send $s 200 'text/html' (Read-Text $pagePath); return }
     if ($method -eq 'GET' -and $path -eq '/api/state') { Send $s 200 'application/json' (Json (Api-State)); return }
     if ($method -eq 'GET' -and $path -eq '/api/machine') { Send $s 200 'application/json' (Json (Api-Machine)); return }
     if ($method -eq 'GET' -and $path -eq '/api/job') {

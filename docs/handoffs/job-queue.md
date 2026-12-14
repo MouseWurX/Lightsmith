@@ -37,6 +37,22 @@ flag), every job's project, thread, time entered, input and live output, stop/ca
 GPU use, RAM, the lock holder (Release) and every process using the GPU or the most RAM, queued or not, with Stop.
 Jobs must now name `project` and `thread`.
 
+## Dashboard redesign (asked Dec 14, 2026)
+
+The owner said the queue was lost in the middle of a long page and one queued job sat against a huge finished list.
+Branch `claude/project-thread-kwoewo`. The page now leads with GPU, graphics memory, RAM and disk tiles (bars with the
+queue's floors marked, 10-minute line charts kept in the page), then Running and Queued side by side (progress against
+estimate and limit, position and why each waits), then processes using the machine (six, Show all), then Finished
+collapsed to a strip chart plus five per page with All / Failed / Refused tabs. Click a job for a side card with its
+actions and live output. Stop, Cancel and Release lock take two presses (no browser dialogs). `Api-Machine` adds
+`disks`, `reserve_ram_gb`, `reserve_disk_gb`; the page copes with an older panel that lacks them. `panel.ps1` now reads
+`panel.html` on each visit.
+
+Tested: the page against a mock API with sample data in headless Chromium, dark and light, no console errors, card
+open and close, tabs and pages. Screenshots in project files `job-queue-dashboard/`. Not yet checked in the app on the
+desktop: needs `panel.html` and `panel.ps1` copied into the live queue folder and the panel process restarted once
+(not the runner). `panel.ps1` was not run here (no PowerShell in the cloud box).
+
 ## Code map
 
 `tools/job-queue/MAP.md` (runner.ps1 functions, install/uninstall, test.ps1).
