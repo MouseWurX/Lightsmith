@@ -33,6 +33,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("files-move-undo", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("files-tidy-zip", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("free-run-files", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("files-folder-offer", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),

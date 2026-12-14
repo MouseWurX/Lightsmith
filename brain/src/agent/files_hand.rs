@@ -1031,6 +1031,85 @@ pub fn prompt_part(env: &Env) -> Built<String> {
     Ok(format!(" Files: only in {shown}. To undo a file job, call undo_files; it keeps the record, so don't answer from memory."))
 }
 
+// ---------------------------------------------------------------- the Add it card (folder-offer.js)
+
+/// folder-offer.js FOLDER_REFUSED: an error that says the path is outside the ticked folders.
+pub fn folder_refused(why: &str) -> bool {
+    why.starts_with("I can only work with files in:") || why.starts_with("I can only save in:") || why.starts_with("No folders are ticked for the Files Hand")
+}
+
+fn fo_norm(p: &str) -> String {
+    js::ps(&js::resolve(Path::new(p))).trim_end_matches(['/', '\\']).to_lowercase()
+}
+
+fn fo_inside(roots: &[String], p: &str) -> bool {
+    let b = fo_norm(p);
+    roots.iter().any(|r| {
+        let a = fo_norm(r);
+        b == a || b.starts_with(&format!("{a}{}", std::path::MAIN_SEPARATOR)) || b.starts_with(&format!("{a}\\")) || b.starts_with(&format!("{a}/"))
+    })
+}
+
+/// folder-offer.js refusedFolder: the nearest folder that exists above (or at) the first full path in the call that
+/// isn't inside a ticked folder. Never a drive or the top of the disk, never a folder in `never`.
+pub fn refused_folder(args: &Value, roots: &[String], never: &[String]) -> String {
+    fn walk(v: &Value, d: usize, out: &mut Vec<String>) {
+        if d > 2 {
+            return;
+        }
+        match v {
+            Value::String(s) => out.push(js::trim(s).to_string()),
+            Value::Array(a) => a.iter().for_each(|x| walk(x, d + 1, out)),
+            Value::Object(o) => o.values().for_each(|x| walk(x, d + 1, out)),
+            _ => {}
+        }
+    }
+    let mut vals = Vec::new();
+    walk(args, 0, &mut vals);
+    let is_abs = |p: &str| has_drive(p) || p.starts_with('/') || p.starts_with("\\\\");
+    for v in vals {
+        if v.is_empty() || js::len16(&v) > 400 || !is_abs(&v) || fo_inside(roots, &v) {
+            continue;
+        }
+        let mut f = v.trim_end_matches(['/', '\\']).to_string();
+        for _ in 0..40 {
+            if f.is_empty() || is_dir(Path::new(&f)) {
+                break;
+            }
+            let up = js::ps(&parent(Path::new(&f)));
+            if up == f {
+                f.clear();
+                break;
+            }
+            f = up;
+        }
+        let top = |p: &str| {
+            let pb = Path::new(p);
+            pb.parent().is_none() || (p.len() <= 3 && p.as_bytes().get(1) == Some(&b':'))
+        };
+        if f.is_empty() || top(f.trim_end_matches(['/', '\\'])) || f.trim_end_matches(['/', '\\']).is_empty() {
+            continue;
+        }
+        if fo_inside(never, &f) {
+            continue;
+        }
+        return f;
+    }
+    String::new()
+}
+
+/// The folders refusedFolder may offer, and those it never offers: the ticked ones, and read-only and Bob's own.
+pub fn offer_roots(env: &Env) -> Option<(Vec<String>, Vec<String>)> {
+    let m = env.machine.as_ref()?;
+    let roots = hands::hands_roots(&Cx { cfg: &env.cfg, m, config_file: env.home.config_file.clone() });
+    let mut never = hands::read_only_roots(&env.cfg);
+    let data = js::string_or_empty(env.cfg.get("dataDir"));
+    if !data.is_empty() {
+        never.push(data);
+    }
+    Some((roots, never))
+}
+
 /// The ids of a card's ticked rows, as the approve call sends them.
 pub fn picked_of(rows: &[Value]) -> Vec<String> {
     rows.iter().map(|r| js::string(Some(r))).collect()

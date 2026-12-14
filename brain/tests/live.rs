@@ -817,6 +817,8 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
         };
         if let Some(r) = &reply {
+            // A path in the answer (the Add it card's folder) reads with the home folder as <HOME>.
+            let r = &scrub(r, &root_s);
             if Some(r) != turn.get("reply") {
                 return Err(format!("{name} turn {i}: answered\n  want {}\n  got  {r}", turn.get("reply").cloned().unwrap_or(Value::Null)));
             }

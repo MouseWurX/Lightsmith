@@ -268,6 +268,8 @@ pub struct Offer {
     pub plan: Option<Value>,
     pub job: Option<String>,
     pub at: i64,
+    /// The Add it card (folder-offer.js): the folder it adds to the Hands folders.
+    pub folder: Option<String>,
 }
 
 /// SetupOffers.add: cards older than a day go first.
@@ -1861,6 +1863,24 @@ pub fn post_setup_answer(b: &crate::Brain, c: &crate::Call) -> Reply {
         crate::logbook::log(&s.cfg, "setup", "Not now");
         return Reply::ok(json!({ "ok": true, "done": "none" }));
     }
+    // The Add it card: the folder joins the Hands folders and the job carries on.
+    if let Some(folder) = o.folder {
+        let h = crate::hands::settings(&s.cfg);
+        let mut next = js::spread(Some(&h));
+        let mut list = h.get("folders").and_then(Value::as_array).cloned().unwrap_or_default();
+        list.push(json!(folder));
+        next.insert("folders".into(), Value::Array(list));
+        let next = crate::config::clean_hands(&Value::Object(next));
+        if s.save(&json!({ "hands": next })).is_ok() {
+            desk.broadcast(json!({ "type": "hands", "settings": next }));
+        }
+        crate::logbook::log(&s.cfg, "setup", &format!("added {folder} to the Hands folders (your click)"));
+        if let Some(job) = &o.job {
+            desk.carry_on_now(job, &format!("[Bob note, not from the user: the user added {folder} to your folders for this. Do what they asked.]"));
+        }
+        desk.broadcast(json!({ "type": "settings-changed" }));
+        return Reply::ok(json!({ "ok": true, "done": "folder", "folder": folder }));
+    }
     let Some(sw) = o.sw else {
         return match o.plan {
             Some(plan) => setup_plan(b, desk, &s.cfg, &plan, o.job.as_deref()),
@@ -2297,6 +2317,26 @@ impl Live<'_> {
         self.emit(ev);
     }
 
+    /// brain-setup-offers.js offerFolder: the Add it card for the folder a refused path is in, once a turn per folder.
+    /// The words go after the tool's error.
+    fn offer_folder(&mut self, env: &Env, args: &Value) -> String {
+        let who = super::who(&env.cfg);
+        let Some((roots, never)) = super::files_hand::offer_roots(env) else { return String::new() };
+        let folder = super::files_hand::refused_folder(args, &roots, &never);
+        if folder.is_empty() {
+            return String::new();
+        }
+        let key = format!("folder:{}", folder.to_lowercase());
+        if self.offered.contains(&key) {
+            return format!(" The card to add {folder} is already under the chat. Don't try another way round.");
+        }
+        self.offered.push(key);
+        let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: None, job: Some(self.job.clone()), at: (self.now)(), folder: Some(folder.clone()) });
+        self.emit(json!({ "type": "offer-setup", "id": id, "need": "folder", "kind": "folder", "folder": folder, "where": "Settings, Hands", "carryOn": true }));
+        format!(" A card under the chat now asks {who} to add {folder} to your folders. Tell {who} in one line that this folder isn't on your list yet and one press adds it, then you carry on. Don't call offer_setup, and don't try another way round.")
+    }
+
     /// brain-setup-offers.js offerSetup for a setting (setup-offer.js switchFor). Things to download (NEEDS) aren't
     /// ported: the model shop isn't in Rust.
     fn offer_setup(&mut self, env: &Env, args: &Value) -> Built<Result<String, String>> {
@@ -2338,7 +2378,7 @@ impl Live<'_> {
         let folders = hand == Some("files") && cfg.pointer("/hands/folders").and_then(Value::as_array).is_none_or(|a| a.is_empty());
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(what.clone());
-        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: Some(what.clone()), plan: None, job: Some(self.job.clone()), at: (self.now)(), folder: None });
         self.emit(json!({ "type": "offer-setup", "id": id, "need": what, "kind": "switch", "name": sw.name, "where": place, "what": can, "privacy": privacy, "free": free, "folders": folders, "carryOn": true }));
         let then = if folders { " (then they tick folders in Settings, Hands)" } else { "" };
         Ok(Ok(format!("Not on yet: \"{}\" stays off until {who} presses Switch it on on the card under this chat{then}. Say what it does in one line; the job carries on after the press. Don't say it's on.", sw.name)))
@@ -2355,7 +2395,7 @@ impl Live<'_> {
         }
         let id: String = random_bytes(6).iter().map(|b| format!("{b:02x}")).collect();
         self.offered.push(n.key.to_string());
-        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), job: Some(self.job.clone()), at: (self.now)() });
+        add_offer(self.offers, Offer { id: id.clone(), sw: None, plan: Some(plan.clone()), job: Some(self.job.clone()), at: (self.now)(), folder: None });
         let or = |k: &str, d: Value| plan.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or(d);
         self.emit(json!({
             "type": "offer-setup", "id": id, "need": n.key, "kind": plan["kind"], "say": n.say, "what": n.what,
@@ -2823,7 +2863,13 @@ impl Live<'_> {
                 Ok(n) => n,
                 // A check that refuses throws in Node: the call ends there, with no step in "How I got here" and
                 // nothing saved, so the turn isn't marked changed.
-                Err(why) => return Ok(Ran { text: format!("Error: {why}"), ok: Some(false), ..Default::default() }),
+                Err(why) => {
+                    let mut text = format!("Error: {why}");
+                    if super::files_hand::folder_refused(&why) {
+                        text.push_str(&self.offer_folder(&env, &args));
+                    }
+                    return Ok(Ran { text, ok: Some(false), ..Default::default() });
+                }
             };
             if after_outside {
                 need = match need {
@@ -2936,6 +2982,8 @@ impl Live<'_> {
         }
         let mut text = match ran {
             Ok(t) => t,
+            // Nov 18: a path outside the ticked folders puts the Add it card under the chat.
+            Err(m) if super::files_hand::folder_refused(&m) => format!("Error: {m}{}", self.offer_folder(&env, &args)),
             Err(m) => format!("Error: {m}"),
         };
         // verify.js afterTool: a saved file is read back.
