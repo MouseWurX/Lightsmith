@@ -30,10 +30,6 @@ const APPROVAL_TIMEOUT: Duration = Duration::from_secs(600);
 /// The words a stopped turn ends with (brain-turns.js startTurn).
 const STOPPED_LINE: &str = "\n\n*(Stopped.)*";
 const SAID_NO: &str = "The user said no. Do not try again; say it is fine and ask what to do instead.";
-/// llamacpp.js TEXT_CALL_START: a reply that starts like a tool call written as text is held back.
-fn text_call_start(s: &str) -> bool {
-    s.starts_with('{') || s.starts_with("```") || s.starts_with("<tool_call>") || s.starts_with("<|")
-}
 
 /// Bob's own engine as the loop sees it (brain-loading.js ensureModel, llamacpp.js).
 pub trait Link: Send + Sync {
@@ -2533,7 +2529,8 @@ impl Driver for Live<'_> {
                 match held {
                     None => {
                         if !js::trim(&content).is_empty() {
-                            if text_call_start(content.trim_start_matches(js::is_js_space)) {
+                            // Bob PR 489's looksLikeTextCall: also a short sentence followed by a call.
+                            if super::text_calls::looks_like_text_call(&content) {
                                 held = Some(true);
                             } else {
                                 held = Some(false);
@@ -2581,8 +2578,22 @@ impl Driver for Live<'_> {
             Err(Fail::Lost(why)) => return unsupported(format!("an engine that was lost mid-reply ({why}; Node loads it again and asks once more)")),
             Err(Fail::Server(why)) => return unsupported(format!("an error from the engine ({why})")),
         };
-        if held == Some(true) {
-            return unsupported("a reply that starts like a tool call written as text (llamacpp.js textCalls)");
+        // A call written as text (llamacpp.js textCalls, as Bob PR 489 hardened it): run it as a real call. A held reply
+        // that holds none is shown now.
+        let mut got = got;
+        if got.calls.is_empty() && tools_on {
+            let names: std::collections::HashSet<String> = offered.iter().cloned().collect();
+            if let Some((calls, kept)) = super::text_calls::text_calls(&got.content, &names) {
+                got.calls = calls.into_iter().enumerate().map(|(i, (name, args))| (Some(format!("call_text_{i}")), name, args.to_string())).collect();
+                got.content = kept;
+            } else if held == Some(true) {
+                if got.content.contains("<|") {
+                    got.content = super::text_calls::clean_harmony(&got.content);
+                }
+                emit(json!({ "type": "token", "text": got.content }));
+            }
+        } else if held == Some(true) && !got.content.is_empty() {
+            emit(json!({ "type": "token", "text": got.content }));
         }
         if got.finish == "length" {
             return unsupported("a reply cut at the length limit");

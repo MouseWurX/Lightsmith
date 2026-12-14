@@ -345,6 +345,8 @@ struct Ctx {
     /// The groups this run's calls belong to (runOn's `used`): they stay for the chat's next messages.
     used: Vec<String>,
     retrying: bool,
+    /// Bob PR 489: times a call written as XML that never ran was asked again (twice at most).
+    leak_retries: u8,
     wrapped: bool,
     claim_checked: bool,
     observe_checked: bool,
@@ -395,6 +397,7 @@ impl Ctx {
             soft_stopped: false,
             used: Vec::new(),
             retrying: false,
+            leak_retries: 0,
             wrapped: false,
             claim_checked: false,
             observe_checked: false,
@@ -827,6 +830,15 @@ impl Turn<'_> {
                     self.driver.event(json!({ "type": "token", "text": line }));
                     reply["content"] = json!(line);
                 }
+            }
+            // Bob PR 489 (brain-run-on.js): a tool call written as XML that never became a real call leaked into the reply
+            // as text: ask again, twice at most.
+            if !ctx.no_tools && calls_of(&reply).is_none() && ctx.leak_retries < 2 && super::text_calls::leaked_xml(reply["content"].as_str().unwrap_or("")) {
+                ctx.leak_retries += 1;
+                self.msgs.push(reply);
+                self.msgs.push(hidden(super::text_calls::LEAK_NOTE));
+                ctx.retrying = true;
+                continue;
             }
             self.msgs.push(reply);
             let mut ri = Some(self.msgs.len() - 1);
