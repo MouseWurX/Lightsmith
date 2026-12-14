@@ -717,6 +717,8 @@ struct Inner {
     lab: Mutex<Option<Arc<dyn super::lab_tools::LabDoor>>>,
     /// The way to outside programs (Windows' Recycle Bin through PowerShell for the Files Hand), where the app gives one.
     outside: Mutex<Option<Arc<dyn crate::outside::Outside>>>,
+    /// The Office Hand's helpers (LibreOffice, FFmpeg, the system's picture converter); tests pass a replay.
+    office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -728,7 +730,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -805,6 +807,11 @@ impl Desk {
     /// Node keeps it at module level; a fresh one in a test, as a fresh Node has).
     pub fn set_web(&self, fetch: Arc<dyn crate::outside::Fetch>, state: Arc<Mutex<super::web::State>>) {
         *self.inner.web.lock().unwrap() = Some((fetch, state));
+    }
+
+    /// The Office Hand's helpers (tests: a replay of Bob's recording). Without one, the real programs run.
+    pub fn set_office(&self, run: Arc<dyn super::office_hand::OfficeRun>) {
+        *self.inner.office.lock().unwrap() = Some(run);
     }
 
     /// The way to outside programs (the brain's in the app).
@@ -2827,11 +2834,16 @@ impl Live<'_> {
         // The Run Hand's tools ask on a card of their own too, with the exact command and folder on it (hands_run.rs).
         let run_hand = matches!(name.as_str(), "run_command" | "run_recipe");
         let files_hand = matches!(name.as_str(), "file_hands" | "undo_files");
-        let checked = file_tools::has_check(&name) || run_hand || files_hand;
+        let office_hand = matches!(name.as_str(), "convert_file" | "office_make" | "office_edit");
+        let checked = file_tools::has_check(&name) || run_hand || files_hand || office_hand;
         let outside_way = self.desk.inner.outside.lock().unwrap().clone();
         let fx = super::files_hand::Fx::new(&env, (self.now)(), outside_way.as_deref());
+        let office_way: Arc<dyn super::office_hand::OfficeRun> = self.desk.inner.office.lock().unwrap().clone().unwrap_or_else(|| Arc::new(super::office_hand::Real));
+        let ox = super::office_hand::Ox::new(&env, (self.now)(), office_way, self.stop);
         // The Files Hand's plan, made by its check and done as it was shown (hands.js ctx.handsPlan).
         let mut hands_plan: Option<super::files_hand::Plan> = None;
+        // The Office Hand's plan, the same way (hands-office.js ctx.officePlan, officeMake, officeEdit).
+        let mut office_plan: Option<super::office_hand::Plan> = None;
         let after_outside = self.outside_read;
         let mut extra = Value::Null;
         if checked || (after_outside && KEEPS_FOR_LATER.contains(&name.as_str())) {
@@ -2843,6 +2855,17 @@ impl Live<'_> {
                         hands_plan = Some(p);
                         extra = x;
                         Ok(Some(file_tools::Need { text, diff: None }))
+                    }
+                    Err(e) => Err(e),
+                }
+            } else if office_hand {
+                match super::office_hand::check(ox.as_ref().map_err(|e| e.clone())?, &name, &args) {
+                    Ok((p, c)) => {
+                        office_plan = Some(p);
+                        Ok(c.map(|(text, x)| {
+                            extra = x;
+                            file_tools::Need { text, diff: None }
+                        }))
                     }
                     Err(e) => Err(e),
                 }
@@ -2882,6 +2905,7 @@ impl Live<'_> {
                 "run_command" => Some(super::hands_run::approval_group(&args)),
                 "run_recipe" => Some(super::hands_run::recipe_group(&args)),
                 "file_hands" | "undo_files" => Some("files".to_string()),
+                "convert_file" | "office_make" | "office_edit" => Some("office".to_string()),
                 n => file_tools::approval_group(n).map(str::to_string),
             };
             // Skip approvals: the tool's own check still refuses what it must (above), but nothing asks.
@@ -2962,6 +2986,31 @@ impl Live<'_> {
                 r
             }
             "undo_files" => super::files_hand::undo_run(fx.as_ref().map_err(|e| e.clone())?, &args),
+            "convert_file" | "office_make" | "office_edit" | "office_read" => {
+                let ox = ox.as_ref().map_err(|e| e.clone())?;
+                let mut made = Vec::new();
+                let r = match name.as_str() {
+                    "office_read" => super::office_hand::run_read(ox, &args),
+                    n => {
+                        let plan = match office_plan.take() {
+                            Some(p) => Ok(p),
+                            None => match n {
+                                "convert_file" => super::office_hand::plan_convert(ox, &args),
+                                "office_make" => super::office_hand::plan_make(ox, &args),
+                                _ => super::office_hand::plan_edit(ox, &args),
+                            },
+                        };
+                        let picked = self.rows.borrow_mut().take();
+                        plan.and_then(|p| match n {
+                            "convert_file" => super::office_hand::run_convert(ox, &p, &args, picked.as_deref(), &mut made),
+                            "office_make" => super::office_hand::run_make(ox, &p, &mut made),
+                            _ => super::office_hand::run_edit(ox, &p, &mut made),
+                        })
+                    }
+                };
+                self.made_now = made;
+                r
+            }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
             "web_search" | "fetch_page" => self.web(&env, &name, &args)?,

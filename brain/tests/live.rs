@@ -291,6 +291,32 @@ impl lightsmith_brain::outside::Fetch for FakeWeb {
     }
 }
 
+/// LibreOffice as the recording saw it (fake-pc.mjs's office log, `officeRan`): each job must be the one Bob sent, in
+/// order; the files it made are written back from the recording and its answer is replayed. Nothing is started.
+struct FakeOffice {
+    ran: Vec<Value>,
+    next: Mutex<usize>,
+}
+
+impl lightsmith_brain::agent::office_hand::OfficeRun for FakeOffice {
+    fn uno(&self, _o: &lightsmith_brain::agent::office_hand::Office, _profile: &Path, job: &Value, _stop: &std::sync::atomic::AtomicBool, _timeout: Duration) -> Result<lightsmith_brain::agent::office_hand::Done, lightsmith_brain::agent::office_hand::Cut> {
+        let mut n = self.next.lock().unwrap();
+        let Some(rec) = self.ran.get(*n) else { panic!("an office job the recording hasn't: {job}") };
+        *n += 1;
+        assert_eq!(job, &rec["job"], "office job {} differs from Node's", *n);
+        for m in rec["made"].as_array().into_iter().flatten() {
+            let p = PathBuf::from(m["path"].as_str().unwrap_or(""));
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, lightsmith_brain::crypto::base64_decode(m["base64"].as_str().unwrap_or(""))).unwrap();
+        }
+        Ok(lightsmith_brain::agent::office_hand::Done { code: Some(0), stdout: rec["out"].as_str().unwrap_or("").to_string(), stderr: String::new() })
+    }
+
+    fn program(&self, exe: &str, _args: &[String], _env: &[(String, String)], _stop: &std::sync::atomic::AtomicBool, _timeout: Duration) -> Result<lightsmith_brain::agent::office_hand::Done, lightsmith_brain::agent::office_hand::Cut> {
+        panic!("{exe}: the recording ran no other helper")
+    }
+}
+
 struct FakeLink {
     port: u16,
     secs: u64,
@@ -696,6 +722,12 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
             }
         }
     }
+    // An Office Hand case finds "LibreOffice" at a stand-in file; its jobs are replayed (FakeOffice).
+    if case.get("officeRan").is_some() {
+        let soffice = root.join("soffice");
+        std::fs::write(&soffice, "").unwrap();
+        machine.env.insert("BOB_SOFFICE".into(), soffice.display().to_string());
+    }
     let loaded = config::load(&home, &machine);
     let secs = lightsmith_brain::engine::Engines::default().main.estimate_load(&loaded, cfg["models"]["bob"].as_str().unwrap_or(""));
 
@@ -717,6 +749,10 @@ fn run_in(case: &Value, name: &str, root: &Path, default_clock: &str) -> Result<
     let web = Arc::new(FakeWeb { pages: case.get("web").cloned().unwrap_or(json!({})), used: Mutex::new(Default::default()), asked: Mutex::new(Vec::new()) });
     if case.get("web").is_some() {
         desk.set_web(web.clone(), Arc::new(Mutex::new(lightsmith_brain::agent::web::State::default())));
+    }
+    if let Some(ran) = case.get("officeRan") {
+        let ran: Value = serde_json::from_str(&serde_json::to_string(ran).unwrap().replace("<HOME>", serde_json::to_string(&root_s).unwrap().trim_matches('"'))).unwrap();
+        desk.set_office(Arc::new(FakeOffice { ran: ran.as_array().cloned().unwrap_or_default(), next: Mutex::new(0) }));
     }
     // The routes a `post` turn sends, on a Brain whose desk is this one.
     let brain = Brain::with_machine(home.clone(), machine.clone());

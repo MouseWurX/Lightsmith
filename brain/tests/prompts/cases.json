@@ -5087,6 +5087,97 @@
           "content": "Moved a.txt into Downloads."
         }
       ]
+    },
+    "office-hand": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "office": true,
+      "files": {
+        "inn/bob/settings.json": {
+          "hands": {
+            "enabled": true,
+            "office": {
+              "on": true
+            },
+            "folders": [
+              "<HOME>/home/Docs"
+            ]
+          }
+        },
+        "Docs/notes.txt": "Hello office\n"
+      },
+      "turns": [
+        {
+          "text": "Make a short Word report in Docs, read it back, turn it into a PDF, then change Hello to Hi in it.",
+          "effort": "low",
+          "approve": "all"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "office_make",
+              "arguments": {
+                "kind": "writer",
+                "path": "<HOME>/home/Docs/report.docx",
+                "text": "# Report\n\nHello from the test.\n\n- one\n- two\n"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "office_read",
+              "arguments": {
+                "path": "<HOME>/home/Docs/report.docx"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_c",
+              "name": "convert_file",
+              "arguments": {
+                "paths": [
+                  "<HOME>/home/Docs/report.docx"
+                ],
+                "to": "pdf"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "office_edit",
+              "arguments": {
+                "path": "<HOME>/home/Docs/report.docx",
+                "changes": [
+                  {
+                    "op": "replace",
+                    "find": "Hello",
+                    "replace": "Hi"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Made the report, read it, saved a PDF and changed Hello to Hi."
+        }
+      ]
     }
   }
 }

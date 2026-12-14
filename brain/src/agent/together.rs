@@ -149,6 +149,9 @@ pub fn gather(env: &Env, steps: &[(String, Value, String)], answers: &Answers, u
         if matches!(name.as_str(), "file_hands" | "undo_files") {
             return unsupported("a file job on a combined card (together.js lists its plan rows)");
         }
+        if matches!(name.as_str(), "convert_file" | "office_make" | "office_edit") {
+            return unsupported("an Office job on a combined card (together.js lists its plan rows)");
+        }
         if !file_tools::has_check(name) || !usable(name) {
             continue;
         }

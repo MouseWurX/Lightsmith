@@ -23,6 +23,7 @@ port, one pull request at a time, so a real home stops hitting those refusals.
 | Files Hand: file_hands (move, copy, rename, tidy, zip, unzip, recycle, delete, and make_folder, read_only, writable while their More tools switches are on), undo_files, the plan card with rows to tick, the journal (hands-journal.json), the Files part of the Hands line, made cards for copies and zips; older failed Hand results shown as possibly out of date (staleHandErrors) | `brain/src/agent/files_hand.rs`; `brain/src/zip.rs` (collect, write_zip); `brain/src/recycle.rs` (recycle_with, no Brain needed); live.rs `tool_now` and `approve` (rows); flow.rs `stale_hand_errors` | files-move-undo, files-tidy-zip |
 | read_file: long files in parts, find, the lines around a line, the notes for documents, old Office files and binary files; the folders ticked for Hands readable while the Files or Sort Hand is on | `brain/src/agent/run_tools.rs` `read_file`, `lines_around`, `readable_roots`; `web.rs` `piece_of` | read-file-parts, read-file-hands |
 | Work without asking (Hands `free`): its line in the system prompt with the hard limits switched off, no cards, and the auto-approved event Node sends for each step done without asking | `hands_run.rs` `hands_prompt`, `limits_line`; live.rs `tool_now` | free-run-files |
+| Office Hand: convert_file (documents through LibreOffice, pictures with PowerShell on Windows, sips on a Mac and FFmpeg elsewhere, sound and video with FFmpeg), office_read, office_make (no card for a new document in the own Documents folder), office_edit (backup first, macro files only as a copy), the Office part of the Hands line. LibreOffice runs through Bob's own helper, brain/data/office-uno.py (the same file, built in), one job at a time, in its own process group so Stop and the 3-minute limit end it whole | `brain/src/agent/office_hand.rs`; `brain/data/office-uno.py`; live.rs `tool_now` (plan, card, run; `Desk::set_office`); hands_run.rs `hands_prompt` | office-hand (recorded with real LibreOffice; tests/live.rs replays its jobs through FakeOffice) |
 | The Add it card: a path outside the ticked folders (Files Hand, write_file's "I can only save in:") puts a card under the chat that adds the folder to Hands, and the job carries on after the press (POST /api/setup/answer) | `files_hand.rs` `refused_folder`, `folder_refused`; live.rs `offer_folder`, `post_setup_answer` | files-folder-offer |
 
 Bob PR 489's output cap and Visual Studio folders came with the Run Hand (see [bob-489-port.md](bob-489-port.md)).
@@ -32,14 +33,18 @@ differ in size by a few bytes while holding the same files; the print action is 
 Sort and rename's folder pruning is not ported (that Hand is still refused).
 
 Still refused around these Hands: any other Hand switched on, "Allow this here for today",
-Strict offline commands and No internet (commands kept off the internet), and run_command, file_hands or undo_files inside ask_together.
+Strict offline commands and No internet (commands kept off the internet), and run_command, file_hands, undo_files,
+convert_file, office_make or office_edit inside ask_together.
+
+Office Hand checks: the recorded case covers office_make, office_read, convert_file to PDF and office_edit replace on a
+Word file. Pictures, sound and video were not recorded (only unit tests of the FFmpeg and sips lines); the real
+LibreOffice helper was run once here by hand (make and convert, both answered ok, no LibreOffice left running).
 
 ## Still to port (in this order unless the owner says otherwise)
 
 | Part | Node | Why it matters |
 |---|---|---|
 | read_file at Bob PR 489's size (800 lines, 32,000 characters, find without case) | tools.js after PR 489 | coding jobs read big files |
-| Office Hand: office_read, office_make, office_edit, convert_file | office.js | documents |
 | Settings still refused by check_settings: house style, jobs helpers, quarantine, plan first, relevant memories, read first | mod.rs check_settings | a real home has these on |
 | Browser, Apps, MCP, Schedules, Security, Maker, Routines, Tool packs Hands | hands-*.js | the rest of Bob's Hands |
 | email, calendar, pictures, music, video tools | tools.js, painter | everyday tools |
@@ -51,6 +56,6 @@ None of this has run on a real model in the app yet. The first real check is the
 
 ## Code map locations
 
-- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs, files_hand.rs, live.rs, prompt.rs, flow.rs.
+- [brain/src/agent/MAP.md](../../brain/src/agent/MAP.md): hands_run.rs, files_hand.rs, office_hand.rs, live.rs, prompt.rs, flow.rs.
 - [brain/src/MAP.md](../../brain/src/MAP.md): zip.rs, recycle.rs.
 - [brain/tests/prompts/cases.json](../../brain/tests/prompts/cases.json) and `brain/tests/golden/prompts/`.

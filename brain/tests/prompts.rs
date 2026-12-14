@@ -35,6 +35,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("free-run-files", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("files-folder-offer", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),
@@ -418,13 +419,18 @@ fn unported_settings_and_groups_are_refused() {
     let mut read_first = web;
     read_first["readFirst"] = Value::Bool(true);
     assert_eq!(run(&env(read_first), "Hello Bob"), Err("not ported yet: Read what you were given (facts-first.js readFirst)".into()));
-    // The Run and Files Hands and working without asking are ported; another Hand is refused by name.
+    // The Run, Files and Office Hands and working without asking are ported; another Hand is refused by name.
     let mut run_hand = cfg.clone();
     run_hand["hands"] = serde_json::json!({ "enabled": true, "run": { "on": true } });
     assert_eq!(run(&env(run_hand.clone()), "Hello Bob"), Ok(1));
+    // The Office Hand is ported too; its line needs the computer's details (the Hands folders), which this test has not.
     let mut office_hand = run_hand.clone();
     office_hand["hands"]["office"] = serde_json::json!({ "on": true });
-    assert_eq!(run(&env(office_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files and Run programs and scripts".into()));
+    assert_eq!(run(&env(office_hand.clone()), "Hello Bob"), Ok(1));
+    assert_eq!(run(&env(office_hand), "Turn report.docx into a PDF"), Err("not ported yet: the Office Hand's line without the computer's details".into()));
+    let mut sort_hand = run_hand.clone();
+    sort_hand["hands"]["sort"] = serde_json::json!({ "on": true });
+    assert_eq!(run(&env(sort_hand), "Hello Bob"), Err("not ported yet: a Hand other than Files, Run programs and scripts, and Office documents".into()));
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
