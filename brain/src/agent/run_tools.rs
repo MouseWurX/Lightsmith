@@ -271,6 +271,12 @@ pub(crate) fn is_inside(root: &Path, target: &Path) -> bool {
 
 /// tools.js readableRoots: the read folders, and (1.5.239) the folders ticked for Hands while the Files or Sort Hand
 /// is on.
+/// Bob PR 489 (config.js extraWriteRoots): the folders settings.json adds as "extraWriteRoots", read and written like the
+/// read folders (config.rs `clean` keeps full paths only, at most 30, each resolved to its real path).
+pub(crate) fn extra_write_roots(env: &Env) -> Vec<PathBuf> {
+    env.cfg.get("extraWriteRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect()
+}
+
 pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
     let os = match env.os {
         super::Os::Win => "win",
@@ -281,6 +287,8 @@ pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
     if crate::hands::hand_on(&env.cfg, "files", os) || crate::hands::hand_on(&env.cfg, "sort", os) {
         all.extend(crate::hands::settings(&env.cfg)["folders"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string));
     }
+    // Bob PR 489: the extra write folders are readable too (Bob's pyRoots; his own work folders aren't in Lightsmith).
+    all.extend(extra_write_roots(env).iter().map(|p| crate::js::ps(p)));
     let mut out: Vec<PathBuf> = Vec::new();
     for a in all {
         let p = PathBuf::from(a);

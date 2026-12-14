@@ -1327,7 +1327,31 @@ fn setting_keys() -> &'static Vec<String> {
 }
 
 /// Settings only Lightsmith has (Bob's generated tables don't list them).
-const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH];
+/// "extraWriteRoots" is Bob PR 489's, newer than the tables.
+const LIGHTSMITH_KEYS: &[&str] = &[crate::cloud_brains::SWITCH, crate::knowledge::SWITCH, "knowledgePacks", crate::library_embed::SETTING, crate::skills::SWITCH, "extraWriteRoots"];
+
+/// Bob PR 489 (config.js cleanExtraWriteRoots): full paths only, no control characters, under 260 characters, at most
+/// 30, each resolved to its real path (so ".." and a link are followed before anything is compared), no repeats.
+pub fn clean_extra_write_roots(v: Option<&Value>) -> Value {
+    let mut out: Vec<Value> = Vec::new();
+    for r in js::concat_list(v.filter(|x| truthy(Some(x)))).iter().take(30) {
+        let Some(s) = r.as_str() else { continue };
+        let s: String = s.chars().filter(|c| (*c as u32) >= 0x20).collect();
+        let s = s.trim();
+        let b = s.as_bytes();
+        let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'/' || b[2] == b'\\');
+        if s.is_empty() || s.encode_utf16().count() >= 260 || !(js::is_abs(s) || drive) {
+            continue;
+        }
+        let p = js::resolve(Path::new(s));
+        let p = if p.exists() { js::real(&p) } else { p };
+        let p = pv(&p);
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    Value::Array(out)
+}
 pub fn extra_switches() -> Vec<String> {
     str_list(&tables()["extraSwitches"])
 }
@@ -1377,6 +1401,7 @@ pub fn clean(patch: &Value, m: &Machine) -> Map<String, Value> {
         p.insert("sdcpp".into(), Value::Object(s));
         out.insert("painter".into(), Value::Object(p));
     }
+    set!("extraWriteRoots", clean_extra_write_roots);
     set!("brainMode", |v: Option<&Value>| sv(if js::str_in(v, &["always"]).is_some() { "always" } else { "wake" }));
     set!("ollamaKeepAlive", |v: Option<&Value>| {
         let s = string(v);
@@ -2772,6 +2797,14 @@ fn added_url_ok(u: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn extra_write_roots_are_full_paths_only() {
+        let d = std::env::temp_dir();
+        let v = serde_json::json!([d.display().to_string(), "relative/x", 5, "", d.join("..").join(d.file_name().unwrap()).display().to_string()]);
+        let got = super::clean_extra_write_roots(Some(&v));
+        assert_eq!(got.as_array().unwrap().len(), 1, "{got}");
+    }
+
     #[test]
     fn a_mac_counts_free_inactive_speculative_and_purgeable_pages() {
         let t = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               10.\nPages active:                            999.\nPages inactive:                             20.\nPages speculative:                           3.\nPages purgeable:                             1.\n";

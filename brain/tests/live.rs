@@ -634,12 +634,31 @@ fn real(p: &Path) -> PathBuf {
     }
 }
 
+/// (case, Bob's recorded words, the newer Bob's): tools.js missHint (Dec 6, in Bob PR 489's tree) says where a missed
+/// find text's first line is instead of only "read the file again".
+const NEWER_BOB: &[(&str, &str, &str)] = &[(
+    "edit-file",
+    "The find text isn't in the file. Read the file again and copy the text exactly.",
+    "The find text isn't in the file. Its first line isn't in the file either: read the file again (use find to jump to it) and copy the text exactly.",
+), (
+    // The same, as the on-track note cuts it.
+    "edit-file",
+    "The find text isn't in the file. Read the file again and copy t\u{2026}",
+    "The find text isn't in the file. Its first line isn't in the fi\u{2026}",
+)];
+
 // ---- one recording -------------------------------------------------------------------------------------------------
 
 fn run_case(file: &Path, default_clock: &str) -> Result<(usize, usize, usize, usize), String> {
     // Lightsmith's wording (agent/house.rs) in place of Bob's, everywhere in the recording; every other byte must match.
     let case = lightsmith_brain::agent::house::value_as_lightsmith(&read(file));
     let name = case["case"].as_str().unwrap_or("?").to_string();
+    // Bob's own fixes newer than the recordings (in Bob PR 489's tree), which Lightsmith has: the recorded words as the
+    // newer Bob says them.
+    let case = match NEWER_BOB.iter().filter(|(c, _, _)| *c == name).fold(None::<String>, |acc, (_, from, to)| Some(acc.unwrap_or_else(|| serde_json::to_string(&case).unwrap()).replace(from, to))) {
+        Some(t) => serde_json::from_str(&t).unwrap(),
+        None => case,
+    };
     // A home as long as the one Bob ran in (homeLen), when there's room: a step's size ("chars") counts a result's
     // text, and an error names the home folder.
     // The temp folder must be short enough: on a Mac it is /private/var/folders/..., far longer than Bob's home was,

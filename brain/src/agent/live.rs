@@ -29,6 +29,20 @@ use std::time::{Duration, Instant};
 const APPROVAL_TIMEOUT: Duration = Duration::from_secs(600);
 /// The words a stopped turn ends with (brain-turns.js startTurn).
 const STOPPED_LINE: &str = "\n\n*(Stopped.)*";
+/// Bob PR 489 (Milestone 10): the note for a read already in the chat. Bob's named lines worked out from the file's size;
+/// this says only what is true.
+const READ_AGAIN: &str = "Already read above in this job, and the file hasn't changed since. Use what you read there.";
+
+/// read_file's key for repeats: the full path and the piece asked for, with the file's change time. None when the path
+/// can't be worked out (the tool says why itself).
+fn read_key(env: &super::Env, args: &Value) -> Option<(String, Option<std::time::SystemTime>)> {
+    let p = args.get("path").and_then(Value::as_str)?;
+    let file = run_tools::resolve_user_path(env, p).ok().map(|f| js::resolve(&f))?;
+    let t = std::fs::metadata(&file).ok()?.modified().ok();
+    let piece = |k: &str| args.get(k).map(|v| js::string(Some(v))).unwrap_or_default();
+    Some((format!("{}|{}|{}|{}", js::ps(&file), piece("line"), piece("part"), piece("find")), t))
+}
+
 const SAID_NO: &str = "The user said no. Do not try again; say it is fine and ask what to do instead.";
 
 /// Bob's own engine as the loop sees it (brain-loading.js ensureModel, llamacpp.js).
@@ -1610,7 +1624,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), made_now: Vec::new(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -2125,6 +2139,9 @@ struct Live<'a> {
     rows: std::cell::RefCell<Option<Vec<String>>>,
     /// Things the last tool made that get a card in the chat besides the files its answer names (hands.js ctx.made).
     made_now: Vec<String>,
+    /// Bob PR 489 (Milestone 10): the read_file reads of this job, each by its file and the part asked for, with the
+    /// file's change time, so the same read of an unchanged file isn't put in the chat twice.
+    reads: std::collections::HashMap<String, Option<std::time::SystemTime>>,
     /// Facts first's quiet step: its tokens are not shown.
     quiet: bool,
     /// web-search.js FREE_PER_ANSWER: the free-page searches of this run of the loop (ctx.freeSearches).
@@ -2961,7 +2978,13 @@ impl Live<'_> {
         let caught = std::cell::RefCell::new(Vec::<Value>::new());
         let catch = |ev: Value| caught.borrow_mut().push(ev);
         let ctx = run_tools::Ctx { env: &env, today, now: (self.now)(), web: None, emit: Some(&catch) };
+        // Bob PR 489 (Milestone 10): the same read of a file that hasn't changed since answers a short note. Lightsmith
+        // keys it on everything that picks the piece (line, part, find), where Bob's key left part and find out and so
+        // answered the note for the next part of the same file.
+        let read_key = (name == "read_file").then(|| read_key(&env, &args)).flatten();
+        let read_again = read_key.as_ref().is_some_and(|(k, t)| self.reads.get(k) == Some(t));
         let ran = match name.as_str() {
+            "read_file" if read_again => Ok(READ_AGAIN.to_string()),
             "ask_user" => self.ask_user(&args, &who),
             "ask_together" => self.ask_together(&env, &args)?,
             "show_made" => {
@@ -3041,6 +3064,9 @@ impl Live<'_> {
             text = t;
         }
         let ok = ok_checked && !text.starts_with("Error:");
+        if let (Some((k, t)), true, false) = (read_key, ok, read_again) {
+            self.reads.insert(k, t);
+        }
         let declined_now = text.starts_with("The user said no ") || text.starts_with("The user said no.");
         // Items 186-188: the turn's results in full, for the answer's checks.
         let seen = (!text.starts_with("Error:")).then(|| js::slice(&text, 100_000));

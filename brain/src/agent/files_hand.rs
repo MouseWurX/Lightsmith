@@ -238,7 +238,10 @@ fn guard(fx: &Fx, p: Option<&Value>, must_exist: bool, what: &str) -> Result<Pat
         return Err(format!("{fs} is my own working folder (or holds it), so I don't move, rename or recycle it. To make a new folder, give its full path as the \"to\" of a move or copy."));
     }
     let roots = fx.roots();
-    if !hands::inside_any(fx.cx.m, &roots, &fs) {
+    // Bob PR 489: the extra write folders (settings.json "extraWriteRoots") work with the Files Hand too, after every
+    // refusal above.
+    let extra: Vec<String> = super::run_tools::extra_write_roots(fx.env).iter().map(|p| js::ps(p)).collect();
+    if !hands::inside_any(fx.cx.m, &roots, &fs) && !hands::inside_any(fx.cx.m, &extra, &fs) {
         return Err(if roots.is_empty() { "No folders are ticked for the Files Hand yet. Tick some in Settings, Hands.".to_string() } else { format!("I can only work with files in: {}. You can tick more folders in Settings, Hands.", roots.join("; ")) });
     }
     if must_exist && !full.exists() {
