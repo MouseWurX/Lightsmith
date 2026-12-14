@@ -701,6 +701,8 @@ struct State {
     worker: bool,
     /// Each delayed job's timer (stop-words.js delayTimers): a new count makes the old timer do nothing.
     delays: HashMap<String, u64>,
+    /// Jobs, Steer mid-job: notes typed in a running job's chat, waiting for its next step (meanwhile.js watch.notes).
+    notes: HashMap<String, Vec<String>>,
 }
 
 /// The desk's way to the web and the web state its tools share.
@@ -1028,6 +1030,10 @@ impl Desk {
         if let Some(r) = self.heed(&session, &text) {
             return r;
         }
+        // Jobs, Steer mid-job (job-helps.js steerNote): typed in the running job's own chat, it goes to the job.
+        if let Some(r) = self.steer(&session, &text) {
+            return r;
+        }
         let effort = body.get("effort").map(text_of).unwrap_or_else(|| "low".into());
         let id = new_uuid();
         // job-home.js jobHome: the chat's title as it is now, and where pictures go.
@@ -1071,6 +1077,38 @@ impl Desk {
         let mut st = self.inner.st.lock().unwrap();
         self.save_queue(&mut st);
         self.start_worker(&mut st);
+    }
+
+    /// job-helps.js steerNote: with "Steer mid-job" on, a message typed in the chat of the job running now is a note it
+    /// reads before its next step, instead of a new job behind it. None when it isn't (three notes already waiting
+    /// make it wait its turn like any message).
+    fn steer(&self, session: &str, text: &str) -> Option<Reply> {
+        let cfg = (self.inner.setup.env)().map(|e| e.cfg).unwrap_or(Value::Null);
+        if !super::job_helps::on(&cfg, "steer") {
+            return None;
+        }
+        let mut st = self.inner.st.lock().unwrap();
+        let id = st.running.as_ref()?.0.clone();
+        st.queue.iter().find(|j| j.id == id && j.state == "working" && j.session == session)?;
+        let note = super::job_helps::clip(text, super::job_helps::NOTE_MAX);
+        let list = st.notes.entry(id).or_default();
+        if note.is_empty() || list.len() >= super::job_helps::NOTES_MAX {
+            return None;
+        }
+        list.push(note);
+        drop(st);
+        let line = super::job_helps::steer_line(text);
+        self.inner.bus.send(json!({ "type": "busy-note", "sessionId": session, "text": line }));
+        Some(Reply::ok(json!({ "jobId": null, "turnId": null, "ahead": 0, "answered": line, "steered": true })))
+    }
+
+    /// The notes waiting for a job's next step, taken once (meanwhile.js takeNotes).
+    fn take_notes(&self, id: &str) -> Vec<String> {
+        self.inner.st.lock().unwrap().notes.remove(id).unwrap_or_default()
+    }
+
+    fn notes_waiting(&self, id: &str) -> bool {
+        self.inner.st.lock().unwrap().notes.get(id).is_some_and(|n| !n.is_empty())
     }
 
     /// stop-words.js heedStopWord: a stop or wait word acted on at once, or None for a normal message.
@@ -1661,6 +1699,11 @@ impl Desk {
             live.env = Some(env.clone());
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
+        // brain-turns.js: notes the job never read are said, so they aren't lost.
+        let left = self.take_notes(&job.id);
+        if !left.is_empty() {
+            emit(json!({ "type": "announce", "text": super::job_helps::note_missed_line(&left) }));
+        }
         // run()'s finally: corrected answers tried again are marked replaced, each correction is a step in "How I got
         // here" (honesty-score.js), then which message the chat shows as the answer, and the rest marked as steps.
         mark_replaced(&mut msgs[base..]);
@@ -2661,6 +2704,14 @@ impl Driver for Live<'_> {
         self.desk.stop_after_of(&self.job)
     }
 
+    fn take_notes(&mut self) -> Vec<String> {
+        self.desk.take_notes(&self.job)
+    }
+
+    fn notes_waiting(&self) -> bool {
+        self.desk.notes_waiting(&self.job)
+    }
+
     /// job-helps.js timeCheck: the clock starts at the job's start; once the minutes are used, a card asks for more
     /// (no answer in 2 minutes is a no). Time on cards doesn't count.
     fn time_check(&mut self) -> Built<bool> {
@@ -3541,6 +3592,40 @@ mod tests {
         let j = &saved()[0];
         assert_eq!(j["error"], "The engine:sdcpp and Painter download failed, so this didn't run. Get it again in Downloads, then press Carry on.");
         assert!(j.get("after").is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_message_in_the_running_jobs_chat_steers_it() {
+        let root = std::env::temp_dir().join(format!("ls-steer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let sessions = root.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let cfg = json!({ "dataDir": root.to_string_lossy(), "timeZone": "UTC", "jobHelps": { "steer": true } });
+        let c2 = cfg.clone();
+        let desk = Desk::new(Setup {
+            env: Box::new(move || Ok(Env { cfg: c2.clone(), home: crate::Home::new(PathBuf::from("/none/config.json"), None, &c2), os: super::super::Os::Linux, home_dir: String::new(), ram_total: 0, ram_free: 0, can: super::super::Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None })),
+            link: Arc::new(FixedLink { port: 9, wait: Wait::default() }),
+            now: Box::new(|| 1_000),
+            zone: "UTC".into(),
+            sessions,
+        });
+        // No job running: a message is a new job as always.
+        assert!(desk.steer("main", "keep it short").is_none());
+        {
+            let mut st = desk.inner.st.lock().unwrap();
+            st.queue.push(Job { id: "j1".into(), session: "main".into(), state: "working".into(), ..Job::default() });
+            st.running = Some(("j1".into(), Arc::new(AtomicBool::new(false))));
+        }
+        assert!(desk.steer("other", "keep it short").is_none());
+        let r = desk.steer("main", "keep it short").unwrap();
+        assert_eq!(r.body["answered"], "Got it. I'll read this before my next step: \"keep it short\"");
+        assert!(desk.steer("main", "and in French").is_some() && desk.steer("main", "with a table").is_some());
+        // A fourth waits its turn like any message.
+        assert!(desk.steer("main", "one more").is_none());
+        assert!(desk.notes_waiting("j1"));
+        assert_eq!(desk.take_notes("j1"), vec!["keep it short", "and in French", "with a table"]);
+        assert!(!desk.notes_waiting("j1") && desk.take_notes("j1").is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
 

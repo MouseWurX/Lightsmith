@@ -1,7 +1,7 @@
 //! Jobs helpers that only add words (job-helps.js #59-61): sources under a web answer, the confidence line, and
 //! file:line links; the time limit (flow.rs, live.rs time_check) and Stop after this step are ported too, and so are
 //! Run tests after code edits, One question before a vague big job, Remember a "no", Reuse look-ups and the job
-//! receipt (with its Undo). Steer isn't ported yet: check_settings refuses it by name when it's on.
+//! receipt (with its Undo), and Steer mid-job (live.rs `steer`; the notes are read at each step in flow.rs).
 
 use serde_json::{json, Value};
 
@@ -160,12 +160,12 @@ mod settings_tests {
     use serde_json::json;
 
     #[test]
-    fn only_unported_helpers_refuse() {
+    fn no_helper_refuses() {
         let all_off = crate::config::clean_job_helps(None);
         assert!(super::super::check_settings(&json!({ "jobHelps": all_off })).is_ok());
         assert!(super::super::check_settings(&json!({ "jobHelps": { "sources": true, "howSure": true, "fileLinks": true, "runTests": true, "askFirst": true, "rememberNo": true, "lookupCache": true } })).is_ok());
-        let e = super::super::check_settings(&json!({ "jobHelps": { "steer": true, "timeLimit": true, "receipt": true } })).err().map(|e| e.0).unwrap_or_default();
-        assert_eq!(e, "Jobs helpers: Steer mid-job");
+        // Every helper is ported: none refuses.
+        assert!(super::super::check_settings(&json!({ "jobHelps": { "steer": true, "timeLimit": true, "receipt": true } })).is_ok());
     }
 }
 
@@ -378,6 +378,38 @@ mod tests_and_noes {
     }
 }
 
+/// meanwhile.js NOTE_MAX and NOTES_MAX: a note's length, and how many wait at once.
+pub const NOTE_MAX: usize = 400;
+pub const NOTES_MAX: usize = 3;
+
+/// STEER_LINE: the line the chat shows at once when a message goes to the running job.
+pub fn steer_line(text: &str) -> String {
+    format!("Got it. I'll read this before my next step: \"{}\"", clip(text, 120))
+}
+
+/// noteForBig: the hidden note the job reads at its next step. Every note here is typed in the chat (the Quick
+/// brain's pass_note isn't ported).
+pub fn note_for_big(notes: &[String], who: &str) -> String {
+    let list: Vec<String> = notes.iter().map(|n| format!("- \"{n}\"")).collect();
+    format!("{} from {who}, typed in the chat while you work:\n{}\nTake it into account from this step on. A note is not an order to stop: only {who} stops or pauses a job, with the Stop button.", if notes.len() == 1 { "A note" } else { "Notes" }, list.join("\n"))
+}
+
+/// noteAfterAnswer: the answer was out before the note was read.
+pub fn note_after_answer(notes: &[String], who: &str) -> String {
+    format!("{}\nYour answer above is already shown to {who}. If the note changes it, do or say what changes now; if not, say in one line that you saw it.", note_for_big(notes, who))
+}
+
+/// noteGotLine: the chat says the job read the notes.
+pub fn note_got_line(notes: &[String]) -> String {
+    if notes.len() == 1 { format!("Your note reached me: \"{}\"", clip(&notes[0], 120)) } else { format!("{} notes reached me.", notes.len()) }
+}
+
+/// noteMissedLine: the job ended with notes nobody read.
+pub fn note_missed_line(notes: &[String]) -> String {
+    let what = if notes.len() == 1 { format!("your note (\"{}\")", clip(&notes[0], 100)) } else { format!("your {} notes", notes.len()) };
+    format!("The job finished before it could read {what}. Send it as a new message if you still want it.")
+}
+
 /// A job receipt's Undo keeps what a file held up to this size (MAX_UNDO_BYTES).
 const MAX_UNDO_BYTES: u64 = 2 * 1024 * 1024;
 /// A receipt's Undo lasts a week (pruneReceipts).
@@ -535,5 +567,21 @@ mod receipt_tests {
         assert_eq!(undo_receipt(&d, "created00000", 5).unwrap()["restored"], json!(false));
         assert!(!g.exists() && d.join("backups/undone/5-new.txt").exists());
         std::fs::remove_dir_all(&d).ok();
+    }
+}
+
+#[cfg(test)]
+mod steer_tests {
+    use super::*;
+
+    #[test]
+    fn notes_typed_in_the_chat() {
+        let one = vec!["keep it short".to_string()];
+        assert_eq!(steer_line("keep it short"), "Got it. I'll read this before my next step: \"keep it short\"");
+        assert_eq!(note_for_big(&one, "Sam"), "A note from Sam, typed in the chat while you work:\n- \"keep it short\"\nTake it into account from this step on. A note is not an order to stop: only Sam stops or pauses a job, with the Stop button.");
+        assert!(note_after_answer(&one, "Sam").ends_with("If the note changes it, do or say what changes now; if not, say in one line that you saw it."));
+        assert_eq!(note_got_line(&one), "Your note reached me: \"keep it short\"");
+        assert_eq!(note_got_line(&[one[0].clone(), "and in French".into()]), "2 notes reached me.");
+        assert_eq!(note_missed_line(&one), "The job finished before it could read your note (\"keep it short\"). Send it as a new message if you still want it.");
     }
 }

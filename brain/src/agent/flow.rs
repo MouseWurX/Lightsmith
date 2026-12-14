@@ -219,6 +219,14 @@ pub trait Driver {
     fn time_check(&mut self) -> Built<bool> {
         Ok(false)
     }
+    /// Jobs, Steer mid-job: the notes typed in this job's chat since its last step, taken once.
+    fn take_notes(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+    /// Notes are waiting for this job.
+    fn notes_waiting(&self) -> bool {
+        false
+    }
     /// Jobs, Remember a "no": the reason typed on a card's Deny in the last minute, taken once (brain.denyNote).
     fn deny_note(&mut self) -> String {
         String::new()
@@ -411,6 +419,8 @@ struct Ctx {
     tests_nudged: bool,
     /// ctx.noes: the "no"s said in this round, for the chat after its results.
     noes: Vec<String>,
+    /// ctx.noteRedo: a note that came with the answer was read once.
+    note_redo: bool,
     /// Facts first applies to this run (ctx.facts), and its quiet first step is next (ctx.quiet).
     facts: bool,
     /// Read what you were given (facts-first.js readFirstAsk): Some((named, vague)) when the ask hands Bob files to
@@ -469,6 +479,7 @@ impl Ctx {
             tested_after_edit: None,
             tests_nudged: false,
             noes: Vec::new(),
+            note_redo: false,
             facts: false,
             read_first: None,
             read_first_bounced: false,
@@ -833,6 +844,12 @@ impl Turn<'_> {
             if plan_step {
                 tools.retain(|t| tools::look_only(t["function"]["name"].as_str().unwrap_or("")));
             }
+            // The job reads the notes typed in its chat at the start of each step, and its chat says so (readNotes).
+            let notes = self.driver.take_notes();
+            if !notes.is_empty() {
+                self.msgs.push(hidden(&super::job_helps::note_for_big(&notes, &who)));
+                self.driver.event(json!({ "type": "announce", "text": super::job_helps::note_got_line(&notes) }));
+            }
             if ctx.retrying && think == Think::Off && long_coder(&model) {
                 return unsupported("a retry on a long coder brain, which thinks it through (Trying again, thinking it through)");
             }
@@ -1117,6 +1134,14 @@ impl Turn<'_> {
             self.msgs.push(hidden(&words::FACTS_SEARCH_NUDGE.replace("{{WHO}}", &who)));
             ctx.retrying = true;
             self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+            return Ok(Next::Again);
+        }
+        // A note came while the answer was written: it goes in once more, and the job says what changes (noteAfterAnswer).
+        if !ctx.note_redo && self.driver.notes_waiting() {
+            ctx.note_redo = true;
+            let notes = self.driver.take_notes();
+            self.msgs.push(hidden(&super::job_helps::note_after_answer(&notes, &who)));
+            self.driver.event(json!({ "type": "announce", "text": super::job_helps::note_got_line(&notes) }));
             return Ok(Next::Again);
         }
         // Jobs, Run tests after code edits: before Bob says done, the project's tests once.
