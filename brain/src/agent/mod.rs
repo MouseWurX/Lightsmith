@@ -27,6 +27,7 @@ pub mod office_hand;
 pub mod hands_run;
 pub mod hats;
 pub mod house;
+pub mod job_helps;
 pub mod jsre;
 pub mod lab_tools;
 pub mod live;
@@ -247,7 +248,6 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         (on("/memoryExpiry"), "Expiring memories"),
         (on("/pinMessages"), "Pin messages"),
         (on("/smartNotes"), "Auto notes"),
-        (set("/jobHelps"), "Jobs helpers"),
         (on("/chatPresets"), "Assistant presets"),
         (set("/quarantine"), "Quarantine"),
         (on("/netReview"), "Review by my other Bobs"),
@@ -268,6 +268,21 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         if *ok {
             return unsupported(*what);
         }
+    }
+    // Jobs helpers: sources, the confidence line and file:line links are ported; the rest refuse by name when on.
+    const HELPS_NOT_PORTED: [(&str, &str); 8] = [
+        ("steer", "Steer mid-job"),
+        ("softStop", "Stop after this step"),
+        ("timeLimit", "Job time limit"),
+        ("receipt", "Job receipt"),
+        ("runTests", "Run tests after code edits"),
+        ("askFirst", "Ask before a vague job"),
+        ("rememberNo", "Remember a no"),
+        ("lookupCache", "Cache look-ups for an hour"),
+    ];
+    let helps: Vec<&str> = HELPS_NOT_PORTED.iter().filter(|(k, _)| on(&format!("/jobHelps/{k}"))).map(|(_, name)| *name).collect();
+    if !helps.is_empty() {
+        return unsupported(format!("Jobs helpers: {}", helps.join(", ")));
     }
     Ok(())
 }

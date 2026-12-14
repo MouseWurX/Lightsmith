@@ -269,12 +269,12 @@ pub fn solo_prompt(e: Effort, user: &str) -> String {
 }
 
 /// The turn note (brain-run-on.js turnNote): the time read at the start of the turn, then the extras, each after a
-/// blank line. No meanwhile line, preset, guest note, job helpers or cat: check_settings and flow.rs refuse the
-/// settings and turns that bring them. The waiting-offer line and recalled bits are added by flow.rs at each step.
+/// blank line, the Jobs helpers' lines last. No meanwhile line, preset, guest note or cat: check_settings and flow.rs
+/// refuse the settings and turns that bring them. The waiting-offer line and recalled bits are added by flow.rs at each step.
 pub fn turn_note(env: &Env, now: &str, state: &str, effort: Effort, solo: bool) -> String {
     let who = who(&env.cfg);
     let effort_line = if solo { solo_prompt(effort, "{{USER}}") } else { effort_prompt(effort).to_string() };
-    let extras: String = [state.to_string(), effort_line].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
+    let extras: String = [state.to_string(), effort_line, super::job_helps::prompt(&env.cfg)].into_iter().filter(|x| !x.is_empty()).map(|x| format!("\n\n{}", x.replace("{{USER}}", &who))).collect();
     format!("Current date and time for {who}: {now}.{extras}")
 }
 

@@ -5178,6 +5178,133 @@
           "content": "Made the report, read it, saved a PDF and changed Hello to Hi."
         }
       ]
+    },
+    "job-helps-sources": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true,
+        "jobHelps": {
+          "sources": true,
+          "howSure": true,
+          "fileLinks": true
+        }
+      },
+      "web": {
+        "https://html.duckduckgo.com/robots.txt": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "User-agent: *\nAllow: /\n"
+        },
+        "https://html.duckduckgo.com/html/?q=harbour%20lights%20festival%20dates": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>DuckDuckGo</title></head><body><div class=\"result\"><a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Flights.example%2Ffestival&amp;rut=abc\">Harbour Lights Festival</a><a class=\"result__snippet\" href=\"https://lights.example/festival\">Dates and the quay.</a></div>\n</body></html>"
+        },
+        "https://lights.example/festival": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour Lights Festival</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour Lights Festival</h1><p>The Harbour Lights Festival runs from 12 to 14 June on the old quay.</p><p>It was first held in 1987, when the harbour board lit forty lamps.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Search the web for the harbour lights festival dates and tell me when it is.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "web_search",
+              "arguments": {
+                "query": "harbour lights festival dates"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_b",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://lights.example/festival"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The Harbour Lights Festival runs from 12 to 14 June on the old quay (lights.example)."
+        }
+      ]
+    },
+    "job-helps-thin": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true,
+        "jobHelps": {
+          "howSure": true
+        }
+      },
+      "web": {
+        "https://html.duckduckgo.com/robots.txt": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "User-agent: *\nAllow: /\n"
+        },
+        "https://html.duckduckgo.com/html/?q=harbour%20lights%20festival%20dates": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>DuckDuckGo</title></head><body><div class=\"result\"><a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Flights.example%2Ffestival&amp;rut=abc\">Harbour Lights Festival</a><a class=\"result__snippet\" href=\"https://lights.example/festival\">Dates and the quay.</a></div>\n</body></html>"
+        },
+        "https://lights.example/festival": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour Lights Festival</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour Lights Festival</h1><p>The Harbour Lights Festival runs from 12 to 14 June on the old quay.</p><p>It was first held in 1987, when the harbour board lit forty lamps.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Search the web for the harbour lights festival dates and tell me when it is.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "web_search",
+              "arguments": {
+                "query": "harbour lights festival dates"
+              }
+            }
+          ]
+        },
+        {
+          "content": "It looks like the festival is in mid June, from the search results."
+        }
+      ]
     }
   }
 }

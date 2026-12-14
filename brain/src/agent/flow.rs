@@ -385,6 +385,8 @@ struct Ctx {
     opened_urls: Vec<String>,
     /// #48: the fetch_page calls that ran this run (ctx.pagesRead, by the repeat guard's key).
     pages_read: Vec<String>,
+    /// job-helps.js ctx.web: the searches and pages read this run, for the sources and the confidence line.
+    web: super::job_helps::WebRecord,
     /// Facts first applies to this run (ctx.facts), and its quiet first step is next (ctx.quiet).
     facts: bool,
     quiet: bool,
@@ -431,6 +433,7 @@ impl Ctx {
             link_opened: false,
             opened_urls: Vec::new(),
             pages_read: Vec::new(),
+            web: Default::default(),
             facts: false,
             quiet: false,
         }
@@ -1030,6 +1033,15 @@ impl Turn<'_> {
         // The answer: said but not done, the record, a tool set aside.
         self.check_said(ctx, ri);
         self.check_record(ctx, ri);
+        // Jobs helpers: the sources and the confidence line go under the answer and stay in the chat.
+        let add = super::job_helps::after_answer(&self.env.cfg, &ctx.web, &content(self, ri));
+        if !add.is_empty() {
+            self.driver.event(json!({ "type": "token", "text": add }));
+            if let Some(i) = *ri {
+                let c = self.msgs[i]["content"].as_str().unwrap_or("").to_string();
+                self.msgs[i]["content"] = json!(format!("{c}{add}"));
+            }
+        }
         let off = self.driver_struck();
         if !off.is_empty() && !ctx.fix_offered {
             ctx.fix_offered = true;
@@ -1303,6 +1315,7 @@ impl Turn<'_> {
                     ctx.seen.push(s);
                 }
                 let mut t = res.text.clone();
+                ctx.web.after(&name, &args, &run_tools::unmark(&t));
                 let was = ctx.progress.record(&key, &t);
                 ctx.progress.refusal(&t);
                 if was == "new" {

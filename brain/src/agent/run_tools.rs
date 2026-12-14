@@ -44,6 +44,11 @@ pub fn mark_outside(name: &str, text: &str) -> String {
     format!("{OUTSIDE_START}\n{text}\n{OUTSIDE_END}")
 }
 
+/// The tool's own text again, without the outside marks (what job-helps.js receiptAfter reads).
+pub fn unmark(text: &str) -> &str {
+    text.strip_prefix(OUTSIDE_START).and_then(|t| t.strip_prefix('\n')).and_then(|t| t.strip_suffix(OUTSIDE_END)).and_then(|t| t.strip_suffix('\n')).unwrap_or(text)
+}
+
 fn arg<'a>(args: &'a Value, k: &str) -> Option<&'a Value> {
     args.get(k).filter(|v| !v.is_null())
 }
