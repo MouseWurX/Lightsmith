@@ -32,6 +32,7 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("run-command-refused", "the on-track note cuts a result at a length that counts the real home folder"),
     ("files-move-undo", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("files-tidy-zip", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
+    ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("offer-setup", "the waiting-offer line comes from the card the tool put out"),
     ("remember-saved", "the memory file as the remember tool left it (a corrected line goes)"),
     ("pause-word", "a wait word sent while the job runs pauses it; \"go on\" runs it again"),

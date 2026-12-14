@@ -21,6 +21,7 @@ port, one pull request at a time, so a real home stops hitting those refusals.
 |---|---|---|
 | Run programs and scripts Hand: run_command, run_recipe, the Hands line in the system prompt, the command card (exact command, folder, Allow all for that program in that folder), live output, Stop, the time limit, the run log | `brain/src/agent/hands_run.rs`; live.rs `tool_now`; prompt.rs `with_limits`; flow.rs (a Hand's tool counts as doing) | run-command, run-command-refused, run-command-no, run-recipe |
 | Files Hand: file_hands (move, copy, rename, tidy, zip, unzip, recycle, delete, and make_folder, read_only, writable while their More tools switches are on), undo_files, the plan card with rows to tick, the journal (hands-journal.json), the Files part of the Hands line, made cards for copies and zips; older failed Hand results shown as possibly out of date (staleHandErrors) | `brain/src/agent/files_hand.rs`; `brain/src/zip.rs` (collect, write_zip); `brain/src/recycle.rs` (recycle_with, no Brain needed); live.rs `tool_now` and `approve` (rows); flow.rs `stale_hand_errors` | files-move-undo, files-tidy-zip |
+| read_file: long files in parts, find, the lines around a line, the notes for documents, old Office files and binary files; the folders ticked for Hands readable while the Files or Sort Hand is on | `brain/src/agent/run_tools.rs` `read_file`, `lines_around`, `readable_roots`; `web.rs` `piece_of` | read-file-parts, read-file-hands |
 
 Bob PR 489's output cap and Visual Studio folders came with the Run Hand (see [bob-489-port.md](bob-489-port.md)).
 
@@ -35,7 +36,7 @@ Strict offline commands and No internet (commands kept off the internet), and ru
 
 | Part | Node | Why it matters |
 |---|---|---|
-| read_file with find and line ranges (PR 489: 800 lines, 32,000 characters) | tools.js | coding jobs read big files |
+| read_file at Bob PR 489's size (800 lines, 32,000 characters, find without case) | tools.js after PR 489 | coding jobs read big files |
 | Work without asking (Hands `free`) | hands.js handsPrompt, brain-asking.js | autonomy (PR 489 and issue 38) |
 | Office Hand: office_read, office_make, office_edit, convert_file | office.js | documents |
 | Settings still refused by check_settings: house style, jobs helpers, quarantine, plan first, relevant memories, read first | mod.rs check_settings | a real home has these on |

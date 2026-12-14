@@ -268,11 +268,26 @@ pub(crate) fn is_inside(root: &Path, target: &Path) -> bool {
     t == r || t.starts_with(&if r.ends_with(sep) { r.clone() } else { format!("{r}{sep}") })
 }
 
+/// tools.js readableRoots: the read folders, and (1.5.239) the folders ticked for Hands while the Files or Sort Hand
+/// is on.
 pub(crate) fn readable_roots(env: &Env) -> Built<Vec<PathBuf>> {
-    if super::is_true(&env.cfg, "/hands/enabled") {
-        return unsupported("the Hands' folders as readable folders");
+    let os = match env.os {
+        super::Os::Win => "win",
+        super::Os::Mac => "mac",
+        super::Os::Linux => "linux",
+    };
+    let mut all: Vec<String> = env.cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    if crate::hands::hand_on(&env.cfg, "files", os) || crate::hands::hand_on(&env.cfg, "sort", os) {
+        all.extend(crate::hands::settings(&env.cfg)["folders"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string));
     }
-    Ok(env.cfg.get("readRoots").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect())
+    let mut out: Vec<PathBuf> = Vec::new();
+    for a in all {
+        let p = PathBuf::from(a);
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    Ok(out)
 }
 
 /// tools.js isSensitive with the secrets limit on (its default).
@@ -316,12 +331,6 @@ pub(crate) fn resolve_user_path(env: &Env, p: &str) -> Result<PathBuf, String> {
 
 fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     let env = c.env;
-    if arg(args, "line").is_some_and(|l| js::number(Some(l)) > 0.0) {
-        return unsupported("read_file around a line (code-map.js linesAround)");
-    }
-    if arg(args, "find").is_some_and(|f| js::truthy(Some(f))) || js::number(arg(args, "part")) > 1.0 {
-        return unsupported("read_file with find or a later part");
-    }
     if super::is_true(&env.cfg, "/docTools") {
         return unsupported("reading documents as text (Read and search documents)");
     }
@@ -358,21 +367,42 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         Ok(b) => b,
         Err(_) => return unsupported("read_file on a file that can't be read"),
     };
-    let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    const DOCS: &[&str] = &["pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "epub", "rtf", "doc", "xls", "ppt"];
-    if buf[..buf.len().min(4096)].contains(&0) || DOCS.contains(&ext.as_str()) {
-        return unsupported("read_file on a document or binary file");
+    let ext = crate::recycle::parse_name(&file).1.trim_start_matches('.').to_lowercase();
+    // doc-text.js DOC_EXT and OLD_EXT.
+    const DOC_EXT: &[&str] = &["docx", "docm", "dotx", "xlsx", "xlsm", "pptx", "ppsx", "odt", "ods", "odp", "epub", "rtf", "pdf"];
+    const OLD_EXT: &[&str] = &["doc", "xls", "ppt"];
+    let is_doc = DOC_EXT.contains(&ext.as_str());
+    let old = OLD_EXT.contains(&ext.as_str());
+    if buf[..buf.len().min(4096)].contains(&0) || (is_doc && ext != "rtf") || old {
+        return Ok(Ok(if is_doc {
+            let who = env.cfg.get("userName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the user");
+            format!("(That's a document, not plain text. To read it, {who} can turn on \"Read and search documents\" in Settings, How Bob works, or the Office documents Hand; say so in one line.)")
+        } else if old {
+            "(That's an old Office file, which needs the Office documents Hand (office_read) to read.)".to_string()
+        } else {
+            "(That looks like a binary file, so I can't read it as text.)".to_string()
+        }));
     }
     let text = String::from_utf8_lossy(&buf).to_string();
-    Ok(Ok(piece_of(&text)?))
+    // Nov 11: straight to an error's file:line (code-map.js linesAround).
+    if js::number(arg(args, "line")) > 0.0 {
+        return Ok(Ok(lines_around(&text, js::number(arg(args, "line")))));
+    }
+    Ok(Ok(super::web::piece_of(&text, arg(args, "part"), arg(args, "find"), MAX_READ, "read_file again with the same path and")))
 }
 
-/// tools.js pieceOf for part 1 with no word to find.
-fn piece_of(text: &str) -> Built<String> {
-    if js::len16(text) <= MAX_READ {
-        return Ok(text.to_string());
-    }
-    unsupported("a file long enough to come in parts")
+/// code-map.js linesAround: 30 lines either side of a line, numbered, the line itself marked >.
+pub(crate) fn lines_around(text: &str, line: f64) -> String {
+    let t = text.replace("\r\n", "\n");
+    let all: Vec<&str> = t.split('\n').collect();
+    let asked = line.floor();
+    let asked = if asked.is_nan() || asked == 0.0 { 1.0 } else { asked };
+    let n = (asked.max(1.0) as usize).min(all.len());
+    let from = n.saturating_sub(30).max(1);
+    let to = all.len().min(n + 30);
+    let w = to.to_string().len();
+    let body = (from..=to).map(|i| format!("{i:>w$}{} {}", if i == n { '>' } else { '|' }, all[i - 1])).collect::<Vec<_>>().join("\n");
+    format!("(Lines {from} to {to} of {}; line {n} is marked >. For more, call read_file with another line.)\n{body}", all.len())
 }
 
 /// tools.js LIST_MAX.
