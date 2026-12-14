@@ -206,9 +206,14 @@ pub fn be_no(exe: &Path) -> u64 {
 /// off and a model bigger than the card was started whole and crashed.
 pub fn version_build(text: Option<&str>) -> u64 {
     let Some(t) = text else { return 0 };
+    let num = |from: &str| -> u64 { from.trim_start().chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0) };
+    // Lamplight prints "version: 1.0.0-dev (build 12708, commit ...)"; llama.cpp prints "version: 12708 (...)".
+    if let Some(at) = t.find("(build ") {
+        return num(&t[at + 7..]);
+    }
     let Some(at) = t.find("version:") else { return 0 };
-    let n: String = t[at + 8..].trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
-    n.parse().unwrap_or(0)
+    let n = num(&t[at + 8..]);
+    if t[at + 8..].trim_start().chars().skip_while(|c| c.is_ascii_digit()).next() == Some('.') { 0 } else { n }
 }
 /// The flag that loads a brain without memory-mapping: by build number, else from the engine's own --help.
 pub fn load_flag(build: u64, help: Option<&str>) -> Option<&'static str> {
@@ -701,6 +706,8 @@ mod tests {
         assert_eq!(version_build(Some("ggml_cuda_init: found 1 CUDA devices\nversion: 12617 (a60927d)\nbuilt with MSVC")), 12617);
         assert_eq!(version_build(Some("version: 0324")), 324);
         assert_eq!(version_build(Some("no number here")), 0);
+        assert_eq!(version_build(Some("version: 1.0.0-dev (build 12708, commit a60927dff)")), 12708);
+        assert_eq!(version_build(Some("version: 1.0.0-dev")), 0);
         assert_eq!(version_build(None), 0);
     }
 

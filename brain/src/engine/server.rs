@@ -562,7 +562,7 @@ impl Engine {
                 let times: serde_json::Map<String, Value> = s.load_times.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
                 let _ = std::fs::write(self.times_file(cfg), serde_json::to_string_pretty(&Value::Object(times)).unwrap_or_default());
                 drop(s);
-                self.watch(gen);
+                self.watch(gen, data.clone());
                 if super::extras::memory_ladder_on(cfg) {
                     let mask = env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1") || setup.parent_env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1");
                     self.memory_ladder(gen, port, &built.args, mask, data.join("conductor"));
@@ -619,15 +619,18 @@ impl Engine {
     /// 218: the engine stopping by itself after the brain loaded. Watched from a thread; a crash is counted, and the
     /// brain is started again after a short wait unless three crashes in ten minutes have used up the budget or a reply
     /// was running (that reply loads it again itself).
-    fn watch(&self, gen: u64) {
+    fn watch(&self, gen: u64, data: std::path::PathBuf) {
         let me = self.clone();
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_millis(100));
             let mut s = me.st.lock().unwrap();
             let Some(r) = s.run.as_mut().filter(|r| r.gen == gen) else { return };
-            let Ok(Some(_)) = r.child.try_wait() else { continue };
+            let Ok(Some(code)) = r.child.try_wait() else { continue };
             s.run = None;
             let model = s.current.clone().unwrap_or_default();
+            // A crash after a good load leaves the engine's last output, like a failed load does.
+            let full = me.tail.lock().unwrap().1.clone();
+            let _ = std::fs::write(data.join(format!("llama-server{}-crashed.txt", me.tag)), format!("{} {model}: engine exited ({code})\n{}\n\n{full}", now_ms(), s.args.join(" ")));
             let n = {
                 let list = s.crashes.entry(model.clone()).or_default();
                 list.push(Instant::now());

@@ -60,6 +60,10 @@ fn an_engine_with_no_marker_is_asked_its_version() {
     let new = start(&t.0, &g, Some("version: 12617 (a60927d)\nbuilt with MSVC 19.44 for x64"), None);
     assert!(has(&new, ["--fit", "on"]), "{:?}", new.args);
     assert!(new.args.iter().any(|a| a == "--cache-reuse"), "{:?}", new.args);
+    // Lamplight's own wording: "version: 1.0.0-dev (build N, ...)". The 1 before the dot is not the build.
+    let lamp = start(&t.0, &g, Some("version: 1.0.0-dev (build 12708, commit a60927dff)\nbuilt with MSVC 19.44 for x64"), None);
+    assert!(has(&lamp, ["--fit", "on"]), "{:?}", lamp.args);
+    assert!(lamp.args.iter().any(|a| a == "--load-mode"), "{:?}", lamp.args);
     // An engine that names no build but lists --fit in its help still fits.
     let by_help = start(&t.0, &g, None, Some("--fit [on|off]   fit the model to the device memory\n"));
     assert!(has(&by_help, ["--fit", "on"]), "{:?}", by_help.args);
