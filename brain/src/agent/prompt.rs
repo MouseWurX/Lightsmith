@@ -227,8 +227,8 @@ fn shelf_has_pictures(env: &Env) -> bool {
     crate::home::read_json(&index).and_then(|v| v.as_array().cloned()).is_some_and(|list| list.iter().any(|r| r.get("kind").and_then(Value::as_str) != Some("chat")))
 }
 
-/// brain-words.js realState: the "Right now" line. `turn` is the chat's user message count (the cat shows up on
-/// turns 7, 27, 47 ..., with a moment picked by the real clock; flow.rs refuses those turns).
+/// brain-words.js realState: the "Right now" line. Bob adds a moment with the cat on turns 7, 27, 47 ...; Lightsmith
+/// leaves it out on purpose (owner, Dec 8).
 pub fn real_state(env: &Env, model: &str, session: &str, waiting: usize) -> String {
     let gb = |b: f64| format!("{:.1}", b / 1e9);
     let used = env.ram_total.saturating_sub(env.ram_free) as f64;

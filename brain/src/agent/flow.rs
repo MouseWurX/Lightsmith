@@ -516,10 +516,10 @@ pub fn turn(env: &Env, msgs: &mut Vec<Value>, sent: &mut Vec<Value>, text: &str,
     let solo = is_true(&env.cfg, "/soloEffort");
     let mut t = Turn { env, text: text.to_string(), effort: Effort::parse(effort), solo, msgs: std::mem::take(msgs), sent: Vec::new(), driver, clock, ran: false, solo_seen: HashMap::new(), solo_actions: Vec::new(), facts: None, view_from: 0 };
     let base = t.msgs.len();
-    // brain-turns.js run: the moot's opening line (with now and then a moment with the cat), or Effort on one brain's,
+    // brain-turns.js run: the moot's opening line (Bob's moments with the cat are left out on purpose), or Effort on one brain's,
     // before the ask goes into the chat.
     if !solo && t.effort.careful() {
-        let line = moot_opening(env, t.effort, base)?;
+        let line = moot_opening(env, t.effort)?;
         t.driver.event(json!({ "type": "announce", "text": line }));
     }
     if solo && t.effort.careful() {
@@ -652,10 +652,6 @@ impl Turn<'_> {
             if let Some(note) = crate::skills::forced_note(&self.env.cfg, &self.env.home, &self.text) {
                 self.msgs.push(hidden(&note));
             }
-        }
-        let turn_no = self.msgs.iter().filter(|m| m["role"] == "user").count();
-        if turn_no % 20 == 7 {
-            return unsupported("a turn with a moment with the cat (turns 7, 27, 47 ...: Node picks it by the real clock)");
         }
         // The hidden notes a first run adds before its first step (brain-run-on.js), when they apply.
         if !again && !no_tools && pasted_text(&self.text) {
@@ -1751,40 +1747,13 @@ fn moot_minutes(rev: &str, text: &str) -> String {
     js::trim(&format!("🛰 **Moot over:** {rev} checked: {verdict}. {end}")).to_string()
 }
 
-/// public/patches.js MOMENTS: small moments with the cat, picked by a number.
-const MOMENTS: [&str; 16] = [
-    "{{CAT}} is asleep on the warm part of the server rack",
-    "{{CAT}} just walked across the keyboard and added a line of semicolons",
-    "{{CAT}} is staring at an empty corner of the room, which is never reassuring",
-    "{{CAT}} knocked a coffee mug off the desk and watched it fall, for science",
-    "{{CAT}} is sitting on the notice board, on today's main quest",
-    "{{CAT}} has claimed the reading chair and will not be negotiating",
-    "{{CAT}} is chasing the mouse cursor across the screen",
-    "{{CAT}} is curled up in the box the new graphics card came in",
-    "{{CAT}} brought you a dead bug from the logs. Technically a real bug",
-    "{{CAT}} is ignoring you with great focus",
-    "{{CAT}} sat on the Stop button. Nothing stopped. {{CAT}} looks disappointed",
-    "{{CAT}} is watching the progress bar like it owes money",
-    "{{CAT}} is sleeping in a patch of virtual sunlight that you rendered on purpose",
-    "{{CAT}} pushed a pen off the bookshelf, then a second one to make sure",
-    "{{CAT}} is purring loudly enough to show up in the fan noise",
-    "{{CAT}} is sitting in the doorway, neither in nor out, as is tradition",
-];
-
-/// patches.js catMoment.
-fn cat_moment(cfg: &Value, n: usize) -> String {
-    let cat = cfg.get("catName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(words::DEFAULT_CAT);
-    MOMENTS[n % MOMENTS.len()].replace("{{CAT}}", cat)
-}
-
-/// moot.js mootOpening: `base` is how long the chat was before the turn. The draft and the check are on the main brain
+/// moot.js mootOpening, without Bob's moment with the cat (owner, Dec 8). The draft and the check are on the main brain
 /// (other slots and session brains are refused before this).
-fn moot_opening(env: &Env, effort: Effort, base: usize) -> Built<String> {
+fn moot_opening(env: &Env, effort: Effort) -> Built<String> {
     let rev = hats::reviewer_name(env)?;
     let model = env.cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the main brain");
-    let cat = if base.is_multiple_of(3) { format!(" {}.", cat_moment(&env.cfg, base)) } else { String::new() };
     let extra = if effort == Effort::Extreme { ", and for code also checks the research and the plan before anything changes" } else { "" };
-    Ok(format!("🛰 Bob calls a moot in The Idle Process. He drafts on the big brain ({model}), then {rev} checks it ({model}){extra}. Slower, more careful.{cat}"))
+    Ok(format!("🛰 Bob calls a moot in The Idle Process. He drafts on the big brain ({model}), then {rev} checks it ({model}){extra}. Slower, more careful."))
 }
 
 /// solo-effort.js soloOpening.
