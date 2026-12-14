@@ -37,6 +37,8 @@ pub struct Facts {
     pub caps: Caps,
     /// The engine's --help text, for the load flag when no marker names the build (None: not asked or no answer).
     pub help: Option<String>,
+    /// The engine's --version text ("version: 12617 (a60927d)"), for the build number when no marker names it.
+    pub version: Option<String>,
     /// The container's processor limit (containerCpus), when there is one.
     pub container_limit: Option<i64>,
     /// What the battery watch last saw (Laptop mode).
@@ -199,6 +201,15 @@ pub fn be_no(exe: &Path) -> u64 {
     let Some(dir) = exe.parent() else { return 0 };
     read_marker(&dir.join("bob-brainengine.json"), true).map(|m| be_number(&js_str(&m["version"]))).unwrap_or(0)
 }
+/// The llama.cpp build number in an engine's --version text ("version: 12617 (a60927d)"); 0 when there is none.
+/// Lightsmith's own (Dec 14): with no number, every build-gated flag (--fit, --load-mode, the prompt cache) stayed
+/// off and a model bigger than the card was started whole and crashed.
+pub fn version_build(text: Option<&str>) -> u64 {
+    let Some(t) = text else { return 0 };
+    let Some(at) = t.find("version:") else { return 0 };
+    let n: String = t[at + 8..].trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
+    n.parse().unwrap_or(0)
+}
 /// The flag that loads a brain without memory-mapping: by build number, else from the engine's own --help.
 pub fn load_flag(build: u64, help: Option<&str>) -> Option<&'static str> {
     if build > 0 {
@@ -313,7 +324,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     let files = resolve(cfg, model)?;
     let gguf_file = files.gguf.clone();
     let gs = gguf_file.to_string_lossy().into_owned();
-    let build = build_no(cfg, exe);
+    // Bob reads the build from a marker file beside the engine; an engine with none (a copied Lamplight) is asked.
+    let build = match build_no(cfg, exe) { 0 => version_build(f.version.as_deref()), n => n };
     let be = be_no(exe);
     let n = |v: &Value, flag: &str| pos_int(v).map(|n| vec![flag.to_string(), n.to_string()]).unwrap_or_default();
     let model_args: Vec<String> = files.args.clone().or_else(|| strings(&lc["modelArgs"][model]).filter(|a| !a.is_empty())).unwrap_or_default();
@@ -397,7 +409,8 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     // --fit, unless a placement is pinned by hand or fit is off
     let fit_on = match &lc["fit"] {
         Value::Bool(b) => *b,
-        _ => build >= 12000,
+        // An engine whose build is still unknown says itself whether it has --fit.
+        _ => build >= 12000 || (build == 0 && f.help.as_deref().is_some_and(|h| h.contains("--fit "))),
     };
     let pinned = has_any(&args, &["--n-cpu-moe", "-ncmoe", "--cpu-moe", "-ot", "--override-tensor", "--fit"]);
     if !pinned && !cpu && fit_on {
@@ -682,6 +695,14 @@ pub fn pick_exe(configured: &str, agent_dir: &Path, brain_engine: Option<bool>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_build_comes_from_the_engines_version_when_no_marker_names_it() {
+        assert_eq!(version_build(Some("ggml_cuda_init: found 1 CUDA devices\nversion: 12617 (a60927d)\nbuilt with MSVC")), 12617);
+        assert_eq!(version_build(Some("version: 0324")), 324);
+        assert_eq!(version_build(Some("no number here")), 0);
+        assert_eq!(version_build(None), 0);
+    }
 
     #[test]
     fn lamplight_names_and_help_text() {
