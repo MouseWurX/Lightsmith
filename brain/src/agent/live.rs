@@ -748,6 +748,10 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
+        // Jobs: a receipt's Undo lasts a week (server.js pruneReceipts at start).
+        if let Ok(env) = (setup.env)() {
+            super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
+        }
         let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
@@ -1649,7 +1653,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -1841,6 +1845,22 @@ pub fn post_stop(b: &crate::Brain, _c: &crate::Call) -> Reply {
 pub fn post_stop_after(b: &crate::Brain, c: &crate::Call) -> Reply {
     let id = c.body.as_ref().and_then(|v| v.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
     Reply::ok(json!({ "ok": b.desk().stop_after_step(&id) }))
+}
+
+/// POST /api/jobs/undo { id } (server.js, Jobs): Undo one file change from a job receipt (the person's own click).
+pub fn post_jobs_undo(b: &crate::Brain, c: &crate::Call) -> Reply {
+    let id = c.body.as_ref().and_then(|v| v.get("id")).map(text_of).unwrap_or_default();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    match super::job_helps::undo_receipt(&b.home.data_dir, &id, now) {
+        Ok(r) => {
+            let mut out = json!({ "ok": true });
+            for (k, v) in r.as_object().cloned().unwrap_or_default() {
+                out[k] = v;
+            }
+            Reply::ok(out)
+        }
+        Err(e) => Reply::err(400, &e),
+    }
 }
 
 /// GET /api/turn-changes?session= (server.js, item 238): the messages in a chat whose turn has changes to undo.
@@ -2191,6 +2211,8 @@ struct Live<'a> {
     said: std::cell::RefCell<String>,
     /// brain.denyNote: the reason typed on a card's Deny, and when, for Remember a "no".
     deny_note: std::cell::RefCell<Option<(String, i64)>>,
+    /// ctx.receipt: what this job changed, ran and read, for the receipt under its answer.
+    receipt: Vec<Value>,
     /// Plan before big jobs (plan.js): this job's plan card and its safety net.
     plan: PlanState,
     /// Time spent waiting on cards this turn (waitedFor): it doesn't count toward the job's time limit.
@@ -2679,10 +2701,17 @@ impl Driver for Live<'_> {
             _ => String::new(),
         }
     }
-    fn answered(&mut self) {
+    fn answered(&mut self) -> Option<Value> {
+        let env = self.env.clone();
+        let items: Vec<Value> = self.receipt.iter().take(40).cloned().collect();
+        let receipt = (env.is_some_and(|e| super::job_helps::on(&e.cfg, "receipt")) && !items.is_empty()).then(|| json!(items));
+        if let Some(r) = &receipt {
+            self.emit(json!({ "type": "receipt", "items": r }));
+        }
         if self.time_ends.is_some() {
             self.emit(json!({ "type": "job-clock", "done": true }));
         }
+        receipt
     }
 
     fn carry_on(&self) -> Option<String> {
@@ -3247,6 +3276,8 @@ impl Live<'_> {
         }
         let today = run_tools::ymd((self.now)());
         let before = if name == "edit_file" { file_tools::file_before(&args) } else { None };
+        // Jobs, the job receipt: what a file held, for its Undo.
+        let receipt_before = super::job_helps::receipt_before(&env.cfg, &env.home_dir, &name, &args);
         // The tool's own events (make_chart's diagram), caught to be kept with the answer and then sent on.
         let caught = std::cell::RefCell::new(Vec::<Value>::new());
         let catch = |ev: Value| caught.borrow_mut().push(ev);
@@ -3357,6 +3388,7 @@ impl Live<'_> {
         if look_kept && look_hit.is_none() && ok {
             self.desk.inner.look_cache.lock().unwrap().put(&name, &args, &text, (self.now)());
         }
+        super::job_helps::receipt_after(&env.cfg, &env.home.data_dir, &name, &args, &summary, &text, receipt_before.as_ref(), &mut self.receipt, (self.now)(), &new_uuid);
         let action = guards::Action::new(&name, &args, ok || declined_now, &text);
         self.ledger.action(&name, &args, ok || declined_now, &text, (self.now)());
         if changes_things {

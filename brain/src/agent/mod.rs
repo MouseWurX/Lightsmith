@@ -268,7 +268,7 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
         }
     }
     // Jobs helpers: sources, the confidence line and file:line links are ported; the rest refuse by name when on.
-    const HELPS_NOT_PORTED: [(&str, &str); 2] = [("steer", "Steer mid-job"), ("receipt", "Job receipt")];
+    const HELPS_NOT_PORTED: [(&str, &str); 1] = [("steer", "Steer mid-job")];
     let helps: Vec<&str> = HELPS_NOT_PORTED.iter().filter(|(k, _)| on(&format!("/jobHelps/{k}"))).map(|(_, name)| *name).collect();
     if !helps.is_empty() {
         return unsupported(format!("Jobs helpers: {}", helps.join(", ")));

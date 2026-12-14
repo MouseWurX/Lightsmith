@@ -1,9 +1,9 @@
 //! Jobs helpers that only add words (job-helps.js #59-61): sources under a web answer, the confidence line, and
 //! file:line links; the time limit (flow.rs, live.rs time_check) and Stop after this step are ported too, and so are
-//! Run tests after code edits, One question before a vague big job, Remember a "no" and Reuse look-ups. Steer and the
-//! job receipt aren't ported yet: check_settings refuses them by name when they're on.
+//! Run tests after code edits, One question before a vague big job, Remember a "no", Reuse look-ups and the job
+//! receipt (with its Undo). Steer isn't ported yet: check_settings refuses it by name when it's on.
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::{jsre, stop_words, web::Url};
 use crate::js;
@@ -165,7 +165,7 @@ mod settings_tests {
         assert!(super::super::check_settings(&json!({ "jobHelps": all_off })).is_ok());
         assert!(super::super::check_settings(&json!({ "jobHelps": { "sources": true, "howSure": true, "fileLinks": true, "runTests": true, "askFirst": true, "rememberNo": true, "lookupCache": true } })).is_ok());
         let e = super::super::check_settings(&json!({ "jobHelps": { "steer": true, "timeLimit": true, "receipt": true } })).err().map(|e| e.0).unwrap_or_default();
-        assert_eq!(e, "Jobs helpers: Steer mid-job, Job receipt");
+        assert_eq!(e, "Jobs helpers: Steer mid-job");
     }
 }
 
@@ -375,5 +375,165 @@ mod tests_and_noes {
         assert_eq!((ago(20_000), ago(70_000), ago(300_000)), ("under a minute ago".into(), "a minute ago".into(), "5 minutes ago".into()));
         assert!(no_note("Sam", "ran ls", "").starts_with("Sam said no to: ran ls. Remember"));
         assert!(no_note("Sam", "ran ls", "too slow").contains("(their reason: \"too slow\")"));
+    }
+}
+
+/// A job receipt's Undo keeps what a file held up to this size (MAX_UNDO_BYTES).
+const MAX_UNDO_BYTES: u64 = 2 * 1024 * 1024;
+/// A receipt's Undo lasts a week (pruneReceipts).
+pub const RECEIPT_KEEP_MS: i64 = 7 * 86_400_000;
+
+fn receipts_dir(data_dir: &std::path::Path) -> std::path::PathBuf {
+    data_dir.join("receipts")
+}
+
+/// receiptBefore: what a file held before write_file or edit_file, so Undo can put it back.
+#[derive(Debug, Clone, Default)]
+pub struct Before {
+    pub file: String,
+    pub existed: Option<bool>,
+    pub before: Option<String>,
+}
+
+/// receiptBefore. "~/" is the home folder (Bob's left such a path without Undo).
+pub fn receipt_before(cfg: &Value, home: &str, name: &str, args: &Value) -> Option<Before> {
+    if !on(cfg, "receipt") || !matches!(name, "write_file" | "edit_file") {
+        return None;
+    }
+    let file = full_path(&js::string_or_empty(args.get("path")), home);
+    let p = std::path::Path::new(&file);
+    if file.is_empty() || !p.is_absolute() {
+        return Some(Before { file, ..Default::default() });
+    }
+    let Ok(st) = std::fs::metadata(p) else { return Some(Before { file, existed: Some(false), before: None }) };
+    if !st.is_file() || st.len() > MAX_UNDO_BYTES {
+        return Some(Before { file, existed: Some(true), before: None });
+    }
+    let before = std::fs::read_to_string(p).ok();
+    Some(Before { file, existed: Some(true), before })
+}
+
+fn full_path(file: &str, home: &str) -> String {
+    match file.strip_prefix("~/").or_else(|| file.strip_prefix("~\\")) {
+        Some(rest) if !home.is_empty() => std::path::Path::new(home).join(rest).to_string_lossy().into_owned(),
+        _ => file.to_string(),
+    }
+}
+
+/// receiptAfter's receipt part: one line for a file saved, a command run or a page read (at most 40). `undo_id` makes
+/// the id of a file's undo record.
+#[allow(clippy::too_many_arguments)]
+pub fn receipt_after(cfg: &Value, data_dir: &std::path::Path, name: &str, args: &Value, summary: &str, text: &str, before: Option<&Before>, items: &mut Vec<Value>, now: i64, undo_id: &dyn Fn() -> String) {
+    if !on(cfg, "receipt") || failed(text) || items.len() >= 40 {
+        return;
+    }
+    match name {
+        "write_file" | "edit_file" => {
+            let file = before.map(|b| b.file.clone()).unwrap_or_else(|| js::string_or_empty(args.get("path")));
+            let mut undo = String::new();
+            if let Some(b) = before.filter(|b| b.existed == Some(false) || b.before.is_some()) {
+                if let Ok(after) = std::fs::read_to_string(&b.file) {
+                    let id: String = undo_id().chars().take(12).collect();
+                    let rec = json!({ "file": b.file, "existed": b.existed, "before": b.before, "afterHash": crate::hash::sha256_hex(after.as_bytes()), "at": now });
+                    let dir = receipts_dir(data_dir);
+                    if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(dir.join(format!("{id}.json")), rec.to_string()).is_ok() {
+                        undo = id;
+                    }
+                }
+            }
+            let what = if name == "write_file" { if before.and_then(|b| b.existed) == Some(false) { "Created" } else { "Wrote" } } else { "Edited" };
+            let mut item = json!({ "kind": "file", "what": what, "path": file });
+            if !undo.is_empty() {
+                item["undo"] = json!(undo);
+            }
+            items.push(item);
+        }
+        "run_command" => items.push(json!({ "kind": "command", "what": "Ran", "text": clip(summary, 200) })),
+        "fetch_page" => {
+            let url = js::string_or_empty(args.get("url"));
+            if (url.starts_with("http://") || url.starts_with("https://")) && !items.iter().any(|i| i["kind"] == "page" && i["url"] == url.as_str()) {
+                items.push(json!({ "kind": "page", "what": "Read", "url": url }));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// undoReceipt: one file change undone from a receipt (the person's own click), only while the file still holds what
+/// was written. A file the job created goes to the backups folder, never deleted for good.
+pub fn undo_receipt(data_dir: &std::path::Path, id: &str, now: i64) -> Result<Value, String> {
+    const TOO_OLD: &str = "That receipt line is too old to undo.";
+    if !(6..=40).contains(&id.len()) || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err(TOO_OLD.into());
+    }
+    let f = receipts_dir(data_dir).join(format!("{id}.json"));
+    let r: Value = std::fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or(TOO_OLD)?;
+    let file = js::string_or_empty(r.get("file"));
+    let now_text = std::fs::read_to_string(&file).ok();
+    if now_text.as_deref().map(|t| crate::hash::sha256_hex(t.as_bytes())) != r.get("afterHash").and_then(Value::as_str).map(String::from) {
+        return Err("That file has changed since, so it was left as it is.".into());
+    }
+    let existed = js::truthy(r.get("existed"));
+    if existed {
+        std::fs::write(&file, r.get("before").and_then(Value::as_str).unwrap_or("")).map_err(|e| e.to_string())?;
+    } else {
+        let base = std::path::Path::new(&file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let to = data_dir.join("backups").join("undone").join(format!("{now}-{base}"));
+        std::fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::rename(&file, &to).map_err(|e| e.to_string())?;
+    }
+    let _ = std::fs::remove_file(&f);
+    Ok(json!({ "file": file, "restored": existed }))
+}
+
+/// pruneReceipts: undo records older than a week go.
+pub fn prune_receipts(data_dir: &std::path::Path, now: i64) {
+    let Ok(list) = std::fs::read_dir(receipts_dir(data_dir)) else { return };
+    for e in list.flatten() {
+        let at = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64);
+        let old = at.is_some_and(|t| now - t > RECEIPT_KEEP_MS);
+        if old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_written_file_can_be_put_back_once() {
+        let d = std::env::temp_dir().join(format!("ls-receipt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("notes.md");
+        std::fs::write(&f, "old\n").unwrap();
+        let cfg = json!({ "jobHelps": { "receipt": true } });
+        let args = json!({ "path": f.to_string_lossy() });
+        let b = receipt_before(&cfg, "", "write_file", &args).unwrap();
+        std::fs::write(&f, "new\n").unwrap();
+        let mut items = Vec::new();
+        receipt_after(&cfg, &d, "write_file", &args, "write notes.md", "Saved.", Some(&b), &mut items, 1, &|| "abcdef123456789".into());
+        receipt_after(&cfg, &d, "fetch_page", &json!({ "url": "https://a.example" }), "", "page", None, &mut items, 1, &|| String::new());
+        receipt_after(&cfg, &d, "fetch_page", &json!({ "url": "https://a.example" }), "", "page", None, &mut items, 1, &|| String::new());
+        assert_eq!(items, vec![json!({ "kind": "file", "what": "Wrote", "path": f.to_string_lossy(), "undo": "abcdef123456" }), json!({ "kind": "page", "what": "Read", "url": "https://a.example" })]);
+        assert_eq!(undo_receipt(&d, "abcdef123456", 5).unwrap()["restored"], json!(true));
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "old\n");
+        assert_eq!(undo_receipt(&d, "abcdef123456", 5).err().unwrap(), "That receipt line is too old to undo.");
+        // A created file goes to the backups, and a changed file is left.
+        let g = d.join("new.txt");
+        let b = receipt_before(&cfg, "", "write_file", &json!({ "path": g.to_string_lossy() })).unwrap();
+        std::fs::write(&g, "x").unwrap();
+        let mut items = Vec::new();
+        receipt_after(&cfg, &d, "write_file", &json!({ "path": g.to_string_lossy() }), "", "Saved.", Some(&b), &mut items, 1, &|| "created0000001".into());
+        assert_eq!(items[0]["what"], "Created");
+        std::fs::write(&g, "changed").unwrap();
+        assert!(undo_receipt(&d, "created00000", 5).is_err());
+        std::fs::write(&g, "x").unwrap();
+        assert_eq!(undo_receipt(&d, "created00000", 5).unwrap()["restored"], json!(false));
+        assert!(!g.exists() && d.join("backups/undone/5-new.txt").exists());
+        std::fs::remove_dir_all(&d).ok();
     }
 }

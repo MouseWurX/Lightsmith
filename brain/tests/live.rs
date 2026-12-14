@@ -409,6 +409,10 @@ fn norm_events(evs: &[Value], ids: &mut Ids) -> Vec<Value> {
                 if it.get("at").is_some() {
                     it["at"] = json!(0);
                 }
+                // A job receipt's undo ids are random (job-helps.js receiptAfter).
+                if it.get("undo").is_some() {
+                    it["undo"] = json!("<undo>");
+                }
             }
             e
         })
@@ -457,6 +461,11 @@ fn norm_saved(saved: &Value, ids: &mut Ids) -> Value {
         }
         if let Some(st) = m.get_mut("steps") {
             norm_steps(st);
+        }
+        for it in m.get_mut("receipt").and_then(Value::as_array_mut).into_iter().flatten() {
+            if it.get("undo").is_some() {
+                it["undo"] = json!("<undo>");
+            }
         }
     }
     s

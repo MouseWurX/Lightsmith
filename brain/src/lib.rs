@@ -750,6 +750,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "agent", method: "POST", path: "/api/approve", handle: agent::live::post_approve },
     Route { group: "agent", method: "POST", path: "/api/stop", handle: agent::live::post_stop },
     Route { group: "agent", method: "POST", path: "/api/stop-after", handle: agent::live::post_stop_after },
+    Route { group: "agent", method: "POST", path: "/api/jobs/undo", handle: agent::live::post_jobs_undo },
     Route { group: "agent", method: "GET", path: "/api/turn-changes", handle: agent::live::get_turn_changes },
     Route { group: "agent", method: "POST", path: "/api/turn-undo", handle: agent::live::post_turn_undo },
     Route { group: "agent", method: "GET", path: "/api/queue", handle: agent::live::get_queue },

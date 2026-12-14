@@ -224,7 +224,10 @@ pub trait Driver {
         String::new()
     }
     /// The answer is out (job-helps.js afterAnswer's job clock).
-    fn answered(&mut self) {}
+    /// Returns the job receipt's lines when there is one (afterAnswer's reply.receipt).
+    fn answered(&mut self) -> Option<Value> {
+        None
+    }
     fn stop_after(&self) -> bool {
         false
     }
@@ -1150,7 +1153,9 @@ impl Turn<'_> {
                 self.msgs[i]["content"] = json!(format!("{c}{add}"));
             }
         }
-        self.driver.answered();
+        if let (Some(r), Some(i)) = (self.driver.answered(), *ri) {
+            self.msgs[i]["receipt"] = r;
+        }
         let off = self.driver_struck();
         if !off.is_empty() && !ctx.fix_offered {
             ctx.fix_offered = true;
