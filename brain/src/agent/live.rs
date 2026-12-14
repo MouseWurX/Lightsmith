@@ -1624,7 +1624,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), plan: Default::default(), made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|env| {
             live.env = Some(env.clone());
@@ -2127,6 +2127,23 @@ fn load_line(model: &str, from: Option<&str>, secs: u64) -> String {
 
 // ---- the live driver -----------------------------------------------------------------------------------------------
 
+/// plan.js ctx.planShown, planNudged, planDeclined and planSteps.
+#[derive(Default)]
+struct PlanState {
+    shown: bool,
+    nudged: bool,
+    declined: bool,
+    steps: usize,
+}
+
+/// plan.js BIG_TOOLS: a clip, a song or a cloud helper is a big job on its own.
+const PLAN_BIG_TOOLS: [&str; 3] = ["make_video", "make_music", "ask_cloud"];
+
+/// A tool with a check of its own (Bob's tool.check): its OK can go on a combined card.
+fn has_ok_check(name: &str) -> bool {
+    file_tools::has_check(name) || matches!(name, "convert_file" | "office_make" | "office_edit")
+}
+
 /// One turn's live side: the model's answers streamed, the tools run, the cards and Stop.
 struct Live<'a> {
     emit: &'a dyn Fn(Value),
@@ -2137,6 +2154,10 @@ struct Live<'a> {
     picks: std::cell::RefCell<Option<Vec<Value>>>,
     /// The rows ticked on the last Files card answered (None when it was answered whole).
     rows: std::cell::RefCell<Option<Vec<String>>>,
+    /// The words typed with the last card's answer (a change asked for on the plan card).
+    said: std::cell::RefCell<String>,
+    /// Plan before big jobs (plan.js): this job's plan card and its safety net.
+    plan: PlanState,
     /// Things the last tool made that get a card in the chat besides the files its answer names (hands.js ctx.made).
     made_now: Vec<String>,
     /// Bob PR 489 (Milestone 10): the read_file reads of this job, each by its file and the part asked for, with the
@@ -2197,6 +2218,12 @@ impl Live<'_> {
 
     /// brain-asking.js approve: the card (its type and id are put in here) and the answer; Stop is a no.
     fn card(&self, card: Value) -> Built<Answer> {
+        self.card_as(card, false)
+    }
+
+    /// An OK card; on a plan card (brain-asking.js need.planCard) words typed with the answer mean "change it first",
+    /// so the card reads as not allowed.
+    fn card_as(&self, card: Value, plan: bool) -> Built<Answer> {
         let id = new_uuid();
         let rx = (self.register)(&id);
         let mut ordered = json!({ "type": "approval", "id": id });
@@ -2208,7 +2235,8 @@ impl Live<'_> {
         let from = Instant::now();
         let allowed = loop {
             match rx.recv_timeout(Duration::from_millis(100)) {
-                Ok((v, _, picks, rows)) => {
+                Ok((v, said, picks, rows)) => {
+                    *self.said.borrow_mut() = js::slice(&said, 500);
                     *self.picks.borrow_mut() = picks;
                     *self.rows.borrow_mut() = rows;
                     break v;
@@ -2227,6 +2255,7 @@ impl Live<'_> {
             }
         };
         (self.forget)(&id);
+        let allowed = if plan && !js::trim(&self.said.borrow()).is_empty() { Answer::No } else { allowed };
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
         self.desk.set_state("thinking", "", None, None);
         Ok(allowed)
@@ -2281,6 +2310,105 @@ impl Live<'_> {
         let answer = self.card(card)?;
         let picks = self.picks.borrow_mut().take();
         Ok(self.answers.keep(items, answer.allowed(), picks.as_deref()))
+    }
+
+    /// plan.js showPlan: the whole job on one card, with the OKs its steps need ticked on it. Returns what Bob is told,
+    /// or None for a plan the system put together that was allowed (the held calls then run).
+    fn show_plan(&mut self, env: &Env, goal: &str, time: &str, steps: &[(String, Value, String)], from_system: bool) -> Built<Option<String>> {
+        let who = super::who(&env.cfg);
+        let clip = |s: &str, n: usize| js::slice(js::trim(&js::squash_space(s)), n);
+        let asking = !free_on(&env.cfg);
+        let off = tools::off_tools(env)?;
+        let usable = |n: &str| has_ok_check(n) && !off.contains(n);
+        let (mut lines, mut items) = (Vec::new(), Vec::new());
+        for (i, (name, args, say)) in steps.iter().take(20).enumerate() {
+            let n = i + 1;
+            let tool = !name.is_empty() && name != "show_plan" && name != "ask_together" && tools::raw_schema(name).is_some();
+            let mut item = None;
+            if tool && asking {
+                item = together::gather(env, &[(name.clone(), args.clone(), say.clone())], &self.answers, &usable)?.pop();
+            }
+            let mut text = clip(say, 200);
+            if text.is_empty() && tool {
+                let sum = run_tools::summary(name, args).unwrap_or_else(|_| name.clone());
+                let mut c = sum.chars();
+                text = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
+            }
+            if !text.is_empty() {
+                lines.push(json!({ "n": n, "text": text, "ok": item.is_some() }));
+            }
+            if let Some(mut it) = item {
+                it.n = n;
+                items.push(it);
+            }
+        }
+        if lines.is_empty() {
+            return Ok(Some("Error: no steps given. List each step as { say } in plain words, adding tool and args for steps that need an OK.".into()));
+        }
+        let (goal, time) = (clip(goal, 200), clip(time, 60));
+        let text = if goal.is_empty() { "Bob's plan for this job".to_string() } else { format!("Bob's plan: {goal}") };
+        let mut card = json!({ "text": text, "allowAll": false, "hand": true });
+        if !items.is_empty() {
+            card["together"] = json!(items.iter().map(together::Item::card).collect::<Vec<_>>());
+        }
+        card["planCard"] = json!({ "goal": goal, "time": time, "steps": lines, "fromSystem": from_system });
+        let answer = self.card_as(card, true)?;
+        let note = js::trim(&self.said.borrow()).to_string();
+        let picks = self.picks.borrow_mut().take();
+        if !note.is_empty() {
+            self.plan.nudged = true;
+            return Ok(Some(format!("{who} wants a change before you start: \"{note}\". Nothing has been done. Make a new plan with that change and call show_plan again (or ask one short question if the change isn't clear).")));
+        }
+        if !answer.allowed() {
+            self.plan.declined = true;
+            return Ok(Some(format!("{who} said not now. Nothing has been done. Don't start this job or try another way; say that's fine and ask what they'd like instead.")));
+        }
+        self.plan.shown = true;
+        let mut skipped = String::new();
+        if !items.is_empty() {
+            let ok_ns = self.answers.keep(&items, true, picks.as_deref());
+            let no: Vec<String> = items.iter().filter(|i| !ok_ns.contains(&i.n)).map(|i| i.n.to_string()).collect();
+            if !no.is_empty() {
+                let one = no.len() == 1;
+                skipped = format!(" They unticked step{} {}: skip {}, and anything that needs {}, and don't try another way.", if one { "" } else { "s" }, no.join(", "), if one { "it" } else { "them" }, if one { "it" } else { "them" });
+            }
+        }
+        if from_system {
+            return Ok(None);
+        }
+        Ok(Some(format!("{who} said go ahead.{skipped} Do the steps in order, one tool call each, with the same arguments you listed. If you need a step that wasn't on the plan, say so in one line first; it asks on its own card.")))
+    }
+
+    /// plan.js showPlanTool's run.
+    fn show_plan_tool(&mut self, env: &Env, args: &Value) -> Built<String> {
+        if !super::is_true(&env.cfg, "/planFirst") {
+            return Ok("Plans are off, so just do the job.".into());
+        }
+        let steps: Vec<(String, Value, String)> = args
+            .get("steps")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|s| match s {
+                Value::String(t) => Some((String::new(), json!({}), t.clone())),
+                Value::Object(_) => {
+                    let name = s.get("tool").map(|v| js::string(Some(v))).unwrap_or_default();
+                    let say = s.get("say").map(|v| js::string(Some(v))).unwrap_or_default();
+                    if name.is_empty() && say.is_empty() {
+                        return None;
+                    }
+                    let a = match s.get("args").cloned().unwrap_or(Value::Null) {
+                        Value::String(t) => serde_json::from_str(&t).unwrap_or(json!({})),
+                        Value::Null => json!({}),
+                        v => v,
+                    };
+                    Some((name, a, say))
+                }
+                _ => None,
+            })
+            .collect();
+        let s = |k: &str| args.get(k).map(|v| js::string(Some(v))).unwrap_or_default();
+        Ok(self.show_plan(env, &s("goal"), &s("time"), &steps, false)?.unwrap_or_default())
     }
 
     /// together.js askTogetherTool's run.
@@ -2710,6 +2838,54 @@ impl Driver for Live<'_> {
     }
 
     /// brain-run-on.js askTogether: two or more calls in one reply that each need an OK go on one card first.
+    /// plan.js planGate: before a reply's calls run. A big job without a plan waits: Bob is asked for one first, and if
+    /// he still starts without one, the calls go on a plan card the system puts together. Some(text) = hold them all.
+    fn plan_gate(&mut self, calls: &[Value]) -> Built<Option<String>> {
+        let Some(env) = self.env.clone() else { return Ok(None) };
+        if !super::is_true(&env.cfg, "/planFirst") || self.plan.shown || calls.is_empty() {
+            return Ok(None);
+        }
+        let names: Vec<String> = calls.iter().map(|c| c.pointer("/function/name").map(|v| js::string(Some(v))).unwrap_or_default()).collect();
+        if names.iter().any(|n| n == "show_plan") {
+            return Ok(None);
+        }
+        let off = tools::off_tools(&env)?;
+        let usable = |n: &str| tools::raw_schema(n).is_some() && !off.contains(n);
+        let changing = names.iter().filter(|n| has_ok_check(n) && usable(n)).count();
+        let big = names.iter().any(|n| PLAN_BIG_TOOLS.contains(&n.as_str()) && usable(n)) || self.plan.steps + changing >= 3;
+        if !big {
+            self.plan.steps += changing;
+            return Ok(None);
+        }
+        let who = super::who(&env.cfg);
+        if self.plan.declined {
+            return Ok(Some(format!("(Not done: {who} said not now to this job's plan. Don't do it; ask what they'd like instead.)")));
+        }
+        if !self.plan.nudged {
+            self.plan.nudged = true;
+            return Ok(Some(format!("(Not done yet: \"Plan before big jobs\" is on and this is a big job. Call show_plan first with every step of the job, in order, then do them once {who} says go ahead.)")));
+        }
+        let steps: Vec<(String, Value, String)> = calls
+            .iter()
+            .filter_map(|c| {
+                let name = c.pointer("/function/name").map(|v| js::string(Some(v))).unwrap_or_default();
+                if tools::raw_schema(&name).is_none() || name == "ask_together" {
+                    return None;
+                }
+                let args = match c.pointer("/function/arguments").cloned().unwrap_or(Value::Null) {
+                    Value::String(t) => serde_json::from_str(&t).unwrap_or(json!({})),
+                    Value::Null => json!({}),
+                    v => v,
+                };
+                let sum = run_tools::summary(&name, &args).unwrap_or_else(|_| name.clone());
+                let mut ch = sum.chars();
+                let say = ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default();
+                Some((name, args, say))
+            })
+            .collect();
+        Ok(self.show_plan(&env, "", "", &steps, true)?.map(|said| format!("(Not done: {said})")))
+    }
+
     fn together(&mut self, calls: &[Value]) -> Built<()> {
         let Some(env) = self.env.clone() else { return Ok(()) };
         if free_on(&env.cfg) {
@@ -2987,6 +3163,7 @@ impl Live<'_> {
             "read_file" if read_again => Ok(READ_AGAIN.to_string()),
             "ask_user" => self.ask_user(&args, &who),
             "ask_together" => self.ask_together(&env, &args)?,
+            "show_plan" => Ok(self.show_plan_tool(&env, &args)?),
             "show_made" => {
                 let (text, items) = file_tools::show_made(&env, &args, (self.now)())?;
                 if !items.is_empty() {

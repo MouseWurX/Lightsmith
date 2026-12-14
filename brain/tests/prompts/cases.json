@@ -5455,6 +5455,218 @@
           "content": "It says the boiler service is due in March."
         }
       ]
+    },
+    "plan-card": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "planFirst": true
+      },
+      "files": {
+        "Documents/a.txt": "one\n",
+        "Documents/b.txt": "two\n",
+        "Documents/c.txt": "three\n"
+      },
+      "turns": [
+        {
+          "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_p",
+              "name": "show_plan",
+              "arguments": {
+                "goal": "Add a full stop to three files",
+                "time": "a minute",
+                "steps": [
+                  {
+                    "say": "Fix a.txt",
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/Documents/a.txt",
+                      "content": "one.\n"
+                    }
+                  },
+                  {
+                    "say": "Fix b.txt",
+                    "tool": "write_file",
+                    "args": {
+                      "path": "~/Documents/b.txt",
+                      "content": "two.\n"
+                    }
+                  },
+                  {
+                    "say": "Fix c.txt"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "one.\n"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/b.txt",
+                "content": "two.\n"
+              }
+            },
+            {
+              "id": "call_c",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/c.txt",
+                "content": "three.\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done: all three files end with a full stop."
+        }
+      ]
+    },
+    "plan-net": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "planFirst": true
+      },
+      "files": {
+        "Documents/a.txt": "one\n",
+        "Documents/b.txt": "two\n",
+        "Documents/c.txt": "three\n"
+      },
+      "turns": [
+        {
+          "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "one.\n"
+              }
+            },
+            {
+              "id": "call_b",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/b.txt",
+                "content": "two.\n"
+              }
+            },
+            {
+              "id": "call_c",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/c.txt",
+                "content": "three.\n"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_d",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/a.txt",
+                "content": "one.\n"
+              }
+            },
+            {
+              "id": "call_e",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/b.txt",
+                "content": "two.\n"
+              }
+            },
+            {
+              "id": "call_f",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/c.txt",
+                "content": "three.\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done: all three files end with a full stop."
+        }
+      ]
+    },
+    "plan-change": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "planFirst": true
+      },
+      "files": {
+        "Documents/a.txt": "one\n",
+        "Documents/b.txt": "two\n",
+        "Documents/c.txt": "three\n"
+      },
+      "turns": [
+        {
+          "text": "Add a full stop to the end of a.txt, b.txt and c.txt in my Documents.",
+          "effort": "low",
+          "approve": true,
+          "note": "Only a.txt and b.txt, please"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_p",
+              "name": "show_plan",
+              "arguments": {
+                "goal": "Add a full stop to three files",
+                "steps": [
+                  "Fix a.txt",
+                  "Fix b.txt",
+                  "Fix c.txt"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Understood, only a.txt and b.txt. Should I go ahead with those two?"
+        }
+      ]
     }
   }
 }

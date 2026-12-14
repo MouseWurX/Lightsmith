@@ -142,7 +142,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
 }
 
 /// brain-prompting.js withLimits for the front desk (`loaded` = the tool groups this step has) or a hat. Only the
-/// default path: Hands, plans, cloud helpers and rented brains are refused by check_settings.
+/// default path: Hands, cloud helpers and rented brains are refused by check_settings.
 pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option<Hat>) -> Built<String> {
     let cfg = &env.cfg;
     let who = who(cfg);
@@ -180,6 +180,10 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         if !groups.hides("pick_session") {
             return unsupported("the session line (pick_session) for a brain family that doesn't hide it");
         }
+    }
+    // plan.js planPrompt: front desk only, and nothing while Plan before big jobs is off.
+    if desk.is_some() && super::is_true(cfg, "/planFirst") {
+        prompt += "\n\n\"Plan before big jobs\" is on. Before a big job, call show_plan first, before any other tool. Big means: three or more steps, anything that changes files, runs commands or uses apps more than once, or anything that takes more than a few minutes (a video clip, a song, a cloud helper, a long coding job). List every step in plain words, in order. For a step that needs an OK, add the exact tool and args you will use, so its OK goes on the same card. Then wait for the answer and do what it says. Don't use it for questions, chat or one quick thing.";
     }
     prompt += &house_style_prompt(cfg.get("houseStyle"), &who);
     let desk_on = hat.is_none();

@@ -179,6 +179,10 @@ pub trait Driver {
     /// The tool groups the turn has just before a call runs (ctx.loaded: use_tools says what it adds against them).
     fn groups_now(&mut self, _loaded: &[String]) {}
     /// Before a reply's calls run: two or more that need an OK go on one card first (together.js askTogether).
+    /// plan.js planGate: Some(text) holds every call of the reply (each gets the text back).
+    fn plan_gate(&mut self, _calls: &[Value]) -> Built<Option<String>> {
+        Ok(None)
+    }
     fn together(&mut self, _calls: &[Value]) -> Built<()> {
         Ok(())
     }
@@ -394,6 +398,8 @@ struct Ctx {
     read_first: Option<(bool, bool)>,
     read_first_bounced: bool,
     read_first_nudged: bool,
+    /// Calls held by the plan safety net this run (ctx.planHolds).
+    plan_holds: usize,
     quiet: bool,
 }
 
@@ -443,6 +449,7 @@ impl Ctx {
             read_first: None,
             read_first_bounced: false,
             read_first_nudged: false,
+            plan_holds: 0,
             quiet: false,
         }
     }
@@ -890,6 +897,19 @@ impl Turn<'_> {
                     }
                     Next::Done => return Ok(()),
                 }
+            }
+            // Plan before big jobs: a big job waits for its plan card (plan.js planGate).
+            let calls = self.msgs[self.msgs.len() - 1]["tool_calls"].as_array().cloned().unwrap_or_default();
+            if let Some(hold) = self.driver.plan_gate(&calls)? {
+                for c in &calls {
+                    self.msgs.push(tool_message(c, &hold, None));
+                }
+                ctx.retrying = true;
+                ctx.plan_holds += 1;
+                if ctx.plan_holds <= 2 {
+                    step -= 1; // a plan card's wait isn't a step
+                }
+                continue;
             }
             match self.tool_round(ctx, turn_start)? {
                 Next::Done => return Ok(()),
