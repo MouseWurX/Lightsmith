@@ -5793,6 +5793,209 @@
         "inn/garden/beds/a.txt": "bed a\n",
         "inn/garden/.env": "KEY=1\n"
       }
+    },
+    "ask-first": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "jobHelps": {
+          "askFirst": true
+        }
+      },
+      "turns": [
+        {
+          "text": "Clean up my notes folder and make it tidy for me.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "Do you want the notes sorted into folders by topic, or old notes moved out of the way?"
+        }
+      ]
+    },
+    "pasted-text": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        }
+      },
+      "turns": [
+        {
+          "text": "Summarise this in two lines, please.\n\nThe harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. The harbour board met on Tuesday and agreed the budget for the coming year. Lamps on the old quay will be replaced in spring, and the festival keeps its usual June dates. Members asked for a report on the cost of the new lamps before the next meeting. ",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "content": "The harbour board agreed next year's budget and will replace the quay lamps in spring. The festival keeps its June dates, and a cost report on the lamps is due before the next meeting."
+        }
+      ]
+    },
+    "run-tests": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "jobHelps": {
+          "runTests": true
+        },
+        "hands": {
+          "enabled": true,
+          "run": {
+            "on": true
+          }
+        }
+      },
+      "files": {
+        "Documents/proj/Cargo.toml": "[package]\nname = \"proj\"\n",
+        "Documents/proj/src/main.rs": "fn main() {}\n"
+      },
+      "turns": [
+        {
+          "text": "Make main.rs in my proj folder in Documents print hello.",
+          "effort": "low",
+          "approve": true
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_w",
+              "name": "write_file",
+              "arguments": {
+                "path": "<HOME>/home/Documents/proj/src/main.rs",
+                "content": "fn main() {\n    println!(\"hello\");\n}\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done: main.rs now prints hello."
+        },
+        {
+          "content": "Done: main.rs now prints hello. I haven't run the tests yet."
+        }
+      ]
+    },
+    "remember-no": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "jobHelps": {
+          "rememberNo": true
+        }
+      },
+      "files": {
+        "Documents/notes.md": "first\n"
+      },
+      "turns": [
+        {
+          "text": "Replace my notes with a fresh empty file.",
+          "effort": "low",
+          "approve": false,
+          "note": "I still need the old notes"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_w",
+              "name": "write_file",
+              "arguments": {
+                "path": "~/Documents/notes.md",
+                "content": "new notes\n"
+              }
+            }
+          ]
+        },
+        {
+          "content": "All right, I left your notes as they are. What would you like instead?"
+        }
+      ]
+    },
+    "lookup-cache": {
+      "settings": {
+        "userName": "Sam",
+        "models": {
+          "bob": "qwen3.6:27b"
+        },
+        "webSearch": true,
+        "jobHelps": {
+          "lookupCache": true
+        }
+      },
+      "web": {
+        "https://html.duckduckgo.com/robots.txt": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "User-agent: *\nAllow: /\n"
+        },
+        "https://html.duckduckgo.com/html/?q=harbour%20lights%20festival%20dates": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>DuckDuckGo</title></head><body><div class=\"result\"><a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Flights.example%2Ffestival&amp;rut=abc\">Harbour Lights Festival</a><a class=\"result__snippet\" href=\"https://lights.example/festival\">Dates and the quay.</a></div>\n</body></html>"
+        },
+        "https://lights.example/festival": {
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8"
+          },
+          "body": "<!doctype html><html><head><title>Harbour Lights Festival</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>Harbour Lights Festival</h1><p>The Harbour Lights Festival runs from 12 to 14 June on the old quay.</p><p>It was first held in 1987, when the harbour board lit forty lamps.</p></main><footer>Made up for a test.</footer></body></html>"
+        }
+      },
+      "turns": [
+        {
+          "text": "Search the web for the harbour lights festival dates.",
+          "effort": "low"
+        },
+        {
+          "text": "Search for them again, please.",
+          "effort": "low"
+        }
+      ],
+      "replies": [
+        {
+          "tool_calls": [
+            {
+              "id": "call_s1",
+              "name": "web_search",
+              "arguments": {
+                "query": "harbour lights festival dates"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The Harbour Lights Festival page is the top result."
+        },
+        {
+          "tool_calls": [
+            {
+              "id": "call_s2",
+              "name": "web_search",
+              "arguments": {
+                "query": " Harbour Lights Festival dates "
+              }
+            }
+          ]
+        },
+        {
+          "content": "Same result: the Harbour Lights Festival page."
+        }
+      ]
     }
   }
 }

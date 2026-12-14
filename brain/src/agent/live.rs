@@ -735,6 +735,8 @@ struct Inner {
     office: Mutex<Option<Arc<dyn super::office_hand::OfficeRun>>>,
     /// brain.memProject: the project each chat was last on by name, for Relevant memories only.
     mem_project: Mutex<HashMap<String, String>>,
+    /// Jobs, Reuse look-ups: searches and pages read in the last hour (brain.lookCache).
+    look_cache: Mutex<super::job_helps::LookCache>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -746,7 +748,7 @@ pub struct Desk {
 impl Desk {
     pub fn new(setup: Setup) -> Desk {
         let queue = load_queue(&setup, (setup.now)());
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -1647,7 +1649,7 @@ impl Desk {
         // is saveSession's historyKeep, by that size (brain-mode.js chatBrain).
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
-        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
+        let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
         let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
@@ -2187,6 +2189,8 @@ struct Live<'a> {
     rows: std::cell::RefCell<Option<Vec<String>>>,
     /// The words typed with the last card's answer (a change asked for on the plan card).
     said: std::cell::RefCell<String>,
+    /// brain.denyNote: the reason typed on a card's Deny, and when, for Remember a "no".
+    deny_note: std::cell::RefCell<Option<(String, i64)>>,
     /// Plan before big jobs (plan.js): this job's plan card and its safety net.
     plan: PlanState,
     /// Time spent waiting on cards this turn (waitedFor): it doesn't count toward the job's time limit.
@@ -2293,6 +2297,9 @@ impl Live<'_> {
         };
         (self.forget)(&id);
         self.waited.set(self.waited.get() + ((self.now)() - waited_from).max(0));
+        if !allowed.allowed() && !js::trim(&self.said.borrow()).is_empty() {
+            *self.deny_note.borrow_mut() = Some((super::job_helps::clip(&self.said.borrow(), 200), (self.now)()));
+        }
         let allowed = if plan && !js::trim(&self.said.borrow()).is_empty() { Answer::No } else { allowed };
         self.emit(json!({ "type": "approval-result", "id": id, "allowed": allowed.allowed() }));
         self.desk.set_state("thinking", "", None, None);
@@ -2666,6 +2673,12 @@ impl Driver for Live<'_> {
         Ok(true)
     }
 
+    fn deny_note(&mut self) -> String {
+        match self.deny_note.borrow_mut().take() {
+            Some((t, at)) if (self.now)() - at < 60_000 => t,
+            _ => String::new(),
+        }
+    }
     fn answered(&mut self) {
         if self.time_ends.is_some() {
             self.emit(json!({ "type": "job-clock", "done": true }));
@@ -3083,11 +3096,17 @@ impl Live<'_> {
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
         let args = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let Some(env) = self.env.clone() else { return unsupported("a tool with no settings") };
-        let summary = run_tools::summary(&name, &args)?;
+        let mut summary = run_tools::summary(&name, &args)?;
         let who = super::who(&env.cfg);
         // Item 200: a tool that failed five times in a row in this job isn't run again (before its line in the chat).
         if self.strikes.blocked(&name) {
             return Ok(Ran { text: guards::struck_out(&name, &who, &self.strikes.last_error(&name)), ok: None, hinted: true, ..Default::default() });
+        }
+        // Jobs, Reuse look-ups (job-helps.js cachedLook): the same search or page within the hour is the saved answer.
+        let look_kept = matches!(name.as_str(), "web_search" | "fetch_page") && super::job_helps::on(&env.cfg, "lookupCache");
+        let look_hit = if look_kept { self.desk.inner.look_cache.lock().unwrap().get(&name, &args, (self.now)()) } else { None };
+        if let Some((_, at)) = &look_hit {
+            summary = format!("{summary} (from {})", super::job_helps::ago((self.now)() - at));
         }
         self.emit(json!({ "type": "tool", "name": name, "summary": summary }));
         self.desk.note_step(&self.job, &summary);
@@ -3291,7 +3310,10 @@ impl Live<'_> {
             }
             "run_recipe" => super::hands_run::recipe_run(&env, &args, &|ev| self.emit(ev), self.stop)?,
             "use_tools" => Ok(super::tools::use_tools(&env, args.get("group"), &self.loaded)?),
-            "web_search" | "fetch_page" => self.web(&env, &name, &args)?,
+            "web_search" | "fetch_page" => match &look_hit {
+                Some((text, at)) => Ok(format!("(From the same look-up {}.)\n{text}", super::job_helps::ago((self.now)() - at))),
+                None => self.web(&env, &name, &args)?,
+            },
             // Lightsmith's Lab tools, only offered with "Lab tools in chat" on; a call to one that isn't offered is
             // refused, as the model may name a tool it saw in lessons.
             n if super::lab_tools::is_lab_tool(n) => {
@@ -3326,8 +3348,14 @@ impl Live<'_> {
         // Items 186-188: the turn's results in full, for the answer's checks.
         let seen = (!text.starts_with("Error:")).then(|| js::slice(&text, 100_000));
         if run_tools::is_outside(&name) && !text.starts_with("Error:") {
-            text = run_tools::mark_outside(&name, &text);
+            // A kept look-up holds its marks already (job-helps.js keepLook keeps the marked text).
+            if look_hit.is_none() {
+                text = run_tools::mark_outside(&name, &text);
+            }
             self.outside_read = true;
+        }
+        if look_kept && look_hit.is_none() && ok {
+            self.desk.inner.look_cache.lock().unwrap().put(&name, &args, &text, (self.now)());
         }
         let action = guards::Action::new(&name, &args, ok || declined_now, &text);
         self.ledger.action(&name, &args, ok || declined_now, &text, (self.now)());
@@ -3346,7 +3374,10 @@ impl Live<'_> {
         if !shown.is_empty() {
             step["brain"] = json!(js::slice(&brain_label(&shown), 80));
         }
-        self.trace.push(step);
+        // A kept look-up is no step in "How I got here" (Node's traceStep is in runToolNow, which it skips).
+        if look_hit.is_none() {
+            self.trace.push(step);
+        }
         // Files the tool saved: on the Made by Bob list, and a card in the chat.
         let mut paths = std::mem::take(&mut self.made_now);
         if ok {
@@ -3366,7 +3397,8 @@ impl Live<'_> {
                 self.made(items, false);
             }
         }
-        Ok(Ran { text, ok: Some(ok), hinted, whole: false, action: Some(action), seen })
+        // A kept look-up's result carries no ok, as Node's cachedLook answer has none.
+        Ok(Ran { text, ok: look_hit.is_none().then_some(ok), hinted, whole: false, action: Some(action), seen })
     }
 }
 

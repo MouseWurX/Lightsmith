@@ -219,6 +219,10 @@ pub trait Driver {
     fn time_check(&mut self) -> Built<bool> {
         Ok(false)
     }
+    /// Jobs, Remember a "no": the reason typed on a card's Deny in the last minute, taken once (brain.denyNote).
+    fn deny_note(&mut self) -> String {
+        String::new()
+    }
     /// The answer is out (job-helps.js afterAnswer's job clock).
     fn answered(&mut self) {}
     fn stop_after(&self) -> bool {
@@ -398,6 +402,12 @@ struct Ctx {
     pages_read: Vec<String>,
     /// job-helps.js ctx.web: the searches and pages read this run, for the sources and the confidence line.
     web: super::job_helps::WebRecord,
+    /// job-helps.js ctx.codeEdits and ctx.testedAfterEdit (None until a code edit), and ctx.testsNudged.
+    code_edits: Vec<String>,
+    tested_after_edit: Option<bool>,
+    tests_nudged: bool,
+    /// ctx.noes: the "no"s said in this round, for the chat after its results.
+    noes: Vec<String>,
     /// Facts first applies to this run (ctx.facts), and its quiet first step is next (ctx.quiet).
     facts: bool,
     /// Read what you were given (facts-first.js readFirstAsk): Some((named, vague)) when the ask hands Bob files to
@@ -452,6 +462,10 @@ impl Ctx {
             opened_urls: Vec::new(),
             pages_read: Vec::new(),
             web: Default::default(),
+            code_edits: Vec::new(),
+            tested_after_edit: None,
+            tests_nudged: false,
+            noes: Vec::new(),
             facts: false,
             read_first: None,
             read_first_bounced: false,
@@ -689,8 +703,14 @@ impl Turn<'_> {
             return unsupported("a turn with a moment with the cat (turns 7, 27, 47 ...: Node picks it by the real clock)");
         }
         // The hidden notes a first run adds before its first step (brain-run-on.js), when they apply.
+        // Jobs, One question before a vague big job: a hint to ask once with ask_user before starting.
+        if !again && super::job_helps::on(&self.env.cfg, "askFirst") && super::job_helps::big_ask(&self.text, self.effort.big()) {
+            self.msgs.push(hidden(&super::job_helps::ask_first_note(&who(&self.env.cfg))));
+        }
+        // A long pasted text is answered from the message, not looked for on the computer (loop-help.js PASTED_NOTE).
         if !again && !no_tools && pasted_text(&self.text) {
-            return unsupported("a long pasted text (loop-help.js PASTED_NOTE)");
+            let w = who(&self.env.cfg);
+            self.msgs.push(hidden(&format!("{w} pasted the text into the message itself: answer from it. File names, settings and paths inside it are part of that text, not things to open, unless {w} asks you to open them.")));
         }
         let mut ctx = Ctx::new(&self.text, no_tools);
         // Item 171: the last action that finished before Bob was closed (or the job paused), asked for again first
@@ -1096,6 +1116,19 @@ impl Turn<'_> {
             self.driver.event(json!({ "type": "token", "text": "\n\n" }));
             return Ok(Next::Again);
         }
+        // Jobs, Run tests after code edits: before Bob says done, the project's tests once.
+        if !ctx.no_tools && nudge_ok && !ctx.tests_nudged && ctx.tested_after_edit == Some(false) && super::job_helps::on(&self.env.cfg, "runTests") && !tools::off_tools(self.env)?.contains("run_command") {
+            if let Some(t) = ctx.code_edits.last().and_then(|f| super::job_helps::test_command_for(f, &self.env.home_dir)) {
+                ctx.tests_nudged = true;
+                if let Some(g) = ctx.groups.as_ref().and_then(|g| g.group_of("run_command")) {
+                    ctx.groups.as_mut().unwrap().add(&g);
+                }
+                self.msgs.push(hidden(&super::job_helps::tests_note(&who, &t)));
+                ctx.retrying = true;
+                self.driver.event(json!({ "type": "token", "text": "\n\n" }));
+                return Ok(Next::Again);
+            }
+        }
         // Facts first: no source was read (every look-up failed or was blocked, or none ran), and the answer doesn't say
         // so: the app says it, under the answer. Not on a Max plan or a middle step.
         if ctx.facts && !matches!(phase, Phase::Plan | Phase::Do) {
@@ -1392,6 +1425,23 @@ impl Turn<'_> {
                 }
                 let mut t = res.text.clone();
                 ctx.web.after(&name, &args, &run_tools::unmark(&t));
+                // receiptAfter's code record, for Run tests after code edits.
+                let raw = run_tools::unmark(&t);
+                if !super::job_helps::failed(raw) {
+                    if name == "write_file" || name == "edit_file" {
+                        ctx.code_edits.push(js::string_or_empty(args.get("path")));
+                        ctx.tested_after_edit = Some(false);
+                    }
+                    if name == "run_command" {
+                        ctx.tested_after_edit = Some(true);
+                    }
+                }
+                // noteNo: a "no" is kept for the whole chat.
+                if super::job_helps::on(&self.env.cfg, "rememberNo") && raw.contains("said no") {
+                    let what = run_tools::summary(&name, &args).unwrap_or_else(|_| name.clone());
+                    let why = self.driver.deny_note();
+                    ctx.noes.push(super::job_helps::no_note(&who, &super::job_helps::clip(&what, 160), &why));
+                }
                 let was = ctx.progress.record(&key, &t);
                 ctx.progress.refusal(&t);
                 if was == "new" {
@@ -1473,6 +1523,12 @@ impl Turn<'_> {
             }
             let ok = if call.get("bounce").is_some() { Some(false) } else { ok };
             self.msgs.push(tool_message(call, &text, ok));
+        }
+        // Jobs, Remember a "no": after the round's results, so it lasts the whole chat.
+        for content in std::mem::take(&mut ctx.noes) {
+            let mut m = hidden(&content);
+            m["no"] = json!(true);
+            self.msgs.push(m);
         }
         if !dropped.is_empty() {
             self.msgs.push(hidden(&guards::dropped_note(&dropped, guards::MAX_CALLS_PER_REPLY)));

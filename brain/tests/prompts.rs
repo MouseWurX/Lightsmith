@@ -37,6 +37,8 @@ const LIVE_ONLY: &[(&str, &str)] = &[
     ("read-file-hands", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("read-first-look", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("memory-recall", "the chat summary, topic notes and memory lines are read by the live desk at each message (brain-chats.js recall)"),
+    ("remember-no", "the reason typed on a refused card is kept by the live desk (server.js keepDenyNote)"),
+    ("run-tests", "the test command is found from the project's files at the saved path, which the scripted replay doesn't write there"),
     ("plan-net", "the plan safety net holds calls in the live driver (plan.js planGate), which the scripted replay doesn't have"),
     ("read-first-card", "the Files Hand works in folders on the computer, so its line needs the computer's details"),
     ("office-hand", "the Office Hand saves in folders on the computer, so its line needs the computer's details; LibreOffice's work is replayed"),
