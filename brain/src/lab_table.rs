@@ -10,6 +10,13 @@
 //   table_train.py    the training (frozen FP8 backbone, sparse row updates, table in CPU RAM or on disk), then
 //   gguf_swap.py      the one tensor written into a copy of the stock GGUF, every other tensor byte for byte.
 //
+// Model 1b (spec word-table-1b, handoffs issue 65), form mode "local": no rented card and no full weights. A low-bit
+// student GGUF is taught by a higher-bit teacher GGUF of the same model on this machine: the word-table rows Latin text
+// never reads are freed and fitted, layer by layer, to what the student's stream lacks against the teacher's, through
+// Lamplight's second hash head (ple2). The program is table_1b.py (with ple2_fit.py and gguf_add.py); it runs the
+// engine's llama-act-dump and llama-perplexity from the Lab's engine folder. The teacher may load over Bob-Net: the
+// form's teacher engine options (such as --rpc) reach the teacher alone.
+//
 // POST /api/lab/wordtable/plan { form }, POST /api/lab/wordtable { form, unload }: the run goes on the Lab's run list
 // as kind "wordtable"; its file goes in <Lab models>/wordtable/<slug>/, its log and reports in <lab>/wordtable/<slug>/.
 // POST /api/lab/wordtable/compare { stock, trained }: the held-out jobs, stock against trained, from the result files
@@ -28,6 +35,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 pub const SPEC: &str = "word-table-train";
+pub const SPEC_1B: &str = "word-table-1b";
 
 /// A Train word table job, planned.
 pub struct TablePlan {
@@ -44,6 +52,9 @@ pub struct TablePlan {
     /// A folder of outside traces to import first (empty when training on a Lab set).
     pub traces: String,
     pub teacher: bool,
+    /// Model 1b on this machine: a student GGUF taught by a teacher GGUF.
+    pub local: bool,
+    pub teacher_file: Value,
     pub out: PathBuf,
     pub work: PathBuf,
     pub exe: Option<(PathBuf, Vec<String>)>,
@@ -62,8 +73,9 @@ fn full_weights(dir: &str) -> bool {
 pub fn plan(b: &Brain, form: Option<&Value>) -> TablePlan {
     let cfg = b.cfg();
     let form = form.cloned().unwrap_or(json!({}));
-    let mut p = TablePlan { problems: vec![], notes: vec![], spec: None, values: Map::new(), name: String::new(), slug: String::new(), brain: Value::Null, full: String::new(), lessons: PathBuf::new(), traces: String::new(), teacher: true, out: PathBuf::new(), work: PathBuf::new(), exe: None, args: vec![], import: vec![], steps: vec![] };
-    let spec = match lab_spec::spec(&cfg, SPEC) {
+    let mut p = TablePlan { problems: vec![], notes: vec![], spec: None, values: Map::new(), name: String::new(), slug: String::new(), brain: Value::Null, full: String::new(), lessons: PathBuf::new(), traces: String::new(), teacher: true, local: false, teacher_file: Value::Null, out: PathBuf::new(), work: PathBuf::new(), exe: None, args: vec![], import: vec![], steps: vec![] };
+    p.local = get(&form, "mode") == Some(&json!("local"));
+    let spec = match lab_spec::spec(&cfg, if p.local { SPEC_1B } else { SPEC }) {
         Ok(s) => s,
         Err(e) => {
             p.problems.push(e);
@@ -74,6 +86,7 @@ pub fn plan(b: &Brain, form: Option<&Value>) -> TablePlan {
     let brain = crate::lab_plans::brain_by_id(&cfg, &b.machine, get(&form, "from").filter(|v| v.is_string()));
     let facts = brain.as_ref().and_then(|x| crate::lab_view::inspect(x).ok().flatten()).unwrap_or_default();
     match &brain {
+        None if p.local => p.problems.push("Choose the student: the low-bit GGUF to teach.".into()),
         None => p.problems.push("Choose the stock model file (the GGUF the trained table is written into).".into()),
         Some(_) if facts.is_empty() => p.problems.push("The model's file could not be read.".into()),
         Some(_) => {
@@ -84,7 +97,29 @@ pub fn plan(b: &Brain, form: Option<&Value>) -> TablePlan {
         }
     }
     p.full = js::trim(&js::string_or_empty(get(&form, "full"))).to_string();
-    if p.full.is_empty() {
+    let count_text = js::trim(&js::string_or_empty(get(&form, "countText"))).to_string();
+    let teacher_args = js::trim(&js::string_or_empty(get(&form, "teacherArgs"))).to_string();
+    if p.local {
+        let t = crate::lab_plans::brain_by_id(&cfg, &b.machine, get(&form, "teacherFrom").filter(|v| v.is_string()));
+        match &t {
+            None => p.problems.push("Choose the teacher: the same model at more bits (IQ3, say).".into()),
+            Some(t) if brain.as_ref().is_some_and(|s| s["id"] == t["id"]) => p.problems.push("The teacher must be another file than the student.".into()),
+            Some(_) => {}
+        }
+        p.teacher_file = t.unwrap_or(Value::Null);
+        if count_text.is_empty() {
+            p.problems.push("Give the count text: Latin, code and math text (200 MB or more) that decides which word-table rows are free.".into());
+        } else if !js::exists(Path::new(&count_text)) {
+            p.problems.push(format!("{count_text} isn't there."));
+        } else if std::fs::metadata(&count_text).map(|m| m.len()).unwrap_or(0) < 200_000_000 {
+            p.notes.push("The count text is under 200 MB, the recipe's least; more rows read as free, so dropping them may cost more than the bar.".into());
+        }
+        for t in ["llama-act-dump", "llama-perplexity"] {
+            if !crate::lab_view::tool(&cfg, &b.machine, t).found {
+                p.problems.push(format!("{t} isn't in the Lab's engine folder (Settings, Engine). It comes with Lamplight builds that have the second hash head."));
+            }
+        }
+    } else if p.full.is_empty() {
         p.problems.push("Give the folder with the model's full BF16 weights (safetensors), the ones the stock file was made from.".into());
     } else if !full_weights(&p.full) {
         p.problems.push(format!("{} has no config.json and safetensors files.", p.full));
@@ -93,7 +128,8 @@ pub fn plan(b: &Brain, form: Option<&Value>) -> TablePlan {
     p.traces = js::trim(&js::string_or_empty(get(&form, "traces"))).to_string();
     let bname = brain.as_ref().map(|x| js::string_or_empty(get(x, "name"))).unwrap_or_default();
     let given = js::trim(&js::string_or_empty(get(&form, "name"))).to_string();
-    p.name = js::slice(if given.is_empty() { format!("{bname} word table") } else { given }.trim(), 60);
+    let default = if p.local { format!("{bname} taught rows") } else { format!("{bname} word table") };
+    p.name = js::slice(if given.is_empty() { default } else { given }.trim(), 60);
     p.slug = slug_of(Some(&json!(p.name)));
     p.out = lab_models_dir(&cfg).join("wordtable").join(&p.slug);
     p.work = lab_dir(&cfg).join("wordtable").join(&p.slug);
@@ -137,8 +173,11 @@ pub fn plan(b: &Brain, form: Option<&Value>) -> TablePlan {
         for (k, v) in [
             ("full", json!(p.full)),
             ("gguf", json!(gguf)),
+            ("student", json!(gguf)),
+            ("teacher", json!(js::string_or_empty(get(&p.teacher_file, "gguf")))),
+            ("countText", json!(count_text)),
             ("lessons", json!(js::ps(&p.lessons))),
-            ("out", json!(js::ps(&p.out.join(format!("{stem}-wordtable.gguf"))))),
+            ("out", json!(js::ps(&p.out.join(format!("{stem}-{}.gguf", if p.local { "taught" } else { "wordtable" }))))),
             ("report", json!(js::ps(&p.work.join("table-report.json")))),
             ("work", json!(js::ps(&p.work))),
             ("name", json!(p.name)),
@@ -149,8 +188,20 @@ pub fn plan(b: &Brain, form: Option<&Value>) -> TablePlan {
             Ok(a) => p.args = a,
             Err(e) => p.problems.push(e),
         }
+        if p.local {
+            let bin = crate::lab_view::tool(&cfg, &b.machine, "llama-perplexity").path;
+            if let Some(d) = bin.parent() {
+                p.args.extend(["--bin".to_string(), js::ps(d)]);
+            }
+            if !teacher_args.is_empty() {
+                p.args.extend(["--teacher-args".to_string(), teacher_args.clone()]);
+            }
+        }
     }
     let label = if spec.step_label.is_empty() { "Train word table".to_string() } else { spec.step_label.clone() };
+    if p.local && !teacher_args.is_empty() {
+        p.notes.push(format!("The teacher runs with {teacher_args} (for example over Bob-Net); the student runs here."));
+    }
     if !p.traces.is_empty() {
         p.steps.push(json!({ "id": "import", "label": "Import traces", "card": false }));
     }
@@ -162,7 +213,7 @@ pub fn plan(b: &Brain, form: Option<&Value>) -> TablePlan {
 
 fn plan_view(p: &TablePlan) -> Value {
     json!({
-        "problems": p.problems, "notes": p.notes, "name": p.name, "full": p.full, "traces": p.traces, "teacher": p.teacher,
+        "problems": p.problems, "notes": p.notes, "name": p.name, "full": p.full, "traces": p.traces, "teacher": p.teacher, "mode": if p.local { "local" } else { "rented" },
         "spec": p.spec.as_ref().map(|s| s.view(&p.values)).unwrap_or(Value::Null),
         "steps": p.steps.iter().map(|s| json!({ "id": s["id"], "label": s["label"] })).collect::<Vec<_>>(),
     })
@@ -202,7 +253,7 @@ fn start_job(b: &Brain, form: Option<&Value>, unload: bool) -> Result<Value, Str
     let now = js::now_ms().floor();
     let id = new_run_id(now);
     let run = json!({
-        "id": id, "kind": "wordtable", "name": p.name, "slug": p.slug, "from": p.brain["id"], "fromName": p.brain["name"], "state": "running", "at": js::num(now),
+        "id": id, "kind": "wordtable", "mode": if p.local { "local" } else { "rented" }, "name": p.name, "slug": p.slug, "from": p.brain["id"], "fromName": p.brain["name"], "state": "running", "at": js::num(now),
         "steps": p.steps.iter().map(|s| json!({ "id": s["id"], "label": s["label"], "state": "waiting" })).collect::<Vec<_>>(),
         "progress": 0,
     });
@@ -458,6 +509,19 @@ mod tests {
         assert_eq!(r["stock"]["badRate"], Value::Null);
         assert_eq!(r["badCalls"], "fewer");
         assert_eq!(r["table"]["rows"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn the_1b_recipe_runs_here_from_two_files() {
+        let v: Value = serde_json::from_str(include_str!("../specs/word-table-1b.json")).unwrap();
+        let s = Spec::parse(SPEC_1B, &v, "built-in").unwrap();
+        assert!(s.ready && s.card);
+        assert_eq!(js::string_or_empty(s.program.get("path")), "table_1b.py");
+        let fields: Map<String, Value> = ["student", "teacher", "countText", "lessons", "work", "out", "report"].iter().map(|k| (k.to_string(), json!(format!("/x/{k}")))).chain(s.clean(None)).collect();
+        let a = lab_spec::fill(&s.args, &fields).unwrap();
+        for (flag, want) in [("--student", "/x/student"), ("--teacher", "/x/teacher"), ("--count-text", "/x/countText"), ("--tokens", "2000000"), ("--blocks", "4"), ("--free-bar", "0.02")] {
+            assert!(a.windows(2).any(|w| w[0] == flag && w[1] == want), "{flag}");
+        }
     }
 
     #[test]

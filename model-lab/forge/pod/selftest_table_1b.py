@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""CPU self-test for word-table model 1b (table_1b.py, ple2_fit.py, gguf_add.py): no engine, no model download.
+
+A tiny qwen4exp-shaped GGUF stands in for the student and the teacher, and a fake engine stands in for Lamplight's
+llama-perplexity and llama-act-dump: its stream is a fixed walk over the layers, the teacher's adds what a hidden
+trigram table knows, and the student's file adds what its ple2 tensors say (read back with the same slot formula).
+The test checks the Latin mask, the slot formula, the GGUF keys and tensors, and that the fit closes most of the gap.
+
+    python3 selftest_table_1b.py
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import types
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import table_1b as tb  # noqa: E402
+
+D, W, ROWS, LAYERS, PLE = 16, 4, 4000, 6, [1, 2, 4, 5]
+CHARS = [chr(c) for c in range(32, 127)] + ["\n"]
+FAILS = []
+
+
+def check(ok, what):
+    print(("ok   " if ok else "FAIL ") + what, flush=True)
+    if not ok:
+        FAILS.append(what)
+
+
+def tokens():
+    # byte-level BPE text, as Qwen's vocab is written: "Ġ" is a space, "Ċ" a newline
+    toks = ["Ġ" if c == " " else "Ċ" if c == "\n" else c for c in CHARS]
+    return toks + ["Ã©", "ä¸Ń", "<|endoftext|>"]
+
+
+def write_model(path):
+    import gguf
+
+    w = gguf.GGUFWriter(path, "qwen4exp")
+    w.add_uint32("qwen4exp.embedding_length", D)
+    w.add_uint32("qwen4exp.block_count", LAYERS)
+    w.add_array("qwen4exp.ple.layers", PLE)
+    t = tokens()
+    w.add_token_list(t)
+    w.add_token_types([1] * (len(t) - 1) + [3])
+    w.add_eos_token_id(len(t) - 1)
+    rng = np.random.default_rng(5)
+    w.add_tensor("per_layer_token_embd.weight", rng.standard_normal((ROWS, W)).astype(np.float32))
+    w.add_tensor("token_embd.weight", rng.standard_normal((len(t), D)).astype(np.float32))
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+
+
+def tok(text):
+    return [CHARS.index(c) if c in CHARS else 0 for c in text]
+
+
+class Fake:
+    """llama-perplexity and llama-act-dump on the tiny files."""
+
+    def __init__(self, teacher):
+        self.teacher = teacher
+        rng = np.random.default_rng(9)
+        self.E = rng.standard_normal((len(tokens()), D)).astype(np.float32)
+        self.step = {l: rng.standard_normal((len(tokens()), D)).astype(np.float32) * 0.3 for l in range(LAYERS)}
+        self.know = rng.standard_normal((257, D)).astype(np.float32)  # what the teacher knows per trigram bucket
+        self.counted = 0
+
+    def streams(self, model, ids, layers):
+        import gguf
+
+        ids = np.asarray(ids)
+        x = self.E[ids].copy()
+        add = {}
+        if model == self.teacher:
+            tri = (ids * 31 + np.r_[0, ids[:-1]] * 7 + np.r_[0, 0, ids[:-2]]) % 257
+            whole = np.arange(len(ids)) >= 2
+            for l in PLE:
+                add[l] = self.know[tri] * whole[:, None] * (0.5 + 0.1 * l)
+        else:
+            r = gguf.GGUFReader(model)
+            f = r.fields
+            if "qwen4exp.ple2.n_heads" in f:
+                ten = {t.name: np.array(t.data) for t in r.tensors}
+                mult = [int(v) for v in f["qwen4exp.ple2.layer_multipliers"].contents()]
+                hs = [int(v) for v in f["qwen4exp.ple2.head_slots"].contents()]
+                sl = tb.slots(ids, ten[tb.MASK], mult, hs)
+                rows = np.where(sl >= 0, ten[tb.ROWS][np.maximum(sl, 0)], 0)
+                e = ten["per_layer_token_embd.weight"][rows] * (sl >= 0)[..., None]
+                e = e.reshape(len(ids), -1)
+                for l in PLE:
+                    add[l] = (e @ ten[tb.proj_name(l)].T) * ten[tb.gate_name(l)]
+        out = {}
+        for l in range(LAYERS):
+            x = x + add.get(l, 0) + self.step[l][ids]
+            if l in layers:
+                out[l] = x.copy()
+        return out
+
+    def count(self, model, text, out):
+        rows = np.zeros(ROWS, "<u4")
+        rows[: ROWS // 4] = 3  # a quarter of the table is read by Latin text; the rest is free
+        rows.tofile(out)
+        return rows
+
+    def _final(self, model, text):
+        ids = tok(open(text, encoding="utf-8").read())[:4000]
+        return self.streams(model, ids, [LAYERS - 1])[LAYERS - 1]
+
+    def kld_base(self, model, text, base):
+        np.save(base + ".npy", self._final(model, text))
+
+    def kld(self, model, text, base):
+        return float(((self._final(model, text) - np.load(base + ".npy")) ** 2).mean())
+
+    def dump(self, model, prompts, layers, out, act_max):
+        os.makedirs(out, exist_ok=True)
+        allids, idx = [], []
+        for i, line in enumerate(open(prompts, encoding="utf-8")):
+            t = line.rstrip("\n").replace("\\n", "\n").replace("\\\\", "\\")
+            ids = tok(t)[:act_max]
+            idx.append({"p": i, "n": len(ids), "ids": ids})
+            allids.append(ids)
+        st = {l: [] for l in layers}
+        for ids in allids:
+            for l, v in self.streams(model, ids, layers).items():
+                st[l].append(v)
+        for l in layers:
+            np.concatenate(st[l]).astype(np.float16).tofile(os.path.join(out, f"layer-{l}.f16"))
+        open(os.path.join(out, "index.jsonl"), "w").write("\n".join(json.dumps(x) for x in idx))
+        json.dump({"n_embd": D, "dtype": "f16"}, open(os.path.join(out, "info.json"), "w"))
+        return tb.read_dump(out, layers)
+
+
+def test_mask():
+    m = tb.latin_mask(tokens(), [1] * (len(tokens()) - 1) + [3], len(tokens()) - 1)
+    t = tokens()
+    check(m[t.index("Ġ")] == 1 and m[t.index("a")] == 1, "spaces and letters are Latin")
+    check(m[t.index("Ã©")] == 1, "e acute is Latin")
+    check(m[t.index("ä¸Ń")] == 0, "a Chinese character is not")
+    check(m[-1] == 0, "the end-of-text mark is not")
+
+
+def test_slots():
+    mask = np.ones(10, np.int8)
+    mask[3] = 0
+    mult = tb.multipliers(3, 0)
+    ids = [1, 2, 4, 5, 3, 6, 7, 8]
+    s = tb.slots(ids, mask, mult, [11, 13])
+    check((s[:2] == -1).all(), "the first two tokens have no whole window")
+    check((s[4:7] == -1).all(), "a non-Latin token cuts three windows")
+    want = (4 * mult[0] ^ 2 * mult[1] ^ 1 * mult[2]) & (2**64 - 1)  # token 2's window: itself (4), then 2, then 1
+    check(s[2, 0] == want % 11 and s[2, 1] == want % 13 + 11, "the slot matches Lamplight's formula (shared hash, per-head modulus and offset)")
+
+
+def test_run(tmp, cache_gb=64):
+    import gguf
+
+    st, te = os.path.join(tmp, "student.gguf"), os.path.join(tmp, "teacher.gguf")
+    write_model(st)
+    shutil.copy(st, te)
+    rng = np.random.default_rng(3)
+    words = ["the", "cat", "sat", "on", "a", "mat", "and", "ran", "far", "away", "dog", "ate"]
+    les = os.path.join(tmp, "lessons.jsonl")
+    with open(les, "w") as fh:
+        for _ in range(600):
+            fh.write(json.dumps({"messages": [{"role": "user", "content": " ".join(rng.choice(words, 40))}]}) + "\n")
+    cnt = os.path.join(tmp, "count.txt")
+    open(cnt, "w").write(" ".join(rng.choice(words, 3000)))
+    work = os.path.join(tmp, "work")
+    out = os.path.join(tmp, "out", "taught.gguf")
+    rep = os.path.join(tmp, "report.json")
+    a = types.SimpleNamespace(student=st, teacher=te, count_text=cnt, lessons=les, tokens=40000, blocks=2, rounds=3, row_ridge=1e-2, proj_ridge=1e-3,
+                              alphas="0,0.5,1", free_bar=0.02, work=work, out=out, report=rep, heads=2, ngram=3, slots=0, chunk=4096, act_max=128,
+                              held=0.1, ctx=512, cache_gb=cache_gb, engine_args="", teacher_args="", ggml_lib="", seed=0)
+    r = tb.run(a, Fake(te))
+    print("     " + "\n     ".join(r["summary"]))
+    check(os.path.exists(out), "the taught file is written")
+    rd = gguf.GGUFReader(out)
+    f = rd.fields
+    check(int(f["qwen4exp.ple2.n_heads"].contents()) == 2 and int(f["qwen4exp.ple2.ngram_size"].contents()) == 3, "n_heads and ngram_size are uint32 keys")
+    check(f["qwen4exp.ple2.head_slots"].types == [gguf.GGUFValueType.ARRAY, gguf.GGUFValueType.UINT64], "head_slots is a uint64 array")
+    check(f["qwen4exp.ple2.layer_multipliers"].types[-1] == gguf.GGUFValueType.UINT64, "layer_multipliers is a uint64 array")
+    ten = {t.name: t for t in rd.tensors}
+    check(ten[tb.ROWS].tensor_type == gguf.GGMLQuantizationType.I32 and ten[tb.MASK].tensor_type == gguf.GGMLQuantizationType.I8, "rows map I32, mask I8")
+    check(all(ten[tb.gate_name(l)].tensor_type == gguf.GGMLQuantizationType.F32 for l in PLE), "gates are F32")
+    check(list(ten[tb.proj_name(PLE[0])].shape) == [W * 2, D], "proj is {head width x heads, n_embd} in ggml order")
+    check(tb.proj_name(0) not in ten, "no ple2 tensors on layers without PLE")
+    rows = np.array(ten[tb.ROWS].data)
+    check((rows >= ROWS // 4).all() and len(set(rows.tolist())) == len(rows), "every slot maps to its own freed row")
+    stock = gguf.GGUFReader(st)
+    sw = {t.name: np.array(t.data) for t in stock.tensors}
+    tw = np.array(ten["per_layer_token_embd.weight"].data)
+    check(np.array_equal(sw["token_embd.weight"], np.array(ten["token_embd.weight"].data)), "other tensors keep their values")
+    check(np.array_equal(sw["per_layer_token_embd.weight"][: ROWS // 4], tw[: ROWS // 4]), "rows the count text reads are untouched")
+    check(r["freed"]["cost"] <= 0.02, "dropping the freed rows is under the bar")
+    check(r["drop"] >= 0.2 and r["kept"], f"the fit closes the gap to the teacher ({r['drop']:.0%} lower drift)")
+    check(r["alpha"] > 0, "a gate above 0 is picked")
+
+
+if __name__ == "__main__":
+    test_mask()
+    test_slots()
+    tmp = tempfile.mkdtemp()
+    try:
+        test_run(tmp)
+        print("-- again, reading the dumps again on every pass (no cache)")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        test_run(tmp, cache_gb=0)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"{'all passed' if not FAILS else f'{len(FAILS)} failed'}")
+    sys.exit(1 if FAILS else 0)

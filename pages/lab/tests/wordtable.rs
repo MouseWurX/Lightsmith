@@ -64,6 +64,27 @@ fn word_table_is_a_job_card_with_its_own_form() {
 }
 
 #[test]
+fn on_this_machine_a_student_is_taught_by_a_teacher() {
+    let mut h = build();
+    h.with(|t, n| t.pick_job(n, "wordtable"));
+    h.tool.words.local = true;
+    h.tool.words.from = "qwen-iq1s".into();
+    h.tool.words.teacher_from = "qwen-iq3".into();
+    h.tool.words.count_text = "/data/latin.txt".into();
+    h.tool.words.teacher_args = "--rpc 10.0.0.2:50052".into();
+    h.with(|t, n| t.words.replan(n));
+    let form = h.brain.calls("POST", "/api/lab/wordtable/plan").last().unwrap().body["form"].clone();
+    assert_eq!(form["mode"], "local");
+    assert_eq!(form["teacherFrom"], "qwen-iq3");
+    assert_eq!(form["countText"], "/data/latin.txt");
+    assert_eq!(form["teacherArgs"], "--rpc 10.0.0.2:50052");
+    h.frame();
+    h.tool.words.local = false;
+    h.with(|t, n| t.words.replan(n));
+    assert_eq!(h.brain.calls("POST", "/api/lab/wordtable/plan").last().unwrap().body["form"]["mode"], "rented", "a rented card is the default");
+}
+
+#[test]
 fn the_held_out_compare_reads_two_folders() {
     let mut h = build();
     h.with(|t, n| t.pick_job(n, "wordtable"));

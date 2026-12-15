@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// The specs compiled in, by id.
-const BUILT_IN: [(&str, &str); 7] = [
+const BUILT_IN: [(&str, &str); 8] = [
     ("heal", include_str!("../specs/heal.json")),
     ("wicktrim", include_str!("../specs/wicktrim.json")),
     ("wickbook", include_str!("../specs/wickbook.json")),
@@ -31,6 +31,7 @@ const BUILT_IN: [(&str, &str); 7] = [
     ("dials-cache", include_str!("../specs/dials-cache.json")),
     ("cut-drift", include_str!("../specs/cut-drift.json")),
     ("word-table-train", include_str!("../specs/word-table-train.json")),
+    ("word-table-1b", include_str!("../specs/word-table-1b.json")),
 ];
 
 /// One setting a spec shows on its form.

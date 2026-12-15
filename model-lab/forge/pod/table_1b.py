@@ -1,0 +1,570 @@
+#!/usr/bin/env python3
+"""Word-table model 1b: teach freed word-table rows what a low-bit student lost against its higher-bit teacher.
+
+Models' recipe (Bob specs/word-table-train.md, section Model 1b; brain/specs/word-table-1b.json), on Lamplight's
+second hash head (ple2, Lamplight 0331). Runs on the machine itself, no rented card, no backward pass:
+
+  1. Mask: every vocab token whose text is all Latin (U+0000-024F, U+2000-27BF, U+2190-22FF, or whitespace).
+  2. Freed rows: rows of the word table (per_layer_token_embd) that the count text never reads (LLAMA_TABLE_COUNT).
+  3. The fit file: a copy of the student with the ple2 keys and tensors added (rows map, mask, a projection and a gate
+     per PLE layer, gate 0, so it answers like the student with the freed rows dropped) and the freed rows zeroed.
+     Dropping them must cost at most --free-bar KLD against the student on held-back text, or the count text grows.
+  4. The layer-local fit, block by block: llama-act-dump reads the teacher's and the student's stream at each PLE layer
+     over the training text; what the student's stream should gain at layer l is the teacher's step across layer l
+     less the student's. ple2_fit.py fits the rows and projections to it (alternating ridge solves). After each block
+     the fitted rows, projections and gates (1) go into the fit file and the student is read again from it, so later
+     layers see the earlier fixes.
+  5. The gate: one scale from --alphas, picked by the lowest KLD to the teacher on held-back lesson text.
+
+The output is the student GGUF with the ple2 keys and tensors written into it (gate F32, mask I8, never quantized) and
+the fitted values in the freed rows of the word table, at the table's own type. Every other tensor keeps its bytes.
+
+    python3 table_1b.py --student s.gguf --teacher t.gguf --count-text latin.txt --lessons lessons.jsonl
+        --work DIR --out out.gguf --report report.json [--bin ENGINE_DIR] [--engine-args "-ngl 99"]
+        [--teacher-args "--rpc host:port"] [--heads 2] [--tokens 2000000] [--blocks 4] [--rounds 3] ...
+
+--teacher-args reaches the teacher alone, so the teacher can run over Bob-Net (ggml RPC) on other machines. Prints
+`progress` and `step` lines as Lab programs do (docs/lab-recipes.md). Unproven in our lab, as we have yet to test.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gguf_add  # noqa: E402
+from ple2_fit import Ple2Fit  # noqa: E402
+
+ARCH = "qwen4exp"
+TABLE = "per_layer_token_embd.weight"
+SCALE = "per_layer_tok_embd_s"
+ROWS, MASK = "ple2_rows.weight", "ple2_token_mask.weight"
+
+
+def proj_name(il):
+    return f"blk.{il}.ple2_proj.weight"
+
+
+def gate_name(il):
+    return f"blk.{il}.ple2_gate.weight"
+
+
+def say(kind, text):
+    print(f"{kind} {text}", flush=True)
+
+
+# ---------------------------------------------------------------- the Latin mask
+
+def byte_decoder():
+    """GPT-2's byte-to-character table, reversed (Qwen's byte-level BPE vocab is written in it)."""
+    bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("\xa1"), ord("\xac") + 1)) + list(range(ord("\xae"), ord("\xff") + 1))
+    cs = bs[:]
+    n = 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + n)
+            n += 1
+    return {chr(c): b for b, c in zip(bs, cs)}
+
+
+def latin_char(ch):
+    cp = ord(ch)
+    return cp <= 0x024F or 0x2000 <= cp <= 0x27BF or 0x2190 <= cp <= 0x22FF or ch.isspace()
+
+
+def latin_token(text, dec):
+    try:
+        raw = bytes(dec[c] for c in text)
+    except KeyError:  # not byte-level text (a special token written plainly): judge the characters themselves
+        return all(latin_char(c) for c in text)
+    try:
+        return all(latin_char(c) for c in raw.decode("utf-8"))
+    except UnicodeDecodeError:
+        # A piece of a character: Latin only if every lead byte starts a 2-byte Latin character (C2-C9) or the
+        # E2 range of punctuation, arrows and math (U+2000-2FFF; the cut piece can't say more).
+        leads = [b for b in raw if b >= 0xC0]
+        return all(0xC2 <= b <= 0xC9 or b == 0xE2 for b in leads)
+
+
+def latin_mask(tokens, types=None, eos=None):
+    dec = byte_decoder()
+    m = np.array([1 if latin_token(t, dec) else 0 for t in tokens], np.int8)
+    if types is not None:
+        m[np.asarray(types) == 3] = 0  # control tokens (EOS, turn marks) never count as Latin text
+    if eos is not None and 0 <= eos < len(m):
+        m[eos] = 0
+    return m
+
+
+# ---------------------------------------------------------------- the slot formula (Lamplight 0331, set_input)
+
+def multipliers(m, seed):
+    rng = np.random.default_rng(seed)
+    return [int(x) | 1 for x in rng.integers(1 << 62, (1 << 63) - 1, size=m, dtype=np.int64)]
+
+
+def windows(ids, mask, mult):
+    """For one prompt's token ids: the shared hash (uint64) and whether each token's window is all Latin."""
+    ids = np.asarray(ids, np.int64)
+    m = len(mult)
+    n = len(ids)
+    ok_tok = (ids >= 0) & (ids < len(mask))
+    lat = np.zeros(n, bool)
+    lat[ok_tok] = mask[ids[ok_tok]] != 0
+    covered = np.ones(n, bool)
+    mixed = np.zeros(n, np.uint64)
+    with np.errstate(over="ignore"):
+        for j in range(m):
+            back = np.full(n, -1, np.int64)
+            back[j:] = ids[:n - j] if j else ids
+            have = np.zeros(n, bool)
+            have[j:] = lat[:n - j] if j else lat
+            covered &= have
+            term = back.astype(np.uint64) * np.uint64(mult[j])
+            mixed = term if j == 0 else mixed ^ term
+    return mixed, covered
+
+
+def slots(ids, mask, mult, head_slots):
+    """[T, H] slot numbers (into ple2_rows), -1 where the window isn't all Latin."""
+    mixed, covered = windows(ids, mask, mult)
+    out = np.full((len(mixed), len(head_slots)), -1, np.int64)
+    off = 0
+    for h, n in enumerate(head_slots):
+        out[covered, h] = (mixed[covered] % np.uint64(n)).astype(np.int64) + off
+        off += n
+    return out
+
+
+# ---------------------------------------------------------------- the engine's tools
+
+class Engine:
+    """Lamplight's own tools: llama-perplexity (row count, KLD) and llama-act-dump (layer streams)."""
+
+    def __init__(self, bin_dir, engine_args, teacher_args, teacher, ctx):
+        self.bin, self.args, self.targs, self.teacher, self.ctx = bin_dir, engine_args, teacher_args, teacher, ctx
+
+    def exe(self, name):
+        for n in (name, name + ".exe"):
+            p = os.path.join(self.bin, n) if self.bin else shutil.which(n)
+            if p and os.path.exists(p):
+                return p
+        raise SystemExit(f"{name} isn't in {self.bin or 'the path'}; it comes with the Lamplight build.")
+
+    def run(self, tool, model, args, env=None):
+        extra = self.args + (self.targs if model == self.teacher else [])
+        cmd = [self.exe(tool), "-m", model] + args + extra
+        e = dict(os.environ, **(env or {}))
+        p = subprocess.run(cmd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        if p.returncode != 0:
+            tail = "\n".join(p.stdout.strip().splitlines()[-12:])
+            raise SystemExit(f"{tool} stopped (exit {p.returncode}) on {os.path.basename(model)}:\n{tail}")
+        return p.stdout
+
+    def count(self, model, text, out):
+        self.run("llama-perplexity", model, ["-f", text, "-c", str(self.ctx)], {"LLAMA_TABLE_COUNT": out})
+        return np.fromfile(out, dtype="<u4")
+
+    def kld_base(self, model, text, base):
+        self.run("llama-perplexity", model, ["-f", text, "-c", str(self.ctx), "--kl-divergence-base", base])
+
+    def kld(self, model, text, base):
+        out = self.run("llama-perplexity", model, ["-f", text, "-c", str(self.ctx), "--kl-divergence-base", base, "--kl-divergence"])
+        m = re.search(r"Mean\s+KLD:\s+([-+0-9.eE]+)", out)
+        if not m:
+            raise SystemExit("llama-perplexity printed no mean KLD.")
+        return float(m.group(1))
+
+    def dump(self, model, prompts, layers, out, act_max):
+        shutil.rmtree(out, ignore_errors=True)
+        self.run("llama-act-dump", model, ["--act-prompts", prompts, "--act-out", out, "--act-layers", ",".join(map(str, layers)), "--act-max", str(act_max), "--act-dtype", "f16", "--act-tensors", "stream"])
+        return read_dump(out, layers)
+
+
+def read_dump(out, layers):
+    """{layer: [T, n_embd] float32}, [prompt ids]. A dump wider than the model (the hyper-connection streams side by
+    side) is averaged over its streams: ple2 adds the same vector to every stream, so it moves their mean by that."""
+    info = json.load(open(os.path.join(out, "info.json")))
+    ids = [json.loads(x)["ids"] for x in open(os.path.join(out, "index.jsonl")) if x.strip()]
+    n = sum(len(i) for i in ids)
+    dt = np.float16 if info.get("dtype", "f16") == "f16" else np.float32
+    streams = {}
+    for l in layers:
+        f = os.path.join(out, f"layer-{l}.{info.get('dtype', 'f16')}")
+        a = np.fromfile(f, dtype=dt)
+        if n == 0 or a.size % n:
+            raise SystemExit(f"{f} holds {a.size} values for {n} tokens. The engine may not name this model's layer stream yet (Lamplight, act-dump stream mode).")
+        streams[l] = a.reshape(n, -1).astype(np.float32)
+    return streams, ids
+
+
+# ---------------------------------------------------------------- the GGUF
+
+def facts(path):
+    import gguf
+
+    r = gguf.GGUFReader(path)
+
+    def val(k, d=None):
+        f = r.fields.get(k)
+        return f.contents() if f is not None else d
+
+    t = next((x for x in r.tensors if x.name == TABLE), None)
+    if t is None:
+        raise SystemExit(f"{os.path.basename(path)} has no word table ({TABLE}); is it a Qwen 4 file?")
+    width, n_rows = int(t.shape[0]), int(t.shape[1])
+    layers = val(f"{ARCH}.ple.layers")
+    if layers is None:  # no list: the layers that carry PLE tensors of their own
+        layers = sorted({int(x.name.split(".")[1]) for x in r.tensors if x.name.startswith("blk.") and ".ple" in x.name and "ple2" not in x.name})
+    return {
+        "arch": val("general.architecture"), "n_embd": int(val(f"{ARCH}.embedding_length", 0)), "n_layer": int(val(f"{ARCH}.block_count", 0)),
+        "ple_layers": [int(x) for x in layers], "width": width, "rows": n_rows, "type": t.tensor_type, "row_bytes": int(t.n_bytes) // n_rows,
+        "offset": int(t.data_offset), "tokens": [str(x) for x in (val("tokenizer.ggml.tokens") or [])],
+        "types": val("tokenizer.ggml.token_type"), "eos": val("tokenizer.ggml.eos_token_id"),
+        "has_ple2": f"{ARCH}.ple2.n_heads" in r.fields, "scale": next((np.array(x.data, np.float32).reshape(-1) for x in r.tensors if x.name.startswith(SCALE)), None),
+    }
+
+
+def row_codec(f, ggml_lib):
+    """Encodes float rows to the table's own type (as gguf_swap does: gguf-py, else the engine's ggml)."""
+    import gguf_swap
+
+    ggml = gguf_swap.Ggml(ggml_lib) if ggml_lib else None
+    scale = f["scale"]
+
+    def enc(rows):
+        rows = np.asarray(rows, np.float32)
+        if scale is not None and scale.size in (1, rows.shape[1]):
+            s = np.where(scale == 0, 1.0, scale)
+            rows = rows / s.reshape(1, -1)
+        return gguf_swap.encode(rows, gguf_swap_type(f["type"]), f["row_bytes"], ggml)
+
+    return enc
+
+
+def gguf_swap_type(t):
+    import gguf
+
+    return gguf.GGMLQuantizationType(int(t))
+
+
+def write_rows(path, f, table_rows, values, enc):
+    """Writes rows of the word table in place, in runs of neighbouring rows."""
+    order = np.argsort(table_rows)
+    rows, vals = np.asarray(table_rows)[order], np.asarray(values)[order]
+    off, rb = f["offset"], f["row_bytes"]
+    with open(path, "r+b") as fh:
+        i = 0
+        while i < len(rows):
+            j = i + 1
+            while j < len(rows) and rows[j] == rows[j - 1] + 1 and j - i < 65536:
+                j += 1
+            fh.seek(off + int(rows[i]) * rb)
+            fh.write(enc(vals[i:j]))
+            i = j
+
+
+def zero_rows(path, f, table_rows, enc):
+    z = enc(np.zeros((1, f["width"]), np.float32))
+    rows = np.sort(np.asarray(table_rows))
+    off, rb = f["offset"], f["row_bytes"]
+    with open(path, "r+b") as fh:
+        i = 0
+        while i < len(rows):
+            j = i + 1
+            while j < len(rows) and rows[j] == rows[j - 1] + 1 and j - i < 65536:
+                j += 1
+            fh.seek(off + int(rows[i]) * rb)
+            fh.write(z * (j - i))
+            i = j
+
+
+# ---------------------------------------------------------------- text
+
+def lesson_text(line):
+    v = json.loads(line)
+    if isinstance(v.get("messages"), list):
+        parts = []
+        for m in v["messages"]:
+            c = m.get("content")
+            if isinstance(c, list):
+                c = "\n".join(str(x.get("text", "")) for x in c if isinstance(x, dict))
+            if c:
+                parts.append(str(c))
+        return "\n".join(parts)
+    return "\n".join(str(v[k]) for k in ("prompt", "text", "a", "answer") if v.get(k))
+
+
+def prompts_from(lessons, tokens, held, act_max):
+    """Lesson texts, cut to about --act-max tokens, until about `tokens` tokens; every 1/held-th (by hash) held back."""
+    train, back, n = [], [], 0
+    for line in open(lessons, encoding="utf-8"):
+        if not line.strip():
+            continue
+        t = lesson_text(line).strip()
+        if not t:
+            continue
+        t = t[:act_max * 4]
+        h = int(hashlib.sha256(t.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        (back if h < held else train).append(t)
+        n += min(act_max, len(t) // 4 + 1)
+        if n >= tokens:
+            break
+    return train, back
+
+
+def escape(t):
+    return t.replace("\\", "\\\\").replace("\r", "").replace("\n", "\\n")
+
+
+def write_chunks(train, work, chunk_tokens, act_max):
+    """Prompt files of about chunk_tokens tokens each, for llama-act-dump."""
+    per = max(1, chunk_tokens // act_max)
+    files = []
+    for k in range(0, len(train), per):
+        p = os.path.join(work, f"prompts-{len(files):03d}.txt")
+        with open(p, "w", encoding="utf-8") as fh:
+            for t in train[k:k + per]:
+                fh.write(escape(t) + "\n")
+        files.append(p)
+    return files
+
+
+# ---------------------------------------------------------------- the run
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--student", required=True)
+    ap.add_argument("--teacher", required=True)
+    ap.add_argument("--count-text", required=True, help="Latin, code and math text, at least 200 MB, for the row count")
+    ap.add_argument("--lessons", required=True, help="lesson set (jsonl): the training text both files read")
+    ap.add_argument("--tokens", type=int, default=2_000_000)
+    ap.add_argument("--blocks", type=int, default=4)
+    ap.add_argument("--rounds", type=int, default=3)
+    ap.add_argument("--row-ridge", type=float, default=1e-2)
+    ap.add_argument("--proj-ridge", type=float, default=1e-3)
+    ap.add_argument("--alphas", default="0,0.25,0.5,0.75,1")
+    ap.add_argument("--free-bar", type=float, default=0.02)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--report", required=True)
+    ap.add_argument("--heads", type=int, default=2, help="ple2 hash heads")
+    ap.add_argument("--ngram", type=int, default=3)
+    ap.add_argument("--slots", type=int, default=0, help="slots per head (0: the freed rows shared out evenly)")
+    ap.add_argument("--chunk", type=int, default=65536, help="tokens per activation-dump chunk")
+    ap.add_argument("--act-max", type=int, default=512)
+    ap.add_argument("--held", type=float, default=0.1)
+    ap.add_argument("--ctx", type=int, default=512)
+    ap.add_argument("--cache-gb", type=float, default=64, help="keep a block's targets on disk up to this size, else read again each pass")
+    ap.add_argument("--bin", default=os.environ.get("LAB_ENGINE_BIN", ""), help="folder with llama-perplexity and llama-act-dump")
+    ap.add_argument("--engine-args", default="")
+    ap.add_argument("--teacher-args", default="", help="for the teacher alone, e.g. --rpc host:port (Bob-Net)")
+    ap.add_argument("--ggml-lib", default="", help="the engine's libggml-base, for table types gguf-py can't write")
+    ap.add_argument("--seed", type=int, default=0)
+    a = ap.parse_args(argv)
+    eng = Engine(a.bin, shlex.split(a.engine_args), shlex.split(a.teacher_args), a.teacher, a.ctx)
+    return run(a, eng)
+
+
+def run(a, eng):
+    os.makedirs(a.work, exist_ok=True)
+    rep = {"method": "layer-local fit (Models, word-table-1b)", "settings": {k: v for k, v in vars(a).items() if k not in ("bin",)}}
+    alphas = [float(x) for x in a.alphas.split(",") if x.strip()]
+
+    def done(rep):
+        json.dump(rep, open(a.report, "w"), indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+        return rep
+
+    # 1. the files and the mask
+    say("step", "Reading the student and the teacher")
+    s, t = facts(a.student), facts(a.teacher)
+    if s["has_ple2"]:
+        raise SystemExit("The student already has ple2 keys; start from a file without them.")
+    if (s["rows"], s["width"], len(s["tokens"])) != (t["rows"], t["width"], len(t["tokens"])):
+        raise SystemExit("The student and the teacher have different word tables or vocabularies; they must be the same model at two bit widths.")
+    if not s["ple_layers"]:
+        raise SystemExit("The student names no PLE layers.")
+    mask = latin_mask(s["tokens"], s["types"], s["eos"])
+    rep["model"] = {"rows": s["rows"], "width": s["width"], "embd": s["n_embd"], "pleLayers": s["ple_layers"], "vocab": len(mask), "latinTokens": int(mask.sum())}
+    say("progress", "0.02")
+
+    # 2. freed rows
+    say("step", "Counting the word-table rows the count text reads")
+    mb = os.path.getsize(a.count_text) / 1e6
+    counts = eng.count(a.student, a.count_text, os.path.join(a.work, "rows.u32"))
+    if counts.size != s["rows"]:
+        raise SystemExit(f"The row count has {counts.size} rows; the table has {s['rows']}. The engine may predate LLAMA_TABLE_COUNT (Lamplight 0305).")
+    freed = np.nonzero(counts == 0)[0].astype(np.int64)
+    H = a.heads
+    per = a.slots or len(freed) // H
+    if per <= 0 or per * H > len(freed):
+        raise SystemExit(f"{len(freed)} rows are free; {H} heads of {per} slots need more.")
+    rng = np.random.default_rng(a.seed)
+    pick = np.sort(rng.choice(freed, per * H, replace=False)) if per * H < len(freed) else freed
+    rows_map = np.concatenate([pick[h::H][:per] for h in range(H)]).astype(np.int32)
+    head_slots = [per] * H
+    mult = multipliers(a.ngram, a.seed)
+    rep["freed"] = {"countTextMB": round(mb, 1), "free": int(len(freed)), "share": round(len(freed) / s["rows"], 4), "slotsPerHead": per, "heads": H}
+    say("progress", "0.15")
+
+    # 3. the fit file
+    say("step", "Writing the ple2 tensors into a copy of the student")
+    import gguf
+
+    T = gguf.GGUFValueType
+    fit = os.path.join(a.work, "student-ple2.gguf")
+    k2 = H * s["width"]
+    keys = {
+        f"{ARCH}.ple2.n_heads": (H, T.UINT32), f"{ARCH}.ple2.ngram_size": (a.ngram, T.UINT32),
+        f"{ARCH}.ple2.layer_multipliers": (mult, T.ARRAY, T.UINT64), f"{ARCH}.ple2.head_slots": (head_slots, T.ARRAY, T.UINT64),
+    }
+    tens = {ROWS: (rows_map, "I32"), MASK: (mask, "I8")}
+    for il in s["ple_layers"]:
+        tens[proj_name(il)] = (np.zeros((s["n_embd"], k2), np.float32), "F32")
+        tens[gate_name(il)] = (np.zeros(s["n_embd"], np.float32), "F32")
+    same, differ = gguf_add.add(a.student, fit, keys, tens)
+    if differ:
+        raise SystemExit(f"{len(differ)} tensors changed while copying the student: {', '.join(differ[:3])}.")
+    f = facts(fit)
+    enc = row_codec(f, a.ggml_lib)
+    zero_rows(fit, f, rows_map, enc)
+    say("progress", "0.23")
+
+    # 4. the texts and the free bar
+    train, back = prompts_from(a.lessons, a.tokens, a.held, a.act_max)
+    if not train or not back:
+        raise SystemExit("The lesson set is too small to hold text back for judging.")
+    held = os.path.join(a.work, "held.txt")
+    open(held, "w", encoding="utf-8").write("\n\n".join(back))
+    plain = os.path.join(a.work, "plain.txt")
+    with open(a.count_text, "rb") as fh:
+        fh.seek(max(0, os.path.getsize(a.count_text) - 2_000_000))
+        open(plain, "wb").write(fh.read())
+    say("step", "Measuring what dropping the freed rows costs")
+    sb, tb, tpb = (os.path.join(a.work, x) for x in ("student-held.kld", "teacher-held.kld", "teacher-plain.kld"))
+    eng.kld_base(a.student, held, sb)
+    cost = eng.kld(fit, held, sb)
+    rep["freed"]["cost"] = cost
+    if cost > a.free_bar:
+        rep["summary"] = [f"Dropping the {len(freed):,} freed rows costs {cost:.4f} KLD, over the bar of {a.free_bar}. Use more count text (more rows are then read, fewer freed)."]
+        done(rep)
+        raise SystemExit(rep["summary"][0])
+    eng.kld_base(a.teacher, held, tb)
+    eng.kld_base(a.teacher, plain, tpb)
+    stock_held, stock_plain = eng.kld(a.student, held, tb), eng.kld(a.student, plain, tpb)
+    rep["stock"] = {"heldKld": stock_held, "plainKld": stock_plain}
+    say("progress", "0.33")
+
+    # 5. the fit, block by block
+    chunks = write_chunks(train, a.work, a.chunk, a.act_max)
+    ple = s["ple_layers"]
+    nb = max(1, min(a.blocks, len(ple)))
+    blocks = [[int(v) for v in x] for x in np.array_split(np.array(ple), nb)]
+    fitter = Ple2Fit(s["width"], H, ple, s["n_embd"], a.row_ridge, a.proj_ridge, a.seed)
+    slot_id = np.full(per * H, -1, np.int64)
+    rep["blocks"] = []
+    est_gb = a.tokens * (1 - a.held) * (len(ple) / nb) * s["n_embd"] * 2 / 1e9
+    cached = est_gb <= a.cache_gb
+    for bi, blk in enumerate(blocks):
+        need = sorted(set(blk) | {l - 1 for l in blk if l > 0})
+        cache_dir = os.path.join(a.work, f"block-{bi}")
+        os.makedirs(cache_dir, exist_ok=True)
+
+        def targets(k):
+            p = chunks[k]
+            ts, ids = eng.dump(a.teacher, p, need, os.path.join(a.work, "dump-t"), a.act_max)
+            ss, ids2 = eng.dump(fit, p, need, os.path.join(a.work, "dump-s"), a.act_max)
+            if ids != ids2:
+                raise SystemExit("The student and the teacher read the training text as different tokens.")
+            shutil.rmtree(os.path.join(a.work, "dump-t"), ignore_errors=True)
+            shutil.rmtree(os.path.join(a.work, "dump-s"), ignore_errors=True)
+            D = s["n_embd"]
+
+            def mean(x):
+                return x.reshape(x.shape[0], -1, D).mean(1) if x.shape[1] != D else x
+
+            ts = {l: mean(v) for l, v in ts.items()}
+            ss = {l: mean(v) for l, v in ss.items()}
+            sl = np.concatenate([slots(i, mask, mult, head_slots) for i in ids])
+            new = np.unique(sl[sl >= 0])
+            new = new[slot_id[new] < 0]
+            if len(new):
+                slot_id[new] = fitter.grow(np.searchsorted(np.cumsum(head_slots), new, side="right"))
+            rows = np.where(sl >= 0, slot_id[np.maximum(sl, 0)], -1)
+            out = {}
+            for l in blk:
+                r = ts[l] - ss[l]
+                if l > 0:
+                    r = r - (ts[l - 1] - ss[l - 1])
+                out[l] = r
+            return out, rows
+
+        def gen():
+            for k in range(len(chunks)):
+                f_ = os.path.join(cache_dir, f"c{k:03d}.npz")
+                if cached and os.path.exists(f_):
+                    z = np.load(f_)
+                    rows = z["rows"]
+                    out = {l: z[f"r{l}"].astype(np.float32) for l in blk}
+                else:
+                    out, rows = targets(k)
+                    if cached:
+                        np.savez(f_, rows=rows, **{f"r{l}": v.astype(np.float16) for l, v in out.items()})
+                for l in blk:
+                    yield l, out[l], rows
+
+        def said(k, used, left, base, bi=bi):
+            say("step", f"Block {bi + 1} of {nb}, round {k} of {a.rounds}: {used:,} rows" + (f", {left / max(base, 1e-12):.1%} of the gap left" if left is not None else ""))
+            say("progress", f"{0.33 + 0.5 * (bi + k / a.rounds) / nb:.3f}")
+
+        # Rows feed every PLE layer, so a later block's solve is pulled toward the rows the earlier blocks fitted.
+        fitter.prior = fitter.rows.copy() if bi else None
+        hist = fitter.fit(gen, a.rounds, said, measure=cached)
+        # into the fit file, gates at 1, so the next block reads the student with these fixes
+        touched = np.nonzero(slot_id >= 0)[0]
+        write_rows(fit, f, rows_map[touched], fitter.rows[slot_id[touched]], enc)
+        for l in blk:
+            gguf_add.set_tensor(fit, proj_name(l), fitter.proj[l], "F32")
+            gguf_add.set_tensor(fit, gate_name(l), np.ones(s["n_embd"], np.float32), "F32")
+        shutil.rmtree(cache_dir, ignore_errors=True)
+        rep["blocks"].append({"layers": blk, "rounds": hist, "cached": cached})
+
+    # 6. the gate
+    say("step", "Choosing the gate by drift to the teacher")
+    sweep = []
+    for i, al in enumerate(alphas):
+        for l in ple:
+            gguf_add.set_tensor(fit, gate_name(l), np.full(s["n_embd"], al, np.float32), "F32")
+        sweep.append({"alpha": al, "heldKld": eng.kld(fit, held, tb)})
+        say("progress", f"{0.83 + 0.14 * (i + 1) / len(alphas):.3f}")
+    best = min(sweep, key=lambda x: x["heldKld"])
+    for l in ple:
+        gguf_add.set_tensor(fit, gate_name(l), np.full(s["n_embd"], best["alpha"], np.float32), "F32")
+    plain_kld = eng.kld(fit, plain, tpb)
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    shutil.move(fit, a.out)
+
+    drop = 1 - best["heldKld"] / stock_held if stock_held > 0 else 0.0
+    kept = drop >= 0.2 and plain_kld <= stock_plain
+    rep.update({"alpha": best["alpha"], "sweep": sweep, "fitted": {"heldKld": best["heldKld"], "plainKld": plain_kld}, "drop": drop, "kept": kept, "file": a.out, "rowsTaught": int((slot_id >= 0).sum())})
+    rep["summary"] = [
+        f"{rep['rowsTaught']:,} freed rows taught over {len(ple)} layers; gate {best['alpha']}.",
+        f"Drift to the teacher on held-back lessons: {stock_held:.4f} stock, {best['heldKld']:.4f} taught ({drop:.0%} lower; the bar is 20%).",
+        f"Plain text: {stock_plain:.4f} stock, {plain_kld:.4f} taught ({'not up' if plain_kld <= stock_plain else 'up'}).",
+        "Kept by the recipe's drift bars. Run the held-out jobs and a writing-speed check next." if kept else "Not kept: it misses the recipe's drift bars. The file is written for a look; the student stays the one to use.",
+    ]
+    rep["table"] = {"head": ["Gate", "Drift to teacher (held-back lessons)"], "rows": [[x["alpha"], round(x["heldKld"], 5)] for x in sweep]}
+    say("progress", "1")
+    return done(rep)
+
+
+if __name__ == "__main__":
+    main()
