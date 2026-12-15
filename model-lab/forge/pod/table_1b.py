@@ -362,6 +362,7 @@ def main(argv=None):
     ap.add_argument("--work", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--report", required=True)
+    ap.add_argument("--counts", default="", help="row counts already made (LLAMA_TABLE_COUNT .u32 files, comma-separated, summed), e.g. from slices of the count text counted in separate jobs; the count step is then skipped")
     ap.add_argument("--heads", type=int, default=2, help="ple2 hash heads")
     ap.add_argument("--ngram", type=int, default=3)
     ap.add_argument("--slots", type=int, default=0, help="slots per head (0: the freed rows shared out evenly)")
@@ -405,7 +406,16 @@ def run(a, eng):
     # 2. freed rows
     say("step", "Counting the word-table rows the count text reads")
     mb = os.path.getsize(a.count_text) / 1e6
-    counts = eng.count(a.student, a.count_text, os.path.join(a.work, "rows.u32"))
+    given = [x for x in getattr(a, "counts", "").split(",") if x.strip()]
+    if given:
+        counts = np.zeros(s["rows"], np.uint64)
+        for g in given:
+            c = np.fromfile(g.strip(), dtype="<u4")
+            if c.size != s["rows"]:
+                raise SystemExit(f"{g} has {c.size} rows; the table has {s['rows']}.")
+            counts += c
+    else:
+        counts = eng.count(a.student, a.count_text, os.path.join(a.work, "rows.u32"))
     if counts.size != s["rows"]:
         raise SystemExit(f"The row count has {counts.size} rows; the table has {s['rows']}. The engine may predate LLAMA_TABLE_COUNT (Lamplight 0305).")
     freed = np.nonzero(counts == 0)[0].astype(np.int64)
