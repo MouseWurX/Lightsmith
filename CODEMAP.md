@@ -44,6 +44,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
+- [word-table.md](docs/handoffs/word-table.md): word-table-only training for Qwen 4 (handoffs issue 52): Lab job, Forge plan, trace import, export, held-out compare.
 - [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.
 - [lab-lesson-filter.md](docs/handoffs/lab-lesson-filter.md): Lab lesson filter and guards.
 - [lab-quality.md](docs/handoffs/lab-quality.md): Lab quality checks and the held-out test.

@@ -23,13 +23,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// The specs compiled in, by id.
-const BUILT_IN: [(&str, &str); 6] = [
+const BUILT_IN: [(&str, &str); 7] = [
     ("heal", include_str!("../specs/heal.json")),
     ("wicktrim", include_str!("../specs/wicktrim.json")),
     ("wickbook", include_str!("../specs/wickbook.json")),
     ("trellis", include_str!("../specs/trellis.json")),
     ("dials-cache", include_str!("../specs/dials-cache.json")),
     ("cut-drift", include_str!("../specs/cut-drift.json")),
+    ("word-table-train", include_str!("../specs/word-table-train.json")),
 ];
 
 /// One setting a spec shows on its form.
@@ -293,7 +294,16 @@ pub fn program(cfg: &Value, m: &Machine, s: &Spec) -> Result<(PathBuf, Vec<Strin
     let file = if js::is_abs(&path) {
         PathBuf::from(&path)
     } else if s.source == "built-in" {
-        specs_dir(cfg).join(&path)
+        // A built-in recipe's program is tried in the Lab's specs folder first, then among the Forge's card programs
+        // (<forge>/forge/pod/), where the programs that also run on a rented card live.
+        let own = specs_dir(cfg).join(&path);
+        let forge = crate::lab_pages::forge_dir(cfg, m);
+        let pod = Path::new(&forge).join("forge").join("pod").join(&path);
+        if js::exists(&own) || forge.is_empty() || !js::exists(&pod) {
+            own
+        } else {
+            pod
+        }
     } else {
         Path::new(&s.source).parent().map(|d| d.join(&path)).unwrap_or_else(|| PathBuf::from(&path))
     };
