@@ -2,7 +2,7 @@
   "id": "word-table-1b",
   "ready": true,
   "version": "2026-12-15",
-  "waiting": "",
+  "waiting": "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), with llama-act-dump and llama-perplexity in the Lab's engine folder.",
   "stepLabel": "Teach freed word-table rows",
   "lessons": "required",
   "card": true,
@@ -92,7 +92,7 @@
     }
   ],
   "notes": [
-    "Needs a Lamplight build with the second hash head (0331) and the row count (0305), and its llama-act-dump and llama-perplexity in the Lab's engine folder.",
+    "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), and its llama-act-dump and llama-perplexity in the Lab's engine folder.",
     "Freed rows = rows that at least 200 MB of Latin, code and math text never reads. Zeroing them must cost at most 0.02 KLD on held-back Latin text, or the count text grows.",
     "Layer-local least squares from activation dumps of the student and the teacher (no backward pass), so it fits a 16 GB card.",
     "The gate starts at 0 (the file is exactly the student). After fitting, one scale is picked from 0 to 1 by drift to the teacher on held-back text.",

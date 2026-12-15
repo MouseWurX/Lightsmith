@@ -9,9 +9,10 @@ second hash head (ple2, Lamplight 0331). Runs on the machine itself, no rented c
   3. The fit file: a copy of the student with the ple2 keys and tensors added (rows map, mask, a projection and a gate
      per PLE layer, gate 0, so it answers like the student with the freed rows dropped) and the freed rows zeroed.
      Dropping them must cost at most --free-bar KLD against the student on held-back text, or the count text grows.
-  4. The layer-local fit, block by block: llama-act-dump reads the teacher's and the student's stream at each PLE layer
-     over the training text; what the student's stream should gain at layer l is the teacher's step across layer l
-     less the student's. ple2_fit.py fits the rows and projections to it (alternating ridge solves). After each block
+  4. The layer-local fit, block by block: llama-act-dump (--act-at in, Lamplight 0332) reads the teacher's and the
+     student's stream entering each PLE layer (the hyper-connection mean, before its PLE and ple2 add) on the same
+     tokens. The gap G_l is teacher less student there; each PLE layer fits the new gap since the PLE layer before it
+     (G_l - G_prev), the first PLE layer all of G_l (Models, issue 65). ple2_fit.py fits the rows and projections to it (alternating ridge solves). After each block
      the fitted rows, projections and gates (1) go into the fit file and the student is read again from it, so later
      layers see the earlier fixes.
   5. The gate: one scale from --alphas, picked by the lowest KLD to the teacher on held-back lesson text.
@@ -185,7 +186,7 @@ class Engine:
 
     def dump(self, model, prompts, layers, out, act_max):
         shutil.rmtree(out, ignore_errors=True)
-        self.run("llama-act-dump", model, ["--act-prompts", prompts, "--act-out", out, "--act-layers", ",".join(map(str, layers)), "--act-max", str(act_max), "--act-dtype", "f16", "--act-tensors", "stream"])
+        self.run("llama-act-dump", model, ["--act-prompts", prompts, "--act-out", out, "--act-layers", ",".join(map(str, layers)), "--act-max", str(act_max), "--act-dtype", "f16", "--act-tensors", "stream", "--act-at", "in"])
         return read_dump(out, layers)
 
 
@@ -474,7 +475,10 @@ def run(a, eng):
     est_gb = a.tokens * (1 - a.held) * (len(ple) / nb) * s["n_embd"] * 2 / 1e9
     cached = est_gb <= a.cache_gb
     for bi, blk in enumerate(blocks):
-        need = sorted(set(blk) | {l - 1 for l in blk if l > 0})
+        # Models (issue 65): the gap G_il = teacher less student at layer il's input (before its PLE and ple2 add), on
+        # the same tokens; each PLE layer fits the new gap since the PLE layer before it, the first PLE layer all of it.
+        prev = {l: (ple[ple.index(l) - 1] if ple.index(l) else None) for l in blk}
+        need = sorted(set(blk) | {p for p in prev.values() if p is not None})
         cache_dir = os.path.join(a.work, f"block-{bi}")
         os.makedirs(cache_dir, exist_ok=True)
 
@@ -502,8 +506,8 @@ def run(a, eng):
             out = {}
             for l in blk:
                 r = ts[l] - ss[l]
-                if l > 0:
-                    r = r - (ts[l - 1] - ss[l - 1])
+                if prev[l] is not None:
+                    r = r - (ts[prev[l]] - ss[prev[l]])
                 out[l] = r
             return out, rows
 

@@ -115,11 +115,12 @@ class Ple2Fit:
         return left / max(1, n), base / max(1, n)
 
     def fit(self, chunks, rounds=3, said=None, measure=True):
+        """measure=False skips the loss pass but on the last round (each pass reads the dumps again when uncached)."""
         hist = []
         for k in range(rounds):
             used = self.fit_rows(chunks)
             self.fit_proj(chunks)
-            left, base = self.loss(chunks) if measure else (None, None)
+            left, base = self.loss(chunks) if measure or k == rounds - 1 else (None, None)
             hist.append({"round": k + 1, "rows": used, "left": left, "base": base})
             if said:
                 said(k + 1, used, left, base)

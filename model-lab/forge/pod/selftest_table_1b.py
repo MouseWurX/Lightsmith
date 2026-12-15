@@ -98,9 +98,11 @@ class Fake:
                     add[l] = (e @ ten[tb.proj_name(l)].T) * ten[tb.gate_name(l)]
         out = {}
         for l in range(LAYERS):
-            x = x + add.get(l, 0) + self.step[l][ids]
-            if l in layers:
+            if l in layers:  # layer_inp: the stream entering layer l, before its ple2 add (--act-at in)
                 out[l] = x.copy()
+            x = x + add.get(l, 0) + self.step[l][ids]
+        if LAYERS in layers:  # the stream after the last layer
+            out[LAYERS] = x.copy()
         return out
 
     def count(self, model, text, out):
@@ -111,7 +113,7 @@ class Fake:
 
     def _final(self, model, text):
         ids = tok(open(text, encoding="utf-8").read())[:4000]
-        return self.streams(model, ids, [LAYERS - 1])[LAYERS - 1]
+        return self.streams(model, ids, [LAYERS])[LAYERS]
 
     def kld_base(self, model, text, base):
         np.save(base + ".npy", self._final(model, text))

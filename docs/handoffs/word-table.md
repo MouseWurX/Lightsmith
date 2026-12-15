@@ -61,7 +61,7 @@ A built-in recipe's program is now looked up in the Lab's `specs/` folder first,
 ## Model 1b on this machine (handoffs issue 65, 15 Dec 2026)
 
 Models' recipe: Bob PR 490 `word-table-1b.json` and spec section "Model 1b". Engine: Lamplight 0331 (second hash head,
-PR 128, not yet in lamplight-next on 15 Dec) and 0305 (row count, LLAMA_TABLE_COUNT). Facts used:
+PR 128, in lamplight-next at 31d8cc2), 0332 (act-dump `--act-at in`, PR 129, 72b5e32) and 0305 (row count, LLAMA_TABLE_COUNT). Facts used:
 `/mnt/project-files/word-table/ple2-facts.md` in the project files (keys, tensors, slot formula, tool formats).
 
 How it runs: Make a brain, Train word table, Runs on "This machine". Student (low-bit GGUF), teacher (same model at
@@ -76,19 +76,18 @@ Lab's engine folder. `table_1b.py` then:
    layer_multipliers, head_slots) and tensors (rows I32, mask I8, per PLE layer proj F32 zeros and gate F32 zeros),
    freed rows zeroed; checks every old tensor kept its bytes;
 4. checks the free bar: KLD of that file against the student on held-back lesson text must be at most 0.02;
-5. per block of PLE layers, dumps teacher and student streams (`--act-tensors stream`) for each layer and the one
-   before it, in 64K-token chunks; target at layer l = teacher's step across l less the student's step; ridge fit
+5. per block of PLE layers, dumps teacher and student streams entering each PLE layer and the PLE layer before it
+   (`--act-at in`: layer_inp, the hyper-connection mean before the PLE and ple2 add, n_embd F16), in 64K-token
+   chunks; gap G_l = teacher less student; target at PLE layer l = G_l - G_prev (the PLE layer before), the first
+   PLE layer all of G_l (Models, handoffs issue 65 comment, 15 Dec); ridge fit
    (`ple2_fit.py`, rows and projections alternately, `--rounds`); writes rows (at the table's own type), projections
    and gates 1 into the fit file in place, so the next block's student dump includes the fixes;
 6. sweeps the gate over `--alphas` by KLD to the teacher on held-back lessons; checks plain text (the count text's last
    2 MB) does not drift further from the teacher; writes `<Lab models>/wordtable/<name>/<student>-taught.gguf`.
 
 Readings of ours, to confirm with Models or Lamplight (unproven in our lab, as we have yet to test):
-- The recipe says "teacher layer-l output from the student's input". act-dump can't feed one model's stream into the
-  other, so the target is the difference of the two models' steps across layer l on the same text.
-- Which stream to fit: act-dump's stream mode reads `l_out-<il>`, which qwen4exp doesn't name (facts section 4, asked of
-  Lamplight). The program takes whatever width the dump gives: n_embd, or the hyper-connection streams side by side,
-  which it averages (ple2 adds the same vector to every stream).
+- Settled 15 Dec: Models gave the target (above) and Lamplight 0332 gave the stream (`--act-at in`). The program still
+  averages a dump wider than n_embd (the hyper-connection streams side by side), in case one comes that way.
 - Rows feed every PLE layer, so a later block's row solve is pulled toward the earlier blocks' rows (the row ridge
   anchors to them instead of 0).
 - A block's targets are kept on disk (f16) when they fit in `--cache-gb` (64); otherwise each pass reads the dumps
@@ -98,8 +97,8 @@ Readings of ours, to confirm with Models or Lamplight (unproven in our lab, as w
 Tested: `python3 selftest_table_1b.py` (CPU, tiny qwen4exp-shaped GGUF and a fake engine: mask, slot formula,
 key and tensor types and shapes, untouched rows and tensors, free bar, fit closes the gap, both cache modes);
 `cargo test -p lightsmith-brain lab_table`, `cargo test -p lightsmith-page-lab --test wordtable`. Not run on a real
-model or the engine yet. Next: a first run on npc through the npc job queue (the runner thread), then the file to
-Lamplight for a card test.
+model or the engine yet. Next: a first run on npc through the npc job queue (the runner thread builds lamplight-next
+72b5e32 there from the branch), then the file to Lamplight for a card test.
 
 ## What failed
 
