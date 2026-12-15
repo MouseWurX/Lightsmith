@@ -366,6 +366,8 @@ mod fold_tests {
     fn later_system_notes_become_user_notes_for_a_strict_template() {
         assert!(super::request::mid_system_refused("Jinja Exception: System message must be at the beginning."));
         assert!(!super::request::mid_system_refused("context is full"));
+        // As the engine's 500 reached the turn on npc, cut short.
+        assert!(super::request::mid_system_refused("llama-server returned 500: ... raise_exception('System message must be at the beginnin... Error: Jinja Exception: System message must be at th"));
         let m = vec![
             json!({ "role": "system", "content": "A" }),
             json!({ "role": "system", "content": "B" }),

@@ -247,10 +247,10 @@ pub fn one_slot(cfg: &Value) -> bool {
     }
 }
 
-/// llamacpp.js post: the body, key by key.
 /// system-notes.js MID_SYSTEM_REFUSED: the engine's error when a chat template takes a system message only first.
 pub fn mid_system_refused(why: &str) -> bool {
-    super::jsre::test(r"system message must be at the beginning|system message.{0,40}(only|first|beginning)", "i", why)
+    // The engine's error comes cut short ("...must be at the beginnin..."), so the start of the sentence is enough.
+    super::jsre::test(r"system message must be at|system message.{0,40}(only|first|begin)", "i", why)
 }
 
 /// system-notes.js foldSystem, on the request's messages: system messages before anything else are joined into the
@@ -284,6 +284,7 @@ pub fn fold_system(messages: &[Value]) -> Vec<Value> {
     out
 }
 
+/// llamacpp.js post: the body, key by key.
 pub fn body(ask: &Ask) -> Built<Value> {
     let mut b = Map::new();
     b.insert("model".into(), json!(ask.model));
