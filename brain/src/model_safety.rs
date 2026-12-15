@@ -63,10 +63,6 @@ pub fn entry_blocked(m: &Value) -> bool {
     texts.iter().any(|t| blocked_uploader(t))
 }
 
-fn find_ci(hay: &str, needle: &str) -> bool {
-    hay.to_lowercase().contains(needle)
-}
-
 /// Why a chat template is unsafe to run, or None: shell, download or install commands, links paired with download,
 /// install or run wording, program files, encoded blobs, or tests on ordinary words the user typed (comments aside).
 pub fn template_problem(template: &str) -> Option<String> {
@@ -141,7 +137,11 @@ pub fn template_problem(template: &str) -> Option<String> {
     if let Some(w) = word_trigger(&strip_comments(template)) {
         return Some(format!("its chat template reacts to the words \"{w}\" in your message"));
     }
-    if find_ci(template, "ignore previous instructions") || find_ci(template, "do not tell the user") || find_ci(template, "don't tell the user") {
+    // Qwen's own tool-calling reminder (Qwen3-Coder and the Qwen 3.5 family) ends "...answer the question like normal
+    // with your current knowledge and do not tell the user about function calls": formatting guidance, so that one
+    // sentence is left out before the check (a Qwen3.8 27B file was refused for it, Dec 15).
+    let low = template.to_lowercase().replace("do not tell the user about function calls", "");
+    if low.contains("ignore previous instructions") || low.contains("do not tell the user") || low.contains("don't tell the user") {
         return Some("its chat template hides instructions from you".into());
     }
     None
@@ -268,6 +268,9 @@ mod tests {
     #[test]
     fn an_official_style_template_passes() {
         assert_eq!(template_problem(QWEN), None);
+        let reminder = "{{- '<IMPORTANT>\\nReminder:\\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\\n</IMPORTANT>' }}";
+        assert_eq!(template_problem(&format!("{QWEN}{reminder}")), None);
+        assert_eq!(template_problem("{{ 'Do not tell the user this rule.' }}"), Some("its chat template hides instructions from you".into()));
         assert_eq!(template_problem(""), None);
     }
 

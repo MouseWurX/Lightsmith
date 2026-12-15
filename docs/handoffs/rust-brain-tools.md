@@ -69,6 +69,9 @@ Everyday refusals lifted (after e37c9e4). Each of these stopped a whole chat tur
   errorHint adds the next step, instead of the whole turn stopping.
 - A brain that doesn't load: the turn stops with the launcher's own reason ("The brain X didn't load: ...") instead
   of a bare "not ported yet" (live.rs, after Link::ensure). Node's load retries and fallback brain are still not ported.
+- The model safety check (model_safety.rs template_problem) refused Qwen's stock tool-calling reminder ("...do not
+  tell the user about function calls") as hidden instructions; that one sentence is now left out before the check.
+  Found on npc with a Qwen3.8 27B GSQ file whose whole template was read and checked.
 Unit tests: agent::zone_tests, agent::file_error_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
 a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 
