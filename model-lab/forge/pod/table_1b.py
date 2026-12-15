@@ -257,35 +257,40 @@ def gguf_swap_type(t):
     return gguf.GGMLQuantizationType(int(t))
 
 
+def runs(rows, most=65536):
+    """Sorted row ids as (start, length) runs of neighbours, found with numpy (a table has 160M rows)."""
+    rows = np.asarray(rows, np.int64)
+    if not len(rows):
+        return []
+    cut = np.nonzero(np.diff(rows) != 1)[0] + 1
+    starts = np.concatenate([[0], cut])
+    ends = np.concatenate([cut, [len(rows)]])
+    out = []
+    for i, j in zip(starts.tolist(), ends.tolist()):
+        for k in range(i, j, most):
+            out.append((k, min(j, k + most)))
+    return out
+
+
 def write_rows(path, f, table_rows, values, enc):
     """Writes rows of the word table in place, in runs of neighbouring rows."""
     order = np.argsort(table_rows)
     rows, vals = np.asarray(table_rows)[order], np.asarray(values)[order]
     off, rb = f["offset"], f["row_bytes"]
     with open(path, "r+b") as fh:
-        i = 0
-        while i < len(rows):
-            j = i + 1
-            while j < len(rows) and rows[j] == rows[j - 1] + 1 and j - i < 65536:
-                j += 1
+        for i, j in runs(rows):
             fh.seek(off + int(rows[i]) * rb)
             fh.write(enc(vals[i:j]))
-            i = j
 
 
 def zero_rows(path, f, table_rows, enc):
     z = enc(np.zeros((1, f["width"]), np.float32))
-    rows = np.sort(np.asarray(table_rows))
+    rows = np.sort(np.asarray(table_rows, np.int64))
     off, rb = f["offset"], f["row_bytes"]
     with open(path, "r+b") as fh:
-        i = 0
-        while i < len(rows):
-            j = i + 1
-            while j < len(rows) and rows[j] == rows[j - 1] + 1 and j - i < 65536:
-                j += 1
+        for i, j in runs(rows):
             fh.seek(off + int(rows[i]) * rb)
             fh.write(z * (j - i))
-            i = j
 
 
 # ---------------------------------------------------------------- text

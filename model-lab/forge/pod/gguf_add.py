@@ -71,10 +71,24 @@ def add(src, dst, keys=None, tensors=None, drop_keys=(), drop_tensors=()):
 
 
 def tensor_sha(path):
+    """Each tensor's sha256, read from the file in 64 MB pieces (no whole-tensor copies in memory)."""
     import gguf
 
     r = gguf.GGUFReader(path)
-    return {t.name: hashlib.sha256(np.ascontiguousarray(t.data).tobytes()).hexdigest() for t in r.tensors}
+    out = {}
+    with open(path, "rb") as f:
+        for t in r.tensors:
+            f.seek(t.data_offset)
+            h = hashlib.sha256()
+            left = int(t.n_bytes)
+            while left:
+                b = f.read(min(left, 64 << 20))
+                if not b:
+                    break
+                h.update(b)
+                left -= len(b)
+            out[t.name] = h.hexdigest()
+    return out
 
 
 def check_same(src, dst, skip=()):
