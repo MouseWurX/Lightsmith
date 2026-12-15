@@ -248,6 +248,42 @@ pub fn one_slot(cfg: &Value) -> bool {
 }
 
 /// llamacpp.js post: the body, key by key.
+/// system-notes.js MID_SYSTEM_REFUSED: the engine's error when a chat template takes a system message only first.
+pub fn mid_system_refused(why: &str) -> bool {
+    super::jsre::test(r"system message must be at the beginning|system message.{0,40}(only|first|beginning)", "i", why)
+}
+
+/// system-notes.js foldSystem, on the request's messages: system messages before anything else are joined into the
+/// first; a later one becomes a user note ("[Note from the system] ..."), joined to a plain user message beside it so
+/// the roles still take turns. (Bob writes "Bob's own system".)
+pub fn fold_system(messages: &[Value]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut seen_other = false;
+    let text = |m: &Value| m.get("content").and_then(Value::as_str).unwrap_or("").to_string();
+    for m in messages {
+        if m["role"] == "system" && !seen_other {
+            if out.first().is_some_and(|f| f["role"] == "system") {
+                let joined = format!("{}\n\n{}", text(&out[0]), text(m));
+                out[0]["content"] = json!(joined.trim());
+            } else {
+                out.push(m.clone());
+            }
+            continue;
+        }
+        seen_other = true;
+        let msg = if m["role"] == "system" { json!({ "role": "user", "content": format!("[Note from the system] {}", text(m)) }) } else { m.clone() };
+        let plain = |x: &Value| x["role"] == "user" && x.get("content").is_some_and(Value::is_string);
+        match out.last_mut() {
+            Some(prev) if plain(prev) && plain(&msg) => {
+                let joined = format!("{}\n\n{}", text(prev), text(&msg));
+                prev["content"] = json!(joined);
+            }
+            _ => out.push(msg),
+        }
+    }
+    out
+}
+
 pub fn body(ask: &Ask) -> Built<Value> {
     let mut b = Map::new();
     b.insert("model".into(), json!(ask.model));

@@ -72,7 +72,11 @@ Everyday refusals lifted (after e37c9e4). Each of these stopped a whole chat tur
 - The model safety check (model_safety.rs template_problem) refused Qwen's stock tool-calling reminder ("...do not
   tell the user about function calls") as hidden instructions; that one sentence is now left out before the check.
   Found on npc with a Qwen3.8 27B GSQ file whose whole template was read and checked.
-Unit tests: agent::zone_tests, agent::file_error_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
+- A brain whose chat template takes a system message only first (Qwen 3.5 family: "System message must be at the
+  beginning") answered every turn with an engine error. Now the request is sent once more with later system notes
+  folded into user notes, and that brain keeps them folded (request.rs fold_system, mid_system_refused; live.rs
+  no_mid_system; system-notes.js foldSystem). Bob also reads /props up front; that read is not ported.
+Unit tests: agent::zone_tests, agent::file_error_tests, agent::fold_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
 a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 
 ## Still to port (in this order unless the owner says otherwise)

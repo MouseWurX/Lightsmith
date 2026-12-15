@@ -357,3 +357,28 @@ mod file_error_tests {
         assert_eq!(super::run_tools::sys_err(&e, "scandir", std::path::Path::new("/root")), "EACCES: permission denied, scandir '/root'");
     }
 }
+
+#[cfg(test)]
+mod fold_tests {
+    use serde_json::json;
+
+    #[test]
+    fn later_system_notes_become_user_notes_for_a_strict_template() {
+        assert!(super::request::mid_system_refused("Jinja Exception: System message must be at the beginning."));
+        assert!(!super::request::mid_system_refused("context is full"));
+        let m = vec![
+            json!({ "role": "system", "content": "A" }),
+            json!({ "role": "system", "content": "B" }),
+            json!({ "role": "user", "content": "hi" }),
+            json!({ "role": "system", "content": "note" }),
+            json!({ "role": "assistant", "content": "ok" }),
+            json!({ "role": "system", "content": "later" }),
+        ];
+        assert_eq!(super::request::fold_system(&m), vec![
+            json!({ "role": "system", "content": "A\n\nB" }),
+            json!({ "role": "user", "content": "hi\n\n[Note from the system] note" }),
+            json!({ "role": "assistant", "content": "ok" }),
+            json!({ "role": "user", "content": "[Note from the system] later" }),
+        ]);
+    }
+}

@@ -739,6 +739,9 @@ struct Inner {
     mem_project: Mutex<HashMap<String, String>>,
     /// Jobs, Reuse look-ups: searches and pages read in the last hour (brain.lookCache).
     look_cache: Mutex<super::job_helps::LookCache>,
+    /// Brains whose chat template refused a system message after the first (system-notes.js, llamacpp.js
+    /// noMidSystem): their later system notes go in folded (request.rs fold_system) from then on.
+    no_mid_system: Mutex<std::collections::HashSet<String>>,
 }
 
 /// The chat desk: POST /api/chat, /api/approve, /api/stop and the events. Cheap to clone; all clones share one queue.
@@ -754,7 +757,7 @@ impl Desk {
         if let Ok(env) = (setup.env)() {
             super::job_helps::prune_receipts(&env.home.data_dir, (setup.now)());
         }
-        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()) }) };
+        let desk = Desk { inner: Arc::new(Inner { setup, bus: Bus::default(), st: Mutex::new(State { queue, ..State::default() }), status: Mutex::new(json!({ "state": "idle", "detail": "", "model": null })), offers: Mutex::new(Vec::new()), sticky: Mutex::new(Vec::new()), beside: Mutex::new(None), downloads: Mutex::new(None), last_activity: std::sync::atomic::AtomicI64::new(0), web: Mutex::new(None), web_keys: Mutex::new(None), lab: Mutex::new(None), outside: Mutex::new(None), office: Mutex::new(None), mem_project: Mutex::new(HashMap::new()), look_cache: Mutex::new(Default::default()), no_mid_system: Mutex::new(Default::default()) }) };
         desk.touch();
         // brain.js: anything left waiting when Bob was last closed is picked up a moment after he opens, and "wait 10
         // minutes" left from last time comes back by itself (stop-words.js armDelays).
@@ -2940,12 +2943,30 @@ impl Driver for Live<'_> {
             }
             emit(json!({ "type": "think", "who": who, "text": r }));
         };
-        let text = serde_json::to_string(body).unwrap_or_default();
+        // system-notes.js foldSystem: a brain whose template takes a system message only first gets the later notes
+        // as user notes.
+        let folded = |b: &Value| -> String {
+            let mut b = b.clone();
+            if let Some(m) = b.get("messages").and_then(Value::as_array) {
+                b["messages"] = Value::Array(super::request::fold_system(m));
+            }
+            serde_json::to_string(&b).unwrap_or_default()
+        };
+        let fold = cloud.is_none() && self.desk.inner.no_mid_system.lock().unwrap().contains(&model);
+        let text = if fold { folded(body) } else { serde_json::to_string(body).unwrap_or_default() };
         let asked_at = std::time::Instant::now();
-        let got = match &cloud {
+        let mut got = match &cloud {
             Some((r, fetch)) => super::remote::chat_seen(fetch.as_ref(), r, body, self.stop, &mut on, &mut on_think),
             None => stream::chat_seen(self.link.port(), &text, &self.link.wait(), self.stop, &mut on, &mut on_think),
         };
+        // llamacpp.js: the template refused a system note mid-chat, so the notes are folded in from now on and the
+        // request is sent once more.
+        if let (None, false, Err(Fail::Server(why))) = (&cloud, fold, &got) {
+            if super::request::mid_system_refused(why) {
+                self.desk.inner.no_mid_system.lock().unwrap().insert(model.clone());
+                got = stream::chat_seen(self.link.port(), &folded(body), &self.link.wait(), self.stop, &mut on, &mut on_think);
+            }
+        }
         let ended = std::time::Instant::now();
         // A serverless endpoint bills while it works: each request's time goes in the ledger as an estimate.
         if crate::serverless::is_serverless(&model) {
