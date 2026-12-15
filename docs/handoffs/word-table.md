@@ -85,6 +85,17 @@ Lab's engine folder. `table_1b.py` then:
 6. sweeps the gate over `--alphas` by KLD to the teacher on held-back lessons; checks plain text (the count text's last
    2 MB) does not drift further from the teacher; writes `<Lab models>/wordtable/<name>/<student>-taught.gguf`.
 
+Layers (15 Dec, from the first npc run): the GSQ-RCO Qwen 4 35B has ONE PLE layer (`qwen4exp.ple.layers = [1]`,
+block_count 41 with the MTP block 40). Models and Lamplight answered with `qwen4exp.ple2.layers` (uint32 array, 0-based;
+Lamplight 0333, PR 130, 2195eae): ple2 has its own layer list, rows looked up once and shared, a proj and gate per
+listed layer. `--ple2-layers auto` (the default) writes layers 1 up, but the MTP block (1-39 on the 35B). Needs an engine
+at or after 2195eae. `--counts` takes row counts made in earlier jobs (slices of the count text, summed), since one
+count over 260 MB takes hours on the 35B.
+
+First npc runs (15 Dec, lamplight-next 72b5e32, student IQ1_S made from the IQ3_XXS teacher with hc_/nextn/blk.40 kept
+at bf16/q8_0 and the table at q8_0): engine loads the ple2 file; with 15 MB of count text, dropping 143.6M freed rows
+(90%) costs 0.156 KLD, over the 0.02 bar. Reports in project files word-table-1b/results/.
+
 Readings of ours, to confirm with Models or Lamplight (unproven in our lab, as we have yet to test):
 - Settled 15 Dec: Models gave the target (above) and Lamplight 0332 gave the stream (`--act-at in`). The program still
   averages a dump wider than n_embd (the hyper-connection streams side by side), in case one comes that way.

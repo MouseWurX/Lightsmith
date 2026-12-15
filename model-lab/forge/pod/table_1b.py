@@ -2,7 +2,7 @@
 """Word-table model 1b: teach freed word-table rows what a low-bit student lost against its higher-bit teacher.
 
 Models' recipe (Bob specs/word-table-train.md, section Model 1b; brain/specs/word-table-1b.json), on Lamplight's
-second hash head (ple2, Lamplight 0331). Runs on the machine itself, no rented card, no backward pass:
+second hash head (ple2, Lamplight 0331, with its own layer list from 0333). Runs on the machine itself, no rented card, no backward pass:
 
   1. Mask: every vocab token whose text is all Latin (U+0000-024F, U+2000-27BF, U+2190-22FF, or whitespace).
   2. Freed rows: rows of the word table (per_layer_token_embd) that the count text never reads (LLAMA_TABLE_COUNT).
@@ -227,11 +227,29 @@ def facts(path):
         layers = sorted({int(x.name.split(".")[1]) for x in r.tensors if x.name.startswith("blk.") and ".ple" in x.name and "ple2" not in x.name})
     return {
         "arch": val("general.architecture"), "n_embd": int(val(f"{ARCH}.embedding_length", 0)), "n_layer": int(val(f"{ARCH}.block_count", 0)),
-        "ple_layers": [int(x) for x in layers], "width": width, "rows": n_rows, "type": t.tensor_type, "row_bytes": int(t.n_bytes) // n_rows,
+        "ple_layers": [int(x) for x in layers], "mtp_layers": sorted({int(x.name.split(".")[1]) for x in r.tensors if x.name.startswith("blk.") and "nextn" in x.name}), "width": width, "rows": n_rows, "type": t.tensor_type, "row_bytes": int(t.n_bytes) // n_rows,
         "offset": int(t.data_offset), "tokens": [str(x) for x in (val("tokenizer.ggml.tokens") or [])],
         "types": val("tokenizer.ggml.token_type"), "eos": val("tokenizer.ggml.eos_token_id"),
         "has_ple2": f"{ARCH}.ple2.n_heads" in r.fields, "scale": next((np.array(x.data, np.float32).reshape(-1) for x in r.tensors if x.name.startswith(SCALE)), None),
     }
+
+
+def ple2_layers(a, s):
+    """The layers ple2 adds at (Lamplight 0333, key qwen4exp.ple2.layers, 0-based). --ple2-layers "auto" (Models,
+    issue 65): every layer from 1 up, but the MTP block; a list like 1-39 or 1,2,5 names them; "ple" keeps PLE's own."""
+    v = str(getattr(a, "ple2_layers", "auto") or "auto").strip()
+    if v == "ple":
+        return list(s["ple_layers"])
+    if v == "auto":
+        return [l for l in range(1, s["n_layer"]) if l not in s["mtp_layers"]]
+    out = []
+    for part in v.split(","):
+        lo, _, hi = part.strip().partition("-")
+        out += list(range(int(lo), int(hi or lo) + 1))
+    bad = [l for l in out if l in s["mtp_layers"] or not 0 <= l < s["n_layer"]]
+    if bad:
+        raise SystemExit(f"ple2 can't add at layer {bad[0]} (the MTP block, or past the last layer).")
+    return sorted(set(out))
 
 
 def row_codec(f, ggml_lib):
@@ -363,6 +381,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--report", required=True)
     ap.add_argument("--counts", default="", help="row counts already made (LLAMA_TABLE_COUNT .u32 files, comma-separated, summed), e.g. from slices of the count text counted in separate jobs; the count step is then skipped")
+    ap.add_argument("--ple2-layers", default="auto", help='layers ple2 adds at: "auto" (1 up, but MTP), "ple" (PLE\'s own), or a list like 1-39')
     ap.add_argument("--heads", type=int, default=2, help="ple2 hash heads")
     ap.add_argument("--ngram", type=int, default=3)
     ap.add_argument("--slots", type=int, default=0, help="slots per head (0: the freed rows shared out evenly)")
@@ -397,10 +416,11 @@ def run(a, eng):
         raise SystemExit("The student already has ple2 keys; start from a file without them.")
     if (s["rows"], s["width"], len(s["tokens"])) != (t["rows"], t["width"], len(t["tokens"])):
         raise SystemExit("The student and the teacher have different word tables or vocabularies; they must be the same model at two bit widths.")
-    if not s["ple_layers"]:
-        raise SystemExit("The student names no PLE layers.")
+    ple = ple2_layers(a, s)
+    if not ple:
+        raise SystemExit("No layers to add ple2 at.")
     mask = latin_mask(s["tokens"], s["types"], s["eos"])
-    rep["model"] = {"rows": s["rows"], "width": s["width"], "embd": s["n_embd"], "pleLayers": s["ple_layers"], "vocab": len(mask), "latinTokens": int(mask.sum())}
+    rep["model"] = {"rows": s["rows"], "width": s["width"], "embd": s["n_embd"], "pleLayers": s["ple_layers"], "ple2Layers": ple, "vocab": len(mask), "latinTokens": int(mask.sum())}
     say("progress", "0.02")
 
     # 2. freed rows
@@ -443,7 +463,8 @@ def run(a, eng):
         f"{ARCH}.ple2.layer_multipliers": (mult, T.ARRAY, T.UINT64), f"{ARCH}.ple2.head_slots": (head_slots, T.ARRAY, T.UINT64),
     }
     tens = {ROWS: (rows_map, "I32"), MASK: (mask, "I8")}
-    for il in s["ple_layers"]:
+    keys[f"{ARCH}.ple2.layers"] = (ple, T.ARRAY, T.UINT32)
+    for il in ple:
         tens[proj_name(il)] = (np.zeros((s["n_embd"], k2), np.float32), "F32")
         tens[gate_name(il)] = (np.zeros(s["n_embd"], np.float32), "F32")
     same, differ = gguf_add.add(a.student, fit, keys, tens)
@@ -481,7 +502,6 @@ def run(a, eng):
 
     # 5. the fit, block by block
     chunks = write_chunks(train, a.work, a.chunk, a.act_max)
-    ple = s["ple_layers"]
     nb = max(1, min(a.blocks, len(ple)))
     blocks = [[int(v) for v in x] for x in np.array_split(np.array(ple), nb)]
     fitter = Ple2Fit(s["width"], H, ple, s["n_embd"], a.row_ridge, a.proj_ridge, a.seed)

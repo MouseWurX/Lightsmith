@@ -20,7 +20,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_1b as tb  # noqa: E402
 
-D, W, ROWS, LAYERS, PLE = 16, 4, 4000, 6, [1, 2, 4, 5]
+D, W, ROWS, LAYERS, PLE = 16, 4, 4000, 6, [1]  # one PLE layer, as Qwen 4 35B has; ple2 adds at its own list
+PLE2 = [1, 2, 3, 4]  # "auto": layers 1 up, but the MTP block (5)
 CHARS = [chr(c) for c in range(32, 127)] + ["\n"]
 FAILS = []
 
@@ -51,6 +52,7 @@ def write_model(path):
     rng = np.random.default_rng(5)
     w.add_tensor("per_layer_token_embd.weight", rng.standard_normal((ROWS, W)).astype(np.float32))
     w.add_tensor("token_embd.weight", rng.standard_normal((len(t), D)).astype(np.float32))
+    w.add_tensor("blk.5.nextn.eh_proj.weight", np.zeros((D, 2 * D), np.float32))
     w.write_header_to_file()
     w.write_kv_data_to_file()
     w.write_tensors_to_file()
@@ -81,7 +83,7 @@ class Fake:
         if model == self.teacher:
             tri = (ids * 31 + np.r_[0, ids[:-1]] * 7 + np.r_[0, 0, ids[:-2]]) % 257
             whole = np.arange(len(ids)) >= 2
-            for l in PLE:
+            for l in PLE2:
                 add[l] = self.know[tri] * whole[:, None] * (0.5 + 0.1 * l)
         else:
             r = gguf.GGUFReader(model)
@@ -94,7 +96,8 @@ class Fake:
                 rows = np.where(sl >= 0, ten[tb.ROWS][np.maximum(sl, 0)], 0)
                 e = ten["per_layer_token_embd.weight"][rows] * (sl >= 0)[..., None]
                 e = e.reshape(len(ids), -1)
-                for l in PLE:
+                lay = [int(v) for v in f["qwen4exp.ple2.layers"].contents()]
+                for l in lay:
                     add[l] = (e @ ten[tb.proj_name(l)].T) * ten[tb.gate_name(l)]
         out = {}
         for l in range(LAYERS):
@@ -180,7 +183,7 @@ def test_run(tmp, cache_gb=64):
     rep = os.path.join(tmp, "report.json")
     a = types.SimpleNamespace(student=st, teacher=te, count_text=cnt, lessons=les, tokens=40000, blocks=2, rounds=3, row_ridge=1e-2, proj_ridge=1e-3,
                               alphas="0,0.5,1", free_bar=0.02, work=work, out=out, report=rep, heads=2, ngram=3, slots=0, chunk=4096, act_max=128,
-                              held=0.1, ctx=512, cache_gb=cache_gb, engine_args="", teacher_args="", ggml_lib="", seed=0)
+                              held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", engine_args="", teacher_args="", ggml_lib="", seed=0)
     r = tb.run(a, Fake(te))
     print("     " + "\n     ".join(r["summary"]))
     check(os.path.exists(out), "the taught file is written")
@@ -191,9 +194,10 @@ def test_run(tmp, cache_gb=64):
     check(f["qwen4exp.ple2.layer_multipliers"].types[-1] == gguf.GGUFValueType.UINT64, "layer_multipliers is a uint64 array")
     ten = {t.name: t for t in rd.tensors}
     check(ten[tb.ROWS].tensor_type == gguf.GGMLQuantizationType.I32 and ten[tb.MASK].tensor_type == gguf.GGMLQuantizationType.I8, "rows map I32, mask I8")
-    check(all(ten[tb.gate_name(l)].tensor_type == gguf.GGMLQuantizationType.F32 for l in PLE), "gates are F32")
-    check(list(ten[tb.proj_name(PLE[0])].shape) == [W * 2, D], "proj is {head width x heads, n_embd} in ggml order")
-    check(tb.proj_name(0) not in ten, "no ple2 tensors on layers without PLE")
+    check(all(ten[tb.gate_name(l)].tensor_type == gguf.GGMLQuantizationType.F32 for l in PLE2), "gates are F32")
+    check(list(ten[tb.proj_name(PLE2[0])].shape) == [W * 2, D], "proj is {head width x heads, n_embd} in ggml order")
+    check(tb.proj_name(0) not in ten and tb.proj_name(5) not in ten, "no ple2 tensors on layer 0 or the MTP block")
+    check([int(v) for v in f["qwen4exp.ple2.layers"].contents()] == PLE2 and f["qwen4exp.ple2.layers"].types[-1] == gguf.GGUFValueType.UINT32, "ple2.layers lists layers 1 up, but MTP, as uint32")
     rows = np.array(ten[tb.ROWS].data)
     check((rows >= ROWS // 4).all() and len(set(rows.tolist())) == len(rows), "every slot maps to its own freed row")
     stock = gguf.GGUFReader(st)
