@@ -66,15 +66,31 @@ pub struct Clock {
     pub sent: i64,
     /// The time zone Bob names (the "timeZone" setting, or the computer's).
     pub zone: String,
+    /// Minutes ahead of UTC in that zone (Env::zone_offset at the turn's start); None for a recorded clock, which
+    /// only takes a UTC name.
+    pub offset: Option<i64>,
 }
 
 impl Clock {
     pub fn text(&self) -> Built<String> {
-        if self.zone != "UTC" {
-            return unsupported(format!("the clock in the {} time zone (only UTC is ported)", self.zone));
-        }
-        Ok(format!("{} ({})", en_ca(self.start_ms + self.step_ms * self.sent), self.zone))
+        let off = match self.offset {
+            Some(o) => o,
+            None if crate::days::utcish(&self.zone) => 0,
+            None => return unsupported(format!("the clock in the {} time zone with no computer to read it from", self.zone)),
+        };
+        let ms = self.start_ms + self.step_ms * self.sent;
+        Ok(format!("{} ({})", en_ca(ms + off * 60_000), zone_label(&self.zone, off)))
     }
+}
+
+/// The zone as the clock line names it. A computer whose zone has no name Lightsmith can read (Windows reports none,
+/// so it counts as UTC) but whose clock is off UTC is named by its offset, such as "UTC-06:00", so the line never
+/// says UTC beside a local time.
+pub fn zone_label(zone: &str, off: i64) -> String {
+    if off == 0 || !crate::days::utcish(zone) {
+        return zone.to_string();
+    }
+    format!("UTC{}{:02}:{:02}", if off < 0 { '-' } else { '+' }, off.abs() / 60, off.abs() % 60)
 }
 
 /// Intl.DateTimeFormat('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric',
@@ -609,9 +625,6 @@ fn check_env(env: &Env) -> Built<()> {
     }
     if env.cfg.get("stepThinking") == Some(&Value::Bool(false)) {
         return unsupported("thinking on every step (Think to plan and review switched off)");
-    }
-    if env.cfg.get("timeZone").and_then(Value::as_str).is_some_and(|z| !z.is_empty() && z != "UTC") {
-        return unsupported("a time zone other than UTC");
     }
     Ok(())
 }
@@ -1336,7 +1349,7 @@ impl Turn<'_> {
             tools::schema_for(self.env, n).ok().flatten().map(|s| s["function"].clone())
         };
         let mut calls = self.msgs[last]["tool_calls"].as_array().cloned().unwrap_or_default();
-        guards::fix_calls(&mut calls, &schema, &mut ctx.bounced).map_err(super::Unsupported)?;
+        guards::fix_calls(&mut calls, &schema, &tools::all_names(), &mut ctx.bounced).map_err(super::Unsupported)?;
         let names: Vec<&str> = offered.iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str)).collect();
         for c in calls.iter_mut() {
             let name = c.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();

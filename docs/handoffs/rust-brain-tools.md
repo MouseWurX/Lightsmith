@@ -50,6 +50,28 @@ Office Hand checks: the recorded case covers office_make, office_read, convert_f
 Word file. Pictures, sound and video were not recorded (only unit tests of the FFmpeg and sips lines); the real
 LibreOffice helper was run once here by hand (make and convert, both answered ok, no LibreOffice left running).
 
+Everyday refusals lifted (after e37c9e4). Each of these stopped a whole chat turn in the real app:
+- Time zone: the clock line, list_folder's file days and reminder times use Bob's time zone (Env::zone,
+  Env::zone_offset, Env::day in agent/mod.rs; Clock.offset and zone_label in flow.rs). The computer's own zone reads
+  the computer's clock; another named zone reads the system's zone folder (zone.rs system_offset_ms), with the
+  computer's clock standing in where there is none (Windows). A Windows computer reports no zone name, so its clock
+  line names the offset ("UTC-06:00") instead of saying UTC beside a local time. Recordings (no computer) still take
+  only UTC.
+- search_files with hits in several files or at the 60-match cap: folders are walked sorted by name, and at the cap
+  a line says the list stopped there (Lightsmith; Bob says nothing).
+- Broken tool calls: arguments that aren't JSON are mended (guards.rs repair_json, loop-help.js repairJson); a call
+  with no id gets one (live.rs new_call_id, giveIds); another agent's tool name runs the matching tool (alias_call,
+  TOOL_ALIASES); a misspelled name runs, an unknown one goes back with the nearest name (near_name).
+- A reply cut at the length limit: the person gets "This answer hit the length limit..." under it (CUT_REPLY_NOTE),
+  and a tool call cut off part way goes back without running (cut_call).
+- A file or folder that isn't there or can't be read (read_file, list_folder, edit_file): the tool answers with the
+  system's error as Node words it ("ENOENT: no such file or directory, stat '...'", run_tools.rs sys_err), and
+  errorHint adds the next step, instead of the whole turn stopping.
+- A brain that doesn't load: the turn stops with the launcher's own reason ("The brain X didn't load: ...") instead
+  of a bare "not ported yet" (live.rs, after Link::ensure). Node's load retries and fallback brain are still not ported.
+Unit tests: agent::zone_tests, agent::file_error_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
+a_wrong_tool_name_runs_the_right_tool_or_goes_back.
+
 ## Still to port (in this order unless the owner says otherwise)
 
 | Part | Node | Why it matters |
@@ -58,6 +80,8 @@ LibreOffice helper was run once here by hand (make and convert, both answered ok
 | Settings still refused by check_settings: the jobs helpers Steer mid-job, Job receipt, Run tests after code edits, Ask before a vague job, Remember a no and Cache look-ups, Quarantine when switched on, Per-project memories with Relevant memories only | mod.rs check_settings | a real home has these on |
 | Browser, Apps, MCP, Schedules, Security, Maker, Routines, Tool packs Hands | hands-*.js | the rest of Bob's Hands |
 | email, calendar, pictures, music, video tools | tools.js, painter | everyday tools |
+| Pictures sent to the brain (an attached picture) | llamacpp.js image_url parts, the picture reader (mmproj) | the engine launcher (brain/src/engine/) doesn't load a picture reader yet, so this needs launcher work first |
+| Specialist hats (ask_specialist) and sessions (pick_session) | brain-hats.js, auto-session.js | Bob hides both on Qwen and GPT-OSS, so they only matter for other brain families |
 
 ## Not yet checked in the app
 

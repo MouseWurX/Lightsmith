@@ -258,7 +258,7 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         recalled: String::new(),
         machine: None,
     };
-    let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: parse_utc(case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)), step_ms: case.get("clockStepMs").and_then(Value::as_i64).unwrap_or(0), sent: 0, zone: "UTC".into(), offset: None };
     let replies = case["replies"].as_array().cloned().unwrap_or_default();
     let chats = case["chats"].as_array().cloned().unwrap_or_default();
     let requests = case["requests"].as_array().cloned().unwrap_or_default();
@@ -419,7 +419,7 @@ fn unported_settings_and_groups_are_refused() {
     let env = |cfg: Value| Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
     let run = |e: &Env, text: &str| {
         let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         flow::replay(e, Vec::new(), text, "low", &mut script, &mut clock).map(|(sent, _)| sent.len()).map_err(|e| e.to_string())
     };
     assert_eq!(run(&env(cfg.clone()), "Hello Bob"), Ok(1));
@@ -467,7 +467,7 @@ fn a_chat_bigger_than_its_memory_leaves_old_exchanges_out_in_one_chunk() {
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_board", "name": "notice_board", "arguments": { "action": "read" } }] }), serde_json::json!({ "content": "Still the bike." })];
     let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_board", "content": "# Notice board\n\n## Main quest\n- [ ] Fix the bike" })];
     let mut script = Script { replies: &replies, next: 0, results };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, history, "What is on my board?", "low", &mut script, &mut clock).expect("the turn runs");
     assert_eq!(sent.len(), 2);
     let first = |b: &Value| b["messages"][1]["content"].as_str().unwrap_or("").chars().take(12).collect::<String>();
@@ -496,13 +496,13 @@ fn a_turn_too_big_for_its_memory_sets_old_results_aside() {
     ];
     let results = vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": a }), serde_json::json!({ "role": "tool", "tool_call_id": "call_b", "content": b })];
     let mut script = Script { replies: &replies, next: 0, results };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, Vec::new(), "Check my board.", "low", &mut script, &mut clock).expect("the turn runs");
     let last = sent.last().expect("sent").to_string();
     assert!(last.contains("set aside to fit the chat memory"), "the older result is set aside");
     assert!(!last.contains("alpha alpha"));
     assert!(last.contains("bravo bravo"), "the latest result stays");
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_a", "name": "notice_board", "arguments": { "action": "read" } }] })];
     let mut script = Script { replies: &replies, next: 0, results: vec![serde_json::json!({ "role": "tool", "tool_call_id": "call_a", "content": "huge ".repeat(30000) })] };
     let err = flow::replay(&env, Vec::new(), "Read my board.", "low", &mut script, &mut clock).map(|_| ()).unwrap_err().to_string();
@@ -520,7 +520,7 @@ fn size_sets_the_memory_a_low_message_asks_for() {
     let run = |cfg: Value| {
         let env = Env { cfg, home: home.clone(), os: Os::Linux, home_dir: "/home/sam".into(), ram_total: 32 << 30, ram_free: 20 << 30, can: Can::default(), max_ctx: None, meaning_groups: Vec::new(), recalled: String::new(), machine: None };
         let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         let (sent, _) = flow::replay(&env, Vec::new(), "Hello Bob", "low", &mut script, &mut clock).expect("the turn runs");
         sent[0]["max_tokens"].clone()
     };
@@ -543,7 +543,7 @@ fn a_small_memory_keeps_the_recent_exchanges_that_fit() {
     let words = "word ".repeat(60); // about 100 tokens a message
     let history: Vec<Value> = (0..20).flat_map(|i| [serde_json::json!({ "role": "user", "content": format!("Question {i}: {words}") }), serde_json::json!({ "role": "assistant", "content": format!("Answer {i}: {words}") })]).collect();
     let mut script = Script { replies: &[], next: 0, results: Vec::new() };
-    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+    let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
     let (sent, _) = flow::replay(&env, history, "What did I ask last?", "low", &mut script, &mut clock).expect("the turn runs");
     let msgs = sent[0]["messages"].as_array().cloned().unwrap_or_default();
     let kept = msgs.iter().filter(|m| m["content"].as_str().is_some_and(|c| c.starts_with("Question ") || c.starts_with("Answer "))).count();
@@ -571,7 +571,7 @@ fn skills_load_by_job_by_the_models_pick_and_by_slash_name_without_touching_the_
     let answer = skills::tool_answer(&home, "physics").unwrap();
     let run = |cfg: &Value, text: &str, effort: &str, replies: &[Value], results: Vec<Value>| {
         let mut script = Script { replies, next: 0, results };
-        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into() };
+        let mut clock = Clock { start_ms: 0, step_ms: 0, sent: 0, zone: "UTC".into(), offset: None };
         flow::replay(&env(cfg.clone()), Vec::new(), text, effort, &mut script, &mut clock).expect("the turn runs").0
     };
     let replies = [serde_json::json!({ "tool_calls": [{ "id": "call_skill", "name": "use_skill", "arguments": { "name": "physics" } }] }), serde_json::json!({ "content": "About 9.8 m/s^2." })];

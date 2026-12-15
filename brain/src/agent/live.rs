@@ -1692,11 +1692,16 @@ impl Desk {
         let size = env.as_ref().ok().and_then(|e| crate::status::model_for(&e.cfg, "bob").2);
         let keep = chats::history_keep(size.unwrap_or(0));
         let mut live = Live { emit: &emit, link: s.link.as_ref(), stop, register: &register, forget: &forget, now: &s.now, trace: Vec::new(), stats: None, outside_read: false, loaded: Vec::new(), ask_id: None, env: None, model: String::new(), corrections: Vec::new(), strikes: guards::Strikes::default(), answers: together::Answers::default(), media: Vec::new(), offered: Vec::new(), session: job.session.clone(), offers: &self.inner.offers, desk: self, job: job.id.clone(), copy: String::new(), ledger: handoff::Ledger::default(), carry_on: job.carry_on.clone(), before: job.before.clone(), picks: Default::default(), rows: Default::default(), said: Default::default(), deny_note: Default::default(), receipt: Vec::new(), plan: Default::default(), waited: Default::default(), time_ends: None, time_up: false, made_now: Vec::new(), reads: Default::default(), cut: 0, quiet: false, free_searches: Default::default(), cloud_said: false, speeds: Vec::new() };
-        let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone() };
+        let mut clock = Clock { start_ms: started, step_ms: 0, sent: 0, zone: s.zone.clone(), offset: None };
         let res = env.and_then(|mut env| {
             // brain-chats.js recall: the chat's summary, the topic notes and the memory lines that fit, in the turn note.
             env.recalled = super::recall::recall(&env, &job.session, &job.text, &mut self.inner.mem_project.lock().unwrap());
             live.env = Some(env.clone());
+            // The clock in Bob's time zone, read fresh for each job (a changed setting counts at once).
+            if env.machine.is_some() {
+                clock.zone = env.zone();
+                clock.offset = Some(env.zone_offset(started)?);
+            }
             flow::turn(&env, &mut msgs, &mut Vec::new(), &job.text, &job.effort, &mut live, &mut clock)
         });
         // brain-turns.js: notes the job never read are said, so they aren't lost.
@@ -2877,8 +2882,12 @@ impl Driver for Live<'_> {
             // brain-loading.js ensureModel: loading, and how (into an empty engine, or a swap).
             desk.set_state("loading", &line, Some(json!(model)), Some(json!({ "mode": if from.is_some() { "swap" } else { "load" }, "from": from.clone().unwrap_or_default() })));
         };
-        if cloud.is_none() && self.link.ensure(&model, ctx, &mut said).is_err() {
-            return unsupported("a brain that didn't load (Node's load retries and fallback brain)");
+        if cloud.is_none() {
+            if let Err(e) = self.link.ensure(&model, ctx, &mut said) {
+                // The launcher's own reason goes to the chat, so a failed load says why (Node's load retries and
+                // fallback brain are not ported).
+                return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
+            }
         }
         if !review {
             self.desk.set_state("thinking", "", Some(json!(model)), None);
@@ -2972,9 +2981,6 @@ impl Driver for Live<'_> {
         } else if held == Some(true) && !got.content.is_empty() {
             emit(json!({ "type": "token", "text": got.content }));
         }
-        if got.finish == "length" {
-            return unsupported("a reply cut at the length limit");
-        }
         if !got.done && got.finish.is_empty() {
             return unsupported("a reply that stopped before its end mark (Node loads the brain again and asks once more)");
         }
@@ -2992,18 +2998,30 @@ impl Driver for Live<'_> {
         if !got.calls.is_empty() {
             let mut calls = Vec::new();
             for (id, name, raw) in &got.calls {
+                // loop-help.js repairJson: broken JSON is mended where that's sure; what can't be read goes to the
+                // call check as written, which sends it back with what's wrong.
                 let args: Value = if raw.is_empty() {
                     json!({})
                 } else {
                     match serde_json::from_str(raw) {
                         Ok(v) => v,
-                        Err(_) => return unsupported("a call whose arguments aren't JSON (loop-help.js mendCalls)"),
+                        Err(_) => super::guards::repair_json(raw).unwrap_or_else(|| Value::String(raw.clone())),
                     }
                 };
-                let Some(id) = id else { return unsupported("a call with no id from the engine (tool-kinds.js giveIds)") };
-                calls.push(json!({ "id": id, "function": { "name": name, "arguments": args } }));
+                // tool-kinds.js giveIds: a call the engine sent with no id gets one.
+                let id = id.clone().filter(|i| !i.is_empty()).unwrap_or_else(new_call_id);
+                let mut c = json!({ "id": id, "function": { "name": name, "arguments": args } });
+                // Item 210: a call cut off at the length limit never runs (the call check sends it back).
+                if got.finish == "length" {
+                    c["cut"] = json!(true);
+                }
+                calls.push(c);
             }
             msg["tool_calls"] = Value::Array(calls);
+        } else if got.finish == "length" {
+            // brain-prompting.js cutNote: the person is told the answer stopped at the length limit.
+            emit(json!({ "type": "correction", "text": super::guards::CUT_REPLY_NOTE }));
+            msg["correction"] = json!(super::guards::CUT_REPLY_NOTE);
         }
         Ok(msg)
     }
@@ -3325,7 +3343,7 @@ impl Live<'_> {
         if changes_things {
             self.desk.save_queue_now();
         }
-        let today = run_tools::ymd((self.now)());
+        let today = env.day((self.now)())?;
         let before = if name == "edit_file" { file_tools::file_before(&args) } else { None };
         // Jobs, the job receipt: what a file held, for its Undo.
         let receipt_before = super::job_helps::receipt_before(&env.cfg, &env.home_dir, &name, &args);
@@ -3681,4 +3699,24 @@ mod tests {
         assert!(!super::free_on(&json!({ "hands": { "enabled": true } })));
         assert!(!super::free_on(&json!({})));
     }
+}
+
+/// tool-kinds.js newCallId: "call_" plus the time, a count and four random letters or digits, in base 36.
+fn new_call_id() -> String {
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let b36 = |mut v: u64| {
+        let mut s = Vec::new();
+        loop {
+            s.push(char::from_digit((v % 36) as u32, 36).unwrap());
+            v /= 36;
+            if v == 0 {
+                break;
+            }
+        }
+        s.into_iter().rev().collect::<String>()
+    };
+    let r: String = random_bytes(4).iter().map(|x| char::from_digit(u32::from(*x) % 36, 36).unwrap_or('0')).collect();
+    format!("call_{}{}{r}", b36(ms), b36(n))
 }

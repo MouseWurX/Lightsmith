@@ -71,6 +71,22 @@ pub fn raw_schema_on(os: Os, name: &str) -> Option<&'static Value> {
     d["schemas"].get(name)
 }
 
+/// Every tool name the toolbox holds, plus Lightsmith's own (for loop-help.js nearName).
+pub fn all_names() -> Vec<String> {
+    let mut n: Vec<String> = data()["schemas"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+    for extra in ["run_code", "find_files", "lookup", crate::skills::TOOL] {
+        if !n.iter().any(|x| x == extra) {
+            n.push(extra.to_string());
+        }
+    }
+    for l in super::lab_tools::NAMES {
+        if !n.iter().any(|x| x == l) {
+            n.push(l.to_string());
+        }
+    }
+    n
+}
+
 /// A tool's schema on Windows, as Bob's source writes it ({{USER}} and {{HOME}} still in).
 pub fn raw_schema(name: &str) -> Option<&'static Value> {
     raw_schema_on(Os::Win, name)

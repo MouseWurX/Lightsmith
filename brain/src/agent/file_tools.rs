@@ -281,7 +281,7 @@ pub fn check(env: &Env, name: &str, args: &Value) -> Built<Result<Option<Need>, 
             let edits = edit_list(args);
             let body = match std::fs::read(&file) {
                 Ok(b) => utf8(&b),
-                Err(_) => return unsupported("edit_file on a file that can't be read (Node's error names the system's code)"),
+                Err(e) => return Ok(Err(run_tools::sys_err(&e, "open", &file))),
             };
             if let Err(e) = apply_edits(&body, &edits) {
                 return Ok(Err(e));
@@ -355,7 +355,7 @@ pub fn run(c: &Ctx, name: &str, args: &Value) -> Built<Result<String, String>> {
             let edits = edit_list(args);
             let body = match std::fs::read(&file) {
                 Ok(b) => utf8(&b),
-                Err(_) => return unsupported("edit_file on a file that went away after its card"),
+                Err(e) => return Ok(Err(run_tools::sys_err(&e, "open", &file))),
             };
             let out = match apply_edits(&body, &edits) {
                 Ok(o) => o,
@@ -508,8 +508,8 @@ fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             return Ok(());
         }
         let Ok(read) = std::fs::read_dir(dir) else { return Ok(()) };
-        // Node walks in the order the system lists a folder, which no two computers need agree on; sorted here, and a
-        // search whose answer would depend on that order is refused below.
+        // Node walks in the order the system lists a folder, which no two computers need agree on; sorted by name here,
+        // so the same folder always gives the same list.
         let mut entries: Vec<std::fs::DirEntry> = read.flatten().collect();
         entries.sort_by_key(|e| e.file_name());
         for e in entries {
@@ -553,12 +553,10 @@ fn search_files(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     for r in &roots {
         walk(env, r, &mut hits, &mut scanned, &want, matches.as_ref())?;
     }
+    // Lightsmith: at the cap, a line says the list stopped there, so the model narrows the search instead of taking
+    // the first 60 as all of them (Bob says nothing).
     if hits.len() >= 60 {
-        return unsupported("search_files up to its 60-match cap (the order a folder is listed in decides which come first)");
-    }
-    let files: std::collections::HashSet<&str> = hits.iter().filter_map(|h| h.rsplitn(3, ':').nth(2)).collect();
-    if files.len() > 1 {
-        return unsupported("search_files with hits in more than one file (Node lists them in the order the system lists each folder)");
+        return Ok(Ok(format!("{}\n(Stopped at 60 matches. Narrow it with files or a smaller folder to see the rest.)", hits.join("\n"))));
     }
     Ok(if hits.is_empty() { Ok(format!("No matches in {scanned} files.")) } else { Ok(hits.join("\n")) })
 }

@@ -71,6 +71,44 @@ impl fmt::Display for Unsupported {
 
 pub type Built<T> = Result<T, Unsupported>;
 
+impl Env {
+    /// Bob's time zone: the "timeZone" setting, or the computer's own.
+    pub fn zone(&self) -> String {
+        self.cfg.get("timeZone").and_then(Value::as_str).filter(|z| !z.is_empty()).map(str::to_string).or_else(|| self.machine.as_ref().map(|m| m.time_zone.clone())).unwrap_or_else(|| "UTC".into())
+    }
+
+    /// Minutes ahead of UTC at `ms` in Bob's time zone. The computer's own zone reads the computer's clock; another
+    /// named zone reads the system's zone folder, and where that can't be read (Windows has none) the computer's
+    /// clock stands in, since the setting names where the person is. With no computer (tests) only UTC names work.
+    pub fn zone_offset(&self, ms: i64) -> Built<i64> {
+        zone_offset(&self.zone(), self.machine.as_ref(), ms)
+    }
+
+    /// tools.js today: YYYY-MM-DD in Bob's time zone.
+    pub fn day(&self, ms: i64) -> Built<String> {
+        Ok(run_tools::ymd(ms + self.zone_offset(ms)? * 60_000))
+    }
+}
+
+/// Env::zone_offset for a zone and computer.
+pub fn zone_offset(zone: &str, machine: Option<&crate::Machine>, ms: i64) -> Built<i64> {
+    if let Some(m) = machine {
+        if zone.is_empty() || zone == m.time_zone {
+            return Ok((m.local_offset)(ms));
+        }
+    }
+    if crate::days::utcish(zone) {
+        return Ok(0);
+    }
+    if let Some(o) = crate::zone::system_offset_ms(zone, ms) {
+        return Ok(o.div_euclid(60_000));
+    }
+    match machine {
+        Some(m) => Ok((m.local_offset)(ms)),
+        None => unsupported(format!("the clock in the {zone} time zone with no computer to read it from")),
+    }
+}
+
 pub(crate) fn unsupported<T>(why: impl Into<String>) -> Built<T> {
     Err(Unsupported(why.into()))
 }
@@ -269,4 +307,53 @@ pub fn check_settings(cfg: &Value) -> Built<()> {
     }
     // Jobs helpers: sources, the confidence line and file:line links are ported; the rest refuse by name when on.
     Ok(())
+}
+
+#[cfg(test)]
+mod zone_tests {
+    use super::flow::{zone_label, Clock};
+    use super::zone_offset;
+
+    fn edmonton() -> crate::Machine {
+        let mut m = crate::Machine::test();
+        m.time_zone = "America/Edmonton".into();
+        m.local_offset = |_| -360;
+        m
+    }
+
+    #[test]
+    fn the_clock_reads_the_computers_zone_and_names_it() {
+        let m = edmonton();
+        assert_eq!(zone_offset("America/Edmonton", Some(&m), 0), Ok(-360));
+        // A zone named in the setting that can't be read here: the computer's clock stands in.
+        assert_eq!(zone_offset("Pacific/Nowhere", Some(&m), 0), Ok(-360));
+        assert_eq!(zone_offset("Etc/UTC", Some(&m), 0), Ok(0));
+        // No computer (a recording): only UTC names.
+        assert!(zone_offset("America/Edmonton", None, 0).is_err());
+        let c = Clock { start_ms: 1_781_524_800_000, step_ms: 0, sent: 0, zone: "America/Edmonton".into(), offset: Some(-360) };
+        assert_eq!(c.text().unwrap(), "Monday, June 15, 2026 at 6:00 a.m. (America/Edmonton)");
+    }
+
+    #[test]
+    fn a_computer_whose_zone_has_no_name_is_named_by_its_offset() {
+        // Windows: the zone counts as UTC, but the clock is six hours behind.
+        let mut m = crate::Machine::test();
+        m.local_offset = |_| -360;
+        assert_eq!(zone_offset("UTC", Some(&m), 0), Ok(-360));
+        assert_eq!(zone_label("UTC", -360), "UTC-06:00");
+        assert_eq!(zone_label("UTC", 330), "UTC+05:30");
+        assert_eq!(zone_label("UTC", 0), "UTC");
+        assert_eq!(zone_label("Europe/Berlin", 60), "Europe/Berlin");
+    }
+}
+
+#[cfg(test)]
+mod file_error_tests {
+    #[test]
+    fn a_missing_file_is_named_as_node_names_it() {
+        let e = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(super::run_tools::sys_err(&e, "stat", std::path::Path::new("/a/b.txt")), "ENOENT: no such file or directory, stat '/a/b.txt'");
+        let e = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert_eq!(super::run_tools::sys_err(&e, "scandir", std::path::Path::new("/root")), "EACCES: permission denied, scandir '/root'");
+    }
 }

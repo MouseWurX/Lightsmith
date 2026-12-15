@@ -373,7 +373,7 @@ fn read_file(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
     }
     let meta = match std::fs::metadata(&file) {
         Ok(m) => m,
-        Err(_) => return unsupported("read_file on a path that isn't there (Node's error names the system's code)"),
+        Err(e) => return Ok(Err(sys_err(&e, "stat", &file))),
     };
     if meta.len() > MAX_READ_BYTES {
         return Ok(Err(format!("That file is {} MB, too big to read as text. I read files up to 20 MB.", (meta.len() as f64 / 1048576.0).round())));
@@ -477,7 +477,7 @@ struct Row {
 }
 
 /// tools.js listRows with the default order (by name).
-fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
+fn list_rows(env: &Env, rows: Vec<Row>, max: usize) -> Built<String> {
     let mut keyed = Vec::new();
     for r in rows {
         let Some(k) = locale_key(&r.name) else { return unsupported("list_folder ordering names with characters other than letters, digits, spaces, _, - and . (JS localeCompare)") };
@@ -489,23 +489,24 @@ fn list_rows(rows: Vec<Row>, max: usize) -> Built<String> {
     let shown: Vec<String> = all
         .iter()
         .take(max)
-        .map(|r| {
+        .map(|r| -> Built<String> {
             if r.folder {
-                format!("[folder] {}", r.name)
+                Ok(format!("[folder] {}", r.name))
             } else {
                 let size = if r.size >= 1_000_000 { format!("{:.1} MB", r.size as f64 / 1e6) } else { format!("{} KB", (r.size as f64 / 1024.0).round()) };
-                let day = if r.at != 0 { format!(", {}", ymd(r.at)) } else { String::new() };
-                format!("{} ({size}{day})", r.name)
+                // The file's day in Bob's time zone (listRows day: today({ timeZone })).
+                let day = if r.at != 0 { format!(", {}", env.day(r.at)?) } else { String::new() };
+                Ok(format!("{} ({size}{day})", r.name))
             }
         })
-        .collect();
+        .collect::<Built<_>>()?;
     if shown.is_empty() {
         return Ok("(empty folder)".into());
     }
     Ok(if all.len() > max { format!("{}\n(and {} more not shown: ask with only or sort to narrow it)", shown.join("\n"), all.len() - max) } else { shown.join("\n") })
 }
 
-/// tools.js today for a time in milliseconds: YYYY-MM-DD (UTC; another zone is refused by the turn's clock first).
+/// tools.js today for a time in milliseconds already moved to local time (Env::day does that): YYYY-MM-DD.
 pub fn ymd(ms: i64) -> String {
     let days = ms.div_euclid(86_400_000);
     let z = days + 719_468;
@@ -538,7 +539,10 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         return Ok(Err(SECRET_MSG.into()));
     }
     let want = arg(args, "only").map(|o| tpl(Some(o))).and_then(|o| file_pattern(&o));
-    let Ok(read) = std::fs::read_dir(&dir) else { return unsupported("list_folder on a folder that isn't there or can't be read (Node's error names the system's code)") };
+    let read = match std::fs::read_dir(&dir) {
+        Ok(r) => r,
+        Err(e) => return Ok(Err(sys_err(&e, "scandir", &dir))),
+    };
     let mut rows = Vec::new();
     for e in read.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
@@ -555,7 +559,7 @@ fn list_folder(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
         let at = st.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
         rows.push(Row { size: if folder { 0 } else { st.as_ref().map(|m| m.len()).unwrap_or(0) }, name, folder, at });
     }
-    Ok(Ok(list_rows(rows, LIST_MAX)?))
+    Ok(Ok(list_rows(c.env, rows, LIST_MAX)?))
 }
 
 /// The notice board's item words (tools.js itemOf).
@@ -820,6 +824,22 @@ fn notice_board(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
 }
 
 /// saving.js saveFile: whole or not at all (a temp file, then a rename).
+/// A file system error as Node words it ("ENOENT: no such file or directory, stat '/a/b.txt'"), which is what the
+/// tool hands back after "Error: ". The model reads the code; errorHint adds the next step.
+pub fn sys_err(e: &std::io::Error, call: &str, path: &Path) -> String {
+    use std::io::ErrorKind as K;
+    let (code, words) = match e.kind() {
+        K::NotFound => ("ENOENT", "no such file or directory"),
+        K::PermissionDenied => ("EACCES", "permission denied"),
+        K::AlreadyExists => ("EEXIST", "file already exists"),
+        K::IsADirectory => ("EISDIR", "illegal operation on a directory"),
+        K::NotADirectory => ("ENOTDIR", "not a directory"),
+        K::ResourceBusy => ("EBUSY", "resource busy or locked"),
+        _ => ("EIO", "i/o error"),
+    };
+    format!("{code}: {words}, {call} '{}'", path.display())
+}
+
 pub(crate) fn save(file: &Path, text: &str) -> Built<()> {
     if let Some(d) = file.parent() {
         let _ = std::fs::create_dir_all(d);
@@ -976,7 +996,7 @@ fn reminder_time(time: &str, date: &str) -> String {
     }
 }
 
-/// zonedToEpoch for UTC (another zone is refused before a turn starts): the wall-clock time in milliseconds.
+/// A wall-clock time read as if it were UTC, in milliseconds (the reminders tool takes off the zone's offset).
 fn utc_epoch(local: &str) -> Option<i64> {
     let m = jsre::first(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})", "", local)?;
     let n = |i: usize| m[i].clone().map(|x| x.1).unwrap_or_default().parse::<i64>().unwrap_or(0);
@@ -1030,7 +1050,11 @@ fn reminders(c: &Ctx, args: &Value) -> Built<Result<String, String>> {
             if time.is_empty() {
                 return Ok(Err("No time given. A to-do with no set time goes on the notice board (notice_board, action add). For a reminder, give time as local YYYY-MM-DDTHH:mm.".into()));
             }
-            let Some(at) = utc_epoch(&time) else { return Ok(Err("Time must look like 2026-11-01T15:30".into())) };
+            let Some(wall) = utc_epoch(&time) else { return Ok(Err("Time must look like 2026-11-01T15:30".into())) };
+            // zonedToEpoch: the wall-clock time in Bob's time zone, its offset taken twice so a change of clocks
+            // between the guess and the answer still lands on the right hour.
+            let guess = wall - env.zone_offset(wall)? * 60_000;
+            let at = wall - env.zone_offset(guess)? * 60_000;
             if at < c.now - 60_000 {
                 return Ok(Err("That time has already passed.".into()));
             }
