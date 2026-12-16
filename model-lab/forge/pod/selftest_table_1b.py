@@ -130,7 +130,11 @@ class Fake:
     def kld(self, model, text, base):
         return float(((self._final(model, text) - np.load(base + ".npy")) ** 2).mean())
 
+    stop_at = None  # a pretend time limit: the first dump that reads this layer stops the job
+
     def dump(self, model, prompts, layers, out, act_max):
+        if self.stop_at is not None and self.stop_at in layers:
+            raise SystemExit("time limit")
         os.makedirs(out, exist_ok=True)
         allids, idx = [], []
         for i, line in enumerate(open(prompts, encoding="utf-8")):
@@ -170,7 +174,7 @@ def test_slots():
     check(s[2, 0] == want % 11 and s[2, 1] == want % 13 + 11, "the slot matches Lamplight's formula (shared hash, per-head modulus and offset)")
 
 
-def test_run(tmp, cache_gb=64, slots=0, table="freed"):
+def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None):
     import gguf
 
     st, te = os.path.join(tmp, "student.gguf"), os.path.join(tmp, "teacher.gguf")
@@ -190,7 +194,18 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed"):
     a = types.SimpleNamespace(student=st, teacher=te, count_text=cnt, lessons=les, tokens=40000, blocks=2, rounds=3, row_ridge=1e-2, proj_ridge=1e-3,
                               alphas="0,0.5,1", free_bar=0.02, work=work, out=out, report=rep, heads=2, ngram=3, slots=slots, chunk=4096, act_max=128,
                               held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", table=table, table_type="Q8_0", plain_bytes=100_000, engine_args="", teacher_args="", ggml_lib="", seed=0)
+    if stop_after is not None:  # a first job stops partway, the second goes on from what the first fitted
+        fake = Fake(te)
+        fake.stop_at = stop_after
+        try:
+            tb.run(a, fake)
+        except SystemExit:
+            pass
+        saved = json.load(open(os.path.join(work, "state.json")))
+        check(len(saved.get("blocks", [])) == 1, "the stopped job saved its first block")
     r = tb.run(a, Fake(te))
+    if stop_after is not None:
+        check(len(r["blocks"]) == 2 and not os.path.exists(os.path.join(work, "state.json")), "the next job fitted the rest and cleared the state")
     print("     " + "\n     ".join(r["summary"]))
     check(os.path.exists(out), "the taught file is written")
     rd = gguf.GGUFReader(out)
@@ -242,6 +257,10 @@ if __name__ == "__main__":
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         test_run(tmp, slots=1000, table="own")
+        print("-- again, own table, stopped by a time limit after the first block and run again")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        test_run(tmp, slots=1000, table="own", cache_gb=0, stop_after=PLE2[2])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"{'all passed' if not FAILS else f'{len(FAILS)} failed'}")

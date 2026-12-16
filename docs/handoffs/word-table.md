@@ -106,6 +106,11 @@ gate is picked on the other half. `--free-bar 0` (the recipe's value) logs the f
 4-arm held-out run (IQ1_S and IQ3_XXS, with and without the never-read rows hidden) needs a Windows held-out lane on
 npc (Bob PR 452's pick-jobs.sh is Linux only); the runner thread is writing it in its work folder.
 
+Going on across jobs (16 Dec): one block of about 10 layers takes about 70 min on npc (dumps included, 200K tokens), so a
+run spans several queue jobs. The program saves `<work>/state.json` and `state.npz` after the stock drift and after each
+block; run it again with the same arguments (keep the work folder and `student-ple2.gguf`) and it goes on from there.
+Changing any fit argument starts over. Run 7c (250K slots, block 1 only): 21% of the block's gap closed in-sample.
+
 First npc runs (15 Dec, lamplight-next 72b5e32, student IQ1_S made from the IQ3_XXS teacher with hc_/nextn/blk.40 kept
 at bf16/q8_0 and the table at q8_0): engine loads the ple2 file; with 15 MB of count text, dropping 143.6M freed rows
 (90%) costs 0.156 KLD, over the 0.02 bar. Reports in project files word-table-1b/results/.

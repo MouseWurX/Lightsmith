@@ -495,13 +495,30 @@ def run(a, eng):
 def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map, freed, mb):
     H, per = len(head_slots), head_slots[0]
     own = rows_map is None
-
-    # 3. the fit file
-    say("step", "Writing the ple2 tensors into a copy of the student")
     import gguf
 
     T = gguf.GGUFValueType
     fit = os.path.join(a.work, "student-ple2.gguf")
+    # A run can stop at a job's time limit and go on in the next job with the same arguments: the fit file and
+    # <work>/state.json + state.npz carry what is done (the stock drift, each fitted block).
+    state_json, state_npz = os.path.join(a.work, "state.json"), os.path.join(a.work, "state.npz")
+    key = hashlib.sha256(json.dumps([os.path.abspath(a.student), os.path.abspath(a.teacher), os.path.abspath(a.lessons), a.tokens, a.blocks, a.rounds, a.row_ridge, a.proj_ridge, per, H, own, getattr(a, "table_type", ""), a.ngram, a.seed, ple, a.held, a.act_max, a.chunk]).encode()).hexdigest()[:16]
+    st = None
+    if os.path.exists(state_json) and os.path.exists(fit):
+        st = json.load(open(state_json))
+        if st.get("key") != key:
+            st = None
+    if st is None:
+        for x in (state_json, state_npz):
+            if os.path.exists(x):
+                os.remove(x)
+
+    def save_state(**kw):
+        nonlocal st
+        st = dict(st or {"key": key}, **kw)
+        json.dump(st, open(state_json, "w"), default=lambda o: o.item() if hasattr(o, "item") else str(o))
+
+    # 3. the fit file
     k2 = H * s["width"]
     keys = {
         f"{ARCH}.ple2.n_heads": (H, T.UINT32), f"{ARCH}.ple2.ngram_size": (a.ngram, T.UINT32),
@@ -516,13 +533,19 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
     for il in ple:
         tens[proj_name(il)] = (np.zeros((s["n_embd"], k2), np.float32), "F32")
         tens[gate_name(il)] = (np.zeros(s["n_embd"], np.float32), "F32")
-    same, differ = gguf_add.add(a.student, fit, keys, tens)
-    if differ:
-        raise SystemExit(f"{len(differ)} tensors changed while copying the student: {', '.join(differ[:3])}.")
+    if st is None:
+        say("step", "Writing the ple2 tensors into a copy of the student")
+        same, differ = gguf_add.add(a.student, fit, keys, tens)
+        if differ:
+            raise SystemExit(f"{len(differ)} tensors changed while copying the student: {', '.join(differ[:3])}.")
+    else:
+        say("step", f"Going on from the last job: {len(st.get('blocks', []))} blocks fitted")
     f = table_facts(fit, OWN) if own else facts(fit)
     enc = row_codec(f, a.ggml_lib)
-    if not own:
+    if not own and st is None:
         zero_rows(fit, f, rows_map, enc)
+    if st is None:
+        save_state(stage="file")
     say("progress", "0.23")
 
     # 4. the texts and the free bar
@@ -540,7 +563,12 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
         fh.seek(max(0, os.path.getsize(a.count_text) - a.plain_bytes))
         open(plain, "wb").write(fh.read())
     sb, tb, tpb, spb, ttb = (os.path.join(a.work, x) for x in ("student-held.kld", "teacher-held.kld", "teacher-plain.kld", "student-plain.kld", "teacher-tune.kld"))
-    if not own:
+    have_stock = st is not None and "stock" in st and all(os.path.exists(x) for x in (tb, ttb, tpb))
+    if have_stock:
+        rep["stock"] = st["stock"]
+        if "freed" in st:
+            rep["freed"] = st["freed"]
+    if not own and not have_stock:
         # Models: measure the free bar on held lessons and plain text, and gate on the worse.
         say("step", "Measuring what hiding the freed rows costs")
         eng.kld_base(a.student, held, sb)
@@ -548,17 +576,19 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
         costs = {"held": eng.kld(fit, held, sb), "plain": eng.kld(fit, plain, spb)}
         cost = max(costs.values())
         rep["freed"].update({"cost": cost, "costs": costs})
-    if not own and a.free_bar > 0 and cost > a.free_bar:  # --free-bar 0: logged only, never stops (Models)
+    if not own and not have_stock and a.free_bar > 0 and cost > a.free_bar:  # --free-bar 0: logged only, never stops (Models)
         rep["summary"] = [f"Hiding {len(rows_map):,} of the {len(freed):,} free rows costs {cost:.4f} KLD, over the bar of {a.free_bar}. Use fewer slots (--slots) or more count text."]
         done(rep)
         raise SystemExit(rep["summary"][0])
-    say("step", "Reading the teacher's odds on held-back text")
-    eng.kld_base(a.teacher, held, tb)
-    eng.kld_base(a.teacher, tune, ttb)
-    eng.kld_base(a.teacher, plain, tpb)
-    say("step", "Measuring the student's drift to the teacher")
-    stock_held, stock_plain = eng.kld(a.student, held, tb), eng.kld(a.student, plain, tpb)
-    rep["stock"] = {"heldKld": stock_held, "plainKld": stock_plain}
+    if not have_stock:
+        say("step", "Reading the teacher's odds on held-back text")
+        eng.kld_base(a.teacher, held, tb)
+        eng.kld_base(a.teacher, tune, ttb)
+        eng.kld_base(a.teacher, plain, tpb)
+        say("step", "Measuring the student's drift to the teacher")
+        rep["stock"] = {"heldKld": eng.kld(a.student, held, tb), "plainKld": eng.kld(a.student, plain, tpb)}
+        save_state(stock=rep["stock"], **({"freed": rep["freed"]} if "freed" in rep else {}))
+    stock_held, stock_plain = rep["stock"]["heldKld"], rep["stock"]["plainKld"]
     say("progress", "0.33")
 
     # 5. the fit, block by block
@@ -567,10 +597,20 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
     blocks = [[int(v) for v in x] for x in np.array_split(np.array(ple), nb)]
     fitter = Ple2Fit(s["width"], H, ple, s["n_embd"], a.row_ridge, a.proj_ridge, a.seed)
     slot_id = np.full(per * H, -1, np.int64)
-    rep["blocks"] = []
+    rep["blocks"] = list(st.get("blocks", [])) if st else []
+    if rep["blocks"] and os.path.exists(state_npz):
+        z = np.load(state_npz)
+        slot_id, fitter.rows, fitter.head = z["slot_id"], z["rows"], z["head"]
+        for l in ple:
+            if f"p{l}" in z:
+                fitter.proj[l] = z[f"p{l}"]
+    else:
+        rep["blocks"] = []
     est_gb = a.tokens * (1 - a.held) * (len(ple) / nb) * s["n_embd"] * 2 / 1e9
     cached = est_gb <= a.cache_gb
     for bi, blk in enumerate(blocks):
+        if bi < len(rep["blocks"]):
+            continue  # fitted in an earlier job
         # Models (issue 65): the gap G_il = teacher less student at layer il's input (before its PLE and ple2 add), on
         # the same tokens; each PLE layer fits the new gap since the PLE layer before it, the first PLE layer all of it.
         prev = {l: (ple[ple.index(l) - 1] if ple.index(l) else None) for l in blk}
@@ -636,6 +676,9 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
             gguf_add.set_tensor(fit, gate_name(l), np.ones(s["n_embd"], np.float32), "F32")
         shutil.rmtree(cache_dir, ignore_errors=True)
         rep["blocks"].append({"layers": blk, "rounds": hist, "cached": cached})
+        fitted = [l for b in rep["blocks"] for l in b["layers"]]
+        np.savez(state_npz, slot_id=slot_id, rows=fitter.rows, head=fitter.head, **{f"p{l}": fitter.proj[l] for l in fitted})
+        save_state(blocks=rep["blocks"])
 
     # 6. the gate
     say("step", "Choosing the gate by drift to the teacher")
@@ -651,6 +694,9 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
     held_kld, plain_kld = eng.kld(fit, held, tb), eng.kld(fit, plain, tpb)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     shutil.move(fit, a.out)
+    for x in (state_json, state_npz):
+        if os.path.exists(x):
+            os.remove(x)
 
     # KLD is logged, never a verdict (Squeak, 16 Dec): only the 65 held-out jobs judge a result (the card's compare).
     rep.update({"alpha": best["alpha"], "sweep": sweep, "fitted": {"heldKld": held_kld, "plainKld": plain_kld}, "file": a.out, "rowsTaught": int((slot_id >= 0).sum())})
