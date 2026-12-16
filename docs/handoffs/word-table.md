@@ -92,6 +92,14 @@ listed layer. `--ple2-layers auto` (the default) writes layers 1 up, but the MTP
 at or after 2195eae. `--counts` takes row counts made in earlier jobs (slices of the count text, summed), since one
 count over 260 MB takes hours on the 35B.
 
+Own table (16 Dec): hiding word-table rows proved costly on the 35B (npc, 2195eae, 260 MB count text: all 86M unread
+rows 0.179 KLD, a random 2M 0.050, 600K 0.033; the ple2 file at gate 0 added nothing beyond the hidden rows, checked
+with LLAMA_TABLE_KEEP). Models (spec section 1c) then gave ple2 a table of its own: `ple2_table.weight`, {width,
+slots} in ggml order, any type (Lamplight 0334, PR 131, 77ce0f4); the slot indexes it directly and nothing is hidden,
+so gate 0 is exactly the student and there is no free bar. `--table own` (the default) writes it at `--table-type`
+(Q8_0), `--slots` per head (1M default: 2 heads x 1M x 128 at Q8_0 is about 0.27 GB). `--table freed` keeps the first
+plan, now measured on held lessons and plain text and gated on the worse. Needs an engine at or after 77ce0f4.
+
 First npc runs (15 Dec, lamplight-next 72b5e32, student IQ1_S made from the IQ3_XXS teacher with hc_/nextn/blk.40 kept
 at bf16/q8_0 and the table at q8_0): engine loads the ple2 file; with 15 MB of count text, dropping 143.6M freed rows
 (90%) costs 0.156 KLD, over the 0.02 bar. Reports in project files word-table-1b/results/.
