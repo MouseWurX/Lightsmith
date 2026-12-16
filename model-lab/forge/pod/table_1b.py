@@ -189,6 +189,7 @@ class Engine:
 
     def dump(self, model, prompts, layers, out, act_max):
         shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out, exist_ok=True)  # llama-act-dump writes into the folder but doesn't make it
         self.run("llama-act-dump", model, ["--act-prompts", prompts, "--act-out", out, "--act-layers", ",".join(map(str, layers)), "--act-max", str(act_max), "--act-dtype", "f16", "--act-tensors", "stream", "--act-at", "in"])
         return read_dump(out, layers)
 
