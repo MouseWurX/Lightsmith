@@ -408,6 +408,7 @@ def main(argv=None):
     ap.add_argument("--ple2-layers", default="auto", help='layers ple2 adds at: "auto" (1 up, but MTP), "ple" (PLE\'s own), or a list like 1-39')
     ap.add_argument("--table", choices=["own", "freed"], default="own", help="own: ple2 reads its own table (Lamplight 0334, the default); freed: rows of the word table that the count text never reads")
     ap.add_argument("--table-type", default="Q8_0", help="type of ple2's own table (Q8_0, F16, F32...)")
+    ap.add_argument("--plain-bytes", type=int, default=100_000, help="plain text for the drift check, from the count text's end. A KLD base holds every token's full odds (about 250 KB a token on Qwen 4), so 100 KB of text makes about 6 GB")
     ap.add_argument("--heads", type=int, default=2, help="ple2 hash heads")
     ap.add_argument("--ngram", type=int, default=3)
     ap.add_argument("--slots", type=int, default=1_000_000, help="slots per head, each a freed row the engine then hides from the first table (0: every freed row). Hiding costs drift in proportion: on Qwen 4 35B, hiding all 86M rows 260 MB of text never read cost 0.18 KLD")
@@ -529,7 +530,7 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
     open(held, "w", encoding="utf-8").write("\n\n".join(back))
     plain = os.path.join(a.work, "plain.txt")
     with open(a.count_text, "rb") as fh:
-        fh.seek(max(0, os.path.getsize(a.count_text) - 2_000_000))
+        fh.seek(max(0, os.path.getsize(a.count_text) - a.plain_bytes))
         open(plain, "wb").write(fh.read())
     sb, tb, tpb, spb = (os.path.join(a.work, x) for x in ("student-held.kld", "teacher-held.kld", "teacher-plain.kld", "student-plain.kld"))
     if not own:
@@ -544,8 +545,10 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
         rep["summary"] = [f"Hiding {len(rows_map):,} of the {len(freed):,} free rows costs {cost:.4f} KLD, over the bar of {a.free_bar}. Use fewer slots (--slots) or more count text."]
         done(rep)
         raise SystemExit(rep["summary"][0])
+    say("step", "Reading the teacher's odds on held-back text")
     eng.kld_base(a.teacher, held, tb)
     eng.kld_base(a.teacher, plain, tpb)
+    say("step", "Measuring the student's drift to the teacher")
     stock_held, stock_plain = eng.kld(a.student, held, tb), eng.kld(a.student, plain, tpb)
     rep["stock"] = {"heldKld": stock_held, "plainKld": stock_plain}
     say("progress", "0.33")

@@ -189,7 +189,7 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed"):
     rep = os.path.join(tmp, "report.json")
     a = types.SimpleNamespace(student=st, teacher=te, count_text=cnt, lessons=les, tokens=40000, blocks=2, rounds=3, row_ridge=1e-2, proj_ridge=1e-3,
                               alphas="0,0.5,1", free_bar=0.02, work=work, out=out, report=rep, heads=2, ngram=3, slots=slots, chunk=4096, act_max=128,
-                              held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", table=table, table_type="Q8_0", engine_args="", teacher_args="", ggml_lib="", seed=0)
+                              held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", table=table, table_type="Q8_0", plain_bytes=100_000, engine_args="", teacher_args="", ggml_lib="", seed=0)
     r = tb.run(a, Fake(te))
     print("     " + "\n     ".join(r["summary"]))
     check(os.path.exists(out), "the taught file is written")
