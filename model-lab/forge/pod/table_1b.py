@@ -5,7 +5,10 @@ Models' recipe (Bob specs/word-table-train.md, section Model 1b; brain/specs/wor
 second hash head (ple2, Lamplight 0331, with its own layer list from 0333). Runs on the machine itself, no rented card, no backward pass:
 
   1. Mask: every vocab token whose text is all Latin (U+0000-024F, U+2000-27BF, U+2190-22FF, or whitespace).
-  2. Freed rows: rows of the word table (per_layer_token_embd) that the count text never reads (LLAMA_TABLE_COUNT).
+  2. Rows: by default ple2 reads a small table of its own (ple2_table, Lamplight 0334; Models, spec section 1c), so
+     nothing of the word table is hidden and gate 0 is exactly the student. With --table freed (the first plan), it
+     takes rows of the word table (per_layer_token_embd) that the count text never reads (LLAMA_TABLE_COUNT); on Qwen 4
+     35B that costs drift even for a few hundred thousand rows, measured on held lessons and plain text.
   3. The fit file: a copy of the student with the ple2 keys and tensors added (rows map, mask, a projection and a gate
      per PLE layer, gate 0, so it answers like the student with the freed rows dropped) and the freed rows zeroed.
      Dropping them must cost at most --free-bar KLD against the student on held-back text, or the count text grows.
@@ -46,7 +49,7 @@ from ple2_fit import Ple2Fit  # noqa: E402
 ARCH = "qwen4exp"
 TABLE = "per_layer_token_embd.weight"
 SCALE = "per_layer_tok_embd_s"
-ROWS, MASK = "ple2_rows.weight", "ple2_token_mask.weight"
+ROWS, MASK, OWN = "ple2_rows.weight", "ple2_token_mask.weight", "ple2_table.weight"
 
 
 def proj_name(il):
@@ -252,6 +255,27 @@ def ple2_layers(a, s):
     return sorted(set(out))
 
 
+def table_facts(path, name):
+    """Where a 2-D table tensor's rows are in a file, as write_rows needs them."""
+    import gguf
+
+    t = next(x for x in gguf.GGUFReader(path).tensors if x.name == name)
+    rows = int(t.shape[1])
+    return {"offset": int(t.data_offset), "row_bytes": int(t.n_bytes) // rows, "type": t.tensor_type, "width": int(t.shape[0]), "rows": rows, "scale": None}
+
+
+def zero_table(rows, width, ty):
+    """An all-zero table as the bytes gguf_add writes: a float array, or for a quantized type its raw bytes (zero
+    bytes are zero values in the q4/q5/q8 block types)."""
+    import gguf
+
+    qt = gguf.GGMLQuantizationType[ty]
+    if ty in gguf_add.NP_OF:
+        return np.zeros((rows, width), gguf_add.NP_OF[ty]), ty
+    blk, size = gguf.GGML_QUANT_SIZES[qt]
+    return np.zeros((rows, width // blk * size), np.uint8), ty
+
+
 def row_codec(f, ggml_lib):
     """Encodes float rows to the table's own type (as gguf_swap does: gguf-py, else the engine's ggml)."""
     import gguf_swap
@@ -382,9 +406,11 @@ def main(argv=None):
     ap.add_argument("--report", required=True)
     ap.add_argument("--counts", default="", help="row counts already made (LLAMA_TABLE_COUNT .u32 files, comma-separated, summed), e.g. from slices of the count text counted in separate jobs; the count step is then skipped")
     ap.add_argument("--ple2-layers", default="auto", help='layers ple2 adds at: "auto" (1 up, but MTP), "ple" (PLE\'s own), or a list like 1-39')
+    ap.add_argument("--table", choices=["own", "freed"], default="own", help="own: ple2 reads its own table (Lamplight 0334, the default); freed: rows of the word table that the count text never reads")
+    ap.add_argument("--table-type", default="Q8_0", help="type of ple2's own table (Q8_0, F16, F32...)")
     ap.add_argument("--heads", type=int, default=2, help="ple2 hash heads")
     ap.add_argument("--ngram", type=int, default=3)
-    ap.add_argument("--slots", type=int, default=0, help="slots per head (0: the freed rows shared out evenly)")
+    ap.add_argument("--slots", type=int, default=1_000_000, help="slots per head, each a freed row the engine then hides from the first table (0: every freed row). Hiding costs drift in proportion: on Qwen 4 35B, hiding all 86M rows 260 MB of text never read cost 0.18 KLD")
     ap.add_argument("--chunk", type=int, default=65536, help="tokens per activation-dump chunk")
     ap.add_argument("--act-max", type=int, default=512)
     ap.add_argument("--held", type=float, default=0.1)
@@ -423,9 +449,20 @@ def run(a, eng):
     rep["model"] = {"rows": s["rows"], "width": s["width"], "embd": s["n_embd"], "pleLayers": s["ple_layers"], "ple2Layers": ple, "vocab": len(mask), "latinTokens": int(mask.sum())}
     say("progress", "0.02")
 
+    H = a.heads
+    mult = multipliers(a.ngram, a.seed)
+    own = getattr(a, "table", "own") == "own"
+    mb = os.path.getsize(a.count_text) / 1e6
+    if own:
+        # 2. ple2's own table (Models, spec section 1c; Lamplight 0334): nothing of the word table is hidden, so gate 0
+        # is exactly the student and there is no free bar.
+        per = a.slots or 1_000_000
+        head_slots = [per] * H
+        rows_map = None
+        rep["table"] = {"mode": "own", "slotsPerHead": per, "heads": H, "type": a.table_type}
+        return run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map, None, mb)
     # 2. freed rows
     say("step", "Counting the word-table rows the count text reads")
-    mb = os.path.getsize(a.count_text) / 1e6
     given = [x for x in getattr(a, "counts", "").split(",") if x.strip()]
     if given:
         counts = np.zeros(s["rows"], np.uint64)
@@ -439,17 +476,21 @@ def run(a, eng):
     if counts.size != s["rows"]:
         raise SystemExit(f"The row count has {counts.size} rows; the table has {s['rows']}. The engine may predate LLAMA_TABLE_COUNT (Lamplight 0305).")
     freed = np.nonzero(counts == 0)[0].astype(np.int64)
-    H = a.heads
-    per = a.slots or len(freed) // H
+    per = min(a.slots, len(freed) // H) if a.slots else len(freed) // H
     if per <= 0 or per * H > len(freed):
         raise SystemExit(f"{len(freed)} rows are free; {H} heads of {per} slots need more.")
     rng = np.random.default_rng(a.seed)
     pick = np.sort(rng.choice(freed, per * H, replace=False)) if per * H < len(freed) else freed
     rows_map = np.concatenate([pick[h::H][:per] for h in range(H)]).astype(np.int32)
     head_slots = [per] * H
-    mult = multipliers(a.ngram, a.seed)
     rep["freed"] = {"countTextMB": round(mb, 1), "free": int(len(freed)), "share": round(len(freed) / s["rows"], 4), "slotsPerHead": per, "heads": H}
     say("progress", "0.15")
+    return run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map, freed, mb)
+
+
+def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map, freed, mb):
+    H, per = len(head_slots), head_slots[0]
+    own = rows_map is None
 
     # 3. the fit file
     say("step", "Writing the ple2 tensors into a copy of the student")
@@ -462,7 +503,11 @@ def run(a, eng):
         f"{ARCH}.ple2.n_heads": (H, T.UINT32), f"{ARCH}.ple2.ngram_size": (a.ngram, T.UINT32),
         f"{ARCH}.ple2.layer_multipliers": (mult, T.ARRAY, T.UINT64), f"{ARCH}.ple2.head_slots": (head_slots, T.ARRAY, T.UINT64),
     }
-    tens = {ROWS: (rows_map, "I32"), MASK: (mask, "I8")}
+    tens = {MASK: (mask, "I8")}
+    if own:
+        tens[OWN] = zero_table(per * H, s["width"], a.table_type)
+    else:
+        tens[ROWS] = (rows_map, "I32")
     keys[f"{ARCH}.ple2.layers"] = (ple, T.ARRAY, T.UINT32)
     for il in ple:
         tens[proj_name(il)] = (np.zeros((s["n_embd"], k2), np.float32), "F32")
@@ -470,9 +515,10 @@ def run(a, eng):
     same, differ = gguf_add.add(a.student, fit, keys, tens)
     if differ:
         raise SystemExit(f"{len(differ)} tensors changed while copying the student: {', '.join(differ[:3])}.")
-    f = facts(fit)
+    f = table_facts(fit, OWN) if own else facts(fit)
     enc = row_codec(f, a.ggml_lib)
-    zero_rows(fit, f, rows_map, enc)
+    if not own:
+        zero_rows(fit, f, rows_map, enc)
     say("progress", "0.23")
 
     # 4. the texts and the free bar
@@ -485,13 +531,17 @@ def run(a, eng):
     with open(a.count_text, "rb") as fh:
         fh.seek(max(0, os.path.getsize(a.count_text) - 2_000_000))
         open(plain, "wb").write(fh.read())
-    say("step", "Measuring what dropping the freed rows costs")
-    sb, tb, tpb = (os.path.join(a.work, x) for x in ("student-held.kld", "teacher-held.kld", "teacher-plain.kld"))
-    eng.kld_base(a.student, held, sb)
-    cost = eng.kld(fit, held, sb)
-    rep["freed"]["cost"] = cost
-    if cost > a.free_bar:
-        rep["summary"] = [f"Dropping the {len(freed):,} freed rows costs {cost:.4f} KLD, over the bar of {a.free_bar}. Use more count text (more rows are then read, fewer freed)."]
+    sb, tb, tpb, spb = (os.path.join(a.work, x) for x in ("student-held.kld", "teacher-held.kld", "teacher-plain.kld", "student-plain.kld"))
+    if not own:
+        # Models: measure the free bar on held lessons and plain text, and gate on the worse.
+        say("step", "Measuring what hiding the freed rows costs")
+        eng.kld_base(a.student, held, sb)
+        eng.kld_base(a.student, plain, spb)
+        costs = {"held": eng.kld(fit, held, sb), "plain": eng.kld(fit, plain, spb)}
+        cost = max(costs.values())
+        rep["freed"].update({"cost": cost, "costs": costs})
+    if not own and cost > a.free_bar:
+        rep["summary"] = [f"Hiding {len(rows_map):,} of the {len(freed):,} free rows costs {cost:.4f} KLD, over the bar of {a.free_bar}. Use fewer slots (--slots) or more count text."]
         done(rep)
         raise SystemExit(rep["summary"][0])
     eng.kld_base(a.teacher, held, tb)
@@ -569,7 +619,7 @@ def run(a, eng):
         hist = fitter.fit(gen, a.rounds, said, measure=cached)
         # into the fit file, gates at 1, so the next block reads the student with these fixes
         touched = np.nonzero(slot_id >= 0)[0]
-        write_rows(fit, f, rows_map[touched], fitter.rows[slot_id[touched]], enc)
+        write_rows(fit, f, touched if own else rows_map[touched], fitter.rows[slot_id[touched]], enc)
         for l in blk:
             gguf_add.set_tensor(fit, proj_name(l), fitter.proj[l], "F32")
             gguf_add.set_tensor(fit, gate_name(l), np.ones(s["n_embd"], np.float32), "F32")
@@ -595,7 +645,7 @@ def run(a, eng):
     kept = drop >= 0.2 and plain_kld <= stock_plain
     rep.update({"alpha": best["alpha"], "sweep": sweep, "fitted": {"heldKld": best["heldKld"], "plainKld": plain_kld}, "drop": drop, "kept": kept, "file": a.out, "rowsTaught": int((slot_id >= 0).sum())})
     rep["summary"] = [
-        f"{rep['rowsTaught']:,} freed rows taught over {len(ple)} layers; gate {best['alpha']}.",
+        f"{rep['rowsTaught']:,} {'table rows' if own else 'freed rows'} taught over {len(ple)} layers; gate {best['alpha']}.",
         f"Drift to the teacher on held-back lessons: {stock_held:.4f} stock, {best['heldKld']:.4f} taught ({drop:.0%} lower; the bar is 20%).",
         f"Plain text: {stock_plain:.4f} stock, {plain_kld:.4f} taught ({'not up' if plain_kld <= stock_plain else 'up'}).",
         "Kept by the recipe's drift bars. Run the held-out jobs and a writing-speed check next." if kept else "Not kept: it misses the recipe's drift bars. The file is written for a look; the student stays the one to use.",

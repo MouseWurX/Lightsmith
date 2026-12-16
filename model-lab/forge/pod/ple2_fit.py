@@ -31,9 +31,13 @@ class Ple2Fit:
         self.head = np.zeros(0, np.int8)
         self.prior = None  # rows from an earlier block: the row ridge then pulls toward them, not toward 0
         self.proj = {}
-        for l in self.layers:  # a random orthogonal start, scaled 0.02
-            q, _ = np.linalg.qr(rng.standard_normal((hidden, width * heads)))
-            self.proj[l] = (0.02 * q[:, :width * heads]).astype(np.float32)
+        k = width * heads
+        for l in self.layers:  # a random orthogonal start, scaled 0.02 (orthonormal columns, or rows if hidden < k)
+            if hidden >= k:
+                q, _ = np.linalg.qr(rng.standard_normal((hidden, k)))
+            else:
+                q = np.linalg.qr(rng.standard_normal((k, hidden)))[0].T
+            self.proj[l] = (0.02 * q).astype(np.float32)
 
     @property
     def n(self):
