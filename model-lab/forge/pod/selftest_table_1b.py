@@ -221,7 +221,10 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed"):
         check(np.array_equal(sw["token_embd.weight"], np.array(ten["token_embd.weight"].data)), "other tensors keep their values")
         check(np.array_equal(sw["per_layer_token_embd.weight"][: ROWS // 4], tw[: ROWS // 4]), "rows the count text reads are untouched")
         check(r["freed"]["cost"] <= 0.02, "dropping the freed rows is under the bar")
-    check(r["drop"] >= 0.2 and r["kept"], f"the fit closes the gap to the teacher ({r['drop']:.0%} lower drift)")
+        check(set(r["freed"]["costs"]) == {"held", "plain"}, "the free bar is measured on held lessons and plain text")
+    drop = 1 - r["fitted"]["heldKld"] / r["stock"]["heldKld"]
+    check(drop >= 0.2, f"the fit closes the gap to the teacher on the judging half ({drop:.0%} lower drift)")
+    check("kept" not in r and all("bar" not in x for x in r["summary"]), "drift is logged, not a verdict")
     check(r["alpha"] > 0, "a gate above 0 is picked")
 
 
