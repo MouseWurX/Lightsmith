@@ -1,9 +1,9 @@
 {
   "id": "word-table-1b",
   "ready": true,
-  "version": "2026-12-15",
+  "version": "2026-12-16",
   "waiting": "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), with llama-act-dump and llama-perplexity in the Lab's engine folder.",
-  "stepLabel": "Teach freed word-table rows",
+  "stepLabel": "Teach the word-table add-on",
   "lessons": "required",
   "card": true,
   "program": {
@@ -32,7 +32,7 @@
     "--alphas",
     "0,0.25,0.5,0.75,1",
     "--free-bar",
-    "0.02",
+    "0",
     "--work",
     "{work}",
     "--out",
@@ -93,10 +93,10 @@
   ],
   "notes": [
     "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), and its llama-act-dump and llama-perplexity in the Lab's engine folder.",
-    "Freed rows = rows that at least 200 MB of Latin, code and math text never reads. Zeroing them must cost at most 0.02 KLD on held-back Latin text, or the count text grows.",
+    "ple2 reads its own small table by default (Lamplight 0334; 2 heads x 1M slots, about 0.27 GB at Q8_0), so the word table is untouched and gate 0 is exactly the student. The freed-row mode (rows 200 MB of Latin text never reads) stays as an option; whether hiding those rows makes answers worse is being tested on the 65 held-out jobs (drift alone doesn't say).",
     "Layer-local least squares from activation dumps of the student and the teacher (no backward pass), so it fits a 16 GB card.",
-    "The gate starts at 0 (the file is exactly the student). After fitting, one scale is picked from 0 to 1 by drift to the teacher on held-back text.",
-    "Kept only if drift to the teacher falls at least 20%, plain-text drift doesn't rise, the 65 held-out jobs are no worse, and writing is at most 5% slower. Unproven in our lab, as we have yet to test.",
+    "The gate starts at 0 (the file is exactly the student). After fitting, one scale is picked from 0 to 1 by drift to the teacher on one half of the held-back text; the judge uses the other half.",
+    "Kept only if the 65 held-out jobs are no worse (KLD is logged only; drift is expected), and writing is at most 5% slower. Unproven in our lab, as we have yet to test.",
     "Spec: Bob app/model-lab/specs/word-table-train.md, section Model 1b."
   ]
 }

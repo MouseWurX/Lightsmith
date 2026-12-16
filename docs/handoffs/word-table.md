@@ -100,6 +100,12 @@ so gate 0 is exactly the student and there is no free bar. `--table own` (the de
 (Q8_0), `--slots` per head (1M default: 2 heads x 1M x 128 at Q8_0 is about 0.27 GB). `--table freed` keeps the first
 plan, now measured on held lessons and plain text and gated on the worse. Needs an engine at or after 77ce0f4.
 
+Judging (16 Dec, Squeak's rule via Models): KLD never judges a result; only the 65 held-out jobs do (only worse answers
+count). The program logs drift to the teacher (judging half of the held-back lessons, and 100 KB of plain text); the
+gate is picked on the other half. `--free-bar 0` (the recipe's value) logs the freed-row cost and never stops. The
+4-arm held-out run (IQ1_S and IQ3_XXS, with and without the never-read rows hidden) needs a Windows held-out lane on
+npc (Bob PR 452's pick-jobs.sh is Linux only); the runner thread is writing it in its work folder.
+
 First npc runs (15 Dec, lamplight-next 72b5e32, student IQ1_S made from the IQ3_XXS teacher with hc_/nextn/blk.40 kept
 at bf16/q8_0 and the table at q8_0): engine loads the ple2 file; with 15 MB of count text, dropping 143.6M freed rows
 (90%) costs 0.156 KLD, over the 0.02 bar. Reports in project files word-table-1b/results/.

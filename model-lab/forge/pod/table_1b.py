@@ -11,14 +11,16 @@ second hash head (ple2, Lamplight 0331, with its own layer list from 0333). Runs
      35B that costs drift even for a few hundred thousand rows, measured on held lessons and plain text.
   3. The fit file: a copy of the student with the ple2 keys and tensors added (rows map, mask, a projection and a gate
      per PLE layer, gate 0, so it answers like the student with the freed rows dropped) and the freed rows zeroed.
-     Dropping them must cost at most --free-bar KLD against the student on held-back text, or the count text grows.
+     With --free-bar above 0, dropping them must cost at most that KLD (the worse of held lessons and plain text);
+     0 (the recipe's value) logs the cost and never stops.
   4. The layer-local fit, block by block: llama-act-dump (--act-at in, Lamplight 0332) reads the teacher's and the
      student's stream entering each PLE layer (the hyper-connection mean, before its PLE and ple2 add) on the same
      tokens. The gap G_l is teacher less student there; each PLE layer fits the new gap since the PLE layer before it
      (G_l - G_prev), the first PLE layer all of G_l (Models, issue 65). ple2_fit.py fits the rows and projections to it (alternating ridge solves). After each block
      the fitted rows, projections and gates (1) go into the fit file and the student is read again from it, so later
      layers see the earlier fixes.
-  5. The gate: one scale from --alphas, picked by the lowest KLD to the teacher on held-back lesson text.
+  5. The gate: one scale from --alphas, picked by the lowest KLD to the teacher on one half of the held-back lessons;
+     the other half and plain text log the drift. KLD never judges the result; the 65 held-out jobs do.
 
 The output is the student GGUF with the ple2 keys and tensors written into it (gate F32, mask I8, never quantized) and
 the fitted values in the freed rows of the word table, at the table's own type. Every other tensor keeps its bytes.
@@ -189,6 +191,7 @@ class Engine:
 
     def dump(self, model, prompts, layers, out, act_max):
         shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out, exist_ok=True)  # llama-act-dump writes into the folder but doesn't make it
         self.run("llama-act-dump", model, ["--act-prompts", prompts, "--act-out", out, "--act-layers", ",".join(map(str, layers)), "--act-max", str(act_max), "--act-dtype", "f16", "--act-tensors", "stream", "--act-at", "in"])
         return read_dump(out, layers)
 
@@ -408,6 +411,7 @@ def main(argv=None):
     ap.add_argument("--ple2-layers", default="auto", help='layers ple2 adds at: "auto" (1 up, but MTP), "ple" (PLE\'s own), or a list like 1-39')
     ap.add_argument("--table", choices=["own", "freed"], default="own", help="own: ple2 reads its own table (Lamplight 0334, the default); freed: rows of the word table that the count text never reads")
     ap.add_argument("--table-type", default="Q8_0", help="type of ple2's own table (Q8_0, F16, F32...)")
+    ap.add_argument("--plain-bytes", type=int, default=100_000, help="plain text for the drift check, from the count text's end. A KLD base holds every token's full odds (about 250 KB a token on Qwen 4), so 100 KB of text makes about 6 GB")
     ap.add_argument("--heads", type=int, default=2, help="ple2 hash heads")
     ap.add_argument("--ngram", type=int, default=3)
     ap.add_argument("--slots", type=int, default=1_000_000, help="slots per head, each a freed row the engine then hides from the first table (0: every freed row). Hiding costs drift in proportion: on Qwen 4 35B, hiding all 86M rows 260 MB of text never read cost 0.18 KLD")
@@ -525,13 +529,17 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
     train, back = prompts_from(a.lessons, a.tokens, a.held, a.act_max)
     if not train or not back:
         raise SystemExit("The lesson set is too small to hold text back for judging.")
-    held = os.path.join(a.work, "held.txt")
-    open(held, "w", encoding="utf-8").write("\n\n".join(back))
+    if len(back) < 2:
+        raise SystemExit("The lesson set is too small to hold back two halves (one picks the gate, the other judges).")
+    # Models (issue 65): the gate is picked on one half of the held-back text and judged on the other.
+    tune, held = os.path.join(a.work, "held-tune.txt"), os.path.join(a.work, "held.txt")
+    open(tune, "w", encoding="utf-8").write("\n\n".join(back[0::2]))
+    open(held, "w", encoding="utf-8").write("\n\n".join(back[1::2]))
     plain = os.path.join(a.work, "plain.txt")
     with open(a.count_text, "rb") as fh:
-        fh.seek(max(0, os.path.getsize(a.count_text) - 2_000_000))
+        fh.seek(max(0, os.path.getsize(a.count_text) - a.plain_bytes))
         open(plain, "wb").write(fh.read())
-    sb, tb, tpb, spb = (os.path.join(a.work, x) for x in ("student-held.kld", "teacher-held.kld", "teacher-plain.kld", "student-plain.kld"))
+    sb, tb, tpb, spb, ttb = (os.path.join(a.work, x) for x in ("student-held.kld", "teacher-held.kld", "teacher-plain.kld", "student-plain.kld", "teacher-tune.kld"))
     if not own:
         # Models: measure the free bar on held lessons and plain text, and gate on the worse.
         say("step", "Measuring what hiding the freed rows costs")
@@ -540,12 +548,15 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
         costs = {"held": eng.kld(fit, held, sb), "plain": eng.kld(fit, plain, spb)}
         cost = max(costs.values())
         rep["freed"].update({"cost": cost, "costs": costs})
-    if not own and cost > a.free_bar:
+    if not own and a.free_bar > 0 and cost > a.free_bar:  # --free-bar 0: logged only, never stops (Models)
         rep["summary"] = [f"Hiding {len(rows_map):,} of the {len(freed):,} free rows costs {cost:.4f} KLD, over the bar of {a.free_bar}. Use fewer slots (--slots) or more count text."]
         done(rep)
         raise SystemExit(rep["summary"][0])
+    say("step", "Reading the teacher's odds on held-back text")
     eng.kld_base(a.teacher, held, tb)
+    eng.kld_base(a.teacher, tune, ttb)
     eng.kld_base(a.teacher, plain, tpb)
+    say("step", "Measuring the student's drift to the teacher")
     stock_held, stock_plain = eng.kld(a.student, held, tb), eng.kld(a.student, plain, tpb)
     rep["stock"] = {"heldKld": stock_held, "plainKld": stock_plain}
     say("progress", "0.33")
@@ -632,25 +643,23 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
     for i, al in enumerate(alphas):
         for l in ple:
             gguf_add.set_tensor(fit, gate_name(l), np.full(s["n_embd"], al, np.float32), "F32")
-        sweep.append({"alpha": al, "heldKld": eng.kld(fit, held, tb)})
+        sweep.append({"alpha": al, "tuneKld": eng.kld(fit, tune, ttb)})
         say("progress", f"{0.83 + 0.14 * (i + 1) / len(alphas):.3f}")
-    best = min(sweep, key=lambda x: x["heldKld"])
+    best = min(sweep, key=lambda x: x["tuneKld"])
     for l in ple:
         gguf_add.set_tensor(fit, gate_name(l), np.full(s["n_embd"], best["alpha"], np.float32), "F32")
-    plain_kld = eng.kld(fit, plain, tpb)
+    held_kld, plain_kld = eng.kld(fit, held, tb), eng.kld(fit, plain, tpb)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     shutil.move(fit, a.out)
 
-    drop = 1 - best["heldKld"] / stock_held if stock_held > 0 else 0.0
-    kept = drop >= 0.2 and plain_kld <= stock_plain
-    rep.update({"alpha": best["alpha"], "sweep": sweep, "fitted": {"heldKld": best["heldKld"], "plainKld": plain_kld}, "drop": drop, "kept": kept, "file": a.out, "rowsTaught": int((slot_id >= 0).sum())})
+    # KLD is logged, never a verdict (Squeak, 16 Dec): only the 65 held-out jobs judge a result (the card's compare).
+    rep.update({"alpha": best["alpha"], "sweep": sweep, "fitted": {"heldKld": held_kld, "plainKld": plain_kld}, "file": a.out, "rowsTaught": int((slot_id >= 0).sum())})
     rep["summary"] = [
-        f"{rep['rowsTaught']:,} {'table rows' if own else 'freed rows'} taught over {len(ple)} layers; gate {best['alpha']}.",
-        f"Drift to the teacher on held-back lessons: {stock_held:.4f} stock, {best['heldKld']:.4f} taught ({drop:.0%} lower; the bar is 20%).",
-        f"Plain text: {stock_plain:.4f} stock, {plain_kld:.4f} taught ({'not up' if plain_kld <= stock_plain else 'up'}).",
-        "Kept by the recipe's drift bars. Run the held-out jobs and a writing-speed check next." if kept else "Not kept: it misses the recipe's drift bars. The file is written for a look; the student stays the one to use.",
+        f"{rep['rowsTaught']:,} {'table rows' if own else 'freed rows'} taught over {len(ple)} layers; gate {best['alpha']}, picked on one half of the held-back lessons.",
+        f"Drift to the teacher, logged: judging half {stock_held:.4f} stock, {held_kld:.4f} taught; plain text {stock_plain:.4f} stock, {plain_kld:.4f} taught.",
+        "Judge it with the 65 held-out jobs (stock against taught, on the card) and a writing-speed check.",
     ]
-    rep["table"] = {"head": ["Gate", "Drift to teacher (held-back lessons)"], "rows": [[x["alpha"], round(x["heldKld"], 5)] for x in sweep]}
+    rep["table"] = {"head": ["Gate", "Drift to teacher, picking half (logged)"], "rows": [[x["alpha"], round(x["tuneKld"], 5)] for x in sweep]}
     say("progress", "1")
     return done(rep)
 

@@ -189,7 +189,7 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed"):
     rep = os.path.join(tmp, "report.json")
     a = types.SimpleNamespace(student=st, teacher=te, count_text=cnt, lessons=les, tokens=40000, blocks=2, rounds=3, row_ridge=1e-2, proj_ridge=1e-3,
                               alphas="0,0.5,1", free_bar=0.02, work=work, out=out, report=rep, heads=2, ngram=3, slots=slots, chunk=4096, act_max=128,
-                              held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", table=table, table_type="Q8_0", engine_args="", teacher_args="", ggml_lib="", seed=0)
+                              held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", table=table, table_type="Q8_0", plain_bytes=100_000, engine_args="", teacher_args="", ggml_lib="", seed=0)
     r = tb.run(a, Fake(te))
     print("     " + "\n     ".join(r["summary"]))
     check(os.path.exists(out), "the taught file is written")
@@ -221,7 +221,10 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed"):
         check(np.array_equal(sw["token_embd.weight"], np.array(ten["token_embd.weight"].data)), "other tensors keep their values")
         check(np.array_equal(sw["per_layer_token_embd.weight"][: ROWS // 4], tw[: ROWS // 4]), "rows the count text reads are untouched")
         check(r["freed"]["cost"] <= 0.02, "dropping the freed rows is under the bar")
-    check(r["drop"] >= 0.2 and r["kept"], f"the fit closes the gap to the teacher ({r['drop']:.0%} lower drift)")
+        check(set(r["freed"]["costs"]) == {"held", "plain"}, "the free bar is measured on held lessons and plain text")
+    drop = 1 - r["fitted"]["heldKld"] / r["stock"]["heldKld"]
+    check(drop >= 0.2, f"the fit closes the gap to the teacher on the judging half ({drop:.0%} lower drift)")
+    check("kept" not in r and all("bar" not in x for x in r["summary"]), "drift is logged, not a verdict")
     check(r["alpha"] > 0, "a gate above 0 is picked")
 
 
