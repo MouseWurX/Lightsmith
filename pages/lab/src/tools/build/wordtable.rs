@@ -2,7 +2,8 @@
 //! sends POST /api/lab/wordtable). Trains only Qwen 4's word-pair table on lessons, or on outside agent traces imported
 //! first, and writes it into the stock GGUF. Below the form, the held-out jobs compare: two folders of result files,
 //! stock and trained, read into one report (POST /api/lab/wordtable/compare). The method is the Models project's
-//! recipe (brain/src/lab_spec.rs, spec word-table-train).
+//! recipe (brain/src/lab_spec.rs, spec word-table-train; on this machine, spec word-table-1b: a student GGUF taught by
+//! a teacher GGUF).
 use super::spec_form;
 use crate::kit::{self, Net};
 use egui::Ui;
@@ -11,7 +12,12 @@ use lightsmith_ui::widgets::{self, Kind};
 use serde_json::{json, Map, Value};
 
 pub struct Table {
+    /// Where it runs: a rented card from full weights (model 1), or this machine from two GGUFs (model 1b).
+    pub local: bool,
     pub from: String,
+    pub teacher_from: String,
+    pub count_text: String,
+    pub teacher_args: String,
     pub full: String,
     pub lessons: String,
     pub traces: String,
@@ -29,13 +35,13 @@ pub struct Table {
 
 impl Default for Table {
     fn default() -> Self {
-        Table { from: String::new(), full: String::new(), lessons: String::new(), traces: String::new(), teacher: true, name: String::new(), settings: Map::new(), plan: Value::Null, seq: 0, ask_unload: vec![], msg: String::new(), stock: String::new(), trained: String::new(), compared: Value::Null }
+        Table { local: false, from: String::new(), teacher_from: String::new(), count_text: String::new(), teacher_args: String::new(), full: String::new(), lessons: String::new(), traces: String::new(), teacher: true, name: String::new(), settings: Map::new(), plan: Value::Null, seq: 0, ask_unload: vec![], msg: String::new(), stock: String::new(), trained: String::new(), compared: Value::Null }
     }
 }
 
 impl Table {
     fn form(&self) -> Value {
-        json!({ "from": self.from, "full": self.full, "lessons": self.lessons, "traces": self.traces, "teacher": self.teacher, "name": self.name, "settings": self.settings })
+        json!({ "mode": if self.local { "local" } else { "rented" }, "teacherFrom": self.teacher_from, "countText": self.count_text, "teacherArgs": self.teacher_args, "from": self.from, "full": self.full, "lessons": self.lessons, "traces": self.traces, "teacher": self.teacher, "name": self.name, "settings": self.settings })
     }
 
     pub fn replan(&mut self, net: &mut Net) {
@@ -73,18 +79,43 @@ impl Table {
         let spec = self.plan["spec"].clone();
         let mut changed = false;
         widgets::heading(ui, "Train word table");
-        kit::muted(ui, "Trains only the word-pair table of a Qwen 4 model on lessons, with every other weight frozen, and writes it into a copy of the stock file. The stock file stays the way back.");
+        kit::muted(ui, "Trains only the word-pair table of a Qwen 4 model, with every other weight frozen, and writes it into a copy of the model file. The original file stays the way back.");
         spec_form::recipe_state(ui, &spec);
         kit::card(ui, |ui| {
             let brains: Vec<(String, String)> = kit::arr(lab, "brains").iter().map(|b| (kit::s(b, "id").to_string(), kit::s(b, "name").to_string())).collect();
             ui.horizontal(|ui| {
-                ui.label("Stock file");
-                if kit::pick(ui, "table-from", &mut self.from, &brains, if brains.is_empty() { "No model yet" } else { "Choose the GGUF to write into" }) { changed = true; }
+                ui.label("Runs on");
+                if ui.radio_value(&mut self.local, false, "A rented card").changed() { changed = true; }
+                if ui.radio_value(&mut self.local, true, "This machine").changed() { changed = true; }
             });
+            ui.indent("table-mode", |ui| kit::muted(ui, if self.local {
+                "A low-bit file is taught by the same model at more bits: rows of the word table that Latin text never reads are freed and filled with what the low-bit file lost. No full weights and no rented card."
+            } else {
+                "Trains the word table from the model's full weights on one rented card, then writes it into the stock file."
+            }));
             ui.horizontal(|ui| {
-                ui.label("Full weights folder");
-                if ui.add(egui::TextEdit::singleline(&mut self.full).desired_width(360.0).hint_text("BF16 safetensors the stock file was made from")).lost_focus() { changed = true; }
+                ui.label(if self.local { "Student" } else { "Stock file" });
+                if kit::pick(ui, "table-from", &mut self.from, &brains, if brains.is_empty() { "No model yet" } else if self.local { "Choose the low-bit GGUF to teach" } else { "Choose the GGUF to write into" }) { changed = true; }
             });
+            if self.local {
+                ui.horizontal(|ui| {
+                    ui.label("Teacher");
+                    if kit::pick(ui, "table-teacher-from", &mut self.teacher_from, &brains, if brains.is_empty() { "No model yet" } else { "Choose the same model at more bits" }) { changed = true; }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Count text");
+                    if ui.add(egui::TextEdit::singleline(&mut self.count_text).desired_width(360.0).hint_text("Latin, code and math text, 200 MB or more")).lost_focus() { changed = true; }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Teacher engine options");
+                    if ui.add(egui::TextEdit::singleline(&mut self.teacher_args).desired_width(360.0).hint_text("Optional, such as --rpc for Bob-Net")).lost_focus() { changed = true; }
+                });
+            } else {
+                ui.horizontal(|ui| {
+                    ui.label("Full weights folder");
+                    if ui.add(egui::TextEdit::singleline(&mut self.full).desired_width(360.0).hint_text("BF16 safetensors the stock file was made from")).lost_focus() { changed = true; }
+                });
+            }
             ui.horizontal(|ui| {
                 ui.label("Traces folder");
                 if ui.add(egui::TextEdit::singleline(&mut self.traces).desired_width(360.0).hint_text("Optional: outside agent traces to import as lessons")).lost_focus() { changed = true; }

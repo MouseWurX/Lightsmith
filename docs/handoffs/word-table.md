@@ -1,4 +1,4 @@
-# Word-table training (handoffs issue 52)
+# Word-table training (handoffs issues 52 and 65)
 
 Models' spec: Bob draft PR 490, `app/model-lab/specs/word-table-train.md` and `.json` (13 Dec 2026). Model 1 trains only
 Qwen 4's word-pair table (`per_layer_token_embd`, 160M rows x 128): the rows the lessons read change, every other weight
@@ -15,6 +15,8 @@ Models'; Lightsmith builds the tooling.
 | 4. Held-out jobs, stock against trained, bad-tool-call rate | `brain/src/lab_table.rs` `compare`, POST /api/lab/wordtable/compare | [brain/src/MAP.md](../../brain/src/MAP.md) |
 | Lab job "Train word table" (Make a brain card, run kind `wordtable`) | `brain/src/lab_table.rs`, `pages/lab/src/tools/build/wordtable.rs` | brain and [pages/lab/MAP.md](../../pages/lab/MAP.md) |
 | Recipe | `brain/specs/word-table-train.json` (Models' file, `ready: true`, program `table_train.py`) | [docs/lab-recipes.md](../lab-recipes.md) |
+| Model 1b on this machine: Latin mask, freed rows, ple2 slots, dumps, fit, gate sweep | `model-lab/forge/pod/table_1b.py`, `ple2_fit.py`, `gguf_add.py`, `selftest_table_1b.py` | model-lab |
+| Model 1b recipe | `brain/specs/word-table-1b.json` (Models' file from Bob PR 490; our copy: program `table_1b.py`, `ready`, `card: true`) | brain |
 | Forge plan for the rented card | `model-lab/forge/pod/run.sh` (`plan.table_train` block), `forge.mjs`, `plans/word-table-1.json` | model-lab |
 
 A built-in recipe's program is now looked up in the Lab's `specs/` folder first, then in the Forge's `forge/pod/`
@@ -34,7 +36,7 @@ A built-in recipe's program is now looked up in the Lab's `specs/` folder first,
   tool calls = `slips` + `retries`, as a rate when rows carry `calls`; "30% fewer" is the bar to move on. Fewer than 3
   rounds a side is "not measured"; a missing job or a failed format check is a fault.
 
-## Where it stands (14 Dec 2026)
+## Where it stands (model 1, 14 Dec 2026)
 
 - Built. Tested: `python3 selftest_table.py` (CPU, tiny model: import and mapping, D4 switch, held-out guard, FP8
   freeze, loss falls, only read rows change, frozen weights unchanged, GGUF swap byte-identical outside the table);
@@ -53,13 +55,61 @@ A built-in recipe's program is now looked up in the Lab's `specs/` folder first,
    Lightsmith yet (Bob's do-jobs.mjs, JOBS-FORMAT.md step 3). Until then the compare reads files from that runner.
 4. `plans/word-table-1.json` has FILL-ME for the BF16 repo and the stock Q4_K_M file; card type and launch are the
    owner's call (spec cost card).
-5. Local mode (Squeak, 14 Dec): train a low-bit student (for example IQ1_S) against a higher-bit teacher (IQ3) on his
-   own machines, possibly loaded across devices over Bob-Net (ggml RPC). Training through a GGUF quant needs either
-   Lamplight ggml backward with frozen quantized weights, or a layer-local recipe (fit only the table rows so each
-   layer's table term closes the gap between teacher and student activations, dumped by the engine). Asked Models to
-   pick, through the coordinator. `--table-on-disk` already keeps the table off RAM.
-6. Model 1b (freed non-Latin rows behind a gate at 0) needs Lamplight's second hash head and gate tensors, and Models'
-   recipe. Asked through the coordinator.
+5. Model 1b is built (below). Local model 1 (training through a GGUF quant with a backward pass) is not: Models picked
+   the layer-local fit, which is model 1b.
+
+## Model 1b on this machine (handoffs issue 65, 15 Dec 2026)
+
+Models' recipe: Bob PR 490 `word-table-1b.json` and spec section "Model 1b". Engine: Lamplight 0331 (second hash head,
+PR 128, in lamplight-next at 31d8cc2), 0332 (act-dump `--act-at in`, PR 129, 72b5e32) and 0305 (row count, LLAMA_TABLE_COUNT). Facts used:
+`/mnt/project-files/word-table/ple2-facts.md` in the project files (keys, tensors, slot formula, tool formats).
+
+How it runs: Make a brain, Train word table, Runs on "This machine". Student (low-bit GGUF), teacher (same model at
+more bits), count text (200 MB or more of Latin, code and math), lessons or traces, optional teacher engine options
+(`--rpc host:port` for Bob-Net; they reach the teacher alone). It needs `llama-act-dump` and `llama-perplexity` in the
+Lab's engine folder. `table_1b.py` then:
+
+1. builds the Latin token mask from the vocab (byte-level BPE decoded; control tokens and EOS are 0);
+2. counts rows over the count text (LLAMA_TABLE_COUNT); rows read 0 times are free, shared out over `--heads` (2)
+   heads, each slot its own freed row (`ple2_rows`); multipliers are fixed odd 64-bit numbers from `--seed`;
+3. writes `<work>/student-ple2.gguf`: the student plus the ple2 keys (uint32 n_heads, ngram_size; uint64 arrays
+   layer_multipliers, head_slots) and tensors (rows I32, mask I8, per PLE layer proj F32 zeros and gate F32 zeros),
+   freed rows zeroed; checks every old tensor kept its bytes;
+4. checks the free bar: KLD of that file against the student on held-back lesson text must be at most 0.02;
+5. per block of PLE layers, dumps teacher and student streams entering each PLE layer and the PLE layer before it
+   (`--act-at in`: layer_inp, the hyper-connection mean before the PLE and ple2 add, n_embd F16), in 64K-token
+   chunks; gap G_l = teacher less student; target at PLE layer l = G_l - G_prev (the PLE layer before), the first
+   PLE layer all of G_l (Models, handoffs issue 65 comment, 15 Dec); ridge fit
+   (`ple2_fit.py`, rows and projections alternately, `--rounds`); writes rows (at the table's own type), projections
+   and gates 1 into the fit file in place, so the next block's student dump includes the fixes;
+6. sweeps the gate over `--alphas` by KLD to the teacher on held-back lessons; checks plain text (the count text's last
+   2 MB) does not drift further from the teacher; writes `<Lab models>/wordtable/<name>/<student>-taught.gguf`.
+
+Layers (15 Dec, from the first npc run): the GSQ-RCO Qwen 4 35B has ONE PLE layer (`qwen4exp.ple.layers = [1]`,
+block_count 41 with the MTP block 40). Models and Lamplight answered with `qwen4exp.ple2.layers` (uint32 array, 0-based;
+Lamplight 0333, PR 130, 2195eae): ple2 has its own layer list, rows looked up once and shared, a proj and gate per
+listed layer. `--ple2-layers auto` (the default) writes layers 1 up, but the MTP block (1-39 on the 35B). Needs an engine
+at or after 2195eae. `--counts` takes row counts made in earlier jobs (slices of the count text, summed), since one
+count over 260 MB takes hours on the 35B.
+
+First npc runs (15 Dec, lamplight-next 72b5e32, student IQ1_S made from the IQ3_XXS teacher with hc_/nextn/blk.40 kept
+at bf16/q8_0 and the table at q8_0): engine loads the ple2 file; with 15 MB of count text, dropping 143.6M freed rows
+(90%) costs 0.156 KLD, over the 0.02 bar. Reports in project files word-table-1b/results/.
+
+Readings of ours, to confirm with Models or Lamplight (unproven in our lab, as we have yet to test):
+- Settled 15 Dec: Models gave the target (above) and Lamplight 0332 gave the stream (`--act-at in`). The program still
+  averages a dump wider than n_embd (the hyper-connection streams side by side), in case one comes that way.
+- Rows feed every PLE layer, so a later block's row solve is pulled toward the earlier blocks' rows (the row ridge
+  anchors to them instead of 0).
+- A block's targets are kept on disk (f16) when they fit in `--cache-gb` (64); otherwise each pass reads the dumps
+  again, which is slower but uses no disk. 2M tokens x 12 layers x n_embd 2048 is about 90 GB, over the default.
+- Held-out jobs and writing speed are not judged by the program; the card's compare does the jobs.
+
+Tested: `python3 selftest_table_1b.py` (CPU, tiny qwen4exp-shaped GGUF and a fake engine: mask, slot formula,
+key and tensor types and shapes, untouched rows and tensors, free bar, fit closes the gap, both cache modes);
+`cargo test -p lightsmith-brain lab_table`, `cargo test -p lightsmith-page-lab --test wordtable`. Not run on a real
+model or the engine yet. Next: a first run on npc through the npc job queue (the runner thread builds lamplight-next
+72b5e32 there from the branch), then the file to Lamplight for a card test.
 
 ## What failed
 

@@ -11,7 +11,7 @@ have been mapped so far; add your part when you change it.
 | Job cards, the five-step wizard, plan, estimate, Start, build jobs list, Compare | src/tools/build.rs `Build` | /api/lab/plan, /estimate, /start, /stop, /use, /compare, /save |
 | Job list and steps, templates, the recipe's shape | src/tools/build/recipe.rs | |
 | Heal after a cut: "Heal this model" on a finished build job opens the form under it | src/tools/build/heal.rs `Heal` | POST /api/lab/heal/plan, /api/lab/heal |
-| Train word table job card (stock file, full weights, lessons or traces with the teacher data switch) and the held-out compare | src/tools/build/wordtable.rs `Table` | POST /api/lab/wordtable/plan, /api/lab/wordtable, /api/lab/wordtable/compare |
+| Train word table job card (runs on a rented card: stock file, full weights; or on this machine: student, teacher, count text, teacher engine options for Bob-Net; lessons or traces with the teacher data switch) and the held-out compare | src/tools/build/wordtable.rs `Table` | POST /api/lab/wordtable/plan, /api/lab/wordtable, /api/lab/wordtable/compare |
 | WickTrim job card's own form (budget, drift reference, expert cuts, lesson set) | src/tools/build/wicktrim.rs `Wick` | POST /api/lab/wicktrim/plan, /api/lab/wicktrim |
 | Forms drawn from a Models recipe spec: recipe state, settings, plan check, report | src/tools/build/spec_form.rs | GET /api/lab/specs (or the plan's `spec`) |
 | Save result panel | src/tools/build/save.rs | /api/lab/save |

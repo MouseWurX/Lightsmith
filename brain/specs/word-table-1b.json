@@ -1,0 +1,102 @@
+{
+  "id": "word-table-1b",
+  "ready": true,
+  "version": "2026-12-15",
+  "waiting": "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), with llama-act-dump and llama-perplexity in the Lab's engine folder.",
+  "stepLabel": "Teach freed word-table rows",
+  "lessons": "required",
+  "card": true,
+  "program": {
+    "path": "table_1b.py",
+    "with": "python"
+  },
+  "args": [
+    "--student",
+    "{student}",
+    "--teacher",
+    "{teacher}",
+    "--count-text",
+    "{countText}",
+    "--lessons",
+    "{lessons}",
+    "--tokens",
+    "{tokens}",
+    "--blocks",
+    "{blocks}",
+    "--rounds",
+    "{rounds}",
+    "--row-ridge",
+    "{rowRidge}",
+    "--proj-ridge",
+    "{projRidge}",
+    "--alphas",
+    "0,0.25,0.5,0.75,1",
+    "--free-bar",
+    "0.02",
+    "--work",
+    "{work}",
+    "--out",
+    "{out}",
+    "--report",
+    "{report}"
+  ],
+  "settings": [
+    {
+      "id": "tokens",
+      "label": "Training text",
+      "kind": "number",
+      "min": 200000,
+      "max": 10000000,
+      "step": 100000,
+      "default": 2000000,
+      "unit": "tokens",
+      "hint": "Teacher-forced text that both files read. 10% is held back for judging."
+    },
+    {
+      "id": "blocks",
+      "label": "Layer blocks",
+      "kind": "number",
+      "min": 1,
+      "max": 12,
+      "step": 1,
+      "default": 4,
+      "hint": "After each block is fitted, the student is read again, so later layers see the earlier fixes."
+    },
+    {
+      "id": "rounds",
+      "label": "Fit rounds",
+      "kind": "number",
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "default": 3,
+      "hint": "Alternating solves of the rows and the projection."
+    },
+    {
+      "id": "rowRidge",
+      "label": "Row ridge",
+      "kind": "number",
+      "min": 0.0001,
+      "max": 1,
+      "step": 0.0001,
+      "default": 0.01
+    },
+    {
+      "id": "projRidge",
+      "label": "Projection ridge",
+      "kind": "number",
+      "min": 1e-05,
+      "max": 0.1,
+      "step": 1e-05,
+      "default": 0.001
+    }
+  ],
+  "notes": [
+    "Needs a Lamplight build with the second hash head (0331), the row count (0305) and act-dump's --act-at in (0332), and its llama-act-dump and llama-perplexity in the Lab's engine folder.",
+    "Freed rows = rows that at least 200 MB of Latin, code and math text never reads. Zeroing them must cost at most 0.02 KLD on held-back Latin text, or the count text grows.",
+    "Layer-local least squares from activation dumps of the student and the teacher (no backward pass), so it fits a 16 GB card.",
+    "The gate starts at 0 (the file is exactly the student). After fitting, one scale is picked from 0 to 1 by drift to the teacher on held-back text.",
+    "Kept only if drift to the teacher falls at least 20%, plain-text drift doesn't rise, the 65 held-out jobs are no worse, and writing is at most 5% slower. Unproven in our lab, as we have yet to test.",
+    "Spec: Bob app/model-lab/specs/word-table-train.md, section Model 1b."
+  ]
+}
