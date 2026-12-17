@@ -125,10 +125,11 @@ class Fake:
         return self.streams(model, ids, [LAYERS])[LAYERS]
 
     def kld_base(self, model, text, base):
-        np.save(base + ".npy", self._final(model, text))
+        with open(base, "wb") as fh:  # at the exact path, as llama-perplexity writes it (a resumed job looks for it)
+            np.save(fh, self._final(model, text))
 
     def kld(self, model, text, base):
-        return float(((self._final(model, text) - np.load(base + ".npy")) ** 2).mean())
+        return float(((self._final(model, text) - np.load(base)) ** 2).mean())
 
     stop_at = None  # a pretend time limit: the first dump that reads this layer stops the job
 
@@ -253,7 +254,7 @@ if __name__ == "__main__":
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         test_run(tmp, cache_gb=0, slots=1000)
-        print("-- again, with ple2's own table (the default), 1000 slots per head")
+        print("-- again, with ple2's own table, 1000 slots per head")
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         test_run(tmp, slots=1000, table="own")
@@ -261,6 +262,10 @@ if __name__ == "__main__":
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         test_run(tmp, slots=1000, table="own", cache_gb=0, stop_after=PLE2[2])
+        print("-- again, freed rows (the default), stopped by a time limit after the first block and run again")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        test_run(tmp, cache_gb=0, stop_after=PLE2[2])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"{'all passed' if not FAILS else f'{len(FAILS)} failed'}")

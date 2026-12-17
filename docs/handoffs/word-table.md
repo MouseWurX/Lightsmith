@@ -96,15 +96,23 @@ Own table (16 Dec): hiding word-table rows proved costly on the 35B (npc, 2195ea
 rows 0.179 KLD, a random 2M 0.050, 600K 0.033; the ple2 file at gate 0 added nothing beyond the hidden rows, checked
 with LLAMA_TABLE_KEEP). Models (spec section 1c) then gave ple2 a table of its own: `ple2_table.weight`, {width,
 slots} in ggml order, any type (Lamplight 0334, PR 131, 77ce0f4); the slot indexes it directly and nothing is hidden,
-so gate 0 is exactly the student and there is no free bar. `--table own` (the default) writes it at `--table-type`
+so gate 0 is exactly the student and there is no free bar. `--table own` writes it at `--table-type`
 (Q8_0), `--slots` per head (1M default: 2 heads x 1M x 128 at Q8_0 is about 0.27 GB). `--table freed` keeps the first
-plan, now measured on held lessons and plain text and gated on the worse. Needs an engine at or after 77ce0f4.
+plan, now measured on held lessons and plain text and gated on the worse. Own needs an engine at or after 77ce0f4.
 
 Judging (16 Dec, Squeak's rule via Models): KLD never judges a result; only the 65 held-out jobs do (only worse answers
 count). The program logs drift to the teacher (judging half of the held-back lessons, and 100 KB of plain text); the
 gate is picked on the other half. `--free-bar 0` (the recipe's value) logs the freed-row cost and never stops. The
 4-arm held-out run (IQ1_S and IQ3_XXS, with and without the never-read rows hidden) needs a Windows held-out lane on
 npc (Bob PR 452's pick-jobs.sh is Linux only); the runner thread is writing it in its work folder.
+
+Freed rows again (17 Dec): the held-out check answered whether hiding costs answers. Teacher IQ3_XXS, 3 rounds, the
+same 177 jobs (6 LibreOffice office jobs a round not run), effort low per request (this Qwen 4 template has only
+xhigh, high, low and off; no effort means high), 258K context shared by 2 slots: stock 46/46/49, with the 86M
+never-read rows hidden (LLAMA_TABLE_KEEP) 46/47/50. By set over 3 rounds: web 28 vs 28, mail 58 vs 64, office 23 vs 22,
+repo 32 vs 29. Models (handoffs 65, 17 Dec) made freed rows the default again: spec `--table freed --slots 0` (every
+never-read row), and the program defaults match. Own table stays as `--table own`. The IQ1_S student stock scored 0
+(web 0/11, mail 0/25 run; no answer, no tool) at effort low: that is the floor 1b is judged against.
 
 Going on across jobs (16 Dec): one block of about 10 layers takes about 70 min on npc (dumps included, 200K tokens), so a
 run spans several queue jobs. The program saves `<work>/state.json` and `state.npz` after the stock drift and after each

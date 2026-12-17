@@ -5,10 +5,10 @@ Models' recipe (Bob specs/word-table-train.md, section Model 1b; brain/specs/wor
 second hash head (ple2, Lamplight 0331, with its own layer list from 0333). Runs on the machine itself, no rented card, no backward pass:
 
   1. Mask: every vocab token whose text is all Latin (U+0000-024F, U+2000-27BF, U+2190-22FF, or whitespace).
-  2. Rows: by default ple2 reads a small table of its own (ple2_table, Lamplight 0334; Models, spec section 1c), so
-     nothing of the word table is hidden and gate 0 is exactly the student. With --table freed (the first plan), it
-     takes rows of the word table (per_layer_token_embd) that the count text never reads (LLAMA_TABLE_COUNT); on Qwen 4
-     35B that costs drift even for a few hundred thousand rows, measured on held lessons and plain text.
+  2. Rows: by default (--table freed, Models 17 Dec) ple2 takes rows of the word table (per_layer_token_embd) that the
+     count text never reads (LLAMA_TABLE_COUNT), every one of them with --slots 0. Hiding them costs drift on Qwen 4
+     35B but no answers on the 65 held-out jobs (IQ3_XXS, 3 rounds, 17 Dec). With --table own, ple2 reads a small
+     table of its own (ple2_table, Lamplight 0334), so nothing is hidden and gate 0 is exactly the student.
   3. The fit file: a copy of the student with the ple2 keys and tensors added (rows map, mask, a projection and a gate
      per PLE layer, gate 0, so it answers like the student with the freed rows dropped) and the freed rows zeroed.
      With --free-bar above 0, dropping them must cost at most that KLD (the worse of held lessons and plain text);
@@ -409,12 +409,12 @@ def main(argv=None):
     ap.add_argument("--report", required=True)
     ap.add_argument("--counts", default="", help="row counts already made (LLAMA_TABLE_COUNT .u32 files, comma-separated, summed), e.g. from slices of the count text counted in separate jobs; the count step is then skipped")
     ap.add_argument("--ple2-layers", default="auto", help='layers ple2 adds at: "auto" (1 up, but MTP), "ple" (PLE\'s own), or a list like 1-39')
-    ap.add_argument("--table", choices=["own", "freed"], default="own", help="own: ple2 reads its own table (Lamplight 0334, the default); freed: rows of the word table that the count text never reads")
+    ap.add_argument("--table", choices=["own", "freed"], default="freed", help="freed (the default, Models 17 Dec): rows of the word table that the count text never reads; own: ple2 reads its own table (Lamplight 0334)")
     ap.add_argument("--table-type", default="Q8_0", help="type of ple2's own table (Q8_0, F16, F32...)")
     ap.add_argument("--plain-bytes", type=int, default=100_000, help="plain text for the drift check, from the count text's end. A KLD base holds every token's full odds (about 250 KB a token on Qwen 4), so 100 KB of text makes about 6 GB")
     ap.add_argument("--heads", type=int, default=2, help="ple2 hash heads")
     ap.add_argument("--ngram", type=int, default=3)
-    ap.add_argument("--slots", type=int, default=1_000_000, help="slots per head, each a freed row the engine then hides from the first table (0: every freed row). Hiding costs drift in proportion: on Qwen 4 35B, hiding all 86M rows 260 MB of text never read cost 0.18 KLD")
+    ap.add_argument("--slots", type=int, default=0, help="slots per head. freed: each slot a freed row the engine hides from the first table (0, the default: every freed row; hiding all 86M unread rows on Qwen 4 35B cost 0.18 KLD but no held-out answers). own: rows of ple2's own table (0: 1M)")
     ap.add_argument("--chunk", type=int, default=65536, help="tokens per activation-dump chunk")
     ap.add_argument("--act-max", type=int, default=512)
     ap.add_argument("--held", type=float, default=0.1)
