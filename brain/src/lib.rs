@@ -95,6 +95,7 @@ pub mod lab_dials_run;
 pub mod lab_heal;
 pub mod lab_spec;
 pub mod lab_wicktrim;
+pub mod lab_table;
 pub mod lab_run;
 pub mod lab_usage;
 pub mod lab_writes;
@@ -549,6 +550,8 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/ladder/ask", handle: lab_ladder::ask },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/heal", handle: lab_heal::start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/wicktrim", handle: lab_wicktrim::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wordtable", handle: lab_table::start },
+    Route { group: "lab-jobs", method: "POST", path: "/api/lab/wordtable/compare", handle: lab_table::compare_route },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/set/export", handle: lab_export::set_export },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/home/start", handle: lab_home_run::home_start },
     Route { group: "lab-jobs", method: "POST", path: "/api/lab/refusals/try", handle: lab_home_run::refusals_try },
@@ -635,6 +638,7 @@ pub const ROUTES: &[Route] = &[
     Route { group: "lab-plans", method: "POST", path: "/api/lab/ladder/plan", handle: lab_plans::ladder_plan },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/heal/plan", handle: lab_heal::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/wicktrim/plan", handle: lab_wicktrim::plan_route },
+    Route { group: "lab-plans", method: "POST", path: "/api/lab/wordtable/plan", handle: lab_table::plan_route },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/step/check", handle: lab_plans::step_check },
     Route { group: "lab-plans", method: "POST", path: "/api/lab/protocol/check", handle: lab_plans::protocol_check },
     // The usage map's counts read back (lab_usage.rs): the lists, Peek inside's map and the cut recipes. Cut-over: Peek

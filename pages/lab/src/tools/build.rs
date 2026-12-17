@@ -9,6 +9,7 @@ pub mod save;
 pub mod squeeze;
 pub mod spec_form;
 pub mod wicktrim;
+pub mod wordtable;
 
 use crate::kit::{self, Group, Net, Tool};
 use egui::{RichText, Ui};
@@ -70,6 +71,8 @@ pub struct Build {
     pub heal: heal::Heal,
     /// The WickTrim job's own form.
     pub wick: wicktrim::Wick,
+    /// The Train word table job's own form.
+    pub words: wordtable::Table,
 }
 
 impl Default for Build {
@@ -80,7 +83,7 @@ impl Default for Build {
             applying: String::new(), applied: Value::Null, measures: vec![], picked: vec![], table: Value::Null, saved: String::new(), engine: Value::Null,
             saves: HashMap::new(), save_tables: HashMap::new(), view: Value::Null, edited: None, copied: false, again_was: Value::Null,
             rented: false, steps_text: String::new(),
-            heal: heal::Heal::default(), wick: wicktrim::Wick::default(),
+            heal: heal::Heal::default(), wick: wicktrim::Wick::default(), words: wordtable::Table::default(),
         }
     }
 }
@@ -137,6 +140,7 @@ impl Build {
         let Some(j) = recipe::job(id) else { self.job.clear(); return };
         if j.forge { net.open = Some("forge"); return; }
         if id == "wicktrim" { self.job = id.to_string(); self.msg.clear(); self.wick.replan(net); return; }
+        if id == "wordtable" { self.job = id.to_string(); self.msg.clear(); self.words.replan(net); return; }
         self.job = id.to_string(); self.step = "brain".into(); self.msg.clear();
         if !self.has("senses") { self.r.smaller.sight = false; self.r.smaller.hearing = false; }
         if !self.has("cut") { self.r.smaller.cut = None; self.r.smaller.try_first = false; self.r.template.clear(); }
@@ -688,7 +692,7 @@ impl Build {
     }
 
     fn runs(&mut self, ui: &mut Ui, net: &mut Net, lab: &Value) {
-        let runs: Vec<Value> = kit::arr(lab, "runs").iter().filter(|x| matches!(kit::s(x, "kind"), "make" | "" | "heal" | "wicktrim")).cloned().collect();
+        let runs: Vec<Value> = kit::arr(lab, "runs").iter().filter(|x| matches!(kit::s(x, "kind"), "make" | "" | "heal" | "wicktrim" | "wordtable")).cloned().collect();
         let busy_lab = running(lab);
         if runs.is_empty() { return; }
         widgets::heading(ui, "Build jobs");
@@ -717,6 +721,11 @@ impl Build {
                         spec_form::report(ui, &format!("heal-{}", id), &rep["heal"]);
                         let before = kit::drift_line(&rep["driftBefore"]);
                         if !before.is_empty() { kit::muted(ui, &format!("Before the heal: {}", before)); }
+                    }
+                    "wordtable" => {
+                        if rep["import"].is_object() { spec_form::report(ui, &format!("table-import-{}", id), &rep["import"]); }
+                        spec_form::report(ui, &format!("table-{}", id), &rep["table"]);
+                        if rep.is_object() { kit::muted(ui, &format!("{}, {} GB", kit::s(rep, "file"), kit::num_text(&rep["sizeGB"]))); }
                     }
                     "wicktrim" => {
                         spec_form::report(ui, &format!("wick-{}", id), &rep["wicktrim"]);
@@ -854,7 +863,7 @@ impl Tool for Build {
 
     fn reply(&mut self, tag: &str, r: Result<Value, String>, net: &mut Net) {
         let r = kit::settle(r);
-        if self.heal.reply(tag, &r, net) || self.wick.reply(tag, &r, net) { return; }
+        if self.heal.reply(tag, &r, net) || self.wick.reply(tag, &r, net) || self.words.reply(tag, &r, net) { return; }
         if let Some(n) = tag.strip_prefix("plan:") {
             if n.parse::<u64>().ok() != Some(self.plan_seq) { return; }
             self.plan = match r { Ok(v) => v, Err(e) => json!({ "problems": [e], "notes": [], "steps": [] }) };
@@ -933,6 +942,9 @@ impl Tool for Build {
         if self.job == "wicktrim" {
             let busy_lab = running(lab);
             self.wick.show(ui, net, lab, busy_lab);
+        } else if self.job == "wordtable" {
+            let busy_lab = running(lab);
+            self.words.show(ui, net, lab, busy_lab);
         } else if !self.job.is_empty() {
             if self.has("cut") {
                 let open = !self.r.template.is_empty() || !self.recipe_id.is_empty();
