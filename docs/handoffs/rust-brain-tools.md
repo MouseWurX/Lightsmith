@@ -80,7 +80,10 @@ Everyday refusals lifted (after e37c9e4). Each of these stopped a whole chat tur
   (engine/args.rs build_args) now sets GGML_CUDA_WDDM_BUDGET=1 on Windows with --fit (a setting of 0 keeps it off),
   and engine/server.rs reads the engine's "spilled N MiB into shared memory" line after a load: the brain loads once
   more with --fit-target raised by N + 256 MiB (from 1024), kept per brain in the data folder's
-  engine-fit-room.json (Bob's guppi-calibrate.js fitTargetMiB). Unproven in our lab until the npc rerun. Stepping the
+  engine-fit-room.json (Bob's guppi-calibrate.js fitTargetMiB). npc, Dec 17 (PR 128 dae5983): engine 0324 ignores
+  --fit-target and reuses its first plan, so every reload spilled the same 628/712 MiB and the first version looped
+  six loads. Now one reload at most: a reload that spills again is remembered as no help (room 0) and later loads
+  skip it. The launcher's notes reach the chat as announce lines (Link::engine_notes); before, they were never read. Stepping the
   cache to q4 instead is asked of Lamplight (handoffs issue 67).
 Unit tests: engine::server::spill_tests, agent::zone_tests, agent::file_error_tests, agent::fold_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
 a_wrong_tool_name_runs_the_right_tool_or_goes_back.

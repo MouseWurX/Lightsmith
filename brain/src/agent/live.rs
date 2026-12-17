@@ -54,6 +54,11 @@ pub trait Link: Send + Sync {
     fn loaded(&self, _model: &str, _ctx: Option<u64>) -> bool {
         true
     }
+    /// One-line notes from the engine launcher for the chat (a load spilled past the card, and what was done), taken
+    /// once.
+    fn engine_notes(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// The brain the engine holds now and the chat memory it was loaded with, if one was asked for (llamacpp.js
     /// current and currentCtx). A link that can't tell says None, and a request sends the memory it asks for.
     fn current(&self) -> Option<(String, Option<u64>)> {
@@ -95,6 +100,9 @@ impl Link for EngineLink {
     }
     fn current(&self) -> Option<(String, Option<u64>)> {
         self.engines.main.current()
+    }
+    fn engine_notes(&self) -> Vec<String> {
+        self.engines.main.take_notes()
     }
     fn unload_all(&self) {
         self.engines.main.stop();
@@ -2890,6 +2898,9 @@ impl Driver for Live<'_> {
                 // The launcher's own reason goes to the chat, so a failed load says why (Node's load retries and
                 // fallback brain are not ported).
                 return super::stop_plainly(format!("The brain {model} didn't load: {}", js::trim(&e)));
+            }
+            for note in self.link.engine_notes() {
+                (self.emit)(json!({ "type": "announce", "text": note }));
             }
         }
         if !review {

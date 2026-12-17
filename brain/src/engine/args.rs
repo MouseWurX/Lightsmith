@@ -428,7 +428,7 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     }
     // Lightsmith (Dec 17): a brain that spilled past the card before gets the room it was short, so the fit leaves it.
     if has(&args, "--fit") && !has_any(&args, &["--fit-target", "-fitt"]) {
-        if let Some(room) = mem.fit_room.get(model) {
+        if let Some(room) = mem.fit_room.get(model).filter(|r| **r > 0) {
             args.extend(["--fit-target".into(), room.to_string()]);
         }
     }

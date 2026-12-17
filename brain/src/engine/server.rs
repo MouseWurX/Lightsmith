@@ -573,15 +573,27 @@ impl Engine {
                 // the brain loads once more. Bob's GUPPI calibrate does the same (fitTargetMiB + short + 256).
                 let spilled = spill_mib(&self.tail.lock().unwrap().1);
                 if spilled > 0 && super::extras::has(&built.args, "--fit") {
-                    let now_room = built.args.iter().position(|a| a == "--fit-target").and_then(|i| built.args.get(i + 1)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(FIT_DEFAULT_MIB);
-                    let room = now_room + spilled + ROOM_EXTRA_MIB;
-                    if room <= FIT_ROOM_MAX {
-                        let mut m = self.memory();
-                        m.fit_room.insert(model.to_string(), room);
+                    let mut m = self.memory();
+                    let known = m.fit_room.get(model).copied();
+                    let used_room = built.args.iter().position(|a| a == "--fit-target").and_then(|i| built.args.get(i + 1)).and_then(|v| v.parse::<u64>().ok());
+                    if known == Some(0) {
+                        // More room was tried before and didn't help: load as it is.
+                    } else if known.is_some() && used_room == known {
+                        // npc, Dec 17: engine 0324 keeps its first plan whatever room it is told to leave, so the same
+                        // spill comes back. One try is enough: it is remembered as no help, and later loads skip it.
+                        m.fit_room.insert(model.to_string(), 0);
                         save_fit_room(&data, &m.fit_room);
                         self.set_memory(m);
-                        self.st.lock().unwrap().notes.push(format!("{model} spilled {spilled} MiB past the card's memory, so it was loaded again leaving {room} MiB free."));
-                        return self.start(cfg, model, o).map(|more| secs + more);
+                        self.st.lock().unwrap().notes.push(format!("{model} spills {spilled} MiB past the graphics card's memory into shared memory, even with more room left free. Replies can be slower until a newer engine fits it."));
+                    } else {
+                        let room = used_room.unwrap_or(FIT_DEFAULT_MIB) + spilled + ROOM_EXTRA_MIB;
+                        if room <= FIT_ROOM_MAX {
+                            m.fit_room.insert(model.to_string(), room);
+                            save_fit_room(&data, &m.fit_room);
+                            self.set_memory(m);
+                            self.st.lock().unwrap().notes.push(format!("{model} spilled {spilled} MiB past the graphics card's memory, so it was loaded again leaving {room} MiB free."));
+                            return self.start(cfg, model, o).map(|more| secs + more);
+                        }
                     }
                 }
                 self.watch(gen, data.clone());
