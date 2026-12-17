@@ -519,7 +519,7 @@ mod tests {
         assert_eq!(js::string_or_empty(s.program.get("path")), "table_1b.py");
         let fields: Map<String, Value> = ["student", "teacher", "countText", "lessons", "work", "out", "report"].iter().map(|k| (k.to_string(), json!(format!("/x/{k}")))).chain(s.clean(None)).collect();
         let a = lab_spec::fill(&s.args, &fields).unwrap();
-        for (flag, want) in [("--student", "/x/student"), ("--teacher", "/x/teacher"), ("--count-text", "/x/countText"), ("--tokens", "2000000"), ("--blocks", "4"), ("--table", "freed"), ("--slots", "0"), ("--free-bar", "0")] {
+        for (flag, want) in [("--student", "/x/student"), ("--teacher", "/x/teacher"), ("--count-text", "/x/countText"), ("--tokens", "2000000"), ("--blocks", "4"), ("--table", "freed"), ("--slots", "0"), ("--free-bar", "0"), ("--pick-by", "jobs"), ("--alphas", "0,0.5,1")] {
             assert!(a.windows(2).any(|w| w[0] == flag && w[1] == want), "{flag}");
         }
     }

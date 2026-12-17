@@ -10,6 +10,7 @@ The test checks the Latin mask, the slot formula, the GGUF keys and tensors, and
 """
 import json
 import os
+import shlex
 import shutil
 import sys
 import tempfile
@@ -175,7 +176,7 @@ def test_slots():
     check(s[2, 0] == want % 11 and s[2, 1] == want % 13 + 11, "the slot matches Lamplight's formula (shared hash, per-head modulus and offset)")
 
 
-def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None):
+def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None, pick_by="kld"):
     import gguf
 
     st, te = os.path.join(tmp, "student.gguf"), os.path.join(tmp, "teacher.gguf")
@@ -189,12 +190,26 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None):
             fh.write(json.dumps({"messages": [{"role": "user", "content": " ".join(rng.choice(words, 40))}]}) + "\n")
     cnt = os.path.join(tmp, "count.txt")
     open(cnt, "w").write(" ".join(rng.choice(words, 3000)))
+    dev, held_out, jobs_cmd = os.path.join(tmp, "dev-jobs.jsonl"), os.path.join(tmp, "jobs.jsonl"), ""
+    if pick_by == "jobs":
+        open(dev, "w").write("".join(json.dumps({"id": f"dev-{i}", "seed": 100 + i}) + "\n" for i in range(4)))
+        open(held_out, "w").write("".join(json.dumps({"id": f"job-{i}", "seed": i}) + "\n" for i in range(4)))
+        # a pretend job runner: passes peak at gate 0.5 and are level from 0.5 to 1, so the tie goes to 0.5
+        runner = os.path.join(tmp, "fake_jobs.py")
+        import gguf
+        gpath = os.path.dirname(os.path.dirname(os.path.abspath(gguf.__file__)))
+        open(runner, "w").write(f"import sys, json\nsys.path.insert(0, {gpath!r})\nimport gguf\n"
+                                "g = [t for t in gguf.GGUFReader(sys.argv[1]).tensors if t.name.endswith('ple2_gate.weight')][0]\n"
+                                "al = float(g.data[0])\n"
+                                "json.dump({'passed': 1 if al < 0.5 else 3, 'run': 4}, open(sys.argv[3], 'w'))\n")
+        jobs_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(runner)} {{model}} {{jobs}} {{out}}"
     work = os.path.join(tmp, "work")
     out = os.path.join(tmp, "out", "taught.gguf")
     rep = os.path.join(tmp, "report.json")
     a = types.SimpleNamespace(student=st, teacher=te, count_text=cnt, lessons=les, tokens=40000, blocks=2, rounds=3, row_ridge=1e-2, proj_ridge=1e-3,
                               alphas="0,0.5,1", free_bar=0.02, work=work, out=out, report=rep, heads=2, ngram=3, slots=slots, chunk=4096, act_max=128,
-                              held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", table=table, table_type="Q8_0", plain_bytes=100_000, engine_args="", teacher_args="", ggml_lib="", seed=0)
+                              held=0.1, ctx=512, cache_gb=cache_gb, ple2_layers="auto", counts="", table=table, table_type="Q8_0", plain_bytes=100_000, engine_args="", teacher_args="", ggml_lib="", seed=0,
+                              pick_by=pick_by, dev_jobs=dev, held_out_jobs=held_out if pick_by == "jobs" else "", jobs_cmd=jobs_cmd)
     if stop_after is not None:  # a first job stops partway, the second goes on from what the first fitted
         fake = Fake(te)
         fake.stop_at = stop_after
@@ -242,6 +257,29 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None):
     check(drop >= 0.2, f"the fit closes the gap to the teacher on the judging half ({drop:.0%} lower drift)")
     check("kept" not in r and all("bar" not in x for x in r["summary"]), "drift is logged, not a verdict")
     check(r["alpha"] > 0, "a gate above 0 is picked")
+    if pick_by == "jobs":
+        check(r["alpha"] == 0.5 and all("passed" in x and "tuneKld" in x for x in r["sweep"]), "the gate is picked by dev-job passes, ties to the smaller scale, drift logged")
+        check(r["table"]["head"][1] == "Dev jobs passed", "the report shows dev-job passes per gate")
+
+
+def test_dev_guard(tmp):
+    held = os.path.join(tmp, "jobs.jsonl")
+    open(held, "w").write(json.dumps({"seed": 1, "id": "a"}) + "\n")
+    dev = os.path.join(tmp, "dev.jsonl")
+    open(dev, "w").write(json.dumps({"id": "a", "seed": 1}) + "\n")  # the same job, keys in another order
+    a = types.SimpleNamespace(dev_jobs=dev, held_out_jobs=held, jobs_cmd="x")
+    try:
+        tb.check_dev_jobs(a)
+        check(False, "a dev job that is also a held-out job stops the run")
+    except SystemExit as e:
+        check("also held-out" in str(e), "a dev job that is also a held-out job stops the run")
+    a.dev_jobs = os.path.join(tmp, "held-out-dev.jsonl")
+    open(a.dev_jobs, "w").write(json.dumps({"id": "b"}) + "\n")
+    try:
+        tb.check_dev_jobs(a)
+        check(False, "a file named like the held-out set is refused")
+    except SystemExit as e:
+        check("looks like the held-out" in str(e), "a file named like the held-out set is refused")
 
 
 if __name__ == "__main__":
@@ -266,6 +304,11 @@ if __name__ == "__main__":
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         test_run(tmp, cache_gb=0, stop_after=PLE2[2])
+        print("-- again, the gate picked by passes on dev jobs (Models, 17 Dec)")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        test_run(tmp, slots=1000, pick_by="jobs")
+        test_dev_guard(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"{'all passed' if not FAILS else f'{len(FAILS)} failed'}")

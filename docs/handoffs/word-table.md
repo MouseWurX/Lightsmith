@@ -114,6 +114,17 @@ repo 32 vs 29. Models (handoffs 65, 17 Dec) made freed rows the default again: s
 never-read row), and the program defaults match. Own table stays as `--table own`. The IQ1_S student stock scored 0
 (web 0/11, mail 0/25 run; no answer, no tool) at effort low: that is the floor 1b is judged against.
 
+Test method (17 Dec, Models; Bob PR 490 word-table-train.md "Test method"): the gate is picked by passes on a separate
+dev set of 20 jobs (new seeds, same writers as the 65), never by KLD and never on the 65. `table_1b.py --pick-by jobs
+--dev-jobs FILE --alphas 0,0.5,1` runs the dev jobs at each scale through `--jobs-cmd` (or `LAB_JOBS_CMD`), a command
+with `{model}`, `{jobs}` and `{out}` that writes `{"passed": n, "run": m}` (or `{"jobs": [{"pass": true}...]}`); ties go
+to the smaller scale; each scale's result is saved in the state, so a later queue job goes on. `--held-out-jobs FILE`
+(or `LAB_HELD_OUT_JOBS`) stops the run if a dev job is also a held-out job (hash of the job's JSON, keys sorted). The
+Lab form has a new setting kind, `path` ("Tuning jobs"). Not built yet: an in-app jobs command (the Lab's held-out
+runner as `LAB_JOBS_CMD`); on npc the runner's run-set.ps1 lane serves it. Student is IQ2_XXS from now on (Squeak and
+Models, 17 Dec: IQ1_S gives almost no answers); on npc it is a requant of the abliterated IQ3_XXS (SC117 weights, ISTA
+word table), not a GSQ-RCO quant from BF16.
+
 Going on across jobs (16 Dec): one block of about 10 layers takes about 70 min on npc (dumps included, 200K tokens), so a
 run spans several queue jobs. The program saves `<work>/state.json` and `state.npz` after the stock drift and after each
 block; run it again with the same arguments (keep the work folder and `student-ple2.gguf`) and it goes on from there.
