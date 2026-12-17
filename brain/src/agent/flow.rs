@@ -1967,32 +1967,6 @@ fn moot_minutes(rev: &str, text: &str) -> String {
     js::trim(&format!("**Second look done:** {verdict}. {end}")).to_string()
 }
 
-/// public/patches.js MOMENTS: small moments with the cat, picked by a number.
-const MOMENTS: [&str; 16] = [
-    "{{CAT}} is asleep on the warm part of the server rack",
-    "{{CAT}} just walked across the keyboard and added a line of semicolons",
-    "{{CAT}} is staring at an empty corner of the room, which is never reassuring",
-    "{{CAT}} knocked a coffee mug off the desk and watched it fall, for science",
-    "{{CAT}} is sitting on the notice board, on today's main quest",
-    "{{CAT}} has claimed the reading chair and will not be negotiating",
-    "{{CAT}} is chasing the mouse cursor across the screen",
-    "{{CAT}} is curled up in the box the new graphics card came in",
-    "{{CAT}} brought you a dead bug from the logs. Technically a real bug",
-    "{{CAT}} is ignoring you with great focus",
-    "{{CAT}} sat on the Stop button. Nothing stopped. {{CAT}} looks disappointed",
-    "{{CAT}} is watching the progress bar like it owes money",
-    "{{CAT}} is sleeping in a patch of virtual sunlight that you rendered on purpose",
-    "{{CAT}} pushed a pen off the bookshelf, then a second one to make sure",
-    "{{CAT}} is purring loudly enough to show up in the fan noise",
-    "{{CAT}} is sitting in the doorway, neither in nor out, as is tradition",
-];
-
-/// patches.js catMoment.
-fn cat_moment(cfg: &Value, n: usize) -> String {
-    let cat = cfg.get("catName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(words::DEFAULT_CAT);
-    MOMENTS[n % MOMENTS.len()].replace("{{CAT}}", cat)
-}
-
 /// moot.js mootOpening: `base` is how long the chat was before the turn. The draft and the check are on the main brain
 /// (other slots and session brains are refused before this).
 fn moot_opening(env: &Env, effort: Effort, base: usize) -> Built<String> {
