@@ -147,6 +147,7 @@ Handoff: [docs/handoffs/no-data-out.md](../../docs/handoffs/no-data-out.md).
 | `engine_install.rs` | `install_overlay`: Lamplight's files on top of llama.cpp's tested build (b12359). |
 | `engine_keeper.rs` | Updates an installed Lamplight that isn't the pinned one. |
 | `engine/args.rs` `be_number`, `settings.rs` `brain_engine_number` | Lamplight's release number from `lamplight-<n>b<base>` (and the older `brain-engine-<n>b<base>`). |
+| `engine/args.rs` `vulkan_build`, `VULKAN_MARGIN_KEY` | Vulkan builds get `LLAMA_GUPPI_MARGIN_MIB=2048` until Lamplight 52 sets it itself. |
 
 ## Instant file search (`file_index/`; route `GET /api/core/find-files`, always on)
 

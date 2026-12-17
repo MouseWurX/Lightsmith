@@ -265,6 +265,16 @@ fn word_in(text: &str, w: &str) -> bool {
         ok(text[..i].chars().last()) && ok(text[i + m.len()..].chars().next())
     })
 }
+/// GUPPI's spare room on the card for Vulkan builds (MiB), until Lamplight 52 sets it itself.
+pub const VULKAN_MARGIN_KEY: &str = "LLAMA_GUPPI_MARGIN_MIB";
+pub const VULKAN_MARGIN_MIB: &str = "2048";
+/// Whether the engine beside `exe` is a Vulkan build (Vulkan's library there and no CUDA one).
+pub fn vulkan_build(exe: &Path) -> bool {
+    let dir = exe.parent().unwrap_or(Path::new("."));
+    let files: Vec<String> = std::fs::read_dir(dir).map(|r| r.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_lowercase()).collect()).unwrap_or_default();
+    let any = |p: &str| files.iter().any(|f| f.contains(p));
+    any("ggml-vulkan") && !any("ggml-cuda")
+}
 /// kvCaps: what the engine's --help offers for the chat memory, checked against what its card files can run.
 pub fn kv_caps(exe: &Path, help: Option<&str>, platform: &str) -> Caps {
     let named = exe.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("llama-server"));
@@ -438,6 +448,12 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
     // test it on npc.
     if f.platform == "win32" && has(&args, "--fit") && !env.contains_key("GGML_CUDA_WDDM_BUDGET") {
         env.insert("GGML_CUDA_WDDM_BUDGET".into(), "1".into());
+    }
+    // Lamplight 51 (Dec 17): on Vulkan the card's free-memory report runs low, so GUPPI keeps 2 GiB back when it fits
+    // the brain to the card. Lamplight 52 (its PR 132) does this itself; until then the launcher sets the key. A value
+    // already set wins.
+    if vulkan_build(exe) && !env.contains_key(VULKAN_MARGIN_KEY) {
+        env.insert(VULKAN_MARGIN_KEY.into(), VULKAN_MARGIN_MIB.into());
     }
     let prof = mem.profile.clone();
     let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
@@ -716,6 +732,20 @@ pub fn pick_exe(configured: &str, agent_dir: &Path, brain_engine: Option<bool>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vulkan_build_is_told_apart_from_a_cuda_one() {
+        let d = std::env::temp_dir().join(format!("ls-vk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let exe = d.join("llama-server.exe");
+        assert!(!vulkan_build(&exe));
+        std::fs::write(d.join("ggml-vulkan.dll"), b"").unwrap();
+        assert!(vulkan_build(&exe));
+        std::fs::write(d.join("ggml-cuda.dll"), b"").unwrap();
+        assert!(!vulkan_build(&exe));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn the_build_comes_from_the_engines_version_when_no_marker_names_it() {
