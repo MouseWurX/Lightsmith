@@ -1,4 +1,4 @@
-// Forms for settings that hold more than one value: personality, presets, house style, cleanup rules, linked devices
+// Forms for settings that hold more than one value: presets, house style, cleanup rules, linked devices
 // and the like. Each form is described in JSON (pages/settings/forms.json, documented in pages/settings/FORMS.md) and
 // edits a copy of the setting; nothing is sent until Save. The form draws as a dialog over the settings window.
 //
@@ -638,12 +638,12 @@ mod tests {
 
     #[test]
     fn defaults_fill_gaps_and_restore() {
-        let spec = json!({ "fields": [], "defaults": { "wit": 2, "puns": 2 } });
-        let mut f = Form::new("personality", spec, Some(json!({ "wit": 4 })), "/api/settings");
-        assert_eq!(f.value, json!({ "wit": 4, "puns": 2 }));
+        let spec = json!({ "fields": [], "defaults": { "a": 2, "b": 2 } });
+        let mut f = Form::new("example", spec, Some(json!({ "a": 4 })), "/api/settings");
+        assert_eq!(f.value, json!({ "a": 4, "b": 2 }));
         assert!(!f.dirty());
         f.restore_defaults();
-        assert_eq!(f.value, json!({ "wit": 2, "puns": 2 }));
+        assert_eq!(f.value, json!({ "a": 2, "b": 2 }));
         assert!(f.dirty());
     }
 }

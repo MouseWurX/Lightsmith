@@ -106,25 +106,28 @@ fn strip_from_tags(t: &str) -> String {
     }
 }
 
-/// persona.js systemPrompt, with no personality dials (check_settings refuses them).
+/// persona.js systemPrompt without Bob's flavour (house.rs persona edits: no backstory jokes, pun names, workspace, cat,
+/// look or pet words). Personality dials and the cat's name are never read: Lightsmith has neither.
 pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>) -> String {
     let cfg = &env.cfg;
     let backstory = backstory(env);
     let about = about(env);
-    let cat = cfg.get("catName").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(words::DEFAULT_CAT);
     let core = replace_first(words::CORE, "{{BACKSTORY}}", if backstory.trim().is_empty() { words::DEFAULT_BACKSTORY } else { backstory.trim() });
     let core = replace_first(&core, "{{ABOUT}}", &if about.is_empty() { String::new() } else { format!("{} ", about.trim()) });
-    let core = replace_first(&core, "{{CAT}}", cat);
     let mut parts = vec![core];
     if hat.is_none() {
         parts.push(words::LOOK_DEFAULT.to_string());
     }
     parts.push(match hat {
-        Some(Hat::Reviewer) => words::HAT_REVIEWER.replacen("{{COPY}}", &copy.map(|c| format!("you go by {c}")).unwrap_or_else(|| "a copy of Bob".into()), 1),
+        Some(Hat::Reviewer) => words::HAT_REVIEWER.to_string(),
         None => words::FRONT_DESK.to_string(),
     });
     parts.push(format!("Current date and time for {{{{USER}}}}: {now}."));
-    let text = parts.join("\n\n").replace("{{USER}}", &who(cfg));
+    // The edits go on before the markers are filled, so a user's name never stops them matching.
+    let text = super::house::persona(&parts.join("\n\n"));
+    let text = replace_first(&text, "{{CAT}}", words::DEFAULT_CAT);
+    let text = replace_first(&text, "{{COPY}}", &copy.map(|c| format!("you go by {c}")).unwrap_or_else(|| "a copy of Bob".into()));
+    let text = text.replace("{{USER}}", &who(cfg));
     let memory = memory(env);
     // Node names the user here as the setting holds it (`user` with a default of "the user" only when it is unset).
     let user = match cfg.get("userName").and_then(Value::as_str) {
@@ -158,7 +161,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     if super::run_tools::web_on(cfg) {
         prompt += &format!("\n\n{}", words::LINK_PROMPT);
     } else {
-        prompt += &super::house::reword(&fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK }));
+        prompt += &fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK });
     }
     // A family's hidden tools are never named to it (tool-sets.js): every family this slice builds for hides
     // ask_specialist (Qwen), so its lines go; Qwen also hides pick_session, so no session line.
@@ -200,9 +203,9 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
     let missing: Vec<&str> = [(!can.pictures, "make pictures"), (!can.video, "make video clips"), (!can.music, "make music"), (!can.sfx, "make sound effects"), (!can.hearing, "hear voice input")].into_iter().filter(|(m, _)| *m).map(|(_, s)| s).collect();
     if desk_on && !missing.is_empty() {
         let hearing = if missing.contains(&"hear voice input") { " For hearing, call offer_setup with \"hearing\"." } else { "" };
-        return Ok(format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", ")));
+        return Ok(super::house::reword(&format!("{prompt}\n\nNot set up on this replicant matrix yet: {}. When {who} asks for one of these, still call its tool (make_image, make_video, make_music, make_sound) with a good prompt: the app then shows a Set it up card with the size, and carries on with the job by itself once it's set up. Never call it an error and don't send them to menus.{hearing}", missing.join(", "))));
     }
-    Ok(prompt)
+    Ok(super::house::reword(&prompt))
 }
 
 /// /\b<phrase>\b/ on one line (ASCII word edges, as JS).

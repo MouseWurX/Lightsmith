@@ -1474,13 +1474,13 @@ impl Turn<'_> {
             return Ok(());
         }
         if js_len(&draft) < 200 && used.is_empty() {
-            self.driver.event(json!({ "type": "announce", "text": "Short reply, so the moot skipped the second look." }));
+            self.driver.event(json!({ "type": "announce", "text": "Short reply, so the second look was skipped." }));
             return Ok(());
         }
         let rev = hats::reviewer_name(self.env)?;
         if non_answer(&draft, &used) {
             // Nothing to check: said plainly instead of approving it.
-            let end = format!("🛰 **Moot over:** the answer came out as a tool step ({}), not an answer, so there was nothing to check. Result: not finished. Ask me again.", js::slice(js::trim(&draft), 80));
+            let end = format!("**Second look done:** the answer came out as a tool step ({}), not an answer, so there was nothing to check. Result: not finished. Ask me again.", js::slice(js::trim(&draft), 80));
             self.driver.event(json!({ "type": "token", "text": format!("\n\n{end}") }));
             self.msgs.push(json!({ "role": "assistant", "content": end, "moot": "minutes" }));
             return Ok(());
@@ -1489,7 +1489,7 @@ impl Turn<'_> {
         let tool_text: String = added.iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap_or("")).collect::<Vec<_>>().join("\n");
         self.driver.event(json!({ "type": "token", "text": "\n\n---\n**Second look:**\n\n" }));
         let text = self.reviewer(&hats::check_task(&self.text, &who), Think::High, None, false)?;
-        self.msgs.push(json!({ "role": "assistant", "content": format!("{rev}, second look: {text}"), "moot": "check" }));
+        self.msgs.push(json!({ "role": "assistant", "content": format!("Second look: {text}"), "moot": "check" }));
         if jsre::test(r"corrected answer:", "i", &text) {
             return unsupported("a reviewer's corrected answer (moot.js offTopicFix and weakFix, and the answer it replaces)");
         }
@@ -1732,7 +1732,7 @@ fn solo_minutes(max: bool, rounds: &[Round]) -> String {
         String::new()
     };
     let words = if words.is_empty() { "nothing to check".to_string() } else { words.join(" · ") };
-    js::trim(&format!("🛰 **{}:** {words}. {end}", if max { "Maximus" } else { "Magnus" })).to_string()
+    js::trim(&format!("**{}:** {words}. {end}", if max { "Max effort" } else { "High effort" })).to_string()
 }
 
 /// solo-effort.js notHappy: what the reply says it is not happy with, at most 600 characters.
@@ -1747,8 +1747,9 @@ fn not_happy(text: &str) -> String {
 fn moot_minutes(rev: &str, text: &str) -> String {
     let ok = looks_right(text);
     let verdict = if ok { "looks right" } else if jsre::test("needs fixes", "i", text) { "needs fixes" } else { "no clear verdict" };
-    let end = if ok { "Result: checked, nothing open.".to_string() } else { format!("Result: not finished. {rev}'s points above are still open.") };
-    js::trim(&format!("🛰 **Moot over:** {rev} checked: {verdict}. {end}")).to_string()
+    let _ = rev;
+    let end = if ok { "Result: checked, nothing open.".to_string() } else { "Result: not finished. The review's points above are still open.".to_string() };
+    js::trim(&format!("**Second look done:** {verdict}. {end}")).to_string()
 }
 
 /// public/patches.js MOMENTS: small moments with the cat, picked by a number.
@@ -1782,17 +1783,17 @@ fn cat_moment(cfg: &Value, n: usize) -> String {
 fn moot_opening(env: &Env, effort: Effort, base: usize) -> Built<String> {
     let rev = hats::reviewer_name(env)?;
     let model = env.cfg.pointer("/models/bob").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("the main brain");
-    let cat = if base.is_multiple_of(3) { format!(" {}.", cat_moment(&env.cfg, base)) } else { String::new() };
+    let _ = (rev, base);
     let extra = if effort == Effort::Extreme { ", and for code also checks the research and the plan before anything changes" } else { "" };
-    Ok(format!("🛰 Bob calls a moot in The Idle Process. He drafts on the big brain ({model}), then {rev} checks it ({model}){extra}. Slower, more careful.{cat}"))
+    Ok(format!("Second look: a draft on {model}, then a review on {model}{extra}. Slower, more careful."))
 }
 
 /// solo-effort.js soloOpening.
 fn solo_opening(max: bool) -> &'static str {
     if max {
-        "🛰 Maximus: thinking on throughout. I plan in small jobs, check the plan, do each job on its own, then check the whole thing. Slowest."
+        "Max effort: a plan in small jobs, a check of the plan, each job on its own, then a check of the whole. Slowest."
     } else {
-        "🛰 Magnus: I plan, do the steps, then check my own work and improve it once."
+        "High effort: a plan, the steps, then a review of the work and one round of improvements."
     }
 }
 
