@@ -76,7 +76,13 @@ Everyday refusals lifted (after e37c9e4). Each of these stopped a whole chat tur
   beginning") answered every turn with an engine error. Now the request is sent once more with later system notes
   folded into user notes, and that brain keeps them folded (request.rs fold_system, mid_system_refused; live.rs
   no_mid_system; system-notes.js foldSystem). Bob also reads /props up front; that read is not ported.
-Unit tests: agent::zone_tests, agent::file_error_tests, agent::fold_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
+- Card spill (npc, Dec 15: Qwen3.8 27B GSQ at 32K context spilled 628-712 MiB into shared memory). The launcher
+  (engine/args.rs build_args) now sets GGML_CUDA_WDDM_BUDGET=1 on Windows with --fit (a setting of 0 keeps it off),
+  and engine/server.rs reads the engine's "spilled N MiB into shared memory" line after a load: the brain loads once
+  more with --fit-target raised by N + 256 MiB (from 1024), kept per brain in the data folder's
+  engine-fit-room.json (Bob's guppi-calibrate.js fitTargetMiB). Unproven in our lab until the npc rerun. Stepping the
+  cache to q4 instead is asked of Lamplight (handoffs issue 67).
+Unit tests: engine::server::spill_tests, agent::zone_tests, agent::file_error_tests, agent::fold_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
 a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 
 ## Still to port (in this order unless the owner says otherwise)

@@ -73,6 +73,9 @@ pub struct Memory {
     /// A step that left the card short before, per brain.
     pub cond_cap: BTreeMap<String, u64>,
     pub profile: Option<Profile>,
+    /// Room (MiB) the engine's fit leaves free on the card, per brain, after a load spilled past the card into shared
+    /// memory (server.rs spill check; Bob's GUPPI calibrate does the same with fitTargetMiB). Kept in the data folder.
+    pub fit_room: BTreeMap<String, u64>,
     pub speeds: Option<Speeds>,
     /// The second server's threads (llamacpp.js besideThreads), set only on the engine beside the main one. It takes
     /// the place of every other thread choice, as Node's role check comes first.
@@ -422,6 +425,19 @@ pub fn build_args(cfg: &Value, model: &str, ctx: Option<u64>, cpu: bool, card: O
         args.extend(sv(&["--fit", "on"]));
     } else if !has(&args, "-ngl") {
         args.extend(sv(&["-ngl", "999"]));
+    }
+    // Lightsmith (Dec 17): a brain that spilled past the card before gets the room it was short, so the fit leaves it.
+    if has(&args, "--fit") && !has_any(&args, &["--fit-target", "-fitt"]) {
+        if let Some(room) = mem.fit_room.get(model) {
+            args.extend(["--fit-target".into(), room.to_string()]);
+        }
+    }
+    // Windows lends the card's memory out past what is free and spills the rest into shared memory (slow) instead of
+    // failing, so the fit plans by Windows' own budget for the card (Lamplight patch 0068, GGML_CUDA_WDDM_BUDGET; an
+    // engine without the patch ignores the key). A setting of 0 keeps it off. Unproven in our lab, as we have yet to
+    // test it on npc.
+    if f.platform == "win32" && has(&args, "--fit") && !env.contains_key("GGML_CUDA_WDDM_BUDGET") {
+        env.insert("GGML_CUDA_WDDM_BUDGET".into(), "1".into());
     }
     let prof = mem.profile.clone();
     let step_flags = ["-b", "-ub", "--batch-size", "--ubatch-size"];
