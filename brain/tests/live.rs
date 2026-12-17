@@ -319,7 +319,31 @@ impl lightsmith_brain::agent::office_hand::OfficeRun for FakeOffice {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(&p, lightsmith_brain::crypto::base64_decode(m["base64"].as_str().unwrap_or(""))).unwrap();
         }
-        Ok(lightsmith_brain::agent::office_hand::Done { code: Some(0), stdout: rec["out"].as_str().unwrap_or("").to_string(), stderr: String::new() })
+        // The helper's JSON answer holds the recording's paths with the test home put in; on Windows that home has
+        // backslashes, which aren't JSON escapes, so they go in as "/" (a path Windows takes as well).
+        let out: String = {
+            let raw: Vec<char> = rec["out"].as_str().unwrap_or("").chars().collect();
+            let mut o = String::new();
+            let mut i = 0;
+            while i < raw.len() {
+                if raw[i] == '\\' {
+                    match raw.get(i + 1) {
+                        Some(c) if "\"\\/bfnrtu".contains(*c) => {
+                            o.push(raw[i]);
+                            o.push(*c);
+                            i += 2;
+                            continue;
+                        }
+                        _ => o.push('/'),
+                    }
+                } else {
+                    o.push(raw[i]);
+                }
+                i += 1;
+            }
+            o
+        };
+        Ok(lightsmith_brain::agent::office_hand::Done { code: Some(0), stdout: out, stderr: String::new() })
     }
 
     fn program(&self, exe: &str, _args: &[String], _env: &[(String, String)], _stop: &std::sync::atomic::AtomicBool, _timeout: Duration) -> Result<lightsmith_brain::agent::office_hand::Done, lightsmith_brain::agent::office_hand::Cut> {
