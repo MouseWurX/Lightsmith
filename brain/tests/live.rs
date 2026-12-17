@@ -303,7 +303,17 @@ impl lightsmith_brain::agent::office_hand::OfficeRun for FakeOffice {
         let mut n = self.next.lock().unwrap();
         let Some(rec) = self.ran.get(*n) else { panic!("an office job the recording hasn't: {job}") };
         *n += 1;
-        assert_eq!(job, &rec["job"], "office job {} differs from Node's", *n);
+        // The recording was made on Linux, where its home folder's path joins with "/"; on Windows Lightsmith joins
+        // with "\\" as Node does there. Paths are compared with one kind of slash.
+        fn slashes(v: &Value) -> Value {
+            match v {
+                Value::String(s) => Value::String(s.replace('\\', "/")),
+                Value::Array(a) => Value::Array(a.iter().map(slashes).collect()),
+                Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), slashes(v))).collect()),
+                other => other.clone(),
+            }
+        }
+        assert_eq!(slashes(job), slashes(&rec["job"]), "office job {} differs from Node's", *n);
         for m in rec["made"].as_array().into_iter().flatten() {
             let p = PathBuf::from(m["path"].as_str().unwrap_or(""));
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
