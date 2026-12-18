@@ -661,11 +661,11 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
     slot_id = np.full(per * H, -1, np.int64)
     rep["blocks"] = list(st.get("blocks", [])) if st else []
     if rep["blocks"] and os.path.exists(state_npz):
-        z = np.load(state_npz)
-        slot_id, fitter.rows, fitter.head = z["slot_id"], z["rows"], z["head"]
-        for l in ple:
-            if f"p{l}" in z:
-                fitter.proj[l] = z[f"p{l}"]
+        with np.load(state_npz) as z:  # closed at once: Windows can't replace or remove an open file
+            slot_id, fitter.rows, fitter.head = np.array(z["slot_id"]), np.array(z["rows"]), np.array(z["head"])
+            for l in ple:
+                if f"p{l}" in z:
+                    fitter.proj[l] = np.array(z[f"p{l}"])
     else:
         rep["blocks"] = []
     est_gb = a.tokens * (1 - a.held) * (len(ple) / nb) * s["n_embd"] * 2 / 1e9
@@ -716,11 +716,13 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
         def gen():
             for k in range(len(chunks)):
                 f_ = os.path.join(cache_dir, f"c{k:03d}.npz")
-                z = np.load(f_) if cached and os.path.exists(f_) else None
-                if z is not None and "slots" in z:  # an older program's cache (rows, not slots) is read again
-                    sl = z["slots"]
-                    out = {l: z[f"r{l}"].astype(np.float32) for l in blk}
-                else:
+                sl = None
+                if cached and os.path.exists(f_):
+                    with np.load(f_) as z:
+                        if "slots" in z:  # an older program's cache (rows, not slots) is read again
+                            sl = np.array(z["slots"])
+                            out = {l: z[f"r{l}"].astype(np.float32) for l in blk}
+                if sl is None:
                     out, sl = targets(k)
                     if cached:  # written whole, then renamed, so a job stopped mid-write leaves no half file
                         tmp_ = f_ + ".part.npz"

@@ -130,7 +130,8 @@ class Fake:
             np.save(fh, self._final(model, text))
 
     def kld(self, model, text, base):
-        return float(((self._final(model, text) - np.load(base)) ** 2).mean())
+        with open(base, "rb") as fh:
+            return float(((self._final(model, text) - np.load(fh)) ** 2).mean())
 
     stop_at = None  # a pretend time limit: the first dump that reads this layer stops the job
 
