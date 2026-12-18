@@ -83,11 +83,13 @@ async function recordCase(name, c) {
       // <HOME> in a seeded file is the temp folder (a list that names a file by its full path).
       fs.writeFileSync(f, (typeof body === 'string' ? body : JSON.stringify(body, null, 2)).split('<HOME>').join(tmp));
       // Dated at the case's clock, so a replay can date them the same (list_folder shows each file's day).
-      const at = new Date(Date.parse(c.clock || cases.clock));
+      // filesAt: an older day for the seeded files (Tidy leaves files from the last two minutes alone).
+      const at = new Date(Date.parse(c.filesAt || c.clock || cases.clock));
       fs.utimesSync(f, at, at);
     }
     const log = path.join(tmp, 'requests.jsonl');
     const webLog = path.join(tmp, 'web.jsonl');
+    const officeLog = path.join(tmp, 'office.jsonl');
     const clock = path.join(tmp, 'clock');
     fs.writeFileSync(clock, String(Date.parse(c.clock || cases.clock)));
     const port = await freePort();
@@ -97,7 +99,8 @@ async function recordCase(name, c) {
         BOB_CONFIG: path.join(tmp, 'config.json'), BOB_AGENT_DIR: home, BOB_OLLAMA_URL: 'http://127.0.0.1:9', BOB_PORT: String(port),
         LS_PROMPT_LOG: log, LS_MOCK_REPLIES: JSON.stringify(c.replies || []).split('<HOME>').join(JSON.stringify(tmp).slice(1, -1)), LS_CLOCK_FILE: clock, LS_CLOCK_STEP_MS: String(c.clockStepMs || 0), LS_RAM_TOTAL: String(RAM_TOTAL), LS_RAM_FREE: String(RAM_FREE), BOB_FREE_MEM_GB: String(RAM_FREE / 1024 ** 3),
         ...(c.hardware ? { LS_NO_GPU: '1', LS_DISK_FREE: String(Math.round(c.hardware.freeGB * 1e9)) } : {}),
-        ...(c.web ? { LS_FAKE_WEB: JSON.stringify(c.web), LS_WEB_LOG: webLog } : {})
+        ...(c.web ? { LS_FAKE_WEB: JSON.stringify(c.web), LS_WEB_LOG: webLog } : {}),
+        ...(c.office ? { LS_OFFICE_LOG: officeLog } : {})
       },
       stdio: ['ignore', 'pipe', process.env.LS_VERBOSE ? 'inherit' : 'ignore']
     });
@@ -251,7 +254,9 @@ async function recordCase(name, c) {
     const keepMsg = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => ['role', 'content', 'tool_calls', 'tool_name', 'tool_call_id', 'hidden', 'text', 'moot', 'step'].includes(k)));
     // homeLen: the temp folder's length, so a replay can use a home of the same length (a step's size counts its text).
     const webAsked = c.web && fs.existsSync(webLog) ? fs.readFileSync(webLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : undefined;
-    const out = { ...scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests, ...(webAsked ? { webAsked } : {}) }, tmp), homeLen: tmp.length };
+    // officeRan: each LibreOffice job in order (fake-pc.mjs), so a replay answers the same without LibreOffice.
+    const officeRan = c.office && fs.existsSync(officeLog) ? fs.readFileSync(officeLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : undefined;
+    const out = { ...scrub({ case: name, ...c, turns, chats: chats.map((list) => list.map(keepMsg)), requests, ...(webAsked ? { webAsked } : {}), ...(officeRan ? { officeRan } : {}) }, tmp), homeLen: tmp.length };
     fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify(out, null, 2) + '\n');
     console.log(`${name}: ${requests.length} request(s)`);
   } finally {

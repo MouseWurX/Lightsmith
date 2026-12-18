@@ -9,7 +9,7 @@
 // copied as written and run through jsre.rs, so they match what his do. tests/checks.rs compares each exported check
 // with Node's answers on a list of sentences (tests/golden/checks.json, made by tests/prompts/gen-checks.mjs).
 
-use super::jsre::{all, first, js, replace, test};
+use super::jsre::{all, first, js, replace, replace_js, test};
 use crate::js as jsx;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -1403,7 +1403,23 @@ pub fn call_key(name: &str, args: &Value) -> String {
         Value::Null => json!({}),
         v => v.clone(),
     };
-    format!("{name}|{}", serde_json::to_string(&a).unwrap_or_default())
+    format!("{name}|{}", serde_json::to_string(&norm_args(&a)).unwrap_or_default())
+}
+
+/// Bob PR 489 (Milestone 8, brain-words.js normArgs): the repeat guard keys on the whole call, with keys in order and
+/// spaces folded, so three different scripts run with one program are three keys, while three identical calls (any
+/// key order or spacing) are one key and stop on the third.
+pub fn norm_args(a: &Value) -> Value {
+    match a {
+        Value::Array(x) => Value::Array(x.iter().map(norm_args).collect()),
+        Value::Object(o) => {
+            let mut keys: Vec<&String> = o.keys().collect();
+            keys.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+            Value::Object(keys.into_iter().map(|k| (k.clone(), norm_args(&o[k]))).collect())
+        }
+        Value::String(s) => Value::String(s.split_whitespace().collect::<Vec<_>>().join(" ")),
+        v => v.clone(),
+    }
 }
 
 /// loop-help.js nearKey: "moon size" and "size of the moon?" are the same search.
@@ -1798,14 +1814,48 @@ pub fn bounce_text(name: &str, problems: &[String], args: &Value, example: &str)
 /// loop-help.js fixCalls for calls whose names are Bob's tools (`schema` gives a tool's parameters, None when Bob has
 /// no such tool; a misspelt or other-named tool is refused by the caller). Sets "bounce" on a call that can't run as it
 /// is and mends its arguments in place.
-pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, bounced: &mut HashMap<String, usize>) -> Result<(), String> {
+pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, names: &[String], bounced: &mut HashMap<String, usize>) -> Result<(), String> {
     for call in calls.iter_mut() {
+        // Item 210: a call cut off at the length limit never runs; one line goes back.
+        if call.as_object_mut().and_then(|o| o.remove("cut")).is_some() {
+            call["bounce"] = json!(cut_call(call.pointer("/function/name").and_then(Value::as_str).unwrap_or("")));
+        }
+        if call.get("bounce").is_some() {
+            continue;
+        }
         let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or("").to_string();
-        let trimmed = trim(&name).to_string();
+        let mut trimmed = trim(&name).to_string();
         if trimmed != name {
             call["function"]["name"] = json!(trimmed);
         }
-        let Some(params) = schema(&trimmed) else { return Err(format!("a call to {trimmed}, which isn't one of Bob's tools here (loop-help.js nearName and the tool aliases)")) };
+        // TOOL_ALIASES: another agent's name for one of these tools runs that tool, its inputs put in its shape.
+        if schema(&trimmed).is_none() {
+            if let Some((to, args)) = alias_call(&trimmed, call.pointer("/function/arguments").unwrap_or(&Value::Null)) {
+                if schema(to).is_some() {
+                    call["function"]["name"] = json!(to);
+                    call["function"]["arguments"] = args;
+                    call["fixed"] = json!([format!("{trimmed} → {to}")]);
+                    trimmed = to.to_string();
+                }
+            }
+        }
+        if schema(&trimmed).is_none() {
+            let near = near_name(&trimmed, names);
+            // A call that's only spelled wrong ("Read_File", "readfile") just runs; anything else gets the near name back.
+            match near {
+                Some(n) if squash_key(n) == squash_key(&trimmed) && schema(n).is_some() => {
+                    call["fixed"] = json!([format!("{trimmed} → {n}")]);
+                    call["function"]["name"] = json!(n);
+                    trimmed = n.to_string();
+                }
+                _ => {
+                    let shown = if trimmed.is_empty() { "(no name)" } else { trimmed.as_str() };
+                    call["bounce"] = json!(format!("(Not run: there's no tool called {shown}.{} Use one of the tools you were given.)", near.map(|n| format!(" Did you mean {n}?")).unwrap_or_default()));
+                    continue;
+                }
+            }
+        }
+        let Some(params) = schema(&trimmed) else { return Err(format!("a call to {trimmed}, which isn't one of Bob's tools here")) };
         let Some(params) = params.get("parameters").cloned().filter(|p| !p.is_null()) else { continue };
         let raw = call.pointer("/function/arguments").cloned().unwrap_or(json!({}));
         let (args, fixed, problems) = check_args(&params, &raw);
@@ -1815,16 +1865,229 @@ pub fn fix_calls(calls: &mut [Value], schema: &dyn Fn(&str) -> Option<Value>, bo
             let example = if n >= 2 { example_call(&trimmed, &params) } else { String::new() };
             call["bounce"] = json!(bounce_text(&trimmed, &problems, &args, &example));
         } else if !fixed.is_empty() {
-            call["fixed"] = json!(fixed);
+            let mut all: Vec<Value> = call.get("fixed").and_then(Value::as_array).cloned().unwrap_or_default();
+            all.extend(fixed.into_iter().map(Value::from));
+            call["fixed"] = Value::Array(all);
         }
         call["function"]["arguments"] = args;
     }
     Ok(())
 }
 
+/// hang-guard.js CUT_REPLY_NOTE: under a reply that stopped at the length limit (never sent to the brain).
+pub const CUT_REPLY_NOTE: &str = "This answer hit the length limit and stopped there. Say \"go on\" for the rest.";
+
+/// hang-guard.js CUT_CALL.
+pub fn cut_call(name: &str) -> String {
+    format!("(Not run: your reply hit the length limit and this {} call was cut off part way. Send it again, shorter; split big text into smaller pieces.)", if name.is_empty() { "tool" } else { name })
+}
+
+/// loop-help.js repairJson: broken JSON the way small brains write it (code fences, a stray comma, single quotes, keys
+/// with no quotes, Python's True/False/None, a real line break inside a string, text around it, a missing closing
+/// brace). An object, or None.
+pub fn repair_json(raw: &str) -> Option<Value> {
+    let try_parse = |t: &str| serde_json::from_str::<Value>(t).ok().filter(Value::is_object);
+    let mut s = raw.trim().to_string();
+    if s.is_empty() {
+        return Some(json!({}));
+    }
+    if let Some(o) = try_parse(&s) {
+        return Some(o);
+    }
+    s = replace(r"^```(?:json|javascript|js)?\s*", "i", &s, "");
+    s = trim(&replace(r"```\s*$", "", &s, "")).to_string();
+    let (a, b) = (s.find('{'), s.rfind('}'));
+    match (a, b) {
+        (Some(a), Some(b)) if b > a => s = s[a..=b].to_string(),
+        (Some(a), _) => s = format!("{}}}", &s[a..]),
+        _ => {}
+    }
+    if let Some(o) = try_parse(&s) {
+        return Some(o);
+    }
+    let mut out = String::new();
+    let (mut in_str, mut quote, mut esc) = (false, '"', false);
+    for ch in s.chars() {
+        if in_str {
+            if esc {
+                out.push(ch);
+                esc = false;
+                continue;
+            }
+            match ch {
+                '\\' => {
+                    out.push(ch);
+                    esc = true;
+                }
+                c if c == quote => {
+                    in_str = false;
+                    out.push('"');
+                }
+                '\n' => out.push_str("\\n"),
+                '\r' => {}
+                '\t' => out.push_str("\\t"),
+                '"' if quote == '\'' => out.push_str("\\\""),
+                c => out.push(c),
+            }
+        } else if ch == '"' || ch == '\'' {
+            in_str = true;
+            quote = ch;
+            out.push('"');
+        } else {
+            out.push(ch);
+        }
+    }
+    if in_str {
+        out.push('"');
+    }
+    let mut s = replace_js(r"([{,]\s*)([A-Za-z_][\w-]*)\s*:", "g", &out, "$1\"$2\":");
+    s = replace(r":\s*True\b", "g", &s, ": true");
+    s = replace(r":\s*False\b", "g", &s, ": false");
+    s = replace(r":\s*None\b", "g", &s, ": null");
+    s = replace_js(r",\s*([}\]])", "g", &s, "$1");
+    let opens = s.chars().filter(|c| *c == '{' || *c == '[').count();
+    let closes = s.chars().filter(|c| *c == '}' || *c == ']').count();
+    if opens > closes {
+        s.push_str(&"}".repeat(opens - closes));
+    }
+    try_parse(&s)
+}
+
+fn lev(a: &[char], b: &[char]) -> usize {
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut cur = vec![i; b.len() + 1];
+        for j in 1..=b.len() {
+            cur[j] = (prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + usize::from(a[i - 1] != b[j - 1]));
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+/// loop-help.js nearName: the closest real tool name for one that doesn't exist ("readfile", "search_web").
+pub fn near_name<'a>(name: &str, names: &'a [String]) -> Option<&'a str> {
+    let n = squash_key(name);
+    if n.is_empty() {
+        return None;
+    }
+    if let Some(x) = names.iter().find(|x| squash_key(x) == n) {
+        return Some(x);
+    }
+    let lower = name.to_lowercase();
+    let words: Vec<&str> = lower.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| w.len() > 2).collect();
+    let nc: Vec<char> = n.chars().collect();
+    let (mut best, mut score) = (None, 0.0f64);
+    for x in names {
+        let xs: Vec<char> = squash_key(x).chars().collect();
+        let mut s = 1.0 - lev(&nc, &xs) as f64 / nc.len().max(xs.len()) as f64;
+        let xl = x.to_lowercase();
+        let xw: Vec<&str> = xl.split('_').collect();
+        let shared = words.iter().filter(|w| xw.iter().any(|y| y == *w || y.starts_with(**w) || w.starts_with(*y))).count();
+        if !words.is_empty() {
+            s = s.max(shared as f64 / words.len().max(xw.len()) as f64);
+        }
+        if s > score {
+            score = s;
+            best = Some(x.as_str());
+        }
+    }
+    if score >= 0.6 {
+        best
+    } else {
+        None
+    }
+}
+
+/// loop-help.js TOOL_ALIASES: names other agents use for these tools (Qwen's coding agent: read_file, write_file,
+/// replace, list_directory, web_fetch, grep_search), with the inputs put in this tool's shape.
+pub fn alias_call(name: &str, raw: &Value) -> Option<(&'static str, Value)> {
+    let a = match raw {
+        Value::String(t) => repair_json(t).unwrap_or_else(|| json!({})),
+        Value::Object(_) => raw.clone(),
+        _ => json!({}),
+    };
+    let get = |keys: &[&str]| keys.iter().find_map(|k| a.get(*k).filter(|v| !v.is_null()).cloned());
+    Some(match name.to_lowercase().as_str() {
+        "run_program" | "run_shell_command" | "execute_command" => {
+            if a.get("cmd").is_some() {
+                ("run_command", a)
+            } else {
+                let line = get(&["command", "program"]).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let parts: Vec<String> = all(r#""[^"]*"|'[^']*'|\S+"#, "g", &line).into_iter().filter_map(|m| m[0].clone().map(|x| x.1)).map(|x| replace_js(r#"^(["'])([\s\S]*)\1$"#, "", &x, "$2")).collect();
+                let mut o = a.clone();
+                o["cmd"] = json!(parts.first().cloned().unwrap_or_default());
+                if o.get("args").is_none() {
+                    o["args"] = json!(parts.iter().skip(1).collect::<Vec<_>>());
+                }
+                ("run_command", o)
+            }
+        }
+        "read_dir" | "list_directory" => ("list_folder", a),
+        "move_files" | "move_file" => {
+            let paths = match get(&["paths", "source", "sources", "from"]) {
+                Some(Value::Array(v)) => v,
+                Some(v) => vec![v],
+                None => Vec::new(),
+            };
+            ("file_hands", json!({ "action": "move", "paths": paths, "to": get(&["to", "destination", "dest"]).unwrap_or(Value::Null) }))
+        }
+        "read_text_file" => ("read_file", a),
+        "write_to_file" => ("write_file", a),
+        "replace" => ("edit_file", json!({ "path": get(&["path", "file_path"]), "find": get(&["find", "old_string"]), "replace": get(&["replace", "new_string"]) })),
+        "web_fetch" => ("fetch_page", a),
+        "grep_search" => ("search_files", a),
+        "open_application" => ("open_app", a),
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn broken_call_json_is_mended_where_that_is_sure() {
+        assert_eq!(repair_json(r#"{"path": "a.txt"}"#), Some(json!({ "path": "a.txt" })));
+        assert_eq!(repair_json("```json\n{path: 'a.txt', big: True,}\n```"), Some(json!({ "path": "a.txt", "big": true })));
+        assert_eq!(repair_json("{\"text\": \"line one\nline two\""), Some(json!({ "text": "line one\nline two" })));
+        assert_eq!(repair_json("   "), Some(json!({})));
+        assert_eq!(repair_json("no json here"), None);
+    }
+
+    #[test]
+    fn a_wrong_tool_name_runs_the_right_tool_or_goes_back() {
+        let names: Vec<String> = ["read_file", "list_folder", "web_search", "edit_file", "fetch_page"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(near_name("Read_File", &names), Some("read_file"));
+        assert_eq!(near_name("search_web", &names), Some("web_search"));
+        assert_eq!(near_name("bake_cake", &names), None);
+        let schema = |n: &str| names.iter().any(|x| x == n).then(|| json!({ "name": n, "parameters": { "type": "object", "properties": { "path": { "type": "string" }, "find": { "type": "string" }, "replace": { "type": "string" } } } }));
+        let mut calls = vec![
+            json!({ "id": "a", "function": { "name": "readfile", "arguments": { "path": "x" } } }),
+            json!({ "id": "b", "function": { "name": "replace", "arguments": { "file_path": "x", "old_string": "1", "new_string": "2" } } }),
+            json!({ "id": "c", "function": { "name": "bake_cake", "arguments": {} } }),
+            json!({ "id": "d", "function": { "name": "edit_file", "arguments": { "path": "x" } }, "cut": true }),
+        ];
+        fix_calls(&mut calls, &schema, &names, &mut HashMap::new()).unwrap();
+        assert_eq!(calls[0]["function"]["name"], "read_file");
+        assert!(calls[0].get("bounce").is_none());
+        assert_eq!(calls[1]["function"]["name"], "edit_file");
+        assert_eq!(calls[1]["function"]["arguments"], json!({ "path": "x", "find": "1", "replace": "2" }));
+        assert_eq!(calls[2]["bounce"], "(Not run: there's no tool called bake_cake. Use one of the tools you were given.)");
+        assert!(calls[3]["bounce"].as_str().unwrap().contains("hit the length limit"));
+        assert!(calls[3].get("cut").is_none());
+    }
+
+    #[test]
+    fn loop_key_is_the_whole_call() {
+        // Bob PR 489's run-loop-key-test: different scripts differ; the same call in another order or spacing doesn't.
+        let a = call_key("run_command", &json!({ "command": "node", "args": ["a.js"] }));
+        let b = call_key("run_command", &json!({ "command": "node", "args": ["b.js"] }));
+        let c = call_key("run_command", &json!({ "args": [" a.js "], "command": "node" }));
+        assert_ne!(a, b);
+        assert_eq!(a, c);
+        assert_eq!(call_key("x", &json!("{\"b\": 1, \"a\": \"p  q\"}")), "x|{\"a\":\"p q\",\"b\":1}");
+    }
 
     #[test]
     fn claims_and_nudges() {

@@ -70,6 +70,7 @@ fn start(root: &Path, gguf: &Path, extra: Value, cpu: bool) -> Built {
         platform: "linux".into(),
         caps: Caps::default(),
         help: None,
+        version: None,
         container_limit: None,
         on_battery: false,
         template_dir: root.join("templates"),

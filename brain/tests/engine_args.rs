@@ -137,6 +137,7 @@ fn rust_side(c: &Value, templates: &Path, parent: &Env) -> Value {
         platform: "linux".into(),
         caps: Caps { q3: b("has"), q2: b("q2"), tiers: b("tiers"), sink: b("sink") },
         help: None,
+        version: None,
         container_limit: None,
         on_battery: false,
         template_dir: templates.to_path_buf(),

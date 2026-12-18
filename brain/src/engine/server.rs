@@ -482,6 +482,12 @@ impl Engine {
             _ => 8091,
         };
         let mut mem = self.memory();
+        if mem.fit_room.is_empty() {
+            mem.fit_room = load_fit_room(&super::extras::data_dir(cfg));
+            if !mem.fit_room.is_empty() {
+                self.set_memory(mem.clone());
+            }
+        }
         if self.is_beside() {
             mem.beside_threads = Some(args::beside_threads(setup.facts.cpus, &setup.facts.cpu_model));
         }
@@ -562,7 +568,35 @@ impl Engine {
                 let times: serde_json::Map<String, Value> = s.load_times.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
                 let _ = std::fs::write(self.times_file(cfg), serde_json::to_string_pretty(&Value::Object(times)).unwrap_or_default());
                 drop(s);
-                self.watch(gen);
+                // Lightsmith (Dec 17): the engine says when the card spilled into shared memory as it loaded (slow
+                // from then on). The fit is then told to leave that much more room, remembered for this brain, and
+                // the brain loads once more. Bob's GUPPI calibrate does the same (fitTargetMiB + short + 256).
+                let spilled = spill_mib(&self.tail.lock().unwrap().1);
+                if spilled > 0 && super::extras::has(&built.args, "--fit") {
+                    let mut m = self.memory();
+                    let known = m.fit_room.get(model).copied();
+                    let used_room = built.args.iter().position(|a| a == "--fit-target").and_then(|i| built.args.get(i + 1)).and_then(|v| v.parse::<u64>().ok());
+                    if known == Some(0) {
+                        // More room was tried before and didn't help: load as it is.
+                    } else if known.is_some() && used_room == known {
+                        // npc, Dec 17: engine 0324 keeps its first plan whatever room it is told to leave, so the same
+                        // spill comes back. One try is enough: it is remembered as no help, and later loads skip it.
+                        m.fit_room.insert(model.to_string(), 0);
+                        save_fit_room(&data, &m.fit_room);
+                        self.set_memory(m);
+                        self.st.lock().unwrap().notes.push(format!("{model} spills {spilled} MiB past the graphics card's memory into shared memory, even with more room left free. Replies can be slower until a newer engine fits it."));
+                    } else {
+                        let room = used_room.unwrap_or(FIT_DEFAULT_MIB) + spilled + ROOM_EXTRA_MIB;
+                        if room <= FIT_ROOM_MAX {
+                            m.fit_room.insert(model.to_string(), room);
+                            save_fit_room(&data, &m.fit_room);
+                            self.set_memory(m);
+                            self.st.lock().unwrap().notes.push(format!("{model} spilled {spilled} MiB past the graphics card's memory, so it was loaded again leaving {room} MiB free."));
+                            return self.start(cfg, model, o).map(|more| secs + more);
+                        }
+                    }
+                }
+                self.watch(gen, data.clone());
                 if super::extras::memory_ladder_on(cfg) {
                     let mask = env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1") || setup.parent_env.get("LLAMA_KQ_MASK_BUILD").is_some_and(|v| v == "1");
                     self.memory_ladder(gen, port, &built.args, mask, data.join("conductor"));
@@ -619,15 +653,18 @@ impl Engine {
     /// 218: the engine stopping by itself after the brain loaded. Watched from a thread; a crash is counted, and the
     /// brain is started again after a short wait unless three crashes in ten minutes have used up the budget or a reply
     /// was running (that reply loads it again itself).
-    fn watch(&self, gen: u64) {
+    fn watch(&self, gen: u64, data: std::path::PathBuf) {
         let me = self.clone();
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_millis(100));
             let mut s = me.st.lock().unwrap();
             let Some(r) = s.run.as_mut().filter(|r| r.gen == gen) else { return };
-            let Ok(Some(_)) = r.child.try_wait() else { continue };
+            let Ok(Some(code)) = r.child.try_wait() else { continue };
             s.run = None;
             let model = s.current.clone().unwrap_or_default();
+            // A crash after a good load leaves the engine's last output, like a failed load does.
+            let full = me.tail.lock().unwrap().1.clone();
+            let _ = std::fs::write(data.join(format!("llama-server{}-crashed.txt", me.tag)), format!("{} {model}: engine exited ({code})\n{}\n\n{full}", now_ms(), s.args.join(" ")));
             let n = {
                 let list = s.crashes.entry(model.clone()).or_default();
                 list.push(Instant::now());
@@ -751,6 +788,32 @@ fn setup_wait(lc: &Value) -> Duration {
     Duration::from_secs_f64(if truthy(&lc["loadTimeoutSeconds"]) && s.is_finite() && s > 0.0 { s } else { 300.0 })
 }
 
+/// llama.cpp's own --fit-target, and the extra room on top of what was short (guppi-calibrate.js).
+const FIT_DEFAULT_MIB: u64 = 1024;
+const ROOM_EXTRA_MIB: u64 = 256;
+/// Past this the room would take most of a small card; the spill is left as it is (and the note in the log stays).
+const FIT_ROOM_MAX: u64 = 6144;
+
+/// The most the engine says the card spilled into shared memory while loading ("spilled 628 MiB into shared
+/// memory"), or 0.
+pub fn spill_mib(log: &str) -> u64 {
+    let re = regex::Regex::new(r"spilled (\d+) MiB into shared memory").unwrap();
+    re.captures_iter(log).filter_map(|c| c[1].parse::<u64>().ok()).max().unwrap_or(0)
+}
+
+fn fit_room_file(data: &std::path::Path) -> std::path::PathBuf {
+    data.join("engine-fit-room.json")
+}
+
+pub fn load_fit_room(data: &std::path::Path) -> std::collections::BTreeMap<String, u64> {
+    std::fs::read_to_string(fit_room_file(data)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn save_fit_room(data: &std::path::Path, m: &std::collections::BTreeMap<String, u64>) {
+    let _ = std::fs::create_dir_all(data);
+    let _ = std::fs::write(fit_room_file(data), serde_json::to_string_pretty(m).unwrap_or_default());
+}
+
 fn pump(mut out: Box<dyn Read + Send>, tail: Arc<Mutex<(String, String)>>, st: Arc<Mutex<State>>, dots: Arc<Mutex<Dots>>, gen: u64) {
     let mut buf = [0u8; 8192];
     while let Ok(n) = out.read(&mut buf) {
@@ -823,5 +886,15 @@ mod tests {
         assert_eq!(d.feed("\n"), None);
         assert_eq!(d.feed("load_progr"), None);
         assert_eq!(d.feed("ess: text_model 40\n"), Some(40));
+    }
+}
+
+#[cfg(test)]
+mod spill_tests {
+    #[test]
+    fn the_largest_spill_the_engine_names_is_read() {
+        let log = "x\nGUPPI: the card already spilled 628 MiB into shared memory as this context was made\nlater: spilled 712 MiB into shared memory\n";
+        assert_eq!(super::spill_mib(log), 712);
+        assert_eq!(super::spill_mib("all on the card"), 0);
     }
 }

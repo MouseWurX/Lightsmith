@@ -16,6 +16,8 @@ bob-talk = { path = "../../talk" }
 serde_json = "1"
 # Image uploads (raw bytes to /api/refs): the same client and rules as bob-talk (connect time limit only).
 ureq = { version = "3", default-features = false }
+# Open on a job receipt's file and on file:line links: the system's own app, or the editor's address.
+open = "5"
 # The system's own file picker for Attach. Linux uses the desktop portal (no GTK needed).
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 
