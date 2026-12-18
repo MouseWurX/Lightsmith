@@ -208,7 +208,8 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None, pick_by=
                                 "g = [t for t in gguf.GGUFReader(sys.argv[1]).tensors if t.name.endswith('ple2_gate.weight')][0]\n"
                                 "al = float(g.data[0])\n"
                                 "json.dump({'passed': 1 if al < 0.5 else 3, 'run': 4}, open(sys.argv[3], 'w'))\n")
-        jobs_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(runner)} {{model}} {{jobs}} {{out}}"
+        q = (lambda x: '"' + x + '"') if os.name == "nt" else shlex.quote  # as job_passes quotes: cmd.exe or sh
+        jobs_cmd = f"{q(sys.executable)} {q(runner)} {{model}} {{jobs}} {{out}}"
     work = os.path.join(tmp, "work")
     out = os.path.join(tmp, "out", "taught.gguf")
     rep = os.path.join(tmp, "report.json")
