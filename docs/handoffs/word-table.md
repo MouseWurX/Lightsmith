@@ -125,6 +125,13 @@ runner as `LAB_JOBS_CMD`); on npc the runner's run-set.ps1 lane serves it. Stude
 Models, 17 Dec: IQ1_S gives almost no answers); on npc it is a requant of the abliterated IQ3_XXS (SC117 weights, ISTA
 word table), not a GSQ-RCO quant from BF16.
 
+Run 10 fixes (18 Dec): job 1 hit the 115-min stop inside block 1 (the file write, freed-row cost and stock bases came
+first), and every later job crashed on resume because the block cache held fitter row numbers from a fitter that was
+never saved. The cache now keeps global slot ids (mapped to rows as it is read) and is written whole, then renamed,
+so a later job goes on inside a block from the chunks already dumped. The job's peak working set (20.8 GB in python
+while measuring) came from GGUFReader memory maps of the 33 GB student staying alive: gguf_add now copies tensors from
+the file in 64 MB pieces and the readers are freed at once. Unproven on npc until run 10 job 2 logs its peak.
+
 Going on across jobs (16 Dec): one block of about 10 layers takes about 70 min on npc (dumps included, 200K tokens), so a
 run spans several queue jobs. The program saves `<work>/state.json` and `state.npz` after the stock drift and after each
 block; run it again with the same arguments (keep the work folder and `student-ple2.gguf`) and it goes on from there.

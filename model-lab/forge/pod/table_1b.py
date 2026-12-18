@@ -35,6 +35,7 @@ the fitted values in the freed rows of the word table, at the table's own type. 
 `progress` and `step` lines as Lab programs do (docs/lab-recipes.md). Unproven in our lab, as we have yet to test.
 """
 import argparse
+import gc
 import hashlib
 import json
 import os
@@ -221,7 +222,14 @@ def facts(path):
     import gguf
 
     r = gguf.GGUFReader(path)
+    try:
+        return _facts(r, path)
+    finally:
+        del r
+        gc.collect()  # the reader maps the whole file; on Windows that counts in the working set until it is freed
 
+
+def _facts(r, path):
     def val(k, d=None):
         f = r.fields.get(k)
         return f.contents() if f is not None else d
@@ -264,9 +272,13 @@ def table_facts(path, name):
     """Where a 2-D table tensor's rows are in a file, as write_rows needs them."""
     import gguf
 
-    t = next(x for x in gguf.GGUFReader(path).tensors if x.name == name)
+    r = gguf.GGUFReader(path)
+    t = next(x for x in r.tensors if x.name == name)
     rows = int(t.shape[1])
-    return {"offset": int(t.data_offset), "row_bytes": int(t.n_bytes) // rows, "type": t.tensor_type, "width": int(t.shape[0]), "rows": rows, "scale": None}
+    out = {"offset": int(t.data_offset), "row_bytes": int(t.n_bytes) // rows, "type": t.tensor_type, "width": int(t.shape[0]), "rows": rows, "scale": None}
+    del r, t
+    gc.collect()
+    return out
 
 
 def zero_table(rows, width, ty):
@@ -684,30 +696,37 @@ def run_rest(a, eng, rep, done, alphas, s, ple, mask, mult, head_slots, rows_map
             ts = {l: mean(v) for l, v in ts.items()}
             ss = {l: mean(v) for l, v in ss.items()}
             sl = np.concatenate([slots(i, mask, mult, head_slots) for i in ids])
-            new = np.unique(sl[sl >= 0])
-            new = new[slot_id[new] < 0]
-            if len(new):
-                slot_id[new] = fitter.grow(np.searchsorted(np.cumsum(head_slots), new, side="right"))
-            rows = np.where(sl >= 0, slot_id[np.maximum(sl, 0)], -1)
             out = {}
             for l in blk:
                 r = ts[l] - ss[l]
                 if prev[l] is not None:
                     r = r - (ts[prev[l]] - ss[prev[l]])
                 out[l] = r
-            return out, rows
+            return out, sl
+
+        def to_rows(sl):
+            """Slots (global ids) to the fitter's rows, growing it for slots not seen yet. The cache keeps slots, not
+            rows, so a later job (whose fitter starts over for this block) can read it (run 10, 18 Dec)."""
+            new = np.unique(sl[sl >= 0])
+            new = new[slot_id[new] < 0]
+            if len(new):
+                slot_id[new] = fitter.grow(np.searchsorted(np.cumsum(head_slots), new, side="right"))
+            return np.where(sl >= 0, slot_id[np.maximum(sl, 0)], -1)
 
         def gen():
             for k in range(len(chunks)):
                 f_ = os.path.join(cache_dir, f"c{k:03d}.npz")
-                if cached and os.path.exists(f_):
-                    z = np.load(f_)
-                    rows = z["rows"]
+                z = np.load(f_) if cached and os.path.exists(f_) else None
+                if z is not None and "slots" in z:  # an older program's cache (rows, not slots) is read again
+                    sl = z["slots"]
                     out = {l: z[f"r{l}"].astype(np.float32) for l in blk}
                 else:
-                    out, rows = targets(k)
-                    if cached:
-                        np.savez(f_, rows=rows, **{f"r{l}": v.astype(np.float16) for l, v in out.items()})
+                    out, sl = targets(k)
+                    if cached:  # written whole, then renamed, so a job stopped mid-write leaves no half file
+                        tmp_ = f_ + ".part.npz"
+                        np.savez(tmp_, slots=sl, **{f"r{l}": v.astype(np.float16) for l, v in out.items()})
+                        os.replace(tmp_, f_)
+                rows = to_rows(sl)
                 for l in blk:
                     yield l, out[l], rows
 

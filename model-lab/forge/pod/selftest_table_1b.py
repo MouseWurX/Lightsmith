@@ -134,8 +134,13 @@ class Fake:
 
     stop_at = None  # a pretend time limit: the first dump that reads this layer stops the job
 
+    stop_dumps = None  # a pretend time limit after this many dumps (partway through a block)
+
     def dump(self, model, prompts, layers, out, act_max):
         if self.stop_at is not None and self.stop_at in layers:
+            raise SystemExit("time limit")
+        self.dumps = getattr(self, "dumps", 0) + 1
+        if self.stop_dumps is not None and self.dumps > self.stop_dumps:
             raise SystemExit("time limit")
         os.makedirs(out, exist_ok=True)
         allids, idx = [], []
@@ -176,7 +181,7 @@ def test_slots():
     check(s[2, 0] == want % 11 and s[2, 1] == want % 13 + 11, "the slot matches Lamplight's formula (shared hash, per-head modulus and offset)")
 
 
-def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None, pick_by="kld"):
+def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None, pick_by="kld", stop_dumps=None):
     import gguf
 
     st, te = os.path.join(tmp, "student.gguf"), os.path.join(tmp, "teacher.gguf")
@@ -219,7 +224,19 @@ def test_run(tmp, cache_gb=64, slots=0, table="freed", stop_after=None, pick_by=
             pass
         saved = json.load(open(os.path.join(work, "state.json")))
         check(len(saved.get("blocks", [])) == 1, "the stopped job saved its first block")
+    if stop_dumps is not None:  # stopped inside the first block, after some of its targets were cached
+        fake = Fake(te)
+        fake.stop_dumps = stop_dumps
+        try:
+            tb.run(a, fake)
+        except SystemExit:
+            pass
+        saved = json.load(open(os.path.join(work, "state.json")))
+        kept = [x for x in os.listdir(os.path.join(work, "block-0")) if x.endswith(".npz")]
+        check(not saved.get("blocks") and kept and not any(".part" in x for x in kept), "a job stopped inside block 1 leaves whole cached chunks and no block")
     r = tb.run(a, Fake(te))
+    if stop_dumps is not None:
+        check(len(r["blocks"]) == 2, "the next job goes on inside block 1 from the cached chunks")
     if stop_after is not None:
         check(len(r["blocks"]) == 2 and not os.path.exists(os.path.join(work, "state.json")), "the next job fitted the rest and cleared the state")
     print("     " + "\n     ".join(r["summary"]))
@@ -308,6 +325,10 @@ if __name__ == "__main__":
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         test_run(tmp, slots=1000, pick_by="jobs")
+        print("-- again, freed rows, stopped inside the first block and run again (run 10, 18 Dec)")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        test_run(tmp, stop_dumps=10)
         test_dev_guard(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
