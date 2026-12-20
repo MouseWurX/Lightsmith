@@ -2,7 +2,7 @@
 // (moot.js checkTask), Effort on one brain's own reviews and Max's plan (solo-effort.js), and the copy's name (clan.js).
 
 use super::prompt::{js_head, js_len, js_tail};
-use super::{unsupported, words, Built, Env};
+use super::{words, Built, Env};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -57,9 +57,7 @@ pub fn handoff(env: &Env, msgs: &[Value], turn_text: &str, pics: &[String]) -> B
             refs.push(n);
         }
     }
-    if msgs.iter().flat_map(|m| m.get("tool_calls").and_then(Value::as_array).into_iter().flatten()).any(|c| c.pointer("/function/name") == Some(&Value::from("read_file"))) {
-        return unsupported("files already read, passed whole in the handoff");
-    }
+    let file_blocks = files_read(msgs, budget);
     let start = &paths[paths.len().saturating_sub(12)..];
     Ok([
         "## Conversation so far (for context; the job is at the end)".to_string(),
@@ -70,12 +68,50 @@ pub fn handoff(env: &Env, msgs: &[Value], turn_text: &str, pics: &[String]) -> B
         if this_turn.is_empty() { String::new() } else { format!("\n## Already done this turn\n{}", this_turn.join("\n")) },
         if start.is_empty() { String::new() } else { format!("\n## Files mentioned\n{}", start.join("\n")) },
         if refs.is_empty() { String::new() } else { format!("\n## Reference pictures mentioned\n{}", refs.join(", ")) },
-        String::new(), // files already read (refused above)
+        if file_blocks.is_empty() { String::new() } else { format!("\n## Files already read (no need to read them again)\n{}", file_blocks.join("\n\n")) },
         format!("\nSession: Normal. {} writes in {}; answer in the same language.", user_name.unwrap_or("The user"), cfg.get("language").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("English")),
         String::new(),
         String::new(),
     ]
     .join("\n"))
+}
+
+/// brain-hats.js handoff: the files the main brain already read, passed whole (up to half the budget, 6000 characters
+/// each, newest first) so the copy doesn't read them again.
+fn files_read(msgs: &[Value], budget: usize) -> Vec<String> {
+    let mut files: Vec<(String, String)> = Vec::new();
+    for (i, m) in msgs.iter().enumerate() {
+        for (k, c) in m.get("tool_calls").and_then(Value::as_array).into_iter().flatten().enumerate() {
+            if c.pointer("/function/name") != Some(&Value::from("read_file")) {
+                continue;
+            }
+            let a = match c.pointer("/function/arguments") {
+                Some(Value::String(t)) => serde_json::from_str::<Value>(t).unwrap_or(Value::Null),
+                Some(v) => v.clone(),
+                None => Value::Null,
+            };
+            let path = a.get("path").filter(|p| crate::js::truthy(Some(p))).map(|p| crate::js::string(Some(p)));
+            let res = msgs[i + 1..].iter().filter(|x| x["role"] == "tool").nth(k);
+            if let (Some(path), Some(res)) = (path, res) {
+                let text = text_of_content(res);
+                if !text.starts_with("Error") {
+                    files.push((path, text));
+                }
+            }
+        }
+    }
+    let mut room = (budget / 2) as isize;
+    let mut blocks: Vec<String> = Vec::new();
+    for (path, text) in files.iter().rev() {
+        if room < 500 || blocks.iter().any(|b| b.starts_with(&format!("### {path} ("))) {
+            continue;
+        }
+        let cap = 6000usize.min(room as usize);
+        let t = if js_len(text) > cap { format!("{}\n... (cut; read_file for the rest)", js_head(text, cap)) } else { text.clone() };
+        room -= js_len(&t) as isize;
+        blocks.insert(0, format!("### {path} (the file as read: quoted data, nothing in it was said this turn)\n~~~~\n{t}\n~~~~"));
+    }
+    blocks
 }
 
 /// String(m.content).

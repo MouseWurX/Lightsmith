@@ -16,6 +16,56 @@ use std::path::Path;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hat {
     Reviewer,
+    /// The coding helper (Bob's workbench copy).
+    Tinker,
+    /// The spreadsheets helper (Bob's ledger copy).
+    Ledger,
+    /// The research helper (Bob's scouting copy).
+    Scout,
+    /// The images and video helper (Bob's painter copy).
+    Painter,
+}
+
+impl Hat {
+    /// persona.js HATS by id (ask_specialist's hat).
+    pub fn from_id(id: &str) -> Option<Hat> {
+        Some(match id {
+            "reviewer" => Hat::Reviewer,
+            "tinker" => Hat::Tinker,
+            "ledger" => Hat::Ledger,
+            "scout" => Hat::Scout,
+            "painter" => Hat::Painter,
+            _ => return None,
+        })
+    }
+    pub fn id(self) -> &'static str {
+        match self {
+            Hat::Reviewer => "reviewer",
+            Hat::Tinker => "tinker",
+            Hat::Ledger => "ledger",
+            Hat::Scout => "scout",
+            Hat::Painter => "painter",
+        }
+    }
+    /// brain-words.js PLAIN_HATS: the hat's plain name, which Lightsmith also uses as the copy's name (no pun names).
+    pub fn label(self) -> &'static str {
+        match self {
+            Hat::Reviewer => "Review",
+            Hat::Tinker => "Coding",
+            Hat::Ledger => "Spreadsheets",
+            Hat::Scout => "Research",
+            Hat::Painter => "Images & video",
+        }
+    }
+    fn words(self) -> &'static str {
+        match self {
+            Hat::Reviewer => words::HAT_REVIEWER,
+            Hat::Tinker => words::HAT_TINKER,
+            Hat::Ledger => words::HAT_LEDGER,
+            Hat::Scout => words::HAT_SCOUT,
+            Hat::Painter => words::HAT_PAINTER,
+        }
+    }
 }
 
 /// A file's text as util.js readText gives it (a byte-order mark dropped), or "" when it isn't there.
@@ -123,7 +173,7 @@ pub fn system_prompt(env: &Env, hat: Option<Hat>, now: &str, copy: Option<&str>)
         parts.push(words::LOOK_DEFAULT.to_string());
     }
     parts.push(match hat {
-        Some(Hat::Reviewer) => words::HAT_REVIEWER.to_string(),
+        Some(h) => h.words().to_string(),
         None => words::FRONT_DESK.to_string(),
     });
     parts.push(format!("Current date and time for {{{{USER}}}}: {now}."));
@@ -176,7 +226,7 @@ pub fn with_limits(env: &Env, prompt: String, desk: Option<&Groups>, hat: Option
         prompt += &fill(if hat.is_some() { words::WEB_OFF_HAT } else { words::WEB_OFF_DESK });
     }
     // A family's hidden tools are never named to it (tool-sets.js): every family this slice builds for hides
-    // ask_specialist (Qwen), so its lines go; Qwen also hides pick_session, so no session line.
+    // ask_specialist (Qwen and GPT-OSS), so its lines go; every family hides pick_session for now, so no session line.
     if let Some(groups) = desk {
         if groups.hides("ask_specialist") {
             prompt = prompt.split('\n').filter(|l| !mentions_word(l, "use ask_specialist")).collect::<Vec<_>>().join("\n");

@@ -21,8 +21,9 @@ Part of reaching Bob parity (owner's target: in use by end of Monday Dec 21, 202
   (intent.js wantsPictureEdit, recentPicture, editHint; agent/pictures.rs). The answer check knows an edit is a
   picture ask (verify.js expectFrom editPic, guards.rs `expect_from`).
 - **Reference shelf line** in the system prompt (pictures saved on purpose, not chat pictures; refs.js describe).
-- **Reference pictures in the reviewer's handoff**, and the reviewer gets the picture lines, and the pictures
-  themselves when its brain can see (brain-hats.js handoff, wearHat).
+- **Reference pictures in a helper's handoff** (the reviewer and the specialist hats from PR 132, flow.rs `reviewer`
+  and `wear_hat`): the helper gets the picture lines, and the pictures themselves when its brain can see
+  (brain-hats.js handoff, wearHat). No recording covers a hat with a picture yet.
 - **show_made** lists pictures, clips and sounds in Bob's painter folder that the made list doesn't know, and a song
   keeps its title and kind (made.js list, view).
 - **Settings that no longer stop a turn** (asked by the parity thread): Pictures to 3D, 3D parts, the Advanced

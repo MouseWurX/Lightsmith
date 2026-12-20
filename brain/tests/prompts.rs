@@ -283,7 +283,15 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         if !lightsmith_brain::agent::request::family_of(&model).is_some_and(|f| f.starts_with("qwen")) {
             return Ok((0, 0));
         }
-        case["settings"]["models"]["bob"] = Value::from("qwen4-35b-a3b");
+        // Every brain slot runs Qwen 4 (a Review slot brain too), so each step is checked for its effort.
+        if let Some(m) = case["settings"]["models"].as_object_mut() {
+            for (k, v) in m.iter_mut() {
+                // The eyes brain stays as recorded: its request is compared byte for byte.
+                if k != "eyes" && v.as_str().is_some_and(|s| !s.is_empty()) {
+                    *v = Value::from("qwen4-35b-a3b");
+                }
+            }
+        }
         // A brain that sees pictures is the same brain under its new name.
         if let Some(v) = case.get_mut("vision").and_then(Value::as_array_mut) {
             for m in v.iter_mut() {
@@ -326,6 +334,8 @@ fn replay_case_as(file: &Path, default_clock: &str, qwen4: bool) -> Result<(usiz
         for (i, turn) in case["turns"].as_array().cloned().unwrap_or_default().iter().enumerate() {
             let history = chats[i].as_array().cloned().unwrap_or_default();
             script.results = chats.get(i + 1).and_then(Value::as_array).cloned().unwrap_or_default();
+            // A copy's (hat's) tool results aren't in the saved chat; the requests that carry them back are.
+            script.results.extend(requests.iter().filter(|r| r["turn"].as_u64() == Some(i as u64)).flat_map(|r| r["body"]["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool"));
             let day = case.get("clock").and_then(Value::as_str).unwrap_or(default_clock)[..10].to_string();
             let mut replay = Replay { script: &mut script, memory: env.home.inn_dir.join("bob-memory.md"), day, stop_at_card: turn["stopOn"] == "approval", stopped: false, sticky: &mut sticky, refs: turn["refs"].as_array().cloned().unwrap_or_default(), inn: env.home.inn_dir.clone(), vision: case["vision"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect() };
             let (mut msgs, mut sent) = (history, Vec::new());
@@ -514,6 +524,13 @@ fn unported_settings_and_groups_are_refused() {
     let mut free = run_hand;
     free["hands"]["free"] = Value::Bool(true);
     assert_eq!(run(&env(free), "Hello Bob"), Ok(1));
+    // The job slots run (the Coding slot set by the first-run setup no longer stops every turn), and so does Seeing
+    // pictures.
+    let mut slots = cfg.clone();
+    slots["models"] = serde_json::json!({ "bob": "qwen3.6:27b", "tinker": "qwen3-coder:30b", "reviewer": "qwen3.6:35b", "ledger": "a", "scout": "b", "painter": "c", "housekeeping": "d" });
+    assert_eq!(run(&env(slots.clone()), "Hello Bob"), Ok(1));
+    slots["models"]["eyes"] = Value::from("gemma4:e4b");
+    assert_eq!(run(&env(slots), "Hello Bob"), Ok(1));
     let mut meaning = env(cfg.clone());
     meaning.meaning_groups = vec!["pictures".into()];
     assert!(run(&meaning, "Hello Bob").unwrap_err().contains("matched by meaning"));
