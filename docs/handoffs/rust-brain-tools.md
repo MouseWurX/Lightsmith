@@ -88,6 +88,25 @@ Everyday refusals lifted (after e37c9e4). Each of these stopped a whole chat tur
 Unit tests: engine::server::spill_tests, agent::zone_tests, agent::file_error_tests, agent::fold_tests, guards tests broken_call_json_is_mended_where_that_is_sure and
 a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 
+### Dec 20: what stopped everyday turns (parity push, this thread)
+
+- Engine trouble (live.rs `reply`, `fail_kind`, `pause_ms`): a busy engine (503, 429, still loading) is asked again twice,
+  1.5 s then 3 s apart. A reply cut before its end mark, an engine lost mid-reply, out of memory or out of step: the
+  brain is loaded again (from fresh for memory and out of step), what was shown is taken back (token-undo) and it is
+  asked once more. A second cut stops the turn in plain words. Node's fallback brain is not ported.
+- Thrown tool errors (mod.rs `thrown`, run_tools.rs `run`): a failed read, write or backup goes back to the brain as
+  the tool's error. The checks after saving (file_tools.rs `after_tool`) give Node's error text; Node's one automatic
+  retry is left to the brain (deliberate difference).
+- Capped runs (flow.rs): two more steps once when still finding new things, then a last answer without tools.
+- An unanswered card (10 minutes) is "not done", not a no; Node also parks the job in Tasks, not ported.
+- Free memory that can't be read counts as half the total; no chat brain says where to pick one; a user name with
+  quotes is escaped in the tool text; a bare made-file name is found in the output folders (`resolve_mention`).
+- Settings no longer refused: sampling and toolTemp by hand, testSeed (request.rs `sampling_with`), a chat memory size
+  picked per brain (flow.rs `picked_ctx`; a stretched long-memory size is not used yet), Send all tools, toolSets off,
+  stepCap, Laptop mode (no battery watch, so it changes nothing), session brains in the Normal session.
+- Still refused here: Quick answers on CPU, sessions other than Normal, Quick follow-ups, Tool learning, loop helpers
+  off, templates and Qwen presets by hand, built-in graphics. Other rows belong to the other parity threads.
+
 ## Still to port (in this order unless the owner says otherwise)
 
 | Part | Node | Why it matters |
