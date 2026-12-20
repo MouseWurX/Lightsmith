@@ -213,7 +213,8 @@ pub fn plugin_entries(f: &crate::knowledge::Fact, pack: &str) -> Vec<Entry> {
 /// A plugin fact's thing and maker from its title: "Avenger Titan (Aegis Dynamics)" is the Avenger Titan, made by
 /// Aegis Dynamics.
 pub fn plugin_thing(title: &str) -> (String, String) {
-    match (title.find(" ("), title.ends_with(')')) {
+    // The last bracket, so an item whose name holds brackets keeps its maker split right.
+    match (title.rfind(" ("), title.ends_with(')')) {
         (Some(i), true) => (title[..i].trim().to_string(), title[i + 2..title.len() - 1].trim().to_string()),
         _ => (title.trim().to_string(), String::new()),
     }

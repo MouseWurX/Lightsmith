@@ -9,8 +9,9 @@
     "pages/copilot.json"
   ],
   "knowledge": [
-    "knowledge/ships.jsonl"
+    "knowledge/ships.jsonl",
+    "knowledge/items.jsonl"
   ],
-  "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship facts for lookup. The game runs on Windows.",
-  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout from the sc-telemetry notes. Ship numbers from the Star Citizen Wiki API."
+  "description": "Preview. Cockpit callouts from Star Citizen's telemetry: reads the running game on this computer once telemetry is on in user.cfg, records sessions, and replays them. Read-only. Ship and item facts for lookup. The game runs on Windows.",
+  "credits": "Ideas adapted from ShipBit's voice-assistant core (GPL-3.0). Telemetry layout from the sc-telemetry notes. Ship and item numbers from the Star Citizen Wiki API; shop prices reported to UEX (uexcorp.space), via that API."
 }
