@@ -250,8 +250,14 @@ pub fn run(m: &Machine, node: &NodeExe, runner_dir: &Path, job: &Job, stop: &Ato
 
 /// sandboxHolds: does the sandbox really hold here? A tiny probe tries to read a file outside its folder and to start a
 /// program; both must be refused. Asked once while the app runs (`fresh` asks again).
+static PROBED: Mutex<Option<Holds>> = Mutex::new(None);
+
+/// What the last probe found, without probing (selftools.js `probed`, shown on the Tools page): None before any.
+pub fn probed() -> Option<Holds> {
+    PROBED.lock().unwrap().clone()
+}
+
 pub fn holds(m: &Machine, tools_dir: &Path, runner_dir: &Path, fresh: bool) -> Holds {
-    static PROBED: Mutex<Option<Holds>> = Mutex::new(None);
     if !fresh {
         if let Some(h) = PROBED.lock().unwrap().clone() {
             return h;

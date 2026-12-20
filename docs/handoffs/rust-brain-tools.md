@@ -94,7 +94,7 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 |---|---|---|
 | read_file at Bob PR 489's size (800 lines, 32,000 characters, find without case) | tools.js after PR 489 | coding jobs read big files |
 | Settings still refused by check_settings: the jobs helpers Steer mid-job, Job receipt, Run tests after code edits, Ask before a vague job, Remember a no and Cache look-ups, Quarantine when switched on, Per-project memories with Relevant memories only | mod.rs check_settings | a real home has these on |
-| Browser, Apps, MCP, Schedules, Security, Maker, Routines, Tool packs Hands | hands-*.js | the rest of Bob's Hands |
+| Browser, Apps, MCP, Schedules, Security Hands | hands-*.js | the rest of Bob's Hands (Routines, Maker and Tool packs: done, docs/handoffs/hands-maker-routines-packs.md) |
 | email, calendar, pictures, music, video tools | tools.js, painter | everyday tools |
 | Pictures sent to the brain (an attached picture) | llamacpp.js image_url parts, the picture reader (mmproj) | the engine launcher (brain/src/engine/) doesn't load a picture reader yet, so this needs launcher work first |
 | Specialist hats (ask_specialist) and sessions (pick_session) | brain-hats.js, auto-session.js | Bob hides both on Qwen and GPT-OSS, so they only matter for other brain families |

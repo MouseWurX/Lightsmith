@@ -794,8 +794,8 @@ pub fn make_run(mx: &Mx, draft: Option<Draft>, fetch: &dyn crate::outside::Fetch
     Ok(format!("Added the tool \"{}\". Use it with use_my_tool (name \"{}\", input like {}).", draft.spec.name, draft.spec.name, js::slice(&serde_json::to_string(&draft.spec.test).unwrap_or_default(), 200)))
 }
 
-fn set_tool_on(mx: &Mx, name: &str, on: bool) -> Result<(), String> {
-    let cfg = mx.cfg();
+/// setToolOn: the person's switch on the Tools page, or the model's "off".
+pub fn set_tool_on(cfg: &Value, name: &str, on: bool) -> Result<(), String> {
     let mut all = load_approved(cfg);
     if !all.contains_key(name) || js::truthy(all[name].get("deleted")) {
         return Err(format!("There's no tool called {name}."));
@@ -813,14 +813,25 @@ fn set_tool_on(mx: &Mx, name: &str, on: bool) -> Result<(), String> {
     save_approved(cfg, &all)
 }
 
-fn delete_tool(mx: &Mx, name: &str) -> Result<(), String> {
-    let cfg = mx.cfg();
+/// deleteTool: to the Recently deleted shelf for 30 days, not straight to the Recycle Bin.
+pub fn delete_tool(cfg: &Value, name: &str, now: i64) -> Result<(), String> {
     let mut all = load_approved(cfg);
     if !all.contains_key(name) || js::truthy(all[name].get("deleted")) {
         return Err(format!("There's no tool called {name}."));
     }
-    all[name]["deleted"] = json!(mx.now);
+    all[name]["deleted"] = json!(now);
     save_approved(cfg, &all)
+}
+
+/// toolCode: a made tool's code, for Show code on the Tools page.
+pub fn tool_code(cfg: &Value, name: &str) -> Result<String, String> {
+    let all = load_approved(cfg);
+    let Some(a) = all.get(name) else { return Err(format!("There's no tool called {name}.")) };
+    let file = tool_dir(cfg, name).join("tool.mjs");
+    if js::truthy(a.get("deleted")) && !file.exists() {
+        return Err(format!("{name} is on the Recently deleted shelf and its folder is gone."));
+    }
+    std::fs::read_to_string(file).map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------- use_my_tool, my_tools
@@ -924,12 +935,12 @@ pub fn mine_run(mx: &Mx, args: &Value) -> Result<String, String> {
     let name = js::string(args.get("name"));
     match js::string_or_empty(args.get("action")).as_str() {
         "off" => {
-            set_tool_on(mx, &name, false)?;
+            set_tool_on(cfg, &name, false)?;
             crate::logbook::log(cfg, "selftools", &format!("turned off {name}"));
             return Ok(format!("Turned {name} off. {} can turn it back on in Settings, Hands.", mx.who_cap()));
         }
         "remove" => {
-            delete_tool(mx, &name)?;
+            delete_tool(cfg, &name, mx.now)?;
             crate::logbook::log(cfg, "selftools", &format!("deleted {name} (on the shelf 30 days)"));
             return Ok(format!("Deleted {name}. {} can put it back within 30 days in Settings, Tools and how-tos, Recently deleted.", mx.who_cap()));
         }
