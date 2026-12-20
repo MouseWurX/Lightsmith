@@ -301,7 +301,7 @@ pub fn hash_files(dir: &Path) -> Map<String, Value> {
 }
 
 /// sameHashes: the same files with the same hashes.
-fn same_hashes(a: &Map<String, Value>, b: Option<&Value>) -> bool {
+pub fn same_hashes(a: &Map<String, Value>, b: Option<&Value>) -> bool {
     let empty = Map::new();
     let b = b.and_then(Value::as_object).unwrap_or(&empty);
     a.len() == b.len() && a.iter().all(|(k, v)| b.get(k) == Some(v))
@@ -934,12 +934,35 @@ pub fn view(cx: &Cx) -> Result<Value, String> {
         "runs": runs(cfg),
         "running": [],
         "office": office_view(cfg, cx.m),
-        "selfTools": { "tools": self_tools(cfg), "max": tables()["maxTools"], "sandbox": null, "netGuard": net_guard },
+        "selfTools": { "tools": self_tools(cfg), "max": tables()["maxTools"], "sandbox": sandbox_seen(), "netGuard": net_guard },
         "mcp": mcp_view(cx),
         "packs": { "packs": packs(cfg), "max": tables()["maxPacks"], "folder": packs_folder, "netGuard": net_guard },
         "browser": { "available": false, "eyes": js::string_or_empty(js::at(cfg, &["models", "eyes"])), "eyesCheck": js::at(cfg, &["hands", "eyesCheck"]) != Some(&json!(false)) },
         "sort": { "tokens": tables()["tokens"], "examples": examples },
     }))
+}
+
+/// The sandbox as last probed (agent/sandbox.rs): { ok, net } or { ok: false, why }, null before any probe.
+fn sandbox_seen() -> Value {
+    match crate::agent::sandbox::probed() {
+        None => Value::Null,
+        Some(h) if h.ok => json!({ "ok": true, "net": h.net }),
+        Some(h) => json!({ "ok": false, "why": h.why }),
+    }
+}
+
+/// POST /api/hands/sandbox: probe the sandbox again (Check the sandbox on the Tools page).
+pub fn post_sandbox(b: &Brain, c: &Call) -> Reply {
+    if let Some(r) = refused_from_afar(c) {
+        return r;
+    }
+    let cfg = b.cfg();
+    let runner = Path::new(&s(&cfg, "dataDir")).join("sandbox");
+    crate::agent::sandbox::holds(&b.machine, &crate::agent::maker_hand::tools_dir(&cfg), &runner, true);
+    let cx = Cx { cfg: &cfg, m: &b.machine, config_file: b.home.config_file.clone() };
+    let mut head = Map::new();
+    head.insert("sandbox".into(), sandbox_seen());
+    with_view(&cx, head)
 }
 
 /// GET /api/hands.
@@ -949,6 +972,118 @@ pub fn get_hands(b: &Brain, _c: &Call) -> Reply {
     match view(&cx) {
         Ok(v) => Reply::ok(v),
         Err(e) => Reply::err(500, &e),
+    }
+}
+
+/// The answer to a click on the Tools page: the note, then the whole Hands view (hands-routes.js `{ note, ...handsView }`).
+fn with_view(cx: &Cx, mut head: Map<String, Value>) -> Reply {
+    match view(cx) {
+        Ok(Value::Object(v)) => {
+            head.extend(v);
+            Reply::ok(Value::Object(head))
+        }
+        Ok(_) => Reply::ok(Value::Object(head)),
+        Err(e) => Reply::err(500, &e),
+    }
+}
+
+/// hands-routes.js: Hands are changed only on this computer itself.
+fn refused_from_afar(c: &Call) -> Option<Reply> {
+    (!c.local).then(|| Reply::err(403, "Hands can only be changed on this computer itself."))
+}
+
+/// POST /api/hands/packs: tool packs from other people (agent/packs_hand.rs). { add: the full path of a folder or .zip }
+/// comes in switched off; { id, on } switches one; { id, remove } throws it away (to the Recycle Bin); { id, tool, code }
+/// answers that tool's code.
+pub fn post_packs(b: &Brain, c: &Call) -> Reply {
+    if let Some(r) = refused_from_afar(c) {
+        return r;
+    }
+    use crate::agent::packs_hand as packs;
+    let cfg = b.cfg();
+    let cx = Cx { cfg: &cfg, m: &b.machine, config_file: b.home.config_file.clone() };
+    let body = c.body.clone().unwrap_or(json!({}));
+    let px = packs::Px { cfg: &cfg, m: &b.machine, outside: Some(b.outside.as_ref()), now: js::now_ms() };
+    let id = if truthy(body.get("id")) { js::string(body.get("id")) } else { String::new() };
+    if !id.is_empty() && truthy(body.get("code")) {
+        let tool = js::string_or_empty(body.get("tool"));
+        return match packs::pack_code(&cfg, &id, &tool) {
+            Ok(code) => Reply::ok(json!({ "id": body["id"], "tool": body.get("tool").cloned().unwrap_or(Value::Null), "code": code })),
+            Err(e) => Reply::err(409, &e),
+        };
+    }
+    let mut note = String::new();
+    if let Some(src) = body.get("add").and_then(Value::as_str) {
+        match packs::add_pack(&px, src) {
+            Ok((p, updated)) => {
+                crate::logbook::log(&cfg, "hands", &format!("tool pack {} (switched off): {} {} by {}", if updated { "updated" } else { "added" }, js::string(p.get("name")), js::string(p.get("version")), js::string(p.get("by"))));
+                note = format!("{} {}, switched off. Look at what it adds (Show code on each tool), then switch it on.", if updated { "Updated" } else { "Added" }, js::string(p.get("name")));
+            }
+            Err(e) => {
+                let mut head = Map::new();
+                head.insert("note".into(), json!(e.note));
+                head.insert("problems".into(), json!(e.problems));
+                return with_view(&cx, head);
+            }
+        }
+    } else if !id.is_empty() && truthy(body.get("remove")) {
+        if let Err(e) = packs::remove_pack(&px, &id) {
+            return Reply::err(409, &e);
+        }
+        crate::logbook::log(&cfg, "hands", &format!("tool pack removed: {id}"));
+        note = "Removed.".into();
+    } else if !id.is_empty() && body.get("on").is_some() {
+        let on = body["on"] == json!(true);
+        match packs::set_pack_on(&px, &id, on) {
+            Ok(p) => {
+                let name = js::string(p.get("name"));
+                crate::logbook::log(&cfg, "hands", &format!("tool pack {name} switched {}", if on { "on" } else { "off" }));
+                note = if on { format!("On. Lightsmith asks before every use of {name}'s tools.") } else { "Off.".into() };
+            }
+            // Bob answers the refusal as the note; the Tools page shows an error as one, in red.
+            Err(e) => return Reply::err(409, &e),
+        }
+    }
+    let mut head = Map::new();
+    head.insert("note".into(), json!(note));
+    with_view(&cx, head)
+}
+
+/// POST /api/hands/mytools: the tools the Maker made (agent/maker_hand.rs). { name, code } answers its code;
+/// { name, remove } puts it on the Recently deleted shelf for 30 days; { name, on } switches it.
+pub fn post_mytools(b: &Brain, c: &Call) -> Reply {
+    if let Some(r) = refused_from_afar(c) {
+        return r;
+    }
+    use crate::agent::maker_hand as maker;
+    let cfg = b.cfg();
+    let cx = Cx { cfg: &cfg, m: &b.machine, config_file: b.home.config_file.clone() };
+    let body = c.body.clone().unwrap_or(json!({}));
+    let name = js::string_or_empty(body.get("name"));
+    let done = if truthy(body.get("code")) {
+        return match maker::tool_code(&cfg, &name) {
+            Ok(code) => Reply::ok(json!({ "name": name, "code": code })),
+            Err(e) => Reply::err(409, &e),
+        };
+    } else if truthy(body.get("remove")) {
+        maker::delete_tool(&cfg, &name, js::now_ms() as i64).map(|_| format!("deleted {name} (your click; on the shelf 30 days)"))
+    } else if let Some(on) = body.get("on") {
+        let on = on == &json!(true);
+        maker::set_tool_on(&cfg, &name, on).map(|_| format!("{name} turned {} (your click)", if on { "on" } else { "off" }))
+    } else {
+        Ok(String::new())
+    };
+    match done {
+        Ok(line) => {
+            if !line.is_empty() {
+                crate::logbook::log(&cfg, "selftools", &line);
+            }
+            match view(&cx) {
+                Ok(v) => Reply::ok(v),
+                Err(e) => Reply::err(500, &e),
+            }
+        }
+        Err(e) => Reply::err(409, &e),
     }
 }
 
@@ -987,4 +1122,50 @@ mod tests {
         assert_eq!(ex[0], "Queen/A Night at the Opera/11 Bohemian Rhapsody.mp3");
         assert_eq!(ex[1], "Star Trek/Season 01/Star Trek - S01E04.mp4");
     }
+
+    #[test]
+    fn a_pack_comes_in_off_and_goes_out_again_and_made_tools_switch() {
+        let root = std::env::temp_dir().join(format!("ls-hands-posts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("home/inn/bob")).unwrap();
+        let cfg = json!({});
+        std::fs::write(root.join("config.json"), cfg.to_string()).unwrap();
+        let b = Brain::with_machine(crate::Home::new(root.join("config.json"), Some(root.join("home")), &cfg), Machine::test());
+        let pack = root.join("given/word-tools");
+        std::fs::create_dir_all(pack.join("tools")).unwrap();
+        std::fs::write(pack.join("bob-pack.json"), json!({ "bobPack": 1, "id": "word-tools", "name": "Word tools", "what": "Counts the words in a text.", "by": "Someone", "version": "1.0.0", "tools": [{ "name": "word_count", "what": "Counts the words in a text.", "file": "tools/word_count.mjs", "inputs": { "text": { "type": "string" } } }] }).to_string()).unwrap();
+        std::fs::write(pack.join("tools/word_count.mjs"), "export async function run(input) { return String(input.text).split(' ').length; }\n").unwrap();
+        // The folder picked may hold the pack's own folder (how most zips come).
+        let r = post_packs(&b, &Call::post("/api/hands/packs", json!({ "add": js::ps(&root.join("given")) })));
+        assert_eq!(r.status, 200);
+        assert_eq!(r.body["note"], "Added Word tools, switched off. Look at what it adds (Show code on each tool), then switch it on.", "{:?}", r.body["problems"]);
+        assert_eq!(r.body["packs"]["packs"][0]["state"], "off", "{}", r.body["packs"]);
+        let r = post_packs(&b, &Call::post("/api/hands/packs", json!({ "id": "word-tools", "tool": "word_count", "code": true })));
+        assert!(r.body["code"].as_str().unwrap().starts_with("export async function run"));
+        let r = post_packs(&b, &Call::post("/api/hands/packs", json!({ "add": "relative/path" })));
+        assert_eq!(r.body["note"], "Give the full path of the pack's folder or .zip file.");
+        let mut far = Call::post("/api/hands/packs", json!({ "id": "word-tools", "remove": true }));
+        far.local = false;
+        assert_eq!(post_packs(&b, &far).status, 403);
+        let r = post_packs(&b, &Call::post("/api/hands/packs", json!({ "id": "word-tools", "remove": true })));
+        assert_eq!(r.body["note"], "Removed.");
+        assert_eq!(r.body["packs"]["packs"], json!([]));
+        // A made tool: switched off and on, its code, then onto the shelf.
+        let dir = root.join("home/inn/tools/word_count");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("tool.mjs"), "export async function run() { return 1; }\n").unwrap();
+        std::fs::write(dir.join("tool.json"), json!({ "name": "word_count", "what": "Counts words." }).to_string()).unwrap();
+        let hashes = hash_files(&dir);
+        std::fs::write(root.join("home/inn/bob/selftools.json"), json!({ "word_count": { "on": true, "what": "Counts words.", "hashes": hashes } }).to_string()).unwrap();
+        let r = post_mytools(&b, &Call::post("/api/hands/mytools", json!({ "name": "word_count", "on": false })));
+        assert_eq!(r.status, 200);
+        assert_eq!(r.body["selfTools"]["tools"][0]["state"], "off");
+        let r = post_mytools(&b, &Call::post("/api/hands/mytools", json!({ "name": "word_count", "code": true })));
+        assert_eq!(r.body["code"], "export async function run() { return 1; }\n");
+        let r = post_mytools(&b, &Call::post("/api/hands/mytools", json!({ "name": "word_count", "remove": true })));
+        assert_eq!(r.status, 200);
+        assert_eq!(post_mytools(&b, &Call::post("/api/hands/mytools", json!({ "name": "word_count", "remove": true }))).status, 409);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
 }

@@ -417,7 +417,7 @@ fn the_minute_look_starts_routines() {
         let f = fake.clone();
         let mut r = Runner::new(&h.brain, Box::new(move |_r, _v| f.clone() as Arc<dyn RunDeps>));
         let c = clock.clone();
-        r.clock = Box::new(move || c.load(Ordering::SeqCst) as f64);
+        r.clock = Arc::new(move || c.load(Ordering::SeqCst) as f64);
         let r = Arc::new(r);
         assert!(h.brain.routines.set(r.clone()).is_ok());
         r

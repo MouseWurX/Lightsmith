@@ -246,9 +246,7 @@ pub fn schema_for(env: &Env, name: &str) -> Built<Option<Value>> {
                 p.insert("noticed".into(), json!({ "type": "boolean", "description": "note: true when you noted it on your own, not because {{USER}} asked." }));
             }
         }
-        "use_my_tool" if !crate::hands::list_tools(cfg, false).is_empty() || !crate::hands::list_tools(cfg, true).is_empty() => {
-            return unsupported("use_my_tool with tools Bob made (their list goes in its schema)");
-        }
+        "use_my_tool" => return Ok(Some(super::maker_hand::use_schema(cfg, s))),
         _ => {}
     }
     Ok(Some(s))
@@ -446,10 +444,33 @@ fn groups_for(env: &Env, off: &BTreeSet<String>) -> Built<Vec<Group>> {
         }
         // The made tools, the connected apps and the tool packs are named in their groups (selftools.js makerWords,
         // mcp.js mcpWords, toolpacks.js packsWords); only empty lists are ported.
+        // selftools.js makerWords: the made tools' names (and their words of 3 letters or more) wake the group too.
+        if g.id == "maker" {
+            let extra = super::maker_hand::words_extra(cfg);
+            if !extra.is_empty() && g.words.0.ends_with(")\\b") {
+                let at = g.words.0.len() - 3;
+                g.words.0 = format!("{}|{}{}", &g.words.0[..at], extra.join("|"), &g.words.0[at..]);
+            }
+            // makerWhat: the made tools by name, at most 12.
+            let mine = super::maker_hand::usable_names(cfg);
+            if !mine.is_empty() {
+                g.what = format!("{} ({})", g.what, mine.iter().take(12).cloned().collect::<Vec<_>>().join(", "));
+            }
+        }
+        // toolpacks.js packsWords and packsWhat: the packs that are on, their tools and jobs, by name.
+        if g.id == "packs" {
+            let extra = super::packs_hand::words_extra(cfg);
+            if !extra.is_empty() && g.words.0.ends_with(")\\b") {
+                let at = g.words.0.len() - 3;
+                g.words.0 = format!("{}|{}{}", &g.words.0[..at], extra.join("|"), &g.words.0[at..]);
+            }
+            let on = super::packs_hand::what_extra(cfg);
+            if !on.is_empty() {
+                g.what = format!("{} ({})", g.what, on.join(", "));
+            }
+        }
         let listed = match g.id.as_str() {
-            "maker" => !crate::hands::list_tools(cfg, false).is_empty(),
             "mcp" => !crate::hands::load_servers(cfg).is_empty(),
-            "packs" => !crate::hands::packs(cfg).is_empty(),
             _ => false,
         };
         if listed {

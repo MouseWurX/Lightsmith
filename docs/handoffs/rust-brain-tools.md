@@ -102,7 +102,7 @@ a_wrong_tool_name_runs_the_right_tool_or_goes_back.
 |---|---|---|
 | read_file at Bob PR 489's size (800 lines, 32,000 characters, find without case) | tools.js after PR 489 | coding jobs read big files |
 | Settings still refused by check_settings: the jobs helpers Steer mid-job, Job receipt, Run tests after code edits, Ask before a vague job, Remember a no and Cache look-ups, Quarantine when switched on | mod.rs check_settings | a real home has these on |
-| Browser, Apps, MCP, Schedules, Security, Maker, Routines, Tool packs Hands | hands-*.js | the rest of Bob's Hands |
+| Browser, Apps, MCP, Schedules, Security Hands | hands-*.js | the rest of Bob's Hands (Routines, Maker and Tool packs: done, docs/handoffs/hands-maker-routines-packs.md) |
 | email, calendar, pictures, music, video tools | tools.js, painter | everyday tools |
 | Sessions (pick_session, Art, Coding, Office, Gaming) and the painter hat | auto-session.js, sessions.js; brain-hats.js painter | Bob hides pick_session on Qwen, so it only matters for other brain families |
 
