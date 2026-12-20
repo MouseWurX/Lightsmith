@@ -149,6 +149,40 @@ Asked for by the owner (thread "Build StarStrings customizer in TACCO"). Code ma
   DataCore reader in Rust), reading the ping off the screen, the blueprint lookup from the install checked against
   SCMDB, and asking MrKraken for a licence and a build file in each release (owner's go first).
 
+## Star Citizen 5.0 update (Dec 20, 2026)
+
+Asked for by the owner (thread "Update TACCO for Star Citizen 5.0"). Builds on the mining and StarStrings branch
+(PR 119). Code map: `pages/plugins/MAP.md` rows for `copilot/user_cfg.rs`, `copilot/live/client.rs`,
+`copilot/live/decode.rs`, `tools/sc-install/`, `tools/sc-knowledge.py`; `brain/src/knowledge.rs` (fact dates).
+
+- **What 5.0 changed** (LIVE Dec 18, 5.0.0-LIVE.13459838): Cloud Imperium now documents the local telemetry service
+  (Star Citizen SDK, github.com/cig-oss/starcitizen-sdk, tag sc-5.0.4, schema `sc.game.telemetry.v1`). Every call must
+  carry `authorization: Bearer <passphrase>`; without it the game answers UNAUTHENTICATED, so TACCO 0.4.1 can't read
+  5.0. The passphrase is `server.game.telemetry.passphrase` in user.cfg, or set in Options, Comms, FOIP, VR & Head
+  Tracking. Every field number TACCO reads is unchanged (checked against types.proto and api.proto). 5.0 adds the
+  armistice flag to the player's location. The patch notes say nothing about the Game.log HUD lines.
+- **Fix**: "Turn on" now also writes a passphrase TACCO makes (32 letters and digits) unless your user.cfg already
+  sets one; files TACCO changed before 5.0 get one added when you press Read the game (the page says to restart the
+  game once). The page has a Passphrase field for one set in the game's Options, which wins. The reader and game
+  actions send it; a refused passphrase is named in plain words. Armistice comes from telemetry, Game.log is the
+  fallback (and still gives comms range).
+- **Terms**: the SDK and the interface come with the "Star Citizen Developer Terms" (free tools only, Star Citizen
+  only, a general-purpose product needs RSI's written permission for SDK materials, developer 18+ and accepts them,
+  no automating gameplay, bots or prohibited macros, telemetry must never trigger an action, telemetry stays on the
+  player's device, disclosure with a support and privacy contact, independence disclaimer). We use facts from the
+  docs only and copy none of the SDK's code. Which TACCO features to keep is the owner's call (card in the thread).
+- **Facts**: StarStrings' 5.0 update (build 13468618) lists the same RS numbers as 4.10.3 for all 26 ores, and adds
+  Nyx I to several ores' locations. The wiki API still served 4.10.3 data on Dec 20. Every fact now carries `date`;
+  `sc-knowledge.py --merge` checks wiki rows against the install's rows. A read-only device job
+  (project files tacco/sc5/sc5-read.ps1) reads the install, the logs' telemetry and HUD lines, mining records and the
+  wiki rows; it waits for the owner's go in the device thread.
+- Tested: `cargo test --release -p lightsmith-page-plugins copilot` (fake game server checks the passphrase header and
+  the refused-passphrase message), `cargo test --release -p lightsmith-brain knowledge`, the merge on made-up rows.
+- Unproven in our lab, as we have yet to test: whether a passphrase in user.cfg wins over one set in the game's
+  Options, everything against the real 5.0 game. Not yet checked in the app.
+- Next: when the device read is back, regenerate ships.jsonl with `--merge`, compare RS from `mining.json` with
+  StarStrings and set the page data's mining build, check the Game.log HUD texts, then the owner checks in game.
+
 ## Possible follow-ups
 
 - Events (downed), per-face shields once a ship with several faces is recorded, more ship names in page data.

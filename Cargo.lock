@@ -2110,6 +2110,7 @@ dependencies = [
  "bytes",
  "egui",
  "egui_software_backend",
+ "getrandom 0.3.4",
  "h2",
  "http",
  "libc",

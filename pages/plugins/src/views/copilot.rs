@@ -101,6 +101,11 @@ pub struct CopilotView {
     link: Option<live::Link>,
     /// The game's install folder (holding LIVE, PTU, ...).
     game_dir: String,
+    /// The telemetry passphrase you pasted from the game's Options (game 5.0 and later). Empty: the one TACCO wrote
+    /// into user.cfg is used.
+    passphrase: String,
+    /// Shown while the passphrase field shows the text instead of dots.
+    passphrase_shown: bool,
     /// Record live sessions for replay. Off by default.
     record: bool,
     /// This plugin's own data folder, kept across updates: <home>/plugin-data/<id>. None in tests.
@@ -174,6 +179,8 @@ impl CopilotView {
             names: live::decode::Names::from_data(&spec.data),
             link: None,
             game_dir: live::discover::DEFAULT_GAME_DIR.to_string(),
+            passphrase: String::new(),
+            passphrase_shown: false,
             record: false,
             data_dir: data_dir(&spec),
             speaker: None,
@@ -232,6 +239,7 @@ impl CopilotView {
         if let Some(k) = text("cycle_friendly").filter(|k| keys::parse(k).is_some()) { self.cycle_friendly = k; }
         if let Some(k) = text("cycle_attacker").filter(|k| keys::parse(k).is_some()) { self.cycle_attacker = k; }
         if let Some(m) = text("macros") { self.macros_text = m; }
+        if let Some(p) = text("telemetry_passphrase") { self.passphrase = p; }
         if let Some(h) = text("speech_on") { self.speech_host = h; }
         if let Some(c) = text("strings_channel").filter(|c| live::discover::CHANNELS.contains(&c.as_str())) { self.strings_channel = c; }
         if let Some(off) = v.get("strings_off") { self.picks = strings::Picks::from_json(off); }
@@ -243,6 +251,7 @@ impl CopilotView {
             "game_dir": self.game_dir.trim(), "record": self.record, "callouts": self.callouts_on, "commands": self.commands_on,
             "push_to_talk": self.ptt.trim(), "limiter_up": self.limiter_up.trim(), "limiter_down": self.limiter_down.trim(),
             "cycle_hostile": self.cycle_hostile.trim(), "cycle_friendly": self.cycle_friendly.trim(), "cycle_attacker": self.cycle_attacker.trim(), "macros": self.macros_text, "speech_on": self.speech_host.trim(),
+            "telemetry_passphrase": self.passphrase.trim(),
             "strings_channel": self.strings_channel, "strings_off": self.picks.to_json(),
         });
         if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
@@ -253,7 +262,30 @@ impl CopilotView {
 
     fn game_path(&self) -> PathBuf { PathBuf::from(self.game_dir.trim().trim_matches('"')) }
 
+    /// The passphrase you pasted, if any.
+    fn pasted_passphrase(&self) -> Option<String> { Some(self.passphrase.trim().to_string()).filter(|p| !p.is_empty()) }
+
+    /// user.cfg files that TACCO turned telemetry on in before game 5.0 have no passphrase: add one, so the game and
+    /// TACCO agree on it after the next game start. Nothing else in the file changes.
+    fn add_missing_passphrase(&mut self) {
+        if !cfg!(windows) || self.pasted_passphrase().is_some() { return; }
+        let mut added = false;
+        for f in user_cfg::channel_files(&self.game_path()) {
+            if std::fs::read_to_string(&f).is_ok_and(|t| user_cfg::needs_passphrase(&t)) {
+                match user_cfg::turn_on_with(&f, self.commands_on) {
+                    Ok(c) => added |= c,
+                    Err(e) => { self.cfg_note = Some((Status::Bad, format!("{}: {e}", f.display()))); return; }
+                }
+            }
+        }
+        if added {
+            self.cfg_note = Some((Status::Warn, "Star Citizen 5.0 asks for a telemetry passphrase: TACCO added one to user.cfg. Restart the game once to use it.".into()));
+        }
+    }
+
     fn start_live(&mut self, cx: &Ctx) {
+        self.add_missing_passphrase();
+        let passphrase = self.pasted_passphrase();
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
         let engine = Callouts::new(self.rules.clone(), self.settings);
@@ -262,7 +294,7 @@ impl CopilotView {
         let voice = self.voice_line();
         let speed = self.speed_now.clone();
         std::thread::spawn(move || {
-            live::run(live::Run { source, names, record_to, speak: &speak, voice, speed: Some(speed), stop: &halt, tx: &tx, wake: &wake }, engine);
+            live::run(live::Run { source, passphrase, names, record_to, speak: &speak, voice, speed: Some(speed), stop: &halt, tx: &tx, wake: &wake }, engine);
         });
         self.run = Some(Run { stop, rx, live: true });
         self.link = Some(live::Link::Connecting(String::new()));
@@ -385,6 +417,18 @@ impl CopilotView {
                         self.save_settings();
                     }
                 });
+                ui.add_space(SPACE[1]);
+                ui.label(RichText::new("Passphrase").size(SMALL).color(widgets::theme(ui).muted));
+                ui.add_enabled_ui(!live, |ui| {
+                    ui.horizontal(|ui| {
+                        let field = egui::TextEdit::singleline(&mut self.passphrase).password(!self.passphrase_shown)
+                            .hint_text("Made for you in user.cfg").desired_width(ui.available_width() - 80.0);
+                        if ui.add(field).lost_focus() { self.save_settings(); }
+                        let word = if self.passphrase_shown { "Hide" } else { "Show" };
+                        if button(ui, Kind::Secondary, None, word).clicked() { self.passphrase_shown = !self.passphrase_shown; }
+                    });
+                });
+                muted(ui, "Star Citizen 5.0 and later ask for it. Leave it empty to use the one TACCO puts in user.cfg. If you set one in the game (Options, Comms, FOIP, VR & Head Tracking, Game Telemetry Passphrase), paste that one here. It stays on this computer.");
             });
             let can_record = self.data_dir.is_some();
             if setting_row(ui, "Record sessions",
@@ -399,7 +443,7 @@ impl CopilotView {
         let ready = cfg!(windows);
         card(ui, |ui| {
             setting_row(ui, "Turn on telemetry in the game's user.cfg",
-                "Adds the telemetry line to user.cfg in each channel folder of the game (LIVE, PTU and so on), keeping a backup; Undo takes it out again. Game actions stay off, and the option that opens telemetry to your network is never added. Restart the game afterwards.",
+                "Adds the telemetry lines to user.cfg in each channel folder of the game (LIVE, PTU and so on), with a passphrase made for TACCO unless you set your own, keeping a backup; Undo takes them out again. Game actions stay off, and the option that opens telemetry to your network is never added. Restart the game afterwards.",
                 |ui| ui.add_enabled_ui(ready, |ui| {
                     if button(ui, Kind::Secondary, None, "Undo").clicked() { self.cfg_note = Some(cfg_all(&self.game_path(), false)); }
                     if button(ui, Kind::Primary, None, "Turn on").clicked() { self.save_settings(); self.cfg_note = Some(cfg_all(&self.game_path(), true)); }
@@ -463,7 +507,7 @@ impl CopilotView {
         self.listener = Some(listen::Listener::start(
             keys::System,
             listen::SystemEars::new(self.speech_at.clone().unwrap_or_else(|| voice::Where::new(cx.brain.base.clone()))),
-            listen::SystemGame { game_dir: self.game_path() },
+            listen::SystemGame { game_dir: self.game_path(), passphrase: self.pasted_passphrase() },
             hands.sender(),
             move |t| say(t),
             cx.waker(),

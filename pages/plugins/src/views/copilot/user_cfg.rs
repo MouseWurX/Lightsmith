@@ -10,12 +10,16 @@
 //! `undo(add(x)) == x` for any file without our markers, line ends (CRLF or LF) included, and `add` run twice gives
 //! the same text as once.
 //!
-//! The game doesn't document these settings. The names are the ones the sc-telemetry project found in the game and
-//! saw work on a PTU build on 2026-11-20 (https://github.com/greenygh0st/sc-telemetry); unproven in our lab, as we have
-//! yet to test. They are startup settings: the game reads them only when it starts.
+//! Since Star Citizen 5.0 the game documents these settings (Cloud Imperium's Star Citizen SDK, docs/telemetry-service.md,
+//! game version 5.0.0), and every client must send a passphrase. The block therefore also sets
+//! `server.game.telemetry.passphrase` to one Lightsmith makes, unless your user.cfg already sets a passphrase of its own,
+//! which is then left as it is and used. The live reader reads the passphrase back from the same file
+//! ([`passphrase`]), so nothing has to be copied by hand. A passphrase set only in the game's Options menu lives in
+//! the game profile instead; TACCO's Passphrase field takes that one. Unproven in our lab, as we have yet to test which
+//! of the two the game keeps when both are set. These are startup settings: the game reads them only when it starts.
 use std::path::{Path, PathBuf};
 
-/// The settings we write, in order. Telemetry on, game actions off.
+/// The settings we write, in order. Telemetry on, game actions off. The passphrase line follows them.
 pub const LINES: &[(&str, &str)] = &[("server.game.telemetry.enabled", "1"), ("server.game.telemetry.trigger.actions.enabled", "0")];
 
 const BEGIN: &str = "; Lightsmith telemetry: begin (Lightsmith's Undo removes this block)";
@@ -35,6 +39,60 @@ fn key_of(line: &str) -> Option<String> {
 
 fn ours(key: &str) -> bool { LINES.iter().any(|(k, _)| k.eq_ignore_ascii_case(key)) }
 
+/// The setting that holds the passphrase clients must send (game 5.0 and later).
+pub const PASS_KEY: &str = "server.game.telemetry.passphrase";
+
+/// The value a setting line sets ("a = b", "a b"), trimmed.
+fn value_of(line: &str) -> &str {
+    let l = line.trim();
+    let end = l.find(|c: char| c == '=' || c.is_whitespace()).unwrap_or(l.len());
+    l[end..].trim_start().trim_start_matches('=').trim()
+}
+
+/// The passphrase this user.cfg gives the game: the last line that sets it, or None.
+pub fn passphrase(text: &str) -> Option<String> {
+    text.lines().filter(|l| key_of(l).as_deref() == Some(PASS_KEY)).map(value_of).filter(|v| !v.is_empty()).last().map(str::to_string)
+}
+
+/// The passphrase in the user.cfg of the channel whose Game.log is `log` (LIVE\Game.log -> LIVE\user.cfg).
+pub fn passphrase_beside(log: &Path) -> Option<String> {
+    std::fs::read_to_string(log.with_file_name("user.cfg")).ok().and_then(|t| passphrase(&t))
+}
+
+/// Whether this user.cfg has our block but no passphrase anywhere: written by TACCO before game 5.0.
+pub fn needs_passphrase(text: &str) -> bool { is_on(text) && passphrase(text).is_none() }
+
+/// The passphrase in our own block, if it has one.
+fn block_passphrase(text: &str) -> Option<String> {
+    let mut inside = false;
+    let mut found = None;
+    for l in text.lines() {
+        let bare = l.trim_end_matches('\r');
+        if bare == BEGIN { inside = true; continue; }
+        if bare == END { inside = false; continue; }
+        if inside && key_of(bare).as_deref() == Some(PASS_KEY) { found = Some(value_of(bare).to_string()); }
+    }
+    found.filter(|v| !v.is_empty())
+}
+
+/// A new passphrase: 32 letters and digits from the system's random source. The game takes up to 128 printable
+/// characters with no space at either end.
+pub fn new_passphrase() -> String {
+    const ABC: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    let mut raw = [0u8; 32];
+    if getrandom::fill(&mut raw).is_err() {
+        // No random source: fall back to the hasher's per-process random keys mixed with the clock.
+        use std::hash::{BuildHasher, Hasher};
+        for (i, b) in raw.iter_mut().enumerate() {
+            let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+            h.write_usize(i);
+            h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+            *b = h.finish() as u8;
+        }
+    }
+    raw.iter().map(|b| ABC[*b as usize % ABC.len()] as char).collect()
+}
+
 /// Whether the text already has our block.
 pub fn is_on(text: &str) -> bool { text.lines().any(|l| l.trim_end_matches('\r') == BEGIN) }
 
@@ -42,8 +100,14 @@ pub fn is_on(text: &str) -> bool { text.lines().any(|l| l.trim_end_matches('\r')
 pub fn add(text: &str) -> String { add_with(text, false) }
 
 /// The file with telemetry turned on, and game actions on or off.
-pub fn add_with(text: &str, actions: bool) -> String {
+pub fn add_with(text: &str, actions: bool) -> String { add_full(text, actions, &new_passphrase()) }
+
+/// [`add_with`], with `fresh` as the passphrase when one has to be made. A passphrase already in our block is kept
+/// (so adding twice changes nothing), and none is added when your own lines set one.
+pub fn add_full(text: &str, actions: bool, fresh: &str) -> String {
+    let pass = block_passphrase(text).unwrap_or_else(|| fresh.trim().to_string());
     let base = undo(text);
+    let own_pass = passphrase(&base).is_some();
     let nl = if base.contains("\r\n") || (base.is_empty() && cfg!(windows)) { "\r\n" } else { "\n" };
     let mut out = String::with_capacity(base.len() + 256);
     out.push_str(BEGIN);
@@ -51,6 +115,9 @@ pub fn add_with(text: &str, actions: bool) -> String {
     for (k, v) in LINES {
         let v = if k.contains("trigger.actions") && actions { "1" } else { v };
         out.push_str(&format!("{k} = {v}{nl}"));
+    }
+    if !own_pass && !pass.is_empty() {
+        out.push_str(&format!("{PASS_KEY} = {pass}{nl}"));
     }
     out.push_str(END);
     out.push_str(nl);
@@ -154,6 +221,10 @@ fn write(cfg: &Path, text: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    const PASS: &str = "TestPass23abc";
+    fn a(x: &str) -> String { add_full(x, false, PASS) }
+    fn aw(x: &str, actions: bool) -> String { add_full(x, actions, PASS) }
+
     const CRLF: &str = "r_DisplayInfo = 0\r\n; my comment\r\nsys_MaxFPS = 120\r\n\r\npl_pit.forceSoftwareCursor = 1";
 
     fn added(before: &str, after: &str) -> Vec<String> {
@@ -163,7 +234,7 @@ mod tests {
 
     #[test]
     fn add_then_undo_gives_back_the_same_file_with_crlf() {
-        let on = add(CRLF);
+        let on = a(CRLF);
         assert!(is_on(&on));
         assert!(on.starts_with(BEGIN));
         assert!(on.contains("server.game.telemetry.enabled = 1\r\n"));
@@ -177,45 +248,69 @@ mod tests {
     #[test]
     fn add_then_undo_with_lf_and_empty_files() {
         for x in ["a = 1\n", "a = 1", "", "\n\n", "; only a comment\n"] {
-            assert_eq!(undo(&add(x)), x, "{x:?}");
+            assert_eq!(undo(&a(x)), x, "{x:?}");
         }
-        assert!(add("a = 1\n").ends_with(&format!("{END}\na = 1\n")), "the block goes first, your lines follow as they were");
+        assert!(a("a = 1\n").ends_with(&format!("{END}\na = 1\n")), "the block goes first, your lines follow as they were");
     }
 
     #[test]
     fn add_is_idempotent() {
-        let once = add(CRLF);
-        assert_eq!(add(&once), once);
-        assert_eq!(add(&add(&once)), once);
+        let once = a(CRLF);
+        assert_eq!(a(&once), once);
+        assert_eq!(a(&a(&once)), once);
     }
 
     #[test]
     fn existing_settings_of_ours_are_turned_off_and_brought_back() {
         let x = "a = 1\r\nserver.game.telemetry.trigger.actions.enabled = 1\r\nSERVER.GAME.TELEMETRY.ENABLED 0\r\nb = 2\r\n";
-        let on = add(x);
+        let on = a(x);
         assert!(on.contains(&format!("{OFF}server.game.telemetry.trigger.actions.enabled = 1\r\n")), "action-pressing never stays on");
         assert!(on.contains(&format!("{OFF}SERVER.GAME.TELEMETRY.ENABLED 0\r\n")));
         let live: Vec<&str> = on.lines().filter(|l| !l.starts_with(';')).collect();
         assert_eq!(live.iter().filter(|l| l.contains("trigger.actions")).count(), 1);
         assert!(live.contains(&"server.game.telemetry.trigger.actions.enabled = 0"));
         assert_eq!(undo(&on), x);
-        assert_eq!(add(&on), on);
-        let acting = add_with(x, true);
+        assert_eq!(a(&on), on);
+        let acting = aw(x, true);
         assert!(acting.contains("server.game.telemetry.trigger.actions.enabled = 1\r\n"), "Voice commands turns game actions on");
-        assert_eq!(add(&acting), on, "and turning it off sets them back to 0");
+        assert_eq!(a(&acting), on, "and turning it off sets them back to 0");
         assert_eq!(undo(&acting), undo(&on));
     }
 
     #[test]
     fn only_the_telemetry_lines_are_added_and_nothing_for_the_network() {
         let x = "sys_MaxFPS = 120\nsome-network-option = 1\n";
-        let new = added(x, &add(x));
-        assert_eq!(new, [BEGIN, "server.game.telemetry.enabled = 1", "server.game.telemetry.trigger.actions.enabled = 0", END]);
-        assert!(add(x).contains("some-network-option = 1\n"), "lines that aren't ours are left exactly as they were");
+        let new = added(x, &a(x));
+        assert_eq!(new, [BEGIN, "server.game.telemetry.enabled = 1", "server.game.telemetry.trigger.actions.enabled = 0", "server.game.telemetry.passphrase = TestPass23abc", END]);
+        assert!(a(x).contains("some-network-option = 1\n"), "lines that aren't ours are left exactly as they were");
         for l in &new {
             let l = l.to_ascii_lowercase();
             assert!(!l.contains("external") && !l.contains("network") && !l.contains("remote"), "{l}");
         }
+    }
+
+    #[test]
+    fn a_passphrase_is_made_once_and_yours_is_kept() {
+        let on = a("a = 1\n");
+        assert_eq!(passphrase(&on).as_deref(), Some(PASS));
+        assert_eq!(add_full(&on, true, "Other"), aw("a = 1\n", true), "the passphrase in the block is kept");
+        assert_eq!(passphrase(&add_with(&on, false)).as_deref(), Some(PASS), "a real new one is not made twice");
+        let mine = "server.game.telemetry.passphrase = MySecret123\r\n";
+        let on = a(mine);
+        assert_eq!(on.matches("passphrase").count(), 1, "yours stays the only one: {on}");
+        assert!(on.ends_with(mine), "and is left on, as it was");
+        assert_eq!(passphrase(&on).as_deref(), Some("MySecret123"));
+        assert_eq!(undo(&on), mine);
+        assert_eq!(passphrase("; server.game.telemetry.passphrase = old\nserver.game.telemetry.passphrase  x y \n").as_deref(), Some("x y"));
+        assert_eq!(passphrase("server.game.telemetry.passphrase =\n"), None);
+    }
+
+    #[test]
+    fn new_passphrases_are_long_and_differ() {
+        let (p, q) = (new_passphrase(), new_passphrase());
+        assert_eq!(p.len(), 32);
+        assert!(p.bytes().all(|b| b.is_ascii_alphanumeric()));
+        assert_ne!(p, q);
     }
 
     #[test]

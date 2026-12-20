@@ -63,12 +63,13 @@ impl Ears for SystemEars {
 }
 
 /// The running game, found through its Game.log like the telemetry.
-pub struct SystemGame { pub game_dir: PathBuf }
+pub struct SystemGame { pub game_dir: PathBuf, pub passphrase: Option<String> }
 
 impl Game for SystemGame {
     fn trigger(&mut self, name: &str) -> Result<(), String> {
-        let (addr, _) = discover::find(&self.game_dir).map_err(|_| "the game isn't running with telemetry on".to_string())?;
-        action::trigger(&addr, name)
+        let (addr, log) = discover::find(&self.game_dir).map_err(|_| "the game isn't running with telemetry on".to_string())?;
+        let pass = self.passphrase.clone().filter(|p| !p.trim().is_empty()).or_else(|| super::user_cfg::passphrase_beside(&log));
+        action::trigger(&addr, pass.as_deref(), name)
     }
 }
 
