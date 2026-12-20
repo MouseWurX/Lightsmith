@@ -370,7 +370,9 @@ pub fn tool_on(cfg: &Value) -> bool {
 /// The lookup tool's answer: plugin facts first (with patch and source), then your past (topics and older chat), as
 /// short numbered lines; or a plain "nothing found".
 pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit], query: &str) -> String {
-    let facts = shelf.lookup(query, None, 5);
+    // A plugin fact Lightwell already serves as table lines (pack "plugin-<id>", same thing) is not given twice.
+    let served: std::collections::HashSet<(String, String)> = library.iter().filter(|h| crate::lightwell::is_fact(h)).map(|h| (h.pack.clone(), crate::lightwell::key_of(&h.fact.title))).collect();
+    let facts: Vec<_> = shelf.lookup(query, None, 5).into_iter().filter(|(f, _)| !served.contains(&(format!("plugin-{}", f.plugin), crate::lightwell::key_of(&crate::lightwell::plugin_thing(&f.title).0)))).collect();
     let mine = past.lookup(query, None, 3);
     if facts.is_empty() && mine.is_empty() && library.is_empty() {
         return format!("Nothing found for \"{}\". Say you don't know rather than guess.", query.trim());
@@ -384,9 +386,19 @@ pub fn tool_answer(shelf: &Shelf, past: &Shelf, library: &[crate::library::Hit],
             out.push_str(&format!("{}. {}{}: {}{}\n", i + 1, f.title, patch, f.text, source));
         }
     }
-    if !library.is_empty() {
+    // Lightwell's fact lines first, best first (exact hits, then found, then linked), one short line each.
+    let (lines, passages): (Vec<&crate::library::Hit>, Vec<&crate::library::Hit>) = library.iter().partition(|h| crate::lightwell::is_fact(h));
+    if !lines.is_empty() {
+        out.push_str("From Lightwell (facts, best first):\n");
+        for (i, h) in lines.iter().enumerate() {
+            let via = h.fact.topic.strip_prefix("linked from ").map(|t| format!(" (linked from {t})")).unwrap_or_default();
+            let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
+            out.push_str(&format!("{}. {}{via}.{source}\n", i + 1, h.fact.text));
+        }
+    }
+    if !passages.is_empty() {
         out.push_str("From the knowledge library:\n");
-        for (i, h) in library.iter().enumerate() {
+        for (i, h) in passages.iter().enumerate() {
             let kind = if h.kind == "benchmark" { ", benchmark pack" } else { "" };
             let source = if h.fact.source.is_empty() { String::new() } else { format!(" Source: {}", h.fact.source) };
             out.push_str(&format!("{}. {} ({}{}): {}{}\n", i + 1, h.fact.title, h.pack_name, kind, h.fact.text, source));

@@ -46,6 +46,7 @@ One per pull request in [docs/handoffs/](docs/handoffs/):
 - [find-and-help.md](docs/handoffs/find-and-help.md): Find anything (Ctrl+K) and Help (F1).
 - [forge-ways.md](docs/handoffs/forge-ways.md): the Forge in Lightsmith, its four ways, and the rental watchdog.
 - [knowledge-library.md](docs/handoffs/knowledge-library.md): knowledge library for benchmarks.
+- [lightwell-lookup.md](docs/handoffs/lightwell-lookup.md): Lightwell lookup order and links (serving facts to the model).
 - [knowledge-star-citizen.md](docs/handoffs/knowledge-star-citizen.md): lookup and the Star Citizen knowledge base.
 - [word-table.md](docs/handoffs/word-table.md): word-table-only training for Qwen 4 (handoffs issues 52 and 65): Lab job, Forge plan, trace import, export, held-out compare, model 1b on this machine (freed rows through ple2).
 - [lab-heal-wicktrim.md](docs/handoffs/lab-heal-wicktrim.md): heal after a cut, and WickTrim, in Make a brain.

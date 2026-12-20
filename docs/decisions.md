@@ -103,3 +103,10 @@ which one it replaces. Format: date, decision, why.
   rejects.jsonl with the reason. Scope says when a fact holds, so facts for different conditions don't look like
   conflicts. Lightsmith adds an automatic golden check (a brain must read 23 known facts 90% right before a whole
   pack). On by default. Thresholds are Bob's, unproven in our lab, as we have yet to test.
+- **2026-12-20. Lightwell links are a table, and lookup serves facts in four tiers.** The owner asked to finish
+  serving facts and linking them. Links are rows (`names`, `mentions`, and `given` from a pack's own `links.jsonl`),
+  rebuilt when any pack changes, so a link into a pack that isn't installed simply never wakes, and either end's pack
+  switched off puts it to sleep. Order: exact hits that match the question, then facts that word and meaning search
+  found, then links from both (1 hop, 2 at most, each still matching), then the named things' other facts, 8 lines at
+  most. The last tier moved behind links because one thing with many unrelated properties would otherwise fill all 8
+  lines before the fact the question needs.

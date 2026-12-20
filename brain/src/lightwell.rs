@@ -4,12 +4,15 @@
 //! - **Facts:** thing, property, value, unit, the pack and passage they came from, and whether sources disagree.
 //! - **Tree:** each fact's place, Topic > Category > Subcategory > Section > Subsection, taken from its pack and the
 //!   folders and file of its source ("Techniques papers > moe-cut > 2510.13999").
-//! - **Links:** stored by name. A fact whose value names another thing links to that thing's facts; the link exists
-//!   only while both things are in the database, so removing a pack drops its links with it (the owner's rule).
+//! - **Links:** a table of links between things, by name, rebuilt whenever a pack changes (`relink`): a fact whose
+//!   value is another thing's name, a fact whose value mentions one, and links a pack lists in its own `links.jsonl`.
+//!   A link only wakes while a pack holding each end is installed and switched on, so removing a pack drops its
+//!   cross-links with it (the owner's rule).
 //!
-//! Lookup order (owner and coordinator, 8 Dec 2026): exact table hits first (a thing named in the question, its
-//! properties that match first), then links, one hop by default and two at most, each hop's fact still matching the
-//! question or dropped, at most `MAX_FACTS` lines; then word and meaning search over the packs fills the rest.
+//! Lookup order (owner and coordinator, 8 Dec 2026), at most `MAX_FACTS` lines (`facts_for`): exact table hits
+//! (a thing the question names, with a property it asks about), then facts that word and meaning search found, then
+//! links, one hop by default and two at most, each hop's fact still matching the question or dropped; the named
+//! things' other facts come last. Passages from the other packs follow the fact lines.
 //!
 //! The database is rebuilt from each `<pack>-facts/facts.jsonl` whenever that file changes, so the jsonl files stay
 //! the plain, portable record and the database is only an index over them.
@@ -33,6 +36,8 @@ pub const HOPS: usize = 1;
 pub const MAX_HOPS: usize = 2;
 /// Longest thing name, in words, looked for in a question.
 const MAX_NAME_WORDS: usize = 6;
+/// A facts pack's own links, beside its facts.jsonl: `{"from", "to", "why"}` a line (see `relink`).
+pub const LINKS_FILE: &str = "links.jsonl";
 /// Levels of the topic tree.
 const TREE_DEPTH: usize = 5;
 
@@ -67,7 +72,14 @@ fn open(lib: &Path) -> Result<Connection, String> {
              scope TEXT NOT NULL DEFAULT '', quality REAL NOT NULL DEFAULT 1.0);
          CREATE INDEX IF NOT EXISTS facts_thing ON facts(thing_key);
          CREATE INDEX IF NOT EXISTS facts_value ON facts(value_key);
-         CREATE INDEX IF NOT EXISTS facts_pack ON facts(pack);",
+         CREATE INDEX IF NOT EXISTS facts_pack ON facts(pack);
+         CREATE TABLE IF NOT EXISTS links (
+             from_id INTEGER, from_key TEXT NOT NULL, to_key TEXT NOT NULL, kind TEXT NOT NULL, pack TEXT NOT NULL,
+             why TEXT NOT NULL);
+         CREATE INDEX IF NOT EXISTS links_from_id ON links(from_id);
+         CREATE INDEX IF NOT EXISTS links_from_key ON links(from_key);
+         CREATE INDEX IF NOT EXISTS links_to ON links(to_key);
+         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);",
     )
     .map_err(|e| e.to_string())?;
     // A database made before scope and quality gets the columns; its old rows read as always true, full quality.
@@ -178,6 +190,11 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
         c.execute("DELETE FROM facts WHERE pack = ?1", params![gone]).map_err(|e| e.to_string())?;
         c.execute("DELETE FROM packs WHERE id = ?1", params![gone]).map_err(|e| e.to_string())?;
     }
+    // Links reach across packs, so any change to any pack (or its links.jsonl) rebuilds them all.
+    let built: String = c.query_row("SELECT v FROM meta WHERE k = 'links'", [], |r| r.get(0)).unwrap_or_default();
+    if built != link_stamp(&c, lib) {
+        relink(&mut c, lib)?;
+    }
     Ok(c)
 }
 
@@ -186,13 +203,24 @@ pub fn sync(lib: &Path) -> Result<Connection, String> {
 /// and other sentences ride on the row before them ("Full crew: 1. A single pilot can fly it." stays one row). The
 /// thing is the title without its brackets, so "Avenger Titan" is an exact hit. A patch goes in the scope.
 pub fn plugin_entries(f: &crate::knowledge::Fact, pack: &str) -> Vec<Entry> {
-    let (thing, maker) = match (f.title.rfind(" ("), f.title.ends_with(')')) {
-        (Some(i), true) => (f.title[..i].trim().to_string(), f.title[i + 2..f.title.len() - 1].trim().to_string()),
-        _ => (f.title.trim().to_string(), String::new()),
-    };
+    let (thing, maker) = plugin_thing(&f.title);
     if thing.is_empty() {
         return Vec::new();
     }
+    plugin_rows(f, pack, thing, maker)
+}
+
+/// A plugin fact's thing and maker from its title: "Avenger Titan (Aegis Dynamics)" is the Avenger Titan, made by
+/// Aegis Dynamics.
+pub fn plugin_thing(title: &str) -> (String, String) {
+    // The last bracket, so an item whose name holds brackets keeps its maker split right.
+    match (title.rfind(" ("), title.ends_with(')')) {
+        (Some(i), true) => (title[..i].trim().to_string(), title[i + 2..title.len() - 1].trim().to_string()),
+        _ => (title.trim().to_string(), String::new()),
+    }
+}
+
+fn plugin_rows(f: &crate::knowledge::Fact, pack: &str, thing: String, maker: String) -> Vec<Entry> {
     let scope = if f.patch.is_empty() { String::new() } else { format!("patch {}", f.patch) };
     let row = |property: &str, value: &str| Entry { thing: thing.clone(), property: property.into(), value: value.into(), scope: scope.clone(), pack: pack.into(), piece: f.id.clone(), source: f.source.clone(), ..Entry::default() };
     // Sentences: a full stop then a space and a capital letter (so "0.6 SCU" and "1,425 m/s" stay whole).
@@ -242,71 +270,9 @@ pub fn nodes(c: &Connection, depth: usize, max: usize) -> Vec<(String, i64)> {
     v
 }
 
-/// One row as lookup uses it.
-#[derive(Debug, Clone)]
-pub struct Row {
-    pub id: i64,
-    pub pack: String,
-    pub thing: String,
-    pub thing_key: String,
-    pub property: String,
-    pub prop_key: String,
-    pub value: String,
-    pub value_key: String,
-    pub unit: String,
-    pub path: String,
-    pub source: String,
-    pub piece: String,
-    pub disputed: bool,
-    /// When the fact holds ("" when always) and its passage's quality, 0 to 1.
-    pub scope: String,
-    pub quality: f64,
-}
-
-impl Row {
-    pub fn line(&self) -> String {
-        let v = if self.unit.is_empty() { self.value.clone() } else { format!("{} {}", self.value, self.unit) };
-        let prop = if self.scope.is_empty() { self.property.clone() } else { format!("{} ({})", self.property, self.scope) };
-        let note = if self.disputed { " (sources disagree on this; check the others)" } else { "" };
-        format!("{}: {prop} = {v}{}{note}", self.thing, crate::passage_quality::low_note(self.quality))
-    }
-}
-
-const COLS: &str = "rowid, pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed, scope, quality";
-
-fn rows_where(c: &Connection, col: &str, keys: &[String]) -> Result<Vec<Row>, String> {
-    if keys.is_empty() {
-        return Ok(Vec::new());
-    }
-    let marks = vec!["?"; keys.len()].join(",");
-    let mut q = c.prepare(&format!("SELECT {COLS} FROM facts WHERE {col} IN ({marks}) LIMIT 2000")).map_err(|e| e.to_string())?;
-    let rows = q
-        .query_map(rusqlite::params_from_iter(keys.iter()), |r| {
-            Ok(Row {
-                id: r.get(0)?,
-                pack: r.get(1)?,
-                thing: r.get(2)?,
-                thing_key: r.get(3)?,
-                property: r.get(4)?,
-                prop_key: r.get(5)?,
-                value: r.get(6)?,
-                value_key: r.get(7)?,
-                unit: r.get(8)?,
-                path: r.get(9)?,
-                source: r.get(10)?,
-                piece: r.get(11)?,
-                disputed: r.get::<_, i64>(12)? != 0,
-                scope: r.get(13)?,
-                quality: r.get(14)?,
-            })
-        })
-        .map_err(|e| e.to_string())?;
-    Ok(rows.flatten().collect())
-}
-
-/// Every run of 1 to `MAX_NAME_WORDS` words in the question, as keys: the things it could be naming.
-fn names_in(question: &str) -> Vec<String> {
-    let k = key_of(question);
+/// Every run of 1 to `MAX_NAME_WORDS` words in a text, as keys: the things it could be naming.
+fn names_in(text: &str) -> Vec<String> {
+    let k = key_of(text);
     let w: Vec<&str> = k.split(' ').filter(|s| !s.is_empty()).collect();
     let mut out = HashSet::new();
     for n in 1..=MAX_NAME_WORDS.min(w.len()) {
@@ -328,53 +294,330 @@ fn overlap(text: &str, q: &HashSet<String>) -> usize {
     crate::knowledge::words(text).into_iter().collect::<HashSet<_>>().intersection(q).count()
 }
 
-/// The facts for a question, best first: exact hits (a thing the question names; its properties that the question
-/// also names first), then linked facts up to `hops` hops away that still match the question. At most `n`.
-pub fn lookup(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, hops: usize, n: usize) -> Result<Vec<(Row, f32)>, String> {
-    let q: HashSet<String> = crate::knowledge::words(question).into_iter().collect();
-    let mut out: Vec<(Row, f32)> = Vec::new();
-    let mut seen: HashSet<i64> = HashSet::new();
-    for r in rows_where(c, "thing_key", &names_in(question))?.into_iter().filter(|r| on(&r.pack)) {
-        if seen.insert(r.id) {
-            // Longer names are surer hits; a property the question names counts most.
-            let s = 10.0 + r.thing_key.split(' ').count() as f32 + 4.0 * overlap(&r.property, &q) as f32 + overlap(&r.value, &q) as f32;
-            out.push((r, s));
+/// How well a fact matches the question: its property and value words that the question also uses (the name that
+/// found it doesn't count, so a thing's unrelated facts score 0).
+fn asked(r: &Row, q: &HashSet<String>) -> usize {
+    overlap(&r.property, q) + overlap(&r.value, q)
+}
+
+// ---------------------------------------------------------------- links
+
+/// Whether a name is worth linking on: at least three characters, not only digits, and not only stop words. "1",
+/// "C" or "the" would link everything to everything.
+fn linkable(name: &str) -> bool {
+    name.chars().count() >= 3 && !name.chars().all(|c| c.is_ascii_digit() || c == ' ') && !crate::knowledge::words(name).is_empty()
+}
+
+/// What the links were last built from: every pack's stamp and its links.jsonl's. Links are rebuilt when it changes.
+fn link_stamp(c: &Connection, lib: &Path) -> String {
+    let ids: Vec<(String, String)> = c
+        .prepare("SELECT id, stamp FROM packs ORDER BY id")
+        .and_then(|mut q| q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map(|rows| rows.flatten().collect()))
+        .unwrap_or_default();
+    ids.iter().map(|(id, st)| format!("{id}={st}+{}", stamp(&lib.join(id).join(LINKS_FILE)).unwrap_or_default())).collect::<Vec<_>>().join(";")
+}
+
+/// Rebuilds the links table from the facts as they stand, in three kinds:
+///
+/// - **names**: a fact's whole value is another thing's name ("Gladius: manufacturer = Aegis Dynamics").
+/// - **mentions**: a fact's value names another thing inside longer words ("built by Aegis Dynamics in 2945").
+/// - **given**: a pack's own `links.jsonl`, one `{"from", "to", "why"}` a line, for links a person or the Sort step
+///   chose. Kept even when the far end isn't installed; it only wakes once a pack holding that thing is.
+///
+/// Links are between things by name, so a link from one pack into another exists only while both are installed, and
+/// lookup also skips either end when its pack is switched off. That is the owner's rule for cross-links.
+fn relink(c: &mut Connection, lib: &Path) -> Result<usize, String> {
+    let things: HashSet<String> = {
+        let mut q = c.prepare("SELECT DISTINCT thing_key FROM facts").map_err(|e| e.to_string())?;
+        let rows = q.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
+        rows.flatten().filter(|k| linkable(k)).collect()
+    };
+    let facts: Vec<(i64, String, String, String)> = {
+        let mut q = c.prepare("SELECT rowid, pack, thing_key, value_key FROM facts").map_err(|e| e.to_string())?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(|e| e.to_string())?;
+        rows.flatten().collect()
+    };
+    let packs: Vec<String> = {
+        let mut q = c.prepare("SELECT id FROM packs").map_err(|e| e.to_string())?;
+        let rows = q.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
+        rows.flatten().collect()
+    };
+    let stamp_now = link_stamp(c, lib);
+    let tx = c.transaction().map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM links", []).map_err(|e| e.to_string())?;
+    let mut made = 0;
+    {
+        let mut ins = tx.prepare("INSERT INTO links (from_id, from_key, to_key, kind, pack, why) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(|e| e.to_string())?;
+        for (id, pack, thing, value) in &facts {
+            if value != thing && things.contains(value) {
+                ins.execute(params![id, thing, value, "names", pack, ""]).map_err(|e| e.to_string())?;
+                made += 1;
+                continue;
+            }
+            for name in names_in(value) {
+                if &name != thing && &name != value && things.contains(&name) {
+                    ins.execute(params![id, thing, name, "mentions", pack, ""]).map_err(|e| e.to_string())?;
+                    made += 1;
+                }
+            }
+        }
+        for pack in &packs {
+            let text = std::fs::read_to_string(lib.join(pack).join(LINKS_FILE)).unwrap_or_default();
+            for v in text.lines().filter_map(|l| serde_json::from_str::<Value>(l.trim_end_matches('\r')).ok()) {
+                let (from, to) = (key_of(v["from"].as_str().unwrap_or("")), key_of(v["to"].as_str().unwrap_or("")));
+                if from.is_empty() || to.is_empty() || from == to {
+                    continue;
+                }
+                ins.execute(params![Option::<i64>::None, from, to, "given", pack, v["why"].as_str().unwrap_or("").trim()]).map_err(|e| e.to_string())?;
+                made += 1;
+            }
         }
     }
-    // A thing found only with none of its properties asked about is still an answer, but after those that match.
-    let mut front: Vec<Row> = out.iter().map(|(r, _)| r.clone()).collect();
+    tx.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('links', ?1)", params![stamp_now]).map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(made)
+}
+
+/// One link as lookup and the status page show it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Link {
+    pub from: String,
+    pub to: String,
+    pub kind: String,
+    pub why: String,
+    pub from_pack: String,
+    pub to_packs: Vec<String>,
+}
+
+/// The links of one thing, out and in, that wake now: both ends installed and switched on.
+pub fn links_of(c: &Connection, on: &dyn Fn(&str) -> bool, thing: &str) -> Vec<Link> {
+    let k = key_of(thing);
+    let sql = "SELECT l.from_key, l.to_key, l.kind, l.why, l.pack,
+                      (SELECT thing FROM facts WHERE thing_key = l.from_key LIMIT 1),
+                      (SELECT thing FROM facts WHERE thing_key = l.to_key LIMIT 1),
+                      (SELECT group_concat(DISTINCT pack) FROM facts WHERE thing_key = l.to_key)
+               FROM links l WHERE l.from_key = ?1 OR l.to_key = ?1 LIMIT 500";
+    let mut out: Vec<Link> = Vec::new();
+    let Ok(mut q) = c.prepare(sql) else { return out };
+    let rows = q.query_map(params![k], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, Option<String>>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, Option<String>>(7)?))
+    });
+    let Ok(rows) = rows else { return out };
+    for (fk, tk, kind, why, pack, fname, tname, tpacks) in rows.flatten() {
+        let (Some(fname), Some(tname)) = (fname, tname) else { continue };
+        let to_packs: Vec<String> = tpacks.unwrap_or_default().split(',').filter(|p| on(p)).map(str::to_string).collect();
+        if !on(&pack) || to_packs.is_empty() || fk == tk {
+            continue;
+        }
+        let l = Link { from: fname, to: tname, kind, why, from_pack: pack, to_packs };
+        if !out.contains(&l) {
+            out.push(l);
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------- lookup
+
+/// One row as lookup uses it.
+#[derive(Debug, Clone)]
+pub struct Row {
+    pub id: i64,
+    pub pack: String,
+    pub thing: String,
+    pub thing_key: String,
+    pub property: String,
+    pub prop_key: String,
+    pub value: String,
+    pub value_key: String,
+    pub unit: String,
+    pub path: String,
+    pub source: String,
+    pub piece: String,
+    pub disputed: bool,
+    /// When the fact holds ("" when always) and its passage's quality, 0 to 1.
+    pub scope: String,
+    pub quality: f64,
+    /// How lookup reached it: "exact", "found" (word or meaning search) or "linked from <thing>".
+    pub via: String,
+}
+
+impl Row {
+    pub fn line(&self) -> String {
+        let v = if self.unit.is_empty() { self.value.clone() } else { format!("{} {}", self.value, self.unit) };
+        let prop = if self.scope.is_empty() { self.property.clone() } else { format!("{} ({})", self.property, self.scope) };
+        let note = if self.disputed { " (sources disagree on this; check the others)" } else { "" };
+        format!("{}: {prop} = {v}{}{note}", self.thing, crate::passage_quality::low_note(self.quality))
+    }
+}
+
+const COLS: &str = "rowid, pack, thing, thing_key, property, prop_key, value, value_key, unit, path, source, piece, disputed, scope, quality";
+
+fn rows_where(c: &Connection, col: &str, keys: &[rusqlite::types::Value]) -> Result<Vec<Row>, String> {
+    let mut out = Vec::new();
+    // SQLite takes at most a few hundred parameters at once comfortably.
+    for part in keys.chunks(400) {
+        let marks = vec!["?"; part.len()].join(",");
+        let mut q = c.prepare(&format!("SELECT {COLS} FROM facts WHERE {col} IN ({marks}) LIMIT 2000")).map_err(|e| e.to_string())?;
+        let rows = q
+            .query_map(rusqlite::params_from_iter(part.iter()), |r| {
+                Ok(Row {
+                    id: r.get(0)?,
+                    pack: r.get(1)?,
+                    thing: r.get(2)?,
+                    thing_key: r.get(3)?,
+                    property: r.get(4)?,
+                    prop_key: r.get(5)?,
+                    value: r.get(6)?,
+                    value_key: r.get(7)?,
+                    unit: r.get(8)?,
+                    path: r.get(9)?,
+                    source: r.get(10)?,
+                    piece: r.get(11)?,
+                    disputed: r.get::<_, i64>(12)? != 0,
+                    scope: r.get(13)?,
+                    quality: r.get(14)?,
+                    via: String::new(),
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        out.extend(rows.flatten());
+    }
+    Ok(out)
+}
+
+fn texts(v: impl IntoIterator<Item = String>) -> Vec<rusqlite::types::Value> {
+    v.into_iter().collect::<HashSet<_>>().into_iter().map(rusqlite::types::Value::Text).collect()
+}
+
+fn ints(v: impl IntoIterator<Item = i64>) -> Vec<rusqlite::types::Value> {
+    v.into_iter().collect::<HashSet<_>>().into_iter().map(rusqlite::types::Value::Integer).collect()
+}
+
+/// The facts behind word and meaning search hits from facts packs (their pieces are a fact's line, titled by thing).
+fn rows_of_hits(c: &Connection, hits: &[Hit]) -> Result<Vec<Row>, String> {
+    let mine: Vec<&Hit> = hits.iter().filter(|h| h.pack.ends_with("-facts")).collect();
+    let rows = rows_where(c, "thing_key", &texts(mine.iter().map(|h| key_of(&h.fact.title))))?;
+    let mut out = Vec::new();
+    for h in mine {
+        for r in rows.iter().filter(|r| r.pack == h.pack && h.fact.text.starts_with(&r.line())) {
+            out.push(r.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// Follows links from `seeds`, `hops` hops at most (never more than `MAX_HOPS`), both ways: what a fact names, and
+/// facts that name the thing. A reached fact is kept only if it still matches the question beyond the name that
+/// linked it, and only if its pack is on; the next hop starts from the kept ones.
+fn follow(c: &Connection, on: &dyn Fn(&str) -> bool, q: &HashSet<String>, seeds: &[Row], seen: &mut HashSet<i64>, hops: usize) -> Result<Vec<(Row, f32)>, String> {
+    let mut out = Vec::new();
+    let mut front: Vec<Row> = seeds.to_vec();
     for hop in 1..=hops.min(MAX_HOPS) {
         if front.is_empty() {
             break;
         }
-        // Forward: what this fact's value names. Back: facts whose value names this thing.
-        let fwd: Vec<String> = front.iter().map(|r| r.value_key.clone()).filter(|k| !k.is_empty()).collect::<HashSet<_>>().into_iter().collect();
-        let back: Vec<String> = front.iter().map(|r| r.thing_key.clone()).collect::<HashSet<_>>().into_iter().collect();
+        let names: HashMap<String, String> = front.iter().map(|r| (r.thing_key.clone(), r.thing.clone())).collect();
+        let ids = ints(front.iter().map(|r| r.id));
+        let keys = texts(names.keys().cloned());
+        // (far thing key, near thing key) for links out of the front, and (far fact id or thing key, near key) in.
+        let mut to_things: Vec<(String, String)> = Vec::new();
+        let mut from_ids: Vec<(i64, String)> = Vec::new();
+        let mut from_things: Vec<(String, String)> = Vec::new();
+        for part in ids.chunks(400) {
+            let marks = vec!["?"; part.len()].join(",");
+            let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IN ({marks})")).map_err(|e| e.to_string())?;
+            to_things.extend(s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.flatten());
+        }
+        for part in keys.chunks(400) {
+            let marks = vec!["?"; part.len()].join(",");
+            let mut s = c.prepare(&format!("SELECT to_key, from_key FROM links WHERE from_id IS NULL AND from_key IN ({marks})")).map_err(|e| e.to_string())?;
+            to_things.extend(s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.flatten());
+            let mut s = c.prepare(&format!("SELECT from_id, from_key, to_key FROM links WHERE to_key IN ({marks})")).map_err(|e| e.to_string())?;
+            for (id, fk, tk) in s.query_map(rusqlite::params_from_iter(part.iter()), |r| Ok((r.get::<_, Option<i64>>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))).map_err(|e| e.to_string())?.flatten() {
+                match id {
+                    Some(id) => from_ids.push((id, tk)),
+                    None => from_things.push((fk, tk)),
+                }
+            }
+        }
+        let near_of_thing: HashMap<String, String> = to_things.iter().map(|(far, near)| (far.clone(), near.clone())).chain(from_things.iter().map(|(far, near)| (far.clone(), near.clone()))).collect();
+        let near_of_id: HashMap<i64, String> = from_ids.iter().cloned().collect();
+        let mut reached = rows_where(c, "thing_key", &texts(near_of_thing.keys().cloned()))?;
+        reached.extend(rows_where(c, "rowid", &ints(near_of_id.keys().copied()))?);
+        reached.sort_by_key(|r| r.id);
         let mut next = Vec::new();
-        for r in rows_where(c, "thing_key", &fwd)?.into_iter().chain(rows_where(c, "value_key", &back)?) {
+        for mut r in reached {
             if !on(&r.pack) || seen.contains(&r.id) {
                 continue;
             }
-            // Each hop must still match the question, beyond the name that linked it.
-            let m = overlap(&r.property, &q) + overlap(&r.value, &q) + overlap(&r.thing, &q);
+            let m = asked(&r, q);
             if m == 0 {
                 continue;
             }
+            let near = near_of_id.get(&r.id).or_else(|| near_of_thing.get(&r.thing_key)).cloned().unwrap_or_default();
+            r.via = format!("linked from {}", names.get(&near).cloned().unwrap_or(near));
             seen.insert(r.id);
             out.push((r.clone(), 5.0 / hop as f32 + m as f32));
             next.push(r);
         }
         front = next;
     }
-    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id)));
+    Ok(out)
+}
+
+/// The fact lines for a question, at most `n`, in the owner's order (8 Dec 2026):
+///
+/// 1. exact table hits that match: a thing the question names, with a property or value the question also uses;
+/// 2. facts that word and meaning search found (`found`, the hits from facts packs);
+/// 3. linked facts, `hops` hops from those (1 by default, `MAX_HOPS` at most), each still matching the question;
+/// 4. the named things' other facts, last, so they never push out a fact that answers the question.
+pub fn facts_for(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, found: &[Hit], hops: usize, n: usize) -> Result<Vec<(Row, f32)>, String> {
+    let q: HashSet<String> = crate::knowledge::words(question).into_iter().collect();
+    let mut seen: HashSet<i64> = HashSet::new();
+    let mut exact: Vec<(Row, f32)> = Vec::new();
+    let mut rest: Vec<(Row, f32)> = Vec::new();
+    for mut r in rows_where(c, "thing_key", &texts(names_in(question)))?.into_iter().filter(|r| on(&r.pack)) {
+        if seen.insert(r.id) {
+            r.via = "exact".into();
+            // Longer names are surer hits; a property the question names counts most.
+            let m = 4.0 * overlap(&r.property, &q) as f32 + overlap(&r.value, &q) as f32;
+            let s = 10.0 + r.thing_key.split(' ').count() as f32 + m;
+            if m > 0.0 {
+                exact.push((r, s));
+            } else {
+                rest.push((r, s));
+            }
+        }
+    }
+    let mut searched: Vec<(Row, f32)> = Vec::new();
+    for (i, mut r) in rows_of_hits(c, found)?.into_iter().enumerate() {
+        if on(&r.pack) && seen.insert(r.id) {
+            r.via = "found".into();
+            searched.push((r, 9.0 - i as f32 * 0.01));
+        }
+    }
+    // Links start from everything the question reached directly.
+    let seeds: Vec<Row> = exact.iter().chain(&searched).chain(&rest).map(|(r, _)| r.clone()).collect();
+    let mut linked = follow(c, on, &q, &seeds, &mut seen, hops)?;
+    let by_score = |a: &(Row, f32), b: &(Row, f32)| b.1.total_cmp(&a.1).then(a.0.id.cmp(&b.0.id));
+    exact.sort_by(by_score);
+    linked.sort_by(by_score);
+    rest.sort_by(by_score);
+    let mut out: Vec<(Row, f32)> = exact.into_iter().chain(searched).chain(linked).chain(rest).collect();
     out.truncate(n);
     Ok(out)
+}
+
+/// The facts for a question from the table alone (no word search): exact hits and their links.
+pub fn lookup(c: &Connection, on: &dyn Fn(&str) -> bool, question: &str, hops: usize, n: usize) -> Result<Vec<(Row, f32)>, String> {
+    facts_for(c, on, question, &[], hops, n)
 }
 
 fn hit_of(r: &Row, score: f32) -> Hit {
     let topic = r.path.split(" > ").next().unwrap_or("").to_string();
     Hit {
-        fact: Fact { plugin: r.pack.clone(), id: format!("lw{}", r.id), topic: r.thing.clone(), title: r.thing.clone(), text: r.line(), patch: String::new(), source: format!("{} ({})", r.source, r.path), licence: String::new() },
+        fact: Fact { plugin: r.pack.clone(), id: format!("lw{}", r.id), topic: r.via.clone(), title: r.thing.clone(), text: r.line(), patch: String::new(), source: format!("{} ({})", r.source, r.path), licence: String::new() },
         pack: r.pack.clone(),
         pack_name: format!("Lightwell: {topic}"),
         kind: "reference".into(),
@@ -382,24 +625,69 @@ fn hit_of(r: &Row, score: f32) -> Hit {
     }
 }
 
-/// What lookup gives the model: Lightwell's facts first (at most `MAX_FACTS`), then word and meaning search over
-/// the packs, `n` of those, leaving out passages that only repeat a fact already given.
+/// Whether a hit is one of Lightwell's fact lines (as `search` gives them) rather than a passage.
+pub fn is_fact(h: &Hit) -> bool {
+    h.fact.id.starts_with("lw") && h.pack_name.starts_with("Lightwell: ")
+}
+
+/// What lookup gives the model: Lightwell's fact lines first (at most `MAX_FACTS`, in `facts_for`'s order), then up
+/// to `n` passages from word and meaning search over the other packs. Facts packs' own search hits are served as
+/// fact lines, never twice.
 pub fn search(lib: &Path, cfg: &Value, query: &str, n: usize) -> Vec<Hit> {
     // No library folder: nothing to look up, and no database file is made.
     if !lib.is_dir() {
         return crate::library_embed::search(lib, cfg, query, n);
     }
-    let exact: Vec<Hit> = match sync(lib) {
-        Ok(c) => lookup(&c, &|p| crate::library::pack_on(cfg, p), query, HOPS, MAX_FACTS).map(|v| v.iter().map(|(r, s)| hit_of(r, *s)).collect()).unwrap_or_default(),
-        Err(_) => Vec::new(),
+    // Enough search hits that facts packs and passages both get their share.
+    let words = crate::library_embed::search(lib, cfg, query, n + MAX_FACTS);
+    let facts = match sync(lib) {
+        Ok(c) => facts_for(&c, &|p| crate::library::pack_on(cfg, p), query, &words, HOPS, MAX_FACTS),
+        Err(e) => Err(e),
     };
-    let given: HashSet<String> = exact.iter().map(|h| h.fact.text.clone()).collect();
-    let rest = crate::library_embed::search(lib, cfg, query, n);
-    exact.into_iter().chain(rest.into_iter().filter(|h| !(h.pack.ends_with("-facts") && given.iter().any(|g| h.fact.text.starts_with(g.as_str()) || g.starts_with(h.fact.text.as_str()))))).collect()
+    match facts {
+        Ok(f) => f.iter().map(|(r, s)| hit_of(r, *s)).chain(words.into_iter().filter(|h| !h.pack.ends_with("-facts")).take(n)).collect(),
+        // The database can't be read: search alone still answers.
+        Err(_) => words.into_iter().take(n).collect(),
+    }
 }
 
-/// GET /api/knowledge/lightwell: what the database holds, per pack (facts, things, links) and the topic tree's
-/// top two levels with fact counts.
+/// Links that wake now (both ends' packs installed and on), how many of them cross from one pack into another, and the
+/// busiest links between topic tree nodes (two levels deep) that differ, most first: the tree's cross-links.
+pub fn link_counts(c: &Connection, on: &dyn Fn(&str) -> bool) -> (i64, i64, Vec<((String, String), i64)>) {
+    let sql = "SELECT l.rowid, f.pack, f.path, t.pack, t.path FROM links l
+               JOIN facts f ON (l.from_id IS NOT NULL AND f.rowid = l.from_id) OR (l.from_id IS NULL AND f.thing_key = l.from_key)
+               JOIN facts t ON t.thing_key = l.to_key";
+    let (mut links, mut across) = (0i64, 0i64);
+    let mut nodes: HashMap<(String, String), i64> = HashMap::new();
+    // A link counts once, by its first pair of ends that are both on (a thing can sit in several packs).
+    let mut seen: HashSet<i64> = HashSet::new();
+    if let Ok(mut q) = c.prepare(sql) {
+        if let Ok(rows) = q.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?))) {
+            for (id, fp, fpath, tp, tpath) in rows.flatten() {
+                if !on(&fp) || !on(&tp) || !seen.insert(id) {
+                    continue;
+                }
+                let top = |p: &str| p.split(" > ").take(2).collect::<Vec<_>>().join(" > ");
+                let (a, z) = (top(&fpath), top(&tpath));
+                links += 1;
+                if fp != tp {
+                    across += 1;
+                }
+                if a != z {
+                    *nodes.entry((a, z)).or_default() += 1;
+                }
+            }
+        }
+    }
+    let mut nodes: Vec<((String, String), i64)> = nodes.into_iter().collect();
+    nodes.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+    nodes.truncate(20);
+    (links, across, nodes)
+}
+
+/// GET /api/knowledge/lightwell[?thing=...]: what the database holds, per pack (facts, things), its links (all that
+/// wake now, those across packs, the busiest between tree nodes), the topic tree's top two levels with fact counts,
+/// and with `thing`, that thing's facts and links.
 pub fn get_status(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
     let lib = crate::library::dir(&b.home);
     let c = match sync(&lib) {
@@ -410,7 +698,18 @@ pub fn get_status(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
         .prepare("SELECT p.id, p.topic, COUNT(f.rowid), COUNT(DISTINCT f.thing_key) FROM packs p LEFT JOIN facts f ON f.pack = p.id GROUP BY p.id ORDER BY p.id")
         .and_then(|mut q| q.query_map([], |r| Ok(serde_json::json!({ "id": r.get::<_, String>(0)?, "topic": r.get::<_, String>(1)?, "facts": r.get::<_, i64>(2)?, "things": r.get::<_, i64>(3)? }))).map(|rows| rows.flatten().collect()))
         .unwrap_or_default();
-    let links: i64 = c.query_row("SELECT COUNT(*) FROM facts a JOIN facts b ON a.value_key = b.thing_key AND a.value_key <> ''", [], |r| r.get(0)).unwrap_or(0);
+    let on = |p: &str| crate::library::pack_on(&b.cfg(), p);
+    let (links, across, nodes) = link_counts(&c, &on);
+    let nodes: Vec<Value> = nodes.into_iter().map(|((a, z), n)| serde_json::json!({ "from": a, "to": z, "links": n })).collect();
+    // ?thing=...: that thing's facts and the links that wake for it now.
+    let thing = _c.q("thing").unwrap_or("").trim().to_string();
+    let about = if thing.is_empty() {
+        Value::Null
+    } else {
+        let facts: Vec<String> = rows_where(&c, "thing_key", &texts([key_of(&thing)])).unwrap_or_default().iter().filter(|r| on(&r.pack)).map(Row::line).collect();
+        let links: Vec<Value> = links_of(&c, &on, &thing).iter().map(|l| serde_json::json!({ "from": l.from, "to": l.to, "kind": l.kind, "why": l.why, "fromPack": l.from_pack, "toPacks": l.to_packs })).collect();
+        serde_json::json!({ "thing": thing, "facts": facts, "links": links })
+    };
     let mut tree: HashMap<String, i64> = HashMap::new();
     if let Ok(mut q) = c.prepare("SELECT path FROM facts") {
         if let Ok(rows) = q.query_map([], |r| r.get::<_, String>(0)) {
@@ -422,7 +721,7 @@ pub fn get_status(b: &crate::Brain, _c: &crate::Call) -> crate::Reply {
     }
     let mut tree: Vec<Value> = tree.into_iter().map(|(k, v)| serde_json::json!({ "path": k, "facts": v })).collect();
     tree.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
-    crate::Reply::ok(serde_json::json!({ "ok": true, "file": lib.join(FILE).to_string_lossy(), "packs": packs, "links": links, "tree": tree }))
+    crate::Reply::ok(serde_json::json!({ "ok": true, "file": lib.join(FILE).to_string_lossy(), "packs": packs, "links": links, "crossPack": across, "nodeLinks": nodes, "about": about, "tree": tree }))
 }
 
 #[cfg(test)]
@@ -458,6 +757,12 @@ mod tests {
         assert_eq!(hits.first().map(|h| h.0.line()), Some("C2 Hercules: Cargo (patch 4.10.3) = 696 SCU".to_string()));
         assert_eq!(hits[0].0.path, "TACCO for Star Citizen > Ships");
         drop(c);
+        // The lookup tool gives the ship once: as Lightwell's lines, not again from the plugin shelf.
+        let shelf = crate::knowledge::shelf(&home.join("plugins"));
+        let found = search(&lib, &serde_json::json!({}), "C2 Hercules cargo", 5);
+        let a = crate::knowledge::tool_answer(&shelf, &crate::knowledge::Shelf::default(), &found, "C2 Hercules cargo");
+        assert!(a.starts_with("From Lightwell (facts, best first):\n1. C2 Hercules: Cargo (patch 4.10.3) = 696 SCU."), "{a}");
+        assert!(!a.contains("From installed knowledge"), "{a}");
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -465,16 +770,106 @@ mod tests {
         Entry { thing: thing.into(), property: property.into(), value: value.into(), unit: unit.into(), pack: "p".into(), piece: "p-1".into(), source: source.into(), ..Entry::default() }
     }
 
-    fn db(packs: &[(&str, Vec<Entry>)]) -> Connection {
+    fn dir() -> std::path::PathBuf {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let dir = std::env::temp_dir().join(format!("lightwell-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut c = open(&dir).unwrap();
+        dir
+    }
+
+    /// A database holding these packs (each under topic = its id), with links built, and its folder.
+    fn db_in(dir: &Path, packs: &[(&str, Vec<Entry>)]) -> Connection {
+        let mut c = open(dir).unwrap();
         for (id, entries) in packs {
-            put(&mut c, id, "Topic", "1", entries, &[]).unwrap();
+            put(&mut c, id, id, "1", entries, &[]).unwrap();
         }
+        relink(&mut c, dir).unwrap();
         c
+    }
+
+    fn db(packs: &[(&str, Vec<Entry>)]) -> Connection {
+        db_in(&dir(), packs)
+    }
+
+    fn hit(pack: &str, thing: &str, text: &str) -> Hit {
+        Hit { fact: Fact { plugin: pack.into(), id: "f1".into(), topic: thing.into(), title: thing.into(), text: text.into(), patch: String::new(), source: String::new(), licence: String::new() }, pack: pack.into(), pack_name: pack.into(), kind: "reference".into(), score: 1.0 }
+    }
+
+    fn lines(r: &[(Row, f32)]) -> Vec<String> {
+        r.iter().map(|(x, _)| x.line()).collect()
+    }
+
+    #[test]
+    fn a_value_that_mentions_a_thing_links_to_it_and_numbers_or_stop_words_never_link() {
+        let c = db(&[("ships-facts", vec![e("Gladius", "history", "built by Aegis Dynamics in 2945", "", "s"), e("Aegis Dynamics", "headquarters", "Terra", "", "m"), e("2945", "headquarters", "nowhere", "", "x"), e("the", "headquarters", "nowhere", "", "x")])]);
+        let kinds: Vec<(String, String, String)> = c.prepare("SELECT from_key, to_key, kind FROM links").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().flatten().collect();
+        assert_eq!(kinds, vec![("gladius".to_string(), "aegis dynamics".to_string(), "mentions".to_string())]);
+        let r = lookup(&c, &all, "Gladius history: where is its maker's headquarters?", HOPS, MAX_FACTS).unwrap();
+        let l = lines(&r);
+        assert!(l.contains(&"Aegis Dynamics: headquarters = Terra".to_string()), "{l:?}");
+        assert_eq!(r.iter().find(|(x, _)| x.thing == "Aegis Dynamics").unwrap().0.via, "linked from Gladius");
+    }
+
+    #[test]
+    fn a_packs_own_links_wake_only_when_the_other_pack_is_installed_and_on() {
+        let d = dir();
+        std::fs::create_dir_all(d.join("ships-facts")).unwrap();
+        std::fs::write(d.join("ships-facts").join(LINKS_FILE), "{\"from\":\"Gladius\",\"to\":\"Squadron 42\",\"why\":\"flown in\"}\r\nnot json\n{\"from\":\"\",\"to\":\"x\"}\n").unwrap();
+        let ships = vec![e("Gladius", "role", "light fighter", "", "s")];
+        let story = vec![e("Squadron 42", "release year", "2026", "", "st"), e("Squadron 42", "genre", "space shooter", "", "st")];
+        let q = "Gladius: which story game and release year?";
+        // Only the ships pack: the link is kept but sleeps.
+        let c = db_in(&d, &[("ships-facts", ships.clone())]);
+        assert_eq!(c.query_row("SELECT COUNT(*) FROM links WHERE kind = 'given'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert!(lookup(&c, &all, q, HOPS, MAX_FACTS).unwrap().iter().all(|(x, _)| x.pack == "ships-facts"));
+        assert!(links_of(&c, &all, "Gladius").is_empty());
+        drop(c);
+        // Both packs: it wakes, and a hop's fact must still match the question (genre doesn't).
+        let c = db_in(&d, &[("ships-facts", ships), ("story-facts", story)]);
+        let l = lines(&lookup(&c, &all, q, HOPS, MAX_FACTS).unwrap());
+        assert!(l.contains(&"Squadron 42: release year = 2026".to_string()), "{l:?}");
+        assert!(!l.iter().any(|x| x.contains("genre")), "{l:?}");
+        let links = links_of(&c, &all, "gladius");
+        assert_eq!(links.len(), 1);
+        assert_eq!((links[0].kind.as_str(), links[0].why.as_str(), links[0].to_packs.clone()), ("given", "flown in", vec!["story-facts".to_string()]));
+        // Either end's pack switched off: asleep again.
+        assert!(lookup(&c, &|p| p != "story-facts", q, HOPS, MAX_FACTS).unwrap().iter().all(|(x, _)| x.pack == "ships-facts"));
+        assert!(lookup(&c, &|p| p != "ships-facts", q, HOPS, MAX_FACTS).unwrap().iter().all(|(x, _)| x.via == "exact"), "no seed, no hop");
+        assert!(links_of(&c, &|p| p != "story-facts", "Gladius").is_empty());
+        let (all_links, across, nodes) = link_counts(&c, &all);
+        assert_eq!((all_links, across), (1, 1));
+        assert_eq!(nodes, vec![(("ships-facts > s".to_string(), "story-facts > st".to_string()), 1)]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn order_is_exact_then_found_then_linked_then_the_named_things_other_facts() {
+        let mut gladius: Vec<Entry> = (0..20).map(|i| e("Gladius", &format!("paint {i}"), "grey", "", "s")).collect();
+        gladius.push(e("Gladius", "top speed", "1240", "m/s", "s"));
+        gladius.push(e("Gladius", "manufacturer", "Aegis Dynamics", "", "s"));
+        let makers = vec![e("Aegis Dynamics", "top speed record", "1400", "m/s", "m"), e("Sabre", "top speed", "1300", "m/s", "m")];
+        let c = db(&[("ships-facts", gladius), ("makers-facts", makers)]);
+        let found = [hit("makers-facts", "Sabre", "Sabre: top speed = 1300 m/s"), hit("other", "Sabre", "Sabre: top speed = 1300 m/s")];
+        let r = facts_for(&c, &all, "Gladius top speed compared", &found, HOPS, MAX_FACTS).unwrap();
+        let via: Vec<&str> = r.iter().map(|(x, _)| x.via.as_str()).collect();
+        assert_eq!(r[0].0.line(), "Gladius: top speed = 1240 m/s");
+        assert_eq!(&via[..3], &["exact", "found", "linked from Gladius"], "{:?}", lines(&r));
+        assert_eq!(r[2].0.line(), "Aegis Dynamics: top speed record = 1400 m/s");
+        assert_eq!(r.len(), MAX_FACTS, "the 20 paint facts fill the rest, never more");
+        assert!(r[3..].iter().all(|(x, _)| x.via == "exact" && x.property.starts_with("paint") || x.property == "manufacturer"));
+    }
+
+    #[test]
+    fn the_tool_answer_lists_fact_lines_first_with_their_links() {
+        let c = db(&[("ships-facts", vec![e("Gladius", "manufacturer", "Aegis Dynamics", "", "s")]), ("makers-facts", vec![e("Aegis Dynamics", "headquarters", "Terra", "", "m")])]);
+        let hits: Vec<Hit> = lookup(&c, &all, "Gladius manufacturer headquarters", HOPS, MAX_FACTS).unwrap().iter().map(|(r, s)| hit_of(r, *s)).collect();
+        assert!(hits.iter().all(is_fact));
+        let none = crate::knowledge::Shelf::default();
+        let mut all_hits = hits.clone();
+        all_hits.push(hit("phys", "Speed", "Speed is distance over time."));
+        let a = crate::knowledge::tool_answer(&none, &none, &all_hits, "Gladius manufacturer headquarters");
+        assert!(a.starts_with("From Lightwell (facts, best first):\n1. Gladius: manufacturer = Aegis Dynamics. Source: s (ships-facts > s)\n2. Aegis Dynamics: headquarters = Terra (linked from Gladius). Source: m (makers-facts > m)\nFrom the knowledge library:\n1. Speed"), "{a}");
     }
 
     fn all(_: &str) -> bool {
@@ -548,6 +943,11 @@ mod tests {
         let r = lookup(&c, &all, "How long does RCC take to cure?", HOPS, MAX_FACTS).unwrap();
         assert_eq!(r.len(), 1);
         assert_eq!(r[0].0.path, "Civil > books > concrete");
+        // Word search finds it without its name, and it comes back once, as a fact line.
+        let hits = search(&lib, &serde_json::json!({}), "How long is the cure time?", 5);
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert!(is_fact(&hits[0]));
+        assert_eq!((hits[0].fact.text.as_str(), hits[0].fact.topic.as_str()), ("RCC: cure time = 28 days", "found"));
         drop(c);
         std::fs::remove_dir_all(lib.join("civil-facts")).unwrap();
         let c = sync(&lib).unwrap();
