@@ -12,7 +12,7 @@ $lock = Join-Path $q 'fake-lock.txt'
 # The game watch looks for a fake game this test starts itself (a renamed copy of ping), never for a real game.
 $fakeGame = 'fake-game-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
 $testCfg = @{ owner_name = 'tester'; lock_path = $lock; reserve_ram_gb = 0; reserve_disk_gb = 1; refuse_paths = @('FORBIDDEN-PLACE'); keep_done = 50
-    game_processes = @($fakeGame); game_close_seconds = 2; game_hook = 'echo hook-called'; panel_port = (Get-Random -Minimum 40001 -Maximum 50000) }
+    game_processes = @($fakeGame); game_close_seconds = 2; game_stop_ram_gb = 0.05; game_hook = 'echo hook-called'; panel_port = (Get-Random -Minimum 40001 -Maximum 50000) }
 $testCfg |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $q 'queue-config.json')
 New-Item -ItemType Directory -Path (Join-Path $q 'jobs') | Out-Null
@@ -147,6 +147,7 @@ try {
 
     # Gaming: a game opening pauses the queue, stops the running GPU job and puts it back at the front; closing it resumes.
     $gameJob = Queue @{ name = 'gpu-gaming'; command = (& $sleeper 'game.pid'); gpu = $true; ram_gb = 0.1; disk_gb = 0; max_minutes = 5; go = $go }
+    $keepJob = Queue @{ name = 'keep-gaming'; command = (& $sleeper 'keep.pid'); gpu = $false; ram_gb = 0.1; game = 'keep'; disk_gb = 0; max_minutes = 0.25; go = $go }
     $runnerProc = Start-Process -FilePath powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $runner + '" -QueueDir "' + $q + '" -PollSeconds 1') -NoNewWindow -PassThru
     function WaitFor([scriptblock]$cond, [int]$seconds = 40) { for ($i = 0; $i -lt $seconds * 4; $i++) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 250 }; return $false }
     Check 'the GPU job starts' (WaitFor { (Test-Path (Join-Path $q "running\$gameJob.json")) -and (Test-Path (Join-Path $work 'game.pid')) })
@@ -161,6 +162,8 @@ try {
     $quick = Queue @{ name = 'during-game'; command = 'echo during'; ram_gb = 0.1; disk_gb = 0; max_minutes = 1; go = $go } 0
     Start-Sleep -Seconds 4
     Check 'nothing new starts while the game runs' ((Test-Path (Join-Path $q "jobs\$quick.json")) -and -not (Test-Path (Join-Path $q "running\$gameJob.json")))
+    Start-Sleep -Seconds 12
+    Check 'a "keep" job runs through the game and its clock waits' ((Test-Path (Join-Path $q "running\$keepJob.json")) -and (Alive (Join-Path $work 'keep.pid')))
     Stop-Process -Id $gameProc.Id -Force
     Check 'the queue resumes after the game closes' (WaitFor { (Result 'done' $quick) -and (Test-Path (Join-Path $q "running\$gameJob.json")) })
     $hl = Get-Content -LiteralPath (Join-Path $q 'logs\game-hook.log') -Raw -ErrorAction SilentlyContinue

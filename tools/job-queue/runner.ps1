@@ -143,6 +143,7 @@ function Read-Job([System.IO.FileInfo]$file) {
         max_minutes = [double](Get-Prop $j 'max_minutes' -1)
         est_minutes = [double](Get-Prop $j 'est_minutes' 0)
         heartbeat_minutes = [double](Get-Prop $j 'heartbeat_minutes' 0)
+        game        = [string](Get-Prop $j 'game' '')   # "keep": stays running while a game runs (its clock waits), e.g. a VM the game hook saves
         bumped      = $false
         go_by       = [string](Get-Prop (Get-Prop $j 'go' $null) 'by' '')
         go_at       = [string](Get-Prop (Get-Prop $j 'go' $null) 'at' '')
@@ -268,8 +269,9 @@ function Check-Game {
         }
         # Every pass, not only the first: a job that started in the same second as the game goes too.
         foreach ($id in @($running.Keys)) {
-            $j = $running[$id].job
-            if ($j.gpu -or ($j.ram_gb -ge [double]$cfg.game_stop_ram_gb)) { try { Requeue-ForGame $id $name } catch { Log "game stop error on $($id): $($_.Exception.Message)" } }
+            $r = $running[$id]; $j = $r.job
+            if ($j.game -ne 'keep' -and ($j.gpu -or ($j.ram_gb -ge [double]$cfg.game_stop_ram_gb))) { try { Requeue-ForGame $id $name } catch { Log "game stop error on $($id): $($_.Exception.Message)" } }
+            elseif (-not $r.gameSince) { $r.gameSince = Now }   # jobs left running: their clock and heartbeat wait for the game
         }
         return
     }
@@ -278,6 +280,12 @@ function Check-Game {
     if (((Now) - $script:gameGone).TotalSeconds -lt [double]$cfg.game_close_seconds) { return }
     Log "game closed ($($script:game.name), open since $(Stamp $script:game.since)): queue resumed"
     $script:game = $null; $script:gameGone = $null
+    foreach ($r in $running.Values) {
+        if ($r.gameSince) {
+            $r.gamePaused += ((Now) - $r.gameSince).TotalMinutes; $r.gameSince = $null
+            try { [System.IO.File]::WriteAllText($r.beat, (Stamp (Now))) } catch { }   # a fresh heartbeat, so it isn't stopped for the game's silence
+        }
+    }
     Run-GameHook 'resume'
 }
 
@@ -312,7 +320,7 @@ function Start-QueuedJob($job) {
     $proc = [System.Diagnostics.Process]::Start($psi)
     if (-not [NpcQueue.JobObject]::Add($handle, $proc.Handle)) { Log "warning: $($job.id) could not join its job object; tree kill fallback only" }
 
-    $running[$job.id] = @{ job = $job; proc = $proc; handle = $handle; started = (Now); log = $log; drive = (Drive-Of $job.workdir); beat = $beat }
+    $running[$job.id] = @{ job = $job; proc = $proc; handle = $handle; started = (Now); log = $log; drive = (Drive-Of $job.workdir); beat = $beat; gameSince = $null; gamePaused = 0.0 }
     Remove-Item -LiteralPath (Join-Path $dirs.bump $job.id) -Force -ErrorAction SilentlyContinue
     Log "start $($job.id) ($($job.name), project $($job.project), thread $($job.thread), entered $(Stamp $job.queued_at), gpu $($job.gpu), ram $($job.ram_gb) GB, disk $($job.disk_gb) GB, max $($job.max_minutes) min, go by $($job.go_by) at $($job.go_at))"
 }
@@ -384,8 +392,11 @@ function Check-Running {
 function Check-One([string]$id) {
     $r = $running[$id]
     if ($r.proc.HasExited) { Finish-Job $id 'exited'; return }
-    if (((Now) - $r.started).TotalMinutes -gt $r.job.max_minutes) { Finish-Job $id "stopped at its longest run time ($($r.job.max_minutes) min)"; return }
-    if ($r.job.heartbeat_minutes -gt 0) {
+    # Time spent paused for a game doesn't count against the job's longest run time or its heartbeat.
+    $ran = ((Now) - $r.started).TotalMinutes - $r.gamePaused
+    if ($r.gameSince) { $ran -= ((Now) - $r.gameSince).TotalMinutes }
+    if ($ran -gt $r.job.max_minutes) { Finish-Job $id "stopped at its longest run time ($($r.job.max_minutes) min, not counting gaming pauses)"; return }
+    if ($r.job.heartbeat_minutes -gt 0 -and -not $r.gameSince) {
         $last = [DateTimeOffset](Get-Item -LiteralPath $r.beat).LastWriteTime
         if (((Now) - $last).TotalMinutes -gt $r.job.heartbeat_minutes) { Finish-Job $id "stopped: no heartbeat for $($r.job.heartbeat_minutes) min"; return }
     }

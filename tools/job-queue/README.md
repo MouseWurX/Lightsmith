@@ -43,6 +43,7 @@ first (such as `.json.part`) and rename it, or just write it: the runner ignores
 | `max_minutes` | Its longest run time. The runner stops it after this. Required. |
 | `est_minutes` | Optional. Its usual run time, shown in the status file. |
 | `heartbeat_minutes` | Optional. If set, the job must touch the file named in `NPC_QUEUE_HEARTBEAT` at least this often (for example every minute with a limit of 5), or the runner stops it and frees the lock. For jobs that can hang without exiting. |
+| `game` | Optional. `"keep"`: the job keeps running while a game runs instead of being stopped and re-queued (its clock and heartbeat wait for the game). For a job whose own load the game hook takes care of, such as a sandbox VM batch. |
 | `go` | The owner's go: `by`, `at` (a time with its offset, not in the future) and an optional `note`. Required. Given once, when the job is first queued: a re-queue copies the same stamp and never needs a new go. |
 | `queued_at` | Optional. When it was entered; defaults to the file's time. Order is oldest first. |
 
@@ -85,6 +86,8 @@ While Star Citizen or the RSI Launcher runs (`game_processes` in `queue-config.j
 - Nothing new starts. The panel and `status.txt` say "paused for gaming" and since when.
 - Running GPU jobs, and any job needing `game_stop_ram_gb` (8) GB of RAM or more, are stopped and put back at the
   front of the queue with the same go. Their log says so, and the job file counts it in `game_stops`.
+- Jobs left running (small ones, and any job with `"game": "keep"`, such as a batch whose VM the hook saves) keep
+  going, but the time a game runs doesn't count against their `max_minutes` or their heartbeat.
 - `game_hook`, if set, runs with `pause` when the game opens and `resume` when it closes, for example to save and
   restore a sandbox VM. Its output goes to `logs\game-hook.log`.
 - The queue resumes once the game programs have stayed closed for `game_close_seconds` (60), so a launcher that

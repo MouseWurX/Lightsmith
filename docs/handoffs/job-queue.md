@@ -58,7 +58,9 @@ runs, nothing new starts, running GPU jobs and jobs needing 8 GB+ are stopped an
 `game_stops` counted), `game_hook` runs with pause/resume (for Models' sandbox VM save), and the queue resumes 60 s after
 the game programs close. The state comes from the running programs at every pass, never a remembered flag. The panel
 shows "Paused by gaming (...)". test.ps1 adds 8 checks with a fake game (a renamed copy of ping that the test starts).
-Not yet checked on the desktop: needs the runner restarted there (the owner's typed go), then a real game launch.
+Jobs left running (small ones, or `"game": "keep"` such as Models' VM batches) keep going with their clock and
+heartbeat paused while the game runs. Models' hook: `vm_game_hook.py` (Bob 250813c) saves the goaljobs-sandbox VMs on
+pause and starts them again on resume. Not yet checked on the desktop: needs the runner restarted there (the owner's typed go), then a real game launch.
 
 ## Left to do
 
