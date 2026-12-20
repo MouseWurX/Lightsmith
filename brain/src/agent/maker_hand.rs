@@ -1036,7 +1036,7 @@ pub fn words_extra(cfg: &Value) -> Vec<String> {
     let phrase = |ws: &[&str]| ws.iter().map(|w| esc(w)).collect::<Vec<_>>().join("[ _-]?");
     let common = |ws: &[&str]| ws.iter().all(|w| COMMON.contains(w));
     let mut out: Vec<String> = Vec::new();
-    let mut push = |x: String, out: &mut Vec<String>| {
+    let push = |x: String, out: &mut Vec<String>| {
         if !out.contains(&x) {
             out.push(x);
         }
